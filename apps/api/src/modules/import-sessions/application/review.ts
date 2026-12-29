@@ -39,7 +39,7 @@ export const DATE_ORDER_CHOICES = ["dmy", "mdy"] as const;
 /** A decision as the person sends it. `fileId` is the batch file's id; null in a group or flag decision — the batch. */
 export type DecisionInput =
   /** ENG-07@engine FR 14: «Я переглянув рядки» of a file whose new reading asks for it; any new reading drops it. */
-  | { readonly kind: "rows-reviewed"; readonly fileId: string }
+  | { readonly kind: "rows-reviewed"; readonly fileId: string; readonly parseId?: string }
   /** IMP-05@main-flows FR 7: the fields of a row the person typed by hand; `fields: null` takes them back. */
   | {
       readonly kind: "row-fields";
@@ -79,7 +79,12 @@ export type DecisionInput =
   | { readonly kind: "flag"; readonly fileId: string | null; readonly code: BatchFlagCode }
   /** FR 4, AC3: «Так, це правильний рахунок». */
   | { readonly kind: "account"; readonly fileId: string }
-  | { readonly kind: "balance"; readonly fileId: string; readonly choice: BalanceChoice }
+  | {
+      readonly kind: "balance";
+      readonly fileId: string;
+      readonly choice: BalanceChoice;
+      readonly parseId?: string;
+    }
   /**
    * IMP-15@main-flows FR 3 (G2 part 2): the decision on one account of a file with several (`FileAccount.key`):
    * «Це мій наявний» (`existing`, with the space's account), «Додати до іншого…» (`merge`, into another account of the
@@ -470,7 +475,7 @@ export function checkDecision(
       // An account of a file with several can have the mismatch of its own.
       return file!.checks.flags.some((x) => x.code === "checksum-mismatch") ||
         (file!.checks as FileChecks).accountBalances?.some((b) => b.status === "mismatch")
-        ? d
+        ? { kind: d.kind, fileId: d.fileId, choice: d.choice }
         : refuse();
     case "file-account": {
       const found = file!.checks.accounts;

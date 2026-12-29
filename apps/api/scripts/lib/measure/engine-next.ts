@@ -94,6 +94,14 @@ export const MARK_COVERS_NEXT: Readonly<Record<OperationMark, readonly Property[
   "beyond-currency-digits": ["amount", "currency"],
   "fee-unchecked": ["amount"],
   "state-unplaced": ["extra"],
+  "outside-period": ["date"],
+  "before-1970": ["date"],
+  "after-upload": ["date"],
+  "not-yet-posted": ["date"],
+  "month-doubtful": ["date"],
+  "year-place-doubtful": ["date"],
+  "calendar-inferred": ["date"],
+  "conflicting-orders": ["date"],
 };
 const UNPROVEN_MARKS: ReadonlySet<string> = new Set(["amount-column-open", "currency-open"]);
 

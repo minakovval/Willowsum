@@ -2026,6 +2026,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/import/batches/{batchId}/files/{fileId}/reading/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The rows of the new engine's reading of a parsed file (ENG-08 FR 10, FR 11), a page at a time in file order: `view=operations` — the operations read, `view=skipped` — every other row with its reason; `class` narrows either. Empty with `parseId` null when there is no reading; a cursor of another parse is 409 BATCH_STATE_CONFLICT. An IBAN or a card or account number keeps its last 4 characters */
+        get: operations["listImportEngineRows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/import/batches/{batchId}/files/{fileId}/reparse": {
         parameters: {
             query?: never;
@@ -24153,6 +24170,8 @@ export interface operations {
                         fileId: string;
                         /** @constant */
                         kind: "balance";
+                        /** Format: uuid */
+                        parseId?: string;
                     } | {
                         account: string;
                         /** Format: uuid */
@@ -24187,6 +24206,8 @@ export interface operations {
                         fileId: string;
                         /** @constant */
                         kind: "rows-reviewed";
+                        /** Format: uuid */
+                        parseId?: string;
                     } | {
                         /** Format: uuid */
                         fileId: string;
@@ -25864,6 +25885,14 @@ export interface operations {
                                 records: number;
                                 sheets: string[];
                             }[];
+                            counts: {
+                                operations: number;
+                                skipped: {
+                                    class: string;
+                                    count: number;
+                                }[];
+                                unplaced: number;
+                            };
                             lines: {
                                 record: number;
                                 row: number;
@@ -26301,6 +26330,142 @@ export interface operations {
             };
             /** @description The parse request does not fit the batch (IMPORT_PARSE_INVALID); The file could not be read with this recipe (IMPORT_REPARSE_REFUSED) */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listImportEngineRows: {
+        parameters: {
+            query: {
+                class?: string;
+                /** @description Opaque cursor from `nextCursor` of the previous page. */
+                cursor?: string;
+                /** @description Items per page, 1–100. */
+                limit?: number;
+                view: "operations" | "skipped";
+            };
+            header?: never;
+            path: {
+                batchId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the reading's rows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            amount: string | null;
+                            balance: string | null;
+                            class: string;
+                            currency: string | null;
+                            date: string | null;
+                            fee: string | null;
+                            marks: string[];
+                            original: {
+                                amount: string;
+                                currency: string | null;
+                            } | null;
+                            pending: boolean;
+                            rateDate: string | null;
+                            reason: string | null;
+                            record: number;
+                            row: number | null;
+                            text: string | null;
+                        }[];
+                        /** @description Cursor of the next page; null on the last page. */
+                        nextCursor: string | null;
+                        parseId: string | null;
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The batch's state does not allow this (BATCH_STATE_CONFLICT) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

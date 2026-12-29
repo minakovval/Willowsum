@@ -208,7 +208,10 @@ export interface EngineReading {
     readonly row: number;
     /** The account of the line; null — it cannot be told. */
     readonly block: number | null;
-    /** Of a row that may be an operation and is in none: its description cells, and the digests as on an operation. */
+    /**
+     * Of a row in no operation: its words — the description cells of a row that may be one, with the digests as on an
+     * operation, every cell of any other. An unplaced record no table reports is a line of class `unplaced`.
+     */
     readonly text?: string | null;
     readonly cells?: readonly string[];
     readonly class: string;

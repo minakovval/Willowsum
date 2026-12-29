@@ -77,6 +77,7 @@ export const readingOf = (fields: readonly Given[], over: Partial<Reading> = {})
     { record: 2, row: 3, text: "Market" },
   ],
   review: false,
+  counts: { operations: 3, skipped: [], unplaced: 0 },
   answers: {},
   balanceEntry: null,
   ...over,

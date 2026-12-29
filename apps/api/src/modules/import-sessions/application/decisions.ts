@@ -475,6 +475,11 @@ function answersOfOldFill(
   });
 }
 
+/** The files' parses as they stand now (`ParseTx.parses`; named here, for `parse.ts` depends on this file). */
+interface ParsesNow {
+  parses(batchId: string): Promise<readonly { readonly batchFileId: string; readonly parseId: string }[]>;
+}
+
 /**
  * FR 10: the person's decisions on rows, groups, files and the batch, all or none. A decision replaces the one in its
  * slot, so each can be repeated until the batch is applied. AC7: a reading with more decimals than the currency allows
@@ -482,7 +487,7 @@ function answersOfOldFill(
  */
 export async function decide(
   deps: BatchesDeps,
-  tx: ReviewBatchesTx,
+  tx: ReviewBatchesTx & ParsesNow,
   actorId: string,
   batchId: string,
   inputs: readonly DecisionInput[],
@@ -495,6 +500,13 @@ export async function decide(
   const batch = await tx.lockBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
   if (!DECIDING.has(batch.state)) throw new BatchStateErrorFor(batch.state);
+  // ENG-08@engine FR 10: the parse the person looked at, compared under the batch's lock that a new reading takes.
+  const looked = inputs.flatMap((d) => ("parseId" in d && d.parseId ? [d] : []));
+  if (looked.length > 0) {
+    const parses = await tx.parses(batchId);
+    const now = new Map(parses.map((p) => [p.batchFileId, p.parseId]));
+    if (looked.some((d) => now.get(d.fileId) !== d.parseId)) throw new BatchStateErrorFor(batch.state);
+  }
   const reviews = await checkedFiles(tx, batchId);
   const files = new Map(reviews.map((r) => [r.batchFileId, r]));
   const bound = await ownBoundFiles(tx, batchId, reviews);

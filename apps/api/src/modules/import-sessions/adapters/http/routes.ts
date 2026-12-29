@@ -671,6 +671,11 @@ export const openImportOriginalRoute = defineRoute({
 const FLAG_CODES = Object.keys(FLAG_SEVERITY) as [BatchFlagCode, ...BatchFlagCode[]];
 const row = z.number().int().min(1).max(1_000_000);
 const fileId = z.uuid();
+/**
+ * ENG-08@engine FR 10: the parse of the file the person looked at; another one now is 409 BATCH_STATE_CONFLICT. Not
+ * kept with the decision.
+ */
+const lookedAt = z.uuid().optional();
 const ACCOUNT_KEY = /^(a\d{1,3}|own)$/;
 const decisionSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("row"), fileId, row, action: z.enum(ROW_ACTIONS) }),
@@ -724,7 +729,12 @@ const decisionSchema = z.discriminatedUnion("kind", [
       .nullable(),
     multiCurrency: z.boolean(),
   }),
-  z.strictObject({ kind: z.literal("balance"), fileId, choice: z.enum(BALANCE_CHOICES) }),
+  z.strictObject({
+    kind: z.literal("balance"),
+    fileId,
+    choice: z.enum(BALANCE_CHOICES),
+    parseId: lookedAt,
+  }),
   // IMP-15 FR 3: `account` is a key of the file's accounts (`a0`, `a1`…) or `own` (the only account of a file with no list); `accountId` only with «existing», `into` with «merge», `name`/`currency` with «create».
   z.strictObject({
     kind: z.literal("file-account"),
@@ -797,7 +807,7 @@ const decisionSchema = z.discriminatedUnion("kind", [
    * ENG-07@engine FR 14: «Я переглянув рядки». Only for a file whose readiness asks for it (`review-rows`) and with no
    * field left open (`engine-fields`); any new reading of the file drops it.
    */
-  z.strictObject({ kind: z.literal("rows-reviewed"), fileId }),
+  z.strictObject({ kind: z.literal("rows-reviewed"), fileId, parseId: lookedAt }),
   /** IMP-15 FR 7: «Підтвердити рахунки» of a file in the wide format. */
   z.strictObject({ kind: z.literal("file-accounts-confirm"), fileId }),
   /**
@@ -824,9 +834,12 @@ const decisionSchema = z.discriminatedUnion("kind", [
 /** The decisions as sent (ARC-07 FR 3): a later release may add a kind; the request keeps its fixed list. */
 const decisionOutSchema = z.discriminatedUnion(
   "kind",
-  decisionSchema.options.map((o) =>
-    z.strictObject({ ...o.shape, kind: o.shape.kind.meta({ "x-extensible-enum": true }) }),
-  ) as unknown as typeof decisionSchema.options,
+  decisionSchema.options.map((o) => {
+    const shape: Record<string, z.ZodType> = { ...o.shape };
+    // The request's own, never a stored decision's.
+    delete shape.parseId;
+    return z.strictObject({ ...shape, kind: o.shape.kind.meta({ "x-extensible-enum": true }) });
+  }) as unknown as typeof decisionSchema.options,
 );
 const decidedSchema = z.object({
   decision: decisionOutSchema,
