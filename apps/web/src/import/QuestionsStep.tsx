@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   formatDate,
   formatMoney,
@@ -27,6 +27,8 @@ import { peekNewPairs, spendNewPairs } from "./newPairs.ts";
 import { DuplicatesCompare } from "./DuplicatesCompare.tsx";
 import { ReimportReview } from "./reimport/ReimportReview.tsx";
 import { rowsText } from "./model.ts";
+import { FileRows, type FileReading } from "./engine/ReadRows.tsx";
+import { doubtOf } from "./engine/doubt.ts";
 import { ConfirmCard } from "./engine/ConfirmCard.tsx";
 import { awaitsAccounts, openHere } from "./engine/accountQuestions.ts";
 import { cardOf } from "./engine/cardModel.ts";
@@ -111,6 +113,12 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           ])
         : new Map<string, ReadonlySet<number>>(),
     [view],
+  );
+  // ENG-08@engine: the readings the cards of rows have read; the heading speaks by them.
+  const [readings, setReadings] = useState<ReadonlyMap<string, FileReading>>(new Map());
+  const onReading = useCallback(
+    (fileId: string, reading: FileReading) => setReadings((m) => new Map(m).set(fileId, reading)),
+    [],
   );
   // IMP-05@main-flows FR 10–12: the file whose empty amounts are being filled, and the block to focus once it is drawn.
   const [filling, setFilling] = useState<string | null>(null);
@@ -320,6 +328,26 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     const currency = view.files.find((f) => f.fileId === fileId)?.currency;
     return currency ? formatMoney(locale, v, currency) : formatNumber(locale, v);
   };
+
+  // ENG-08@engine: of a file read by the new engine the heading says only what its reading bears out.
+  const doubt = doubtOf(
+    view.files
+      .filter((f) => f.engine !== undefined)
+      .map((f) => ({
+        reading: f.engine!.length
+          ? (view.data.get(f.fileId)?.reading ?? null)
+          : readings.has(f.fileId)
+            ? readings.get(f.fileId)!
+            : "loading",
+        typed: typed.get(f.fileId)?.length ?? 0,
+      })),
+  );
+  const doubts = doubt && [
+    doubt.failed && t("importQ.engine.failed"),
+    doubt.mismatch && t("importQ.engine.mismatch"),
+    doubt.unverified && t("importQ.engine.unverified"),
+    doubt.unread > 0 && t("importQ.engine.unread", { n: num(doubt.unread) }),
+  ];
 
   const card = (q: Question): ReactNode => {
     const file = nameOf(q.fileId);
@@ -640,12 +668,20 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         <h2 id="imp-q-title" tabIndex={-1} className="imp-q-title">
           {count > 0
             ? t("importQ.title", { questions: questionsText(t, locale, count) })
-            : t("importQ.none.title")}
+            : doubt
+              ? t(doubt.loading ? "importQ.engine.loading" : "importQ.engine.title")
+              : t("importQ.none.title")}
         </h2>
       ) : null}
       {/* Rows of accounts not decided yet are not all checked, and of a file with no currency column none are: no count
           of rows «without a doubt» then. */}
-      {noAccounts || step.clear === 0 || (count === 0 && (questions.length > 0 || blocked)) ? null : (
+      {doubt && count === 0 && !noAccounts && !doubt.loading ? (
+        <p className="imp-note">{doubts!.filter(Boolean).join(" ")}</p>
+      ) : null}
+      {doubt ||
+      noAccounts ||
+      step.clear === 0 ||
+      (count === 0 && (questions.length > 0 || blocked)) ? null : (
         <p className="imp-note">
           {typedClear > 0
             ? [
@@ -799,6 +835,33 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
               }}
             />
           ))}
+          {view.files.map((f) =>
+            // ENG-08@engine FR 11: once nothing of the file is left to confirm, every row of it can be looked at.
+            f.engine?.length === 0 ? (
+              <FileRows
+                key={f.fileId}
+                batchId={batchId}
+                fileId={f.fileId}
+                file={f.name}
+                answered={step.reopened.has(f.fileId)}
+                named={view.files.length > 1}
+                onReading={onReading}
+                round={step.round}
+                typable={new Set(view.data.get(f.fileId)?.errorRows.map((r) => r.row))}
+                typed={typed.get(f.fileId)?.length ?? 0}
+                posting={step.posting.has(f.fileId)}
+                onType={(row) => setTyping({ fileId: f.fileId, row, label: row })}
+                failed={step.cardFailures.get(f.fileId) ?? null}
+                onAnswer={(parseId, set, clear) => {
+                  const from = view;
+                  return step.answerCard(f.fileId, parseId, set, clear).then((done) => {
+                    if (done) focusBlock.current = { id: "engine-next", from };
+                    return done === "saved";
+                  });
+                }}
+              />
+            ) : null,
+          )}
           {questions.map((q) => (
             <div key={q.id}>
               {card(q)}

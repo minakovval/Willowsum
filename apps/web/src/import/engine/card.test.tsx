@@ -355,7 +355,9 @@ describe("ENG-08@engine: the card", () => {
     await title(/^Питань немає$/);
     expect(document.querySelector("section.imp-q")).toBeNull();
     expect(apply().getAttribute("aria-disabled")).not.toBe("true");
-    expect(calls.filter((x) => x.path.endsWith("/reading"))).toEqual([]);
+    // Its reading is read once, for the card of its rows; nothing else of it is asked.
+    expect(calls.filter((x) => x.path.endsWith("/reading"))).toHaveLength(1);
+    expect(calls.filter((x) => x.path.endsWith("/reading/rows"))).toEqual([]);
   });
 
   it("ENG-08@engine: edge case 5 — the date order and the year stand apart on one screen", async () => {

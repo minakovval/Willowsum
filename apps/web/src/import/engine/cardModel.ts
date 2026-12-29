@@ -85,7 +85,8 @@ const HEADINGS: ReadonlySet<string> = new Set(
   ),
 );
 
-const money = (locale: Locale, value: string, currency: string | null): string => {
+/** A sum as the screen says it: the server's text in the money of `currency`; never a number. */
+export const sumText = (locale: Locale, value: string, currency: string | null): string => {
   // A sum the server masked (a number that may be a card's) is said as it came.
   if (!/^-?\d+(\.\d+)?$/.test(value)) return value;
   if (!currency) return formatNumber(locale, value);
@@ -106,7 +107,7 @@ function partsOf(read: Read, text: string | null, ctx: CardContext, w: Words): M
   if (read.date) out.set("date", [{ text: formatDate(ctx.locale, read.date), strong: true }]);
   if (text) out.set("desc", [{ text, bdi: true }]);
   if (read.magnitude !== null) {
-    const sum = { text: money(ctx.locale, read.magnitude, currency), strong: true };
+    const sum = { text: sumText(ctx.locale, read.magnitude, currency), strong: true };
     out.set("money", [sum]);
     out.set(
       "flow",
@@ -116,17 +117,19 @@ function partsOf(read: Read, text: string | null, ctx: CardContext, w: Words): M
     );
   }
   if (read.fee !== null)
-    out.set("fee", [{ text: w("part.fee", { sum: money(ctx.locale, read.fee, currency) }) }]);
+    out.set("fee", [{ text: w("part.fee", { sum: sumText(ctx.locale, read.fee, currency) }) }]);
   if (read.original)
     out.set("original", [
-      { text: w("part.original", { sum: money(ctx.locale, read.original.amount, read.original.currency) }) },
+      {
+        text: w("part.original", { sum: sumText(ctx.locale, read.original.amount, read.original.currency) }),
+      },
     ]);
   if (currency)
     out.set("account", [
       { text: currency === "EUR" ? w("part.accountEur") : w("part.account", { currency }) },
     ]);
   if (read.balance !== null)
-    out.set("balance", [{ text: w("part.balance", { sum: money(ctx.locale, read.balance, currency) }) }]);
+    out.set("balance", [{ text: w("part.balance", { sum: sumText(ctx.locale, read.balance, currency) }) }]);
   return out;
 }
 
