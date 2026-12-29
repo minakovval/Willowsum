@@ -6,6 +6,8 @@ export type Format =
   paths["/v1/import/accounts/{accountId}/formats"]["get"]["responses"]["200"]["content"]["application/json"]["items"][number];
 export type Field = Format["fields"][number];
 export type FieldName = Field["field"];
+export type Affected =
+  paths["/v1/import/accounts/{accountId}/formats/{formatId}/affected-imports"]["get"]["responses"]["200"]["content"]["application/json"]["items"][number];
 
 /** What a person chose for one field: a value on its columns, or «питати щоразу». */
 export type Draft = { readonly ask: true } | { readonly value: unknown; readonly columns: number[] };

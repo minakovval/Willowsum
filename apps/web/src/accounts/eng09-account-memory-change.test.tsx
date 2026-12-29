@@ -1,10 +1,30 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
-import { problem, renderAt, resetAuthState } from "../auth/testing.tsx";
-import { api, BASE, F, field, format, memory, ok } from "./eng09-account-memory.test-helper.ts";
+import { plain, problem, renderAt, resetAuthState } from "../auth/testing.tsx";
+import { A, api, BASE, F, field, format, memory, ok } from "./eng09-account-memory.test-helper.ts";
+import type { Affected } from "./memory/memoryModel.ts";
 
 /** ENG-09@engine «Пам'ять рахунку» on the screen: a field changed (FR 7, FR 13). Synthetic data only. */
+const imported = (n: number, over: Partial<Affected> = {}): Affected => ({
+  batchId: `00000000-0000-4000-8000-0000000000b${n}`,
+  fileId: `00000000-0000-4000-8000-0000000000c${n}`,
+  fileName: `synthetic-${n}.csv`,
+  accountId: A,
+  appliedAt: `2026-06-0${n}T09:00:00Z`,
+  transactions: 40 + n,
+  cancellable: true,
+  ...over,
+});
+
+const SIDE = {
+  accounts: { keep: [], remove: [] },
+  categories: { keep: [], remove: [] },
+  groups: { keep: [], remove: [] },
+  wallets: { keep: [], remove: [] },
+};
+
 const put = (name: string) => `PUT ${BASE}/${F}/fields/${name}`;
+const affected = `GET ${BASE}/${F}/affected-imports`;
 const writes = (calls: { method: string }[]) => calls.filter((c) => c.method !== "GET");
 
 const changeButton = (name: string) => screen.findByRole("button", { name: `Змінити: ${name}, Формат 1` });
@@ -26,8 +46,14 @@ beforeEach(() => {
 });
 
 describe("ENG-09@engine: a change", () => {
-  it("ENG-09@engine FR 7, FR 13: the change is saved with one PUT and nothing else is written", async () => {
-    const { client, calls } = api({ [put("direction")]: changedAnswer() });
+  it("ENG-09@engine AC11: a changed direction answer is saved, the applied imports are shown, nothing is cancelled by itself", async () => {
+    const { client, calls } = api({
+      [put("direction")]: changedAnswer(),
+      [affected]: (_, url) => {
+        expect(url.search).toBe("?field=direction&version=4");
+        return ok({ items: [imported(1)], more: false });
+      },
+    });
     renderAt(memory, client);
     await chooseReversed();
     expect(writes(calls)).toHaveLength(0);
@@ -37,7 +63,9 @@ describe("ENG-09@engine: a change", () => {
       ),
     );
     save();
-    await screen.findByText("Зміни збережено");
+    const list = await screen.findByRole("region", { name: "Раніше додано за старою відповіддю" });
+    expect(plain(list.textContent)).toContain("synthetic-1.csv");
+    expect(plain(list.textContent)).toContain("Операцій в імпорті: 41");
     expect(screen.getByText("Діятимуть із наступного файлу.")).toBeTruthy();
     expect(screen.getByText("Змін немає")).toBeTruthy();
     expect(writes(calls)).toEqual([
@@ -48,10 +76,75 @@ describe("ENG-09@engine: a change", () => {
     ]);
   });
 
+  it("ENG-09@engine FR 7, edge case 1: after the sign rule changed, both applied imports are listed with «Скасувати імпорт», which opens the existing cancellation", async () => {
+    const two = [imported(1), imported(2)];
+    const { client, calls } = api({
+      [put("direction")]: changedAnswer(),
+      [affected]: ok({ items: two, more: false }),
+      [`GET /v1/import/batches/${two[1]!.batchId}`]: ok({
+        state: "applied",
+        rollbackUntil: "2027-01-31T09:00:00Z",
+      }),
+      [`GET /v1/import/batches/${two[1]!.batchId}/rollback`]: ok({
+        batch: {},
+        rollback: {
+          transactions: 42,
+          changed: 0,
+          transfers: 0,
+          skippedLater: 0,
+          pairs: 0,
+          removal: { keepChanged: SIDE, all: SIDE },
+        },
+      }),
+      [`POST /v1/import/batches/${two[1]!.batchId}/rollback`]: ok({}),
+    });
+    renderAt(memory, client);
+    await chooseReversed();
+    save();
+    await screen.findByRole("button", { name: "Скасувати імпорт: synthetic-1.csv" });
+    fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт: synthetic-2.csv" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(writes(calls).map((c) => c.method)).toEqual(["PUT"]);
+    const confirm = within(dialog).getAllByRole("button").at(-1)!;
+    await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(confirm);
+    await screen.findByText("імпорт скасовано");
+    expect(screen.queryByRole("button", { name: "Скасувати імпорт: synthetic-2.csv" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Скасувати імпорт: synthetic-1.csv" })).toBeTruthy();
+  });
+
+  it("ENG-09@engine FR 7, edge case 3: an import the server does not list leaves no card, no count and no hint", async () => {
+    const { client, calls } = api({
+      [put("direction")]: changedAnswer(),
+      [affected]: ok({ items: [], more: false }),
+    });
+    renderAt(memory, client);
+    await chooseReversed();
+    save();
+    await screen.findByText("Зміни збережено");
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith("/affected-imports"))).toBe(true));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("region", { name: "Раніше додано за старою відповіддю" })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/імпорт/i);
+  });
+
+  it("ENG-09@engine FR 7: an import that cannot be cancelled says so and has no button", async () => {
+    const { client } = api({
+      [put("direction")]: changedAnswer(),
+      [affected]: ok({ items: [imported(1, { cancellable: false })], more: false }),
+    });
+    renderAt(memory, client);
+    await chooseReversed();
+    save();
+    await screen.findByText("Скасувати цей імпорт не можна");
+    expect(screen.queryByRole("button", { name: /Скасувати імпорт/ })).toBeNull();
+  });
+
   it("ENG-09@engine FR 13: two fields are saved one after another, each with the version the one before answered, and «питати щоразу» too", async () => {
     const { client, calls } = api({
       [put("direction")]: ok(format({ version: 4 })),
       [put("dateOrder")]: ok(format({ version: 5 })),
+      [affected]: ok({ items: [], more: false }),
     });
     renderAt(memory, client);
     await chooseReversed();
@@ -86,7 +179,7 @@ describe("ENG-09@engine: a change", () => {
     "ENG-09@engine FR 13: «%s» is changed with its own control",
     async (name, value, columns, label, pick) => {
       const { client, calls } = api(
-        { [put(name)]: ok(format({ version: 4 })) },
+        { [put(name)]: ok(format({ version: 4 })), [affected]: ok({ items: [], more: false }) },
         { formats: [format({ fields: [field(name, value, [...columns])] })] },
       );
       renderAt(memory, client);
@@ -187,7 +280,7 @@ describe("ENG-09@engine: a change", () => {
     "ENG-09@engine FR 13: the control of «$label» sends what was chosen",
     async ({ was, label, act, sent }) => {
       const { client, calls } = api(
-        { [put(was.field)]: ok(format({ version: 4 })) },
+        { [put(was.field)]: ok(format({ version: 4 })), [affected]: ok({ items: [], more: false }) },
         { formats: [format({ fields: [was] })] },
       );
       renderAt(memory, client);
@@ -237,13 +330,100 @@ describe("ENG-09@engine: a change", () => {
 });
 
 describe("ENG-09@engine: when a request fails or is repeated", () => {
+  const rows = [imported(1), imported(2)];
+  const listed = (more = false) => ({
+    [put("direction")]: changedAnswer(),
+    [affected]: ok({ items: rows, more }),
+  });
+  const cancelButton = (n: number) =>
+    screen.findByRole("button", { name: `Скасувати імпорт: synthetic-${n}.csv` });
+  const row = (n: number) => screen.getByText(`synthetic-${n}.csv`).closest("li")!;
+  const preview = {
+    state: "applied",
+    rollbackUntil: "2027-01-31T09:00:00Z",
+  };
+  const counts = {
+    batch: {},
+    rollback: {
+      transactions: 41,
+      changed: 0,
+      transfers: 0,
+      skippedLater: 0,
+      pairs: 0,
+      removal: { keepChanged: SIDE, all: SIDE },
+    },
+  };
+
+  it("ENG-09@engine FR 7: a failed list of imports is an error with a retry, and the saved change stays", async () => {
+    let fail = true;
+    const { client } = api({
+      [put("direction")]: changedAnswer(),
+      [affected]: () => (fail ? "network" : ok({ items: rows, more: false })),
+    });
+    renderAt(memory, client);
+    await chooseReversed();
+    save();
+    await screen.findByText("Не вдалося перевірити, які імпорти це зачепило");
+    expect(screen.getByText("Зміни збережено")).toBeTruthy();
+    expect(screen.getByText("навпаки: мінус означає надходження")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/імпортів немає/i);
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: /ще раз/i }));
+    await cancelButton(1);
+  });
+
+  it("ENG-09@engine FR 7: a list cut short says that there are older imports", async () => {
+    const { client } = api(listed(true));
+    renderAt(memory, client);
+    await chooseReversed();
+    save();
+    await screen.findByText("Є й давніші імпорти.");
+  });
+
+  it("ENG-09@engine FR 7: an import whose cancellation cannot be opened keeps its row with the reason", async () => {
+    const { client } = api({ ...listed(), [`GET /v1/import/batches/${rows[0]!.batchId}`]: "network" });
+    renderAt(memory, client);
+    await chooseReversed();
+    save();
+    fireEvent.click(await cancelButton(1));
+    await within(row(1)).findByText("Не вдалося відкрити скасування. Спробуйте ще раз.");
+    expect(within(row(2)).queryByRole("alert")).toBeNull();
+    expect((await cancelButton(2)).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("ENG-09@engine FR 7: a failed cancellation is explained on its row, the other rows still work", async () => {
+    const { client } = api({
+      ...listed(),
+      [`GET /v1/import/batches/${rows[0]!.batchId}`]: ok(preview),
+      [`GET /v1/import/batches/${rows[0]!.batchId}/rollback`]: ok(counts),
+      [`POST /v1/import/batches/${rows[0]!.batchId}/rollback`]: problem(403, "FORBIDDEN"),
+      [`GET /v1/import/batches/${rows[1]!.batchId}`]: ok(preview),
+      [`GET /v1/import/batches/${rows[1]!.batchId}/rollback`]: ok(counts),
+    });
+    renderAt(memory, client);
+    await chooseReversed();
+    save();
+    fireEvent.click(await cancelButton(1));
+    const dialog = await screen.findByRole("dialog");
+    const confirm = within(dialog).getAllByRole("button").at(-1)!;
+    await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(confirm);
+    await within(row(1)).findByText("Імпорт не скасовано. Спробуйте ще раз.");
+    fireEvent.click(within(dialog).getAllByRole("button", { name: "Не скасовувати" })[0]!);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(within(row(1)).getByText("Імпорт не скасовано. Спробуйте ще раз.")).toBeTruthy();
+    expect(await cancelButton(1)).toBeTruthy();
+    fireEvent.click(await cancelButton(2));
+    await screen.findByRole("dialog");
+  });
+
   it("ENG-09@engine FR 13: a second press on «Зберегти» while it runs sends nothing", async () => {
-    const { client, calls } = api({ [put("direction")]: changedAnswer() });
+    const { client, calls } = api(listed());
     renderAt(memory, client);
     await chooseReversed();
     save();
     save();
-    await screen.findByText("Зміни збережено");
+    await cancelButton(1);
     expect(writes(calls)).toHaveLength(1);
   });
 
@@ -252,6 +432,7 @@ describe("ENG-09@engine: when a request fails or is repeated", () => {
     const { client, calls } = api({
       [put("direction")]: ok(format({ version: 4 })),
       [put("dateOrder")]: () => (fail ? "network" : ok(format({ version: 5 }))),
+      [affected]: ok({ items: [], more: false }),
     });
     renderAt(memory, client);
     await chooseReversed();
@@ -283,6 +464,71 @@ describe("ENG-09@engine: when a request fails or is repeated", () => {
   });
 });
 
+describe("ENG-09@engine: what else on the screen follows", () => {
+  const one = imported(1);
+  const answers = {
+    [put("direction")]: changedAnswer(),
+    [affected]: ok({ items: [one], more: false }),
+    [`GET /v1/import/batches/${one.batchId}`]: ok({
+      state: "applied",
+      rollbackUntil: "2027-01-31T09:00:00Z",
+    }),
+    [`GET /v1/import/batches/${one.batchId}/rollback`]: ok({
+      batch: {},
+      rollback: {
+        transactions: 41,
+        changed: 0,
+        transfers: 0,
+        skippedLater: 0,
+        pairs: 0,
+        removal: { keepChanged: SIDE, all: SIDE },
+      },
+    }),
+    [`POST /v1/import/batches/${one.batchId}/rollback`]: ok({}),
+  };
+
+  async function cancelImport() {
+    await chooseReversed();
+    save();
+    fireEvent.click(await screen.findByRole("button", { name: "Скасувати імпорт: synthetic-1.csv" }));
+    const confirm = within(await screen.findByRole("dialog"))
+      .getAllByRole("button")
+      .at(-1)!;
+    await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(confirm);
+    await screen.findByText("імпорт скасовано");
+  }
+
+  it("ENG-09@engine FR 7: «Стерти все» takes the list of affected imports away with the memory", async () => {
+    const { client } = api({ ...answers, [`DELETE ${BASE}`]: ok({ deleted: 1 }) });
+    renderAt(memory, client);
+    await cancelImport();
+    fireEvent.click(screen.getByRole("button", { name: "Стерти все" }));
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Стерти" }));
+    await screen.findByText("Запам’ятоване стерто");
+    expect(screen.queryByRole("region", { name: "Раніше додано за старою відповіддю" })).toBeNull();
+  });
+
+  it("ENG-09@engine FR 7: after «Скасувати імпорт» the number on «Транзакції» is read again", async () => {
+    let count = 41;
+    const { client } = api({
+      ...answers,
+      "GET /v1/transaction-review": () => ok({ count, unreviewed: null }),
+      [`POST /v1/import/batches/${one.batchId}/rollback`]: () => {
+        count = 3;
+        return ok({});
+      },
+    });
+    renderAt(memory, client);
+    const link = () => screen.getAllByRole("link", { name: /^Транзакції/ })[0]!;
+    await waitFor(() => expect(link().textContent).toContain("41"));
+    await cancelImport();
+    await waitFor(() => expect(link().textContent).not.toContain("41"));
+    expect(link().textContent).toContain("3");
+  });
+});
+
 describe("ENG-09@engine: the direction of a sum in two columns", () => {
   const COLUMNS = "списання й зарахування в різних колонках";
   const two = format({
@@ -291,6 +537,7 @@ describe("ENG-09@engine: the direction of a sum in two columns", () => {
   const answers = {
     [put("direction")]: ok(format({ version: 4 })),
     [put("amount")]: ok(format({ version: 5 })),
+    [affected]: ok({ items: [], more: false }),
   };
   const openDirection = async () => fireEvent.click(await changeButton("Витрата чи надходження"));
   const done = () => fireEvent.click(screen.getByRole("button", { name: "Готово" }));
