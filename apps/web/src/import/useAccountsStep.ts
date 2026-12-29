@@ -762,36 +762,42 @@ export function useAccountsStep(
       await saved();
       const out = await bounded(saveAccountDecisions(api, batchId, currencyDecisions(keysOf(row), choice)));
       if (!out.ok || !alive.current) return out;
-      for (const [fileId, data] of previewed.current)
-        if (data.reopened?.length || data.decisionsLost?.length) onAnswered(fileId, data);
-      // The server reads the file with the choice: the rows are asked when it has. Given up, the read below says so.
-      // A failed question ends the wait at once: the dialog is not held for every try.
-      await settled(true);
-      if (!alive.current) return out;
-      const read = await loadAccountRows(api, batchId);
-      if (!alive.current) return out;
-      if (!read.ok) {
-        setView({ kind: "error", failure: failureOf(read), where: "rows" });
-        return out;
+      // The choice is saved from here on: whatever throws is a failed read of the rows, not a failed save.
+      try {
+        for (const [fileId, data] of previewed.current)
+          if (data.reopened?.length || data.decisionsLost?.length) onAnswered(fileId, data);
+        // The server reads the file with the choice: the rows are asked when it has. Given up, the read below says so.
+        // A failed question ends the wait at once: the dialog is not held for every try.
+        await settled(true);
+        if (!alive.current) return out;
+        const read = await loadAccountRows(api, batchId);
+        if (!alive.current) return out;
+        if (!read.ok) {
+          setView({ kind: "error", failure: failureOf(read), where: "rows" });
+          return out;
+        }
+        const next = arranged(read.data.accounts, naming.current);
+        const again = next.find((x) => rowId(x) === id);
+        // The new engine read the file again: a key may name another account. This row's currency changed as asked.
+        const reread = row.parts.some((p) => engine.has(p.fileId));
+        if (reread) {
+          const prior = byId(rows);
+          if (again) prior.set(id, { ...row, currency: again.currency });
+          const listed = byId(next);
+          put(new Map([...current.current].filter(([at, c]) => keptChoice(c, at, prior, listed))));
+        }
+        setRows(next);
+        anew.current = null;
+        const had = current.current.get(id);
+        const mine = again && had ? reoffered(had, row, again) : had;
+        if (mine && mine !== had) put(new Map(current.current).set(id, mine));
+        if (again && mine && complete(mine, again) && !again.offer) void save(next, new Map([[id, mine]]));
+        // The new engine read the file again: the next answer needs its new parse.
+        if (reread) setRound((n) => n + 1);
+      } catch {
+        if (alive.current)
+          setView({ kind: "error", failure: failureOf({ ok: false, kind: "network" }), where: "rows" });
       }
-      const next = arranged(read.data.accounts, naming.current);
-      const again = next.find((x) => rowId(x) === id);
-      // The new engine read the file again: a key may name another account. This row's currency changed as asked.
-      const reread = row.parts.some((p) => engine.has(p.fileId));
-      if (reread) {
-        const prior = byId(rows);
-        if (again) prior.set(id, { ...row, currency: again.currency });
-        const listed = byId(next);
-        put(new Map([...current.current].filter(([at, c]) => keptChoice(c, at, prior, listed))));
-      }
-      setRows(next);
-      anew.current = null;
-      const had = current.current.get(id);
-      const mine = again && had ? reoffered(had, row, again) : had;
-      if (mine && mine !== had) put(new Map(current.current).set(id, mine));
-      if (again && mine && complete(mine, again) && !again.offer) void save(next, new Map([[id, mine]]));
-      // The new engine read the file again: the next answer needs its new parse.
-      if (reread) setRound((n) => n + 1);
       return out;
     },
     [api, batchId, rows, engine, save, saved, put, settled, onAnswered],
