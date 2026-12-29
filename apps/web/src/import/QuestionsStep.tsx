@@ -28,6 +28,7 @@ import { DuplicatesCompare } from "./DuplicatesCompare.tsx";
 import { ReimportReview } from "./reimport/ReimportReview.tsx";
 import { rowsText } from "./model.ts";
 import { ConfirmCard } from "./engine/ConfirmCard.tsx";
+import { awaitsAccounts, openHere } from "./engine/accountQuestions.ts";
 import { cardOf } from "./engine/cardModel.ts";
 import { OriginalPane } from "./OriginalPane.tsx";
 import { blockerOf } from "./readiness.ts";
@@ -166,22 +167,36 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     else document.getElementById(want.id)?.focus();
   }, [view]);
 
+  // ENG-08@engine FR 4, AC 12: what «Рахунки» asks is not asked again; the card opens once that step is done.
+  const askedThere = useMemo(
+    () =>
+      view.kind === "ready"
+        ? view.files.filter((f) => {
+            const reading = view.data.get(f.fileId)?.reading;
+            return reading && openHere(reading, f.engine ?? []).length > 0;
+          })
+        : [],
+    [view],
+  );
+
   // ENG-08@engine FR 4: one card per file, on this one screen.
   const cards = useMemo(() => {
     if (view.kind !== "ready") return [];
     return view.files.flatMap((f) => {
       const reading = view.data.get(f.fileId)?.reading;
-      const model = reading
-        ? cardOf(reading, {
-            locale,
-            currency: f.currency,
-            asked: f.engine ?? [],
-            reopened: step.reopened.get(f.fileId) ?? new Set(),
-          })
-        : null;
+      const waits = askedThere.includes(f) || awaitsAccounts(f.fileId, view.readiness.refusals);
+      const model =
+        reading && !waits
+          ? cardOf(reading, {
+              locale,
+              currency: f.currency,
+              asked: f.engine ?? [],
+              reopened: step.reopened.get(f.fileId) ?? new Set(),
+            })
+          : null;
       return model ? [{ file: f, parseId: reading!.parseId, model }] : [];
     });
-  }, [view, locale, step.reopened]);
+  }, [view, locale, step.reopened, askedThere]);
 
   const { row, steps: rowSteps, blocked: newStep } = useWizardRow(t, batchId, "review");
   const head = (
@@ -257,7 +272,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     blocked !== null &&
     !noAccounts &&
     !questions.some((q) => q.blocking) &&
-    !(blocked.refusal.code === "engine-fields" && cards.length > 0);
+    !(blocked.refusal.code === "engine-fields" && (cards.length > 0 || askedThere.length > 0));
   // The rows of the duplicate preview that stand for an operation already recorded.
   const recordedOf = (fileId: string): ReadonlySet<number> =>
     new Set(
@@ -271,7 +286,8 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   const rows = view.files.reduce((n, f) => n + (view.data.get(f.fileId)?.review.counts.rows ?? 0), 0);
   // A skipped question is answered: the heading counts what still needs the person.
   const asking = questions.filter((q) => !(q.kind === "errors" && q.excluded));
-  const count = asking.length + cards.reduce((n, c) => n + c.model.questions, 0);
+  const count =
+    asking.length + cards.reduce((n, c) => n + c.model.questions, 0) + (askedThere.length > 0 ? 1 : 0);
   const errorRows = questions.reduce((n, q) => n + (q.kind === "errors" && !q.excluded ? q.rows : 0), 0);
   const typeable = questions.some(
     (x) =>
@@ -668,6 +684,13 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           tone="warning"
           title={t("importBlocked.accounts.title")}
           text={t("importBlocked.accounts.text")}
+          action={{ label: t("importBlocked.accounts.action"), href: stepHref(batchId, "accounts") }}
+        />
+      ) : null}
+      {!noAccounts && askedThere.length > 0 ? (
+        <Banner
+          tone="warning"
+          title={t("importAccounts.engine.first")}
           action={{ label: t("importBlocked.accounts.action"), href: stepHref(batchId, "accounts") }}
         />
       ) : null}

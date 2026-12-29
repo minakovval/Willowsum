@@ -1,0 +1,766 @@
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeApi, problem, renderAt, resetAuthState, type Call, type Reply } from "../../auth/testing.tsx";
+import { importPath } from "../../routing/routes.ts";
+import { resetNavigationSession } from "../../routing/session.ts";
+import { readingOf, readOf } from "./test/fixtures.ts";
+import type { Reading } from "./readingApi.ts";
+
+vi.setConfig({ testTimeout: 30_000 });
+
+/** ENG-08@engine: «Рахунки» for files read by the new engine. Synthetic data only; the readings are invented. */
+const BATCH = "00000000-0000-4000-8000-0000000000b1";
+const F1 = "00000000-0000-4000-8000-0000000000f1";
+const F2 = "00000000-0000-4000-8000-0000000000f2";
+const ACC1 = "00000000-0000-4000-8000-000000000a01";
+const PARSE = "00000000-0000-4000-8000-0000000000a1";
+const PARSE2 = "00000000-0000-4000-8000-0000000000a2";
+const at = `#${importPath(BATCH, "accounts")}`;
+const ok = (body: unknown): Reply => ({ status: 200, body });
+
+const row = (fileId: string, key: string | null, name: string, over: Record<string, unknown> = {}) => ({
+  parts: [{ fileId, key }],
+  name,
+  source: key === null ? "statement" : "block",
+  currency: "EUR",
+  period: { from: "2024-05-01", to: "2024-05-31" },
+  rowCount: key === "a1" ? 12 : 48,
+  decision: null,
+  accountId: null,
+  into: null,
+  awaitsConfirmation: false,
+  ...over,
+});
+const TWO = [row(F1, "a0", "…4417"), row(F1, "a1", "Savings")];
+const account = {
+  id: ACC1,
+  kind: "current",
+  group: "cash",
+  name: "Daily",
+  number: { last4: "4417", masked: "··4417" },
+  status: "active",
+  currencies: [{ currency: "EUR" }],
+};
+
+const moneyField = {
+  field: "money-or-debt",
+  variants: (["money", "debt"] as const).map((v) => ({
+    answers: { tables: { "0": { moneyOrDebt: v } } },
+    reads: [readOf(1, "2024-05-03", "12.50")],
+  })),
+};
+
+interface Model {
+  rows?: ReturnType<typeof row>[];
+  reading?: Reading;
+  /** The reading after an answer. */
+  after?: Reading;
+  /** `false` — the old engine: the parse says nothing of the new one. */
+  engine?: boolean;
+  answer?: () => Reply | Promise<Reply>;
+  /** The rows the server lists after an answer. */
+  rowsAfter?: ReturnType<typeof row>[];
+  /** A reply in place of the usual one; undefined — the usual one. */
+  decide?: () => Reply | Promise<Reply | undefined> | undefined;
+  accounts?: () => Promise<unknown> | undefined;
+  parse?: () => Reply | undefined;
+  /** The rows the server lists now, in place of `rows`. */
+  listed?: () => ReturnType<typeof row>[] | undefined;
+}
+
+function api(m: Model = {}) {
+  let rows = m.rows ?? TWO;
+  let reading = m.reading ?? readingOf([]);
+  let currency: string | null = null;
+  const files = [...new Set(rows.map((r) => r.parts[0]!.fileId))];
+  const asked = () => reading.open.filter((f) => f.blocks).map(({ field, table }) => ({ field, table }));
+  const decided = new Map<string, Record<string, unknown>>();
+  const handlers: Record<string, (c: Call, u: URL) => Reply | Promise<Reply>> = {
+    [`GET /v1/import/batches/${BATCH}`]: () =>
+      ok({
+        id: BATCH,
+        state: "needs-review",
+        version: 1,
+        files: { accepted: files.length, rejected: 0 },
+        fileList: files.map((id, i) => ({
+          id,
+          position: i + 1,
+          fileName: `synthetic-${i + 1}.xlsx`,
+          status: "accepted",
+          format: "xlsx",
+        })),
+      }),
+    [`GET /v1/import/batches/${BATCH}/accounts`]: async () => {
+      // As the server: the rows carry the decisions saved before this read began.
+      const now = (m.listed?.() ?? rows).map((r) => {
+        const d = decided.get(`${r.parts[0]!.fileId}|${r.parts[0]!.key ?? "own"}`);
+        return d?.action ? { ...r, decision: d.action, balances: d.balances ?? [] } : r;
+      });
+      await m.accounts?.();
+      return ok({ accounts: now });
+    },
+    [`POST /v1/import/batches/${BATCH}/account-currency/preview`]: () => {
+      const read = {
+        currency: "EUR",
+        multiCurrency: false,
+        currencyBasis: "chosen",
+        currencyBasisColumn: null,
+      };
+      const counts = { rowsChanged: 1, rowsToAsk: 0, balanceCheck: "matches", examples: [] };
+      return ok({ previous: read, next: { ...read, currency }, ...counts });
+    },
+    "GET /v1/accounts": () => ok({ items: [account], nextCursor: null }),
+    [`GET /v1/import/batches/${BATCH}/parse`]: () =>
+      m.parse?.() ??
+      ok({
+        batch: { id: BATCH, state: "needs-review" },
+        progress: { pending: 0, parsed: files.length, failed: 0 },
+        files: files.map((fileId) => ({
+          fileId,
+          state: "parsed",
+          accountId: null,
+          rowCount: 60,
+          checks: {
+            currency: "EUR",
+            flags: [],
+            ...(fileId === F1 && (m.engine ?? true) && { engine: { open: asked(), review: null } }),
+            ...(rows.some((r) => r.parts[0]!.fileId === fileId && r.parts[0]!.key !== null) && {
+              accounts: {
+                accounts: [
+                  { key: "a0", firstRow: 2 },
+                  { key: "a1", firstRow: 3 },
+                ],
+              },
+            }),
+          },
+        })),
+      }),
+    [`GET /v1/import/batches/${BATCH}/files/${F1}/reading`]: () => ok({ reading }),
+    [`GET /v1/import/batches/${BATCH}/files/${F1}/review/original`]: () =>
+      ok({
+        page: 1,
+        pages: 1,
+        rows: [
+          { row: 2, cells: ["03.05", "Corner shop", "12,50"] },
+          { row: 3, cells: ["04.05", "Deposit", "100,00"] },
+        ],
+      }),
+    [`GET /v1/import/batches/${BATCH}/files/${F1}/review/rows`]: () =>
+      ok({ items: [{ row: 2 }], nextCursor: null }),
+    [`POST /v1/import/batches/${BATCH}/files/${F1}/reading/answers`]: async () => {
+      const reply = await (m.answer?.() ?? ok({ state: "parsed", parseId: PARSE, reopened: [] }));
+      if (reply !== "network" && reply.status === 200) {
+        reading = m.after ?? readingOf([]);
+        rows = m.rowsAfter ?? rows;
+      }
+      return reply;
+    },
+    [`POST /v1/import/batches/${BATCH}/decisions`]: async (c) => {
+      const instead = await m.decide?.();
+      if (instead) return instead;
+      for (const d of (c.body as { decisions: Record<string, unknown>[] }).decisions)
+        decided.set(`${String(d.fileId)}|${String(d.account)}`, d);
+      // A currency the person gives makes the server read the file again: a new parse.
+      for (const d of (c.body as { decisions: Record<string, unknown>[] }).decisions)
+        if (d.kind === "account-currency") {
+          currency = String(d.currency);
+          reading = { ...reading, parseId: PARSE2 };
+        }
+      return ok({ version: 2 });
+    },
+    [`GET /v1/import/batches/${BATCH}/readiness`]: () => ok({ ready: false, refusals: [], codes: [] }),
+  };
+  const fake = fakeApi(handlers);
+  const sent = (end: string) =>
+    fake.calls.filter((c) => c.method === "POST" && c.path.endsWith(end)).map((c) => c.body);
+  return { ...fake, sent, decided };
+}
+
+const card = async (name: string) => within(await screen.findByRole("region", { name }));
+const next = () => screen.getByRole("button", { name: "Далі: перевірка" });
+const closed = () => next().getAttribute("aria-disabled") === "true";
+
+beforeEach(() => {
+  installMatchMedia({ width: 1280 });
+  resetAuthState();
+  resetNavigationSession();
+});
+afterEach(cleanup);
+
+describe("ENG-08@engine: the step «Рахунки» of a file read by the new engine", () => {
+  it("ENG-08@engine AC12 FR4, IMP-15@engine FR1 AC3: two accounts — each with its name, operations, period, example row and nothing chosen", async () => {
+    const { client, sent } = api();
+    renderAt(at, client);
+    const first = await card("…4417");
+    expect(first.getByText(/48 (рядків|транзакцій)/)).toBeTruthy();
+    expect(await first.findByText("Corner shop")).toBeTruthy();
+    expect(first.getByText("Corner shop").tagName).toBe("BDI");
+    const second = await card("Savings");
+    expect(await second.findByText("Deposit")).toBeTruthy();
+    expect(screen.queryByText(/Типові рішення вже обрано/)).toBeNull();
+    expect(screen.queryByText("Залишок на сьогодні")).toBeNull();
+    expect(first.queryByText("Ваша відповідь:")).toBeNull();
+    expect(first.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(closed()).toBe(true);
+    expect(screen.getByText(/Лишилось вибрати: \u2068…4417\u2069; \u2068Savings\u2069/)).toBeTruthy();
+    // IMP-15@engine AC3: no account is chosen or made before the person answers.
+    expect(sent("/decisions")).toHaveLength(0);
+  });
+
+  it("ENG-08@engine AC12: one tap chooses the account with its currency; «Далі» opens once every account has one", async () => {
+    const { client, decided } = api();
+    renderAt(at, client);
+    const first = await card("…4417");
+    await userEvent.click(first.getByRole("button", { name: /Це мій наявний: Daily.*Ті самі останні/ }));
+    expect(await first.findByText("Ваша відповідь:")).toBeTruthy();
+    expect(closed()).toBe(true);
+    const second = await card("Savings");
+    await userEvent.click(second.getByRole("button", { name: /^Створити рахунок/ }));
+    await waitFor(() => expect(closed()).toBe(false));
+    expect(second.getByText("Створити рахунок у EUR")).toBeTruthy();
+    await waitFor(() => expect(decided.size).toBe(2));
+    expect(decided.get(`${F1}|a0`)).toMatchObject({ action: "existing", accountId: ACC1 });
+    expect(decided.get(`${F1}|a1`)).toMatchObject({ action: "create", currency: "EUR" });
+    expect(document.activeElement?.textContent).toBe("Змінити");
+  });
+
+  it("ENG-08@engine FR4: «Інший рахунок або валюта» offers every choice of the step, none preselected", async () => {
+    const { client } = api();
+    renderAt(at, client);
+    const second = await card("Savings");
+    await userEvent.click(second.getByRole("button", { name: "Інший рахунок або валюта: Savings" }));
+    const select = second.getByRole("combobox", { name: /Що зробити/ }) as HTMLSelectElement;
+    expect(select.value).toBe("");
+    await userEvent.selectOptions(select, "skip");
+    expect(await second.findByText("Ваша відповідь:")).toBeTruthy();
+  });
+
+  it("ENG-08@engine FR4: an account with another number is never offered for the currency alone", async () => {
+    const { client } = api({ rows: [row(F1, "a0", "…4417"), row(F1, "a1", "…0932")] });
+    renderAt(at, client);
+    const second = await card("…0932");
+    expect(second.queryByRole("button", { name: /Це мій наявний/ })).toBeNull();
+    expect(second.getByRole("button", { name: /^Створити рахунок/ })).toBeTruthy();
+  });
+
+  it("IMP-08@engine FR2: a sure match of the server is «Це мій наявний» beforehand, and can be changed", async () => {
+    const proposed = { accountId: ACC1, sure: true, reasons: [{ kind: "number" }] };
+    const { client, decided } = api({
+      rows: [row(F1, "a0", "…4417", { proposed }), row(F1, "a1", "Savings")],
+    });
+    renderAt(at, client);
+    const first = await card("…4417");
+    expect(first.getByText("Ваша відповідь:")).toBeTruthy();
+    expect(first.getByRole("button", { name: "Змінити: …4417" })).toBeTruthy();
+    expect((await card("Savings")).queryByText("Ваша відповідь:")).toBeNull();
+    await waitFor(() => expect(decided.get(`${F1}|a0`)).toMatchObject({ accountId: ACC1 }));
+    expect(decided.size).toBe(1);
+  });
+
+  it("IMP-08@engine AC4 FR2: «гроші чи борг» of the only account is asked in its card, with no default", async () => {
+    const after = readingOf([], { answers: { tables: { "0": { moneyOrDebt: "debt" } } } });
+    const { client, sent } = api({
+      rows: [row(F1, null, "Card ··4417", { decision: "create" })],
+      reading: readingOf([moneyField]),
+      after,
+    });
+    renderAt(at, client);
+    const one = await card("Card ··4417");
+    expect(one.getAllByRole("group", { name: "Залишок — це ваші гроші чи ваш борг?" })).not.toHaveLength(0);
+    expect(closed()).toBe(true);
+    expect(screen.getByText(/Лишилось вибрати: Залишок — це ваші гроші чи ваш борг\?/)).toBeTruthy();
+    await userEvent.click(one.getByRole("button", { name: "Це мій борг" }));
+    await waitFor(() => expect(closed()).toBe(false));
+    expect(sent("/answers")).toEqual([{ parseId: PARSE, set: { tables: { "0": { moneyOrDebt: "debt" } } } }]);
+    // FR 10: the answer stays visible and can be changed from there.
+    await userEvent.click(screen.getByRole("button", { name: /^Змінити: Залишок/ }));
+    expect(screen.getByRole("button", { name: "Це мої гроші" })).toBeTruthy();
+  });
+
+  it("ENG-08@engine FR6: of several accounts nothing says whose the row is — the question stands apart, one request at a time", async () => {
+    let release = () => {};
+    const { client, sent } = api({
+      reading: readingOf([moneyField]),
+      answer: () => new Promise((r) => (release = () => r(problem(500, "INTERNAL")))),
+    });
+    renderAt(at, client);
+    const debt = await screen.findByRole("button", { name: "Це мій борг" });
+    expect((await card("…4417")).queryByRole("button", { name: "Це мій борг" })).toBeNull();
+    await userEvent.click(debt);
+    await userEvent.click(debt);
+    expect(sent("/answers")).toHaveLength(1);
+    // EC 10: the failed answer keeps what was chosen and can be sent again.
+    const first = await card("…4417");
+    await userEvent.click(first.getByRole("button", { name: /^Створити рахунок/ }));
+    release();
+    await userEvent.click(await screen.findByRole("button", { name: "Спробувати ще раз" }));
+    expect(sent("/answers")).toHaveLength(2);
+    expect(first.getByText("Ваша відповідь:")).toBeTruthy();
+  });
+
+  it("ENG-08@engine FR5: a 409 — the file was read again — reads the step anew", async () => {
+    const { client, calls } = api({
+      reading: readingOf([moneyField]),
+      answer: () => problem(409, "BATCH_STATE_CONFLICT"),
+    });
+    renderAt(at, client);
+    await userEvent.click(await screen.findByRole("button", { name: "Це мої гроші" }));
+    await waitFor(() => expect(calls.filter((c) => c.path.endsWith("/reading")).length).toBe(2));
+    expect(screen.getByText(/Файл тим часом перечитано/)).toBeTruthy();
+  });
+
+  it("ENG-08@engine FR4: with mixed files the old file keeps its table and default; the engine off — no new request", async () => {
+    const mixed = api({ rows: [row(F1, "a0", "…4417"), row(F2, null, "Old file")] });
+    renderAt(at, mixed.client);
+    await card("…4417");
+    const table = within(await screen.findByRole("table"));
+    expect((table.getByRole("combobox") as HTMLSelectElement).value).toBe("create");
+    await waitFor(() => expect([...mixed.decided.keys()]).toEqual([`${F2}|own`]));
+    cleanup();
+    const off = api({ engine: false });
+    renderAt(at, off.client);
+    await screen.findByRole("table");
+    expect(screen.queryByRole("region", { name: "…4417" })).toBeNull();
+    expect(off.calls.filter((c) => /\/(reading|review)/.test(c.path))).toEqual([]);
+  });
+});
+
+/** A reply the test lets through when it wants. */
+function held() {
+  let release = () => {};
+  const wait = new Promise<void>((r) => (release = r));
+  return { wait, release: () => release() };
+}
+const sure = { accountId: ACC1, sure: true, reasons: [{ kind: "number" }] };
+const oldFile = () => within(screen.getByRole("table")).getByRole("combobox") as HTMLSelectElement;
+const rowReads = (calls: Call[]) => calls.filter((c) => c.path.endsWith(`${BATCH}/accounts`)).length;
+const press = (name: string | RegExp) => userEvent.click(screen.getByRole("button", { name }));
+
+describe("ENG-08@engine: a read of the step in place keeps what the person did", () => {
+  const mixed = [row(F1, "a0", "…4417", { proposed: sure }), row(F2, null, "Old file")];
+
+  it("ENG-08@engine FR4: a choice whose save failed survives the re-read and is sent again", async () => {
+    let failing = true;
+    const { client, decided } = api({
+      rows: mixed,
+      reading: readingOf([moneyField]),
+      decide: () => (failing ? problem(500, "INTERNAL") : undefined),
+    });
+    renderAt(at, client);
+    const first = await card("…4417");
+    await userEvent.click(first.getByRole("button", { name: "Змінити: …4417" }));
+    await userEvent.click(first.getByRole("button", { name: /^Створити рахунок/ }));
+    await userEvent.selectOptions(oldFile(), "skip");
+    expect(await screen.findByText(/не вдалося зберегти рішення/)).toBeTruthy();
+    failing = false;
+    await press("Це мої гроші");
+    await waitFor(() => expect(decided.get(`${F2}|own`)).toMatchObject({ action: "skip" }));
+    expect(decided.get(`${F1}|a0`)).toMatchObject({ action: "create" });
+    expect(oldFile().value).toBe("skip");
+  });
+
+  it("ENG-08@engine FR4: the re-read waits for a choice still being saved", async () => {
+    const save = held();
+    let slow = false;
+    const { client, calls } = api({
+      rows: mixed,
+      reading: readingOf([moneyField]),
+      decide: () => (slow ? save.wait.then(() => undefined) : undefined),
+    });
+    renderAt(at, client);
+    await card("…4417");
+    slow = true;
+    await userEvent.selectOptions(oldFile(), "skip");
+    const before = rowReads(calls);
+    await press("Це мої гроші");
+    await new Promise((r) => setTimeout(r, 50));
+    expect(rowReads(calls)).toBe(before);
+    save.release();
+    await waitFor(() => expect(rowReads(calls)).toBeGreaterThan(before));
+    expect(oldFile().value).toBe("skip");
+  });
+
+  it("ENG-08@engine FR4: a choice made while the rows are read again stays", async () => {
+    const read = held();
+    let slow = false;
+    const { client, calls } = api({
+      rows: mixed,
+      reading: readingOf([moneyField]),
+      accounts: () => (slow ? read.wait : undefined),
+    });
+    renderAt(at, client);
+    await card("…4417");
+    slow = true;
+    const before = rowReads(calls);
+    await press("Це мої гроші");
+    await waitFor(() => expect(rowReads(calls)).toBeGreaterThan(before));
+    await userEvent.selectOptions(oldFile(), "skip");
+    read.release();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(oldFile().value).toBe("skip");
+  });
+
+  it("ENG-08@engine FR4: after «це мій борг» the balance offered as money is not kept in the choice", async () => {
+    const offered = { suggestedBalance: { currency: "EUR", amount: "1200.00", date: "2024-05-31" } };
+    const answered = (moneyOrDebt: "money" | "debt") =>
+      readingOf([], { answers: { tables: { "0": { moneyOrDebt } } } });
+    const balances = [{ currency: "EUR", amount: "1200.00" }];
+    const { client, decided } = api({
+      rows: [row(F1, null, "Card", offered)],
+      rowsAfter: [row(F1, null, "Card")],
+      reading: answered("money"),
+      after: answered("debt"),
+    });
+    renderAt(at, client);
+    const one = await card("Card");
+    await userEvent.click(one.getByRole("button", { name: /^Створити рахунок/ }));
+    await waitFor(() => expect(decided.get(`${F1}|own`)).toMatchObject({ balances }));
+    await press(/^Змінити: Залишок/);
+    await press("Це мій борг");
+    await waitFor(() => expect(decided.get(`${F1}|own`)).not.toHaveProperty("balances"));
+    expect(decided.get(`${F1}|own`)).toMatchObject({ action: "create" });
+  });
+
+  it("ENG-08@engine FR4: when the parse fails on a re-read, no default is saved over the new engine's files", async () => {
+    let failing = false;
+    const { client, sent } = api({
+      reading: readingOf([moneyField]),
+      parse: () => (failing ? problem(503, "MODULE_UNAVAILABLE") : undefined),
+    });
+    renderAt(at, client);
+    await card("…4417");
+    failing = true;
+    await press("Це мої гроші");
+    expect(await screen.findByRole("button", { name: /Спробувати|Повторити/ })).toBeTruthy();
+    expect(sent("/decisions")).toHaveLength(0);
+  });
+
+  it("ENG-08@engine FR5: a currency applied reads the file anew; «Повторити» keeps the parse it was asked for", async () => {
+    let failing = true;
+    const reading = { currency: "EUR", currencyBasis: "header", multiCurrency: false };
+    const { client, sent } = api({
+      rows: [row(F1, null, "Card", reading)],
+      reading: readingOf([moneyField]),
+      after: readingOf([moneyField]),
+      answer: () => (failing ? problem(500, "INTERNAL") : ok({ state: "parsed", reopened: [] })),
+    });
+    renderAt(at, client);
+    await userEvent.click(await screen.findByRole("button", { name: "Це мій борг" }));
+    await screen.findByRole("button", { name: "Спробувати ще раз" });
+    await press("Змінити валюту рахунку Card");
+    const dialog = within(screen.getByRole("dialog"));
+    await userEvent.click(dialog.getByRole("radio", { name: /У кількох валютах/ }));
+    const apply = dialog.getByRole("button", { name: "Перечитати файл з цим вибором" });
+    await waitFor(() => expect(apply.getAttribute("aria-disabled")).not.toBe("true"));
+    await userEvent.click(apply);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await press("Спробувати ще раз");
+    await waitFor(() => expect(sent("/answers")).toHaveLength(2));
+    failing = false;
+    await press("Це мої гроші");
+    await waitFor(() => expect(sent("/answers")).toHaveLength(3));
+    expect(sent("/answers").map((b) => (b as { parseId: string }).parseId)).toEqual([PARSE, PARSE, PARSE2]);
+  });
+
+  it("ENG-08@engine FR4: after an answer to the file's question the focus goes to «Змінити»", async () => {
+    const after = readingOf([], { answers: { tables: { "0": { moneyOrDebt: "debt" } } } });
+    const { client } = api({ reading: readingOf([moneyField]), after });
+    renderAt(at, client);
+    await userEvent.click(await screen.findByRole("button", { name: "Це мій борг" }));
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Змінити: Залишок/),
+    );
+  });
+
+  it("ENG-08@engine FR4: with no card, «Далі» says the file's question waits", async () => {
+    const offer = { offer: { fileIds: [F1], reasons: [] } };
+    const { client } = api({ rows: [row(F1, null, "Card", offer)], reading: readingOf([moneyField]) });
+    renderAt(at, client);
+    expect(await screen.findByText(/Лишилось вибрати: Залишок — це ваші гроші чи ваш борг\?/)).toBeTruthy();
+  });
+
+  it("IMP-15@main-flows AC9: an untouched card of a column offers «Прибрати колонку» and no field of a choice", async () => {
+    const column = { source: "column", awaitsConfirmation: true };
+    const { client } = api({ rows: [row(F1, "a0", "…4417", column), row(F1, "a1", "Savings", column)] });
+    renderAt(at, client);
+    const first = await card("…4417");
+    expect(first.getByRole("button", { name: /Прибрати колонку.*…4417/ })).toBeTruthy();
+    expect(first.queryByText("Залишок на сьогодні")).toBeNull();
+    expect(first.queryByRole("combobox")).toBeNull();
+  });
+});
+
+describe("ENG-08@engine AC12: the card of «Перевірка» and the questions of «Рахунки»", () => {
+  const review = `#${importPath(BATCH, "review")}`;
+  const amounts = {
+    field: "date-order",
+    variants: (["dmy", "mdy"] as const).map((dateOrder) => ({
+      answers: { tables: { "0": { dateOrder } } },
+      reads: [readOf(1, dateOrder === "dmy" ? "2024-05-03" : "2024-03-05", "12.50")],
+    })),
+  };
+  const open = (refusals: unknown[], reading: Reading) =>
+    fakeApi({
+      [`GET /v1/import/batches/${BATCH}`]: () =>
+        ok({
+          id: BATCH,
+          state: "needs-review",
+          version: 1,
+          files: { accepted: 1, rejected: 0 },
+          fileList: [{ id: F1, position: 1, fileName: "synthetic.csv", status: "accepted", format: "csv" }],
+        }),
+      [`GET /v1/import/batches/${BATCH}/parse`]: () =>
+        ok({
+          batch: { id: BATCH, state: "needs-review" },
+          progress: { pending: 0, parsed: 1, failed: 0 },
+          files: [
+            {
+              fileId: F1,
+              state: "parsed",
+              accountId: null,
+              rowCount: 3,
+              checks: {
+                currency: "EUR",
+                flags: [],
+                engine: { open: reading.open.map(({ field, table }) => ({ field, table })), review: null },
+              },
+            },
+          ],
+        }),
+      [`GET /v1/import/batches/${BATCH}/readiness`]: () =>
+        ok({ ready: false, refusals, codes: [], files: [] }),
+      [`GET /v1/import/batches/${BATCH}/decisions`]: () => ok({ decisions: [], nextCursor: null }),
+      [`GET /v1/import/batches/${BATCH}/files/${F1}/reading`]: () => ok({ reading }),
+      [`GET /v1/import/batches/${BATCH}/files/${F1}/review`]: () =>
+        ok({
+          counts: {
+            rows: 0,
+            states: { ok: 0, "needs-review": 0, "needs-clarification": 0, error: 0, excluded: 0 },
+            changed: 0,
+            signUnconfirmed: 0,
+          },
+          signGroup: { rows: 0, action: null },
+          analysis: { columns: [], dates: null, numbers: null, sign: null },
+        }),
+      [`GET /v1/import/batches/${BATCH}/files/${F1}/review/rows`]: () => ok({ items: [], nextCursor: null }),
+      [`GET /v1/import/batches/${BATCH}/files/${F1}/duplicates`]: () => ok({ items: [], nextCursor: null }),
+    });
+  const toAccounts = async () =>
+    (await screen.findAllByRole("link", { name: "Визначити рахунки" })).map((a) => a.getAttribute("href"));
+  /** The card of the file: it names the file. */
+  const fileCard = () => screen.queryByText("synthetic.csv", { selector: "p bdi" });
+  const message = { uk: "Визначте рахунки файлу", en: "Decide the file's accounts" };
+
+  it("ENG-08@engine AC12: the card does not open before the account and its currency are chosen", async () => {
+    const waiting = [{ code: "file-accounts", message, files: [{ fileId: F1 }] }];
+    renderAt(review, open(waiting, readingOf([amounts])).client);
+    expect(await toAccounts()).toContain(at);
+    expect(fileCard()).toBeNull();
+  });
+
+  it("ENG-08@engine AC12: the card opens once they are chosen", async () => {
+    renderAt(review, open([], readingOf([amounts])).client);
+    expect(await screen.findByText("synthetic.csv", { selector: "p bdi" })).toBeTruthy();
+  });
+
+  it("ENG-08@engine FR4 FR6: «гроші чи борг» is not asked again on the card and the way to it stays", async () => {
+    renderAt(review, open([], readingOf([moneyField, amounts])).client);
+    expect(await screen.findByText(/Спершу дайте відповідь про рахунки/)).toBeTruthy();
+    expect(await toAccounts()).toContain(at);
+    expect(fileCard()).toBeNull();
+    expect(screen.queryByText(/ваші гроші чи ваш борг/)).toBeNull();
+  });
+});
+
+describe("IMP-08@engine FR2: a choice belongs to the account it was made for, not to its key", () => {
+  const settled = () => new Promise((r) => setTimeout(r, 300));
+  /** `a0` names another account after the file is read again; the server has dropped what was said of the old one. */
+  function moving(proposed: Record<string, unknown>, reply: Reply) {
+    let moved = false;
+    const model = api({
+      rows: [row(F1, "a0", "…4417", proposed), row(F1, "a1", "Savings")],
+      reading: readingOf([moneyField]),
+      answer: () => {
+        moved = true;
+        model.decided.clear();
+        return reply;
+      },
+      listed: () => (moved ? [row(F1, "a0", "Savings"), row(F1, "a1", "…4417")] : undefined),
+    });
+    return model;
+  }
+  const answered = ok({ state: "parsed", parseId: PARSE, reopened: [] });
+
+  it("ENG-08@engine FR4: a choice is not moved onto another account that took its key after an answer", async () => {
+    const { client, decided } = moving({}, answered);
+    renderAt(at, client);
+    await userEvent.click((await card("…4417")).getByRole("button", { name: /Це мій наявний: Daily/ }));
+    await waitFor(() => expect(decided.size).toBe(1));
+    await press("Це мої гроші");
+    await settled();
+    expect(decided.size).toBe(0);
+  });
+
+  it("ENG-08@engine FR4: nor after a 409, when the file was read again elsewhere", async () => {
+    const { client, decided } = moving({}, problem(409, "BATCH_STATE_CONFLICT"));
+    renderAt(at, client);
+    await userEvent.click((await card("…4417")).getByRole("button", { name: /Це мій наявний: Daily/ }));
+    await waitFor(() => expect(decided.size).toBe(1));
+    await press("Це мої гроші");
+    await settled();
+    expect(decided.size).toBe(0);
+  });
+
+  it("IMP-08@engine FR2: a sure offer of one account is not kept for another under the same key", async () => {
+    const { client, decided } = moving({ proposed: sure }, answered);
+    renderAt(at, client);
+    await card("…4417");
+    await waitFor(() => expect(decided.size).toBe(1));
+    await press("Це мої гроші");
+    await settled();
+    expect(decided.size).toBe(0);
+  });
+
+  it("ENG-08@engine FR4: the same name with another period under the same key does not keep the choice", async () => {
+    let moved = false;
+    const june = { period: { from: "2024-06-01", to: "2024-06-30" } };
+    const { client, decided } = api({
+      rows: [row(F1, "a0", "…4417"), row(F1, "a1", "Savings")],
+      reading: readingOf([moneyField]),
+      answer: () => {
+        moved = true;
+        decided.clear();
+        return answered;
+      },
+      listed: () => (moved ? [row(F1, "a0", "…4417", june), row(F1, "a1", "Savings")] : undefined),
+    });
+    renderAt(at, client);
+    await userEvent.click((await card("…4417")).getByRole("button", { name: /Це мій наявний: Daily/ }));
+    await waitFor(() => expect(decided.size).toBe(1));
+    await press("Це мої гроші");
+    await settled();
+    expect(decided.size).toBe(0);
+  });
+
+  it("IMP-08@engine FR2: an offer that is not sure is not chosen beforehand", async () => {
+    const { client, sent } = api({
+      rows: [row(F1, null, "Card", { proposed: { ...sure, sure: false } })],
+    });
+    renderAt(at, client);
+    await card("Card");
+    await settled();
+    expect(sent("/decisions")).toEqual([]);
+    expect(closed()).toBe(true);
+  });
+
+  it("ENG-08@engine FR4: an account of another currency is not a variant", async () => {
+    const { client } = api({ rows: [row(F1, null, "Card", { currency: "USD" })] });
+    renderAt(at, client);
+    const one = await card("Card");
+    expect(one.queryByRole("button", { name: /Це мій наявний: Daily/ })).toBeNull();
+  });
+});
+
+describe("IMP-08@engine FR2: the step says why an account is offered and never offers one for its currency", () => {
+  for (const sureFlag of [true, false])
+    it(`IMP-08@engine FR2: the card says why the account is offered, sure=${sureFlag}`, async () => {
+      const proposed = { accountId: ACC1, sure: sureFlag, reasons: [{ kind: "number" }] };
+      const { client } = api({ rows: [row(F1, "a0", "…9999", { proposed }), row(F1, "a1", "Savings")] });
+      renderAt(at, client);
+      const c = await card("…9999");
+      const line = c.getByText(/збігається номер картки чи рахунку/).parentElement!;
+      expect(/перевірте/i.test(line.textContent!)).toBe(!sureFlag);
+      expect(line.textContent!.startsWith("!")).toBe(!sureFlag);
+      // The offered account is one variant of the card, not a second button beside it.
+      expect(within(line).queryByRole("button")).toBeNull();
+      expect((await card("Savings")).queryByRole("button", { name: /Це мій наявний/ })).toBeNull();
+    });
+});
+
+describe("IMP-08@engine FR2: a re-read moves no choice through its target or through a currency applied", () => {
+  const settled = () => new Promise((r) => setTimeout(r, 300));
+  const header = { currencyBasis: "header", multiCurrency: false };
+
+  for (const swapped of [true, false])
+    it(`ENG-08@engine FR4: «Додати до іншого…» is kept only while its target is the same account, swapped=${swapped}`, async () => {
+      let read = false;
+      const base = [row(F1, "a0", "Card"), row(F1, "a1", "Savings"), row(F1, "a2", "Trips")];
+      const { client, decided } = api({
+        rows: base,
+        reading: readingOf([moneyField]),
+        answer: () => {
+          read = true;
+          decided.clear();
+          return ok({ state: "parsed", parseId: PARSE, reopened: [] });
+        },
+        listed: () =>
+          read && swapped ? [base[0]!, row(F1, "a1", "Trips"), row(F1, "a2", "Savings")] : undefined,
+      });
+      renderAt(at, client);
+      for (const name of ["Savings", "Trips"])
+        await userEvent.click((await card(name)).getByRole("button", { name: /Створити рахунок/ }));
+      await press("Інший рахунок або валюта: Card");
+      const pick = async (index: number, option: string) =>
+        userEvent.selectOptions((await card("Card")).getAllByRole("combobox")[index]!, option);
+      await pick(0, "Додати до іншого…");
+      await pick(1, "Savings");
+      await waitFor(() => expect(decided.get(`${F1}|a0`)).toMatchObject({ action: "merge", into: "a1" }));
+      await press("Це мої гроші");
+      await settled();
+      expect(decided.has(`${F1}|a0`)).toBe(!swapped);
+    });
+
+  /** Applies a currency to `of`; the file is then read as `after`, and the server has dropped the choices. */
+  async function applied(of: string, choice: RegExp, after: ReturnType<typeof row>[]) {
+    let read = false;
+    const m = api({
+      rows: [row(F1, "a0", "Card", header), row(F1, "a1", "…4417", header), row(F1, "a2", "Trips", header)],
+      listed: () => {
+        if (!read && [...m.decided.values()].some((d) => d.kind === "account-currency")) {
+          read = true;
+          m.decided.clear();
+        }
+        return read ? after : undefined;
+      },
+    });
+    renderAt(at, m.client);
+    await userEvent.click((await card("…4417")).getByRole("button", { name: choice }));
+    await waitFor(() => expect(m.decided.size).toBe(1));
+    await press(`Змінити валюту рахунку ${of}`);
+    const dialog = within(screen.getByRole("dialog"));
+    await userEvent.click(dialog.getByRole("radio", { name: /У кількох валютах/ }));
+    const apply = dialog.getByRole("button", { name: "Перечитати файл з цим вибором" });
+    await waitFor(() => expect(apply.getAttribute("aria-disabled")).not.toBe("true"));
+    await userEvent.click(apply);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await settled();
+    return m.decided;
+  }
+  const swappedRows = [
+    row(F1, "a0", "Card", header),
+    row(F1, "a1", "Trips", header),
+    row(F1, "a2", "…4417", header),
+  ];
+
+  it("ENG-08@engine FR4: a currency applied to one account moves no choice of another", async () => {
+    expect((await applied("Card", /Це мій наявний: Daily/, swappedRows)).size).toBe(0);
+  });
+
+  it("ENG-08@engine FR4: nor the choice of the account whose currency was applied", async () => {
+    expect((await applied("…4417", /Створити рахунок/, swappedRows)).size).toBe(0);
+  });
+
+  it("ENG-08@engine FR5: the account whose currency was applied keeps its choice while it is the same one", async () => {
+    const several = { ...header, multiCurrency: true, currency: "USD" };
+    const after = [
+      row(F1, "a0", "Card", header),
+      row(F1, "a1", "…4417", several),
+      row(F1, "a2", "Trips", header),
+    ];
+    const decided = await applied("…4417", /Створити рахунок/, after);
+    expect(decided.get(`${F1}|a1`)).toMatchObject({ action: "create", name: "…4417" });
+  });
+});
