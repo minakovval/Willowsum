@@ -16,7 +16,7 @@ import {
   type ParsePorts,
   type SealedParse,
 } from "./parse.ts";
-import { createReparseGate, type ReparseContext } from "./reparse.ts";
+import { applyAnswers, createReparseGate, type ReparseContext } from "./reparse.ts";
 import { slotOf, type Decided, type DecisionInput, type FileReview } from "./review.ts";
 
 const HOUSEHOLD = "00000000-0000-4000-8000-000000000001";
@@ -51,6 +51,16 @@ const proven = (...above: string[]) => {
 };
 const PLAIN = proven("Opening balance;;;1000.00");
 const LIMIT = proven("Credit limit;;;5000.00", "Opening balance;;;1000.00");
+/** One balance over the rows of two cards: the split is asked, and what the balance counts. */
+const TWO_CARDS = (() => {
+  let balance = 100000;
+  const lines = CENTS.map((cents, at) => {
+    balance += cents;
+    const card = at % 2 ? "5168 **** **** 0042" : "4149 **** **** 0043";
+    return `${13 + at}.04.2026;Shop ${at};${card};${(cents / 100).toFixed(2)};${(balance / 100).toFixed(2)}`;
+  });
+  return encode(["Date;Description;Card;Amount;Balance", ...lines].join("\n"));
+})();
 const CARD = "4111111111111111";
 /** Nothing proves which figure is the sum, and the card column names two accounts. */
 const UNSUMMED = encode(
@@ -191,6 +201,12 @@ async function world(bytes: Uint8Array, setup: Setup = {}) {
     open: () => sealed().engine!.open,
     amounts: () => sealed().events.events.map((e) => e.legs[0]?.amount),
     view: () => engineReadingOf(ctx, BATCH, FILE),
+    decisions: () => decisions.map((d) => d.slot),
+    accounts: () => reviews[0]!.checks.accounts?.accounts.map((a) => a.key),
+    /** The fields that hold «Застосувати». */
+    holding: () => reviews[0]!.checks.engine!.open.map((o) => o.field),
+    answer: (set: EngineAnswers) =>
+      applyAnswers(ctx, "member", BATCH, FILE, { parseId: parse.parseId, set }).then((h) => h.result),
     /** The sealed reading as an earlier version wrote it. */
     age() {
       const old = sealed() as unknown as {
@@ -287,6 +303,58 @@ describe("ENG-08@engine FR 4: the account chosen or created on «Рахунки�
     w.keep(answered("2", "debt"));
     await w.choose(create);
     expect(w.stored()?.tables?.["2"]?.moneyOrDebt).toBeUndefined();
+  });
+});
+
+describe("ENG-08@engine FR 4: «Створити рахунок» of a file that is several accounts now", () => {
+  /** As `decide` stores it: with the name and the currency the account is made under. */
+  const named = own("create", { name: "Card", currency: "EUR" });
+
+  it("a file then split into several accounts asks «гроші чи борг» again", async () => {
+    const w = await world(TWO_CARDS);
+    expect(asksKind(w)).toBe(true);
+    await w.choose(named);
+    expect(asksKind(w)).toBe(false);
+    await w.answer({ accounts: { split: "several" } });
+    expect(w.accounts()).toEqual(["a0", "a1"]);
+    expect(w.decisions()).toEqual([]);
+    expect(w.inputs.at(-1)).not.toHaveProperty("newAccountHolds");
+    expect(asksKind(w)).toBe(true);
+    expect(w.holding()).toContain("money-or-debt");
+  });
+
+  it("an answer given on its word is asked again; the split stays", async () => {
+    const w = await world(TWO_CARDS);
+    await w.choose(named);
+    w.keep(answered("1", "money"));
+    const { reopened } = await w.answer({ accounts: { split: "several" } });
+    expect(reopened).toContainEqual({ table: 1, field: "moneyOrDebt" });
+    expect(w.stored()).toEqual({ accounts: { split: "several" } });
+    expect(asksKind(w)).toBe(true);
+  });
+
+  it("a file that stays one account keeps the choice and what it says", async () => {
+    const w = await world(TWO_CARDS);
+    await w.choose(named);
+    await w.answer({ accounts: { split: "one" } });
+    expect(w.decisions()).toEqual([slotOf(named)]);
+    expect(w.inputs.at(-1)).toMatchObject({ newAccountHolds: "money" });
+    expect(asksKind(w)).toBe(false);
+  });
+});
+
+describe("ENG-08@engine FR 4: a change of mind about «Створити рахунок»", () => {
+  it.each([
+    ["skipped", own("skip")],
+    ["only a default", own("create", { byDefault: true })],
+  ])("%s: the file is read without the word, and what stood on it is asked again", async (_, next) => {
+    const w = await world(PLAIN);
+    await w.choose(create);
+    w.keep(answered("2", "money"));
+    expect(await w.choose(next)).toBe(1);
+    expect(w.inputs.at(-1)).not.toHaveProperty("newAccountHolds");
+    expect(w.stored()?.tables?.["2"]?.moneyOrDebt).toBeUndefined();
+    expect(asksKind(w)).toBe(true);
   });
 });
 
