@@ -420,9 +420,9 @@ describe("templates order the card of the new engine", () => {
     expect(file.recipe).toBeNull();
   });
 
-  it("IMP-07 requirement FR-1: where the new engine makes no statement the template is still not applied", async () => {
+  it("IMP-07 requirement FR-1: where the file has a column of accounts the template only puts its variant first", async () => {
     const space = await newSpace();
-    // The old reading names two accounts, the new one counts no block: the old reading stands.
+    // The old reading names two accounts and used to replace the new one; ENG-08@engine FR 16: the new one stands.
     const bytes = text([
       "Date;Account;Description;Amount",
       "03.04.2026;Main;A;-10.00",
@@ -432,7 +432,10 @@ describe("templates order the card of the new engine", () => {
     ]);
     await saveTemplate(space, "Банк", bytes, dated("dmy"));
     const batch = await parsed(space, bytes, { accountId: space.card });
-    expect((await card(space, batch)).reading).toBeNull();
+    expect(orders((await card(space, batch)).reading)).toEqual([
+      ["dmy", "Банк"],
+      ["mdy", null],
+    ]);
     expect((await fileOf(space, batch)).recipe).toBeNull();
     expect(await uses(space)).toBe(0);
   });

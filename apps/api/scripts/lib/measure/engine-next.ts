@@ -183,7 +183,7 @@ const coversIn = ({ proof, other }: Cover): { covers: Property[]; unproven: Prop
   unproven: [...proof].filter((p) => !other.has(p)),
 });
 
-type Statement = NonNullable<ReturnType<typeof statementOfEngine>>;
+type Statement = ReturnType<typeof statementOfEngine>;
 
 /** The statement and the engine's marks and open fields as the measure's reading. */
 export function nextReading(reading: EngineReading, { parsed }: Statement): Reading {
@@ -305,7 +305,7 @@ function engineOf(
   input: NextInput,
   old: Old,
   answers: EngineAnswers,
-): { engine: EngineReading; statement: ReturnType<typeof statementOfEngine> } | null {
+): { engine: EngineReading; statement: Statement } | null {
   try {
     const engine = readEngineFile(bytes, input, answers, zlibUnzip);
     return { engine, statement: statementOfEngine(old, engine, input.account?.holds ?? null, false, null) };
@@ -320,12 +320,8 @@ function attempt(bytes: Uint8Array, input: NextInput, old: Old, answers: EngineA
   const { engine, statement } = made;
   const accounts = engine.blocks.filter(({ owner }) => owner.value !== "skip");
   if (engine.refused || accounts.length > MAX_FILE_ACCOUNTS) return { reading: REFUSED };
-  // The old reading names more accounts than the new one sees: the product goes on with the old one.
-  const events = (statement?.parsed ?? old).events.events;
-  if (events.length === 0) return { reading: REFUSED };
-  return statement
-    ? { reading: nextReading(engine, statement), engine, statement }
-    : { reading: todayReading(old), engine };
+  if (statement.parsed.events.events.length === 0) return { reading: REFUSED };
+  return { reading: nextReading(engine, statement), engine, statement };
 }
 
 export interface Followed {
@@ -400,8 +396,8 @@ export function nextEngine(inspector = inProcessInspector()): Engine {
     const old = await oldOf(bytes, input);
     if (old === null) return null;
     const { reading, statement } = attempt(bytes, inputOf(input, old, null), old, {});
-    if (!reading.read || reading.balance !== "verified") return null;
-    const bounds = (statement?.parsed ?? old).checks.bounds;
+    if (!statement || reading.balance !== "verified") return null;
+    const bounds = statement.parsed.checks.bounds;
     if (!bounds?.end || bounds.closing === null) return null;
     return {
       account: "chosen",
@@ -426,10 +422,7 @@ export function nextEngine(inspector = inProcessInspector()): Engine {
       return {
         ...first.reading,
         get outcome() {
-          // The old reading stands where no statement is made of the engine's: its questions are not the card's.
-          return first.statement
-            ? outcomeOfFields(first.engine!.open, walked().deadEnd)
-            : first.reading.outcome;
+          return outcomeOfFields(first.engine!.open, walked().deadEnd);
         },
         get offered() {
           const { operations } = walked();

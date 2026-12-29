@@ -108,7 +108,7 @@ const HINT_READS = 4;
 
 export type EngineAnswer =
   | { readonly refusal: string }
-  | { readonly made: EngineStatement | null; readonly remembered?: readonly RememberedTable[] };
+  | { readonly made: EngineStatement; readonly remembered?: readonly RememberedTable[] };
 
 type Previous = Pick<ReviewBatchesTx, "previousStatement"> & {
   decisions(batchId: string): Promise<readonly Decided[]>;
@@ -311,7 +311,7 @@ async function withMemory(
   const { accountMemory, readEngine } = ports;
   const { householdId, accountId, account, bytes } = file;
   if (!accountMemory || !readEngine || accountId === null || account === null) return answer;
-  if (!("made" in answer) || !answer.made) return answer;
+  if (!("made" in answer)) return answer;
   const run = (held: EngineAnswers) => readEngine(bytes, input, held);
   const { made } = answer;
   const history = historyOf(tx, ports, file, made);
