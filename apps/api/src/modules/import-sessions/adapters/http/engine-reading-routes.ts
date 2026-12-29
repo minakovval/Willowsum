@@ -158,6 +158,9 @@ const readingSchema = z.object({
           column: z.number().int(),
           header: z.string().nullable(),
           role: code.nullable(),
+          /** ENG-06@engine FR 7: how the role is known; absent in a reading stored before it was kept. */
+          basis: z.enum(["proof", "strong", "person", "open"]).optional(),
+          because: code.optional(),
         }),
       ),
       /** How many rows of the table an answer about it touches. */

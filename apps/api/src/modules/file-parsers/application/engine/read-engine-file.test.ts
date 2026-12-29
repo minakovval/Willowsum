@@ -378,3 +378,23 @@ describe("ENG-07 a figure or a row is counted once over the tables of one accoun
     expect(readEngineFile(file, input, {}, zlibUnzip).status.status).toBe("unverified");
   });
 });
+
+describe("ENG-06@engine FR 7: «by the numbers» only where the numbers prove", () => {
+  const amountOf = (closing: string) =>
+    read([
+      "Opening balance;;100.00",
+      `Closing balance;;${closing}`,
+      "Date;Description;Amount",
+      "13.05.2026;A;10.00",
+      "14.05.2026;B;5.00",
+      "15.05.2026;C;100.00",
+    ]).tables[0]!.columns[2];
+
+  it("ENG-06@engine FR 7: printed ends that add up are a proof", () => {
+    expect(amountOf("215.00")).toMatchObject({ role: "amount", basis: "proof", because: "balance-chain" });
+  });
+
+  it("ENG-06@engine FR 7: printed ends that do not add up prove no column", () => {
+    expect(amountOf("999.00")).toMatchObject({ role: "amount", basis: "strong", because: "cell-shape" });
+  });
+});

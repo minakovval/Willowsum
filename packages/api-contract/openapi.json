@@ -57692,6 +57692,19 @@
                                               "type": "null"
                                             }
                                           ]
+                                        },
+                                        "basis": {
+                                          "type": "string",
+                                          "enum": [
+                                            "proof",
+                                            "strong",
+                                            "person",
+                                            "open"
+                                          ]
+                                        },
+                                        "because": {
+                                          "type": "string",
+                                          "x-extensible-enum": true
                                         }
                                       },
                                       "required": [

@@ -869,6 +869,8 @@ interface Chosen {
   readonly stuck?: Read | undefined;
   /** The records to ask the class of, also while no reading is shown. */
   readonly asked: readonly OpenChoice[];
+  /** The amount is the only column there is, and the printed ends did not prove it. */
+  readonly unproven?: true;
 }
 
 /** Every record one of these readings asks about, the first reading's variants standing. */
@@ -1039,7 +1041,16 @@ function byPrintedEnds(context: Context, found: Enumeration, live: readonly Read
   const decided = decideAny(read.direction);
   const proven = decided.rows.every((row) => row.amount !== null);
   if (!proven && endsOff(read, decided) === null) return null;
-  return { read, amount: set.amount, balance: null, rivals: [read], live: [set], asked: askedByAny([read]) };
+  const byNumbers = decided.rows.every((row) => row.amount !== null && row.rule.basis === "proof");
+  return {
+    read,
+    amount: set.amount,
+    balance: null,
+    rivals: [read],
+    live: [set],
+    asked: askedByAny([read]),
+    ...(!byNumbers && { unproven: true as const }),
+  };
 }
 
 const signsOf = (direction: Direction): string =>
@@ -2110,7 +2121,7 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
     {
       amount: chosen.amount,
       balance,
-      basis: person ? "person" : "proof",
+      basis: person ? "person" : chosen.unproven ? "strong" : "proof",
       sides,
       sidesBy: direction?.rows.some((row) => row.amount && row.rule.basis === "person") ? "person" : "proof",
       date,

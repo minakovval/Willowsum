@@ -26086,6 +26086,9 @@ export interface operations {
                             };
                             tables: {
                                 columns: {
+                                    /** @enum {string} */
+                                    basis?: "proof" | "strong" | "person" | "open";
+                                    because?: string;
                                     column: number;
                                     header: string | null;
                                     role: string | null;

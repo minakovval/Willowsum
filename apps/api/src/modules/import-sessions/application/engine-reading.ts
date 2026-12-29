@@ -353,8 +353,14 @@ export async function engineReadingOf(
       counts: classCounts(engine),
       tables: engine.tables.map((table, at) => ({
         firstRecord: table.firstRecord,
-        // What the file proves of a column is for account memory, not for the card.
-        columns: table.columns.map(({ column, header, role }) => ({ column, header, role })),
+        // The card says why a column has its role (ENG-06@engine FR 7); its look and `facts` are for account memory.
+        columns: table.columns.map(({ column, header, role, basis, because }) => ({
+          column,
+          header,
+          role,
+          ...(basis && { basis }),
+          ...(because && { because }),
+        })),
         roles: table.roles,
         rows: rows[at]!,
         operations: [],
