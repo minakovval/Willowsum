@@ -20,6 +20,8 @@ const F2 = "00000000-0000-4000-8000-0000000000f2";
 const ACC = "00000000-0000-4000-8000-000000000a01";
 const TX = "00000000-0000-4000-8000-0000000000c1";
 const BASE = `/v1/import/batches/${BATCH}`;
+/** One function for every render: the hooks take their callbacks as stable. */
+const nothing = () => {};
 const ok = (body: unknown): Reply => ({ status: 200, body });
 const refused = (status: number, code: string): Reply => {
   const r = problem(status, code) as Exclude<Reply, "network">;
@@ -231,7 +233,7 @@ for (const slow of [5, 40])
 it("ENG-08@engine FR 16: an unsaved choice of the old reading is not sent after the re-reading", async () => {
   let fail = false;
   const f = api({ [`POST ${BASE}/decisions`]: () => (fail ? problem(500, "INTERNAL") : ok({ version: 2 })) });
-  const { result } = renderHook(() => useAccountsStep(BATCH), { wrapper: f.wrapper });
+  const { result } = renderHook(() => useAccountsStep(BATCH, nothing, nothing), { wrapper: f.wrapper });
   await waitFor(() => expect(result.current.view.kind).toBe("ready"));
   await act(() => wait(50));
   fail = true;
@@ -265,7 +267,7 @@ it("ENG-08@engine FR 16: card answer 409 read-again leads to the panel, on both 
   const { result } = renderHook(
     () => {
       const s = useQuestionsStep(BATCH);
-      return { s, a: useEngineAnswer(BATCH, () => {}) };
+      return { s, a: useEngineAnswer(BATCH, nothing, nothing) };
     },
     { wrapper: f.wrapper },
   );
@@ -387,7 +389,7 @@ it("ENG-08@engine FR 16: a pending «Далі» does not leave when the save is 
       return refuse ? refused(422, "IMPORT_DECISION_INVALID") : ok({ version: 2 });
     },
   });
-  const { result } = renderHook(() => useAccountsStep(BATCH), { wrapper: f.wrapper });
+  const { result } = renderHook(() => useAccountsStep(BATCH, nothing, nothing), { wrapper: f.wrapper });
   await waitFor(() => expect(result.current.view.kind).toBe("ready"));
   await act(() => wait(50));
   let left = 0;
