@@ -679,3 +679,88 @@ describe("IMP-08@engine FR2: the step says why an account is offered and never o
       expect((await card("Savings")).queryByRole("button", { name: /Це мій наявний/ })).toBeNull();
     });
 });
+
+describe("IMP-08@engine FR2: a re-read moves no choice through its target or through a currency applied", () => {
+  const settled = () => new Promise((r) => setTimeout(r, 300));
+  const header = { currencyBasis: "header", multiCurrency: false };
+
+  for (const swapped of [true, false])
+    it(`ENG-08@engine FR4: «Додати до іншого…» is kept only while its target is the same account, swapped=${swapped}`, async () => {
+      let read = false;
+      const base = [row(F1, "a0", "Card"), row(F1, "a1", "Savings"), row(F1, "a2", "Trips")];
+      const { client, decided } = api({
+        rows: base,
+        reading: readingOf([moneyField]),
+        answer: () => {
+          read = true;
+          decided.clear();
+          return ok({ state: "parsed", parseId: PARSE, reopened: [] });
+        },
+        listed: () =>
+          read && swapped ? [base[0]!, row(F1, "a1", "Trips"), row(F1, "a2", "Savings")] : undefined,
+      });
+      renderAt(at, client);
+      for (const name of ["Savings", "Trips"])
+        await userEvent.click((await card(name)).getByRole("button", { name: /Створити рахунок/ }));
+      await press("Інший рахунок або валюта: Card");
+      const pick = async (index: number, option: string) =>
+        userEvent.selectOptions((await card("Card")).getAllByRole("combobox")[index]!, option);
+      await pick(0, "Додати до іншого…");
+      await pick(1, "Savings");
+      await waitFor(() => expect(decided.get(`${F1}|a0`)).toMatchObject({ action: "merge", into: "a1" }));
+      await press("Це мої гроші");
+      await settled();
+      expect(decided.has(`${F1}|a0`)).toBe(!swapped);
+    });
+
+  /** Applies a currency to `of`; the file is then read as `after`, and the server has dropped the choices. */
+  async function applied(of: string, choice: RegExp, after: ReturnType<typeof row>[]) {
+    let read = false;
+    const m = api({
+      rows: [row(F1, "a0", "Card", header), row(F1, "a1", "…4417", header), row(F1, "a2", "Trips", header)],
+      listed: () => {
+        if (!read && [...m.decided.values()].some((d) => d.kind === "account-currency")) {
+          read = true;
+          m.decided.clear();
+        }
+        return read ? after : undefined;
+      },
+    });
+    renderAt(at, m.client);
+    await userEvent.click((await card("…4417")).getByRole("button", { name: choice }));
+    await waitFor(() => expect(m.decided.size).toBe(1));
+    await press(`Змінити валюту рахунку ${of}`);
+    const dialog = within(screen.getByRole("dialog"));
+    await userEvent.click(dialog.getByRole("radio", { name: /У кількох валютах/ }));
+    const apply = dialog.getByRole("button", { name: "Перечитати файл з цим вибором" });
+    await waitFor(() => expect(apply.getAttribute("aria-disabled")).not.toBe("true"));
+    await userEvent.click(apply);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await settled();
+    return m.decided;
+  }
+  const swappedRows = [
+    row(F1, "a0", "Card", header),
+    row(F1, "a1", "Trips", header),
+    row(F1, "a2", "…4417", header),
+  ];
+
+  it("ENG-08@engine FR4: a currency applied to one account moves no choice of another", async () => {
+    expect((await applied("Card", /Це мій наявний: Daily/, swappedRows)).size).toBe(0);
+  });
+
+  it("ENG-08@engine FR4: nor the choice of the account whose currency was applied", async () => {
+    expect((await applied("…4417", /Створити рахунок/, swappedRows)).size).toBe(0);
+  });
+
+  it("ENG-08@engine FR5: the account whose currency was applied keeps its choice while it is the same one", async () => {
+    const several = { ...header, multiCurrency: true, currency: "USD" };
+    const after = [
+      row(F1, "a0", "Card", header),
+      row(F1, "a1", "…4417", several),
+      row(F1, "a2", "Trips", header),
+    ];
+    const decided = await applied("…4417", /Створити рахунок/, after);
+    expect(decided.get(`${F1}|a1`)).toMatchObject({ action: "create", name: "…4417" });
+  });
+});

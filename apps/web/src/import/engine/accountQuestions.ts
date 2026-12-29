@@ -102,7 +102,7 @@ export function questionsHere(fileId: string, file: EngineFile): readonly Questi
 export interface Variant {
   readonly action: "create" | "existing";
   readonly account?: AccountItem;
-  readonly why?: MessageKey;
+  readonly why?: MessageKey | undefined;
 }
 
 const last4 = (text: string | null | undefined): string | null => /(\d{4})\s*$/.exec(text ?? "")?.[1] ?? null;
@@ -111,11 +111,11 @@ const last4 = (text: string | null | undefined): string | null => /(\d{4})\s*$/.
 export function variantsOf(row: AccountRow, accounts: readonly AccountItem[], mayCreate: boolean): Variant[] {
   const fit = accounts.filter((a) => !row.currency || a.currencies.some((c) => c.currency === row.currency));
   const out: Variant[] = [];
-  const add = (account: AccountItem, why: MessageKey) => {
+  const add = (account: AccountItem, why?: MessageKey) => {
     if (!out.some((v) => v.account?.id === account.id)) out.push({ action: "existing", account, why });
   };
   const offered = proposedOf(row, accounts);
-  if (offered) add(offered.account, "importAccounts.engine.why.offered");
+  if (offered) add(offered.account);
   const tail = last4(row.name);
   const same = tail === null ? [] : fit.filter((a) => last4(a.number?.masked) === tail);
   if (same.length === 1) add(same[0]!, "importAccounts.engine.why.number");

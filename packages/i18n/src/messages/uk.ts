@@ -4382,7 +4382,6 @@ export const uk = {
   "importAccounts.engine.other": "Інший рахунок або валюта",
   "importAccounts.engine.decide": "Виберіть, що зробити",
   "importAccounts.engine.created": "Створити рахунок у {currencies}",
-  "importAccounts.engine.why.offered": "Схоже на цей рахунок — перевірте",
   "importAccounts.engine.why.number": "Ті самі останні 4 цифри",
   "importAccounts.engine.moneyOrDebt": "Залишок — це ваші гроші чи ваш борг?",
   "importAccounts.engine.money": "Це мої гроші",

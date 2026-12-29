@@ -105,10 +105,16 @@ export const isEngineRow = (r: AccountRow, engine: ReadonlyMap<string, EngineFil
   !r.joined && !r.offer && r.parts.every((p) => engine.has(p.fileId));
 
 /** Whether a row read again is the same account of the file: a listed one while its name, days and currency are. */
-const sameListed = (before: AccountRow, now: AccountRow): boolean => {
+const sameListed = (before: AccountRow | undefined, now: AccountRow | undefined): boolean => {
   const told = (r: AccountRow) => JSON.stringify([r.name, r.period?.from, r.period?.to, r.currency]);
-  return now.parts[0]!.key === null || told(before) === told(now);
+  return !before || (!!now && (now.parts[0]!.key === null || told(before) === told(now)));
 };
+
+type Listed = ReadonlyMap<string, AccountRow>;
+/** A choice after the rows are read again: gone when its account, or the one it adds it to, is another one now. */
+const keptChoice = (c: Choice | undefined, id: string, before: Listed, now: Listed): Choice | undefined =>
+  [id, c?.into ?? id].every((at) => sameListed(before.get(at), now.get(at))) ? c : undefined;
+const byId = (rows: readonly AccountRow[]) => new Map(rows.map((r) => [rowId(r), r]));
 
 /** What names a file's account that the file does not name, and what one file of a joined row is made with. */
 interface Naming {
@@ -414,14 +420,15 @@ export function useAccountsStep(batchId: string) {
       setSplit(null);
       const initial = new Map<string, Choice>();
       const fresh = new Map<string, Choice>();
-      const prior = new Map(was.current.map((r) => [rowId(r), r]));
+      const prior = byId(was.current);
+      const listed = byId(sorted);
       for (const row of sorted) {
         const id = rowId(row);
         const saved = savedChoice(row, ids);
         // The person's choice the server may not have, or one made with an offered balance that has changed.
         // Read again, a key may name another account of the file: the choice was not made for that one.
         const before = prior.get(id);
-        const kept = before && !sameListed(before, row) ? undefined : current.current.get(id);
+        const kept = keptChoice(current.current.get(id), id, prior, listed);
         const again = kept && before ? reoffered(kept, before, row) : kept;
         const own = unsaved.current.has(id) || recent.current.has(id);
         if (again && (own || again !== kept)) {
@@ -587,14 +594,22 @@ export function useAccountsStep(batchId: string) {
         return out;
       }
       const next = arranged(read.data.accounts, naming.current);
-      setRows(next);
       const again = next.find((x) => rowId(x) === id);
+      // The new engine read the file again: a key may name another account. This row's currency changed as asked.
+      const reread = row.parts.some((p) => engine.has(p.fileId));
+      if (reread) {
+        const prior = byId(rows);
+        if (again) prior.set(id, { ...row, currency: again.currency });
+        const listed = byId(next);
+        put(new Map([...current.current].filter(([at, c]) => keptChoice(c, at, prior, listed))));
+      }
+      setRows(next);
       const had = current.current.get(id);
       const mine = again && had ? reoffered(had, row, again) : had;
       if (mine && mine !== had) put(new Map(current.current).set(id, mine));
       if (again && mine && complete(mine, again) && !again.offer) void save(next, new Map([[id, mine]]));
       // The new engine read the file again: the next answer needs its new parse.
-      if (row.parts.some((p) => engine.has(p.fileId))) setRound((n) => n + 1);
+      if (reread) setRound((n) => n + 1);
       return out;
     },
     [api, batchId, rows, engine, save, saved, put],

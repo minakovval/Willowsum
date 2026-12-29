@@ -4414,7 +4414,6 @@ export const en: Messages = {
   "importAccounts.engine.other": "Another account or currency",
   "importAccounts.engine.decide": "Choose what to do",
   "importAccounts.engine.created": "Create an account in {currencies}",
-  "importAccounts.engine.why.offered": "Looks like this account — please check",
   "importAccounts.engine.why.number": "The same last 4 digits",
   "importAccounts.engine.moneyOrDebt": "Is the balance your money or your debt?",
   "importAccounts.engine.money": "It is my money",
