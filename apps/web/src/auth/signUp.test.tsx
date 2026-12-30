@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { SYNTHETIC_CAPTCHA_TOKEN } from "./captcha/config.ts";
 import { fakeApi, plain, problem, renderAt, resetAuthState, SUPPORT_ID, TOKEN } from "./testing.tsx";
+import { BRAND_NAME } from "@willowsum/i18n";
 
 /** ACC-01@poc S-001 «Реєстрація» (canvas PocSignUp): AC1–AC3, AC10, AC12, FR 3, FR 8, FR 12 and the UI states. */
 const submit = () => screen.getByRole("button", { name: /Створити акаунт/ });
@@ -218,7 +219,7 @@ describe("ACC-01@poc S-001 sign-up", () => {
     expect(field(/^Пароль/).getAttribute("autocomplete")).toBe("new-password");
     for (const input of screen.getAllByRole("textbox"))
       expect(input.getAttribute("aria-required")).toBe("true");
-    expect(document.title).toBe("Willowsum · Реєстрація");
+    expect(document.title).toBe(`${BRAND_NAME} · Реєстрація`);
     // Focus mode: no app navigation around the card (GRID-06 FR 5).
     expect(screen.queryByRole("navigation")).toBeNull();
   });

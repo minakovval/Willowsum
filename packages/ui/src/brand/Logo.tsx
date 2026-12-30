@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "@willowsum/i18n";
-import { WillowsumMark, Wordmark } from "./Mark.tsx";
+import { BrandMark, Wordmark } from "./Mark.tsx";
 
 /** DS-02@PoC item 9: the smallest mark on screen, and the smallest horizontal logo (mark height × width), in px. */
 export const MARK_MIN_SIZE = 16;
@@ -71,7 +71,7 @@ export function Logo({
     variant === "horizontal" ? (
       <Wordmark markSize={markSize} />
     ) : (
-      <WillowsumMark size={markSize} decorative={href !== undefined} />
+      <BrandMark size={markSize} decorative={href !== undefined} />
     );
   return (
     <span className="ws-logo" data-variant={variant} ref={box}>

@@ -5,6 +5,7 @@ import { fakeApi, plain, problem, renderAt, resetAuthState, SUPPORT_ID } from ".
 import { pickMonth } from "../testing/pickDate.ts";
 import type { Debt } from "./api.ts";
 import { DebtsScreen } from "./DebtsScreen.tsx";
+import { BRAND_NAME } from "@willowsum/i18n";
 
 /**
  * BUD-19@poc b) — the page «Борги» (S-143) and its tab «Прогрес» (S-146) on `GET /v1/debts` (canvas PocPlanDebts,
@@ -124,7 +125,7 @@ describe("BUD-19@poc S-143 «Борги»", () => {
     expect(screen.getByRole("tab", { name: "Борги" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByRole("tabpanel", { name: "Борги" })).toBeTruthy();
     expect(await screen.findByText("Автокредит")).toBeTruthy();
-    expect(document.title).toBe("Willowsum · Борги");
+    expect(document.title).toBe(`${BRAND_NAME} · Борги`);
   });
 
   it("BUD-19@poc FR 11: → moves to the next tab and opens it; Home and End go to the first and the last", () => {

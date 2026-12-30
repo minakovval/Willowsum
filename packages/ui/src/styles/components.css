@@ -91,22 +91,10 @@
   transform: scaleX(-1);
 }
 
-/* DS-02: the mark and the wordmark. */
+/* DS-02: the mark and the wordmark. The fills of the mark shapes are generated into tokens.css. */
 .ws-mark {
   flex: none;
   display: block;
-}
-
-.ws-mark-large {
-  fill: var(--ws-mark-large);
-}
-
-.ws-mark-middle {
-  fill: var(--ws-mark-middle);
-}
-
-.ws-mark-small {
-  fill: var(--ws-mark-small);
 }
 
 .ws-wordmark {

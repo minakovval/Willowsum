@@ -4,12 +4,26 @@ import { FALLBACK_LOCALE, type Locale } from "./languages.ts";
 import type { MessageKey, MessageParams, Messages } from "./types.ts";
 import { keepNumbersTogether } from "./keepNumbersTogether.ts";
 import { pseudoCatalogue } from "./pseudo.ts";
+import { BRAND_NAME } from "./brand.generated.ts";
 
 /**
  * One catalogue per registered language (`languages.ts`). The pseudo-locale is generated from English
- * (NFR-09@PoC FR 2).
+ * (NFR-09@PoC FR 2). A message writes the product name as `{brand}` (DS-02); it is put in here, after the pseudo
+ * catalogue is made, so the name stays Latin in every language and no caller passes it.
  */
-export const CATALOGUES: Readonly<Record<Locale, Messages>> = { uk, en, "en-XA": pseudoCatalogue(en) };
+function branded(messages: Messages): Messages {
+  const entries = Object.entries(messages).map(([key, text]) => [
+    key,
+    text.replaceAll("{brand}", BRAND_NAME),
+  ]);
+  return Object.fromEntries(entries) as Messages;
+}
+
+export const CATALOGUES: Readonly<Record<Locale, Messages>> = {
+  uk: branded(uk),
+  en: branded(en),
+  "en-XA": branded(pseudoCatalogue(en)),
+};
 
 const PLACEHOLDER = /\{(\w+)\}/g;
 

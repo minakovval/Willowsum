@@ -1,6 +1,6 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { useT } from "@willowsum/i18n";
-import { WillowsumMark } from "../brand/Mark.tsx";
+import { BrandMark } from "../brand/Mark.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { IconButton } from "../icons/IconButton.tsx";
 import { Dialog } from "../dialog/Dialog.tsx";
@@ -94,7 +94,7 @@ export function ShellHeader({
       <header className="ws-header" data-scrolled={scrolled || undefined}>
         <a className="ws-header-brand" href={brand.href} aria-label={brand.label}>
           <span className="ws-wordmark">
-            <WillowsumMark size={MARK_SIZE} decorative />
+            <BrandMark size={MARK_SIZE} decorative />
             <span className="ws-wordmark-name">{t("brand.name")}</span>
           </span>
         </a>

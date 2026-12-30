@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { act, render, screen } from "@testing-library/react";
-import { I18nProvider } from "@willowsum/i18n";
+import { BRAND_NAME, I18nProvider } from "@willowsum/i18n";
 import { LOGO_MIN_MARK_HEIGHT, LOGO_MIN_WIDTH, Logo, MARK_MIN_SIZE } from "./Logo.tsx";
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
@@ -28,7 +28,7 @@ describe("DS-02@poc the logo", () => {
     const { container } = renderLogo({ availableWidth: 200 });
     const name = container.querySelector(".ws-wordmark-name")!;
     expect(name.tagName).toBe("SPAN");
-    expect(name.textContent).toBe("Willowsum");
+    expect(name.textContent).toBe(BRAND_NAME);
     expect(container.querySelector("img")).toBeNull();
     const nameRule = declarations(".ws-wordmark-name");
     expect(nameRule).toMatch(/font-family:\s*var\(--ws-font-wordmark\)/);
@@ -51,7 +51,7 @@ describe("DS-02@poc the logo", () => {
     expect(markOf(small).getAttribute("width")).toBe("16");
     expect(markOf(small).getAttribute("height")).toBe("16");
     const exact = renderLogo({ markSize: 24, availableWidth: 96 }).container;
-    expect(exact.querySelector(".ws-wordmark-name")?.textContent).toBe("Willowsum");
+    expect(exact.querySelector(".ws-wordmark-name")?.textContent).toBe(BRAND_NAME);
     expect(markOf(exact).getAttribute("height")).toBe("24");
     // The gap between the mark and the name is a third of the 24 px mark (space-2 = 8 px).
     const gap = /gap:\s*var\(--ws-([a-z0-9-]+)\)/.exec(declarations(".ws-wordmark"))![1]!;
@@ -63,7 +63,7 @@ describe("DS-02@poc the logo", () => {
     expect(narrow.querySelector(".ws-wordmark-name")).toBeNull();
     expect(Number(markOf(narrow).getAttribute("width"))).toBeGreaterThanOrEqual(24);
     // The mark alone stays readable for a screen reader: «Willowsum».
-    expect(screen.getAllByRole("img", { name: "Willowsum" })).toHaveLength(1);
+    expect(screen.getAllByRole("img", { name: BRAND_NAME })).toHaveLength(1);
     const lowMark = renderLogo({ markSize: 23, availableWidth: 400 }).container;
     expect(lowMark.querySelector(".ws-wordmark-name")).toBeNull();
     const wide = renderLogo({ availableWidth: 96 }).container;
@@ -100,14 +100,14 @@ describe("DS-02@poc the logo", () => {
 
   it("DS-02@poc AC6: the logo link is named «Willowsum» in both variants, the mark inside is hidden from the reader", () => {
     const { container, rerender } = renderLogo({ availableWidth: 200, href: "#/budget" });
-    expect(screen.getByRole("link", { name: "Willowsum" }).getAttribute("href")).toBe("#/budget");
+    expect(screen.getByRole("link", { name: BRAND_NAME }).getAttribute("href")).toBe("#/budget");
     expect(markOf(container).getAttribute("aria-hidden")).toBe("true");
     rerender(
       <I18nProvider initialLocale="uk">
         <Logo availableWidth={60} href="#/budget" />
       </I18nProvider>,
     );
-    expect(screen.getByRole("link", { name: "Willowsum" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: BRAND_NAME })).toBeTruthy();
     expect(screen.queryByRole("img")).toBeNull();
   });
 });

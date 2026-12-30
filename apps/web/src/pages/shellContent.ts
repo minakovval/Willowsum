@@ -130,7 +130,7 @@ export function shellContent(
     sections,
     brand: {
       href: href(START_PATH),
-      label: t("shell.brandLink", { brand: t("brand.name"), page: t(BUDGET.label) }),
+      label: t("shell.brandLink", { page: t(BUDGET.label) }),
     },
     add: { label: t("shell.add"), kicker: t("shell.add.kicker"), items: addItems },
     profile: {

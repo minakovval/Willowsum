@@ -10,6 +10,8 @@ import {
   useT,
 } from "./index.ts";
 import type { MessageKey } from "./types.ts";
+import { BRAND_NAME } from "./brand.generated.ts";
+import { en } from "./messages/en.ts";
 
 /**
  * NFR-09@poc FR 2 (criterion «Додавання мови»): a language is added by registering it, with no code
@@ -37,7 +39,7 @@ describe("NFR-09@poc FR 2: pseudoLocalize", () => {
 
   it("NFR-09@poc FR 2: keeps {placeholders} unchanged so values are still substituted", () => {
     expect(placeholdersOf(pseudoLocalize("{count} to review"))).toEqual(["count"]);
-    expect(pseudoLocalize("Willowsum · {page}")).toContain("{page}");
+    expect(pseudoLocalize(`${BRAND_NAME} · {page}`)).toContain("{page}");
   });
 
   it("NFR-09@poc FR 2: leaves digits, symbols and spaces alone", () => {
@@ -60,7 +62,10 @@ describe("NFR-09@poc FR 2: the pseudo-locale is a registered language", () => {
   it("NFR-09@poc FR 2: its catalogue is English, pseudo-localised, key for key", () => {
     expect(Object.keys(pseudo).sort()).toEqual([...keys].sort());
     for (const key of keys) {
-      const expected = UNTRANSLATED.includes(key) ? CATALOGUES.en[key] : pseudoLocalize(CATALOGUES.en[key]);
+      // The product name is put in after the pseudo catalogue is made, so it stays Latin (DS-02).
+      const expected = UNTRANSLATED.includes(key)
+        ? CATALOGUES.en[key]
+        : pseudoLocalize(en[key]).replaceAll("{brand}", BRAND_NAME);
       expect(pseudo[key], key).toBe(expected);
     }
   });

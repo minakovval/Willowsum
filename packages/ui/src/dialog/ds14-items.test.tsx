@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { I18nProvider } from "@willowsum/i18n";
+import { BRAND_NAME, I18nProvider } from "@willowsum/i18n";
 import { useState } from "react";
 import { Button } from "../button/Button.tsx";
 import { AmountField } from "../field/Field.tsx";
@@ -373,7 +373,7 @@ describe("DS-14@poc skip links", () => {
           ]}
           currentSectionId="planning"
           currentPageId="budget"
-          brand={{ href: "#/planning/budget", label: "Willowsum, Бюджет" }}
+          brand={{ href: "#/planning/budget", label: `${BRAND_NAME}, Бюджет` }}
           add={{ label: "Додати", kicker: "Створити", items: [] }}
           profile={{
             name: null,

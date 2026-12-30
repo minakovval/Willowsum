@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Locator, type Page } from "@playwright/test";
+import { BRAND_NAME } from "../../../packages/i18n/src/brand.generated.ts";
 
 /**
  * Steps shared by the acceptance specs of the release card `poc` (wave 4, row 3, `acc-poc-*.spec.ts`): the files of the
@@ -149,7 +150,7 @@ export async function apply(page: Page): Promise<void> {
   await expect(applyButton).toBeEnabled({ timeout: 25_000 });
   await applyButton.click();
   await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/result$/, { timeout: 25_000 });
-  await expect(page.getByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeVisible({
+  await expect(page.getByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` })).toBeVisible({
     timeout: 40_000,
   });
   // The heading is also the title of the «Завантажуємо результат…» view, which shows before the apply is even sent; a

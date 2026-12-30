@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures.ts";
+import { BRAND_NAME } from "../../../packages/i18n/src/brand.generated.ts";
 
 /**
  * IMP-04@main-flows FR 3, FR 4 (G19 part 2) in a real browser at 1280 px: the comparison of a re-imported table (gallery
@@ -15,7 +16,7 @@ test("IMP-04@main-flows FR 4: the comparison of a re-imported table fits 1280 px
   await section.scrollIntoViewIfNeeded();
   await expect(section.getByRole("tab", { name: "Змінені, 3" })).toBeVisible();
   await expect(section.getByText("У таблиці тепер")).toBeVisible();
-  await expect(section.getByText("У Willowsum")).toBeVisible();
+  await expect(section.getByText(`У ${BRAND_NAME}`)).toBeVisible();
   expect(await section.locator('[data-diff="true"]').count()).toBeGreaterThanOrEqual(5);
   await expect(section.getByRole("combobox", { name: "Взяти" })).toHaveCount(4);
   await expect(section.getByText("ваша зміна")).toBeVisible();

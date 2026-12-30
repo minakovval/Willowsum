@@ -55,7 +55,7 @@ describe("DS-06@poc colour roles in the app", () => {
     for (const [name, css] of sheets) expect(accentUsageViolations(css!), name).toEqual([]);
     for (const [name, code] of sources) {
       expect(code, name).not.toMatch(
-        /--ws-accent|--ws-mark-small|cssVar\(\s*["']accent["']\s*\)|colors(\.accent|\[["']accent["']\])/,
+        /--ws-accent|--ws-mark-\d|cssVar\(\s*["']accent["']\s*\)|colors(\.accent|\[["']accent["']\])/,
       );
     }
   });

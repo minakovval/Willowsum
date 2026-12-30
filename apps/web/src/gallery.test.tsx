@@ -15,7 +15,7 @@ import {
   ThemeProvider,
 } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
-import { CATALOGUES, I18nProvider, useI18n, type MessageKey } from "@willowsum/i18n";
+import { BRAND_NAME, CATALOGUES, I18nProvider, useI18n, type MessageKey } from "@willowsum/i18n";
 import { App } from "./App.tsx";
 import {
   AmountsSection,
@@ -1321,7 +1321,7 @@ describe("/gallery/tokens (DS-22)", () => {
     act(() => controls().getByLabelText("English").click());
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Design tokens");
     expect(document.documentElement.lang).toBe("en");
-    expect(document.title).toBe("Willowsum · Design tokens");
+    expect(document.title).toBe(`${BRAND_NAME} · Design tokens`);
   });
 });
 

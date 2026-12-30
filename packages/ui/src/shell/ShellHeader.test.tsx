@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { I18nProvider } from "@willowsum/i18n";
+import { BRAND_NAME, I18nProvider } from "@willowsum/i18n";
 import { AppShell, NAV_ID, ShellHeader, type ShellHeaderProps } from "./AppShell.tsx";
 
 const PROPS: ShellHeaderProps = {
@@ -16,7 +16,7 @@ const PROPS: ShellHeaderProps = {
   ],
   currentSectionId: "money",
   currentPageId: "a",
-  brand: { href: "#/", label: "Willowsum, Бюджет" },
+  brand: { href: "#/", label: `${BRAND_NAME}, Бюджет` },
   add: { label: "Додати", kicker: "Створити", items: [] },
   profile: {
     name: "Олена",

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { I18nProvider } from "@willowsum/i18n";
+import { BRAND_NAME, I18nProvider } from "@willowsum/i18n";
 import { HideAmountsProvider } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { vi } from "vitest";
@@ -144,7 +144,7 @@ function api(over: Handlers = {}, fu = followUp()) {
 }
 const at = `#${importPath(BATCH, "result")}`;
 const shown = async () => {
-  await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
+  await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
   await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
 };
 const list = () => screen.getByRole("region", { name: /^(Лишилось вирішити|Усе вирішено)/ });
@@ -398,7 +398,7 @@ describe("IMP-08@main-flows FR 14, ПВ-24, ПВ-25 — «Лишилось ви�
     try {
       // The first visit (this click applied the batch): the step shows, even with nothing left to decide.
       const first = visit(api(empty, nothing).client);
-      await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
+      await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
       await new Promise((r) => setTimeout(r, 30));
       expect(replace).not.toHaveBeenCalled();
       first.unmount();
@@ -724,7 +724,9 @@ describe("IMP-08@main-flows FR 14 — languages", () => {
         </AuthApiProvider>
       </I18nProvider>,
     );
-    expect(await screen.findByRole("heading", { name: "Written · Your data is in Willowsum" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: `Written · Your data is in ${BRAND_NAME}` }),
+    ).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Accounts created: 2" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Categories created: 3, New groups: 1" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Pairs to confirm: 3" })).toBeTruthy();

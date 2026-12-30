@@ -5,6 +5,7 @@ import { App } from "./App.tsx";
 import { fakeApi, renderAt } from "./auth/testing.tsx";
 import { CHILDREN, resolveRoute, SECTIONS, UNBUILT_PAGES } from "./routing/routes.ts";
 import { resetNavigationSession } from "./routing/session.ts";
+import { BRAND_NAME } from "@willowsum/i18n";
 
 /**
  * UX-09@ds, CMP-69@ds, CMP-71@ds, GRID-00@ds: the shell — a header with the five L1 sections, search, «Приховати
@@ -66,7 +67,7 @@ describe("UX-09@ds navigation", () => {
     render(<App />);
     expect(window.location.hash).toBe("#/planning/budget");
     expect(h1()).toBe("Бюджет");
-    expect(document.title).toBe("Willowsum · Бюджет");
+    expect(document.title).toBe(`${BRAND_NAME} · Бюджет`);
     expect(sectionLabels()).toEqual(SECTION_LABELS);
     expect(navLink("Бюджет").getAttribute("aria-current")).toBe("page");
   });
@@ -113,7 +114,7 @@ describe("UX-09@ds navigation", () => {
       window.location.hash = `#${item.path}`;
       const { unmount } = render(<App />);
       const title = h1()!;
-      expect(document.title, item.id).toBe(`Willowsum · ${title}`);
+      expect(document.title, item.id).toBe(`${BRAND_NAME} · ${title}`);
       expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Ще будується");
       expect(screen.getByRole("main").querySelector("p")!.textContent!.length, item.id).toBeGreaterThan(20);
       expect(screen.getByRole("main").textContent).not.toMatch(/20\d\d/);
@@ -439,11 +440,11 @@ describe("CMP-71@ds brand mark link", () => {
   it("CMP-71 AC3 / item «Стани»: the mark with the name links to «Планування → Бюджет» as «Willowsum, Бюджет»", () => {
     window.location.hash = "#/money/accounts";
     render(<App />);
-    const brand = within(header()).getByRole("link", { name: "Willowsum, Бюджет" });
+    const brand = within(header()).getByRole("link", { name: `${BRAND_NAME}, Бюджет` });
     expect(brand.getAttribute("href")).toBe("#/planning/budget");
     expect(brand.querySelector("svg")!.getAttribute("aria-hidden")).toBe("true");
     expect(brand.querySelector("svg")!.getAttribute("width")).toBe("26");
-    expect(brand.textContent).toBe("Willowsum");
+    expect(brand.textContent).toBe(BRAND_NAME);
   });
 });
 

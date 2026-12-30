@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { I18nProvider } from "@willowsum/i18n";
+import { BRAND_NAME, I18nProvider } from "@willowsum/i18n";
 import { colors, HideAmountsProvider } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../auth/api.ts";
@@ -192,7 +192,7 @@ describe("FIN-03@poc FR 38, Е-4: actions, pencils and the one entry to a transf
     const dialog = await screen.findByRole("dialog", { name: "Змінити тип" });
     fireEvent.click(within(dialog).getByRole("radio", { name: "Переказ" }));
     const external = await within(dialog).findByRole("radio", {
-      name: /Друга частина — на рахунку поза Willowsum/,
+      name: new RegExp(`Друга частина — на рахунку поза ${BRAND_NAME}`),
     });
     await waitFor(() => expect((external as HTMLInputElement).checked).toBe(true));
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
@@ -210,7 +210,7 @@ describe("FIN-03@poc FR 38, Е-4: actions, pencils and the one entry to a transf
     fireEvent.click(screen.getByRole("button", { name: "Змінити тип" }));
     const dialog = await screen.findByRole("dialog", { name: "Змінити тип" });
     fireEvent.click(within(dialog).getByRole("radio", { name: "Переказ" }));
-    const external = await within(dialog).findByRole("radio", { name: /поза Willowsum/ });
+    const external = await within(dialog).findByRole("radio", { name: new RegExp(`поза ${BRAND_NAME}`) });
     await waitFor(() => expect((external as HTMLInputElement).checked).toBe(true));
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
     expect(await within(dialog).findByText(/Не вдалося/)).toBeTruthy();

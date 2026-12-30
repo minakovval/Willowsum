@@ -22,6 +22,7 @@ import {
   designTokens,
   type ColorTokenName,
 } from "./index.ts";
+import { MARK_COLORS } from "./mark.generated.ts";
 
 describe("design tokens", () => {
   it("snapshot of every token (a change here must be a deliberate DS change)", () => {
@@ -43,7 +44,25 @@ describe("design tokens", () => {
   });
 
   it("generated CSS snapshot", () => {
-    expect(buildTokensCss()).toMatchSnapshot();
+    // The mark's colours (and how many there are) come from brand/: kept out of the snapshot, asserted below.
+    const marks = /( +)--ws-mark-\d+: [^;\n]+;\n(?: +--ws-mark-\d+: [^;\n]+;\n)*/g;
+    const rules = /(?:\s*\.ws-mark-\d+ \{[^}]*\})+/g;
+    const css = buildTokensCss().replace(marks, "$1--ws-mark-*: from brand/;\n");
+    expect(css.replace(rules, "\n.ws-mark-* { one rule per shape }")).toMatchSnapshot();
+  });
+
+  it("DS-02@poc FR 4: every theme block of the CSS declares the mark colours of brand/ for its theme", () => {
+    const css = buildTokensCss();
+    const declared = [...css.matchAll(/color-scheme: (light|dark);[^}]*/g)];
+    expect(declared.length).toBeGreaterThanOrEqual(2);
+    for (const [block, theme] of declared)
+      expect([...block.matchAll(/--ws-mark-\d+: ([^;]+);/g)].map((m) => m[1])).toEqual(
+        MARK_COLORS[theme as "light" | "dark"],
+      );
+    expect(css.match(/--ws-mark-\d+:/g)).toHaveLength(declared.length * MARK_COLORS.light.length);
+    expect([...css.matchAll(/\.ws-mark-(\d+) \{\s*fill: var\(--ws-mark-\1\);\s*\}/g)]).toHaveLength(
+      MARK_COLORS.light.length,
+    );
   });
 
   it("committed tokens.css is up to date (run `pnpm --filter @willowsum/ui build`)", () => {

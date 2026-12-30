@@ -84,7 +84,10 @@ describe("DS-12@poc no photos, uploads or illustrations", () => {
     for (const f of sources.filter((x) => x.endsWith(".css")))
       expect(readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, ""), rel(f)).not.toMatch(/url\(/);
     const files = [...productFiles, ...walk(join(root, "apps/web/public"))];
-    expect(files.filter((f) => /\.(png|jpe?g|gif|webp|avif|bmp|heic)$/i.test(f)).map(rel)).toEqual([]);
+    // The only raster files are the tab and home-screen icons of the brand mark, drawn from brand/ (DS-02) — no photo.
+    const brandIcons = ["apps/web/public/apple-touch-icon.png", "apps/web/public/favicon-32.png"];
+    const raster = files.filter((f) => /\.(png|jpe?g|gif|webp|avif|bmp|heic)$/i.test(f)).map(rel);
+    expect(raster.filter((f) => !brandIcons.includes(f))).toEqual([]);
   });
 
   it("DS-12@poc FR 12: real photos cannot be uploaded — no file input, no form upload, no attachment request in the web app or the contract", () => {

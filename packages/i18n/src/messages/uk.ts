@@ -3,9 +3,9 @@
  * must provide exactly the same keys and the same `{placeholders}` (L10N-01, item 11).
  */
 export const uk = {
-  "brand.name": "Willowsum",
-  "brand.markLabel": "Willowsum",
-  "document.title": "Willowsum · {page}",
+  "brand.name": "{brand}",
+  "brand.markLabel": "{brand}",
+  "document.title": "{brand} · {page}",
 
   "shell.skipToContent": "Перейти до вмісту",
   "shell.skipToNav": "Перейти до навігації",
@@ -816,7 +816,7 @@ export const uk = {
   "txHistory.error": "Не вдалося завантажити історію змін.",
   "txHistory.actor.you": "Ви",
   "txHistory.actor.member": "Інший учасник",
-  "txHistory.actor.staff": "Підтримка Willowsum",
+  "txHistory.actor.staff": "Підтримка {brand}",
   "txHistory.actor.system": "Система",
   "txHistory.action.create": "Створено",
   "txHistory.action.update": "Змінено",
@@ -1780,7 +1780,7 @@ export const uk = {
 
   "browser.unsupported.title": "Цей браузер не підтримується.",
   "browser.unsupported.body":
-    "Willowsum працює в Chrome, Edge і Safari на комп’ютері, у версіях, випущених за останні 3 місяці. Тут щось може відображатися або працювати неправильно, але увійти можна.",
+    "{brand} працює в Chrome, Edge і Safari на комп’ютері, у версіях, випущених за останні 3 місяці. Тут щось може відображатися або працювати неправильно, але увійти можна.",
 
   "auth.page.signUp": "Реєстрація",
   "auth.page.checkEmail": "Перевірте пошту",
@@ -2728,7 +2728,7 @@ export const uk = {
   "recurring.action.cancel": "Позначити скасованим",
   "recurring.cancel.title": "Позначити «{name}» скасованим?",
   "recurring.cancel.text":
-    "Позначка діє лише в Willowsum. Підписку в {name} ми не скасовуємо — це робиться в самого постачальника.",
+    "Позначка діє лише в {brand}. Підписку в {name} ми не скасовуємо — це робиться в самого постачальника.",
   "recurring.cancel.effect":
     "Сума зникне з плану з поточного періоду. Історія платежів залишиться; відновити платіж можна будь-коли.",
   "recurring.cancel.close": "Закрити",
@@ -3357,7 +3357,7 @@ export const uk = {
   "accountOpening.error.network": "перевірте з’єднання і спробуйте ще раз.",
   "accountBalance.title": "Оновити залишок",
   "accountBalance.currency": "Валюта",
-  "accountBalance.now": "Зараз у Willowsum · на {date}",
+  "accountBalance.now": "Зараз у {brand} · на {date}",
   "accountBalance.field": "Поточний залишок",
   "accountBalance.hint": "Залишок, який ви бачите в банку зараз",
   "accountBalance.hint.debt": "Сума боргу, яку ви бачите в банку зараз",
@@ -3794,7 +3794,7 @@ export const uk = {
   "gallery.banner.merged.few": "{count} підключення потребують дії",
   "gallery.banner.merged.many": "{count} підключень потребують дії",
   "gallery.banner.long.title":
-    "Помилка оплати підписки Willowsum для сімейного облікового запису з дуже довгою назвою тарифу надзвичайнонеперервнийрічнийтариф",
+    "Помилка оплати підписки {brand} для сімейного облікового запису з дуже довгою назвою тарифу надзвичайнонеперервнийрічнийтариф",
   "gallery.banner.long.text":
     "Банк відхилив платіж, тому доступ до платних можливостей буде обмежено, якщо спосіб оплати не оновити вчасно. Текст банера переноситься всередині банера.",
   "gallery.banner.inline.dialog": "Залишки не збігаються",
@@ -4613,9 +4613,9 @@ export const uk = {
   "importCat.intro":
     "{with} з {all} транзакцій у файлі вже мають категорію. Ми перенесемо їх і позначимо «з файлу».",
   "importCat.summary":
-    "Категорій у файлі: {file} · у Willowsum: {space} · наявних: {existing} · нових: {created} · нових груп: {groups}",
+    "Категорій у файлі: {file} · у {brand}: {space} · наявних: {existing} · нових: {created} · нових груп: {groups}",
   "importCat.without": "Транзакцій без категорії: {count}. У чергу «До розбору» вони не потраплять.",
-  "importCat.unchanged": "Без змін · {count} — така сама назва у Willowsum, рішення не потрібне: {names}",
+  "importCat.unchanged": "Без змін · {count} — така сама назва у {brand}, рішення не потрібне: {names}",
   "importCat.filter.label": "Категорії файлу за станом",
   "importCat.filter.all": "Усі",
   "importCat.filter.check": "Перевірити",
@@ -4635,7 +4635,7 @@ export const uk = {
   "importCat.badge.without": "Без категорії",
   "importCat.similar": "Схоже на «{name}» ({group}). Перевірте збіг.",
   "importCat.transfer.note": "Перекази між рахунками не рахуються у витратах.",
-  "importCat.pick.label": "Категорія Willowsum для «{name}»",
+  "importCat.pick.label": "Категорія {brand} для «{name}»",
   "importCat.pick.search": "Знайти категорію",
   "importCat.pick.nothing": "Категорію не знайдено",
   "importCat.pick.placeholder": "Оберіть категорію",
@@ -4651,7 +4651,7 @@ export const uk = {
   "importCat.group.expense": "Витрати",
   "importCat.group.income": "Доходи",
   "importCat.group.hint": "З файлу",
-  "importCat.duplicate.existing": "Така категорія вже є у Willowsum. Оберіть її у списку або змініть назву.",
+  "importCat.duplicate.existing": "Така категорія вже є у {brand}. Оберіть її у списку або змініть назву.",
   "importCat.duplicate.file": "Інша категорія з цього файлу має таку саму назву. Змініть назву.",
   "importCat.off.action": "Імпортувати без категорій",
   "importCat.off.text":
@@ -5100,7 +5100,7 @@ export const uk = {
   "importResult.cardTransfers.few": "{count} платежі на картку записано як перекази",
   "importResult.cardTransfers.many": "{count} платежів на картку записано як перекази",
   "importResult.cardTransfers.other": "{count} платежів на картку записано як перекази",
-  "importDone.title": "Записано · Ваші дані в Willowsum",
+  "importDone.title": "Записано · Ваші дані в {brand}",
   "importDone.intro": "Імпорт закінчено — решта необов'язкова.",
   "importDone.tiles.label": "Що зробив цей імпорт",
   "importDone.tile.transactions": "Транзакцій записано",
@@ -5306,7 +5306,7 @@ export const uk = {
   "importResult.refused.batch": "Увесь імпорт",
   "importResult.newPairs.title": "З’явилися нові сумнівні пари",
   "importResult.newPairs.text":
-    "Нічого не записано. Після вашої останньої перевірки в Willowsum з’явилися записи, схожі на рядки файлу. Вирішіть ці пари й застосуйте ще раз.",
+    "Нічого не записано. Після вашої останньої перевірки в {brand} з’явилися записи, схожі на рядки файлу. Вирішіть ці пари й застосуйте ще раз.",
   "importResult.newPairs.list": "Пари, які чекають на ваше рішення · {count}",
   "importResult.newPairs.decide": "Вирішити пари",
   "importResult.toReview": "Назад до перевірки",
@@ -5329,7 +5329,7 @@ export const uk = {
   "pairs.part.proposalsCount": "Пропозиції · {count}",
   "pairs.part.oneWay": "Односторонні",
   "pairs.part.confirmed": "Підтверджені",
-  "pairs.oneWay.hint": "Односторонній — переказ, друга частина якого на рахунку поза Willowsum.",
+  "pairs.oneWay.hint": "Односторонній — переказ, друга частина якого на рахунку поза {brand}.",
   "pairs.part.oneWayCount": "Односторонні · {count}",
   "pairs.part.confirmedCount": "Підтверджені · {count}",
   "pairs.oneWay.kind": "Односторонній переказ",
@@ -5338,7 +5338,7 @@ export const uk = {
   "pairs.oneWay.note.flagged": "Операція рахується як звичайна, доки ви не позначите її переказом.",
   "pairs.oneWay.note.marked": "Позначена операція не рахується ні витратою, ні доходом.",
   "pairs.oneWay.explain":
-    "друга частина переказу — на рахунку поза Willowsum; позначена операція не рахується витратою чи доходом",
+    "друга частина переказу — на рахунку поза {brand}; позначена операція не рахується витратою чи доходом",
   "pairs.oneWay.isTransfer": "Це переказ",
   "pairs.oneWay.isNotTransfer": "Це не переказ",
   "pairs.oneWay.evidence.cardPayment": "платіж на картку",
@@ -5346,7 +5346,7 @@ export const uk = {
   "pairs.oneWay.evidence.ownAccountWords": "в описі названо власний рахунок",
   "pairs.oneWay.evidence.ownAccountNumber": "в описі є номер власного рахунку",
   "pairs.oneWay.empty.title": "Односторонніх переказів немає",
-  "pairs.oneWay.empty.text": "Операції, друга частина яких на рахунку поза Willowsum, з'являться тут.",
+  "pairs.oneWay.empty.text": "Операції, друга частина яких на рахунку поза {brand}, з'являться тут.",
   "pairs.oneWay.error": "Не вдалося завантажити односторонні перекази",
   "pairs.error.versionConflict": "Запис змінив хтось інший. Оновіть список і спробуйте ще раз.",
   "pairs.error.notFound": "Цієї операції або пари вже немає. Оновіть список.",
@@ -5462,7 +5462,7 @@ export const uk = {
   "pairs.manual.noRate": "Курсу на дату немає: поєднати не можна.",
   "pairs.manual.empty": "Немає транзакцій для пари в межах 7 днів до або після і 5 % суми",
   "pairs.manual.oneWay":
-    "Якщо друга частина переказу на рахунку поза Willowsum, її можна позначити одностороннім переказом.",
+    "Якщо друга частина переказу на рахунку поза {brand}, її можна позначити одностороннім переказом.",
   "pairs.manual.loadError": "Не вдалося завантажити кандидатів.",
   "pairs.manual.error": "Помилка. Не вдалося поєднати в пару. Спробуйте ще раз.",
 
@@ -6301,7 +6301,7 @@ export const uk = {
   "txDetail.type.change": "Змінити тип",
   "txDetail.type.edit": "Змінити тип",
   "txDetail.type.otherSide": "Друга частина переказу",
-  "txDetail.type.external": "Друга частина — на рахунку поза Willowsum",
+  "txDetail.type.external": "Друга частина — на рахунку поза {brand}",
   "txDetail.type.externalHint": "Односторонній переказ: не рахується витратою чи доходом",
   "txDetail.menu.merge": "Об’єднати мерчанта з іншим",
   "txDetail.menu.unmerge": "Роз’єднати",
@@ -6786,7 +6786,7 @@ export const uk = {
   "importQ.compare.rowLabel": "Рядок {row}",
   "importQ.compare.first": "Показано перші {shown}.",
   "reimport.title": "Повторний імпорт таблиці",
-  "reimport.loading": "Порівнюємо таблицю з Willowsum",
+  "reimport.loading": "Порівнюємо таблицю з {brand}",
   "reimport.filter": "Які рядки показати",
   "reimport.pill.all": "Усі",
   "reimport.pill.changed": "Змінені",
@@ -6798,7 +6798,7 @@ export const uk = {
   "reimport.group.missing": "Зник",
   "reimport.group.unchanged": "Без змін",
   "reimport.side.sheet": "У таблиці тепер",
-  "reimport.side.books": "У Willowsum",
+  "reimport.side.books": "У {brand}",
   "reimport.col.row": "№",
   "reimport.col.group": "Група",
   "reimport.col.date": "Дата",
@@ -6821,7 +6821,7 @@ export const uk = {
     "Додамо {add} · зіллємо з випискою {merge} · оновимо {update} · {same} без змін пропустимо",
   "reimport.apply": "Застосувати",
   "reimport.applied": "Рішення застосовано: {count}.",
-  "reimport.error.load": "Помилка. Не вдалося порівняти таблицю з Willowsum",
+  "reimport.error.load": "Помилка. Не вдалося порівняти таблицю з {brand}",
   "reimport.error.apply": "Не вдалося застосувати рішення. Нічого не змінено, спробуйте ще раз.",
   "reimport.error.tooMany": "Забагато рішень за раз: не більше {max}.",
   "importQ.files.label": "Файли імпорту",

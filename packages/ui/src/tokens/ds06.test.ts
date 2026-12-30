@@ -17,6 +17,7 @@ import {
   warningMeaningViolations,
   type ColorTokenName,
 } from "./index.ts";
+import { MARK_COLORS } from "./mark.generated.ts";
 
 /**
  * DS-06@poc — colour tokens and colour roles, light theme (PoC is light only, П-25). Criteria checked on
@@ -78,10 +79,11 @@ describe("DS-06@poc colour tokens", () => {
     }
   });
 
-  it("DS-06@poc AC4: the accent fills only the small leaf of the mark; goal progress uses goal-0 … goal-100", () => {
+  it("DS-06@poc AC4: the accent is for goals and the mark; goal progress uses goal-0 … goal-100", () => {
     for (const [name, css] of sheets) expect(accentUsageViolations(css!), name).toEqual([]);
-    // The small leaf is the accent; the goal gradient stops are their own tokens, never amber.
-    expect(buildTokensCss()).toContain("--ws-mark-small: var(--ws-accent);");
+    // The third shape of the mark has the amber of the light mark file; the goal gradient stops are their own tokens,
+    // never amber.
+    expect(buildTokensCss()).toContain(`--ws-mark-3: ${MARK_COLORS.light[2]};`);
     for (const stop of ["goal-0", "goal-25", "goal-55", "goal-80", "goal-100"] as const)
       expect(colors[stop].light).not.toBe(colors.accent.light);
   });
@@ -90,15 +92,15 @@ describe("DS-06@poc colour tokens", () => {
     expect(accentUsageViolations(".x { border: thin solid var(--ws-accent); }")).toHaveLength(1);
     expect(accentUsageViolations(".x:focus { outline-color: var(--ws-accent); }")).toHaveLength(1);
     expect(accentUsageViolations(".ws-goal-bar { background: var(--ws-accent); }")).toHaveLength(1);
-    expect(accentUsageViolations(".ws-mark-small { fill: var(--ws-mark-small); }")).toEqual([]);
+    expect(accentUsageViolations(".ws-mark-3 { fill: var(--ws-mark-3); }")).toEqual([]);
   });
 
   it("DS-06@poc AC5: no text has the accent colour", () => {
     for (const [name, css] of sheets) expect(accentTextViolations(css!), name).toEqual([]);
     expect(accentTextViolations(".x { color: var(--ws-accent); }")).toHaveLength(1);
-    expect(
-      accentTextViolations("@media (min-width: 600px) { .x { color: var(--ws-mark-small) } }"),
-    ).toHaveLength(1);
+    expect(accentTextViolations("@media (min-width: 600px) { .x { color: var(--ws-mark-3) } }")).toHaveLength(
+      1,
+    );
     expect(CONTRAST_PAIRS.some((p) => p.fg === "accent" && p.kind === "text")).toBe(false);
   });
 

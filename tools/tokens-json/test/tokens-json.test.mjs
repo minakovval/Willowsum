@@ -25,7 +25,7 @@ test('every colour, shadow and size value comes from the source, nothing else is
     const c = base.colors[name];
     assert.deepEqual(byName(json.color.tokens, name).value, { light: c.light.toLowerCase(), dark: c.dark.toLowerCase() }, name);
   }
-  const colorNames = [...real.COLOR_TOKEN_NAMES, ...Object.keys(base.addedColors ?? {}), ...real.DERIVED_COLOR_TOKENS.map(([n]) => n)];
+  const colorNames = [...real.COLOR_TOKEN_NAMES, ...Object.keys(base.addedColors ?? {}), ...real.DERIVED_COLOR_TOKENS.map(([n]) => n), ...real.MARK_COLOR_TOKENS.map(([n]) => n)];
   assert.deepEqual(json.color.tokens.map((t) => t.name).sort(), [...colorNames].sort());
   assert.deepEqual(json.shadow.tokens.map((t) => t.name).sort(), Object.keys({ ...real.shadows, ...base.addedShadows }).sort());
   assert.deepEqual(byName(json.shadow.tokens, 'shadow-raised').value, base.shadows['shadow-raised']);

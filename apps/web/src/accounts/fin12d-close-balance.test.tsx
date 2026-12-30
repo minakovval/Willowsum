@@ -16,6 +16,7 @@ import {
 import { dateText, pickDate } from "../testing/pickDate.ts";
 import type { Account } from "./api.ts";
 import type { AccountDetail } from "./card.ts";
+import { BRAND_NAME } from "@willowsum/i18n";
 
 /**
  * FIN-12@poc d) and GRID-02@poc FR 15 — the «…» menu of S-053 «Картка рахунку», S-055 «Закрити рахунок» on
@@ -221,7 +222,7 @@ describe("FIN-12@poc d) S-055a «Оновити залишок»", () => {
     await openMenuItem("Оновити залишок");
     const dialog = screen.getByRole("dialog", { name: "Оновити залишок" });
     expect(plain(dialog.textContent)).toContain("Поточний ··4417 · monobank");
-    expect(plain(dialog.textContent)).toContain("Зараз у Willowsum · на 2 листопада");
+    expect(plain(dialog.textContent)).toContain(`Зараз у ${BRAND_NAME} · на 2 листопада`);
     expect(plain(dialog.textContent)).toContain("5 200,00 €");
     const field = within(dialog).getByRole("textbox", { name: /Поточний залишок/ });
     expect(document.activeElement).toBe(field);

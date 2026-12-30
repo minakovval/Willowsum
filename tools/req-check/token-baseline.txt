@@ -898,9 +898,6 @@ docs/requirements/ds/DS-01.md|748 px
 docs/requirements/ds/DS-01.md|844 px
 docs/requirements/ds/DS-01.md|900 px
 docs/requirements/ds/DS-01.md|96 px
-docs/requirements/ds/DS-02.md|#9DB2C8
-docs/requirements/ds/DS-02.md|#EBDFC6
-docs/requirements/ds/DS-02.md|14 px
 docs/requirements/ds/DS-02.md|16 px
 docs/requirements/ds/DS-02.md|24 px
 docs/requirements/ds/DS-02.md|40 px

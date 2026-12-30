@@ -44,6 +44,12 @@ export function buildTokensJson(t, notes) {
     // Tokens only some versions have (DS-07@ds item 16 asset colours): at the top when the default version has them.
     ...Object.entries(base.addedColors ?? {}).map(([name, c]) => ({ name, value: { light: lowerHex(c.light), dark: lowerHex(c.dark) }, ...usage(name) })),
     ...t.DERIVED_COLOR_TOKENS.map(([name, v]) => ({ name, value: { light: ref(v), dark: ref(v) }, ...usage(name) })),
+    // The mark (DS-02): one token per shape of the brand files, however many there are.
+    ...(t.MARK_COLOR_TOKENS ?? []).map(([name, c]) => ({
+      name,
+      value: { light: lowerHex(c.light), dark: lowerHex(c.dark) },
+      ...usage(name, 'Колір фігури знака (файли brand/).'),
+    })),
   ]);
   const styles = [
     // The default version's metrics (a version may change size, line height, weight or tracking of a style).

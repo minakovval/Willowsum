@@ -12,6 +12,7 @@ import {
 import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
 import { armApply, takeApplyIntent } from "./applyIntent.ts";
+import { BRAND_NAME } from "@willowsum/i18n";
 
 /**
  * IMP-08@poc c) (wave 2, row 138) — the step «Результат» of the import wizard, S-174 (canvas PocMoneyImport3 and the «Тексти»
@@ -165,7 +166,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     a.unmount();
     renderAt(at, client, { strict: true });
     release({ status: 200, body: applied() });
-    expect(await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` })).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 
@@ -192,7 +193,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     expect(await screen.findByText("Можна закрити вікно, запис триватиме.")).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(1);
     release({ status: 200, body: applied() });
-    await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
+    await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
   });
 
   it("P2 back/forward after the apply: the remount reads the applied batch and sends no second apply", async () => {
@@ -205,7 +206,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
       }),
     });
     const a = renderAt(at, client, { strict: true });
-    await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
+    await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
     a.unmount();
     renderAt(at, client, { strict: true });
     await screen.findByText(/Імпорт уже застосовано/);
@@ -217,7 +218,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     const gate = new Promise<Reply>((r) => (release = r));
     const { client, calls } = api({ [`POST /v1/import/batches/${BATCH}/rollback`]: () => gate });
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
+    await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
     fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
     let dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Залишити змінені вручну" }));
@@ -244,7 +245,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
       }),
     });
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
+    await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
     expect(screen.queryByRole("button", { name: "Скасувати імпорт" })).toBeNull();
   });
 
@@ -269,7 +270,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     await screen.findByRole("heading", { name: "Застосувати імпорт?" });
     expect(posts(calls, "/apply")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Застосувати" }));
-    expect(await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` })).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 
@@ -290,7 +291,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     expect(posts(calls, "/apply")).toHaveLength(0);
     applying = false;
     expect(
-      await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" }, { timeout: 3000 }),
+      await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` }, { timeout: 3000 }),
     ).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(0);
   });
@@ -307,7 +308,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     await waitFor(() => expect(posts(calls, "/apply")).toHaveLength(2));
     await screen.findByRole("heading", { name: "Застосовуємо імпорт…" });
     release({ status: 200, body: applied() });
-    expect(await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` })).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(2);
   });
 
@@ -334,7 +335,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
       }),
     });
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
+    await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
     fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByText(/Транзакцій з цих файлів/);
@@ -391,7 +392,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     fireEvent.click(b);
     await screen.findByRole("heading", { name: "Застосовуємо імпорт…" });
     release({ status: 200, body: applied() });
-    await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
+    await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 });
