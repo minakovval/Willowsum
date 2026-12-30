@@ -1,35 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import {
-  createAccountDirectory,
-  createAccountNumbers,
-  createAccountsServices,
-} from "../src/modules/accounts/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createFxRates } from "../src/modules/fx-rates/index.ts";
+import { createAccountDirectory, createAccountNumbers } from "../src/modules/accounts/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
 import { createRefundCategories } from "../src/modules/categorization/index.ts";
-import {
-  createOneSidedFlagging,
-  createTransactionsServices,
-  createTransferCandidates,
-} from "../src/modules/transactions/index.ts";
+import { createOneSidedFlagging, createTransferCandidates } from "../src/modules/transactions/index.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
-import {
-  createRefundPairLookup,
-  createTransferMatchingServices,
-  type OneSidedDeps,
-} from "../src/modules/transfer-matching/index.ts";
+import { createRefundPairLookup, type OneSidedDeps } from "../src/modules/transfer-matching/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-03@import FR 2, FR 23, AC19, AC23, AC24 — the server of «Шукати пари знову» and «Поєднати вручну» (wave 6 row 9),
@@ -228,57 +214,28 @@ beforeAll(async () => {
       ),
     today: async () => TODAY,
   };
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...base, isEnabled },
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-        }),
-        transactions: createTransactionsServices({
-          inRefundPair: lookup.inPair,
-          accounts,
-          ledger,
-          totals: createListTotals({ rates: officialDatedRates(fx), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          categories: directory,
-          flags: { isEnabled },
-          rates,
-          duplicates: createDuplicateCheck(),
-        }),
-        transferMatching: createTransferMatchingServices({
-          candidates,
-          rates,
-          paired: lookup.pairedIds,
-          oneSided,
-          refunds: {
-            audit,
-            sides: candidates,
-            categories: createRefundCategories(db.databases.for("categorization"), directory),
-          },
-        }),
-        categories: createCategoriesServices({
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          usage: [],
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  const parts = testParts(db, { now: () => NOW, ledger, audit, accountDirectory: accounts, fxRates: fx });
+  app = testServer(db, {
+    flags: { ...base, isEnabled },
+    accounts: parts.accounts(),
+    transactions: parts.transactions({
+      inRefundPair: lookup.inPair,
+      categories: directory,
+      flags: { isEnabled },
+      rates,
+      duplicates: createDuplicateCheck(),
+    }),
+    transferMatching: parts.transferMatching({
+      candidates,
+      paired: lookup.pairedIds,
+      oneSided,
+      refunds: {
+        audit,
+        sides: candidates,
+        categories: createRefundCategories(db.databases.for("categorization"), directory),
+      },
+    }),
+    categories: parts.categories(),
   });
   await app.ready();
 });

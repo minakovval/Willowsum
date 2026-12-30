@@ -1,34 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createAccountDirectory, createAccountsServices } from "../src/modules/accounts/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
-import {
-  createCategorizationServices,
-  createRefundCategories,
-  createTransactionCategories,
-} from "../src/modules/categorization/index.ts";
-import {
-  createHoldSettlement,
-  createTransactionLookup,
-  createTransactionsServices,
-  createTransferCandidates,
-} from "../src/modules/transactions/index.ts";
+import { createFxRates } from "../src/modules/fx-rates/index.ts";
+import { createAccountDirectory } from "../src/modules/accounts/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createRefundCategories, createTransactionCategories } from "../src/modules/categorization/index.ts";
+import { createHoldSettlement, createTransferCandidates } from "../src/modules/transactions/index.ts";
 import { createRefundPairLookup } from "../src/modules/transfer-matching/index.ts";
 import type { OneSidedDeps } from "../src/modules/transfer-matching/application/index.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
-import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-03@poc FR 35: each side of a proposed and of a confirmed pair carries the operation's counterparty, its
@@ -115,78 +102,45 @@ beforeAll(async () => {
   const flags = { ...fakeFlags(), isEnabled: async () => true };
   const lookup = createRefundPairLookup(db.databases.for("transfer-matching"));
   const candidates = createTransferCandidates(db.databases.for("transactions"));
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags,
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-        }),
-        transactions: createTransactionsServices({
-          inRefundPair: lookup.inPair,
+  const parts = testParts(db, { now: () => NOW, ledger, audit, fxRates: fx, categoryDirectory: directory });
+  app = testServer(db, {
+    flags,
+    accounts: parts.accounts(),
+    transactions: parts.transactions({
+      inRefundPair: lookup.inPair,
+      categories: directory,
+      flags: { isEnabled: flags.isEnabled },
+      rates: (requests) => fx.rates(requests),
+      duplicates: createDuplicateCheck(),
+    }),
+    transferMatching: parts.transferMatching({
+      candidates,
+      paired: lookup.pairedIds,
+      sideFacts: {
+        texts: (householdId, ids) => candidates.pairingTexts(householdId, ids),
+        categories: (householdId, ids) =>
+          createTransactionCategories(db.databases.for("categorization")).categoriesOf(householdId, ids),
+      },
+      oneSided: {
+        confirmed: (householdId, limit) => candidates.confirmed(householdId, limit),
+      } as Partial<OneSidedDeps> as OneSidedDeps,
+      holds: {
+        audit,
+        sides: candidates,
+        settlement: createHoldSettlement(db.databases.for("transactions"), {
           accounts: createAccountDirectory(db.databases.for("accounts")),
           ledger,
-          totals: createListTotals({ rates: officialDatedRates(fx), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          categories: directory,
-          flags: { isEnabled: flags.isEnabled },
-          rates: (requests) => fx.rates(requests),
-          duplicates: createDuplicateCheck(),
-        }),
-        transferMatching: createTransferMatchingServices({
-          candidates,
-          rates: (requests) => fx.rates(requests),
-          paired: lookup.pairedIds,
-          sideFacts: {
-            texts: (householdId, ids) => candidates.pairingTexts(householdId, ids),
-            categories: (householdId, ids) =>
-              createTransactionCategories(db.databases.for("categorization")).categoriesOf(householdId, ids),
-          },
-          oneSided: {
-            confirmed: (householdId, limit) => candidates.confirmed(householdId, limit),
-          } as Partial<OneSidedDeps> as OneSidedDeps,
-          holds: {
-            audit,
-            sides: candidates,
-            settlement: createHoldSettlement(db.databases.for("transactions"), {
-              accounts: createAccountDirectory(db.databases.for("accounts")),
-              ledger,
-              audit,
-            }),
-          },
-          refunds: {
-            audit,
-            sides: candidates,
-            categories: createRefundCategories(db.databases.for("categorization"), directory),
-          },
-        }),
-        categories: createCategoriesServices({
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          usage: [],
-        }),
-        categorization: createCategorizationServices({
-          transactions: createTransactionLookup(db.databases.for("transactions")),
-          categories: directory,
           audit,
         }),
-        allowedOrigins: new Set([WEB]),
-      }),
+      },
+      refunds: {
+        audit,
+        sides: candidates,
+        categories: createRefundCategories(db.databases.for("categorization"), directory),
+      },
+    }),
+    categories: parts.categories(),
+    categorization: parts.categorization(),
   });
   await app.ready();
 });

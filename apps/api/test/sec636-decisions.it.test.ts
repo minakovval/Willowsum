@@ -1,9 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import type { StatementChecks } from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
@@ -12,12 +11,12 @@ import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/
 import {
   createImportSessionsCleanup,
   createImportSessionsReview,
-  createImportSessionsServices,
 } from "../src/modules/import-sessions/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-05@poc part 2 (wave 2 row 42), the module `import-sessions` on a real PostgreSQL through the real API: each file's
@@ -193,18 +192,7 @@ beforeAll(async () => {
     now: clock.now,
     newId: randomUUID,
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags,
-        authenticate: testAuthenticate,
-        importSessions: createImportSessionsServices({ files, audit, clock, newId: randomUUID }),
-        allowedOrigins: new Set([WEB]),
-      }),
-  });
+  app = testServer(db, { flags, importSessions: testParts(db, { clock, audit }).importSessions({ files }) });
   await app.ready();
 });
 

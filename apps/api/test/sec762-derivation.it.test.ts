@@ -1,9 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker, enqueueJob, type WorkerQueue } from "../src/platform/queue/index.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
@@ -11,7 +10,6 @@ import { createCategoryDirectory, createHistoryLabels } from "../src/modules/cat
 import {
   categorizationRulePorts,
   createCategorizationErasure,
-  createCategorizationServices,
   createCategorizationWorkerQueue,
   createHistoryDerivationCleanup,
   createHistoryDerivations,
@@ -24,14 +22,14 @@ import { createImportRecipesReader } from "../src/modules/import-recipes/index.t
 import {
   createHistoryBatchDirectory,
   createHistoryDerivationRows,
-  createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
 import { createMerchantDirectory } from "../src/modules/merchants/index.ts";
-import { createTransactionLookup, createTransactionRuleInputs } from "../src/modules/transactions/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createTransactionRuleInputs } from "../src/modules/transactions/index.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * BUD-21@poc «Правила з історії розбору» c) (wave 2 row 235): the derivation of rules from a confirmed history file on
@@ -253,54 +251,40 @@ beforeAll(async () => {
     linkKey: linkKey(randomBytes(32)),
     now: () => new Date(clock.now()),
   });
-  const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...fakeFlags(), isEnabled },
-        authenticate: testAuthenticate,
-        importSessions: createImportSessionsServices({
-          files,
+  const parts = testParts(db, { clock, audit });
+  app = testServer(db, {
+    flags: { ...fakeFlags(), isEnabled },
+    importSessions: parts.importSessions({
+      files,
+      history: {
+        keys,
+        accounts,
+        labels: createHistoryLabels({
+          db: db.databases.for("categories"),
           audit,
-          clock,
           newId: randomUUID,
-          history: {
-            keys,
-            accounts,
-            labels: createHistoryLabels({
-              db: db.databases.for("categories"),
-              audit,
-              newId: randomUUID,
-              clock,
-            }),
-            derivation: createHistoryDerivations({
-              db: db.databases.for("categorization"),
-              source: rowsSource(),
-              merchants: merchantNames(),
-              transfers: transferDirectory(),
-              audit,
-              newId: randomUUID,
-              clock,
-            }),
-          },
-        }),
-        categorization: createCategorizationServices({
-          transactions: createTransactionLookup(db.databases.for("transactions")),
-          categories: directory,
-          audit,
-          rules: categorizationRulePorts({
-            accounts: accounts as AccountDirectory,
-            merchants: createMerchantDirectory(db.databases.for("merchants")),
-            inputs: createTransactionRuleInputs(db.databases.for("transactions")),
-          }),
           clock,
-          history: { source: rowsSource(), newId: randomUUID, transfers: transferDirectory() },
         }),
-        allowedOrigins: new Set([WEB]),
+        derivation: createHistoryDerivations({
+          db: db.databases.for("categorization"),
+          source: rowsSource(),
+          merchants: merchantNames(),
+          transfers: transferDirectory(),
+          audit,
+          newId: randomUUID,
+          clock,
+        }),
+      },
+    }),
+    categorization: parts.categorization({
+      rules: categorizationRulePorts({
+        accounts: accounts as AccountDirectory,
+        merchants: createMerchantDirectory(db.databases.for("merchants")),
+        inputs: createTransactionRuleInputs(db.databases.for("transactions")),
       }),
+      clock,
+      history: { source: rowsSource(), newId: randomUUID, transfers: transferDirectory() },
+    }),
   });
   await app.ready();
 });

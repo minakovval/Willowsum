@@ -1,38 +1,26 @@
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { createBulkActionsWorkerQueue } from "../src/modules/bulk-actions/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
 import { leakText } from "./leak-text.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import {
-  createAccountDirectory,
-  createAccountNumbers,
-  createAccountsServices,
-} from "../src/modules/accounts/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
-import {
-  createCategorizationServices,
-  createRefundCategories,
-  createTransactionCategories,
-} from "../src/modules/categorization/index.ts";
+import { createFxRates, createFxReporting } from "../src/modules/fx-rates/index.ts";
+import { createAccountDirectory, createAccountNumbers } from "../src/modules/accounts/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createRefundCategories, createTransactionCategories } from "../src/modules/categorization/index.ts";
 import {
   createHoldSettlement,
   createOneSidedFlagging,
   createTransactionsErasure,
-  createTransactionLookup,
   createTransactionOneSidedBulkActions,
   createTransactionPairing,
-  createTransactionsServices,
   createTransferCandidates,
   createTransferMarking,
 } from "../src/modules/transactions/index.ts";
@@ -40,11 +28,11 @@ import {
   createCardPaymentTransfers,
   createObviousPairs,
   createRefundPairLookup,
-  createTransferMatchingServices,
   type ObviousPairs,
 } from "../src/modules/transfer-matching/index.ts";
-import { bulkActionsServicesFor } from "../src/wiring.ts";
+import type { bulkActionsServicesFor } from "../src/wiring.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-03@PoC FR 33, FR 34 (AC43, AC50): the bulk actions of «Односторонні» and the sum of a selection of «Пари» through the real API on a real
@@ -242,81 +230,56 @@ beforeAll(async () => {
     enabled: async () => true,
     mark: ports.marking.mark,
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...fakeFlags(), isEnabled },
-        authenticate: testAuthenticate,
-        rateLimits: "off",
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-        }),
-        transactions: createTransactionsServices({
-          inRefundPair: lookup.inPair,
-          accounts,
-          ledger,
-          totals: createListTotals({ rates: officialDatedRates(fx), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          categories: directory,
-          flags: { isEnabled },
-          rates,
-          duplicates: createDuplicateCheck(),
-        }),
-        transferMatching: createTransferMatchingServices({
-          candidates,
-          rates,
-          paired: lookup.pairedIds,
-          // As main.ts wires it: what says which operation a side is (IMP-03 FR 35).
-          sideFacts: {
-            texts: (householdId, ids) => candidates.pairingTexts(householdId, ids),
-            categories: (householdId, ids) =>
-              createTransactionCategories(db.databases.for("categorization")).categoriesOf(householdId, ids),
-          },
-          oneSided,
-          refunds,
-          holds: {
-            audit,
-            sides: candidates,
-            settlement: createHoldSettlement(db.databases.for("transactions"), { accounts, ledger, audit }),
-          },
-          obvious,
-          totals: (amounts) =>
-            createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }).total(amounts),
-        }),
-        categories: createCategoriesServices({
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          usage: [],
-        }),
-        categorization: createCategorizationServices({
-          transactions: createTransactionLookup(db.databases.for("transactions")),
-          categories: directory,
-          audit,
-        }),
-        bulkActions: bulkActionsServicesFor(
-          audit,
-          db.databases,
-          { now: () => bulkNow },
-          {
-            isEnabled,
-          },
-        ),
-        allowedOrigins: new Set([WEB]),
-      }),
+  const parts = testParts(db, {
+    now: () => NOW,
+    ledger,
+    accountDirectory: accounts,
+    fxRates: fx,
+    categoryDirectory: directory,
+  });
+  app = testServer(db, {
+    flags: { ...fakeFlags(), isEnabled },
+    rateLimits: "off",
+    accounts: parts.accounts({
+      liabilities: createLiabilities(db.databases.for("liabilities"), audit),
+      keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
+      audit,
+    }),
+    transactions: parts.transactions({
+      inRefundPair: lookup.inPair,
+      audit,
+      categories: directory,
+      flags: { isEnabled },
+      rates,
+      duplicates: createDuplicateCheck(),
+    }),
+    transferMatching: parts.transferMatching({
+      candidates,
+      paired: lookup.pairedIds,
+      // As main.ts wires it: what says which operation a side is (IMP-03 FR 35).
+      sideFacts: {
+        texts: (householdId, ids) => candidates.pairingTexts(householdId, ids),
+        categories: (householdId, ids) =>
+          createTransactionCategories(db.databases.for("categorization")).categoriesOf(householdId, ids),
+      },
+      oneSided,
+      refunds,
+      holds: {
+        audit,
+        sides: candidates,
+        settlement: createHoldSettlement(db.databases.for("transactions"), { accounts, ledger, audit }),
+      },
+      obvious,
+      totals: (amounts) =>
+        createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }).total(amounts),
+    }),
+    categories: parts.categories({
+      audit,
+    }),
+    categorization: parts.categorization({
+      audit,
+    }),
+    bulkActions: bulkActions({ isEnabled }),
   });
   await app.ready();
 });
@@ -326,15 +289,14 @@ afterAll(async () => {
   await db?.close();
 });
 
+/** The bulk actions of the API process on their own clock, which a test moves (`bulkNow`). */
+const bulkActions = (flags?: Parameters<typeof bulkActionsServicesFor>[3]) =>
+  testParts(db, { now: () => bulkNow, audit }).bulkActions(undefined, flags);
+
 /** The worker as main.ts wires it for bulk actions (no flags), until no job of the space is left. */
 async function drain(space: Space, flags?: Parameters<typeof bulkActionsServicesFor>[3]): Promise<void> {
   const worker = createWorker({
-    queues: [
-      createBulkActionsWorkerQueue(
-        db.databases.for("bulk-actions"),
-        bulkActionsServicesFor(audit, db.databases, { now: () => bulkNow }, flags),
-      ),
-    ],
+    queues: [createBulkActionsWorkerQueue(db.databases.for("bulk-actions"), bulkActions(flags))],
     households: async () => [space.householdId],
     retryDelayMs: () => 0,
   });
@@ -1500,12 +1462,7 @@ describe("IMP-03@PoC FR 32, FR 33: bulk actions on «Пропозиції»", ()
 
   /** The target of the actions, as the worker and the routes get it. */
   const proposalsTarget = () =>
-    bulkActionsServicesFor(
-      audit,
-      db.databases,
-      { now: () => bulkNow },
-      { isEnabled: async () => true },
-    ).deps.registry.targets.get("transfer-proposals")!;
+    bulkActions({ isEnabled: async () => true }).deps.registry.targets.get("transfer-proposals")!;
   const callerOf = (space: Space) => ({
     householdId: space.householdId,
     actorId: space.accountId,
@@ -1760,12 +1717,7 @@ describe("IMP-03@PoC FR 32, FR 33: bulk actions on «Пропозиції»", ()
     await broken(table, on, () => call(space, "POST", "/v1/bulk-actions", body));
     await broken(table, on, async () => {
       const worker = createWorker({
-        queues: [
-          createBulkActionsWorkerQueue(
-            db.databases.for("bulk-actions"),
-            bulkActionsServicesFor(audit, db.databases, { now: () => bulkNow }, flags),
-          ),
-        ],
+        queues: [createBulkActionsWorkerQueue(db.databases.for("bulk-actions"), bulkActions(flags))],
         households: async () => [space.householdId],
         retryDelayMs: () => 0,
       });

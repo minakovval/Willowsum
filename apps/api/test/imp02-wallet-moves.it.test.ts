@@ -1,28 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { workerQueues } from "../src/wiring.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import {
-  createAccountDirectory,
-  createAccountsServices,
-  type MergeTransactions,
-} from "../src/modules/accounts/index.ts";
+import { createFxRates } from "../src/modules/fx-rates/index.ts";
+import { createAccountDirectory, type MergeTransactions } from "../src/modules/accounts/index.ts";
 import {
   createTransactionMergeTransactions,
   createTransactionPendingPostings,
-  createTransactionsServices,
 } from "../src/modules/transactions/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-02@main-flows FR 2, AC2 (issue #1772): «Винести в окремий рахунок», «Приєднати рахунок як гаманець» and «Скасувати»
@@ -186,39 +178,18 @@ beforeAll(async () => {
     moveWallet: (...args) =>
       moveDown ? Promise.reject(new Error("the transactions module is down")) : moving.moveWallet(...args),
   };
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [
-            createTransactionPendingPostings(db.databases.for("transactions"), { accounts, ledger, audit }),
-          ],
-          mergeTransactions: [flaky],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-          audit,
-          clock: { now: () => clock },
-          newId: randomUUID,
-        }),
-        transactions: createTransactionsServices({
-          accounts,
-          ledger,
-          totals: createListTotals({ rates: officialDatedRates(fx), now: () => NOW }),
-          rates: (requests) => fx.rates(requests),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  const parts = testParts(db, { now: () => NOW, ledger, audit, accountDirectory: accounts, fxRates: fx });
+  app = testServer(db, {
+    accounts: parts.accounts({
+      pendingPostings: [
+        createTransactionPendingPostings(db.databases.for("transactions"), { accounts, ledger, audit }),
+      ],
+      mergeTransactions: [flaky],
+      clock: { now: () => clock },
+    }),
+    transactions: parts.transactions({
+      rates: (requests) => fx.rates(requests),
+    }),
   });
   await app.ready();
 });

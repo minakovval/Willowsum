@@ -1,6 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
@@ -9,22 +8,22 @@ import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/mo
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
   createImportParsePorts,
-  createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createImportCandidates, createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { createFlagRuntime, REFRESH_MS } from "../src/modules/feature-flags/application/index.ts";
 import { memoryFlagStore } from "../src/modules/feature-flags/application/memory-store.test-helper.ts";
 import { createTransactionCategoryRead } from "../src/modules/categorization/index.ts";
 import { readingEngineFlag, rollbackPairRelease } from "../src/wiring.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * ENG-08@engine FR 16: the new reading engine is switched per space by the flag `import.reading-engine`, through the
@@ -283,41 +282,29 @@ beforeAll(async () => {
     linkKey: linkKey(randomBytes(32)),
     now: () => new Date(clock.now()),
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        importSessions: createImportSessionsServices({
-          files,
+  app = testServer(db, {
+    importSessions: testParts(db, { clock, audit }).importSessions({
+      files,
+      parse: {
+        recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+        accounts,
+        keys,
+        reparse: createImportParsePorts(parseModules()),
+      },
+      apply: {
+        transactions: createImportedTransactions(db.databases.for("transactions"), {
+          accounts,
+          ledger: createLedger(db.databases.for("ledger")),
           audit,
-          clock,
           newId: randomUUID,
-          parse: {
-            recipes: createImportRecipesReader(db.databases.for("import-recipes")),
-            accounts,
-            keys,
-            reparse: createImportParsePorts(parseModules()),
-          },
-          apply: {
-            transactions: createImportedTransactions(db.databases.for("transactions"), {
-              accounts,
-              ledger: createLedger(db.databases.for("ledger")),
-              audit,
-              newId: randomUUID,
-              now: clock.now,
-              categories: createTransactionCategoryRead(db.databases.for("categorization")),
-              pairs: rollbackPairRelease(audit, db.databases),
-            }),
-            newEngine,
-          },
-          preview: { candidates: createImportCandidates(db.databases.for("transactions")) },
+          now: clock.now,
+          categories: createTransactionCategoryRead(db.databases.for("categorization")),
+          pairs: rollbackPairRelease(audit, db.databases),
         }),
-        allowedOrigins: new Set([WEB]),
-      }),
+        newEngine,
+      },
+      preview: { candidates: createImportCandidates(db.databases.for("transactions")) },
+    }),
   });
   await app.ready();
 }, 120_000);

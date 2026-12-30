@@ -1,10 +1,9 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { Decimal } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
@@ -13,19 +12,17 @@ import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
-import {
-  createImportSessionsServices,
-  createImportSessionsWorkerQueue,
-} from "../src/modules/import-sessions/index.ts";
+import { createImportSessionsWorkerQueue } from "../src/modules/import-sessions/index.ts";
 import { addedWalletsTx } from "../src/modules/import-sessions/adapters/db/added-wallets.ts";
 import { applicationsTx } from "../src/modules/import-sessions/adapters/db/applications.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createTransactionCategoryRead } from "../src/modules/categorization/index.ts";
 import { createImportCandidates, createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { createAccountCreationGate } from "../src/account-creation-gate.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-05@main-flows FR 10–12 on a real PostgreSQL through the real API, the parse worker and module transactions: the
@@ -233,42 +230,30 @@ beforeAll(async () => {
     linkKey: linkKey(randomBytes(32)),
     now: () => new Date(clock.now()),
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        importSessions: createImportSessionsServices({
-          files,
-          audit,
-          clock,
-          newId: randomUUID,
-          // «+ додати ще валюту» needs the space's accounts.manual, as the accounts route (sec1781): both on here.
-          accountCreation: createAccountCreationGate({
-            flags: { isEnabled: async () => true },
-            entitlements: { isEnabled: async () => true },
-          }),
-          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
-          apply: {
-            transactions: createImportedTransactions(db.databases.for("transactions"), {
-              accounts,
-              wallets,
-              ledger: createLedger(db.databases.for("ledger")),
-              audit,
-              newId: randomUUID,
-              now: clock.now,
-              categories: createTransactionCategoryRead(db.databases.for("categorization")),
-            }),
-          },
-          preview: { candidates: createImportCandidates(db.databases.for("transactions")) },
-        }),
-        allowedOrigins: new Set([WEB]),
-        // More uploads than a minute's limit; the limits have their own tests.
-        rateLimits: "off",
+  app = testServer(db, {
+    importSessions: testParts(db, { clock, audit }).importSessions({
+      files,
+      // «+ додати ще валюту» needs the space's accounts.manual, as the accounts route (sec1781): both on here.
+      accountCreation: createAccountCreationGate({
+        flags: { isEnabled: async () => true },
+        entitlements: { isEnabled: async () => true },
       }),
+      parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+      apply: {
+        transactions: createImportedTransactions(db.databases.for("transactions"), {
+          accounts,
+          wallets,
+          ledger: createLedger(db.databases.for("ledger")),
+          audit,
+          newId: randomUUID,
+          now: clock.now,
+          categories: createTransactionCategoryRead(db.databases.for("categorization")),
+        }),
+      },
+      preview: { candidates: createImportCandidates(db.databases.for("transactions")) },
+    }),
+    // More uploads than a minute's limit; the limits have their own tests.
+    rateLimits: "off",
   });
   await app.ready();
 });

@@ -2,13 +2,11 @@ import { randomUUID } from "node:crypto";
 import { Money } from "@willowsum/domain-kernel";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { createCategoryDirectory, type CategoryDirectory } from "../src/modules/categories/index.ts";
 import { carryUnlessRolledBack } from "../src/modules/categorization/adapters/index.ts";
 import {
-  createCategorizationServices,
   createCategoryBulkActions,
   createTransactionCategoryRead,
 } from "../src/modules/categorization/index.ts";
@@ -19,12 +17,13 @@ import {
   createTransactionLookup,
   type ImportedRowInput,
 } from "../src/modules/transactions/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { workerQueues } from "../src/wiring.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { seedPostingAccount } from "./posting-account-rows.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * Follow-ups of #666 (#674), on a real PostgreSQL with modules transactions, categorization, categories and ledger:
@@ -237,21 +236,10 @@ beforeAll(async () => {
   db = await setupRealModules(8);
   audit = createAuditLog(db.databases.for("audit"));
   directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        categorization: createCategorizationServices({
-          transactions: createTransactionLookup(db.databases.for("transactions")),
-          categories: directory,
-          audit,
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    categorization: testParts(db, { audit }).categorization({
+      categories: directory,
+    }),
   });
   await app.ready();
 });

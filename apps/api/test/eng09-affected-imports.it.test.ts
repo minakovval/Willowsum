@@ -1,6 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
@@ -9,12 +8,10 @@ import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/mo
 import {
   createImportRecipesAccountMemory,
   createImportRecipesReader,
-  createImportRecipesServices,
   type ImportRecipesAccountMemory,
 } from "../src/modules/import-recipes/index.ts";
 import {
   createImportParsePorts,
-  createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
 import { createTransactionCategoryRead } from "../src/modules/categorization/index.ts";
@@ -22,11 +19,12 @@ import { createLedger } from "../src/modules/ledger/index.ts";
 import { createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * ENG-09@engine FR 7: the applied imports a corrected rule of an account's memory may have affected, through the real
@@ -325,48 +323,33 @@ beforeAll(async () => {
     linkKey: linkKey(randomBytes(32)),
     now: () => new Date(clock.now()),
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        importRecipes: createImportRecipesServices({
-          keys,
-          audit,
-          clock,
-          newId: randomUUID,
+  const parts = testParts(db, { clock, keys, audit });
+  app = testServer(db, {
+    importRecipes: parts.importRecipes({
+      accounts,
+      newEngine: () => Promise.resolve(on),
+    }),
+    importSessions: parts.importSessions({
+      files,
+      parse: {
+        recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+        accounts,
+        keys,
+        reparse: createImportParsePorts(parseModules()),
+      },
+      apply: {
+        transactions: createImportedTransactions(db.databases.for("transactions"), {
           accounts,
-          newEngine: () => Promise.resolve(on),
-        }),
-        importSessions: createImportSessionsServices({
-          files,
+          ledger: createLedger(db.databases.for("ledger")),
           audit,
-          clock,
           newId: randomUUID,
-          parse: {
-            recipes: createImportRecipesReader(db.databases.for("import-recipes")),
-            accounts,
-            keys,
-            reparse: createImportParsePorts(parseModules()),
-          },
-          apply: {
-            transactions: createImportedTransactions(db.databases.for("transactions"), {
-              accounts,
-              ledger: createLedger(db.databases.for("ledger")),
-              audit,
-              newId: randomUUID,
-              now: clock.now,
-              categories: createTransactionCategoryRead(db.databases.for("categorization")),
-            }),
-            newEngine: () => Promise.resolve(on),
-            accountMemory: memory,
-          },
+          now: clock.now,
+          categories: createTransactionCategoryRead(db.databases.for("categorization")),
         }),
-        allowedOrigins: new Set([WEB]),
-      }),
+        newEngine: () => Promise.resolve(on),
+        accountMemory: memory,
+      },
+    }),
   });
   await app.ready();
 }, 120_000);

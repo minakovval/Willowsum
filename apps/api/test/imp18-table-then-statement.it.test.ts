@@ -1,9 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
@@ -11,15 +10,13 @@ import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
-import {
-  createImportSessionsServices,
-  createImportSessionsWorkerQueue,
-} from "../src/modules/import-sessions/index.ts";
+import { createImportSessionsWorkerQueue } from "../src/modules/import-sessions/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createImportedTransactions } from "../src/modules/transactions/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * #1761, acceptance scenario 4 of `main-flows` on a real PostgreSQL through the real API, the real parse worker and
@@ -192,32 +189,20 @@ beforeAll(async () => {
     linkKey: linkKey(randomBytes(32)),
     now: () => new Date(clock.now()),
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        importSessions: createImportSessionsServices({
-          files,
+  app = testServer(db, {
+    importSessions: testParts(db, { clock, audit }).importSessions({
+      files,
+      parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+      apply: {
+        transactions: createImportedTransactions(db.databases.for("transactions"), {
+          accounts,
+          ledger: createLedger(db.databases.for("ledger")),
           audit,
-          clock,
           newId: randomUUID,
-          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
-          apply: {
-            transactions: createImportedTransactions(db.databases.for("transactions"), {
-              accounts,
-              ledger: createLedger(db.databases.for("ledger")),
-              audit,
-              newId: randomUUID,
-              now: clock.now,
-            }),
-          },
+          now: clock.now,
         }),
-        allowedOrigins: new Set([WEB]),
-      }),
+      },
+    }),
   });
   await app.ready();
 });

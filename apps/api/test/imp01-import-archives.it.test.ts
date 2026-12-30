@@ -1,21 +1,20 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import {
   memoryObjectStorage,
   type MemoryObjectStorage,
 } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
 import { csv, xlsx, zip } from "../src/modules/file-storage/synthetic-files.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createImportSessionsServices } from "../src/modules/import-sessions/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-01@import FR 10, FR 16 (wave 19 row 17): archives through the real API on a real
@@ -114,21 +113,13 @@ beforeAll(async () => {
     linkKey: linkKey(randomBytes(32)),
     now: () => new Date(clock.now()),
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: {
-          isModuleAvailable: (m) => flags.isModuleAvailable(m),
-          moduleState: (m) => flags.moduleState(m),
-          isEnabled: (h, f) => flags.isEnabled(h, f),
-        },
-        authenticate: testAuthenticate,
-        importSessions: createImportSessionsServices({ files, audit, clock, newId: randomUUID }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags: {
+      isModuleAvailable: (m) => flags.isModuleAvailable(m),
+      moduleState: (m) => flags.moduleState(m),
+      isEnabled: (h, f) => flags.isEnabled(h, f),
+    },
+    importSessions: testParts(db, { clock, audit }).importSessions({ files }),
   });
   await app.ready();
 });

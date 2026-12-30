@@ -1,51 +1,28 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { Decimal } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
-import {
-  createAccountList,
-  createCreditAccounts,
-  type AccountDirectory,
-  type PostingAccount,
-} from "../src/modules/accounts/index.ts";
+import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createBudgetAccounts } from "../src/modules/budget/index.ts";
-import { createCashflowServices } from "../src/modules/cashflow/index.ts";
-import { createCategoryDirectory } from "../src/modules/categories/index.ts";
 import {
   createImportCategoryCarry,
-  createTransactionCategories,
   createTransactionCategoryRead,
 } from "../src/modules/categorization/index.ts";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createGoalFlows, createGoalSpends } from "../src/modules/goals/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
-import {
-  createImportSessionsServices,
-  createImportSessionsWorkerQueue,
-} from "../src/modules/import-sessions/index.ts";
+import { createImportSessionsWorkerQueue } from "../src/modules/import-sessions/index.ts";
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import {
-  createBudgetTransactions,
-  createCashflowMovements,
-  createImportedTransactions,
-  createTransactionsServices,
-  createTransferCandidates,
-} from "../src/modules/transactions/index.ts";
-import { createTransferProposalSides } from "../src/modules/transfer-matching/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createImportedTransactions } from "../src/modules/transactions/index.ts";
+import { principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { seedPostingAccount } from "./posting-account-rows.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-01@engine FR 3 (owner, 2026-12-24): a row «в обробці» is not in the account's balance. Through the real API, parse
@@ -290,64 +267,21 @@ beforeAll(async () => {
     linkKey: linkKey(randomBytes(32)),
     now: () => new Date(clock.now()),
   });
-  const rates = createFxRates({ db: db.databases.for("fx-rates"), now: clock.now });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        transactions: createTransactionsServices({
-          accounts: accounts as AccountDirectory,
-          ledger,
-          totals: createListTotals({ rates: officialDatedRates(rates), now: clock.now }),
-          audit,
-          clock,
-          newId: randomUUID,
-        }),
-        importSessions: createImportSessionsServices({
-          files,
-          audit,
-          clock,
-          newId: randomUUID,
-          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
-          apply: {
-            pendingOutsideBalance: async (householdId) => engineOn.has(householdId),
-            transactions: transactionsPort(),
-          },
-        }),
-        cashflow: createCashflowServices({
-          categories: createCategoryDirectory({
-            db: db.databases.for("categories"),
-            audit,
-            newId: randomUUID,
-          }),
-          budgetAccounts: createBudgetAccounts(
-            db.databases.for("budget"),
-            createAccountList(db.databases.for("accounts")),
-          ),
-          transactions: createBudgetTransactions(db.databases.for("transactions")),
-          categorization: createTransactionCategories(db.databases.for("categorization")),
-          transfers: createTransferProposalSides({
-            candidates: createTransferCandidates(db.databases.for("transactions")),
-            rates: (requests) => rates.rates(requests),
-          }),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
-          movements: createCashflowMovements(db.databases.for("transactions")),
-          goals: {
-            ...createGoalFlows(db.databases.for("goals")),
-            ...createGoalSpends(db.databases.for("goals")),
-          },
-          credit: createCreditAccounts(db.databases.for("accounts")),
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          ledger,
-          clock,
-        }),
-        allowedOrigins: new Set([WEB]),
-        rateLimits: "off",
-      }),
+  const parts = testParts(db, { clock, ledger, audit });
+  app = testServer(db, {
+    transactions: parts.transactions({
+      accounts: accounts as AccountDirectory,
+    }),
+    importSessions: parts.importSessions({
+      files,
+      parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+      apply: {
+        pendingOutsideBalance: async (householdId) => engineOn.has(householdId),
+        transactions: transactionsPort(),
+      },
+    }),
+    cashflow: parts.cashflow(),
+    rateLimits: "off",
   });
   await app.ready();
 });

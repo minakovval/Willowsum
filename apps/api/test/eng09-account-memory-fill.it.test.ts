@@ -1,6 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
@@ -13,7 +12,6 @@ import {
 } from "../src/modules/import-recipes/index.ts";
 import {
   createImportParsePorts,
-  createImportSessionsServices,
   createImportSessionsWorkerQueue,
   type RememberedTable,
 } from "../src/modules/import-sessions/index.ts";
@@ -22,11 +20,12 @@ import { createLedger } from "../src/modules/ledger/index.ts";
 import { createImportCandidates, createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * ENG-09: account memory written by «Застосувати» and offered for the open fields of a later file, on a real PostgreSQL
@@ -59,7 +58,11 @@ interface Space {
   readonly accountId: string;
   readonly householdId: string;
   readonly eur: string;
+  /** The space's own client address: the upload limit (NFR-14 FR 5, 30 a minute per address) counts per space, not per file. */
+  readonly ip: string;
 }
+
+let ips = 0;
 
 function addAccount(householdId: string): string {
   const id = randomUUID();
@@ -75,13 +78,14 @@ function addAccount(householdId: string): string {
 async function newSpace(): Promise<Space> {
   const accountId = randomUUID();
   const { householdId } = await spaces.ensureFirstSpace({ accountId, displayName: "Олена Синтетична" });
-  return { accountId, householdId, eur: addAccount(householdId) };
+  return { accountId, householdId, eur: addAccount(householdId), ip: `198.51.100.${(++ips % 250) + 1}` };
 }
 
 const call = (space: Space, method: "GET" | "POST", url: string, body?: unknown) =>
   app.inject({
     method,
     url,
+    remoteAddress: space.ip,
     headers: {
       origin: WEB,
       ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
@@ -172,6 +176,7 @@ async function parsed(space: Space, bytes: Buffer, account = space.eur): Promise
   const res = await app.inject({
     method: "POST",
     url: `/v1/import/batches/${batchId}/files`,
+    remoteAddress: space.ip,
     headers: {
       origin: WEB,
       ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
@@ -289,39 +294,27 @@ beforeAll(async () => {
     linkKey: linkKey(randomBytes(32)),
     now: () => new Date(clock.now()),
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        importSessions: createImportSessionsServices({
-          files,
+  app = testServer(db, {
+    importSessions: testParts(db, { clock, audit }).importSessions({
+      files,
+      parse: {
+        recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+        accounts,
+        keys,
+        reparse: createImportParsePorts(parseModules()),
+      },
+      apply: {
+        transactions: createImportedTransactions(db.databases.for("transactions"), {
+          accounts,
+          ledger: createLedger(db.databases.for("ledger")),
           audit,
-          clock,
           newId: randomUUID,
-          parse: {
-            recipes: createImportRecipesReader(db.databases.for("import-recipes")),
-            accounts,
-            keys,
-            reparse: createImportParsePorts(parseModules()),
-          },
-          apply: {
-            transactions: createImportedTransactions(db.databases.for("transactions"), {
-              accounts,
-              ledger: createLedger(db.databases.for("ledger")),
-              audit,
-              newId: randomUUID,
-              now: clock.now,
-            }),
-            newEngine: () => Promise.resolve(on),
-            accountMemory: memory,
-          },
+          now: clock.now,
         }),
-        allowedOrigins: new Set([WEB]),
-      }),
+        newEngine: () => Promise.resolve(on),
+        accountMemory: memory,
+      },
+    }),
   });
   await app.ready();
 }, 120_000);

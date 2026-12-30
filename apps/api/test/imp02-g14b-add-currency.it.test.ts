@@ -1,32 +1,27 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import {
   createAccountDirectory,
-  createAccountsServices,
   createAccountsWorkerQueue,
   createWalletProvisioner,
 } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
-import { createFxReporting } from "../src/modules/fx-rates/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
-import {
-  createImportSessionsServices,
-  createImportSessionsWorkerQueue,
-} from "../src/modules/import-sessions/index.ts";
+import { createImportSessionsWorkerQueue } from "../src/modules/import-sessions/index.ts";
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import { createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { createAccountCreationGate } from "../src/account-creation-gate.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-02@main-flows FR 3, AC3 (G14 part 2): «Це мій наявний» with «+ додати ще валюту» — the apply makes the wallets of
@@ -199,55 +194,34 @@ beforeAll(async () => {
     linkKey: linkKey(randomBytes(32)),
     now: () => new Date(clock.now()),
   });
-  const accounts = createAccountsServices({
-    walletUsage: [],
-    pendingPostings: [],
-    ledger,
-    liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-    keys,
-    fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
-    audit,
-    clock,
-    newId: randomUUID,
-  });
+  const parts = testParts(db, { clock, ledger, audit, keys });
+  const accounts = parts.accounts();
   const directory = createAccountDirectory(db.databases.for("accounts"));
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts,
-        importSessions: createImportSessionsServices({
-          files,
-          audit,
-          clock,
-          newId: randomUUID,
-          // «+ додати ще валюту» needs the space's accounts.manual, as the accounts route (sec1781): both on here.
-          accountCreation: createAccountCreationGate({
-            flags: { isEnabled: async () => true },
-            entitlements: { isEnabled: async () => true },
-          }),
-          parse: {
-            recipes: createImportRecipesReader(db.databases.for("import-recipes")),
-            accounts: directory,
-            keys,
-          },
-          apply: {
-            transactions: createImportedTransactions(db.databases.for("transactions"), {
-              accounts: directory,
-              wallets: createWalletProvisioner(db.databases.for("accounts"), { newId: randomUUID }),
-              ledger,
-              audit,
-              newId: randomUUID,
-              now: clock.now,
-            }),
-          },
-        }),
-        allowedOrigins: new Set([WEB]),
+  app = testServer(db, {
+    accounts,
+    importSessions: parts.importSessions({
+      files,
+      // «+ додати ще валюту» needs the space's accounts.manual, as the accounts route (sec1781): both on here.
+      accountCreation: createAccountCreationGate({
+        flags: { isEnabled: async () => true },
+        entitlements: { isEnabled: async () => true },
       }),
+      parse: {
+        recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+        accounts: directory,
+        keys,
+      },
+      apply: {
+        transactions: createImportedTransactions(db.databases.for("transactions"), {
+          accounts: directory,
+          wallets: createWalletProvisioner(db.databases.for("accounts"), { newId: randomUUID }),
+          ledger,
+          audit,
+          newId: randomUUID,
+          now: clock.now,
+        }),
+      },
+    }),
   });
   await app.ready();
 });

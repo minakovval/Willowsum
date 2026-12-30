@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { urlAs } from "./db.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
@@ -12,22 +11,13 @@ import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import {
-  createAccountDirectory,
-  createAccountNumbers,
-  createAccountsServices,
-} from "../src/modules/accounts/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
-import {
-  createCategorizationServices,
-  createRefundCategories,
-  createTransactionCategories,
-} from "../src/modules/categorization/index.ts";
+import { createAccountDirectory, createAccountNumbers } from "../src/modules/accounts/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createRefundCategories, createTransactionCategories } from "../src/modules/categorization/index.ts";
 import {
   createHoldSettlement,
   createOneSidedFlagging,
   createTransactionLookup,
-  createTransactionsServices,
   createTransferCandidates,
   createTransferMarking,
 } from "../src/modules/transactions/index.ts";
@@ -35,12 +25,12 @@ import {
   createCardPaymentTransfers,
   createObviousPairs,
   createRefundPairLookup,
-  createTransferMatchingServices,
   type ObviousPairs,
 } from "../src/modules/transfer-matching/index.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
 import { ModuleDatabases } from "../src/platform/db/module-db.ts";
 import { moduleRoleName } from "../src/platform/modules/rules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-03@poc «Очевидна пара» (FR 25–29, AC23–AC40, AC53–AC59) through the real API on a real PostgreSQL: the search
@@ -253,73 +243,58 @@ function serverOver(databases: RealModulesDatabase["databases"]) {
     today: async () => "2026-11-20",
   };
   const serverObvious = createObviousPairs(ports);
-  return buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases,
-        entitlements: "all-enabled",
-        rateLimits: "off",
-        flags: { ...fakeFlags(), isEnabled },
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(databases.for("liabilities"), audit),
-          keys: createSpaceKeys(databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: databases.for("fx-rates"), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-        }),
-        transactions: createTransactionsServices({
-          inRefundPair: lookup.inPair,
-          accounts,
-          ledger,
-          totals: createListTotals({ rates: officialDatedRates(fx), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          categories: directory,
-          flags: { isEnabled },
-          rates,
-          duplicates: createDuplicateCheck(),
-        }),
-        transferMatching: createTransferMatchingServices({
-          candidates,
-          rates,
-          paired: lookup.pairedIds,
-          // As main.ts wires it: what says which operation a side is (IMP-03 FR 35).
-          sideFacts: {
-            texts: (householdId, ids) => candidates.pairingTexts(householdId, ids),
-            categories: (householdId, ids) =>
-              createTransactionCategories(db.databases.for("categorization")).categoriesOf(householdId, ids),
-          },
-          oneSided,
-          refunds,
-          holds: {
-            audit,
-            sides: candidates,
-            settlement: createHoldSettlement(databases.for("transactions"), { accounts, ledger, audit }),
-          },
-          obvious: serverObvious,
-          totals: (amounts) =>
-            createFxReporting({ db: databases.for("fx-rates"), now: () => NOW }).total(amounts),
-        }),
-        categories: createCategoriesServices({
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          usage: [],
-        }),
-        categorization: createCategorizationServices({
-          transactions: createTransactionLookup(databases.for("transactions")),
-          categories: directory,
-          audit,
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  const serverParts = testParts(db, { now: () => NOW });
+  return testServer(db, {
+    databases,
+    rateLimits: "off",
+    flags: { ...fakeFlags(), isEnabled },
+    accounts: serverParts.accounts({
+      ledger,
+      liabilities: createLiabilities(databases.for("liabilities"), audit),
+      keys: createSpaceKeys(databases.for("household"), audit, localKeyManagement()),
+      fx: createFxReporting({ db: databases.for("fx-rates"), now: () => NOW }),
+      audit,
+    }),
+    transactions: serverParts.transactions({
+      inRefundPair: lookup.inPair,
+      accounts,
+      ledger,
+      totals: createListTotals({ rates: officialDatedRates(fx), now: () => NOW }),
+      audit,
+      categories: directory,
+      flags: { isEnabled },
+      rates,
+      duplicates: createDuplicateCheck(),
+    }),
+    transferMatching: serverParts.transferMatching({
+      candidates,
+      rates,
+      paired: lookup.pairedIds,
+      // As main.ts wires it: what says which operation a side is (IMP-03 FR 35).
+      sideFacts: {
+        texts: (householdId, ids) => candidates.pairingTexts(householdId, ids),
+        categories: (householdId, ids) =>
+          createTransactionCategories(db.databases.for("categorization")).categoriesOf(householdId, ids),
+      },
+      oneSided,
+      refunds,
+      holds: {
+        audit,
+        sides: candidates,
+        settlement: createHoldSettlement(databases.for("transactions"), { accounts, ledger, audit }),
+      },
+      obvious: serverObvious,
+      totals: (amounts) =>
+        createFxReporting({ db: databases.for("fx-rates"), now: () => NOW }).total(amounts),
+    }),
+    categories: serverParts.categories({
+      audit,
+    }),
+    categorization: serverParts.categorization({
+      transactions: createTransactionLookup(databases.for("transactions")),
+      categories: directory,
+      audit,
+    }),
   });
 }
 

@@ -1,29 +1,22 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { Decimal, Money } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
-import { createCategorizationServices, createRefundCategories } from "../src/modules/categorization/index.ts";
-import {
-  createTransferMatchingServices,
-  createRefundPairLookup,
-} from "../src/modules/transfer-matching/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createRefundCategories } from "../src/modules/categorization/index.ts";
+import { createRefundPairLookup } from "../src/modules/transfer-matching/index.ts";
 import { importedTransactionsFor, rollbackPairRelease, schedulerDailyTasks } from "../src/wiring.ts";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
-import { createFxRates, officialDatedRates } from "../src/modules/fx-rates/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
   createImportSessionsApplyRecovery,
-  createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
 import {
@@ -34,13 +27,12 @@ import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
 import {
   createImportedTransactions,
   createHoldSettlement,
-  createTransactionLookup,
-  createTransactionsServices,
   createTransferCandidates,
 } from "../src/modules/transactions/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { leakText } from "./leak-text.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-16@poc FR 6 with IMP-03@poc FR 10, FR 11 (lead decision 2026-11-29, docs/decisions/log/2026-11-29-imp16-rollback-pairs.md):
@@ -274,68 +266,45 @@ beforeAll(async () => {
     linkKey: linkKey(randomBytes(32)),
     now: () => new Date(clock.now()),
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        transferMatching: createTransferMatchingServices({
-          candidates,
-          rates: async (requests) => requests.map(() => null),
-          paired: lookup.pairedIds,
-          holds: {
-            audit,
-            sides: candidates,
-            settlement: createHoldSettlement(db.databases.for("transactions"), { accounts, ledger, audit }),
-          },
-          refunds: {
-            audit,
-            sides: candidates,
-            categories: createRefundCategories(db.databases.for("categorization"), directory),
-          },
-        }),
-        categories: createCategoriesServices({ audit, clock, newId: randomUUID, usage: [] }),
-        categorization: createCategorizationServices({
-          transactions: createTransactionLookup(db.databases.for("transactions")),
-          categories: directory,
-          audit,
-        }),
-        transactions: createTransactionsServices({
-          inRefundPair: lookup.inPair,
-          accounts: accounts as AccountDirectory,
+  const parts = testParts(db, { clock, audit, categoryDirectory: directory, ledger });
+  app = testServer(db, {
+    transferMatching: parts.transferMatching({
+      candidates,
+      rates: async (requests) => requests.map(() => null),
+      paired: lookup.pairedIds,
+      holds: {
+        audit,
+        sides: candidates,
+        settlement: createHoldSettlement(db.databases.for("transactions"), { accounts, ledger, audit }),
+      },
+      refunds: {
+        audit,
+        sides: candidates,
+        categories: createRefundCategories(db.databases.for("categorization"), directory),
+      },
+    }),
+    categories: parts.categories(),
+    categorization: parts.categorization(),
+    transactions: parts.transactions({
+      inRefundPair: lookup.inPair,
+      accounts: accounts as AccountDirectory,
+    }),
+    importSessions: parts.importSessions({
+      files,
+      parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+      apply: {
+        transactions: createImportedTransactions(db.databases.for("transactions"), {
+          accounts,
           ledger,
-          totals: createListTotals({
-            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: clock.now })),
-            now: clock.now,
-          }),
           audit,
-          clock,
           newId: randomUUID,
+          now: clock.now,
+          merged: createImportCategoryCarry(db.databases.for("categorization")),
+          categories: createTransactionCategoryRead(db.databases.for("categorization")),
+          pairs: apiPairs,
         }),
-        importSessions: createImportSessionsServices({
-          files,
-          audit,
-          clock,
-          newId: randomUUID,
-          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
-          apply: {
-            transactions: createImportedTransactions(db.databases.for("transactions"), {
-              accounts,
-              ledger,
-              audit,
-              newId: randomUUID,
-              now: clock.now,
-              merged: createImportCategoryCarry(db.databases.for("categorization")),
-              categories: createTransactionCategoryRead(db.databases.for("categorization")),
-              pairs: apiPairs,
-            }),
-          },
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+      },
+    }),
   });
   await app.ready();
 });

@@ -1,50 +1,38 @@
 // ===== FILE: apps/api/test/sec764-transfer-rules.it.test.ts =====
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { workerQueues } from "../src/wiring.ts";
-import { createAccountDirectory, createAccountsServices } from "../src/modules/accounts/index.ts";
+import { createAccountDirectory } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import {
-  createCategoriesServices,
   createCategoryDirectory,
   createHistoryLabels,
   type CategoryDirectory,
 } from "../src/modules/categories/index.ts";
-import {
-  categorizationRulePorts,
-  createCategorizationServices,
-  createHistoryDerivations,
-} from "../src/modules/categorization/index.ts";
+import { categorizationRulePorts, createHistoryDerivations } from "../src/modules/categorization/index.ts";
 import { rulesTx } from "../src/modules/categorization/adapters/db/rules.ts";
 import { createRule } from "../src/modules/categorization/application/rules.ts";
 import type { RuleCondition } from "../src/modules/categorization/domain/rule.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
+import { createFxRates } from "../src/modules/fx-rates/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
-import {
-  createHistoryDerivationRows,
-  createImportSessionsServices,
-} from "../src/modules/import-sessions/index.ts";
+import { createHistoryDerivationRows } from "../src/modules/import-sessions/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import { createMerchantDirectory } from "../src/modules/merchants/index.ts";
 import {
   createOneSidedFlagging,
-  createTransactionLookup,
   createTransactionRuleInputs,
-  createTransactionsServices,
   createTransferCandidates,
 } from "../src/modules/transactions/index.ts";
-import { createTransferMatchingServices, type OneSidedDeps } from "../src/modules/transfer-matching/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { OneSidedDeps } from "../src/modules/transfer-matching/index.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * BUD-21@poc «Правила з історії розбору» d) (wave 2 row 236) on a real PostgreSQL, through the real API and the worker
@@ -339,73 +327,45 @@ beforeAll(async () => {
       ),
     today: async () => TODAY,
   };
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...fakeFlags(), isEnabled },
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys,
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
+  const parts = testParts(db, { clock, ledger, audit, keys, accountDirectory: accounts, fxRates: fx });
+  app = testServer(db, {
+    flags: { ...fakeFlags(), isEnabled },
+    accounts: parts.accounts(),
+    transactions: parts.transactions({
+      categories: directory,
+      flags: { isEnabled },
+      rates,
+    }),
+    transferMatching: parts.transferMatching({ candidates, oneSided }),
+    categories: parts.categories(),
+    importSessions: parts.importSessions({
+      files,
+      history: {
+        keys,
+        accounts,
+        labels: createHistoryLabels({
+          db: db.databases.for("categories"),
           audit,
-          clock,
           newId: randomUUID,
-        }),
-        transactions: createTransactionsServices({
-          accounts,
-          ledger,
-          totals: createListTotals({ rates: officialDatedRates(fx), now: () => NOW }),
-          audit,
           clock,
+        }),
+        derivation: createHistoryDerivations({
+          db: db.databases.for("categorization"),
+          source: historyRows,
+          merchants: rulePorts().merchants,
+          transfers: directory,
+          audit,
           newId: randomUUID,
-          categories: directory,
-          flags: { isEnabled },
-          rates,
-        }),
-        transferMatching: createTransferMatchingServices({ candidates, rates, oneSided }),
-        categories: createCategoriesServices({ audit, clock, newId: randomUUID, usage: [] }),
-        importSessions: createImportSessionsServices({
-          files,
-          audit,
           clock,
-          newId: randomUUID,
-          history: {
-            keys,
-            accounts,
-            labels: createHistoryLabels({
-              db: db.databases.for("categories"),
-              audit,
-              newId: randomUUID,
-              clock,
-            }),
-            derivation: createHistoryDerivations({
-              db: db.databases.for("categorization"),
-              source: historyRows,
-              merchants: rulePorts().merchants,
-              transfers: directory,
-              audit,
-              newId: randomUUID,
-              clock,
-            }),
-          },
         }),
-        categorization: createCategorizationServices({
-          transactions: createTransactionLookup(db.databases.for("transactions")),
-          categories: directory,
-          audit,
-          rules: rulePorts(),
-          clock,
-          history: { source: historyRows, newId: randomUUID, transfers: directory },
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+      },
+    }),
+    categorization: parts.categorization({
+      categories: directory,
+      rules: rulePorts(),
+      clock,
+      history: { source: historyRows, newId: randomUUID, transfers: directory },
+    }),
   });
   await app.ready();
 });

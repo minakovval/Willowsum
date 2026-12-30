@@ -3,7 +3,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
 import { createDataErasure } from "../src/modules/data-erasure/index.ts";
 import {
@@ -15,19 +14,18 @@ import {
 } from "../src/modules/file-storage/index.ts";
 import { csv } from "../src/modules/file-storage/synthetic-files.ts";
 import { createSpaceKeys } from "../src/modules/household/index.ts";
-import { argon2Hasher, createIdentityServices } from "../src/modules/identity/index.ts";
-import { createImportSessionsServices } from "../src/modules/import-sessions/index.ts";
-import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
+import { argon2Hasher } from "../src/modules/identity/index.ts";
+import { SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
 import { localErasureLog } from "../src/platform/adapters/erasure-log/index.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { syntheticMailSender } from "../src/platform/adapters/mail/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { withTestErasureDatabases } from "./erasure-helpers.ts";
 import { fakeFlags } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
-import { syntheticBreachedPasswords } from "../src/platform/adapters/password-breach/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * NFR-15@poc EC1 (wave 3 row 26) through the real API on a real PostgreSQL, with real sessions: a signed link to a
@@ -173,12 +171,9 @@ beforeAll(async () => {
     linkKey: linkKey(randomBytes(32)),
     now: () => new Date(t),
   });
-  const identity = createIdentityServices({
+  const parts = testParts(db, { now: () => t, audit });
+  const identity = parts.identity({
     mail,
-    captcha: syntheticCaptchaVerifier(),
-    breaches: syntheticBreachedPasswords(),
-    audit,
-    webOrigin: WEB,
     spaces,
     now: () => t,
     hasher: argon2Hasher(),
@@ -187,23 +182,14 @@ beforeAll(async () => {
     },
   });
   const flags = { ...fakeFlags(), isEnabledForAll: async () => true };
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags,
-        identity,
-        spaces,
-        importSessions: createImportSessionsServices({
-          files,
-          audit,
-          clock: { now: () => t },
-          newId: randomUUID,
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags,
+    identity,
+    spaces,
+    importSessions: parts.importSessions({
+      files,
+    }),
+    authenticate: undefined,
   });
   await app.ready();
 });

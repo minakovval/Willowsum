@@ -1,18 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { Money } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxReporting } from "../src/modules/fx-rates/index.ts";
-import { createAccountsServices, type AccountsServices } from "../src/modules/accounts/index.ts";
+import type { AccountsServices } from "../src/modules/accounts/index.ts";
 import { applyHandOff, type HandOff } from "../src/modules/accounts/application/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-02@poc a) (wave 2 row 18): the multi-currency account as a container with a wallet (subaccount) per currency,
@@ -155,30 +152,10 @@ beforeAll(async () => {
       return ledger.openAccount(...args);
     },
   };
-  services = createAccountsServices({
-    walletUsage: [],
-    pendingPostings: [],
+  services = testParts(db, { now: () => NOW, audit }).accounts({
     ledger: flaky,
-    liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-    keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-    fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-    audit,
-    clock: { now: () => NOW },
-    newId: randomUUID,
   });
-  const server = (flags: ReturnType<typeof fakeFlags>) =>
-    buildServer({
-      readiness: async () => ({ ready: true }),
-      api: (a) =>
-        mountApi(a, {
-          databases: db.databases,
-          entitlements: "all-enabled",
-          flags,
-          authenticate: testAuthenticate,
-          accounts: services,
-          allowedOrigins: new Set([WEB]),
-        }),
-    });
+  const server = (flags: ReturnType<typeof fakeFlags>) => testServer(db, { flags, accounts: services });
   app = server(fakeFlags());
   flagOff = server(fakeFlags({ off: ["accounts.manual"] }));
   await Promise.all([app.ready(), flagOff.ready()]);

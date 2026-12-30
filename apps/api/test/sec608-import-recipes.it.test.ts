@@ -3,20 +3,19 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createImportRecipesServices } from "../src/modules/import-recipes/index.ts";
 import { requestHash } from "../src/platform/http/idempotency.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { exportedText, testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
 import { createDataErasure } from "../src/modules/data-erasure/index.ts";
 import { localErasureLog } from "../src/platform/adapters/erasure-log/index.ts";
 import { kms, personWithSpace, withTestErasureDatabases } from "./erasure-helpers.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * Security review of #608 (IMP-06@poc a, part 2): the account binding's value never leaves the sealed column — not in
@@ -64,22 +63,11 @@ beforeAll(async () => {
   db = await setupRealModules(4);
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags,
-        authenticate: testAuthenticate,
-        importRecipes: createImportRecipesServices({
-          keys: createSpaceKeys(db.databases.for("household"), audit, kms),
-          audit,
-          clock: { now: () => Date.parse("2026-11-19T10:00:00Z") },
-          newId: randomUUID,
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags,
+    importRecipes: testParts(db, { now: () => Date.parse("2026-11-19T10:00:00Z"), audit }).importRecipes({
+      keys: createSpaceKeys(db.databases.for("household"), audit, kms),
+    }),
   });
   await app.ready();
 });

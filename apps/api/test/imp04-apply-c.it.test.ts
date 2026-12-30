@@ -1,10 +1,9 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { Decimal, Money } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
@@ -12,10 +11,7 @@ import { isolatedStatementParser, PARSE_ENGINE_VERSION } from "../src/modules/fi
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
-import {
-  createImportSessionsServices,
-  createImportSessionsWorkerQueue,
-} from "../src/modules/import-sessions/index.ts";
+import { createImportSessionsWorkerQueue } from "../src/modules/import-sessions/index.ts";
 import {
   createImportCategoryCarry,
   createTransactionCategoryRead,
@@ -25,12 +21,13 @@ import { createImportedTransactions } from "../src/modules/transactions/index.ts
 import { unmergeDuplicate } from "../src/modules/transactions/application/index.ts";
 import { transactionsTx } from "../src/modules/transactions/adapters/index.ts";
 import { transactionAudit } from "../src/modules/transactions/adapters/http/services.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { seedPostingAccount } from "./posting-account-rows.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { schedulerDailyTasks, workerQueues } from "../src/wiring.ts";
 import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 const telemetry = testTelemetryForFile();
 
@@ -250,35 +247,23 @@ beforeAll(async () => {
     linkKey: linkKey(randomBytes(32)),
     now: () => new Date(clock.now()),
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        importSessions: createImportSessionsServices({
-          files,
+  app = testServer(db, {
+    importSessions: testParts(db, { clock, audit }).importSessions({
+      files,
+      parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+      apply: {
+        transactions: createImportedTransactions(db.databases.for("transactions"), {
+          accounts,
+          ledger: createLedger(db.databases.for("ledger")),
           audit,
-          clock,
           newId: randomUUID,
-          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
-          apply: {
-            transactions: createImportedTransactions(db.databases.for("transactions"), {
-              accounts,
-              ledger: createLedger(db.databases.for("ledger")),
-              audit,
-              newId: randomUUID,
-              now: clock.now,
-              merged: createImportCategoryCarry(db.databases.for("categorization")),
-              // The rollback of a batch (a reversal given back) reads the categories, as the app wires it.
-              categories: createTransactionCategoryRead(db.databases.for("categorization")),
-            }),
-          },
+          now: clock.now,
+          merged: createImportCategoryCarry(db.databases.for("categorization")),
+          // The rollback of a batch (a reversal given back) reads the categories, as the app wires it.
+          categories: createTransactionCategoryRead(db.databases.for("categorization")),
         }),
-        allowedOrigins: new Set([WEB]),
-      }),
+      },
+    }),
   });
   await app.ready();
 });

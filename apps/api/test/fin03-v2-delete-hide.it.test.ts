@@ -1,36 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { Money } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { workerQueues } from "../src/wiring.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import {
-  createAccountDirectory,
-  createAccountsServices,
-  type AccountDirectory,
-} from "../src/modules/accounts/index.ts";
-import {
-  createDuplicateCandidates,
-  createImportCandidates,
-  createImportedTransactions,
-  createTransactionsServices,
-  createTransferCandidates,
-} from "../src/modules/transactions/index.ts";
-import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
-import {
-  createDuplicateCheck,
-  createDuplicateMatchingServices,
-} from "../src/modules/duplicate-matching/index.ts";
+import { createAccountDirectory, type AccountDirectory } from "../src/modules/accounts/index.ts";
+import { createImportCandidates, createImportedTransactions } from "../src/modules/transactions/index.ts";
+import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * FIN-03@accounts FR 16, FR 18, AC9 (wave 5 row 16, server part): «Видалити» of a transaction entered by hand reverses its
@@ -259,45 +243,22 @@ beforeAll(async () => {
   ledger = createLedger(db.databases.for("ledger"));
   directory = createAccountDirectory(db.databases.for("accounts"));
   const fx = createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-          audit,
-          clock: { now: () => clock },
-          newId: randomUUID,
-        }),
-        transactions: createTransactionsServices({
-          accounts: directory,
-          ledger,
-          totals: createListTotals({ rates: officialDatedRates(fx), now: () => NOW }),
-          audit,
-          clock: { now: () => clock },
-          newId: randomUUID,
-          flags: fakeFlags(),
-          rates: (requests) => fx.rates(requests),
-          duplicates: createDuplicateCheck(),
-        }),
-        duplicateMatching: createDuplicateMatchingServices({
-          candidates: createDuplicateCandidates(db.databases.for("transactions")),
-        }),
-        transferMatching: createTransferMatchingServices({
-          candidates: createTransferCandidates(db.databases.for("transactions")),
-          rates: (requests) => fx.rates(requests),
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  const parts = testParts(db, { now: () => clock, ledger, audit });
+  app = testServer(db, {
+    accounts: parts.accounts({
+      fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
+    }),
+    transactions: parts.transactions({
+      accounts: directory,
+      totals: createListTotals({ rates: officialDatedRates(fx), now: () => NOW }),
+      flags: fakeFlags(),
+      rates: (requests) => fx.rates(requests),
+      duplicates: createDuplicateCheck(),
+    }),
+    duplicateMatching: parts.duplicateMatching(),
+    transferMatching: parts.transferMatching({
+      rates: (requests) => fx.rates(requests),
+    }),
   });
   await app.ready();
 });

@@ -1,19 +1,15 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import {
   createAccountDirectory,
-  createAccountsServices,
   createFileAccountCreation,
   createImportedAccountRollback,
   type AccountsServices,
 } from "../src/modules/accounts/index.ts";
-import { createFxReporting } from "../src/modules/fx-rates/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
@@ -21,7 +17,6 @@ import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/mo
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
   createImportSessionsCategoryUsage,
-  createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
@@ -39,10 +34,11 @@ import {
   createImportedCategoryRemoval,
 } from "../src/modules/categories/index.ts";
 import { createAccountCreationGate, createCategoryCreationGate } from "../src/account-creation-gate.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * «Застосувати» (IMP-01@poc FR 11; IMP-04@poc FR 3, FR 4, FR 7, AC9, AC10; #637) on a real PostgreSQL through the real
@@ -199,18 +195,11 @@ beforeAll(async () => {
   });
   accounts = createAccountDirectory(db.databases.for("accounts"));
   const ledger = createLedger(db.databases.for("ledger"));
+  const serverParts = testParts(db, { clock, audit, keys });
   const servicesWith = (l: typeof ledger) =>
-    createAccountsServices({
-      walletUsage: [],
-      pendingPostings: [],
+    serverParts.accounts({
       mergeTransactions: [],
       ledger: l,
-      liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-      keys,
-      fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
-      audit,
-      clock,
-      newId: randomUUID,
     });
   accountsServices = servicesWith(ledger);
   const real = createFileAccountCreation(db.databases.for("accounts"), accountsServices);
@@ -219,66 +208,54 @@ beforeAll(async () => {
     setOpeningBalance: (householdId, actor, accountId, balance) =>
       real.setOpeningBalance(householdId, actor, accountId, balance),
   };
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts: accountsServices,
-        importSessions: createImportSessionsServices({
-          files,
-          audit,
-          clock,
-          newId: randomUUID,
-          categoryCreation: createCategoryCreationGate({
-            flags: { isEnabled: async () => true },
-            entitlements: { isEnabled: async () => true },
-          }),
-          accountCreation: createAccountCreationGate({
-            flags: { isEnabled: async (_h, f) => f !== "accounts.manual" || manual.flag },
-            entitlements: { isEnabled: async (_h, f) => f !== "accounts.manual" || manual.plan },
-          }),
-          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
-          apply: {
-            transactions: createImportedTransactions(db.databases.for("transactions"), {
-              accounts,
-              ledger,
-              audit,
-              newId: randomUUID,
-              now: clock.now,
-              categories: createTransactionCategoryRead(db.databases.for("categorization")),
-            }),
-            accounts: fileAccounts,
-            categories: createFileCategoryCreation({
-              db: db.databases.for("categories"),
-              audit,
-              newId: randomUUID,
-              clock,
-            }),
-            cleanup: {
-              accounts: createImportedAccountRollback(db.databases.for("accounts"), accountsServices),
-              categories: createImportedCategoryRemoval({
-                db: db.databases.for("categories"),
-                audit,
-                newId: randomUUID,
-                clock,
-                usage: [
-                  createTransactionCategoryUsage(db.databases.for("transactions")),
-                  createCategorizationCategoryUsage(
-                    db.databases.for("categorization"),
-                    createTransactionLookup(db.databases.for("transactions")),
-                  ),
-                  createImportSessionsCategoryUsage(db.databases.for("import-sessions")),
-                ],
-              }),
-            },
-          },
-        }),
-        allowedOrigins: new Set([WEB]),
+  app = testServer(db, {
+    accounts: accountsServices,
+    importSessions: serverParts.importSessions({
+      files,
+      categoryCreation: createCategoryCreationGate({
+        flags: { isEnabled: async () => true },
+        entitlements: { isEnabled: async () => true },
       }),
+      accountCreation: createAccountCreationGate({
+        flags: { isEnabled: async (_h, f) => f !== "accounts.manual" || manual.flag },
+        entitlements: { isEnabled: async (_h, f) => f !== "accounts.manual" || manual.plan },
+      }),
+      parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+      apply: {
+        transactions: createImportedTransactions(db.databases.for("transactions"), {
+          accounts,
+          ledger,
+          audit,
+          newId: randomUUID,
+          now: clock.now,
+          categories: createTransactionCategoryRead(db.databases.for("categorization")),
+        }),
+        accounts: fileAccounts,
+        categories: createFileCategoryCreation({
+          db: db.databases.for("categories"),
+          audit,
+          newId: randomUUID,
+          clock,
+        }),
+        cleanup: {
+          accounts: createImportedAccountRollback(db.databases.for("accounts"), accountsServices),
+          categories: createImportedCategoryRemoval({
+            db: db.databases.for("categories"),
+            audit,
+            newId: randomUUID,
+            clock,
+            usage: [
+              createTransactionCategoryUsage(db.databases.for("transactions")),
+              createCategorizationCategoryUsage(
+                db.databases.for("categorization"),
+                createTransactionLookup(db.databases.for("transactions")),
+              ),
+              createImportSessionsCategoryUsage(db.databases.for("import-sessions")),
+            ],
+          }),
+        },
+      },
+    }),
   });
   await app.ready();
 });

@@ -3,22 +3,22 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
 import { createDataErasure } from "../src/modules/data-erasure/index.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { FULL_RECIPE } from "../src/modules/import-recipes/domain/recipe.test-helper.ts";
-import { createImportRecipesServices, RECIPES_PER_SPACE } from "../src/modules/import-recipes/index.ts";
+import { RECIPES_PER_SPACE } from "../src/modules/import-recipes/index.ts";
 import { localErasureLog } from "../src/platform/adapters/erasure-log/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import { schedulerDailyTasks, workerQueues } from "../src/wiring.ts";
 import { kms, personWithSpace, withTestErasureDatabases } from "./erasure-helpers.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-06@poc a) part 2 (wave 2 row 40), the module `import-recipes` through the real API on a real PostgreSQL: a space's
@@ -104,26 +104,15 @@ beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: {
-          isModuleAvailable: (m) => flags.isModuleAvailable(m),
-          moduleState: (m) => flags.moduleState(m),
-          isEnabled: (h, f) => flags.isEnabled(h, f),
-        },
-        authenticate: testAuthenticate,
-        importRecipes: createImportRecipesServices({
-          keys: createSpaceKeys(db.databases.for("household"), audit, kms),
-          audit,
-          clock,
-          newId: randomUUID,
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags: {
+      isModuleAvailable: (m) => flags.isModuleAvailable(m),
+      moduleState: (m) => flags.moduleState(m),
+      isEnabled: (h, f) => flags.isEnabled(h, f),
+    },
+    importRecipes: testParts(db, { clock, audit }).importRecipes({
+      keys: createSpaceKeys(db.databases.for("household"), audit, kms),
+    }),
   });
   await app.ready();
 });

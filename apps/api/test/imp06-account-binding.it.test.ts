@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
 import {
   isolatedStatementParser,
@@ -11,13 +10,13 @@ import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/mo
 import {
   ACCOUNT_VALUE_FIELD,
   createImportRecipesReader,
-  createImportRecipesServices,
   type ImportRecipesReader,
 } from "../src/modules/import-recipes/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { kms } from "./erasure-helpers.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-06@poc FR 1 «прив'язка до рахунку», NFR-01@poc FR 5 (wave 2 row 41 part 3; #618, its second item, #624): a statement is
@@ -118,22 +117,10 @@ beforeAll(async () => {
   const audit = createAuditLog(db.databases.for("audit"));
   keys = createSpaceKeys(db.databases.for("household"), audit, kms);
   reader = createImportRecipesReader(db.databases.for("import-recipes"));
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        importRecipes: createImportRecipesServices({
-          keys,
-          audit,
-          clock: { now: () => Date.parse("2026-11-19T10:00:00Z") },
-          newId: randomUUID,
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    importRecipes: testParts(db, { now: () => Date.parse("2026-11-19T10:00:00Z"), audit }).importRecipes({
+      keys,
+    }),
   });
   await app.ready();
 });

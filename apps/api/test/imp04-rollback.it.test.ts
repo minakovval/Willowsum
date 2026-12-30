@@ -1,22 +1,18 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { Decimal, Money } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
-import { createFxRates, officialDatedRates } from "../src/modules/fx-rates/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
   createImportSessionsApplyRecovery,
-  createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
 import {
@@ -27,14 +23,14 @@ import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
 import {
   createImportedTransactions,
   createTransactionsHandOffRecovery,
-  createTransactionsServices,
   createTransferMarking,
   createTransactionsWorkerQueue,
 } from "../src/modules/transactions/index.ts";
 import { createRefundPairLookup } from "../src/modules/transfer-matching/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { leakText } from "./leak-text.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * «Відкотити» an applied import batch (IMP-04@poc FR 8, FR 10, AC7, AC8, AC12, EC4; IMP-16@poc FR 1–5, FR 9, AC1, AC2,
@@ -305,47 +301,28 @@ beforeAll(async () => {
     linkKey: linkKey(randomBytes(32)),
     now: () => new Date(clock.now()),
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        transactions: createTransactionsServices({
-          accounts: accounts as AccountDirectory,
+  const parts = testParts(db, { clock, ledger, audit });
+  app = testServer(db, {
+    transactions: parts.transactions({
+      accounts: accounts as AccountDirectory,
+    }),
+    importSessions: parts.importSessions({
+      files,
+      parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+      apply: {
+        transactions: createImportedTransactions(db.databases.for("transactions"), {
+          accounts,
           ledger,
-          totals: createListTotals({
-            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: clock.now })),
-            now: clock.now,
-          }),
           audit,
-          clock,
           newId: randomUUID,
+          now: clock.now,
+          merged: createImportCategoryCarry(db.databases.for("categorization")),
+          categories: createTransactionCategoryRead(db.databases.for("categorization")),
         }),
-        importSessions: createImportSessionsServices({
-          files,
-          audit,
-          clock,
-          newId: randomUUID,
-          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
-          apply: {
-            transactions: createImportedTransactions(db.databases.for("transactions"), {
-              accounts,
-              ledger,
-              audit,
-              newId: randomUUID,
-              now: clock.now,
-              merged: createImportCategoryCarry(db.databases.for("categorization")),
-              categories: createTransactionCategoryRead(db.databases.for("categorization")),
-            }),
-          },
-        }),
-        allowedOrigins: new Set([WEB]),
-        // The limiter counts real time: this file uploads more statements than one minute allows.
-        rateLimits: "off",
-      }),
+      },
+    }),
+    // The limiter counts real time: this file uploads more statements than one minute allows.
+    rateLimits: "off",
   });
   await app.ready();
 });

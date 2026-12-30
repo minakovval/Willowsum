@@ -1,17 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
-import { createAuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import {
-  createImportRecipesReader,
-  createImportRecipesServices,
-} from "../src/modules/import-recipes/index.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-15@main-flows FR 4 (owner decision 2026-12-18, «5. в»): the IBAN pinned to the saved import setting of an account is
@@ -71,20 +66,7 @@ const save = (s: { accountId: string; householdId: string }, accountId: string, 
 beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
-  const audit = createAuditLog(db.databases.for("audit"));
-  const keys = createSpaceKeys(db.databases.for("household"), audit, localKeyManagement());
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        importRecipes: createImportRecipesServices({ keys, audit, clock, newId: randomUUID, accounts }),
-        allowedOrigins: new Set([WEB]),
-      }),
-  });
+  app = testServer(db, { importRecipes: testParts(db, { clock }).importRecipes({ accounts }) });
   await app.ready();
 });
 

@@ -1,10 +1,9 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Money } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
 import {
   outcomeCounts,
@@ -15,18 +14,16 @@ import {
 import { createFileStorage, linkKey } from "../src/modules/file-storage/index.ts";
 import { csv } from "../src/modules/file-storage/synthetic-files.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import {
-  createImportSessionsApplications,
-  createImportSessionsServices,
-} from "../src/modules/import-sessions/index.ts";
+import { createImportSessionsApplications } from "../src/modules/import-sessions/index.ts";
 import {
   IMPORT_CANDIDATES_SQL,
   importCandidatesParams,
 } from "../src/modules/transactions/adapters/db/import-candidates.ts";
 import { createImportCandidates } from "../src/modules/transactions/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-04@poc a) (wave 2 row 43) on a real PostgreSQL: the plan of a batch reads the account's transactions through the
@@ -159,18 +156,7 @@ beforeAll(async () => {
   });
   candidates = createImportCandidates(db.databases.for("transactions"));
   applications = createImportSessionsApplications({ db: db.databases.for("import-sessions") });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        importSessions: createImportSessionsServices({ files, audit, clock, newId: randomUUID }),
-        allowedOrigins: new Set([WEB]),
-      }),
-  });
+  app = testServer(db, { importSessions: testParts(db, { clock, audit }).importSessions({ files }) });
   await app.ready();
 });
 
