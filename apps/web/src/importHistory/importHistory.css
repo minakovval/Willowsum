@@ -177,3 +177,11 @@
 [data-design="v2"] .imh-table .ws-dtable td {
   vertical-align: middle;
 }
+.imh-toggle .ws-tx-when > * {
+  white-space: nowrap;
+}
+.imh-table .ws-dtable td.ws-dtable-badge,
+.imh-table .ws-dtable td.ws-dtable-badge > * {
+  justify-self: start;
+  text-align: start;
+}
