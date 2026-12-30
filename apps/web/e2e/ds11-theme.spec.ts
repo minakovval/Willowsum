@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { colors } from "@willowsum/ui/tokens";
+import { MARK_COLOR_TOKENS, colors } from "@willowsum/ui/tokens";
 import { expect, h1, signIn, signUp, test } from "./fixtures.ts";
 
 /**
@@ -51,30 +51,26 @@ test.describe("DS-11@ds with no choice made (dark device)", () => {
     expect(await page.evaluate(() => document.documentElement.hasAttribute("data-theme"))).toBe(false);
   });
 
-  test("DS-11@ds AC5, FR 6: in the dark theme the mark's leaves are brand, brand-2 and accent of the dark column; charts and the dialog scrim switch too", async ({
+  test("DS-11@ds AC5, FR 6: in the dark theme the mark has the colours of its dark file; charts and the dialog scrim switch too", async ({
     page,
   }) => {
     await page.goto("/#/login");
     await expect(h1(page)).toHaveText("Вхід");
-    const fills = await page.evaluate(() =>
-      ["large", "middle", "small"].map((leaf) => {
-        const el = document.querySelector(`.ws-mark-${leaf}`) as Element;
-        return getComputedStyle(el).fill;
-      }),
+    const fills = await page.evaluate(
+      (names) => names.map((name) => getComputedStyle(document.querySelector(`.ws-${name}`)!).fill),
+      MARK_COLOR_TOKENS.map(([name]) => name),
     );
-    expect(fills).toEqual([
-      await drawn(page, colors.brand.dark),
-      await drawn(page, colors["brand-2"].dark),
-      await drawn(page, colors.accent.dark),
-    ]);
+    const dark: string[] = [];
+    for (const [, colour] of MARK_COLOR_TOKENS) dark.push(await drawn(page, colour.dark));
+    expect(fills).toEqual(dark);
     expect(await rootToken(page, "chart-1")).toBe(await drawn(page, colors.brand.dark));
     expect(await rootToken(page, "scrim")).toBe(await drawn(page, colors.scrim.dark));
     // The same page with the light scheme: the light column.
     await page.emulateMedia({ colorScheme: "light" });
     expect(await rootToken(page, "chart-1")).toBe(await drawn(page, colors.brand.light));
     expect(await rootToken(page, "scrim")).toBe(await drawn(page, colors.scrim.light));
-    const large = await page.evaluate(() => getComputedStyle(document.querySelector(".ws-mark-large")!).fill);
-    expect(large).toBe(await drawn(page, colors.brand.light));
+    const first = await page.evaluate(() => getComputedStyle(document.querySelector(".ws-mark-1")!).fill);
+    expect(first).toBe(await drawn(page, MARK_COLOR_TOKENS[0]![1].light));
   });
 
   test("DS-11@ds AC3, FR 4: «Як у системі» follows a system change on the open page within 1 s, without a reload", async ({

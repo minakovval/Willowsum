@@ -10,6 +10,7 @@ import {
   TOKEN,
   type Reply,
 } from "./testing.tsx";
+import { BRAND_NAME } from "@willowsum/i18n";
 
 /** ACC-04@poc S-004b «Це був не я» (canvas PocNotMe): FR 5, AC7 on the web. */
 const VALID: Reply = {
@@ -53,7 +54,7 @@ describe("ACC-04@poc «Це був не я»", () => {
     ]);
     // The token leaves the address bar once read.
     expect(window.location.hash).toBe("#/not-me");
-    expect(document.title).toBe("Willowsum · Це був не я");
+    expect(document.title).toBe(`${BRAND_NAME} · Це був не я`);
   });
 
   it("ACC-04@poc AC7: «Захистити акаунт» ends every session and sends the reset link; the page says so", async () => {

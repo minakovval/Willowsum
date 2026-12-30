@@ -1,0 +1,7 @@
+{
+  "name": "Willowsum",
+  "workingName": "Willowsum",
+  "appHost": "willowsum.mina.yachts",
+  "senderName": "Willowsum",
+  "icon": { "background": "#0B2545", "radius": 14, "markScale": 0.64 }
+}

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { I18nProvider } from "@willowsum/i18n";
+import { BRAND_NAME, I18nProvider } from "@willowsum/i18n";
 import { HideAmountsProvider } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../auth/api.ts";
@@ -166,7 +166,7 @@ const refused = (rows: { path: string; issue: string }[]): Reply => ({
  * while the apply runs: wait until the step is no longer busy, so the tiles, links and buttons are there.
  */
 const resultShown = async () => {
-  const heading = await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
+  const heading = await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
   await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
   return heading;
 };
@@ -1069,7 +1069,9 @@ describe("IMP-08@poc FR 14, FR 15 — keyboard, names, long texts, languages", (
         </AuthApiProvider>
       </I18nProvider>,
     );
-    expect(await screen.findByRole("heading", { name: "Written · Your data is in Willowsum" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: `Written · Your data is in ${BRAND_NAME}` }),
+    ).toBeTruthy();
     await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
     expect(screen.getByRole("region", { name: "Transactions written: 179" })).toBeTruthy();
     expect(screen.getByText("Duplicates skipped")).toBeTruthy();

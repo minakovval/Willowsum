@@ -167,7 +167,7 @@ describe("GRID-00@poc FR 22: amber is for goals only", () => {
   it("GRID-00@poc FR 22: no stylesheet uses the amber accent for text, borders, outlines, counters or badges; the goal progress scale is not amber", () => {
     const amber = colors.accent.light.toLowerCase();
     const uses = all(shippedExceptTokens).filter(
-      (d) => /--ws-(accent|mark-small)\b/.test(d.value) || d.value.toLowerCase().includes(amber),
+      (d) => /--ws-(accent|mark-\d+)\b/.test(d.value) || d.value.toLowerCase().includes(amber),
     );
     // The goal mark uses the amber fill, so the check below is not empty.
     expect(uses.length).toBeGreaterThan(0);

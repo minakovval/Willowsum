@@ -38,7 +38,7 @@ import {
   useMediaQuery,
   widthClasses,
   Logo,
-  WillowsumMark,
+  BrandMark,
   type ContrastPair,
   type DesignName,
   type DesignTokens,
@@ -463,7 +463,7 @@ export function GalleryHeader() {
   useDocumentTitle(t("gallery.title"));
   return (
     <header className="gallery-header">
-      <WillowsumMark size={40} />
+      <BrandMark size={40} />
       <h1>{t("gallery.title")}</h1>
       <p className="ws-muted gallery-intro">{t("gallery.intro")}</p>
     </header>
@@ -1103,9 +1103,9 @@ export function GalleryTokensPage() {
           {THEMES.map((theme) => (
             <ThemePanel key={theme} theme={theme}>
               <div className="gallery-marks">
-                <WillowsumMark size={64} />
-                <WillowsumMark size={24} />
-                <WillowsumMark size={16} />
+                <BrandMark size={64} />
+                <BrandMark size={24} />
+                <BrandMark size={16} />
                 <span className="ws-muted">
                   {t(theme === "light" ? "gallery.mark.light" : "gallery.mark.dark")}
                 </span>

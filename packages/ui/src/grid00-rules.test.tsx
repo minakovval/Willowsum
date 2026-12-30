@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { I18nProvider } from "@willowsum/i18n";
+import { BRAND_NAME, I18nProvider } from "@willowsum/i18n";
 import { AppShell } from "./shell/AppShell.tsx";
 import { Icon } from "./icons/Icon.tsx";
 import { IconButton } from "./icons/IconButton.tsx";
@@ -35,7 +35,7 @@ describe("GRID-00@poc FR 11: skip links", () => {
           ]}
           currentSectionId="planning"
           currentPageId="budget"
-          brand={{ href: "#/planning/budget", label: "Willowsum, Бюджет" }}
+          brand={{ href: "#/planning/budget", label: `${BRAND_NAME}, Бюджет` }}
           add={{ label: "Додати", kicker: "Створити", items: [] }}
           profile={{
             name: null,

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { I18nProvider } from "@willowsum/i18n";
+import { BRAND_NAME, I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { colors } from "@willowsum/ui";
@@ -321,7 +321,7 @@ const rowOf = (name: string) =>
     .getAllByRole("row")
     .find((r) => within(r).queryByText(name, { selector: "strong" })) as HTMLElement;
 const choose = async (row: HTMLElement, optionName: RegExp | string) => {
-  fireEvent.click(within(row).getByRole("button", { name: /Категорія Willowsum для/ }));
+  fireEvent.click(within(row).getByRole("button", { name: new RegExp(`Категорія ${BRAND_NAME} для`) }));
   fireEvent.click(await screen.findByRole("option", { name: optionName }));
 };
 const saved = (srv: ReturnType<typeof server>) => srv.posted.flat();
@@ -342,7 +342,9 @@ describe("IMP-08@main-flows G15 part 2: the step «Категорії»", () => 
     await waitFor(() => expect(document.activeElement).toBe(heading));
     expect(screen.getByText(/2\s727 з 2\s840 транзакцій у файлі вже мають категорію/)).toBeTruthy();
     expect(
-      screen.getByText(/Категорій у файлі: 21 · у Willowsum: 30 · наявних: 19 · нових: 2 · нових груп: 1/),
+      screen.getByText(
+        new RegExp(`Категорій у файлі: 21 · у ${BRAND_NAME}: 30 · наявних: 19 · нових: 2 · нових груп: 1`),
+      ),
     ).toBeTruthy();
     const names = within(screen.getByRole("table"))
       .getAllByRole("row")
@@ -356,7 +358,9 @@ describe("IMP-08@main-flows G15 part 2: the step «Категорії»", () => 
     show(client);
     await screen.findByRole("heading", { name: "Ваші категорії" });
     expect(
-      screen.getByText(/Без змін · 2 — така сама назва у Willowsum, рішення не потрібне: Інше, Зарплата/),
+      screen.getByText(
+        new RegExp(`Без змін · 2 — така сама назва у ${BRAND_NAME}, рішення не потрібне: Інше, Зарплата`),
+      ),
     ).toBeTruthy();
     expect(within(screen.getByRole("table")).queryByText("Інше")).toBeNull();
     expect(screen.getByText(/Транзакцій без категорії: 113/)).toBeTruthy();
@@ -401,7 +405,8 @@ describe("IMP-08@main-flows G15 part 2: the step «Категорії»", () => 
     );
     expect(within(row).getByTestId("imp-cat-transfer-mark").querySelector("svg")).toBeTruthy();
     expect(
-      within(row).getByRole("button", { name: /Категорія Willowsum для «Переказ»/ }).textContent,
+      within(row).getByRole("button", { name: new RegExp(`Категорія ${BRAND_NAME} для «Переказ»`) })
+        .textContent,
     ).toContain("Переказ між рахунками");
     expect(screen.getByRole("status").textContent).toMatch(/переказів: 214/);
   });
@@ -434,7 +439,9 @@ describe("IMP-08@main-flows G15 part 2: the step «Категорії»", () => 
     show(client);
     await screen.findByRole("heading", { name: "Ваші категорії" });
     fireEvent.click(
-      within(rowOf("Кафе і ресторани")).getByRole("button", { name: /Категорія Willowsum для/ }),
+      within(rowOf("Кафе і ресторани")).getByRole("button", {
+        name: new RegExp(`Категорія ${BRAND_NAME} для`),
+      }),
     );
     const list = await screen.findByRole("listbox");
     const groups = within(list)
@@ -456,7 +463,9 @@ describe("IMP-08@main-flows G15 part 2: the step «Категорії»", () => 
     const { client } = api(srv);
     show(client);
     await screen.findByRole("heading", { name: "Ваші категорії" });
-    fireEvent.click(within(rowOf("Подарунки")).getByRole("button", { name: /Категорія Willowsum для/ }));
+    fireEvent.click(
+      within(rowOf("Подарунки")).getByRole("button", { name: new RegExp(`Категорія ${BRAND_NAME} для`) }),
+    );
     const search = await screen.findByRole("combobox", { name: "Знайти категорію" });
     fireEvent.change(search, { target: { value: "таксі" } });
     fireEvent.keyDown(search, { key: "ArrowDown" });
@@ -533,7 +542,7 @@ describe("IMP-08@main-flows G15 part 2: the step «Категорії»", () => 
     });
     fireEvent.change(name, { target: { value: "Таксі" } });
     fireEvent.blur(name);
-    expect(await screen.findByText(/Така категорія вже є у Willowsum/)).toBeTruthy();
+    expect(await screen.findByText(new RegExp(`Така категорія вже є у ${BRAND_NAME}`))).toBeTruthy();
     const next = screen.getByRole("button", { name: "Далі: перевірка" });
     expect(next.getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByText("Виправте назви, що повторюються, або оберіть категорію.")).toBeTruthy();
@@ -709,7 +718,7 @@ describe("IMP-08@main-flows AC 17 — the step «Категорії» from the k
     show(client);
     await screen.findByRole("heading", { name: "Ваші категорії" });
     const fields = within(screen.getByRole("table")).getAllByRole("button", {
-      name: /Категорія Willowsum для/,
+      name: new RegExp(`Категорія ${BRAND_NAME} для`),
     });
     expect(fields.length).toBeGreaterThan(1);
     for (const el of document.querySelectorAll<HTMLElement>("main button, main a[href], main input")) {
@@ -720,7 +729,9 @@ describe("IMP-08@main-flows AC 17 — the step «Категорії» from the k
     for (let i = 0; i < 12 && document.activeElement !== fields[1]; i += 1) await user.tab();
     expect(document.activeElement).toBe(fields[1]);
     // The row of «Подарунки»: Enter opens the picker, the search takes the focus, ArrowDown + Enter map the row.
-    const field = within(rowOf("Подарунки")).getByRole("button", { name: /Категорія Willowsum для/ });
+    const field = within(rowOf("Подарунки")).getByRole("button", {
+      name: new RegExp(`Категорія ${BRAND_NAME} для`),
+    });
     field.focus();
     await user.keyboard("{Enter}");
     const search = await screen.findByRole("combobox", { name: "Знайти категорію" });

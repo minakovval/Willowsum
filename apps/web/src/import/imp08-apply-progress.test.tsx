@@ -8,6 +8,7 @@ import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
 import { armApply, takeApplyIntent } from "./applyIntent.ts";
 import { APPLY_SLOW_MS, APPLY_SLOW_READS, APPLY_STALLED_READS } from "./useApplyProgress.ts";
+import { BRAND_NAME } from "@willowsum/i18n";
 
 /** IMP-08@main-flows FR 13: the bar and «N з M рядків» while the import is written. Invented batch and numbers only. */
 const BATCH = "00000000-0000-4000-8000-0000000000d1";
@@ -62,7 +63,7 @@ const ok: Reply = { status: 200, body: { ...applied, first: true } };
 const tick = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
 const bar = () => screen.getByRole("progressbar", { name: "Записуємо транзакції" });
 const text = () => document.querySelector(".ws-progress-text")!.textContent!.replace(/\s/g, " ");
-const shown = () => screen.queryByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
+const shown = () => screen.queryByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
 
 async function open(w: ReturnType<typeof world>) {
   const view = renderAt(at, w.client);

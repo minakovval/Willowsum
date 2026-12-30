@@ -1,6 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { CATALOGUES, I18nProvider, LANGUAGES, placeholdersOf, translate, useI18n } from "./index.ts";
 import type { MessageKey } from "./types.ts";
+import { BRAND_NAME } from "./brand.generated.ts";
 
 describe("catalogues", () => {
   const ukKeys = Object.keys(CATALOGUES.uk).sort();
@@ -18,17 +19,17 @@ describe("catalogues", () => {
   });
 
   it("keeps the product name untranslated in every language (DS-02) (DS-02@poc FR 1)", () => {
-    for (const { code } of LANGUAGES) expect(CATALOGUES[code]["brand.name"]).toBe("Willowsum");
+    for (const { code } of LANGUAGES) expect(CATALOGUES[code]["brand.name"]).toBe(BRAND_NAME);
   });
 });
 
 describe("translate", () => {
   it("substitutes placeholders (DS-02@poc FR 12)", () => {
-    expect(translate("uk", "document.title", { page: "Net worth" })).toBe("Willowsum · Net worth");
+    expect(translate("uk", "document.title", { page: "Net worth" })).toBe(`${BRAND_NAME} · Net worth`);
   });
 
   it("leaves an unknown placeholder visible rather than failing", () => {
-    expect(translate("en", "document.title", {})).toBe("Willowsum · {page}");
+    expect(translate("en", "document.title", {})).toBe(`${BRAND_NAME} · {page}`);
   });
 });
 

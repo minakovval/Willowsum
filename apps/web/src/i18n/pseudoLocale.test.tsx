@@ -1,5 +1,5 @@
 import { act, render } from "@testing-library/react";
-import { DEFAULT_LOCALE, PSEUDO_LOCALE } from "@willowsum/i18n";
+import { BRAND_NAME, DEFAULT_LOCALE, PSEUDO_LOCALE } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { App } from "../App.tsx";
 import { CHILDREN, IMPORT_WIZARD_PATH, SECTIONS, SETTINGS_PATH } from "../routing/routes.ts";
@@ -25,7 +25,7 @@ function leftover(text: string): string {
     prev = out;
     out = out.replace(/\[[^[\]]*\]/g, " ");
   }
-  return out.replace(/Willowsum/g, " ");
+  return out.replace(new RegExp(`${BRAND_NAME}`, "g"), " ");
 }
 const LETTER = /\p{L}/u;
 /** Attributes whose text the user reads or hears. */

@@ -22,7 +22,7 @@ export {
   isCategoryIcon,
 } from "./icons/CategoryIcon.tsx";
 export type { CategoryIconName } from "./icons/CategoryIcon.tsx";
-export { WillowsumMark, Wordmark } from "./brand/Mark.tsx";
+export { BrandMark, Wordmark } from "./brand/Mark.tsx";
 export {
   ThemeProvider,
   THEME_ATTRIBUTE,

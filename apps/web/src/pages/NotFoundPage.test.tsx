@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { I18nProvider } from "@willowsum/i18n";
+import { BRAND_NAME, I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, resetAuthState } from "../auth/testing.tsx";
@@ -39,7 +39,9 @@ describe("UX-09@poc «Сторінку не знайдено»", () => {
     expect(resolveRoute(START_PATH).kind).toBe("page");
     wrap(<NotFoundPage />);
     expect(screen.getByRole("link", { name: "На Бюджет" }).getAttribute("href")).toBe(`#${START_PATH}`);
-    expect(screen.getByRole("link", { name: /^Willowsum/ }).getAttribute("href")).toBe(`#${START_PATH}`);
+    expect(screen.getByRole("link", { name: new RegExp(`^${BRAND_NAME}`) }).getAttribute("href")).toBe(
+      `#${START_PATH}`,
+    );
   });
 
   it("UX-09@poc EC 2: a direct link to a record that does not exist shows «Сторінку не знайдено»", async () => {

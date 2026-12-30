@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { I18nProvider } from "@willowsum/i18n";
+import { BRAND_NAME, I18nProvider } from "@willowsum/i18n";
 import { AppShell, FocusShell, type NavSection } from "./AppShell.tsx";
 
 const sections: NavSection[] = [
@@ -36,7 +36,7 @@ const shell = (
     <AppShell
       sections={list}
       {...props}
-      brand={{ href: "#/planning/budget", label: "Willowsum, Бюджет" }}
+      brand={{ href: "#/planning/budget", label: `${BRAND_NAME}, Бюджет` }}
       add={{
         label: "Додати",
         kicker: "Створити",
@@ -145,7 +145,7 @@ describe("AppShell top menu (CMP-69@ds, UX-09@ds)", () => {
   it("CMP-69@ds AC6, FR 6; UX-09@ds AC14: the header holds the brand, the sections, «Пошук», «Приховати суми», «Сповіщення», «+ Додати» and the space block, in this order", () => {
     const { container } = render(shell(transactions));
     const header = container.querySelector<HTMLElement>("header")!;
-    expect(within(header).getByRole("link", { name: "Willowsum, Бюджет" })).toBeTruthy();
+    expect(within(header).getByRole("link", { name: `${BRAND_NAME}, Бюджет` })).toBeTruthy();
     expect(header.contains(mainNav())).toBe(true);
     const buttons = within(header).getAllByRole("button");
     expect(buttons.slice(0, 4).map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual([

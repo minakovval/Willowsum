@@ -2,9 +2,9 @@ import type { Messages } from "../types.ts";
 
 /** English — complete (L10N-01). The type makes a missing or extra key a compile error. */
 export const en: Messages = {
-  "brand.name": "Willowsum",
-  "brand.markLabel": "Willowsum",
-  "document.title": "Willowsum · {page}",
+  "brand.name": "{brand}",
+  "brand.markLabel": "{brand}",
+  "document.title": "{brand} · {page}",
 
   "shell.skipToContent": "Skip to content",
   "shell.skipToNav": "Skip to navigation",
@@ -822,7 +822,7 @@ export const en: Messages = {
   "txHistory.error": "Could not load the change history.",
   "txHistory.actor.you": "You",
   "txHistory.actor.member": "Another member",
-  "txHistory.actor.staff": "Willowsum support",
+  "txHistory.actor.staff": "{brand} support",
   "txHistory.actor.system": "System",
   "txHistory.action.create": "Created",
   "txHistory.action.update": "Changed",
@@ -1792,7 +1792,7 @@ export const en: Messages = {
 
   "browser.unsupported.title": "This browser is not supported.",
   "browser.unsupported.body":
-    "Willowsum works in Chrome, Edge and Safari on a computer, in versions released in the last 3 months. Some things may look or work wrong here, but you can still sign in.",
+    "{brand} works in Chrome, Edge and Safari on a computer, in versions released in the last 3 months. Some things may look or work wrong here, but you can still sign in.",
 
   "auth.page.signUp": "Sign up",
   "auth.page.checkEmail": "Check your email",
@@ -2745,7 +2745,7 @@ export const en: Messages = {
   "recurring.action.cancel": "Mark as cancelled",
   "recurring.cancel.title": "Mark “{name}” as cancelled?",
   "recurring.cancel.text":
-    "The mark applies only in Willowsum. We do not cancel the subscription at {name}; that is done with the provider.",
+    "The mark applies only in {brand}. We do not cancel the subscription at {name}; that is done with the provider.",
   "recurring.cancel.effect":
     "The amount leaves the plan from the current period. The payment history stays; you can restore the payment at any time.",
   "recurring.cancel.close": "Close",
@@ -3379,7 +3379,7 @@ export const en: Messages = {
   "accountOpening.error.network": "check the connection and try again.",
   "accountBalance.title": "Update balance",
   "accountBalance.currency": "Currency",
-  "accountBalance.now": "Now in Willowsum · on {date}",
+  "accountBalance.now": "Now in {brand} · on {date}",
   "accountBalance.field": "Current balance",
   "accountBalance.hint": "The balance you see in your bank now",
   "accountBalance.hint.debt": "The debt you see in your bank now",
@@ -4651,9 +4651,9 @@ export const en: Messages = {
   "importCat.intro":
     "{with} of {all} transactions in the file already have a category. We will carry them over and mark them “from file”.",
   "importCat.summary":
-    "Categories in the file: {file} · in Willowsum: {space} · existing: {existing} · new: {created} · new groups: {groups}",
+    "Categories in the file: {file} · in {brand}: {space} · existing: {existing} · new: {created} · new groups: {groups}",
   "importCat.without": "Transactions without a category: {count}. They will not go to the “To review” queue.",
-  "importCat.unchanged": "Unchanged · {count} — same name in Willowsum, no decision needed: {names}",
+  "importCat.unchanged": "Unchanged · {count} — same name in {brand}, no decision needed: {names}",
   "importCat.filter.label": "File categories by state",
   "importCat.filter.all": "All",
   "importCat.filter.check": "To check",
@@ -4673,7 +4673,7 @@ export const en: Messages = {
   "importCat.badge.without": "No category",
   "importCat.similar": "Looks like “{name}” ({group}). Check the match.",
   "importCat.transfer.note": "Transfers between accounts are not counted in expenses.",
-  "importCat.pick.label": "Willowsum category for “{name}”",
+  "importCat.pick.label": "{brand} category for “{name}”",
   "importCat.pick.search": "Find a category",
   "importCat.pick.nothing": "No category found",
   "importCat.pick.placeholder": "Choose a category",
@@ -4690,7 +4690,7 @@ export const en: Messages = {
   "importCat.group.income": "Income",
   "importCat.group.hint": "From file",
   "importCat.duplicate.existing":
-    "Willowsum already has this category. Pick it in the list or change the name.",
+    "{brand} already has this category. Pick it in the list or change the name.",
   "importCat.duplicate.file": "Another category of this file has the same name. Change the name.",
   "importCat.off.action": "Import without categories",
   "importCat.off.text":
@@ -5146,7 +5146,7 @@ export const en: Messages = {
   "importResult.cardTransfers.few": "{count} card payments recorded as transfers",
   "importResult.cardTransfers.many": "{count} card payments recorded as transfers",
   "importResult.cardTransfers.other": "{count} card payments recorded as transfers",
-  "importDone.title": "Written · Your data is in Willowsum",
+  "importDone.title": "Written · Your data is in {brand}",
   "importDone.intro": "The import is finished — the rest is optional.",
   "importDone.tiles.label": "What this import did",
   "importDone.tile.transactions": "Transactions written",
@@ -5353,7 +5353,7 @@ export const en: Messages = {
   "importResult.refused.batch": "The whole import",
   "importResult.newPairs.title": "New doubtful pairs appeared",
   "importResult.newPairs.text":
-    "Nothing was written. Records that look like rows of the file appeared in Willowsum after your last check. Decide these pairs and apply again.",
+    "Nothing was written. Records that look like rows of the file appeared in {brand} after your last check. Decide these pairs and apply again.",
   "importResult.newPairs.list": "Pairs waiting for your decision · {count}",
   "importResult.newPairs.decide": "Decide the pairs",
   "importResult.toReview": "Back to the review",
@@ -5376,7 +5376,7 @@ export const en: Messages = {
   "pairs.part.proposalsCount": "Proposals · {count}",
   "pairs.part.oneWay": "One-sided",
   "pairs.part.confirmed": "Confirmed",
-  "pairs.oneWay.hint": "One-sided — a transfer whose other part is on an account outside Willowsum.",
+  "pairs.oneWay.hint": "One-sided — a transfer whose other part is on an account outside {brand}.",
   "pairs.part.oneWayCount": "One-sided · {count}",
   "pairs.part.confirmedCount": "Confirmed · {count}",
   "pairs.oneWay.kind": "One-sided transfer",
@@ -5385,7 +5385,7 @@ export const en: Messages = {
   "pairs.oneWay.note.flagged": "The operation is counted as usual until you mark it as a transfer.",
   "pairs.oneWay.note.marked": "A marked operation is counted as neither an expense nor an income.",
   "pairs.oneWay.explain":
-    "the other part of the transfer is on an account outside Willowsum; a marked operation is not counted as an expense or income",
+    "the other part of the transfer is on an account outside {brand}; a marked operation is not counted as an expense or income",
   "pairs.oneWay.isTransfer": "This is a transfer",
   "pairs.oneWay.isNotTransfer": "This is not a transfer",
   "pairs.oneWay.evidence.cardPayment": "card payment",
@@ -5393,8 +5393,7 @@ export const en: Messages = {
   "pairs.oneWay.evidence.ownAccountWords": "the description names an own account",
   "pairs.oneWay.evidence.ownAccountNumber": "the description has an own account number",
   "pairs.oneWay.empty.title": "No one-sided transfers",
-  "pairs.oneWay.empty.text":
-    "Operations whose other part is on an account outside Willowsum will appear here.",
+  "pairs.oneWay.empty.text": "Operations whose other part is on an account outside {brand} will appear here.",
   "pairs.oneWay.error": "Could not load the one-sided transfers",
   "pairs.error.versionConflict": "Someone else changed the record. Reload the list and try again.",
   "pairs.error.notFound": "This operation or pair no longer exists. Reload the list.",
@@ -5511,7 +5510,7 @@ export const en: Messages = {
   "pairs.manual.noRate": "No rate for the date: it cannot be paired.",
   "pairs.manual.empty": "No transactions to pair within 7 days before or after and 5 % of the amount",
   "pairs.manual.oneWay":
-    "If the other part of the transfer is on an account outside Willowsum, it can be marked as a one-sided transfer.",
+    "If the other part of the transfer is on an account outside {brand}, it can be marked as a one-sided transfer.",
   "pairs.manual.loadError": "Could not load the candidates.",
   "pairs.manual.error": "Error. Could not pair them. Try again.",
 
@@ -6361,7 +6360,7 @@ export const en: Messages = {
   "txDetail.type.change": "Change type",
   "txDetail.type.edit": "Change type",
   "txDetail.type.otherSide": "The other side of the transfer",
-  "txDetail.type.external": "The other side is on an account outside Willowsum",
+  "txDetail.type.external": "The other side is on an account outside {brand}",
   "txDetail.type.externalHint": "A one-sided transfer: not counted as an expense or income",
   "txDetail.menu.merge": "Merge merchant with another",
   "txDetail.menu.unmerge": "Unmerge",
@@ -6841,7 +6840,7 @@ export const en: Messages = {
   "importQ.compare.rowLabel": "Row {row}",
   "importQ.compare.first": "The first {shown} are shown.",
   "reimport.title": "Table re-import",
-  "reimport.loading": "Comparing the table with Willowsum",
+  "reimport.loading": "Comparing the table with {brand}",
   "reimport.filter": "Which rows to show",
   "reimport.pill.all": "All",
   "reimport.pill.changed": "Changed",
@@ -6853,7 +6852,7 @@ export const en: Messages = {
   "reimport.group.missing": "Missing",
   "reimport.group.unchanged": "Unchanged",
   "reimport.side.sheet": "In the table now",
-  "reimport.side.books": "In Willowsum",
+  "reimport.side.books": "In {brand}",
   "reimport.col.row": "#",
   "reimport.col.group": "Group",
   "reimport.col.date": "Date",
@@ -6875,7 +6874,7 @@ export const en: Messages = {
   "reimport.status": "Add {add} · merge with the statement {merge} · update {update} · skip {same} unchanged",
   "reimport.apply": "Apply",
   "reimport.applied": "Decisions applied: {count}.",
-  "reimport.error.load": "Error. Could not compare the table with Willowsum",
+  "reimport.error.load": "Error. Could not compare the table with {brand}",
   "reimport.error.apply": "Could not apply the decisions. Nothing was changed, try again.",
   "reimport.error.tooMany": "Too many decisions at once: at most {max}.",
   "importQ.files.label": "Files of the import",

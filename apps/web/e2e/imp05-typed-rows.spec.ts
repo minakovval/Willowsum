@@ -2,6 +2,7 @@ import { expect, test } from "./fixtures.ts";
 import { eur, World } from "./world.ts";
 import { chooseExisting, passAccounts, questionsLoaded, answerQuestions } from "./acc-poc-support.ts";
 import { csv } from "../../api/src/modules/file-storage/synthetic-files.ts";
+import { BRAND_NAME } from "../../../packages/i18n/src/brand.generated.ts";
 
 /**
  * IMP-05@main-flows FR 7 in a real browser: a person types the amount of a row without one on «Перевірка», applies and
@@ -84,7 +85,7 @@ test("IMP-05@main-flows FR 7: an amount typed for a row without one is applied a
     await answerQuestions(page);
     await page.getByRole("button", { name: "Застосувати", exact: true }).click();
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/result$/, { timeout: 25_000 });
-    await expect(page.getByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeVisible({
+    await expect(page.getByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` })).toBeVisible({
       timeout: 25_000,
     });
     await page.goto("/#/money/transactions");

@@ -24,6 +24,7 @@ import {
   type DesignSource,
   type DesignTokens,
 } from "./design.ts";
+import { MARK_COLORS } from "./mark.generated.ts";
 import { layers, SCRIM_BLUR } from "./elevation.ts";
 import { breakpoints, layout, widthClasses, type WidthClass } from "./layout.ts";
 import { easings, motion } from "./motion.ts";
@@ -62,11 +63,11 @@ export const DERIVED_COLOR_TOKENS: readonly (readonly [string, string])[] = [
     "chart-loss-hatch",
     `repeating-linear-gradient(45deg, ${cssVar("loss")} 0 3px, ${cssVar("surface-200")} 3px 6px)`,
   ],
-  // DS-02 item 5: the mark follows the theme (light: navy/blue/amber, dark: sand/steel/amber).
-  ["mark-large", cssVar("brand")],
-  ["mark-middle", cssVar("brand-2")],
-  ["mark-small", cssVar("accent")],
 ];
+
+/** DS-02: the colour of each shape of the mark in each theme, from the files of `brand/` (not from the brand tokens). */
+export const MARK_COLOR_TOKENS: readonly (readonly [string, Readonly<Record<ThemeName, string>>])[] =
+  MARK_COLORS.light.map((light, i) => [`mark-${i + 1}`, { light, dark: MARK_COLORS.dark[i]! }] as const);
 
 /** DS-07: opacity of the area under the first series of a line chart (`brand-2`). */
 export const CHART_AREA_OPACITY = 0.14;
@@ -89,6 +90,7 @@ function themeDeclarations(theme: ThemeName, tokens: DesignTokens): string[] {
   for (const name of COLOR_TOKEN_NAMES) lines.push(decl(name, tokens.colors[name][theme]));
   for (const [name, value] of Object.entries(tokens.shadows)) lines.push(decl(name, value[theme]));
   for (const [name, value] of DERIVED_COLOR_TOKENS) lines.push(decl(name, value));
+  for (const [name, value] of MARK_COLOR_TOKENS) lines.push(decl(name, value[theme]));
   return lines;
 }
 
@@ -310,6 +312,9 @@ export function buildTokensCss(source: DesignSource = designOverrides): string {
     "/* DS-08: type scale. */",
     ...Object.entries(typeScale).map(([n, s]) => typeClass(n, s)),
     ...Object.entries(componentTypeScale).map(([n, s]) => typeClass(n, s)),
+    "",
+    "/* DS-02: the shapes of the mark. */",
+    ...MARK_COLOR_TOKENS.map(([name]) => `.ws-${name} {\n  fill: ${cssVar(name)};\n}`),
     "",
   ].join("\n");
 }

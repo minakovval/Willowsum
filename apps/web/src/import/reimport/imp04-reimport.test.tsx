@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { I18nProvider } from "@willowsum/i18n";
+import { BRAND_NAME, I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AuthApiProvider } from "../../auth/api.ts";
@@ -203,7 +203,7 @@ describe("IMP-04@main-flows FR 4: the changed rows and the decision «Взяти
     show(api);
     await screen.findByRole("tablist");
     expect(screen.getByText("У таблиці тепер")).toBeTruthy();
-    expect(screen.getByText("У Willowsum")).toBeTruthy();
+    expect(screen.getByText(`У ${BRAND_NAME}`)).toBeTruthy();
     await waitFor(() => expect(within(rowOf("Рядок 5")).getByText(/180,00/)).toBeTruthy());
     const cafe = rowOf("Рядок 5");
     expect(plain(within(cafe).getByText(/185,00/).textContent)).toContain("185,00");
@@ -515,7 +515,7 @@ describe("IMP-04@main-flows FR 4: failures and the texts", () => {
         ok ? { status: 200, body: plan } : { status: 500, body: {} },
     });
     show(api);
-    expect(await screen.findByText("Помилка. Не вдалося порівняти таблицю з Willowsum")).toBeTruthy();
+    expect(await screen.findByText(`Помилка. Не вдалося порівняти таблицю з ${BRAND_NAME}`)).toBeTruthy();
     ok = true;
     await act(async () => screen.getByRole("button", { name: /Спробувати ще раз|Повторити/ }).click());
     expect(await screen.findByRole("tablist")).toBeTruthy();
@@ -564,7 +564,7 @@ describe("IMP-04@main-flows FR 4: failures and the texts", () => {
         .map((x) => x.getAttribute("aria-label")),
     ).toEqual(["All, 8", "Changed, 3", "New, 2", "Missing from the table, 1", "Unchanged, 2"]);
     expect(screen.getByText("In the table now")).toBeTruthy();
-    expect(screen.getByText("In Willowsum")).toBeTruthy();
+    expect(screen.getByText(`In ${BRAND_NAME}`)).toBeTruthy();
     expect(plain(screen.getByTestId("reimport-status").textContent)).toContain(
       "Add 1 · merge with the statement 1",
     );

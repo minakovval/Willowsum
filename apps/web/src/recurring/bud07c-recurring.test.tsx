@@ -4,7 +4,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { createAuthClient } from "../auth/api.ts";
 import { dateText, dateTrigger, pickDate } from "../testing/pickDate.ts";
 import { amountChangeMark, chargeMark } from "./status.tsx";
-import { translate, type Translate } from "@willowsum/i18n";
+import { BRAND_NAME, translate, type Translate } from "@willowsum/i18n";
 import {
   fakeApi,
   plain,
@@ -782,7 +782,7 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     expect(dialog.getAttribute("aria-modal")).toBe("true");
     expect(dialog.hasAttribute("popover")).toBe(false);
     const text = plain(dialog.textContent);
-    expect(text).toContain("Позначка діє лише в Willowsum.");
+    expect(text).toContain(`Позначка діє лише в ${BRAND_NAME}.`);
     expect(text).toContain("Підписку в Квартплата ми не скасовуємо");
     expect(
       within(dialog)

@@ -60,15 +60,15 @@ export function cssDeclarations(source: string): CssDeclaration[] {
 
 const tokenRef = (names: readonly string[]) => new RegExp(`var\\(--ws-(${names.join("|")})\\)`);
 
-/** The amber accent and the small leaf of the mark, which is the accent (DS-02 item 5). */
-const ACCENT = tokenRef(["accent", "mark-small"]);
+/** The amber accent and the colours of the mark shapes, which carry the brand's own amber (DS-02). */
+const ACCENT = tokenRef(["accent", "mark-\\d+"]);
 
 /**
- * DS-06 AC4, GRID-04@PoC FR 7: where the accent may be used — the small leaf of the mark and the goal icon
+ * DS-06 AC4, GRID-04@PoC FR 7: where the accent may be used — the shapes of the mark and the goal icon
  * (`.goal-icon` of «Цілі», BUD-05 c); the goal progress bar, ring and line use `goal-*`).
  */
 export const ACCENT_SELECTORS: readonly RegExp[] = [
-  /(^|[\s,>+~])\.ws-mark-small(?![\w-])/,
+  /(^|[\s,>+~])\.ws-mark-\d+(?![\w-])/,
   /(^|[\s,>+~])\.goal-icon(?![\w-])/,
 ];
 
@@ -91,7 +91,7 @@ const TEXT_PROPERTIES = new Set([
 const show = (d: CssDeclaration) =>
   `${d.atRules.length ? `${d.atRules.join(" ")} ` : ""}${d.selector} { ${d.property}: ${d.value} }`;
 
-/** DS-06 AC4 and item 3: the accent only fills the small leaf (or the goal icon); never a border or outline. */
+/** DS-06 AC4 and item 3: the accent only fills the mark (or the goal icon); never a border or outline. */
 export function accentUsageViolations(css: string): string[] {
   return cssDeclarations(css)
     .filter((d) => ACCENT.test(d.value))

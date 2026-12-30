@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { SYNTHETIC_CAPTCHA_TOKEN } from "./captcha/config.ts";
 import { fakeApi, plain, problem, renderAt, resetAuthState, SUPPORT_ID, TOKEN } from "./testing.tsx";
+import { BRAND_NAME } from "@willowsum/i18n";
 
 /** ACC-01@poc S-004 «Вхід» (canvas PocSignIn, PocSignInLocked, PocSignInUnconfirmed): AC7, AC13–AC15, FR 5, FR 12. */
 const signInButton = () => screen.getByRole("button", { name: /^Увійти/ });
@@ -31,7 +32,7 @@ describe("ACC-01@poc S-004 sign-in", () => {
     expect(password().getAttribute("autocomplete")).toBe("current-password");
     expect(email().getAttribute("autocomplete")).toBe("username");
     expect(screen.getByRole("link", { name: "Створити акаунт" }).getAttribute("href")).toBe("#/signup");
-    expect(document.title).toBe("Willowsum · Вхід");
+    expect(document.title).toBe(`${BRAND_NAME} · Вхід`);
   });
 
   it("the button is inactive until both fields are filled", () => {

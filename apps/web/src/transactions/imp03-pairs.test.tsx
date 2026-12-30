@@ -3,6 +3,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, plain, renderAt, resetAuthState, SUPPORT_ID, type Reply } from "../auth/testing.tsx";
 import { resetNavigationSession } from "../routing/session.ts";
 import { resetReviewCount } from "./reviewCount.ts";
+import { BRAND_NAME } from "@willowsum/i18n";
 
 /**
  * IMP-03@poc c) (wave 2, row 139): S-059 «Пари» (canvas PocMoneyPairs, texts PocMoneyPairsTexts) and «Позначити як
@@ -162,7 +163,9 @@ describe("IMP-03@poc FR 17, FR 18, FR 20: the tab «Пари»", () => {
     const proposalsRadio = await screen.findByRole("radio", { name: "Пропозиції · 1" });
     proposalsRadio.focus();
     fireEvent.click(screen.getByRole("radio", { name: "Односторонні" }));
-    expect(await screen.findByText(/друга частина якого на рахунку поза Willowsum/)).toBeTruthy();
+    expect(
+      await screen.findByText(new RegExp(`друга частина якого на рахунку поза ${BRAND_NAME}`)),
+    ).toBeTruthy();
     expect(screen.queryByRole("article")).toBeNull();
   });
 
@@ -834,7 +837,9 @@ describe("IMP-03@poc FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
     const dialog = await openManual();
     expect(await within(dialog).findByText(/Немає транзакцій для пари в межах 7 днів/)).toBeTruthy();
     // owner 2026-12-10: with none the external item is chosen and last
-    const external = within(dialog).getByRole("radio", { name: /Друга частина — на рахунку поза Willowsum/ });
+    const external = within(dialog).getByRole("radio", {
+      name: new RegExp(`Друга частина — на рахунку поза ${BRAND_NAME}`),
+    });
     await waitFor(() => expect((external as HTMLInputElement).checked).toBe(true));
     expect(within(dialog).getByRole("button", { name: "Зберегти" }).getAttribute("aria-disabled")).not.toBe(
       "true",
@@ -1027,7 +1032,7 @@ describe("IMP-03@poc FR 14, FR 22: «Це переказ» and «Це не пе�
     const c = await card(/Односторонній переказ/);
     expect(
       within(c).getByText(
-        "друга частина переказу — на рахунку поза Willowsum; позначена операція не рахується витратою чи доходом",
+        `друга частина переказу — на рахунку поза ${BRAND_NAME}; позначена операція не рахується витратою чи доходом`,
       ),
     ).toBeTruthy();
     expect(within(c).getByRole("button", { name: "Це переказ" })).toBeTruthy();

@@ -2,8 +2,9 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { render, screen } from "@testing-library/react";
-import { I18nProvider } from "@willowsum/i18n";
-import { Wordmark, WillowsumMark } from "./Mark.tsx";
+import { BRAND_NAME, I18nProvider } from "@willowsum/i18n";
+import { BrandMark, Wordmark } from "./Mark.tsx";
+import { MARK } from "./mark.generated.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "../../../..");
@@ -18,10 +19,10 @@ const pathsOf = (svg: string) => [...svg.matchAll(/<path[^>]*\sd="([^"]+)"/g)].m
 
 describe("CMP-71@poc the mark and the name", () => {
   it("CMP-71@poc AC1: the mark is never drawn below 16 px, and the space between it and the name is a third of its width or more (DS-02@poc AC4)", () => {
-    const { container, rerender } = render(<WillowsumMark size={8} decorative />);
+    const { container, rerender } = render(<BrandMark size={8} decorative />);
     expect(container.querySelector("svg")!.getAttribute("width")).toBe("16");
     expect(container.querySelector("svg")!.getAttribute("height")).toBe("16");
-    rerender(<WillowsumMark size={24} decorative />);
+    rerender(<BrandMark size={24} decorative />);
     expect(container.querySelector("svg")!.getAttribute("width")).toBe("24");
     // The sidebar mark is 24 px; its gap to the name is `space-2` = 8 px = 24 / 3.
     const gap = /gap:\s*var\(--ws-space-(\d)\)/.exec(rule(".ws-wordmark"))![1];
@@ -29,7 +30,7 @@ describe("CMP-71@poc the mark and the name", () => {
     expect(space * 3).toBeGreaterThanOrEqual(24);
   });
 
-  it("CMP-71@poc AC2: the name beside the mark is live text «Willowsum» (not an image) in Inter Tight 600 with −2 % tracking (DS-02@poc AC5)", () => {
+  it("CMP-71@poc AC2: the name beside the mark is live text, the product name (not an image) in Inter Tight 600 with −2 % tracking (DS-02@poc AC5)", () => {
     const { container } = render(
       <I18nProvider initialLocale="uk">
         <Wordmark markSize={24} />
@@ -37,7 +38,7 @@ describe("CMP-71@poc the mark and the name", () => {
     );
     const name = container.querySelector(".ws-wordmark-name")!;
     expect(name.tagName).toBe("SPAN");
-    expect(name.textContent).toBe("Willowsum");
+    expect(name.textContent).toBe(BRAND_NAME);
     expect(container.querySelectorAll("img")).toHaveLength(0);
     expect(screen.queryByRole("img")).toBeNull();
     const style = rule(".ws-wordmark-name");
@@ -47,10 +48,10 @@ describe("CMP-71@poc the mark and the name", () => {
     expect(tokens).toMatch(/--ws-font-wordmark:\s*"Inter Tight"/);
   });
 
-  it("CMP-71@poc AC5, DS-02@poc AC7: the mark in the code is the mark of the brand assets (light mark, favicon) — the same three paths — and no other source file draws its own copy", () => {
-    const { container } = render(<WillowsumMark size={24} decorative />);
+  it("CMP-71@poc AC5, DS-02@poc AC7: the mark in the code is the mark of the brand assets (light mark, favicon) — the same paths — and no other source file draws its own copy", () => {
+    const { container } = render(<BrandMark size={24} decorative />);
     const drawn = [...container.querySelectorAll("path")].map((p) => p.getAttribute("d"));
-    expect(drawn).toHaveLength(3);
+    expect(drawn).toEqual(MARK.shapes.map((shape) => shape.d));
     for (const file of ["packages/ui/src/brand/assets/mark-light.svg", "apps/web/public/favicon.svg"]) {
       expect(pathsOf(read(file)), file).toEqual(drawn);
     }
@@ -71,11 +72,11 @@ describe("CMP-71@poc the mark and the name", () => {
     walk(join(repo, "packages"));
     expect(found.sort()).toEqual([
       "apps/web/public/favicon.svg",
-      "packages/ui/src/brand/Mark.tsx",
       "packages/ui/src/brand/assets/app-icon.svg",
       "packages/ui/src/brand/assets/mark-dark.svg",
       "packages/ui/src/brand/assets/mark-light.svg",
       "packages/ui/src/brand/assets/mark-mono.svg",
+      "packages/ui/src/brand/mark.generated.ts",
     ]);
   });
 });
@@ -86,14 +87,14 @@ describe("CMP-71@poc the mark and reduced motion", () => {
       .map((f) => read("packages/ui/src/styles", f))
       .join("\n");
     const bare = all.replace(/\/\*[\s\S]*?\*\//g, "");
-    // No rule that targets the mark (or its leaves) sets an animation or a transition.
+    // No rule that targets the mark (or its shapes) sets an animation or a transition.
     const rules = [...bare.matchAll(/([^{}]*\.ws-mark[^{}]*)\{([^}]*)\}/g)];
     expect(rules.length).toBeGreaterThan(0);
     for (const [, selector, body] of rules) {
       expect(body, selector).not.toMatch(/animation|transition/);
     }
     // The markup carries no SMIL or CSS animation either.
-    const { container } = render(<WillowsumMark size={64} />);
+    const { container } = render(<BrandMark size={64} />);
     expect(container.querySelector("animate, animateTransform, animateMotion, set")).toBeNull();
     expect(container.querySelector("svg")!.getAttribute("style")).toBeNull();
     // And the global reduced-motion rule is there for anything a screen puts around it.

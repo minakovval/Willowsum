@@ -95,8 +95,10 @@ describe("release ds DoD: a trial brand colour through the token generator", () 
       expect([...b.keys()]).toEqual([...a.keys()]);
       expect(b.get("brand")).toBe(trial.get(current(design, theme)));
       expect([...a.keys()].filter((n) => a.get(n) !== b.get(n)).sort()).toEqual(followers());
-      // The logo's large leaf and the primary chart series follow without a colour of their own.
-      expect(followers()).toEqual(expect.arrayContaining(["chart-1", "mark-large"]));
+      // The primary chart series follows without a colour of its own; the mark takes its colours from brand/, not from
+      // this token.
+      expect(followers()).toContain("chart-1");
+      expect(followers().filter((n) => n.startsWith("mark-"))).toEqual([]);
     },
   );
 });
@@ -167,7 +169,7 @@ const files = [
 
 /** Where colour values live (the source and what is generated from it); `design.ts` holds per-design values. */
 const TOKEN_SOURCES = ["color.ts", "design.ts", "elevation.ts"].map((f) => `packages/ui/src/tokens/${f}`);
-const GENERATED = ["packages/ui/src/styles/tokens.css"];
+const GENERATED = ["packages/ui/src/styles/tokens.css", "packages/ui/src/tokens/mark.generated.ts"];
 /** Files that must write a brand colour down, each with the reason. */
 const EXCEPTIONS: Readonly<Record<string, string>> = {
   "apps/web/public/favicon.svg": "the tab icon is a file the browser draws without the page's CSS variables",
