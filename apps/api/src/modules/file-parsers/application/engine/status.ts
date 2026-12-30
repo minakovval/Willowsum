@@ -47,7 +47,9 @@ export function tableGroups(
   const result = read.result!;
   const reading = result.reading;
   const records = new Set(reading?.operations.map(({ record }) => record));
-  const here = blocks.filter((block) => block.records.some((record) => records.has(record)));
+  // A table nothing is read of yet is of no block: a file may hold as many of either as it has rows.
+  const here =
+    records.size === 0 ? [] : blocks.filter((block) => block.records.some((record) => records.has(record)));
   // A block the person skips is not the file's status.
   if (here.length === 1 && here[0]!.owner.value === "skip") return [];
   if (!reading || !result.status || result.status.groups.length === 0) {

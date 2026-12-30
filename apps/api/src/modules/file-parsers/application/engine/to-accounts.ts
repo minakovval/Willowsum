@@ -35,7 +35,12 @@ export function keptOf(reading: EngineReading): EngineReading {
 /** By the block, not by its place: skipping one account leaves the keys, and the decisions, of the others. */
 export const accountKey = (block: number): string => `a${block}`;
 
-export function accountsOfBlocks(blocks: readonly Block[], events: readonly StatementEvent[]): FileAccounts {
+export function accountsOfBlocks(
+  blocks: readonly Block[],
+  events: readonly StatementEvent[],
+  /** A table's question is open: its rows are not read yet, and still the accounts' rows (ENG-08@engine AC 12). */
+  unread = false,
+): FileAccounts {
   // One pass over the rows, however many accounts there are.
   const dates = new Map<string, string[]>();
   const firsts = new Map<string, number>();
@@ -64,7 +69,10 @@ export function accountsOfBlocks(blocks: readonly Block[], events: readonly Stat
     };
   });
   const unassigned = events.filter((e) => e.account === undefined).length;
-  return withRowCurrencies(withReadRows({ source: "block", accounts, unassigned }, events), events);
+  const summary = withRowCurrencies(withReadRows({ source: "block", accounts, unassigned }, events), events);
+  if (!unread) return summary;
+  const rows = new Map(blocks.map((block) => [accountKey(block.id), block.rows]));
+  return { ...summary, accounts: summary.accounts.map((a) => ({ ...a, rowCount: rows.get(a.key)! })) };
 }
 
 /** IMP-15@engine AC 1: the sheets read as one table with an earlier one, and those with no transaction. */
