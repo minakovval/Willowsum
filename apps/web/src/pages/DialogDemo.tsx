@@ -80,7 +80,7 @@ export function DialogDemo() {
       alert: true,
       actions: [
         { label: t("gallery.dialog.unsaved.edit"), onClick: close },
-        { label: t("gallery.dialog.unsaved.discard"), variant: "danger", onClick: close },
+        { label: t("gallery.dialog.unsaved.discard"), onClick: close },
         { label: t("gallery.dialog.unsaved.save"), variant: "primary", onClick: close },
       ],
     },

@@ -38,7 +38,12 @@ export function unsavedQuestion(t: Translate, q: UnsavedQuestion) {
   const sentence = t(`dialog.unsaved.subject.${q.subject}` as MessageKey);
   const actions: DialogAction[] = [
     { label: t("dialog.form.unsaved.edit"), onClick: q.onKeep },
-    { label: t("dialog.form.unsaved.discard"), variant: "danger", onClick: q.onDiscard },
+    // Beside the filled «Зберегти» the refusal stays calm (UX guide 7.1, 7.6); with two actions it is the danger one.
+    {
+      label: t("dialog.form.unsaved.discard"),
+      variant: q.canSave ? "secondary" : "danger",
+      onClick: q.onDiscard,
+    },
   ];
   if (q.canSave)
     actions.push({

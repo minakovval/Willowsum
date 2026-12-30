@@ -53,6 +53,10 @@ const buttons = () =>
   within(screen.getByRole("alertdialog"))
     .getAllByRole("button")
     .map((b) => b.textContent);
+const variants = () =>
+  within(screen.getByRole("alertdialog"))
+    .getAllByRole("button")
+    .map((b) => b.getAttribute("data-variant"));
 const tabAsks = () => {
   const event = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(event);
@@ -64,15 +68,17 @@ afterEach(cleanup);
 
 describe("CMP-21@ds FR 6: what the question says", () => {
   it.each([
-    ["uk", "goal", "Ціль не збережено. Збережіть зміни, вийдіть без збереження або редагуйте далі."],
-    ["en", "goal", "The goal is not saved. Save your changes, leave without saving, or keep editing."],
-    ["uk", "rule", "Правило не збережено. Збережіть зміни, вийдіть без збереження або редагуйте далі."],
+    ["uk", "goal", "Ціль не збережено. Якщо не зберегти, введене зникне."],
+    ["en", "goal", "The goal is not saved. If you don’t save, what you entered will be lost."],
+    ["uk", "rule", "Правило не збережено. Якщо не зберегти, введене зникне."],
   ] as const)("CMP-21@ds AC26 (%s): names the %s", (locale, subject, text) => {
     mount(<Goal subject={subject} />, locale);
     type(/Назва/, "Відпустка");
     press(locale === "en" ? "Cancel" : "Скасувати");
     expect(screen.getByRole("alertdialog").textContent).toContain(text);
     expect(buttons()).toHaveLength(3);
+    // Only «Зберегти» is filled: the refusal beside it is not a danger button (UX guide 7.1, 7.6).
+    expect(variants()).toEqual(["secondary", "secondary", "primary"]);
   });
 
   it("CMP-21@ds AC31: a form that cannot be saved — «Вийти без збереження?» with two actions; Esc returns to the form", () => {
@@ -81,7 +87,8 @@ describe("CMP-21@ds FR 6: what the question says", () => {
     press("Скасувати");
     const dialog = screen.getByRole("alertdialog", { name: "Вийти без збереження?" });
     expect(buttons()).toEqual(["Редагувати далі", "Не зберігати"]);
-    expect(dialog.textContent).toContain("Вийдіть без збереження або редагуйте далі.");
+    expect(variants()).toEqual(["secondary", "danger"]);
+    expect(dialog.textContent).toContain("Якщо вийти, введене зникне.");
     expect(dialog.textContent).not.toContain("заповніть");
     fireEvent.keyDown(dialog, { key: "Escape" });
     expect(screen.getByRole("dialog", { name: "Нова ціль" })).toBeTruthy();

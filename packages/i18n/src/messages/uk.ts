@@ -466,9 +466,9 @@ export const uk = {
   "dialog.form.fieldOnStep": "{field} (крок {number})",
   "dialog.form.listSeparator": ", ",
   "dialog.form.unsaved.title": "Зберегти зміни?",
-  "dialog.form.unsaved.text": "Збережіть зміни, вийдіть без збереження або редагуйте далі.",
+  "dialog.form.unsaved.text": "Якщо не зберегти, введене зникне.",
   "dialog.form.unsaved.title.leave": "Вийти без збереження?",
-  "dialog.form.unsaved.text.leave": "Вийдіть без збереження або редагуйте далі.",
+  "dialog.form.unsaved.text.leave": "Якщо вийти, введене зникне.",
   "dialog.unsaved.saveError":
     "Помилка: не вдалося зберегти. Натисніть «Редагувати далі», щоб побачити подробиці.",
   "dialog.unsaved.subject.changes": "Зміни не збережено.",
@@ -2980,7 +2980,7 @@ export const uk = {
   "gallery.dialog.delete.busy": "Видаляємо…",
   "gallery.dialog.unsaved.title": "Зберегти зміни?",
   "gallery.dialog.unsaved.text":
-    "Ви змінили залишок рахунку «Поточний рахунок». Збережіть їх, вийдіть без збереження або редагуйте далі.",
+    "Ви змінили залишок рахунку «Поточний рахунок». Якщо не зберегти, введене зникне.",
   "gallery.dialog.unsaved.edit": "Редагувати далі",
   "gallery.dialog.unsaved.discard": "Не зберігати",
   "gallery.dialog.unsaved.save": "Зберегти",
