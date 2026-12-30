@@ -22,6 +22,7 @@ export {
   type AskedOperation,
 } from "./db/operation-matches.ts";
 export {
+  createdUndispatched,
   importBatchTransactions,
   reversalsPending,
   importNewest,

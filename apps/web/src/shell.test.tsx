@@ -31,10 +31,10 @@ const sectionLabels = () =>
   Array.from(nav().querySelectorAll(".ws-nav-top-item")).map((el) => el.textContent);
 const pageLabels = () =>
   Array.from(document.querySelectorAll(".ws-nav-page .ws-nav-label")).map((el) => el.firstChild?.textContent);
-const MONEY_PAGES = ["Транзакції", "Рахунки"];
+const MONEY_PAGES = ["Транзакції", "Рахунки", "Імпорт"];
 const PLANNING_PAGES = ["Бюджет", "Цілі", "Регулярні платежі", "Великі покупки", "Борги", "Прогноз", "Звіти"];
 const ASSET_PAGES = ["Активи", "Зобов’язання", "Портфель", "Локації", "Документи", "Страхування"];
-const MORE_PAGES = ["Сейф", "Налаштування", "Імпорт", "Правила", "Довідка"];
+const MORE_PAGES = ["Сейф", "Налаштування", "Довідка"];
 const SECTION_LABELS = ["Головна", "Гроші", "Активи", "Планування", "Ще"];
 const h1 = () => screen.getByRole("heading", { level: 1 }).textContent;
 
@@ -82,7 +82,7 @@ describe("UX-09@ds navigation", () => {
     expect(await screen.findByRole("heading", { name: "Боргів не додано" })).toBeTruthy();
   });
 
-  it("UX-09@ds AC2, AC8 (structure): «Гроші» lists only «Транзакції» and «Рахунки»; no «До розбору», «Пари», «Підключення» items", () => {
+  it("UX-09@ds AC2, AC8 (structure): «Гроші» lists «Транзакції», «Рахунки» and «Імпорт»; no «До розбору», «Пари», «Підключення» items", () => {
     window.location.hash = "#/money/transactions";
     render(<App />);
     expect(pageLabels()).toEqual(MONEY_PAGES);
@@ -131,13 +131,33 @@ describe("UX-09@ds navigation", () => {
     }
   });
 
-  it("UX-09@ds FR 2: «Імпорт» and «Правила» of «Ще» open the pages of «Гроші», which is then current", () => {
-    window.location.hash = "#/settings";
+  it("UX-09@ds AC15, FR 2: «Імпорт» is a page of «Гроші», reached again from «Транзакції»; «Правила» stays a tab of «Транзакції»", () => {
+    window.location.hash = "#/money/transactions/import";
     render(<App />);
-    follow(navLink("Правила"));
-    expect(window.location.hash).toBe("#/money/transactions/rules");
+    follow(navLink("Транзакції"));
+    expect(h1()).toBe("Транзакції");
+    follow(navLink("Імпорт"));
+    expect(window.location.hash).toBe("#/money/transactions/import");
+    expect(h1()).toBe("Імпорт");
+    go("#/money/transactions/rules");
     expect(navLink("Гроші").getAttribute("aria-current")).toBe("true");
+    expect(navLink("Транзакції").getAttribute("aria-current")).toBe("page");
   });
+
+  it.each(["#/money/transactions/import", "#/money/transactions/import/templates"])(
+    "UX-09@ds AC15, FR 6, FR 8: on %s «Гроші» and «Імпорт» are current, the title is «Імпорт» and there are no breadcrumbs",
+    (hash) => {
+      window.location.hash = hash;
+      render(<App />);
+      expect(h1()).toBe("Імпорт");
+      expect(document.title).toBe(`${BRAND_NAME} · Імпорт`);
+      expect(navLink("Гроші").getAttribute("aria-current")).toBe("true");
+      expect(navLink("Імпорт").getAttribute("aria-current")).toBe("page");
+      expect(navLink("Транзакції").getAttribute("aria-current")).toBeNull();
+      expect(pageLabels()).toEqual(MONEY_PAGES);
+      expect(screen.queryByRole("navigation", { name: "Хлібні крихти" })).toBeNull();
+    },
+  );
 
   it("UX-09 item 2: the bank connection pages are not registered", () => {
     for (const path of [
@@ -200,9 +220,9 @@ describe("UX-09@ds navigation", () => {
   });
 
   it("UX-09@ds AC15, FR 6 / CMP-69@ds AC1, AC7: the current section and the deepest ancestor L2 page are current; only that section's pages are listed, «Налаштування» belongs to «Ще»", () => {
-    window.location.hash = "#/money/transactions/import";
+    window.location.hash = "#/money/transactions/rules/suggestions";
     render(<App />);
-    expect(h1()).toBe("Імпорт");
+    expect(h1()).toBe("Правила з вашої історії");
     expect(navLink("Гроші").getAttribute("aria-current")).toBe("true");
     expect(navLink("Планування").getAttribute("aria-current")).toBeNull();
     expect(navLink("Транзакції").getAttribute("aria-current")).toBe("page");
@@ -214,7 +234,7 @@ describe("UX-09@ds navigation", () => {
       within(crumbs)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual(["Гроші", "Транзакції", "Імпорт"]);
+    ).toEqual(["Гроші", "Транзакції", "Правила", "Навчити з історії"]);
     go("#/settings");
     expect(navLink("Ще").getAttribute("aria-current")).toBe("true");
     expect(pageLabels()).toEqual(MORE_PAGES);
@@ -290,7 +310,7 @@ describe("UX-09@ds navigation", () => {
       fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     };
     check("Додати", { Чек: "receipt", Рахунок: "wallet", "Документ у Сейф": "lock" });
-    check(/Меню профілю/, { Профіль: "person", Мова: "globe", Доступ: "key" });
+    check(/Меню профілю/, { Профіль: "person", Налаштування: "settings", Учасники: "household" });
   });
 
   it("UX-09@main-flows FR 3, FLW-19@main-flows FR 2, UX-09@main-flows AC2, UX-09 AC8: «+ Додати → Транзакція» opens the quick-add form with «Додати дані з файлів», which opens the import wizard in focus mode", () => {
@@ -359,7 +379,7 @@ describe("UX-09@ds navigation", () => {
     expect(h1()).toBe("Бюджет");
   });
 
-  it("UX-09@ds AC17, FR 18: the profile menu names the user and the role; «Профіль» opens, «Мова» says «ще будується»", async () => {
+  it("UX-09@ds AC17, FR 18: the profile menu names the user and the role; «Профіль» and «Налаштування» open their pages, «Учасники» says «ще будується»", async () => {
     renderAt(
       "#/planning/budget",
       fakeApi({
@@ -381,8 +401,15 @@ describe("UX-09@ds navigation", () => {
         .getByRole("button", { name: /Меню профілю/ })
         .click(),
     );
-    follow(screen.getByRole("menuitem", { name: "Мова" }));
-    expect(h1()).toBe("Мова");
+    follow(screen.getByRole("menuitem", { name: "Налаштування" }));
+    expect(h1()).toBe("Налаштування");
+    act(() =>
+      within(header())
+        .getByRole("button", { name: /Меню профілю/ })
+        .click(),
+    );
+    follow(screen.getByRole("menuitem", { name: "Учасники" }));
+    expect(h1()).toBe("Учасники");
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Ще будується");
   });
 

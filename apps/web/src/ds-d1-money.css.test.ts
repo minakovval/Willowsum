@@ -18,7 +18,6 @@ describe("design v2 layout, money and system screens", () => {
     const css = read("importTemplates/importTemplates.css");
     expect(rule(css, `${V2} .imt-head`)).toMatch(/display:\s*grid/);
     expect(rule(css, `${V2} .imt-head`)).toMatch(/align-items:\s*center/);
-    expect(rule(css, `${V2} .imt-head > nav`)).toMatch(/grid-column:\s*1 \/ -1/);
   });
 
   it("separates the rules header and toolbar from what follows them", () => {

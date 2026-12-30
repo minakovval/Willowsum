@@ -1,18 +1,5 @@
 /* BUD-01@PoC c) «Категорії» (S-196): canvas PocSettingsCategories. Tokens only (DS-06 item 1, DS-09). */
 
-.cat-page {
-  display: grid;
-  gap: var(--ws-space-4);
-  max-width: calc(var(--ws-content-max) - var(--ws-space-5) * 8 - var(--ws-space-1));
-}
-
-.cat-head {
-  display: grid;
-  gap: var(--ws-space-1);
-}
-
-.cat-head h1,
-.cat-head p,
 .cat-hint,
 .cat-failure p,
 .cat-error p {

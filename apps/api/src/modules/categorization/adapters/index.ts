@@ -29,6 +29,7 @@ export {
   IMPORT_UNMERGED_JOB,
   RULE_RUN_PART_JOB,
   TRANSACTION_CREATED_JOB,
+  newTransactionsQueued,
 } from "./queue/job.ts";
 export { RULE_SCAN_MAX } from "./http/services.ts";
 export { carryUnlessRolledBack, categorizationWorkerQueue, requeueDeadJobsOf } from "./queue/worker.ts";

@@ -2405,6 +2405,11 @@ export const getImportBatchResultRoute = defineRoute({
           /** «N без категорії» (the queue «До розбору»): shown, not split, no side of a transfer. */
           uncategorized: z.number().int(),
           /**
+           * IMP-08@main-flows FR 14: how many of `uncategorized` still wait for the automatic categorisation; it always
+           * reaches 0 (a job given up on does not count). Above 0 the step reads the result again.
+           */
+          categorizing: z.number().int(),
+          /**
            * IMP-03 FR 16, AC12: the pairing after the apply failed (the apply is kept); the step offers «Шукати пари
            * знову» (`POST …/pairing`). False — it did not fail, or it was run again and succeeded.
            */
@@ -2448,6 +2453,8 @@ export const getImportBatchResultRoute = defineRoute({
           {
             transactions: (query) => services.transactions.page(householdId, query),
             categoriesOf: (ids) => services.categories.categoriesOf(householdId, ids),
+            undispatched: (ids) => services.transactions.createdUndispatched(householdId, ids),
+            queued: (ids) => services.categories.queued(householdId, ids),
             proposals: (batchId) => services.proposals.countFor(householdId, batchId),
             ...(services.proposals.joinedFor
               ? { joined: (batchId: string) => services.proposals.joinedFor!(householdId, batchId) }
@@ -2465,6 +2472,7 @@ export const getImportBatchResultRoute = defineRoute({
         transferProposals: { ...followUp.transferProposals },
         ...(followUp.joinedPairs !== undefined ? { joinedPairs: followUp.joinedPairs } : {}),
         uncategorized: followUp.uncategorized,
+        categorizing: followUp.categorizing,
         pairingFailed: Boolean(application.pairingFailedAt),
       },
       rollback: rollback && {

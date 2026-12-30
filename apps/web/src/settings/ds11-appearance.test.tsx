@@ -56,7 +56,7 @@ describe("ACC-05@ds «Вигляд» on «Профіль»", () => {
     expect(radios.map((r) => r.labels?.[0]?.textContent)).toEqual(["Світла", "Темна", "Як у системі"]);
     expect(radios.map((r) => r.checked)).toEqual([false, true, false]);
     // The third card, under «Пароль» (board DSP01).
-    const cards = [...document.querySelectorAll(".profile-page > .ws-card")];
+    const cards = [...document.querySelectorAll(".settings-form > .ws-card")];
     expect(cards.indexOf(card)).toBe(cards.length - 1);
     expect(cards.indexOf(card)).toBeGreaterThan(
       cards.indexOf(screen.getByRole("region", { name: "Пароль" })),
@@ -104,17 +104,7 @@ describe("ACC-05@ds «Вигляд» on «Профіль»", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((i) => i.querySelector(".ws-menu-label")?.textContent),
-    ).toEqual([
-      "Профіль",
-      "Безпека",
-      "Мова",
-      "Учасники",
-      "Валюта",
-      "Доступ",
-      "Тестовий простір",
-      "Довідка і підтримка",
-      "Вийти",
-    ]);
+    ).toEqual(["Профіль", "Налаштування", "Тестовий простір", "Учасники", "Довідка і підтримка", "Вийти"]);
     expect(within(menu).queryByRole("radio")).toBeNull();
     expect(within(menu).queryByText(/Тема|Світла|Темна|Як у системі/)).toBeNull();
     expect(within(appearance()).getByRole("radiogroup", { name: "Тема" })).toBeTruthy();

@@ -29,6 +29,7 @@ import type { Failure } from "./useReviewStep.ts";
 import { PAGE } from "./reviewApi.ts";
 import "./import.css";
 import { ReadAgainPanel } from "./ReadAgainPanel.tsx";
+import { replaceRoute } from "../routing/origin.ts";
 
 const ISSUE = {
   unreadable: "importReview.issue.unreadable",
@@ -488,11 +489,13 @@ function Done({
     !gone &&
     !done.loading &&
     done.data !== null &&
+    done.categorizing === 0 &&
+    !done.watched &&
     ![...done.seen].some(isOpenable) &&
     done.data.errorRows === 0 &&
     !followUp?.pairingFailed;
   useEffect(() => {
-    if (finished) window.location.replace(hrefFor(TRANSACTIONS.path));
+    if (finished) replaceRoute(hrefFor(TRANSACTIONS.path));
   }, [finished]);
 
   return (
@@ -575,7 +578,11 @@ function Done({
       <WizardBarFrame>
         {gone ? null : (
           <p className="ws-wizard-bar-status">
-            {t(done.data && left.length === 0 ? "importDone.status.done" : "importDone.status")}
+            {t(
+              done.data && left.length === 0 && done.categorizing === 0
+                ? "importDone.status.done"
+                : "importDone.status",
+            )}
           </p>
         )}
         <div className="ws-wizard-bar-actions">

@@ -55,11 +55,20 @@ export type ItemCounts = Readonly<Record<ItemId, number>>;
 export type OpenItemId = Exclude<ItemId, "errors">;
 export const isOpenable = (id: ItemId): id is OpenItemId => id !== "errors";
 
-/** Items the import gave: with a count now, or seen with one earlier on this visit (then they are «вирішено»). */
-export function listedItems(counts: ItemCounts, seen: ReadonlySet<ItemId>): { id: ItemId; done: boolean }[] {
-  return ITEM_ORDER.filter((id) => counts[id] > 0 || seen.has(id)).map((id) => ({
+/**
+ * Items the import gave: with a count now, or seen with one earlier on this visit (then they are «вирішено»).
+ * `categorizing`: «Без категорії» is listed as `waiting` — neither done nor one for the person yet.
+ */
+export function listedItems(
+  counts: ItemCounts,
+  seen: ReadonlySet<ItemId>,
+  categorizing = 0,
+): { id: ItemId; done: boolean; waiting: boolean }[] {
+  const waits = (id: ItemId) => id === "uncategorized" && categorizing > 0;
+  return ITEM_ORDER.filter((id) => counts[id] > 0 || seen.has(id) || waits(id)).map((id) => ({
     id,
-    done: !isOpenable(id) || counts[id] === 0,
+    done: !waits(id) && (!isOpenable(id) || counts[id] === 0),
+    waiting: waits(id),
   }));
 }
 

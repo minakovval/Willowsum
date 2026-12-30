@@ -28,6 +28,7 @@ import { useAuthApi } from "../auth/api.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { NotFoundPage } from "../pages/NotFoundPage.tsx";
 import {
+  childPath,
   rootOf,
   SECTIONS,
   TRANSACTIONS,
@@ -67,6 +68,7 @@ import { typeChoices } from "./edit.ts";
 import { TransferDifference } from "./TransferDifference.tsx";
 import { OneOffSwitch } from "./OneOffSwitch.tsx";
 import { SplitDialog } from "./SplitDialog.tsx";
+import { leave, leaveOnClick, replaceRoute } from "../routing/origin.ts";
 import "./transactionDetail.css";
 
 const SOURCE_KEYS: Readonly<Record<string, MessageKey>> = {
@@ -129,6 +131,14 @@ function Detail({ transactionId }: { transactionId: string }) {
 
 export const counterpartyOf = (t: ReturnType<typeof useT>, d: DetailData) =>
   d.transaction.counterparty ?? t("accountCard.tx.noCounterparty");
+
+/** UX guide 11.5: the paths of one transaction's screen; «Нова транзакція» that led here is gone once it did. */
+const ownScreen = (id: string) => ({
+  own: (path: string) =>
+    path === transactionPath(id) ||
+    path === transactionHistoryPath(id) ||
+    path === childPath("newTransaction"),
+});
 
 /** UX-09@PoC item 8: «Гроші › Транзакції › <контрагент>»; «Історія змін» adds «› Історія змін» after the counterparty. */
 export function Crumbs({
@@ -249,7 +259,7 @@ export function Card({
     if (action === "delete") {
       announceDeleted(tx.id, o.data);
       if (panel) panel.onClose();
-      else window.location.assign(hrefFor(TRANSACTIONS.path));
+      else leave(TRANSACTIONS.path, ownScreen(tx.id));
     } else if (action === "unsplit") replace(o.data as TransactionDetail);
     else reload();
   };
@@ -267,7 +277,9 @@ export function Card({
       return;
     }
     if (o.data.id === tx.id) reload();
-    else window.location.assign(hrefFor(transactionPath(o.data.id)));
+    else if (panel) window.location.assign(hrefFor(transactionPath(o.data.id)));
+    // The record that stays takes the merged one's place: «Назад» and the cross do not lead to the gone one.
+    else replaceRoute(hrefFor(transactionPath(o.data.id)));
   };
   // A possible duplicate is merged while it is shown, free (no side of a transfer) and not merged itself.
   const pair = !tx.hidden && tx.transfer === null && tx.mergedInto === null ? data.duplicatePair : null;
@@ -372,7 +384,12 @@ export function Card({
             <IconButton icon="close" label={t("shell.close")} onClick={panel.onClose} />
           ) : (
             <Tooltip text={t("shell.close")}>
-              <a className="ws-icon-button" href={hrefFor(TRANSACTIONS.path)} aria-label={t("shell.close")}>
+              <a
+                className="ws-icon-button"
+                href={hrefFor(TRANSACTIONS.path)}
+                aria-label={t("shell.close")}
+                onClick={(e) => leaveOnClick(e, TRANSACTIONS.path, ownScreen(tx.id))}
+              >
                 <Icon name="close" size={16} inButton />
               </a>
             </Tooltip>

@@ -56,6 +56,22 @@ export function useDeleted(): DeletedTransaction | null {
   );
 }
 
+/** Counts the restored transactions: what shows them reads again. */
+let restored = 0;
+
+export function announceRestored(): void {
+  restored += 1;
+  emit();
+}
+
+export function useRestoredCount(): number {
+  return useSyncExternalStore(
+    subscribe,
+    () => restored,
+    () => 0,
+  );
+}
+
 /** `POST /v1/transactions/{id}/restore` — «Відмінити» (the server is DS-03@PoC AC10, #1091). */
 export const restoreTransaction = (api: ApiClient, transactionId: string) =>
   outcome(api.POST("/v1/transactions/{transactionId}/restore", { params: { path: { transactionId } } }));

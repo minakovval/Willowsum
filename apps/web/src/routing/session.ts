@@ -1,3 +1,4 @@
+import { resetOrigin } from "./origin.ts";
 import type { SectionId } from "./routes.ts";
 
 /**
@@ -54,4 +55,5 @@ export function pageBeforeWizard(): string | null {
 export function resetNavigationSession(): void {
   memory = null;
   visited = [];
+  resetOrigin();
 }

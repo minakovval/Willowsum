@@ -12,6 +12,20 @@ import { hrefFor } from "../../routing/useHashPath.ts";
 import { useDocumentTitle } from "../../useDocumentTitle.ts";
 import "./budget.css";
 import { loadSettings, type Account, type SettingsRow } from "./settings.ts";
+import { leave, leaveOnClick } from "../../routing/origin.ts";
+
+/** The tabs of «Бюджет» the gear is on: «Бюджет» in the breadcrumbs and a delete return to the one it was opened from. */
+const BUDGET_TABS: readonly string[] = [
+  BUDGET.path,
+  childPath("budgetPlan"),
+  childPath("budgetCompare"),
+  childPath("budgetTrend"),
+  childPath("budgetFlow"),
+];
+const OWN_SETTINGS = {
+  own: (path: string) => path === childPath("budgetAccounts") || path === childPath("budgetGeneral"),
+  accept: (path: string) => BUDGET_TABS.includes(path),
+};
 
 type Tab = "accounts" | "general";
 
@@ -94,7 +108,7 @@ export function BudgetSettingsPage({ tab }: { tab: Tab }) {
     setBusy(false);
     if (o.ok) {
       setConfirm(false);
-      window.location.hash = BUDGET.path;
+      leave(BUDGET.path, OWN_SETTINGS);
     } else setDeleteFailed(true);
   };
 
@@ -122,7 +136,9 @@ export function BudgetSettingsPage({ tab }: { tab: Tab }) {
             <a href={hrefFor(rootOf(section).path)}>{t(section.label)}</a>
           </li>
           <li>
-            <a href={hrefFor(BUDGET.path)}>{t(BUDGET.label)}</a>
+            <a href={hrefFor(BUDGET.path)} onClick={(e) => leaveOnClick(e, BUDGET.path, OWN_SETTINGS)}>
+              {t(BUDGET.label)}
+            </a>
           </li>
           <li aria-current="page">{title}</li>
         </ol>
@@ -173,7 +189,11 @@ export function BudgetSettingsPage({ tab }: { tab: Tab }) {
           <section className="ws-card bud-card">
             <p role="status">{t("planning.budget.settings.noBudget")}</p>
             <p>
-              <a className="app-quiet-link" href={hrefFor(BUDGET.path)}>
+              <a
+                className="app-quiet-link"
+                href={hrefFor(BUDGET.path)}
+                onClick={(e) => leaveOnClick(e, BUDGET.path, OWN_SETTINGS)}
+              >
                 {t("planning.budget.settings.toBudget")}
               </a>
             </p>

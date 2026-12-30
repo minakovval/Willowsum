@@ -3,7 +3,7 @@ import { useT } from "@willowsum/i18n";
 import { Toast, type ToastTone } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
 import { UNDO_KEYS, useUndoToastKeys } from "../toast/useUndoToastKeys.ts";
-import { clearDeleted, restoreTransaction, useDeleted, useDeletedSeq } from "./deleted.ts";
+import { announceRestored, clearDeleted, restoreTransaction, useDeleted, useDeletedSeq } from "./deleted.ts";
 
 /**
  * DS-03@PoC AC10 (UI part; the server is #1091): «Транзакцію видалено» with the one action «Відмінити», which calls
@@ -13,7 +13,7 @@ import { clearDeleted, restoreTransaction, useDeleted, useDeletedSeq } from "./d
  * Keyboard (#1134): Ctrl/Cmd+Z and F6, see `useUndoToastKeys`. The timer already stops while the focus is on the toast
  * (WCAG 2.2.1).
  */
-export function DeletedToast({ onRestored }: { onRestored: () => void }) {
+export function DeletedToast() {
   const t = useT();
   const api = useAuthApi();
   const deleted = useDeleted();
@@ -34,11 +34,11 @@ export function DeletedToast({ onRestored }: { onRestored: () => void }) {
         .then((o) => {
           if (!o.ok) return fail();
           setNote({ key: Date.now(), seq, text: t("tx.deleted.restored"), tone: "success" });
-          onRestored();
+          announceRestored();
         })
         .catch(fail);
     },
-    [api, giveFocusBack, onRestored, seq, t],
+    [api, giveFocusBack, seq, t],
   );
 
   if (deleted)
