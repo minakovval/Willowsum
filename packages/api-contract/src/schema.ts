@@ -25998,6 +25998,11 @@ export interface operations {
                                 changedColumns: number[];
                                 checked?: boolean;
                                 fields: {
+                                    /**
+                                     * @description The field is not open yet: it opens once other offers are answered (ENG-09 AC 1). Only with `as-previous`. After the person's one confirmation, send its `answers` with those of the open offers in one POST …/reading/answers, lists such as `states` and `direction` joined; an answer the engine does not take is told in `reopened`
+                                     * @constant
+                                     */
+                                    afterHints?: true;
                                     answers: {
                                         accounts?: {
                                             owners?: {

@@ -99,7 +99,10 @@ export function rowCounts({ tables, report }: EngineReading): number[] {
 /** ENG-09@engine FR 3: what memory offers for one table, as the card is given it. */
 export interface ShownRemembered extends Omit<RememberedTable, "fields" | "format" | "number"> {
   readonly format: RememberedTable["format"] & { readonly number: number };
-  readonly fields: readonly Pick<RememberedField, "field" | "answers" | "mark">[];
+  readonly fields: readonly (Pick<RememberedField, "field" | "answers" | "mark"> & {
+    /** The field is not open yet: it opens once the offers before it are answered. */
+    readonly afterHints?: true;
+  })[];
 }
 
 /** The fields of the file, not of a table. */
@@ -120,29 +123,42 @@ const lastWord = (answers: EngineAnswers, table: number) =>
  * ENG-09@engine FR 3, FR 4, FR 9: the offers of fields the person sees open; a table left with none is not told. «Differs
  * this time» is told also where its answer is settled inside another field's variants (AC 10: the direction). A field
  * the file contradicts memory in is told though it is not open (FR 3, FR 4).
+ *
+ * An offer found under hints is told before its field opens, so that one confirmation answers all (AC 1): only where
+ * every offer of the table that needs no hint is told, as it may stand on any of them.
  */
 export function shownRemembered(
   open: EngineReading["open"],
   remembered: readonly RememberedTable[],
 ): ShownRemembered[] {
   return remembered.flatMap(({ fields, format, number, ...header }) => {
-    const served = new Map(
-      fields.flatMap(({ field, answers, mark, contradicts }) => {
-        const word = field === "state" && mark !== "format-changed" && lastWord(answers, header.table);
-        const seen = open.some(
-          (o) =>
-            o.field === field &&
-            o.table === (OF_FILE.has(field) ? null : header.table) &&
-            (word === false || o.variants.some((v) => lastWord(v.answers, header.table) === word)),
+    const isOffer = ({ mark, answers }: RememberedField) =>
+      mark === "as-previous" && Object.keys(answers).length > 0;
+    const isSeen = ({ field, answers, mark, contradicts }: RememberedField) => {
+      const word = field === "state" && mark !== "format-changed" && lastWord(answers, header.table);
+      const asked = open.some(
+        (o) =>
+          o.field === field &&
+          o.table === (OF_FILE.has(field) ? null : header.table) &&
+          (word === false || o.variants.some((v) => lastWord(v.answers, header.table) === word)),
+      );
+      const inside =
+        mark === "differs-this-time" &&
+        open.some((o) =>
+          o.variants.some((v) => v.answers.tables?.[String(header.table)]?.[SETTLES[field]!] !== undefined),
         );
-        const inside =
-          mark === "differs-this-time" &&
-          open.some((o) =>
-            o.variants.some((v) => v.answers.tables?.[String(header.table)]?.[SETTLES[field]!] !== undefined),
-          );
-        const offer = { field, answers, mark };
+      return asked || inside || contradicts === true;
+    };
+    const first = fields.filter((f) => isOffer(f) && !f.underHints);
+    const ready = first.length > 0 && first.every(isSeen);
+    const served = new Map(
+      fields.flatMap((entry) => {
+        const seen = isSeen(entry);
+        if (!seen && !(ready && entry.underHints && isOffer(entry))) return [];
+        const { field, answers, mark } = entry;
+        const offer = { field, answers, mark, ...(!seen && { afterHints: true as const }) };
         // Several words of a changed column are one mark.
-        return seen || inside || contradicts ? [[JSON.stringify(offer), offer] as const] : [];
+        return [[JSON.stringify(offer), offer] as const];
       }),
     );
     return served.size > 0

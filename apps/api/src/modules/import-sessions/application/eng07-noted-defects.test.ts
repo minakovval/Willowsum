@@ -116,6 +116,15 @@ describe("ENG-07@engine FR 14: the look at the rows", () => {
     expect(b.stored(looked)).toBeUndefined();
   });
 
+  it("noted 2: a look sent after a whole-batch change keeps only the mark of its own file", async () => {
+    const b = batch(review(1, { engine: ENGINE }), review(2, { engine: ENGINE }));
+    const second: DecisionInput = { kind: "rows-reviewed", fileId: id(2), parseId: id(7) };
+    await b.send(looked, second);
+    await b.send({ kind: "group", fileId: null, group: "review", action: "exclude" }, looked);
+    expect(b.stored(looked)).toBeDefined();
+    expect(b.stored(second)).toBeUndefined();
+  });
+
   it("noted 2: the group decision «accept» keeps the mark", async () => {
     const b = batch(review(1, { engine: ENGINE }));
     await b.send(looked);

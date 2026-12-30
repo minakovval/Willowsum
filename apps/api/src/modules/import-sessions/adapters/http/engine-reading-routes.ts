@@ -171,7 +171,7 @@ const readingSchema = z.object({
   lines: z.array(z.object({ record: z.number().int(), row: z.number().int(), text: z.string().nullable() })),
   review: z.boolean(),
   /**
-   * ENG-09@engine FR 3: what account memory offers for open fields, by table; a field stays open until answered. A
+   * ENG-09@engine FR 3: what account memory offers for fields, by table; a field stays open until answered. A
    * `conflict` or `format-changed` mark may also name a proven field that memory contradicts: `review` is then true.
    */
   remembered: z
@@ -184,7 +184,17 @@ const readingSchema = z.object({
         /** Columns of the file that changed or appeared, from 0. */
         changedColumns: z.array(z.number().int()),
         /** `answers` are sent as they are to answer the field; empty for every mark but `as-previous`. */
-        fields: z.array(z.object({ field: code, answers: answersSchema, mark: code })),
+        fields: z.array(
+          z.object({
+            field: code,
+            answers: answersSchema,
+            mark: code,
+            afterHints: z.literal(true).optional().meta({
+              description:
+                "The field is not open yet: it opens once other offers are answered (ENG-09 AC 1). Only with `as-previous`. After the person's one confirmation, send its `answers` with those of the open offers in one POST …/reading/answers, lists such as `states` and `direction` joined; an answer the engine does not take is told in `reopened`",
+            }),
+          }),
+        ),
         /** ENG-09@engine FR 9: false — «not checked against previous operations». */
         checked: z.boolean().optional(),
       }),

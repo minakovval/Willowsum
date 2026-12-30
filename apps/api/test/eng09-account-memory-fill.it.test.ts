@@ -218,6 +218,7 @@ async function answer(space: Space, b: Batch, set: unknown) {
   const { parseId } = await shown(space, b);
   const res = await call(space, "POST", `${reading(b)}/answers`, { parseId, set });
   expect(res.statusCode, res.body).toBe(200);
+  return res.json() as { reopened: { table: number | null; field: string }[] };
 }
 
 const apply = (space: Space, b: Batch) => call(space, "POST", `/v1/import/batches/${b.batchId}/apply`);
@@ -376,7 +377,151 @@ describe("ENG-09 account memory after «Застосувати»", () => {
   });
 });
 
+type Offer = RememberedTable["fields"][number] & { readonly afterHints?: true };
+
+/** The offers as the card is given them. */
+async function card(space: Space, b: Batch) {
+  const res = await call(space, "GET", reading(b));
+  const served = (res.json().reading.remembered ?? []) as (Omit<RememberedTable, "fields"> & {
+    fields: Offer[];
+  })[];
+  return { served, fields: served.flatMap((t) => t.fields), reading: res.json().reading };
+}
+
+describe("ENG-09 account memory asks for one confirmation", () => {
+  it("ENG-09 requirement AC-1: the offers of one reading, sent in one call, read as two calls do", async () => {
+    const space = await newSpace();
+    await taught(space, FIRST, ANSWER);
+    const [one, two] = [await parsed(space, SECOND), await parsed(space, SECOND)];
+
+    const first = await card(space, one);
+    expect(first.fields.some((f) => f.afterHints)).toBe(true);
+    await answer(space, one, offered(first.served));
+
+    const before = await card(space, two);
+    const open = before.served.map((t) => ({ ...t, fields: t.fields.filter((f) => !f.afterHints) }));
+    await answer(space, two, offered(open));
+    const rest = await card(space, two);
+    if (rest.fields.length > 0) await answer(space, two, offered(rest.served));
+
+    const [once, twice] = [await card(space, one), await card(space, two)];
+    expect(once.reading.open.filter((o: { blocks: boolean }) => o.blocks)).toEqual([]);
+    expect(once.fields).toEqual([]);
+    expect({ ...once.reading, parseId: null }).toEqual({ ...twice.reading, parseId: null });
+  });
+
+  /** The open offers of SECOND, and the sign that is offered before its field opens. */
+  const DATE_AND_SUM = { dateOrder: "dmy", roles: { amount: 2, balance: null } };
+  const sign = (value: string) => ({ direction: [{ field: "table", value }] });
+
+  /** Two files of one space: what the reading says of each, and of what it kept. */
+  async function pair(): Promise<{ space: Space; one: Batch; control: Batch }> {
+    const space = await newSpace();
+    await taught(space, FIRST, ANSWER);
+    return { space, one: await parsed(space, SECOND), control: await parsed(space, SECOND) };
+  }
+  const told = async (space: Space, b: Batch) => {
+    const { reading: view } = await card(space, b);
+    const { engine } = JSON.parse((await sealed(space, b)).plain) as {
+      engine: { tables: { operations: { date: string; amount: string | null }[] }[] };
+    };
+    return {
+      view: { ...view, parseId: null },
+      operations: engine.tables.flatMap((t) => t.operations.map(({ date, amount }) => [date, amount])),
+      open: (view.open as { field: string }[]).map((o) => o.field),
+    };
+  };
+
+  it("ENG-09 requirement AC-1: a hinted answer the engine does not take is told and its field stays open", async () => {
+    const { space, one, control } = await pair();
+    expect((await card(space, one)).fields.find((f) => f.afterHints)?.field).toBe("direction");
+    // «in» is a word of a type or a row: the sign of the table is never offered it.
+    const { reopened } = await answer(space, one, { tables: { "1": { ...DATE_AND_SUM, ...sign("in") } } });
+    expect(reopened).toEqual([{ table: 1, field: "direction" }]);
+    await answer(space, control, { tables: { "1": DATE_AND_SUM } });
+
+    const after = await told(space, one);
+    expect(after.open).toEqual(["direction"]);
+    expect(after.operations).toEqual([
+      ["2026-05-02", null],
+      ["2026-05-04", null],
+      ["2026-05-06", null],
+    ]);
+    expect(after).toEqual(await told(space, control));
+    expect((await apply(space, one)).statusCode).toBe(409);
+  });
+
+  it("ENG-09 requirement AC-1: a hinted answer of a field that does not open is not kept", async () => {
+    const { space, one, control } = await pair();
+    // The person takes another column for the sum, one that holds no amounts: the sign is never asked of it.
+    const other = { dateOrder: "dmy", roles: { amount: 1, balance: null } };
+    const { reopened } = await answer(space, one, { tables: { "1": { ...other, ...sign("reversed") } } });
+    expect(reopened).toHaveLength(2);
+    expect(reopened).toEqual(
+      expect.arrayContaining([
+        { table: 1, field: "roles" },
+        { table: 1, field: "direction" },
+      ]),
+    );
+    await answer(space, control, { tables: { "1": other } });
+    const after = await told(space, one);
+    expect(after.open).toEqual(["amount"]);
+    expect(after).toEqual(await told(space, control));
+
+    // The sum answered: the sign is asked, the «reversed» sent before has not stayed.
+    await answer(space, one, { tables: { "1": { roles: DATE_AND_SUM.roles } } });
+    await answer(space, control, { tables: { "1": { roles: DATE_AND_SUM.roles } } });
+    const next = await told(space, one);
+    expect(next.open).toEqual(["direction"]);
+    expect(next).toEqual(await told(space, control));
+  });
+
+  it("ENG-09 requirement AC-1: another date order with the hinted sign reads as the two asked in turn", async () => {
+    const { space, one, control } = await pair();
+    const changed = { ...DATE_AND_SUM, dateOrder: "mdy" };
+    const all = { tables: { "1": { ...changed, ...sign("as-marked") } } };
+    expect((await answer(space, one, all)).reopened).toEqual([]);
+    await answer(space, control, { tables: { "1": changed } });
+    expect((await told(space, control)).open).toEqual(["direction"]);
+    await answer(space, control, { tables: { "1": sign("as-marked") } });
+    const after = await told(space, one);
+    expect(after.operations).toEqual([
+      ["2026-02-05", "-11"],
+      ["2026-04-05", "-6"],
+      ["2026-06-05", "90"],
+    ]);
+    expect(after).toEqual(await told(space, control));
+  });
+
+  it("ENG-09 requirement FR-4: only the date column renamed — the amount stays filled", async () => {
+    const space = await newSpace();
+    await taught(space, FIRST, ANSWER);
+    const renamed = csv("Booked;Description;Amount", ["02.05.2026;D;-11.00", "04.05.2026;E;-6.00"]);
+    const b = await parsed(space, renamed);
+    const { fields, served } = await card(space, b);
+    expect(fields.find((f) => f.field === "date-order")).toMatchObject({ mark: "format-changed" });
+    expect(fields.find((f) => f.field === "amount")).toMatchObject({
+      answers: { tables: { "1": { roles: { amount: 2, balance: null } } } },
+      mark: "as-previous",
+    });
+    await answer(space, b, offered(served));
+    const left = (await shown(space, b)).open.filter((o) => o.blocks).map((o) => o.field);
+    expect(left).toEqual(["date-order"]);
+  });
+});
+
 describe("ENG-09 account memory on a changed file and another account", () => {
+  it("ENG-09 requirement FR-4: a new «Balance» column is not confirmed as «no balance» with the sum", async () => {
+    const space = await newSpace();
+    await taught(space, FIRST, ANSWER);
+    // The printed balance does not add up, so the engine names it in no variant of the sum.
+    const rows = ["02.05.2026;D;-11.00;989.00", "04.05.2026;E;-6.00;700.00", "06.05.2026;F;90.00;1073.00"];
+    const b = await parsed(space, csv("Date;Description;Amount;Balance", rows));
+    const { fields } = await card(space, b);
+    expect(fields.find((f) => f.field === "balance")).toMatchObject({ answers: {}, mark: "format-changed" });
+    expect(fields.filter((f) => f.answers.tables?.["1"]?.roles)).toEqual([]);
+  });
+
   it("ENG-09 requirement FR-4: a renamed amount column has no answer and says the format changed", async () => {
     const space = await newSpace();
     await taught(space, FIRST, ANSWER);
