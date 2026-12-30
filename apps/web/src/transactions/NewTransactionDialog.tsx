@@ -10,6 +10,7 @@ import {
   DateField,
   Dialog,
   Field,
+  GuardedDialog,
   merchantInitials,
   SearchSelect,
   Select,
@@ -941,7 +942,13 @@ function QuickAccount({
   };
 
   return (
-    <Dialog
+    <GuardedDialog
+      unsaved={{
+        dirty: name !== "" || balance !== null || kind !== "current" || currency !== "EUR",
+        canSave: !missing,
+        subject: "account",
+        onSave: () => void save(),
+      }}
       open
       onClose={onCancel}
       title={t("newTx.newAccount.title")}
@@ -993,7 +1000,7 @@ function QuickAccount({
           />
         </div>
       </div>
-    </Dialog>
+    </GuardedDialog>
   );
 }
 
@@ -1020,6 +1027,7 @@ export function QuickCategory({
   const api = useAuthApi();
   const [name, setName] = useState("");
   const [groupId, setGroupId] = useState(groups[0]?.id ?? "");
+  const [initialGroup] = useState(groupId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ReactNode>(null);
   const missing = [!name.trim() && t("newTx.newCategory.name"), !groupId && t("newTx.newCategory.group")]
@@ -1042,7 +1050,13 @@ export function QuickCategory({
   };
 
   return (
-    <Dialog
+    <GuardedDialog
+      unsaved={{
+        dirty: name !== "" || groupId !== initialGroup,
+        canSave: !missing,
+        subject: "category",
+        onSave: () => void save(),
+      }}
       open
       onClose={onCancel}
       title={t("newTx.newCategory.title")}
@@ -1071,7 +1085,7 @@ export function QuickCategory({
           options={groups.map((g) => ({ value: g.id, label: g.name }))}
         />
       </div>
-    </Dialog>
+    </GuardedDialog>
   );
 }
 

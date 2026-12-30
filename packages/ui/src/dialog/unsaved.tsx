@@ -15,7 +15,20 @@ export type UnsavedSubject =
   | "expense"
   | "category"
   | "group"
-  | "rule";
+  | "rule"
+  | "split"
+  | "bulk"
+  | "balance"
+  | "viewName"
+  | "spaceName"
+  | "description"
+  | "merchant"
+  | "categoryChange"
+  | "appearance"
+  | "type"
+  | "groupOrder"
+  | "contribution"
+  | "note";
 
 export interface UnsavedQuestion {
   subject: UnsavedSubject;

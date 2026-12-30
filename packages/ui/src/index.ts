@@ -116,6 +116,8 @@ export type {
   DialogSize,
   DialogTone,
 } from "./dialog/Dialog.tsx";
+export { GuardedDialog } from "./dialog/GuardedDialog.tsx";
+export type { Unsaved } from "./dialog/GuardedDialog.tsx";
 export { FormDialog, FormMore } from "./dialog/FormDialog.tsx";
 export type {
   FormDialogField,

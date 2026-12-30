@@ -325,4 +325,17 @@ describe("UX-09@poc focus mode", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
+
+  it("CMP-21@ds FR 6: the shell's question names what is lost, fills only «Зберегти» and asks before the tab closes", () => {
+    renderFocus({ onSave: vi.fn() });
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Закрити" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Зберегти зміни?" });
+    expect(dialog.textContent).toContain("Зміни не збережено. Якщо не зберегти, введене зникне.");
+    const filled = [...dialog.querySelectorAll('.ws-dialog-action[data-variant="primary"]')];
+    expect(filled.map((b) => b.textContent)).toEqual(["Зберегти"]);
+    expect(dialog.querySelector('.ws-dialog-action[data-variant="danger"]')).toBeNull();
+  });
 });
