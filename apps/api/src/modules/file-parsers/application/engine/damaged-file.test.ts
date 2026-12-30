@@ -103,6 +103,17 @@ describe("ENG-01@engine a cell over the ceiling", () => {
       () => expect(splitTable(many).kind).toBe("split"),
     );
   });
+
+  it("ENG-02@engine FR 1: a row of many cut cells is split in time that grows with its cells", () => {
+    const text = (cells: number) =>
+      Array.from({ length: 1500 }, () => Array(cells).fill('a"').join(";")).join("\n");
+    const [narrow, wide] = [text(64), text(512)];
+    expectLinearGrowth(
+      8,
+      () => splitTable(narrow),
+      () => expect(splitTable(wide).kind).toBe("split"),
+    );
+  }, 60_000);
 });
 
 describe("ENG-02@engine a false sep= line", () => {

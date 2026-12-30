@@ -714,6 +714,17 @@ describe("ENG-02@engine FR 7: cost", () => {
     const part = shapes(16);
     shapes(1).forEach((full, i) => expectLinearGrowth(16, readAll(part[i]!()), readAll(full())));
   }, 120_000);
+
+  it("ENG-02@engine FR 7: a wide table is read in time that grows with its columns", () => {
+    const table = (columns: number) =>
+      Array.from({ length: 2000 }, () => Array.from({ length: columns }, () => "1".repeat(60) + "x"));
+    const [narrow, wide] = [table(32), table(512)];
+    expectLinearGrowth(
+      16,
+      () => findTables(narrow),
+      () => findTables(wide),
+    );
+  }, 120_000);
 });
 
 describe("tables of random records", () => {
