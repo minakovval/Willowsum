@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import {
   formatDateTime,
+  formatLocaleOf,
   formatNumber,
   useI18n,
   type Locale,
@@ -14,6 +15,7 @@ import {
   ErrorState,
   Disclosure,
   Table,
+  TransactionWhen,
   TruncatedText,
   type TableColumn,
   type TableRow,
@@ -61,6 +63,28 @@ const whenText = (locale: Locale, instant: string): string => {
   } catch {
     return instant;
   }
+};
+
+/** The local calendar date and time of a readable instant, in the time zone of `whenText`. */
+const whenParts = (locale: Locale, instant: string): { date: string; time: string } => {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const at = new Date(instant);
+  const parts = new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone,
+  })
+    .formatToParts(at)
+    .reduce<Record<string, string>>((all, part) => ({ ...all, [part.type]: part.value }), {});
+  return {
+    date: `${parts.year!.padStart(4, "0")}-${parts.month}-${parts.day}`,
+    time: new Intl.DateTimeFormat(formatLocaleOf(locale), {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone,
+    }).format(at),
+  };
 };
 
 export function HistoryTab() {
@@ -122,14 +146,14 @@ export function HistoryTab() {
   };
 
   const columns: TableColumn[] = [
-    { key: "date", label: t("importHistory.col.date"), width: "12%" },
+    { key: "date", label: t("importHistory.col.date"), width: "14%" },
     { key: "file", label: t("importHistory.col.file"), width: "14%" },
     { key: "account", label: t("importHistory.col.account"), width: "14%" },
-    { key: "imported", label: t("importHistory.col.imported"), align: "end", width: "12%" },
+    { key: "imported", label: t("importHistory.col.imported"), align: "end", width: "11%" },
     { key: "skipped", label: t("importHistory.col.skipped"), align: "end", width: "11%" },
     { key: "duplicates", label: t("importHistory.col.duplicates"), align: "end", width: "7%" },
     { key: "errors", label: t("importHistory.col.errors"), align: "end", width: "8%" },
-    { key: "reconciliation", label: t("importHistory.col.reconciliation"), type: "badge", width: "22%" },
+    { key: "reconciliation", label: t("importHistory.col.reconciliation"), type: "badge", width: "21%" },
   ];
 
   const rows = useMemo<TableRow[]>(
@@ -301,7 +325,12 @@ function rowOf(
             aria-label={t("importHistory.details.toggle", { date: when })}
             onToggle={() => toggle(r.batch.id)}
           >
-            <span className="imh-wrap">{when}</span>
+            {/* `whenText` returns the instant itself when it cannot read it. */}
+            {when === r.appliedAt ? (
+              <span className="imh-wrap">{when}</span>
+            ) : (
+              <TransactionWhen {...whenParts(locale, r.appliedAt)} />
+            )}
           </Disclosure>
           {r.batch.state === "rolled-back" ? (
             <Badge label={t("importHistory.state.rolledBack")} tone="neutral" />

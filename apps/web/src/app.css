@@ -1986,6 +1986,11 @@ code {
   overflow: hidden;
 }
 
+/* The slow line of a loading row lies out of flow under the skeleton: room for it inside the card (CMP-22). */
+.gallery-rows__list:has(.ws-skeleton-region) {
+  padding-block-end: var(--ws-space-4);
+}
+
 .gallery-rows__list .ws-list-row:last-child,
 .gallery-rows__list .ws-tx-row:last-child {
   border-block-end: 0;
