@@ -563,6 +563,8 @@ function TransactionsCard({ accountId }: { accountId: string }) {
                 noRate={shownAmount(item).noRate}
                 pending={item.status === "pending"}
                 transfer={item.transfer !== null}
+                // A one-sided transfer the user confirmed is no income (IMP-03 FR 22).
+                plusSign={item.transfer === null && item.oneSidedTransfer?.state !== "marked"}
                 split={item.split !== null}
                 tags={item.tags.map((tag) => tag.name)}
                 note={item.note !== null && item.note !== ""}

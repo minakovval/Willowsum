@@ -524,6 +524,8 @@ const candidatesOf = (label: Mapping["labels"][number]) =>
 const candidateOf = (label: Mapping["labels"][number], id: string) =>
   candidatesOf(label).some((c) => c.categoryId === id);
 
+export const invalidRowId = (index: number) => `hist-invalid-${index}`;
+
 function LabelRow({
   label,
   nested,
@@ -575,7 +577,12 @@ function LabelRow({
       </th>
       <td className="hist-num">{label.rows}</td>
       <td className="hist-wrap">
-        <span className="hist-outcome" data-tone={out.tone}>
+        {/* The blocked «Підтвердити» points here (CMP-01 «Вимкнено»: the page says why once). */}
+        <span
+          className="hist-outcome"
+          data-tone={out.tone}
+          id={out.tone === "problem" ? invalidRowId(mapping.labels.indexOf(label)) : undefined}
+        >
           {out.tone === "problem" ? <Badge tone="negative" label={out.text} /> : out.text}
         </span>
         {candidates.length > 1 ? (

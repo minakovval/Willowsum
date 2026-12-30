@@ -188,6 +188,8 @@ export function TransactionsPage({
                   label={t("action.importStatement")}
                   disabled
                   disabledReason={t("import.draft.disabled")}
+                  // The draft banner below already says it (IMP-08 FR 2 asks for the hint on the entry).
+                  reasonInTooltip
                 />
               ) : (
                 <Button

@@ -895,13 +895,13 @@ describe("/gallery/tokens (DS-22)", () => {
       expect(buttons[2]!.hasAttribute("aria-describedby")).toBe(false);
       expect(buttons[3]!.getAttribute("aria-busy")).toBe("true");
     }
-    // CMP-01 AC6: a non-obvious reason is the tooltip, not drawn text.
+    // CMP-01@ds AC7: a non-obvious reason is text beside the button.
     const reasoned = within(at("button-disabled-reason")).getByRole("button", {
       name: "Імпортувати виписку",
       description: "Заповніть назву цілі",
     });
     expect(reasoned.getAttribute("aria-disabled")).toBe("true");
-    expect(at("button-disabled-reason").textContent).not.toContain("Заповніть назву цілі");
+    expect(at("button-disabled-reason").textContent).toContain("Заповніть назву цілі");
     // DS-24 FR 2: `ariaLabel` and `data-*`.
     const reject = within(at("button-aria-label")).getByRole("button", { name: "Відхилити платіж Netflix" });
     expect(reject.textContent).toBe("Відхилити");

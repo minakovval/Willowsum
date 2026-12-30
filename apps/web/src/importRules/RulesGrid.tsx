@@ -6,10 +6,6 @@ import { TABLE_ROWS, type Failed } from "./rulesApi.ts";
 import { COLUMN_ROLES, roleOf, type Recipe } from "./recipeModel.ts";
 import type { Grid, Loaded } from "./useRulesData.ts";
 
-/** A button that is off says why beside it (DS-06 AC7). */
-const off = (disabled: boolean, disabledReason: string) =>
-  disabled ? { disabled: true as const, disabledReason } : {};
-
 /** The longest column name that is never cut (the CSS cuts at 14em). */
 const WHOLE_NAME = 16;
 
@@ -133,13 +129,14 @@ export function RulesGrid(props: {
           <Button
             label={t("importRules.grid.prev")}
             variant="secondary"
-            {...off(g.from <= 1, t("importRules.grid.prev.why"))}
+            // The first and the last page are obvious from «показано N з M»: no reason (CMP-01 «Вимкнено»).
+            disabled={g.from <= 1}
             onClick={() => props.onPage(Math.max(g.from - TABLE_ROWS, 1))}
           />
           <Button
             label={t("importRules.grid.next")}
             variant="secondary"
-            {...off(last >= total, t("importRules.grid.next.why"))}
+            disabled={last >= total}
             onClick={() => props.onPage(g.from + TABLE_ROWS)}
           />
         </div>
@@ -256,7 +253,8 @@ export function RulesGrid(props: {
             key={k}
             label={t(`importRules.mark.${k}` as MessageKey)}
             variant="secondary"
-            {...off(selected === null, t("importRules.mark.why"))}
+            // «Оберіть рядок за його номером» stands beside the buttons.
+            disabled={selected === null}
             onClick={() => (selected === null ? undefined : props.onMark(k, selected))}
           />
         ))}

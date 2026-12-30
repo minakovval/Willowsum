@@ -392,6 +392,7 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
           <Button
             variant="primary"
             onClick={next}
+            reasonSide="before"
             {...(step === 1 && periodBlocked
               ? { disabled: true as const, disabledReason: t("planning.budget.wizard.period.choose") }
               : step === 2 && problems.size > 0
@@ -406,6 +407,8 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
             variant="primary"
             onClick={() => void submit()}
             loading={busy}
+            reasonSide="before"
+            reasonInTooltip={alloc.pending}
             {...(createBlock !== null ? { disabled: true as const, disabledReason: createBlock } : {})}
             label={t("planning.budget.wizard.create")}
           />

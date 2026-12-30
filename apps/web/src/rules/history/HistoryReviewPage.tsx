@@ -23,10 +23,11 @@ import {
   type HistoryView,
   type Reread,
 } from "./api.ts";
-import { confirmBody, createdCount, hasInvalidName, NO_ANSWERS, type Answers } from "./model.ts";
+import { confirmBody, createdCount, invalidNameIndex, NO_ANSWERS, type Answers } from "./model.ts";
 import {
   AccountsSection,
   FIRST_ROLE,
+  invalidRowId,
   QuestionsSection,
   ReadSection,
   SummarySection,
@@ -328,7 +329,8 @@ function ReviewBody({
 
   const missing = rec?.missing ?? [];
   const mapping = rec?.mapping ?? null;
-  const invalid = mapping ? hasInvalidName(mapping, answers, nameOf) : false;
+  const invalidAt = mapping ? invalidNameIndex(mapping, answers, nameOf) : -1;
+  const invalid = invalidAt >= 0;
   const blocked =
     confirmed || !view.canConfirm || invalid
       ? invalid
@@ -439,7 +441,7 @@ function ReviewBody({
       ) : null}
 
       {missing.length > 0 ? (
-        <section className="hist-missing" role="alert">
+        <section id="hist-missing" className="hist-missing" role="alert">
           {missing.includes("date") ? <p>{t("history.error.noDate")}</p> : null}
           {missing.includes("amount") ? <p>{t("history.error.noAmount")}</p> : null}
           {missing.includes("description") ? <p>{t("history.error.noDescription")}</p> : null}
@@ -488,7 +490,13 @@ function ReviewBody({
             label={t("history.delete")}
             icon="trash"
             onClick={() => setAsking(true)}
-            {...(busy ? { disabled: true as const, disabledReason: t("history.loading.reread") } : {})}
+            {...(busy
+              ? {
+                  disabled: true as const,
+                  disabledReason: t("history.loading.reread"),
+                  reasonInTooltip: true,
+                }
+              : {})}
           />
         </div>
         {confirmed ? null : (
@@ -501,9 +509,20 @@ function ReviewBody({
               label={t("history.confirm")}
               loading={busy === "confirm"}
               onClick={() => void confirm()}
-              {...(blocked !== null || busy === "reread" || view.batch.state !== "parsed"
-                ? { disabled: true as const, disabledReason: blocked ?? t("history.loading.reread") }
-                : {})}
+              // Why it is blocked is already on the page (the tree, the alert above or the note); only the short
+              // wait of a re-read is a tooltip.
+              describedBy={
+                missing.length > 0 ? "hist-missing" : invalid ? invalidRowId(invalidAt) : undefined
+              }
+              {...(blocked !== null
+                ? { disabled: true as const }
+                : busy === "reread" || view.batch.state !== "parsed"
+                  ? {
+                      disabled: true as const,
+                      disabledReason: t("history.loading.reread"),
+                      reasonInTooltip: true,
+                    }
+                  : {})}
             />
           </>
         )}

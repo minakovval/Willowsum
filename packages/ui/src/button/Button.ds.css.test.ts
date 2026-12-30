@@ -164,16 +164,21 @@ describe("CMP-01@ds Button styles (design v2)", () => {
         expect(ratio(fg, bg, theme), `${fg} on ${bg} ${theme}`).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.text);
   });
 
-  it("CMP-01@ds AC5: disabled is the same variant at 35 % opacity, «not allowed» cursor; the v2 danger keeps its fill when disabled", () => {
+  it("CMP-01@ds AC5: disabled is `disabled-ink` on `disabled-bg` at full opacity in every variant, «not allowed» cursor, no hover or press change; at least 4.5 : 1; a busy button keeps its look", () => {
+    const off = '[data-design="v2"] .ws-button:not([aria-busy="true"])[aria-disabled="true"]';
+    expect(rule(`[data-design="v2"] .ws-button:disabled, ${off}, ${off}:hover, ${off}:active`)).toEqual({
+      "border-color": "transparent",
+      background: "var(--ws-disabled-bg)",
+      color: "var(--ws-disabled-ink)",
+      opacity: "1",
+    });
     expect(
       rule(
         '.ws-button:disabled, .ws-button[aria-disabled="true"], .ws-button[aria-disabled="true"]:hover, .ws-button[aria-disabled="true"]:active',
       ),
-    ).toMatchObject({
-      opacity: "0.35",
-      cursor: "not-allowed",
-    });
-    expect(rule(`${DANGER}, ${DANGER_IN_BAR}`)["background"]).toBe("var(--ws-loss)");
+    ).toMatchObject({ cursor: "not-allowed", "text-decoration": "none" });
+    for (const theme of THEMES)
+      expect(ratio("disabled-ink", "disabled-bg", theme)).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.text);
   });
 
   it("design v1 does not change: md 36 px, radius-md, weight 600; the v2-only sizes fall back to the v1 values", () => {

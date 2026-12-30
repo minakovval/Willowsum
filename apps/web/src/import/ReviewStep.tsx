@@ -116,6 +116,7 @@ function Decide(p: {
       variant={p.variant ?? "secondary"}
       disabled
       disabledReason={t("importReview.saving")}
+      reasonInTooltip
     />
   ) : (
     <Button label={p.label} variant={p.variant ?? "secondary"} onClick={p.onClick} />
@@ -345,7 +346,14 @@ export function ReviewStep({ batchId }: { batchId: string }) {
               }}
             />
           ) : (
-            <Button label={t("importReview.apply")} variant="primary" disabled disabledReason={blocked} />
+            <Button
+              label={t("importReview.apply")}
+              variant="primary"
+              disabled
+              disabledReason={blocked}
+              reasonInTooltip={blocked === t("importReview.apply.loading")}
+              reasonSide="before"
+            />
           )}
         </div>
       </WizardBarFrame>

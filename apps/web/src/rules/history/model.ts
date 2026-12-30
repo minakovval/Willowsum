@@ -123,13 +123,16 @@ export function createdCount(
   return groups + labels;
 }
 
-/** A label that would be created with a name the space cannot have: the user has to map it before confirming. */
-export const hasInvalidName = (
+/**
+ * The position of the first label that would be created with a name the space cannot have (the user has to map it before
+ * confirming); -1 when there is none.
+ */
+export const invalidNameIndex = (
   mapping: Mapping,
   answers: Answers,
   nameOf: (categoryId: string) => string | null,
-): boolean =>
-  mapping.labels.some((l) => {
+): number =>
+  mapping.labels.findIndex((l) => {
     const e = effectiveOf(l, answers, nameOf);
     return (
       e.kind === "create" &&

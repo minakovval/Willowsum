@@ -44,8 +44,10 @@ export interface TransactionRowProps extends RowOpen {
   date: string;
   /** `null` or nothing: the dashed «Без категорії» chip, without an icon. */
   category?: TransactionCategory | null | undefined;
-  /** A decimal string with its sign: spending «-42.90» (shown with a real minus), income «2400.00» (no sign). */
+  /** A decimal string with its sign: spending «-42.90» (shown with a real minus), income «2400.00» (shown with «+»). */
   amount: RowMoney;
+  /** Money in carries «+». Default: yes, unless the row is a transfer (`transfer` or `type="transfer"`). */
+  plusSign?: boolean | undefined;
   /**
    * FIN-03@PoC FR 13 (E-2): the amount in the record's own currency, shown smaller under `amount` when `amount` is
    * the converted one (the space currency). Nothing: one line.
@@ -175,6 +177,11 @@ function transactionMarks(
   return marks;
 }
 
+/** CMP-28 «Вміст»: money in carries «+»; a transfer between own accounts keeps the bare number. */
+function showsPlus(p: Pick<TransactionRowProps, "plusSign" | "transfer" | "type">): boolean {
+  return p.plusSign ?? !(p.transfer || p.type === "transfer");
+}
+
 /** The row's accessible name: one sentence with everything the row shows (CMP-27 «Клавіатура і екранний читач»). */
 function transactionName(
   t: Translate,
@@ -190,6 +197,7 @@ function transactionName(
     | "secondaryAmount"
     | "noRate"
     | "transfer"
+    | "plusSign"
     | "review"
     | "type"
     | "tags"
@@ -207,9 +215,11 @@ function transactionName(
     p.category?.name ?? t("transactionRow.uncategorized"),
     p.table && p.withAsset && p.asset,
     p.table && p.account,
-    spokenRowAmount(locale, t, hidden, p.amount),
+    spokenRowAmount(locale, t, hidden, p.amount, showsPlus(p)),
     p.secondaryAmount &&
-      t("transactionRow.ownCurrency", { amount: spokenRowAmount(locale, t, hidden, p.secondaryAmount) }),
+      t("transactionRow.ownCurrency", {
+        amount: spokenRowAmount(locale, t, hidden, p.secondaryAmount, showsPlus(p)),
+      }),
     p.noRate && t("transactionRow.noRate"),
     // A transfer marked beside the merchant is already named by its mark.
     p.type && !(p.type === "transfer" && p.transfer) && t(TYPE_TEXT[p.type]),
@@ -281,13 +291,14 @@ function TypeCell({ type }: { type: TransactionType | undefined }) {
  * queue. Initials of the merchant on a grey tile; the merchant with its marks (tags, note, «Очікує», «Можливий
  * дубль», «розділено», «переказ» — no others); date and category under it; the amount on the right. A row that needs
  * review has a 6 px left stripe, the «! Перевірити» badge and two actions. The whole row opens the record; the
- * actions are separate controls inside it. Spending shows a real minus, income no sign; colour never carries it.
+ * actions are separate controls inside it. Spending shows a real minus, income a plus; colour never carries it.
  */
 export function TransactionRow({
   merchant,
   date,
   category,
   amount,
+  plusSign,
   secondaryAmount,
   noRate = false,
   review = false,
@@ -345,6 +356,7 @@ export function TransactionRow({
     secondaryAmount,
     noRate,
     transfer,
+    plusSign,
     review,
     type,
     tags,
@@ -357,6 +369,7 @@ export function TransactionRow({
   });
 
   const typeTag = type && <TypeTag type={type} />;
+  const signed = showsPlus({ plusSign, transfer, type });
 
   const confirm = () => {
     if (busy || !onConfirm) return;
@@ -434,6 +447,7 @@ export function TransactionRow({
         <TypeCell type={type} />
         <RowAmount
           amount={amount}
+          signed={signed}
           secondary={secondaryAmount}
           note={noRate ? t("transactionRow.noRate") : undefined}
         >
@@ -469,6 +483,7 @@ export function TransactionRow({
       )}
       <RowAmount
         amount={amount}
+        signed={signed}
         secondary={secondaryAmount}
         note={noRate ? t("transactionRow.noRate") : undefined}
       >
@@ -715,6 +730,7 @@ function TransactionAmount(props: TransactionRowProps) {
   return (
     <RowAmount
       amount={props.amount}
+      signed={showsPlus(props)}
       secondary={props.secondaryAmount}
       note={props.noRate ? t("transactionRow.noRate") : undefined}
     >

@@ -91,7 +91,7 @@ describe("CMP-28@poc TransactionRow", () => {
     expect(none.querySelector(".ws-tx-category-dot")).toBeNull();
   });
 
-  it("CMP-28@poc AC3: spending 42,90 EUR is «−42,90 €» and income 2 400,00 EUR is «2 400,00 €» with no sign, both in ink", () => {
+  it("CMP-28@poc AC3: spending 42,90 EUR is «−42,90 €» and income 2 400,00 EUR is «+2 400,00 €», both in ink", () => {
     const { container, rerender } = render(
       wrap(
         <TransactionRow
@@ -115,7 +115,7 @@ describe("CMP-28@poc TransactionRow", () => {
         />,
       ),
     );
-    expect(norm(container.querySelector(".ws-amount")!.textContent)).toBe("2 400,00 €");
+    expect(norm(container.querySelector(".ws-amount")!.textContent)).toBe("+2 400,00 €");
   });
 
   it("CMP-28@poc AC4: «Підтвердити» is busy until the server answers; the row then leaves the queue and the reader hears the count", async () => {
@@ -358,7 +358,7 @@ describe("CMP-28@poc TransactionRow", () => {
     expect(within(document.body).getByRole("tooltip").textContent).toBe("Змінити категорію");
   });
 
-  it("CMP-28@poc FR «Вміст»: income has no sign, spending a real minus, large sums are abbreviated by the shared fit; no float maths", () => {
+  it("CMP-28@poc FR «Вміст»: income has a plus, spending a real minus, large sums are abbreviated by the shared fit; no float maths", () => {
     const { container } = render(
       wrap(
         <TransactionRow
@@ -370,7 +370,7 @@ describe("CMP-28@poc TransactionRow", () => {
         />,
       ),
     );
-    expect(norm(container.querySelector(".ws-amount")!.textContent)).toBe("0,30 €");
+    expect(norm(container.querySelector(".ws-amount")!.textContent)).toBe("+0,30 €");
     expect(container.querySelector(".ws-row-money-main")).not.toBeNull();
   });
 

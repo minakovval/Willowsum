@@ -7,6 +7,7 @@ import {
   useI18n,
   useT,
   type Locale,
+  type Translate,
   type MessageKey,
 } from "@willowsum/i18n";
 import {
@@ -38,7 +39,10 @@ import { hrefFor, useHashPath } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { splitAction } from "./api.ts";
 import { announceDeleted } from "./deleted.ts";
+import { dayWithYear } from "../recurring/format.ts";
+import { useSpaceToday } from "../space/today.tsx";
 import { AttributeRows, SplitRow } from "./DetailAttributes.tsx";
+import { shownName } from "./shown.ts";
 import {
   loadDetail,
   mergeDuplicate,
@@ -167,6 +171,38 @@ function whenOf(locale: Locale, date: string, recordedAt: string): string {
   return `${day}, ${time}`;
 }
 
+/** «12 грудня»; a day of another year — or while the space's «сьогодні» is not known — carries its year. */
+function deleteDay(locale: Locale, date: string, today: string | undefined): string {
+  if (date.slice(0, 4) !== today?.slice(0, 4)) return dayWithYear(locale, date);
+  return new Intl.DateTimeFormat(formatLocaleOf(locale), {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T00:00:00Z`));
+}
+
+/**
+ * FIN-03@PoC FR 27: the question of «Видалити» names the transaction — name, amount and date; one without a name is
+ * told apart by its amount and date. Money in carries «+», as in the list (CMP-28).
+ */
+function deleteQuestion(
+  t: Translate,
+  locale: Locale,
+  tx: TransactionDetail,
+  name: string,
+  today: string | undefined,
+): string {
+  const values = {
+    amount: formatMoney(locale, tx.amount.amount, tx.amount.currency, {
+      signed: tx.transfer === null,
+    }),
+    date: deleteDay(locale, tx.date, today),
+  };
+  return name === ""
+    ? t("txDetail.delete.title.unnamed", values)
+    : t("txDetail.delete.title", { ...values, name });
+}
+
 type Open = "none" | "delete" | "split" | "merchant" | "category" | "type" | "description" | "merge";
 
 export function Card({
@@ -189,6 +225,9 @@ export function Card({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<{ supportId?: string } | null>(null);
   const tx = data.transaction;
+  // ARC-03@PoC FR 7: the year of «сьогодні» is the space's, for the date in the delete question.
+  const spaceDay = useSpaceToday();
+  const today = spaceDay.kind === "ready" ? spaceDay.today : undefined;
   // FLW-41@PoC FR 1, FR 2: the merchant as the space shows it (renamed, merged); the counterparty while it is unknown.
   const merchantRead = useTxMerchant(api, tx.id);
   const shown = merchantRead.data?.merchant ?? null;
@@ -488,7 +527,7 @@ export function Card({
           setOpen("none");
           setFailure(null);
         }}
-        title={t("txDetail.delete.title")}
+        title={deleteQuestion(t, locale, tx, shown?.name ?? shownName(tx, ""), today)}
         text={t("txDetail.delete.text")}
         closeLabel={t("shell.close")}
         cancelLabel={t("newTx.cancel")}

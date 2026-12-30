@@ -372,13 +372,37 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
     expect(labels(await menuItems())).toEqual(["Схожі транзакції", "Історія змін", "Видалити"]);
   });
 
+  it.each([
+    ["a name, an amount and a date", {}, "Видалити «Сільпо», −42,80 € від 2 листопада?"],
+    [
+      "money in carries «+»",
+      { amount: { amount: "2400.00", currency: "EUR" }, type: "income" },
+      "Видалити «Сільпо», +2 400,00 € від 2 листопада?",
+    ],
+    ["without a name, the amount and the date", { counterparty: null }, "Видалити −42,80 € від 2 листопада?"],
+    ["another year", { date: "2025-12-12" }, "Видалити «Сільпо», −42,80 € від 12 грудня 2025?"],
+  ])("FIN-03@poc FR 27: the delete question names the transaction: %s", async (_case, over, question) => {
+    vi.setSystemTime(new Date("2026-12-04T10:00:00Z"));
+    try {
+      open(handlers({}, tx(over)));
+      await waitFor(() => expect(card().querySelector("h1")).toBeTruthy());
+      await waitFor(() => expect(more()).toBeTruthy());
+      await pick("Видалити");
+      expect(plain(screen.getByRole("alertdialog").querySelector("h2")!.textContent!)).toBe(question);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("FIN-03@poc AC10: «Видалити» asks to confirm; «Видалити транзакцію» sends DELETE and goes back to the list", async () => {
     const api = open(
       handlers({ [`DELETE /v1/transactions/${TX}`]: { status: 200, body: { deleted: true } } }),
     );
     await loaded();
     await pick("Видалити");
-    const confirm = screen.getByRole("alertdialog", { name: "Видалити транзакцію?" });
+    const confirm = screen.getByRole("alertdialog", {
+      name: /^Видалити\s«Сільпо»,\s−42,80\s€\sвід\s2\sлистопада\?$/,
+    });
     expect(confirm.textContent).toContain("залишок рахунку повернеться до попереднього значення");
     expect(api.calls.some((c) => c.method === "DELETE")).toBe(false);
     // The safe way out has the focus, never the dangerous action (CMP-21@poc AC1).
@@ -394,7 +418,9 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
     open(handlers({ [`DELETE /v1/transactions/${TX}`]: problem(409, "TRANSACTION_IN_TRANSFER") }));
     await loaded();
     await pick("Видалити");
-    const confirm = screen.getByRole("alertdialog", { name: "Видалити транзакцію?" });
+    const confirm = screen.getByRole("alertdialog", {
+      name: /^Видалити\s«Сільпо»,\s−42,80\s€\sвід\s2\sлистопада\?$/,
+    });
     await act(async () => within(confirm).getByRole("button", { name: "Видалити транзакцію" }).click());
     await waitFor(() => expect(confirm.textContent).toContain("Не вдалося виконати дію"));
     // CMP-21@poc «Стани»: a failed action inside the dialog says «Помилка».
@@ -650,7 +676,9 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
     expect(alert.textContent).toContain(`Код: ${SUPPORT_ID}`);
     // The hide error is the page's own; the delete confirmation opens clean.
     await pick("Видалити");
-    const confirm = screen.getByRole("alertdialog", { name: "Видалити транзакцію?" });
+    const confirm = screen.getByRole("alertdialog", {
+      name: /^Видалити\s«Сільпо»,\s−42,80\s€\sвід\s2\sлистопада\?$/,
+    });
     expect(confirm.textContent).not.toContain("Не вдалося виконати дію");
   });
 });
