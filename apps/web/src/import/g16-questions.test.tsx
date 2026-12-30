@@ -43,7 +43,7 @@ interface Model {
   /** The history gap of the file against its previous statement (readiness `files[].history`). */
   history?: Record<string, unknown>;
   /** What the server takes for a balance that differs (readiness `files[].balanceChoices`). */
-  balanceChoices?: string[];
+  balanceChoices?: string[] | undefined;
 }
 
 const dateEvidence = (m: Model) =>

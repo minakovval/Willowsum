@@ -22,6 +22,7 @@ import { createLedger } from "../src/modules/ledger/index.ts";
 import { createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { createAccountCreationGate } from "../src/account-creation-gate.ts";
 import { principalHeader } from "./http.ts";
+import { leakText } from "./leak-text.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { testParts, testServer } from "./test-server.ts";
@@ -659,7 +660,7 @@ describe("IMP-08@main-flows FR 8: an export with a balance beside every row, rea
       expect(offer).toEqual({ amount: "880", currency: "EUR", source: "statement", date: "2026-03-20" });
       // The server's own figure is no part of the file's checks the API tells.
       const view = await call(space, "GET", `/v1/import/batches/${batch.batchId}/parse`);
-      expect(view.body).not.toContain("closingOfRows");
+      expect(leakText(view.body)).not.toContain("closingOfRows");
       if (leftOut) {
         const out = await decide(space, batch.batchId, [
           { kind: "row", fileId: file, row: 3, action: "exclude" },
