@@ -351,17 +351,18 @@ export function testParts(db: Database, own: PartOverrides = {}) {
  */
 export function testServer(
   db: Database,
-  wiring: Partial<ApiWiring> = {},
+  wiring: { [K in keyof ApiWiring]?: ApiWiring[K] | undefined } = {},
   options: Partial<Omit<ServerOptions, "api">> = {},
 ) {
-  const api: ApiWiring = {
+  // A part passed as `undefined` stays `undefined`, as `mountApi` takes it.
+  const api = {
     ...wiring,
     databases: wiring.databases ?? db.databases,
     entitlements: wiring.entitlements ?? "all-enabled",
     flags: wiring.flags ?? fakeFlags(),
     ...("authenticate" in wiring ? {} : { authenticate: testAuthenticate }),
     ...("allowedOrigins" in wiring ? {} : { allowedOrigins: new Set([WEB]) }),
-  };
+  } as ApiWiring;
   return buildServer({
     ...options,
     readiness: options.readiness ?? (async () => ({ ready: true })),
