@@ -6,6 +6,10 @@
   gap: var(--ws-space-2);
 }
 
+.newtx[hidden] {
+  display: none;
+}
+
 .newtx .ws-stepper {
   margin-inline-start: calc(var(--ws-space-2) * -1);
 }

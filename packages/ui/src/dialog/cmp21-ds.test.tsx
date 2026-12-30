@@ -40,7 +40,7 @@ const action = (label: string, variant?: DialogAction["variant"]): DialogAction 
 
 describe("CMP-21@ds the button row of design v2", () => {
   it("CMP-21@ds FR 4, AC10: with three actions the first is marked to stand aside at the left, the others are not", () => {
-    show([action("Редагувати далі"), action("Не зберігати", "danger"), action("Зберегти", "primary")]);
+    show([action("Редагувати далі"), action("Не зберігати"), action("Зберегти", "primary")]);
     expect(places()).toEqual(["aside", null, null]);
   });
 

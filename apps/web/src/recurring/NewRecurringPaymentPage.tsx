@@ -1,13 +1,14 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { newIdempotencyKey, type operations } from "@willowsum/api-contract";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, DateField, Icon, Skeleton } from "@willowsum/ui";
+import { Button, DateField, Icon, Skeleton, UnsavedDialog } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { failureOf } from "../auth/failure.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { ChildHeader } from "../pages/SectionPage.tsx";
 import { RECURRING, type ChildDef } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
+import { useUnsavedGuard } from "../routing/useUnsavedGuard.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { FREQUENCIES, loadFormChoices, useLoad, type FormChoices, type Frequency } from "./data.ts";
 import { FREQUENCY_KEYS } from "./format.ts";
@@ -107,7 +108,7 @@ export function NewRecurringPaymentPage({ child, today }: { child: ChildDef; tod
 function PaymentForm({ today, choices }: { today: string; choices: FormChoices }) {
   const { t } = useI18n();
   const api = useAuthApi();
-  const [v, setV] = useState<Values>({
+  const [initial] = useState<Values>(() => ({
     name: "",
     amount: "",
     currency: "EUR",
@@ -119,7 +120,12 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
     endDate: "",
     subscription: false,
     variable: false,
-  });
+  }));
+  const [v, setV] = useState<Values>(initial);
+  // CMP-21@ds FR 6: asked before leaving only while some value differs from the one the form opened with.
+  const dirty = (Object.keys(initial) as (keyof Values)[]).some((k) => v[k] !== initial[k]);
+  const guard = useUnsavedGuard(dirty);
+  const [askFailed, setAskFailed] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<{ key: MessageKey; code?: string | undefined } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -137,12 +143,18 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (saving) return;
+    if (!(await persist())) return;
+    guard.release();
+    window.location.assign(hrefFor(RECURRING.path));
+  };
+
+  const persist = async (): Promise<boolean> => {
     const found = check(v);
     setErrors(found);
     setFailure(null);
     if (Object.keys(found).length > 0) {
       focusFirstInvalid(formRef.current);
-      return;
+      return false;
     }
     const body = bodyOf(v);
     const text = JSON.stringify(body);
@@ -155,10 +167,7 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
       }),
     );
     setSaving(false);
-    if (o.ok) {
-      window.location.hash = hrefFor(RECURRING.path);
-      return;
-    }
+    if (o.ok) return true;
     if (o.kind === "problem" && o.problem.code === "VALIDATION_FAILED" && o.problem.errors?.length) {
       const fromServer: Errors = {};
       for (const issue of o.problem.errors) {
@@ -168,11 +177,12 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
       if (Object.keys(fromServer).length > 0) {
         setErrors(fromServer);
         focusFirstInvalid(formRef.current);
-        return;
+        return false;
       }
     }
     const f = failureOf(o);
     setFailure({ key: f.key, code: f.code });
+    return false;
   };
 
   return (
@@ -322,6 +332,23 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
           {t("recurring.form.cancel")}
         </a>
       </div>
+      <UnsavedDialog
+        open={guard.pending !== null}
+        subject="recurringPayment"
+        canSave={Object.keys(check(v)).length === 0}
+        busy={saving}
+        busyLabel={t("recurring.form.save")}
+        error={askFailed ? t("dialog.unsaved.saveError") : undefined}
+        onKeep={() => {
+          setAskFailed(false);
+          guard.keep();
+        }}
+        onDiscard={guard.proceed}
+        onSave={() => {
+          setAskFailed(false);
+          void persist().then((ok) => (ok ? guard.proceed() : setAskFailed(true)));
+        }}
+      />
     </form>
   );
 }

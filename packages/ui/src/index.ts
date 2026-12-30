@@ -125,6 +125,8 @@ export type {
   FormMoreProps,
 } from "./dialog/FormDialog.tsx";
 export { ConfirmDialog } from "./dialog/ConfirmDialog.tsx";
+export { UnsavedDialog, unsavedQuestion, useBeforeUnload, useQuestionFocus } from "./dialog/unsaved.tsx";
+export type { UnsavedQuestion, UnsavedSubject } from "./dialog/unsaved.tsx";
 export type { ConfirmDialogProps, ConfirmWord } from "./dialog/ConfirmDialog.tsx";
 export { Stepper } from "./stepper/Stepper.tsx";
 export type { StepperProps, StepperStep, StepState } from "./stepper/Stepper.tsx";

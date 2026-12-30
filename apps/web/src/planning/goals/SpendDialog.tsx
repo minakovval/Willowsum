@@ -310,6 +310,7 @@ export function SpendDialog({
 
   return (
     <FormDialog
+      subject="expense"
       open
       onClose={spent ? onSpent : onClose}
       dirty={spent ? false : undefined}

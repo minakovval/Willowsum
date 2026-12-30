@@ -623,6 +623,7 @@ export function NewAccountDialog({
 
   return (
     <FormDialog
+      subject="account"
       open={open}
       onClose={onClose}
       title={t("page.newAccount")}
