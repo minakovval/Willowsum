@@ -123,8 +123,10 @@ export function createdCount(
   return groups + labels;
 }
 
-/** A label that would be created with a name the space cannot have: the user has to map it before confirming. */
-/** The position of the first label whose new category has no usable name; -1 when there is none. */
+/**
+ * The position of the first label that would be created with a name the space cannot have (the user has to map it before
+ * confirming); -1 when there is none.
+ */
 export const invalidNameIndex = (
   mapping: Mapping,
   answers: Answers,
