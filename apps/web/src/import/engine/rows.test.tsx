@@ -466,6 +466,41 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     expect(within(s).getByText("Purchase 2")).toBeTruthy();
   });
 
+  it("ENG-08@engine FR 2, FR 10: of a file with no currency a read row says its sum, a row with none says none", async () => {
+    const status: Reading["status"] = {
+      status: "mismatch",
+      groups: [
+        {
+          account: "1",
+          currency: null,
+          status: "mismatch",
+          reason: "check-failed",
+          difference: { kind: "balance-chain", value: "250.00" },
+          review: [],
+        },
+      ],
+      outOfMovement: [],
+    };
+    show(
+      api(
+        { reading: counted({ status }) },
+        rowsRoute(() => ({
+          items: [
+            row(1, { amount: "-11", currency: null }),
+            row(2, { text: "Broken", amount: null, currency: null }),
+          ],
+        })),
+      ).client,
+    );
+    const s = await section();
+    expect(plain(s.textContent)).toContain("Не сходиться на 250");
+    await open(s, /^Операції: 4$/);
+    const sum = (await within(s).findByText("Purchase 1")).closest("p")!;
+    expect(plain(sum.querySelector("b")!.textContent)).toMatch(/^[-−]11$/);
+    expect(within(s).getByText("Broken").closest("p")!.querySelector("b")).toBeNull();
+    expect(within(s).queryByRole("button", { name: /Змінити суму/ })).toBeNull();
+  });
+
   it("ENG-08@engine edge case 11: words written from right to left are kept apart from the amount", async () => {
     show(
       api(

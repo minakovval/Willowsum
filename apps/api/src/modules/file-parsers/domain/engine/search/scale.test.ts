@@ -3,6 +3,7 @@ import { performance } from "node:perf_hooks";
 
 import { describe, expect, it } from "vitest";
 
+import { expectLinearGrowth } from "../../../growth.test-helper.ts";
 import { findTables } from "../table/find.ts";
 import { input, money, search, statement } from "./fixtures.test-helper.ts";
 import { searchTable } from "./search.ts";
@@ -57,14 +58,20 @@ describe("growth", () => {
     ["columns that all differ", (i: number, k: number) => money(1 + ((i * (k + 7)) % 991) + k)],
     ["columns that are disjoint pairs", (i: number, k: number) => (i % 2 === k % 2 ? money(1 + i + k) : "")],
   ])("ENG-06@engine edge case 11: 512 %s end through the bound", (_, cell) => {
-    const rows = Array.from({ length: 200 }, (_, i) => [
-      "13.01.2026",
-      ...Array.from({ length: 511 }, (_, k) => cell(i, k)),
-    ]);
-    const [result, taken] = timed(() => search(rows));
-    console.info(`search: 512 columns ${taken.toFixed(0)} ms, ${result.checkedSets} sets`);
+    const table = (columns: number) =>
+      Array.from({ length: 200 }, (_, i) => [
+        "13.01.2026",
+        ...Array.from({ length: columns }, (_, k) => cell(i, k)),
+      ]);
+    const [few, rows] = [table(127), table(511)];
+    let result!: ReturnType<typeof search>;
+    expectLinearGrowth(
+      4,
+      () => search(few),
+      () => (result = search(rows)),
+    );
+    console.info(`search: 512 columns, ${result.checkedSets} sets`);
     expect(result.exhausted).toBe(true);
     expect(result.reading).toBeNull();
-    expect(taken).toBeLessThan(8000);
   });
 });

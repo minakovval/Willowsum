@@ -390,7 +390,7 @@ export function FileStatus({ reading, short }: { reading: Reading; short?: boole
     <>
       {reading.status.groups.map((g) => {
         const last4 = reading.blocks.find((b) => String(b.id) === g.account)?.last4;
-        const sum = g.difference && g.currency ? sumText(locale, g.difference.value, g.currency) : "";
+        const sum = g.difference ? sumText(locale, g.difference.value, g.currency) : "";
         const words =
           g.status === "mismatch"
             ? // The card's heading says the difference: with one account out it is not said twice.
@@ -575,7 +575,7 @@ function Row(
           : row.row !== null
             ? t("importRead.row", { row: formatNumber(locale, String(row.row)) })
             : null}
-        {row.amount && row.currency ? (
+        {row.amount ? (
           <>
             {" "}
             <b>{sumText(locale, row.amount, row.currency)}</b>
