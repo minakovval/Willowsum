@@ -1,39 +1,32 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import {
   createAccountDirectory,
-  createAccountsServices,
   createFileAccountCreation,
   type AccountsServices,
 } from "../src/modules/accounts/index.ts";
-import { createFxReporting } from "../src/modules/fx-rates/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
-import {
-  createImportRecipesReader,
-  createImportRecipesServices,
-} from "../src/modules/import-recipes/index.ts";
+import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
   createImportParsePorts,
-  createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
 import { createdAccountsTx } from "../src/modules/import-sessions/adapters/db/created-accounts.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { createAccountCreationGate } from "../src/account-creation-gate.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { leakText } from "./leak-text.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * «Застосувати» (IMP-01@poc FR 11; IMP-04@poc FR 3, FR 4, FR 7, AC9, AC10; #637) on a real PostgreSQL through the real
@@ -207,18 +200,11 @@ beforeAll(async () => {
   });
   accounts = createAccountDirectory(db.databases.for("accounts"));
   const ledger = createLedger(db.databases.for("ledger"));
+  const serverParts = testParts(db, { clock, audit, keys });
   const servicesWith = (l: typeof ledger) =>
-    createAccountsServices({
-      walletUsage: [],
-      pendingPostings: [],
+    serverParts.accounts({
       mergeTransactions: [],
       ledger: l,
-      liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-      keys,
-      fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
-      audit,
-      clock,
-      newId: randomUUID,
     });
   accountsServices = servicesWith(ledger);
   const real = createFileAccountCreation(db.databases.for("accounts"), accountsServices);
@@ -243,49 +229,37 @@ beforeAll(async () => {
       return real.setOpeningBalance(householdId, actor, accountId, balance);
     },
   };
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        importSessions: createImportSessionsServices({
-          files,
-          audit,
-          clock,
-          newId: randomUUID,
-          accountCreation: createAccountCreationGate({
-            flags: { isEnabled: async (_h, f) => f !== "accounts.manual" || manual.flag },
-            entitlements: { isEnabled: async (_h, f) => f !== "accounts.manual" || manual.plan },
-          }),
-          parse: {
-            recipes: createImportRecipesReader(db.databases.for("import-recipes")),
-            accounts,
-            keys,
-            reparse: createImportParsePorts({
-              files,
-              keys,
-              recipes: createImportRecipesReader(db.databases.for("import-recipes")),
-              accounts,
-              parser: isolatedStatementParser(),
-            }),
-          },
-          apply: {
-            transactions: createImportedTransactions(db.databases.for("transactions"), {
-              accounts,
-              ledger,
-              audit,
-              newId: randomUUID,
-              now: clock.now,
-            }),
-            accounts: fileAccounts,
-          },
-        }),
-        importRecipes: createImportRecipesServices({ keys, audit, clock, newId: randomUUID }),
-        allowedOrigins: new Set([WEB]),
+  app = testServer(db, {
+    importSessions: serverParts.importSessions({
+      files,
+      accountCreation: createAccountCreationGate({
+        flags: { isEnabled: async (_h, f) => f !== "accounts.manual" || manual.flag },
+        entitlements: { isEnabled: async (_h, f) => f !== "accounts.manual" || manual.plan },
       }),
+      parse: {
+        recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+        accounts,
+        keys,
+        reparse: createImportParsePorts({
+          files,
+          keys,
+          recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+          accounts,
+          parser: isolatedStatementParser(),
+        }),
+      },
+      apply: {
+        transactions: createImportedTransactions(db.databases.for("transactions"), {
+          accounts,
+          ledger,
+          audit,
+          newId: randomUUID,
+          now: clock.now,
+        }),
+        accounts: fileAccounts,
+      },
+    }),
+    importRecipes: serverParts.importRecipes(),
   });
   await app.ready();
 });
@@ -804,52 +778,43 @@ describe("IMP-08@main-flows FR 8 (owner, 2026-12-12): the gate of «Створи
 
   const mount = (gated: boolean) => {
     const ledger = createLedger(db.databases.for("ledger"));
-    return buildServer({
-      readiness: async () => ({ ready: true }),
-      api: (a) =>
-        mountApi(a, {
-          databases: db.databases,
-          entitlements: "all-enabled",
-          flags: fakeFlags(),
-          authenticate: testAuthenticate,
-          importSessions: createImportSessionsServices({
+    return testServer(db, {
+      importSessions: testParts(db).importSessions({
+        files,
+        audit,
+        clock,
+        newId: randomUUID,
+        ...(gated
+          ? {
+              accountCreation: createAccountCreationGate({
+                flags: { isEnabled: async (h, f) => f !== "accounts.manual" || !offFor.has(h) },
+                entitlements: { isEnabled: async () => true },
+              }),
+            }
+          : {}),
+        parse: {
+          recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+          accounts,
+          keys,
+          reparse: createImportParsePorts({
             files,
-            audit,
-            clock,
-            newId: randomUUID,
-            ...(gated
-              ? {
-                  accountCreation: createAccountCreationGate({
-                    flags: { isEnabled: async (h, f) => f !== "accounts.manual" || !offFor.has(h) },
-                    entitlements: { isEnabled: async () => true },
-                  }),
-                }
-              : {}),
-            parse: {
-              recipes: createImportRecipesReader(db.databases.for("import-recipes")),
-              accounts,
-              keys,
-              reparse: createImportParsePorts({
-                files,
-                keys,
-                recipes: createImportRecipesReader(db.databases.for("import-recipes")),
-                accounts,
-                parser: isolatedStatementParser(),
-              }),
-            },
-            apply: {
-              transactions: createImportedTransactions(db.databases.for("transactions"), {
-                accounts,
-                ledger,
-                audit,
-                newId: randomUUID,
-                now: clock.now,
-              }),
-              accounts: fileAccounts,
-            },
+            keys,
+            recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+            accounts,
+            parser: isolatedStatementParser(),
           }),
-          allowedOrigins: new Set([WEB]),
-        }),
+        },
+        apply: {
+          transactions: createImportedTransactions(db.databases.for("transactions"), {
+            accounts,
+            ledger,
+            audit,
+            newId: randomUUID,
+            now: clock.now,
+          }),
+          accounts: fileAccounts,
+        },
+      }),
     });
   };
 

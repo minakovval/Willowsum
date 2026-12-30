@@ -1,10 +1,9 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
@@ -19,7 +18,6 @@ import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/mo
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
   createImportParsePorts,
-  createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
@@ -27,7 +25,6 @@ import {
   createImportBatchTransactions,
   createImportedTransactions,
   createOneSidedFlagging,
-  createTransactionsServices,
   createTransferCandidates,
   createTransferMarking,
 } from "../src/modules/transactions/index.ts";
@@ -36,11 +33,11 @@ import {
   createCardPaymentTransfers,
   createImportBatchProposals,
   type CardPaymentTransfers,
-  createTransferMatchingServices,
   type OneSidedDeps,
 } from "../src/modules/transfer-matching/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-15@main-flows FR 4, FR 5, AC2, AC3, AC5, AC6 (G2 part 4), through the real API on a real PostgreSQL: all accounts of
@@ -265,80 +262,65 @@ beforeAll(async () => {
         rates,
       }).mark(householdId, actor, outflowId, inflowId),
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...base, isEnabled },
-        authenticate: testAuthenticate,
-        transactions: createTransactionsServices({
+  const serverParts = testParts(db, { clock, ledger, audit });
+  app = testServer(db, {
+    flags: { ...base, isEnabled },
+    transactions: serverParts.transactions({
+      accounts,
+      totals: createListTotals({
+        rates: {
+          rates: async (requests) => requests.map(() => null),
+          covers: () => true,
+          staleForToday: () => false,
+        },
+        now: clock.now,
+      }),
+      flags: { isEnabled },
+      rates,
+      duplicates: createDuplicateCheck(),
+      cardPayments,
+    }),
+    transferMatching: serverParts.transferMatching({
+      rates,
+    }),
+    importSessions: serverParts.importSessions({
+      files,
+      parse: {
+        recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+        accounts,
+        keys,
+        // IMP-15@main-flows FR 4: the tails of the account's IBAN and of the one pinned to its import setting.
+        ibanTails: {
+          tails: async (_household, accountId) => tailsOf.get(accountId) ?? { own: null, pinned: null },
+        },
+        reparse: createImportParsePorts({
+          files,
+          keys,
+          recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+          accounts,
+          parser: isolatedStatementParser(),
+        }),
+      },
+      apply: {
+        transactions: createImportedTransactions(db.databases.for("transactions"), {
           accounts,
           ledger,
-          totals: createListTotals({
-            rates: {
-              rates: async (requests) => requests.map(() => null),
-              covers: () => true,
-              staleForToday: () => false,
-            },
-            now: clock.now,
-          }),
           audit,
-          clock,
           newId: randomUUID,
-          flags: { isEnabled },
-          rates,
-          duplicates: createDuplicateCheck(),
-          cardPayments,
+          now: clock.now,
+          categories: createTransactionCategoryRead(db.databases.for("categorization")),
         }),
-        transferMatching: createTransferMatchingServices({
+        cardPayments,
+      },
+      result: {
+        transactions: createImportBatchTransactions(db.databases.for("transactions")),
+        categories: createTransactionCategories(db.databases.for("categorization")),
+        proposals: createImportBatchProposals({
           candidates: createTransferCandidates(db.databases.for("transactions")),
           rates,
         }),
-        importSessions: createImportSessionsServices({
-          files,
-          audit,
-          clock,
-          newId: randomUUID,
-          parse: {
-            recipes: createImportRecipesReader(db.databases.for("import-recipes")),
-            accounts,
-            keys,
-            // IMP-15@main-flows FR 4: the tails of the account's IBAN and of the one pinned to its import setting.
-            ibanTails: {
-              tails: async (_household, accountId) => tailsOf.get(accountId) ?? { own: null, pinned: null },
-            },
-            reparse: createImportParsePorts({
-              files,
-              keys,
-              recipes: createImportRecipesReader(db.databases.for("import-recipes")),
-              accounts,
-              parser: isolatedStatementParser(),
-            }),
-          },
-          apply: {
-            transactions: createImportedTransactions(db.databases.for("transactions"), {
-              accounts,
-              ledger,
-              audit,
-              newId: randomUUID,
-              now: clock.now,
-              categories: createTransactionCategoryRead(db.databases.for("categorization")),
-            }),
-            cardPayments,
-          },
-          result: {
-            transactions: createImportBatchTransactions(db.databases.for("transactions")),
-            categories: createTransactionCategories(db.databases.for("categorization")),
-            proposals: createImportBatchProposals({
-              candidates: createTransferCandidates(db.databases.for("transactions")),
-              rates,
-            }),
-          },
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+      },
+    }),
   });
   await app.ready();
 });

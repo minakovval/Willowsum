@@ -1,9 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { exportedText, testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
@@ -17,13 +16,13 @@ import { createLedger } from "../src/modules/ledger/index.ts";
 import {
   createImportSessionsCleanup,
   createImportSessionsHandOffRecovery,
-  createImportSessionsServices,
   createImportSessionsWorkerQueue,
   PARSE_HISTORY_JOB,
 } from "../src/modules/import-sessions/index.ts";
 import { createImportedTransactions } from "../src/modules/transactions/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * BUD-21@poc «Правила з історії розбору» a) (wave 2 row 233), modules import-sessions, file-parsers and file-storage
@@ -182,34 +181,22 @@ beforeAll(async () => {
     linkKey: linkKey(randomBytes(32)),
     now: () => new Date(clock.now()),
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        importSessions: createImportSessionsServices({
-          files,
+  app = testServer(db, {
+    importSessions: testParts(db, { clock, audit }).importSessions({
+      files,
+      parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+      history: { keys, accounts },
+      // The statement's apply, wired as in production: a history batch is never found by it (AC10).
+      apply: {
+        transactions: createImportedTransactions(db.databases.for("transactions"), {
+          accounts,
+          ledger: createLedger(db.databases.for("ledger")),
           audit,
-          clock,
           newId: randomUUID,
-          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
-          history: { keys, accounts },
-          // The statement's apply, wired as in production: a history batch is never found by it (AC10).
-          apply: {
-            transactions: createImportedTransactions(db.databases.for("transactions"), {
-              accounts,
-              ledger: createLedger(db.databases.for("ledger")),
-              audit,
-              newId: randomUUID,
-              now: clock.now,
-            }),
-          },
+          now: clock.now,
         }),
-        allowedOrigins: new Set([WEB]),
-      }),
+      },
+    }),
   });
   await app.ready();
 });
@@ -302,23 +289,12 @@ describe("BUD-21@poc FR 3: a history file is a batch of its own kind", () => {
   });
   it("BUD-21@poc FR 3: with the release flag off the history file steps are «not found»; nothing is stored", async () => {
     const space = await newSpace();
-    const off = buildServer({
-      readiness: async () => ({ ready: true }),
-      api: (a) =>
-        mountApi(a, {
-          databases: db.databases,
-          entitlements: "all-enabled",
-          flags: fakeFlags({ off: ["categorization.history-rules"] }),
-          authenticate: testAuthenticate,
-          importSessions: createImportSessionsServices({
-            files,
-            audit,
-            clock,
-            newId: randomUUID,
-            history: { keys, accounts },
-          }),
-          allowedOrigins: new Set([WEB]),
-        }),
+    const off = testServer(db, {
+      flags: fakeFlags({ off: ["categorization.history-rules"] }),
+      importSessions: testParts(db, { clock, audit }).importSessions({
+        files,
+        history: { keys, accounts },
+      }),
     });
     await off.ready();
     try {

@@ -1,15 +1,12 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { Decimal } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
 import {
   createAccountDirectory,
-  createAccountsServices,
   createAccountStatements,
   createFileAccountCreation,
 } from "../src/modules/accounts/index.ts";
@@ -20,20 +17,16 @@ import {
 } from "../src/modules/categorization/index.ts";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
-import {
-  createImportSessionsServices,
-  createImportSessionsWorkerQueue,
-} from "../src/modules/import-sessions/index.ts";
+import { createImportSessionsWorkerQueue } from "../src/modules/import-sessions/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createImportedTransactions, createTransactionsServices } from "../src/modules/transactions/index.ts";
+import { createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { createAccountCreationGate } from "../src/account-creation-gate.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-01@engine FR 3 with the real module accounts: what the account card shows when the import's balance step, the
@@ -293,17 +286,9 @@ beforeAll(async () => {
   });
   directory = createAccountDirectory(db.databases.for("accounts"));
   const ledger = createLedger(db.databases.for("ledger"));
-  const accountsServices = createAccountsServices({
-    walletUsage: [],
-    pendingPostings: [],
+  const parts = testParts(db, { clock, ledger, audit, keys });
+  const accountsServices = parts.accounts({
     mergeTransactions: [],
-    ledger,
-    liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-    keys,
-    fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
-    audit,
-    clock,
-    newId: randomUUID,
   });
   const transactionsPort = () =>
     createImportedTransactions(db.databases.for("transactions"), {
@@ -315,7 +300,6 @@ beforeAll(async () => {
       merged: createImportCategoryCarry(db.databases.for("categorization")),
       categories: createTransactionCategoryRead(db.databases.for("categorization")),
     });
-  const rates = createFxRates({ db: db.databases.for("fx-rates"), now: clock.now });
   workerPorts = () => [
     db.databases.for("import-sessions"),
     audit,
@@ -339,47 +323,30 @@ beforeAll(async () => {
     },
     { accounts: createAccountStatements(db.databases.for("accounts"), accountsServices), newId: randomUUID },
   ];
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts: accountsServices,
-        transactions: createTransactionsServices({
-          accounts: directory,
-          ledger,
-          totals: createListTotals({ rates: officialDatedRates(rates), now: clock.now }),
-          audit,
-          clock,
-          newId: randomUUID,
-          pendingOutsideBalance: engine,
-        }),
-        importSessions: createImportSessionsServices({
-          files,
-          audit,
-          clock,
-          newId: randomUUID,
-          accountCreation: createAccountCreationGate({
-            flags: { isEnabled: async () => true },
-            entitlements: { isEnabled: async () => true },
-          }),
-          parse: {
-            recipes: createImportRecipesReader(db.databases.for("import-recipes")),
-            accounts: directory,
-            keys,
-          },
-          apply: {
-            pendingOutsideBalance: engine,
-            transactions: transactionsPort(),
-            accounts: createFileAccountCreation(db.databases.for("accounts"), accountsServices),
-          },
-        }),
-        allowedOrigins: new Set([WEB]),
-        rateLimits: "off",
+  app = testServer(db, {
+    accounts: accountsServices,
+    transactions: parts.transactions({
+      accounts: directory,
+      pendingOutsideBalance: engine,
+    }),
+    importSessions: parts.importSessions({
+      files,
+      accountCreation: createAccountCreationGate({
+        flags: { isEnabled: async () => true },
+        entitlements: { isEnabled: async () => true },
       }),
+      parse: {
+        recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+        accounts: directory,
+        keys,
+      },
+      apply: {
+        pendingOutsideBalance: engine,
+        transactions: transactionsPort(),
+        accounts: createFileAccountCreation(db.databases.for("accounts"), accountsServices),
+      },
+    }),
+    rateLimits: "off",
   });
   await app.ready();
 });

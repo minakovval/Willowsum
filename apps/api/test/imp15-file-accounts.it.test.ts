@@ -1,9 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import type { StatementChecks } from "../src/modules/file-parsers/index.ts";
@@ -11,13 +10,11 @@ import { createFileStorage, linkKey, type FileStorage } from "../src/modules/fil
 import { csv } from "../src/modules/file-storage/synthetic-files.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
-import {
-  createImportSessionsReview,
-  createImportSessionsServices,
-} from "../src/modules/import-sessions/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createImportSessionsReview } from "../src/modules/import-sessions/index.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-15@main-flows FR 2, FR 3 (G2 part 2), the module `import-sessions` on a real PostgreSQL through the real API:
@@ -208,23 +205,12 @@ beforeAll(async () => {
     now: clock.now,
     newId: randomUUID,
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags,
-        authenticate: testAuthenticate,
-        importSessions: createImportSessionsServices({
-          files,
-          audit,
-          clock,
-          newId: randomUUID,
-          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags,
+    importSessions: testParts(db, { clock, audit }).importSessions({
+      files,
+      parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+    }),
   });
   await app.ready();
 });

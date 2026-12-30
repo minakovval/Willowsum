@@ -1,10 +1,9 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { Decimal, Money } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
@@ -14,7 +13,6 @@ import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/mo
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
   createImportBatchDirectory,
-  createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
 import {
@@ -23,27 +21,21 @@ import {
 } from "../src/modules/categorization/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import {
-  createDuplicateCandidates,
   createImportCandidates,
   createImportedTransactions,
   createTransactionsErasure,
-  createTransactionsServices,
 } from "../src/modules/transactions/index.ts";
-import {
-  createDuplicateCheck,
-  createDuplicateMatchingServices,
-  fingerprintRows,
-} from "../src/modules/duplicate-matching/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
+import { createDuplicateCheck, fingerprintRows } from "../src/modules/duplicate-matching/index.ts";
 import { createCategoryDirectory } from "../src/modules/categories/index.ts";
-import { createFxRates, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createFxRates } from "../src/modules/fx-rates/index.ts";
+import { principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { leakText } from "./leak-text.ts";
 import { seedPostingAccount } from "./posting-account-rows.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { workerQueues } from "../src/wiring.ts";
 import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 testTelemetryForFile();
 
@@ -261,46 +253,30 @@ beforeAll(async () => {
     now: () => new Date(clock.now()),
   });
   const fx = createFxRates({ db: db.databases.for("fx-rates"), now: clock.now });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        importSessions: createImportSessionsServices({
-          files,
-          audit,
-          clock,
-          newId: randomUUID,
-          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
-          apply: { transactions: importedTransactions() },
-          preview: { candidates: createImportCandidates(db.databases.for("transactions")) },
-        }),
-        transactions: createTransactionsServices({
-          accounts: accounts as AccountDirectory,
-          ledger: createLedger(db.databases.for("ledger")),
-          totals: createListTotals({ rates: officialDatedRates(fx), now: clock.now }),
-          audit,
-          clock,
-          newId: randomUUID,
-          categories: createCategoryDirectory({
-            db: db.databases.for("categories"),
-            audit,
-            newId: randomUUID,
-          }),
-          flags: { isEnabled: async () => true },
-          rates: (requests) => fx.rates(requests),
-          duplicates: createDuplicateCheck(),
-        }),
-        duplicateMatching: createDuplicateMatchingServices(
-          { candidates: createDuplicateCandidates(db.databases.for("transactions")) },
-          { importCandidates: createImportCandidates(db.databases.for("transactions")) },
-          createImportBatchDirectory(db.databases.for("import-sessions")),
-        ),
-        allowedOrigins: new Set([WEB]),
+  const serverParts = testParts(db, { clock, audit, fxRates: fx });
+  app = testServer(db, {
+    importSessions: serverParts.importSessions({
+      files,
+      parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+      apply: { transactions: importedTransactions() },
+      preview: { candidates: createImportCandidates(db.databases.for("transactions")) },
+    }),
+    transactions: serverParts.transactions({
+      accounts: accounts as AccountDirectory,
+      categories: createCategoryDirectory({
+        db: db.databases.for("categories"),
+        audit,
+        newId: randomUUID,
       }),
+      flags: { isEnabled: async () => true },
+      rates: (requests) => fx.rates(requests),
+      duplicates: createDuplicateCheck(),
+    }),
+    duplicateMatching: serverParts.duplicateMatching(
+      {},
+      { importCandidates: createImportCandidates(db.databases.for("transactions")) },
+      createImportBatchDirectory(db.databases.for("import-sessions")),
+    ),
   });
   await app.ready();
 });

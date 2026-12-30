@@ -1,24 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
+import { createFxRates } from "../src/modules/fx-rates/index.ts";
+import { createAccountDirectory, createAccountNumbers } from "../src/modules/accounts/index.ts";
 import {
-  createAccountDirectory,
-  createAccountNumbers,
-  createAccountsServices,
-} from "../src/modules/accounts/index.ts";
-import {
-  createCategoriesServices,
   createCategoryDirectory,
   FEE_CATEGORY_KEY,
   type CategoryDirectory,
@@ -28,7 +20,6 @@ import {
   createGoalTransactions,
   createOneSidedFlagging,
   createTransactionCategoryUsage,
-  createTransactionsServices,
   createTransferCandidates,
   createTransferMarking,
 } from "../src/modules/transactions/index.ts";
@@ -36,9 +27,9 @@ import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts
 import {
   createRefundPairLookup,
   createCardPaymentTransfers,
-  createTransferMatchingServices,
   type OneSidedDeps,
 } from "../src/modules/transfer-matching/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-03@poc d) (wave 2, row 242) — the server part of «Пари» that #749 did not give, through the real API on a real
@@ -248,58 +239,38 @@ beforeAll(async () => {
       }).mark(h, actor, outflowId, inflowId),
     oneSided,
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...base, isEnabled },
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-        }),
-        transactions: createTransactionsServices({
-          accounts,
-          ledger,
-          totals: createListTotals({ rates: officialDatedRates(fx), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          categories: {
-            category: async (h, id) => {
-              const found = await directory.category(h, id);
-              await park("check");
-              return found;
-            },
-            holding: (h, id, run) =>
-              directory.holding(h, id, async (found) => {
-                await park("hold");
-                return run(found);
-              }),
-          },
-          flags: { isEnabled },
-          rates,
-          duplicates: createDuplicateCheck(),
-          cardPayments,
-        }),
-        transferMatching: createTransferMatchingServices({ candidates, rates, oneSided }),
-        categories: createCategoriesServices({
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          usage: [createTransactionCategoryUsage(db.databases.for("transactions"))],
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  const serverParts = testParts(db, {
+    now: () => NOW,
+    ledger,
+    audit,
+    accountDirectory: accounts,
+    fxRates: fx,
+  });
+  app = testServer(db, {
+    flags: { ...base, isEnabled },
+    accounts: serverParts.accounts(),
+    transactions: serverParts.transactions({
+      categories: {
+        category: async (h, id) => {
+          const found = await directory.category(h, id);
+          await park("check");
+          return found;
+        },
+        holding: (h, id, run) =>
+          directory.holding(h, id, async (found) => {
+            await park("hold");
+            return run(found);
+          }),
+      },
+      flags: { isEnabled },
+      rates,
+      duplicates: createDuplicateCheck(),
+      cardPayments,
+    }),
+    transferMatching: serverParts.transferMatching({ candidates, oneSided }),
+    categories: serverParts.categories({
+      usage: [createTransactionCategoryUsage(db.databases.for("transactions"))],
+    }),
   });
   await app.ready();
 });

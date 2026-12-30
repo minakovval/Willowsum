@@ -1,28 +1,21 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { Decimal } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { MAX_ATTEMPTS, createWorker } from "../src/platform/queue/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
-import { createCategorizationServices, createRefundCategories } from "../src/modules/categorization/index.ts";
-import {
-  createTransferMatchingServices,
-  createRefundPairLookup,
-} from "../src/modules/transfer-matching/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createRefundCategories } from "../src/modules/categorization/index.ts";
+import { createRefundPairLookup } from "../src/modules/transfer-matching/index.ts";
 import { rollbackPairRelease } from "../src/wiring.ts";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
-import { createFxRates, officialDatedRates } from "../src/modules/fx-rates/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
-  createImportSessionsServices,
   createImportSessionsWorkerQueue,
   type StatementAccounts,
 } from "../src/modules/import-sessions/index.ts";
@@ -37,12 +30,11 @@ import {
   ImportWriteRefused,
   type ImportedTransactions,
   createHoldSettlement,
-  createTransactionLookup,
-  createTransactionsServices,
   createTransferCandidates,
 } from "../src/modules/transactions/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-17@poc FR 3, FR 4 (review round 1 of #876): the balance step of an applied batch is a job queued in the apply's own
@@ -230,72 +222,49 @@ beforeAll(async () => {
     linkKey: linkKey(randomBytes(32)),
     now: () => new Date(clock.now()),
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        // Many uploads of many spaces in one file; the limits are tested elsewhere (NFR-14).
-        rateLimits: "off",
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        transferMatching: createTransferMatchingServices({
-          candidates,
-          rates: async (requests) => requests.map(() => null),
-          paired: lookup.pairedIds,
-          holds: {
+  const parts = testParts(db, { clock, audit, categoryDirectory: directory, ledger });
+  app = testServer(db, {
+    // Many uploads of many spaces in one file; the limits are tested elsewhere (NFR-14).
+    rateLimits: "off",
+    transferMatching: parts.transferMatching({
+      candidates,
+      rates: async (requests) => requests.map(() => null),
+      paired: lookup.pairedIds,
+      holds: {
+        audit,
+        sides: candidates,
+        settlement: createHoldSettlement(db.databases.for("transactions"), { accounts, ledger, audit }),
+      },
+      refunds: {
+        audit,
+        sides: candidates,
+        categories: createRefundCategories(db.databases.for("categorization"), directory),
+      },
+    }),
+    categories: parts.categories(),
+    categorization: parts.categorization(),
+    transactions: parts.transactions({
+      inRefundPair: lookup.inPair,
+      accounts: accounts as AccountDirectory,
+    }),
+    importSessions: parts.importSessions({
+      files,
+      parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+      apply: {
+        transactions: refusingWrites(
+          createImportedTransactions(db.databases.for("transactions"), {
+            accounts,
+            ledger,
             audit,
-            sides: candidates,
-            settlement: createHoldSettlement(db.databases.for("transactions"), { accounts, ledger, audit }),
-          },
-          refunds: {
-            audit,
-            sides: candidates,
-            categories: createRefundCategories(db.databases.for("categorization"), directory),
-          },
-        }),
-        categories: createCategoriesServices({ audit, clock, newId: randomUUID, usage: [] }),
-        categorization: createCategorizationServices({
-          transactions: createTransactionLookup(db.databases.for("transactions")),
-          categories: directory,
-          audit,
-        }),
-        transactions: createTransactionsServices({
-          inRefundPair: lookup.inPair,
-          accounts: accounts as AccountDirectory,
-          ledger,
-          totals: createListTotals({
-            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: clock.now })),
+            newId: randomUUID,
             now: clock.now,
+            merged: createImportCategoryCarry(db.databases.for("categorization")),
+            categories: createTransactionCategoryRead(db.databases.for("categorization")),
+            pairs,
           }),
-          audit,
-          clock,
-          newId: randomUUID,
-        }),
-        importSessions: createImportSessionsServices({
-          files,
-          audit,
-          clock,
-          newId: randomUUID,
-          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
-          apply: {
-            transactions: refusingWrites(
-              createImportedTransactions(db.databases.for("transactions"), {
-                accounts,
-                ledger,
-                audit,
-                newId: randomUUID,
-                now: clock.now,
-                merged: createImportCategoryCarry(db.databases.for("categorization")),
-                categories: createTransactionCategoryRead(db.databases.for("categorization")),
-                pairs,
-              }),
-            ),
-          },
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+        ),
+      },
+    }),
   });
   await app.ready();
 });

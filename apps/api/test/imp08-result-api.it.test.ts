@@ -1,9 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
@@ -15,10 +14,8 @@ import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
-import {
-  createImportSessionsServices,
-  createImportSessionsWorkerQueue,
-} from "../src/modules/import-sessions/index.ts";
+import type { createImportSessionsServices } from "../src/modules/import-sessions/index.ts";
+import { createImportSessionsWorkerQueue } from "../src/modules/import-sessions/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import {
   createImportBatchTransactions,
@@ -31,9 +28,10 @@ import {
   importBatchTransactionsParams,
 } from "../src/modules/transactions/adapters/db/import-batch-reads.ts";
 import { createImportBatchProposals, type ObviousPairs } from "../src/modules/transfer-matching/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * The wizard's step «Результат» (IMP-08@poc FR 11, FR 12, AC7; plan row 138, the server part) on a real PostgreSQL
@@ -253,65 +251,54 @@ beforeAll(async () => {
     linkKey: linkKey(randomBytes(32)),
     now: () => new Date(clock.now()),
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        rateLimits: "off", // the suite sends more uploads a minute than one address may
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        importSessions: createImportSessionsServices({
-          files,
+  app = testServer(db, {
+    // the suite sends more uploads a minute than one address may
+    rateLimits: "off",
+    importSessions: testParts(db, { clock, audit }).importSessions({
+      files,
+      parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+      apply: {
+        transactions: createImportedTransactions(db.databases.for("transactions"), {
+          accounts,
+          ledger: createLedger(db.databases.for("ledger")),
           audit,
-          clock,
           newId: randomUUID,
-          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
-          apply: {
-            transactions: createImportedTransactions(db.databases.for("transactions"), {
-              accounts,
-              ledger: createLedger(db.databases.for("ledger")),
-              audit,
-              newId: randomUUID,
-              now: clock.now,
-              // IMP-16 FR 4: the rollback reads the categories set by hand.
-              categories: createTransactionCategoryRead(db.databases.for("categorization")),
-            }),
-          },
-          result: ((): NonNullable<Parameters<typeof createImportSessionsServices>[0]["result"]> => {
-            const transactions = createImportBatchTransactions(db.databases.for("transactions"));
-            const categories = createTransactionCategories(db.databases.for("categorization"));
-            // One currency only in these batches: no rate is asked.
-            const proposals = createImportBatchProposals({
-              candidates: createTransferCandidates(db.databases.for("transactions")),
-              rates: async (requests) => requests.map(() => null),
-              obvious,
-            });
-            // Every call of a module port is counted: a refused read reaches none (П-5).
-            return {
-              transactions: {
-                page: (h, q) => (portCalls++, transactions.page(h, q)),
-                reversalsPending: (h, b) => (pendingCalls++, transactions.reversalsPending(h, b)),
-                newest: (h, q) => (portCalls++, transactions.newest(h, q)),
-                written: (h, b) => (portCalls++, transactions.written(h, b)),
-              },
-              categories: {
-                categoriesOf: async (h, ids) => (
-                  portCalls++,
-                  categorized ? categorized(ids) : categories.categoriesOf(h, ids)
-                ),
-              },
-              proposals: {
-                countFor: (h, b) => (portCalls++, proposals.countFor(h, b)),
-                listFor: (h, b) => (portCalls++, proposals.listFor(h, b)),
-                joinedFor: (h, b) => proposals.joinedFor!(h, b),
-              },
-            };
-          })(),
+          now: clock.now,
+          // IMP-16 FR 4: the rollback reads the categories set by hand.
+          categories: createTransactionCategoryRead(db.databases.for("categorization")),
         }),
-        allowedOrigins: new Set([WEB]),
-      }),
+      },
+      result: ((): NonNullable<Parameters<typeof createImportSessionsServices>[0]["result"]> => {
+        const transactions = createImportBatchTransactions(db.databases.for("transactions"));
+        const categories = createTransactionCategories(db.databases.for("categorization"));
+        // One currency only in these batches: no rate is asked.
+        const proposals = createImportBatchProposals({
+          candidates: createTransferCandidates(db.databases.for("transactions")),
+          rates: async (requests) => requests.map(() => null),
+          obvious,
+        });
+        // Every call of a module port is counted: a refused read reaches none (П-5).
+        return {
+          transactions: {
+            page: (h, q) => (portCalls++, transactions.page(h, q)),
+            reversalsPending: (h, b) => (pendingCalls++, transactions.reversalsPending(h, b)),
+            newest: (h, q) => (portCalls++, transactions.newest(h, q)),
+            written: (h, b) => (portCalls++, transactions.written(h, b)),
+          },
+          categories: {
+            categoriesOf: async (h, ids) => (
+              portCalls++,
+              categorized ? categorized(ids) : categories.categoriesOf(h, ids)
+            ),
+          },
+          proposals: {
+            countFor: (h, b) => (portCalls++, proposals.countFor(h, b)),
+            listFor: (h, b) => (portCalls++, proposals.listFor(h, b)),
+            joinedFor: (h, b) => proposals.joinedFor!(h, b),
+          },
+        };
+      })(),
+    }),
   });
   await app.ready();
 });

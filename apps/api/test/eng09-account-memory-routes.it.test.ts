@@ -1,21 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import {
   createImportRecipesAccountMemory,
-  createImportRecipesServices,
   type Confirmed,
   type FileTable,
   type ImportRecipesAccountMemory,
 } from "../src/modules/import-recipes/index.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { principalHeader } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * ENG-09@engine, part 3: a person sees, changes and erases the memory of an account, through the real API on a real
@@ -48,24 +47,11 @@ beforeAll(async () => {
     clock,
     newId: randomUUID,
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        importRecipes: createImportRecipesServices({
-          keys,
-          audit,
-          clock,
-          newId: randomUUID,
-          accounts,
-          newEngine: async () => engineOn,
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    importRecipes: testParts(db, { clock, keys, audit }).importRecipes({
+      accounts,
+      newEngine: async () => engineOn,
+    }),
   });
   await app.ready();
 }, 120_000);

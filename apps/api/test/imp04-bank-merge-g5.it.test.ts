@@ -1,42 +1,27 @@
 import { randomUUID } from "node:crypto";
 import { Money } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { workerQueues } from "../src/wiring.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import {
-  createAccountDirectory,
-  createAccountsServices,
-  type AccountDirectory,
-} from "../src/modules/accounts/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
-import {
-  createDuplicateCandidates,
-  createImportCandidates,
-  createImportedTransactions,
-  createTransactionsServices,
-  createTransferCandidates,
-} from "../src/modules/transactions/index.ts";
+import { createFxRates } from "../src/modules/fx-rates/index.ts";
+import { createAccountDirectory, type AccountDirectory } from "../src/modules/accounts/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createImportCandidates, createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { createImportBatchDirectory } from "../src/modules/import-sessions/index.ts";
-import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
 import {
   createDuplicateCheck,
-  createDuplicateMatchingServices,
   fingerprintRows,
   outcomeCounts,
   planImport,
   type SheetRow,
 } from "../src/modules/duplicate-matching/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * G5 «Злиття з банком і повторний імпорт» (IMP-04@main-flows FR 3, FR 5–7, IMP-18@main-flows FR 1, FR 2, FIN-03@main-flows FR 5),
@@ -220,59 +205,29 @@ beforeAll(async () => {
   directory = createAccountDirectory(db.databases.for("accounts"));
   const base = fakeFlags();
   const fx = createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...base, isEnabled: async () => true },
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-        }),
-        transactions: createTransactionsServices({
-          accounts: directory,
-          ledger,
-          totals: createListTotals({ rates: officialDatedRates(fx), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          categories: createCategoryDirectory({
-            db: db.databases.for("categories"),
-            audit,
-            newId: randomUUID,
-          }),
-          flags: { isEnabled: async () => true },
-          rates: (requests) => fx.rates(requests),
-          duplicates: createDuplicateCheck(),
-        }),
-        duplicateMatching: createDuplicateMatchingServices(
-          { candidates: createDuplicateCandidates(db.databases.for("transactions")) },
-          { importCandidates: createImportCandidates(db.databases.for("transactions")) },
-          // FIN-03@main-flows FR 5: `?batchId=` must be a batch of the space — wired as main.ts does.
-          createImportBatchDirectory(db.databases.for("import-sessions")),
-        ),
-        transferMatching: createTransferMatchingServices({
-          candidates: createTransferCandidates(db.databases.for("transactions")),
-          rates: (requests) => fx.rates(requests),
-        }),
-        categories: createCategoriesServices({
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          usage: [],
-        }),
-        allowedOrigins: new Set([WEB]),
+  const serverParts = testParts(db, { now: () => NOW, ledger, audit, fxRates: fx });
+  app = testServer(db, {
+    flags: { ...base, isEnabled: async () => true },
+    accounts: serverParts.accounts(),
+    transactions: serverParts.transactions({
+      accounts: directory,
+      categories: createCategoryDirectory({
+        db: db.databases.for("categories"),
+        audit,
+        newId: randomUUID,
       }),
+      flags: { isEnabled: async () => true },
+      rates: (requests) => fx.rates(requests),
+      duplicates: createDuplicateCheck(),
+    }),
+    duplicateMatching: serverParts.duplicateMatching(
+      {},
+      { importCandidates: createImportCandidates(db.databases.for("transactions")) },
+      // FIN-03@main-flows FR 5: `?batchId=` must be a batch of the space — wired as main.ts does.
+      createImportBatchDirectory(db.databases.for("import-sessions")),
+    ),
+    transferMatching: serverParts.transferMatching(),
+    categories: serverParts.categories(),
   });
   await app.ready();
 });

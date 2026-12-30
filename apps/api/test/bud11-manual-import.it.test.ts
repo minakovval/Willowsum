@@ -1,30 +1,23 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { Decimal } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { workerQueues } from "../src/wiring.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
-import { createFxRates, officialDatedRates } from "../src/modules/fx-rates/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
-import {
-  createImportSessionsServices,
-  createImportSessionsWorkerQueue,
-} from "../src/modules/import-sessions/index.ts";
+import { createImportSessionsWorkerQueue } from "../src/modules/import-sessions/index.ts";
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
 import {
   categorizationRulePorts,
   createCategorizationCategoryUsage,
-  createCategorizationServices,
   createImportCategoryCarry,
 } from "../src/modules/categorization/index.ts";
 import { createMerchantDirectory } from "../src/modules/merchants/index.ts";
@@ -34,12 +27,12 @@ import {
   createTransactionCategoryUsage,
   createTransactionLookup,
   createTransactionRuleInputs,
-  createTransactionsServices,
 } from "../src/modules/transactions/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { seedPostingAccount } from "./posting-account-rows.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * BUD-11@poc AC2, AC6, FR 10 (FR 5–7 through the account's «Імпорт виписки»): a manual account with expenses entered by
@@ -196,67 +189,49 @@ beforeAll(async () => {
   });
   const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
   const lookup = createTransactionLookup(db.databases.for("transactions"));
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...fakeFlags(), isEnabled },
-        authenticate: testAuthenticate,
-        transactions: createTransactionsServices({
-          accounts: accounts as AccountDirectory,
-          ledger,
-          totals: createListTotals({
-            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: clock.now })),
-            now: clock.now,
-          }),
-          audit,
-          clock,
-          newId: randomUUID,
-          categories: directory,
-          flags: { isEnabled },
-        }),
-        categories: createCategoriesServices({
-          audit,
-          clock,
-          newId: randomUUID,
-          usage: [
-            createTransactionCategoryUsage(db.databases.for("transactions")),
-            createCategorizationCategoryUsage(db.databases.for("categorization"), lookup),
-          ],
-        }),
-        categorization: createCategorizationServices({
-          transactions: lookup,
-          categories: directory,
-          audit,
-          rules: categorizationRulePorts({
-            accounts: accounts as AccountDirectory,
-            merchants: createMerchantDirectory(db.databases.for("merchants")),
-            inputs: createTransactionRuleInputs(db.databases.for("transactions")),
-          }),
-          scanMax: 2000,
-          clock,
-        }),
-        importSessions: createImportSessionsServices({
-          files,
-          audit,
-          clock,
-          newId: randomUUID,
-          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
-          apply: {
-            transactions: createImportedTransactions(db.databases.for("transactions"), {
-              accounts,
-              ledger,
-              audit,
-              newId: randomUUID,
-              now: clock.now,
-              merged: createImportCategoryCarry(db.databases.for("categorization")),
-            }),
-          },
-        }),
-        allowedOrigins: new Set([WEB]),
+  const parts = testParts(db, {
+    clock,
+    ledger,
+    audit,
+    transactionLookup: lookup,
+    categoryDirectory: directory,
+  });
+  app = testServer(db, {
+    flags: { ...fakeFlags(), isEnabled },
+    transactions: parts.transactions({
+      accounts: accounts as AccountDirectory,
+      categories: directory,
+      flags: { isEnabled },
+    }),
+    categories: parts.categories({
+      usage: [
+        createTransactionCategoryUsage(db.databases.for("transactions")),
+        createCategorizationCategoryUsage(db.databases.for("categorization"), lookup),
+      ],
+    }),
+    categorization: parts.categorization({
+      rules: categorizationRulePorts({
+        accounts: accounts as AccountDirectory,
+        merchants: createMerchantDirectory(db.databases.for("merchants")),
+        inputs: createTransactionRuleInputs(db.databases.for("transactions")),
       }),
+      scanMax: 2000,
+      clock,
+    }),
+    importSessions: parts.importSessions({
+      files,
+      parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+      apply: {
+        transactions: createImportedTransactions(db.databases.for("transactions"), {
+          accounts,
+          ledger,
+          audit,
+          newId: randomUUID,
+          now: clock.now,
+          merged: createImportCategoryCarry(db.databases.for("categorization")),
+        }),
+      },
+    }),
   });
   await app.ready();
 });

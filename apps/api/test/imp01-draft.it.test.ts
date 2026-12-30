@@ -2,13 +2,12 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import pg from "pg";
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import {
   memoryObjectStorage,
   type MemoryObjectStorage,
 } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { schedulerDailyTasks, workerQueues } from "../src/wiring.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
@@ -20,11 +19,11 @@ import type { AccountDirectory } from "../src/modules/accounts/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createImportedTransactions } from "../src/modules/transactions/index.ts";
-import { createImportSessionsServices } from "../src/modules/import-sessions/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { leakText } from "./leak-text.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-01@main-flows FR 9 (row G1): the import draft — one per space, seen and opened by the user who started it only,
@@ -153,37 +152,26 @@ beforeAll(async () => {
     linkKey: linkKey(randomBytes(32)),
     now: () => new Date(clock.now()),
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: {
-          isModuleAvailable: (m) => flags.isModuleAvailable(m),
-          moduleState: (m) => flags.moduleState(m),
-          isEnabled: (h, f) => flags.isEnabled(h, f),
-        },
-        authenticate: testAuthenticate,
-        importSessions: createImportSessionsServices({
-          files,
+  app = testServer(db, {
+    flags: {
+      isModuleAvailable: (m) => flags.isModuleAvailable(m),
+      moduleState: (m) => flags.moduleState(m),
+      isEnabled: (h, f) => flags.isEnabled(h, f),
+    },
+    importSessions: testParts(db, { clock, audit }).importSessions({
+      files,
+      // Every step is wired, so that the loop over the routes reaches the handlers, not an unwired service.
+      parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+      apply: {
+        transactions: createImportedTransactions(db.databases.for("transactions"), {
+          accounts,
+          ledger: createLedger(db.databases.for("ledger")),
           audit,
-          clock,
           newId: randomUUID,
-          // Every step is wired, so that the loop over the routes reaches the handlers, not an unwired service.
-          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
-          apply: {
-            transactions: createImportedTransactions(db.databases.for("transactions"), {
-              accounts,
-              ledger: createLedger(db.databases.for("ledger")),
-              audit,
-              newId: randomUUID,
-              now: clock.now,
-            }),
-          },
+          now: clock.now,
         }),
-        allowedOrigins: new Set([WEB]),
-      }),
+      },
+    }),
   });
   await app.ready();
 });

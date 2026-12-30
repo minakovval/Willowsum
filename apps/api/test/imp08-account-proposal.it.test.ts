@@ -1,14 +1,12 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import {
   createAccountCandidates,
   createAccountDirectory,
-  createAccountsServices,
   createAccountsWorkerQueue,
   createImportedAccountRollback,
   createWalletProvisioner,
@@ -18,14 +16,12 @@ import {
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
+import { createFxRates } from "../src/modules/fx-rates/index.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
   createImportParsePorts,
-  createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
@@ -36,18 +32,14 @@ import {
   createImportedTransactions,
   createTransactionPendingPostings,
   createTransactionWalletUsage,
-  createTransactionsServices,
 } from "../src/modules/transactions/index.ts";
-import {
-  createCategoriesServices,
-  createCategoryDirectory,
-  createImportedCategoryRemoval,
-} from "../src/modules/categories/index.ts";
+import { createCategoryDirectory, createImportedCategoryRemoval } from "../src/modules/categories/index.ts";
 import { createTransactionCategoryRead } from "../src/modules/categorization/index.ts";
 import { createAccountCreationGate } from "../src/account-creation-gate.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * IMP-08@main-flows FR 7: the existing account a row of «Рахунки» is offered, with its reasons, through the real API,
@@ -198,7 +190,8 @@ beforeAll(async () => {
     now: () => new Date(clock.now()),
   });
   const directory = createAccountDirectory(db.databases.for("accounts"));
-  const accounts = createAccountsServices({
+  const serverParts = testParts(db, { clock, ledger, audit, keys });
+  const accounts = serverParts.accounts({
     walletUsage: [createTransactionWalletUsage(db.databases.for("transactions"))],
     pendingPostings: [
       createTransactionPendingPostings(db.databases.for("transactions"), {
@@ -208,79 +201,61 @@ beforeAll(async () => {
       }),
     ],
     mergeTransactions: [],
-    ledger,
-    liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-    keys,
-    fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
-    audit,
-    clock,
-    newId: randomUUID,
   });
   accountsServices = accounts;
   const wallets = createWalletProvisioner(db.databases.for("accounts"), { newId: randomUUID });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        // Many uploads of many spaces in one file; the limits are tested elsewhere (NFR-14).
-        rateLimits: "off",
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts,
-        ...manualRecords(),
-        importSessions: createImportSessionsServices({
-          files,
-          audit,
-          clock,
-          newId: randomUUID,
-          // «+ додати ще валюту» needs the space's accounts.manual, as the accounts route (sec1781): both on here.
-          accountCreation: createAccountCreationGate({
-            flags: { isEnabled: async () => true },
-            entitlements: { isEnabled: async () => true },
-          }),
-          parse: {
-            recipes: createImportRecipesReader(db.databases.for("import-recipes")),
-            accounts: directory,
-            keys,
-            candidates: createAccountCandidates(db.databases.for("accounts")),
-            reparse: createImportParsePorts({
-              files,
-              keys,
-              recipes: createImportRecipesReader(db.databases.for("import-recipes")),
-              accounts: directory,
-              candidates: createAccountCandidates(db.databases.for("accounts")),
-              operations: createAccountOperations(db.databases.for("transactions")),
-              parser: isolatedStatementParser(),
-            }),
-          },
-          history: { keys, accounts: directory },
-          apply: {
-            accounts: createFileAccountCreation(db.databases.for("accounts"), accounts),
-            cleanup: {
-              accounts: createImportedAccountRollback(db.databases.for("accounts"), accounts),
-              categories: createImportedCategoryRemoval({
-                db: db.databases.for("categories"),
-                audit,
-                newId: randomUUID,
-                clock,
-                usage: [],
-              }),
-            },
-            transactions: createImportedTransactions(db.databases.for("transactions"), {
-              accounts: directory,
-              wallets,
-              ledger,
-              categories: createTransactionCategoryRead(db.databases.for("categorization")),
-              audit,
-              newId: randomUUID,
-              now: clock.now,
-            }),
-          },
-        }),
-        allowedOrigins: new Set([WEB]),
+  app = testServer(db, {
+    // Many uploads of many spaces in one file; the limits are tested elsewhere (NFR-14).
+    rateLimits: "off",
+    accounts,
+    ...manualRecords(),
+    importSessions: serverParts.importSessions({
+      files,
+      // «+ додати ще валюту» needs the space's accounts.manual, as the accounts route (sec1781): both on here.
+      accountCreation: createAccountCreationGate({
+        flags: { isEnabled: async () => true },
+        entitlements: { isEnabled: async () => true },
       }),
+      parse: {
+        recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+        accounts: directory,
+        keys,
+        candidates: createAccountCandidates(db.databases.for("accounts")),
+        reparse: createImportParsePorts({
+          files,
+          keys,
+          recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+          accounts: directory,
+          candidates: createAccountCandidates(db.databases.for("accounts")),
+          operations: createAccountOperations(db.databases.for("transactions")),
+          parser: isolatedStatementParser(),
+        }),
+      },
+      history: { keys, accounts: directory },
+      apply: {
+        accounts: createFileAccountCreation(db.databases.for("accounts"), accounts),
+        cleanup: {
+          accounts: createImportedAccountRollback(db.databases.for("accounts"), accounts),
+          categories: createImportedCategoryRemoval({
+            db: db.databases.for("categories"),
+            audit,
+            newId: randomUUID,
+            clock,
+            usage: [],
+          }),
+        },
+        transactions: createImportedTransactions(db.databases.for("transactions"), {
+          accounts: directory,
+          wallets,
+          ledger,
+          categories: createTransactionCategoryRead(db.databases.for("categorization")),
+          audit,
+          newId: randomUUID,
+          now: clock.now,
+        }),
+      },
+    }),
+    allowedOrigins: new Set([WEB]),
   });
   await app.ready();
 });
@@ -293,20 +268,15 @@ afterAll(async () => {
 /** The transactions and categories services of the person's own records (a manual GBP record in the wallet). */
 function manualRecords() {
   const fx = createFxRates({ db: db.databases.for("fx-rates"), now: clock.now });
+  const serverParts = testParts(db, { clock, ledger, fxRates: fx, audit });
   return {
-    transactions: createTransactionsServices({
-      accounts: createAccountDirectory(db.databases.for("accounts")),
-      ledger,
-      totals: createListTotals({ rates: officialDatedRates(fx), now: clock.now }),
-      audit,
-      clock,
-      newId: randomUUID,
+    transactions: serverParts.transactions({
       categories: createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID }),
       flags: { isEnabled: async () => true },
       rates: (requests) => fx.rates(requests),
       duplicates: createDuplicateCheck(),
     }),
-    categories: createCategoriesServices({ audit, clock, newId: randomUUID, usage: [] }),
+    categories: serverParts.categories(),
   };
 }
 
