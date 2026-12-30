@@ -306,6 +306,21 @@ jobs:
             echo '{"violations":null}' > "$RUNNER_TEMP/base-baseline.json"
           fi
           node tools/ui-guards/index.mjs --against "$RUNNER_TEMP/base-baseline.json"
+      # Issue #2782: API tests build the server with apps/api/test/test-server.ts; the list of old exceptions only
+      # shrinks. This job runs on every change that is not documents only (lib/ci-paths.mjs), so on any API test.
+      - name: API test server guard (tools/test-guards)
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          node --test 'tools/test-guards/**/*.test.mjs'
+          # Fail closed: only a base branch that resolves and has no baseline yet compares with nothing.
+          git rev-parse --verify --quiet "origin/$BASE_REF^{commit}" > /dev/null || { echo "::error::base branch not fetched"; exit 1; }
+          if git cat-file -e "origin/$BASE_REF:apps/api/test/hand-built-servers.json" 2> /dev/null; then
+            git show "origin/$BASE_REF:apps/api/test/hand-built-servers.json" > "$RUNNER_TEMP/base-servers.json"
+          else
+            echo '{"files":null}' > "$RUNNER_TEMP/base-servers.json"
+          fi
+          node tools/test-guards/api-server.mjs --against "$RUNNER_TEMP/base-servers.json"
       # Every package's unit tests except the API's: those run in the job `api`, part `checks`, in parallel. In this job
       # they ran beside the web tests on the same two cores: web 551 s + api 580 s together took 11-12 min of the
       # 15-min limit (run 49225691510, cancelled at the limit with every test green). Alone each takes about 4-6 min.

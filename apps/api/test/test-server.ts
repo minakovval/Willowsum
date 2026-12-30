@@ -1,4 +1,5 @@
-// The one place where API tests build the server's parts (issue #2782; guard: tools/test-guards).
+// The one place where API tests build the server's parts (issue #2782; guard:
+// tools/test-guards/api-server.mjs, its exceptions: hand-built-servers.json).
 //
 //   const parts = testParts(db, { now: () => NOW });
 //   app = testServer(db, { accounts: parts.accounts(), transactions: parts.transactions({ flags }) });
