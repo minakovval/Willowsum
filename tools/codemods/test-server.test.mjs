@@ -94,6 +94,15 @@ test("without authenticate and allowedOrigins the server keeps the API's own", (
   assert.match(r.output, /allowedOrigins: undefined/);
 });
 
+test("an object the test reads elsewhere is not replaced by a default", () => {
+  const source = suite(
+    "identity: createIdentityServices({ captcha, audit }),",
+    "",
+    "  captcha = syntheticCaptchaVerifier();\n",
+  ).replace("let audit: AuditLog;", "let audit: AuditLog;\nlet captcha;\nconst checked = () => captcha.checked;");
+  assert.match(transform(source).output, /identity\(\{ captcha,? \}\)/);
+});
+
 test("a form the codemod does not know leaves the whole file", () => {
   const source = `${HEAD}const app = buildServer({ readiness, api: (a) => mountApi(a, wiring()) });\n`;
   const r = transform(source);

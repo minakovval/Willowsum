@@ -494,19 +494,20 @@ function rewriteServices(source) {
 
   // Variables that are a shared part: when the test uses one elsewhere, it goes into `testParts` itself.
   const partOf = new Map();
-  for (const [symbol, v] of file.vars) {
-    if (v.values.length !== 1 || v.name === "db") continue;
-    const value = unwrap(v.values[0]);
-    const text = canon(file, value, {}, new Set([symbol]));
-    const name = Object.keys(PARTS).find((k) => want(PARTS[k]) === text);
-    if (name) partOf.set(symbol, name);
+  file.known = new Map();
+  // Twice: a part may be built from a spied one (`createLiabilities(…, audit)`).
+  for (let round = 0; round < 2; round++) {
+    for (const [symbol, v] of file.vars) {
+      if (v.values.length !== 1 || v.name === "db") continue;
+      const value = unwrap(v.values[0]);
+      const text = canon(file, value, {}, new Set([symbol]));
+      const name = Object.keys(PARTS).find((k) => want(PARTS[k]) === text);
+      if (!name) continue;
+      partOf.set(symbol, name);
+      // A part the test spies on stays the same thing for the comparison with a default.
+      if (v.mutated) file.known.set(symbol, want(PARTS[name]));
+    }
   }
-  // A part the test spies on stays the same thing for the comparison with a default.
-  file.known = new Map(
-    [...partOf]
-      .filter(([symbol]) => file.vars.get(symbol).mutated)
-      .map(([symbol, name]) => [symbol, want(PARTS[name])]),
-  );
 
   // What could be dropped: properties equal to the builder's default.
   const drops = [];
@@ -565,7 +566,17 @@ function rewriteServices(source) {
           if (!v) return;
           if (v.mutated && !partOf.has(symbol)) refused.add(d);
           const name = partOf.get(symbol);
-          if (!name || gone.has(symbol)) return;
+          if (gone.has(symbol)) return;
+          if (!name) {
+            // An object the test builds itself and reads elsewhere (a counting CAPTCHA) must stay the one in use.
+            const made = v.values.some(
+              (x) => ts.isNewExpression(x) || (ts.isCallExpression(x) && !/^Date\./.test(x.getText())),
+            );
+            const read = v.refs.some((r) => !inside(r, [...ranges, ...goneRanges]));
+            if (made && read && !DEFAULTS[SERVICES[d.call.expression.text]][propName(d.property)].clock)
+              refused.add(d);
+            return;
+          }
           // Used elsewhere: the test's own object must stay the one the server works with.
           // A spied object must be the one every service works with.
           const usedElsewhere = v.mutated || v.refs.some((r) => !inside(r, [...ranges, ...goneRanges]));
