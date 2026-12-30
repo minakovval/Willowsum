@@ -204,9 +204,15 @@ function rowsOfFile({ card, engine }: FileReview["checks"]): number | null {
 const less = (rows: number | null, repeated: number): number | null =>
   rows === null ? null : rows - repeated;
 
-/** Two rows that are one account. The balance offered for today is that of the file which ends latest. */
-function combine(first: AccountRow, r: AccountRow): AccountRow {
+type Offered = AccountRow["suggestedBalance"];
+
+/**
+ * Two rows that are one account. The balance offered for today is that of the file which ends latest; of two ending the
+ * same day, a printed closing balance before a figure taken from the rows (`fromRows`).
+ */
+function combine(first: AccountRow, r: AccountRow, fromRows: ReadonlySet<Offered>): AccountRow {
   const end = (x: AccountRow) => x.period?.to ?? "";
+  const rank = ({ suggestedBalance: s }: AccountRow) => (s === null ? 0 : fromRows.has(s) ? 1 : 2);
   return {
     ...first,
     parts: [...first.parts, ...r.parts],
@@ -223,8 +229,8 @@ function combine(first: AccountRow, r: AccountRow): AccountRow {
     suggestedBalance:
       end(r) > end(first)
         ? r.suggestedBalance
-        : end(r) === end(first)
-          ? (first.suggestedBalance ?? r.suggestedBalance)
+        : end(r) === end(first) && rank(r) > rank(first)
+          ? r.suggestedBalance
           : first.suggestedBalance,
     mergedRows: first.mergedRows + r.mergedRows,
     mergedFrom: [...first.mergedFrom, ...r.mergedFrom],
@@ -242,6 +248,7 @@ function joinRows(
   reviews: readonly FileReview[],
   at: ReadonlyMap<string, Decided["decision"]>,
   groups: readonly JoinGroup[],
+  fromRows: ReadonlySet<Offered>,
 ): AccountRow[] {
   const byFile = new Map(reviews.map((f) => [f.batchFileId, f]));
   // The row each file's own account is in.
@@ -275,7 +282,7 @@ function joinRows(
     const row = own.get(fileId)!;
     if (!ids) return [{ ...row, offer: offers.get(fileId) ?? null }];
     const files = ids.map((id) => byFile.get(id)!);
-    const all = ids.map((id) => own.get(id)!).reduce(combine);
+    const all = ids.map((id) => own.get(id)!).reduce((a, b) => combine(a, b, fromRows));
     const { status, reasons, gaps, repeatedRows } = judgeFiles(files);
     // FR 7: the row's currency is the one chosen on the head file, also before the other files are put into it.
     const choice = at.get(`account-currency:${fileId}:${OWN_ACCOUNT}`);
@@ -312,12 +319,16 @@ export function accountRows(
   );
   const at = new Map(standing.map((d) => [d.slot, d.decision]));
   const rows: AccountRow[] = [];
+  // The offers taken from the rows' balances, not from a printed closing one.
+  const fromRows = new Set<Offered>();
   for (const f of reviews) {
     const found = f.checks.accounts;
     if (!found) {
       // IMP-08@main-flows FR 8 (G3): the file's one account — the person's decision on it, once there is one.
       const d = at.get(`file-account:${f.batchFileId}:${OWN_ACCOUNT}`);
       const decided = d?.kind === "file-account" ? d : null;
+      const offered = suggestedBalanceOf(f, standing);
+      if (f.checks.bounds.closing === null) fromRows.add(offered);
       rows.push({
         parts: [{ fileId: f.batchFileId, key: null }],
         name: decided?.action === "create" ? (decided.name ?? null) : (f.checks.detected?.mask ?? null),
@@ -343,7 +354,7 @@ export function accountRows(
         awaitsConfirmation: false,
         balances: decided?.balances ?? [],
         addCurrencies: decided?.action === "existing" ? (decided.addCurrencies ?? []) : [],
-        suggestedBalance: suggestedBalanceOf(f, standing),
+        suggestedBalance: offered,
         mergedRows: 0,
         mergedFrom: [],
         reissuedOf: reissuedOf(f.checks.detected?.reissuedAccountIds).reissuedAccountIds ?? [],
@@ -417,7 +428,7 @@ export function accountRows(
   const merged: AccountRow[] = [];
   const shared: AccountRow[][] = [];
   const byAccount = new Map<string, number>();
-  for (const r of joinRows(rows, reviews, at, groups)) {
+  for (const r of joinRows(rows, reviews, at, groups, fromRows)) {
     const at2 = r.accountId === null ? undefined : byAccount.get(r.accountId);
     if (at2 === undefined) {
       if (r.accountId !== null) byAccount.set(r.accountId, merged.length);
@@ -425,7 +436,7 @@ export function accountRows(
       shared.push([r]);
       continue;
     }
-    merged[at2] = combine(merged[at2]!, r);
+    merged[at2] = combine(merged[at2]!, r, fromRows);
     shared[at2]!.push(r);
   }
   return merged.map((r, i) => (shared[i]!.length > 1 ? provenShare(r, shared[i]!, reviews, forms) : r));

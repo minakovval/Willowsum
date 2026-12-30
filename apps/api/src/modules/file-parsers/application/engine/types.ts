@@ -234,6 +234,13 @@ export interface EngineGroup {
   readonly closing: string | null;
   /** The printed opening balance, as `GroupStatus.opening`. */
   readonly opening: string | null;
+  /** As `GroupStatus.unreconciled` and `.checks`: the rows nothing proves and what was checked. */
+  readonly unreconciled: readonly number[];
+  readonly checks: readonly {
+    readonly kind: string;
+    readonly state: string;
+    readonly unlinked: readonly number[];
+  }[];
 }
 
 export interface EngineStatus {
