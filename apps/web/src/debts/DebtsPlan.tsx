@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { useI18n } from "@willowsum/i18n";
 import { AmountField, Button, DateField, Field, Icon, IconButton, Select } from "@willowsum/ui";
-import { accountSettingsPath } from "../routing/routes.ts";
+import { accountPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useSavePlan, useScenario, type Calculation, type Debt, type Scenario } from "./api.ts";
 import { formatAmount, formatMonth } from "./format.ts";
@@ -42,8 +42,12 @@ export function DebtsPlan({
         {debt.plan ? (
           <span className="debts-badge debts-badge--muted">{t("debts.plan.savedBadge")}</span>
         ) : null}
-        <a className="ws-button" href={hrefFor(accountSettingsPath(debt.accountId))}>
-          {t("debts.plan.openSettings")}
+        <a
+          className="ws-button"
+          href={hrefFor(accountPath(debt.accountId))}
+          aria-label={t("debts.openAccount.named", { name: debt.name })}
+        >
+          {t("debts.openAccount")}
         </a>
       </div>
       <ScenarioPanel key={debt.accountId} debt={debt} refresh={refresh} today={today} />

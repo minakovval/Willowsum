@@ -73,6 +73,8 @@ const HANDLERS: Record<string, Reply> = {
   "POST /v1/accounts/duplicate-check": { status: 200, body: { duplicate: null } },
   "POST /v1/accounts": { status: 201, body: { id: NEW_ID } },
   "GET /v1/categories": { status: 200, body: { groups: [] } },
+  "GET /v1/goals": { status: 200, body: { goals: [] } },
+  "POST /v1/goals": { status: 201, body: { id: NEW_ID } },
   "GET /v1/duplicate-proposals": { status: 200, body: { items: [], count: 0, more: false } },
   "GET /v1/transaction-review": { status: 200, body: { count: 0 } },
 };
@@ -189,6 +191,38 @@ describe("UX-09@ds FR: the way back from a screen (UX guide 11.5)", () => {
     },
   );
 
+  it("UX-09@poc FR 14: the address of «Ціль» opens the form «Нова ціль» over «Цілі», also after a reload", async () => {
+    await walk("#/planning/goals/new");
+    expect(await screen.findByRole("dialog", { name: "Нова ціль" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, hidden: true }).textContent).toBe("Цілі");
+    expect(screen.queryByText("Тут поки нічого немає")).toBeNull();
+  });
+
+  it.each(["#/planning/goals", "#/planning/budget"])(
+    "UX-09@poc FR 9, FR 14: the cross of «Нова ціль» opened from %s returns there",
+    async (from) => {
+      await walk(from, "#/planning/goals/new");
+      const form = await screen.findByRole("dialog", { name: "Нова ціль" });
+      act(() => void fireEvent.click(within(form).getByRole("button", { name: "Закрити" })));
+      await at(from);
+      expect(screen.queryByRole("dialog")).toBeNull();
+    },
+  );
+
+  it("UX-09@poc FR 14: a goal saved from «+ Додати → Ціль» opens on «Цілі», and «Назад» does not reopen the form", async () => {
+    await walk("#/planning/budget", "#/planning/goals/new");
+    const form = await screen.findByRole("dialog", { name: "Нова ціль" });
+    fireEvent.change(within(form).getByRole("textbox", { name: /^Назва/ }), { target: { value: "Диван" } });
+    fireEvent.change(within(form).getByRole("textbox", { name: /^Цільова сума/ }), {
+      target: { value: "1500" },
+    });
+    await act(async () => within(form).getByRole("button", { name: "Створити ціль" }).click());
+    await at(`#/planning/goals?goal=${NEW_ID}`);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await back();
+    expect(hash()).toBe("#/planning/budget");
+  });
+
   it("UX-09@ds: a saved account goes back to «Рахунки», and «Назад» does not reopen the form", async () => {
     await walk("#/planning/budget", "#/money/accounts", "#/money/accounts/new");
     const dialog = () => screen.getByRole("dialog", { name: "Новий рахунок" });
@@ -263,6 +297,15 @@ describe("UX-09@ds FR: the way back from a screen (UX guide 11.5)", () => {
     // The closed screen is replaced, so «Назад» does not bounce back into it.
     await back();
     expect(hash()).not.toBe(screenAt);
+  });
+
+  it("UX-09@ds, FR 14: with no origin (a direct link or a reload) «Нова ціль» closes to «Цілі»", async () => {
+    await go("#/planning/budget");
+    await walk("#/planning/goals/new");
+    await cross();
+    await at("#/planning/goals");
+    await back();
+    expect(hash()).toBe("#/planning/budget");
   });
 
   it("UX-09@ds: after the way back «Назад» goes further back, not into the closed screen again", async () => {

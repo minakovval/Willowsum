@@ -656,14 +656,14 @@ describe("BUD-17@poc «Бюджет → План» (S-126)", () => {
 });
 
 describe("BUD-17@poc: the lock of a debt row", () => {
-  it("BUD-17@poc: the lock is a button that says where the amount comes from and links to the account settings; Esc closes it and returns the focus", async () => {
+  it("BUD-17@poc: the lock is a button that says where the amount comes from and links to the card of the account; Esc closes it and returns the focus", async () => {
     show(api().client);
     const lock = await screen.findByRole("button", { name: "лише для читання" });
     fireEvent.click(lock);
     const dialog = screen.getByRole("dialog", { name: /Автокредит/ });
-    expect(dialog.textContent).toContain("Мінімальний платіж береться з умов боргу. Змінити його можна там.");
-    const link = within(dialog).getByRole("link", { name: "Налаштування: Автокредит" });
-    expect(link.getAttribute("href")).toContain(LOAN);
+    expect(dialog.textContent).toContain("Мінімальний платіж береться з умов боргу.");
+    const link = within(dialog).getByRole("link", { name: "Відкрити рахунок «Автокредит»" });
+    expect(link.getAttribute("href")).toBe(`#/money/accounts/${LOAN}`);
     expect(document.activeElement).toBe(link);
     fireEvent.keyDown(link, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();

@@ -143,7 +143,10 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
   const incomeOptions = incomeCategories(tree);
   const spending = wizard.fromSpending;
   const [step, setStep] = useState(0);
-  const [method, setMethod] = useState<Method>(spending.available ? "spending" : "zero");
+  // «Почати з нуля» of the empty «Бюджет» names its way in the address (BUD-02@PoC FR 2); a reload keeps it.
+  const [method, setMethod] = useState<Method>(() =>
+    spending.available && !window.location.hash.endsWith("?method=zero") ? "spending" : "zero",
+  );
   const [startId, setStartId] = useState<Start["start"] | null>(null);
   const [incomes, setIncomes] = useState<readonly IncomeRow[]>([]);
   const [limits, setLimits] = useState<ReadonlyMap<string, string | null>>(new Map());

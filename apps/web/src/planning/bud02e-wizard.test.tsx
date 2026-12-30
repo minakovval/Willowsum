@@ -379,6 +379,21 @@ describe("BUD-02@poc e) S-124 «Ліміти» and the creation", () => {
     expect(body.incomePlans).toBeUndefined();
   });
 
+  it("BUD-02@poc FR 2: the wizard opened by «Почати з нуля» has that way chosen and starts with empty amounts", async () => {
+    window.location.hash = "#/planning/budget/new?method=zero";
+    const api = mount();
+    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    expect((screen.getByRole("radio", { name: /Почати з нуля/ }) as HTMLInputElement).checked).toBe(true);
+    next();
+    fireEvent.click((await screen.findAllByRole("radio"))[1]!);
+    next();
+    await screen.findByRole("heading", { name: "Ліміти категорій" });
+    expect((screen.getByRole("textbox", { name: "Ліміт: Продукти" }) as HTMLInputElement).value).toBe("");
+    await create();
+    await waitFor(() => expect(postBody(api)).toBeTruthy());
+    expect(postBody(api).limits).toEqual([]);
+  });
+
   it("BUD-02 e) error state: a refused creation shows the error and keeps the entered amounts", async () => {
     const api = mount({ "POST /v1/budget": problem(500, "INTERNAL") });
     await screen.findByRole("heading", { name: "Як створити бюджет?" });
