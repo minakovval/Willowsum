@@ -6478,6 +6478,7 @@ export const uk = {
   "importCard.inFile": "У файлі:",
   "importCard.fileRow.asked": "про цю колонку питання",
   "importCard.fileRow.caption": "Рядок {row} файлу",
+  "importCard.fileRow.failed": "Не вдалося показати рядок файлу.",
   "importCard.fileRow.hide": "Згорнути рядок",
   "importCard.fileRow.more.few": "ще {count} колонки",
   "importCard.fileRow.more.many": "ще {count} колонок",

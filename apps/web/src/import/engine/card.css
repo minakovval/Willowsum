@@ -76,9 +76,6 @@
   gap: var(--ws-space-1);
   min-width: 0;
 }
-.imp-filerow-loading {
-  min-block-size: 72px;
-}
 .imp-filerow-scroll {
   overflow-x: auto;
   border: 1px solid var(--ws-line);

@@ -1,19 +1,12 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, Skeleton } from "@willowsum/ui";
+import { Button, ErrorState, Skeleton } from "@willowsum/ui";
 import { useAuthApi } from "../../auth/api.ts";
 import { columnName } from "../OriginalPane.tsx";
 import { loadOriginal, ORIGINAL_PAGE_ROWS, type OriginalPage } from "../originalApi.ts";
 import type { Reading } from "./readingApi.ts";
 import { alignedCells, askedColumns, isSum, tableOfRow, visibleColumns, type Shown } from "./rowColumns.ts";
 import "./card.css";
-
-interface Loaded {
-  readonly cells: readonly string[];
-  /** The rows of the pages read, the table's own names among them. */
-  readonly rows: OriginalPage["rows"];
-  readonly header: readonly string[] | null;
-}
 
 /**
  * ENG-08@engine FR 2: one row of the file under the file's own column names, the cells as the file prints them. Where
@@ -31,49 +24,49 @@ export function FileRow(props: {
   const { t } = useI18n();
   const api = useAuthApi();
   const table = reading ? tableOfRow(reading, row) : null;
-  const columns = table?.columns;
-  /** Undefined while the file is read; null — the card stands without the row. */
-  const [loaded, setLoaded] = useState<Loaded | null | undefined>(undefined);
+  /** Undefined while the file is read; null — the page has no such row, and the card stands without it. */
+  const [loaded, setLoaded] = useState<OriginalPage["rows"] | "failed" | null | undefined>(undefined);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
-    const read = async (): Promise<Loaded | null> => {
+    const read = async (): Promise<OriginalPage["rows"] | "failed" | null> => {
       const page = Math.ceil(row / ORIGINAL_PAGE_ROWS);
       const o = await loadOriginal(api, batchId, fileId, page);
-      const cells = o.ok ? o.data.rows.find((r) => r.row === row)?.cells : undefined;
-      if (!o.ok || !cells) return null;
+      if (!o.ok) return "failed";
+      if (!o.data.rows.some((r) => r.row === row)) return null;
       let rows = o.data.rows;
-      const at = o.data.headerRow ?? null;
-      const headerPage = at === null ? page : Math.ceil(at / ORIGINAL_PAGE_ROWS);
+      const headerPage = o.data.headerRow ? Math.ceil(o.data.headerRow / ORIGINAL_PAGE_ROWS) : page;
       if (headerPage !== page) {
         const first = await loadOriginal(api, batchId, fileId, headerPage);
         if (first.ok) rows = [...first.data.rows, ...rows];
       }
-      return { cells, rows, header: rows.find((r) => r.row === at)?.cells ?? null };
+      return rows;
     };
-    // «Відкрити файл» shows the same row and says what went wrong.
     void read().then(
       (x) => live && setLoaded(x),
-      () => live && setLoaded(null),
+      () => live && setLoaded("failed"),
     );
     return () => {
       live = false;
     };
-  }, [api, batchId, fileId, row]);
+  }, [api, batchId, fileId, row, attempt]);
 
-  if (loaded === undefined)
-    return (
-      <div className="imp-filerow-loading">
-        <Skeleton variant="block" height={72} />
-      </div>
-    );
+  if (loaded === undefined) return <Skeleton variant="block" height={72} />;
+  const retry = () => {
+    setLoaded(undefined);
+    setAttempt(attempt + 1);
+  };
+  if (loaded === "failed")
+    return <ErrorState role="alert" text={t("importCard.fileRow.failed")} onRetry={retry} />;
   if (!loaded) return null;
-  const aligned = columns ? alignedCells(columns, loaded.rows, row, loaded.header) : null;
+  const aligned = table ? alignedCells(table.columns, loaded, row) : null;
   if (!table || !aligned)
     return (
       <p className="imp-note">
         {t("importCard.inFile")}{" "}
-        {loaded.cells
-          .filter((c) => c.trim() !== "")
+        {loaded
+          .find((r) => r.row === row)!
+          .cells.filter((c) => c.trim() !== "")
           .map((c, i) => (
             <span key={i}>
               {i > 0 ? " · " : null}
@@ -103,8 +96,8 @@ function RowTable(props: {
     setWide(box.scrollWidth > box.clientWidth);
   }, [whole, shown]);
   const hidden = shown.all.length - shown.few.length;
-  const rule = new Intl.PluralRules(locale === "uk" ? "uk-UA" : "en-GB").select(hidden);
-  const form = rule === "one" || rule === "few" || rule === "many" ? rule : "other";
+  // Of whole numbers uk and en answer only with the forms that have a key.
+  const form = new Intl.PluralRules(locale === "uk" ? "uk-UA" : "en-GB").select(hidden);
   const cls = (c: Shown) =>
     [marked.has(c.column) ? "imp-filerow-asked" : "", isSum(c) ? "imp-filerow-sum" : ""].join(" ").trim() ||
     undefined;

@@ -13,23 +13,23 @@ describe("ENG-08@engine FR 2: the cells of the row under the file's own column n
   it("ENG-08@engine FR2: a column number indexes the cells of a shifted table", () => {
     const rows = page(["Bank", "", ""], ["", "Date", "Sum"], ["", "01.02", "5"]);
     const table = columns(["", "unused"], ["Date", "date"], ["Sum", null]);
-    expect(alignedCells(table, rows, 3, rows[1]!.cells)).toEqual(["", "01.02", "5"]);
+    expect(alignedCells(table, rows, 3)).toEqual(["", "01.02", "5"]);
   });
 
-  it("ENG-08@engine FR2: of a book whose sheets order their columns differently the cells are found by the header", () => {
+  it("ENG-08@engine FR2: a book whose sheets share the column order is read by place, another order is not", () => {
     const rows = page(["Date", "Sum", "Note", "Рахунок"], ["01.02", "5", "tea", "B"]);
-    const table = columns(["Note", null], ["Date", "date"], ["Sum", "amount"]);
-    expect(alignedCells(table, rows, 2, rows[0]!.cells)).toEqual(["tea", "01.02", "5"]);
+    const same = columns(["Date", "date"], ["Sum", "amount"], ["Note", null]);
+    expect(alignedCells(same, rows, 2)).toEqual(["01.02", "5", "tea"]);
+    expect(alignedCells(columns(["Note", null], ["Date", "date"], ["Sum", "amount"]), rows, 2)).toBeNull();
   });
 
-  it("ENG-08@engine FR2: names that cannot be matched to the cells are not guessed", () => {
+  it("ENG-08@engine FR2: names that match no row above are not guessed; a table with no header is read by place", () => {
     const rows = page(["Date", "Sum"], ["01.02", "5"]);
-    expect(alignedCells(columns(["Posted", null], ["Total", null]), rows, 2, rows[0]!.cells)).toBeNull();
-  });
-
-  it("ENG-08@engine FR2: a table with no header is read by place", () => {
-    const table = columns([null, "date"], [null, null]);
-    expect(alignedCells(table, page(["01.02", "5"]), 1, null)).toEqual(["01.02", "5"]);
+    expect(alignedCells(columns(["Posted", null], ["Total", null]), rows, 2)).toBeNull();
+    expect(alignedCells(columns([null, "date"], [null, null]), page(["01.02", "5"]), 1)).toEqual([
+      "01.02",
+      "5",
+    ]);
   });
 
   it("ENG-08@engine FR2: the row's table is the last one that starts at or before its record", () => {
@@ -63,22 +63,9 @@ describe("ENG-08@engine FR 2: the columns the open question is about", () => {
   });
 
   it("ENG-08@engine FR2: a question that names no column is about the columns of its role", () => {
-    const table = {
-      firstRecord: 0,
-      rows: 1,
-      columns: columns(["Date", "date"], ["Sum", "amount"], ["Left", "balance"]),
-    };
-    const reading = readingOf(
-      [
-        {
-          field: "direction",
-          variants: ["as-marked", "reversed"].map((value) => ({
-            answers: { tables: { "0": { direction: [{ field: "table", value: value as "reversed" }] } } },
-          })),
-        },
-      ],
-      { tables: [{ ...readingOf([]).tables[0]!, ...table }] },
-    );
+    const table = { ...readingOf([]).tables[0]!, columns: columns(["Date", "date"], ["Sum", "amount"]) };
+    const variants = [{ answers: {} }, { answers: {} }];
+    const reading = readingOf([{ field: "direction", variants }], { tables: [table] });
     expect([...askedColumns(reading, 0, ["0:direction"])]).toEqual([1]);
   });
 });

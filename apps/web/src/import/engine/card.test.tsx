@@ -122,7 +122,6 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply> = {}) {
         columns: 3,
         width: 3,
         rows: [
-          // The names over the columns are those of the reading.
           { row: 1, cells: m.reading?.tables[0]?.columns.map((c) => c.header ?? "") ?? [] },
           { row: 2, cells: ["03.04.2024", "Netflix", "12.50"] },
           { row: 3, cells: ["04.04.2024", "Market", "1.234"] },
@@ -155,7 +154,6 @@ const choices = (of: HTMLElement) =>
         .getAllByRole("button")
         .map((b) => plain(b.textContent)),
     );
-/** The rows of the file the card shows, each as its cells. */
 const fileRows = (of: HTMLElement) =>
   [...of.querySelectorAll(".imp-filerow tbody tr")].map((tr) =>
     [...tr.children].map((td) => plain(td.textContent)).join(" · "),

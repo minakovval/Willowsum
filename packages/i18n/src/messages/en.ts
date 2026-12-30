@@ -6535,6 +6535,7 @@ export const en: Messages = {
   "importCard.inFile": "In the file:",
   "importCard.fileRow.asked": "the question is about this column",
   "importCard.fileRow.caption": "Row {row} of the file",
+  "importCard.fileRow.failed": "Could not show the row of the file.",
   "importCard.fileRow.hide": "Collapse the row",
   "importCard.fileRow.more.few": "{count} more columns",
   "importCard.fileRow.more.many": "{count} more columns",

@@ -6,10 +6,6 @@ type Table = Reading["tables"][number];
 type Column = Table["columns"][number];
 type FileLine = { readonly row: number; readonly cells: readonly string[] };
 
-/** The column the reading adds with the sheet's name to a book it joined into one table (file-parsers). */
-const SHEET_ACCOUNT_HEADER = "Рахунок";
-const FEW = 6;
-
 export const headerText = (header: string | null | undefined): string =>
   (header ?? "").replace(/[\p{Cf}\p{Cc}\s]+/gu, " ").trim();
 
@@ -21,32 +17,21 @@ export function tableOfRow(reading: Reading, row: number): Table | null {
 }
 
 /**
- * The cells of `row` in the order of `columns`, or null where the original does not prove whose they are. A column
- * number indexes the cells of the file, checked by the row of the table's own names above; of a book joined into one
- * table (its sheets may order columns differently) they are found by name, the n-th of equal names by the n-th.
+ * The cells of `row` in the order of `columns`, or null where the original does not prove whose they are: a column
+ * number indexes the cells of the file, checked by a row of the table's own names above.
  */
 export function alignedCells(
   columns: readonly Column[],
   rows: readonly FileLine[],
   row: number,
-  headerCells: readonly string[] | null,
 ): readonly string[] | null {
   const cells = rows.find((r) => r.row === row)?.cells;
   if (!cells) return null;
-  const byPlace = () => columns.map((c) => cells[c.column] ?? "");
   const names = columns.map((c) => headerText(c.header));
-  if (names.every((n) => n === "")) return byPlace();
   const fits = (header: readonly string[]) =>
     columns.every((c, i) => c.column >= header.length || headerText(header[c.column]) === names[i]);
-  if (rows.some((r) => r.row < row && fits(r.cells))) return byPlace();
-  if (headerCells?.at(-1) !== SHEET_ACCOUNT_HEADER) return null;
-  const joined = headerCells.map(headerText);
-  const at = names.map((name, i) => {
-    let skip = names.slice(0, i).filter((n) => n === name).length;
-    return joined.findIndex((n) => n === name && skip-- === 0);
-  });
-  if (at.some((x, i) => x < 0 && names[i] !== "")) return null;
-  return at.map((x) => cells[x] ?? "");
+  const proven = names.every((n) => n === "") || rows.some((r) => r.row < row && fits(r.cells));
+  return proven ? columns.map((c) => cells[c.column] ?? "") : null;
 }
 
 const AMOUNTS = ["amount", "amount-in-currency", "debit", "credit"];
@@ -65,10 +50,8 @@ const ABOUT: Readonly<Record<string, readonly string[]>> = {
   state: ["state"],
 };
 
-type TableAnswers = NonNullable<Answers["tables"]>[string];
-
 /** The columns one answer names. */
-function named(a: TableAnswers | undefined): number[] {
+function named(a: NonNullable<Answers["tables"]>[string] | undefined): number[] {
   const { amount, balance } = (a?.roles ?? {}) as { amount?: unknown; balance?: unknown };
   const sums = amount && typeof amount === "object" ? Object.values(amount) : [amount];
   return [a?.primaryDate, balance, ...sums].filter((x) => typeof x === "number");
@@ -120,18 +103,17 @@ export function visibleColumns(
       cell: cells[i] ?? "",
     }))
     .filter((c) => c.header !== "" || c.cell.trim() !== "");
+  /** Infinity — nothing to show among the few. */
   const rank = (c: Shown) => {
     if (asked.has(c.column)) return 0;
     const at = RANKS.findIndex((roles) => roles.includes(c.role ?? ""));
     if (at >= 0) return at + 1;
-    return c.cell.trim() === "" ? null : RANKS.length + 1;
+    return c.cell.trim() === "" ? Infinity : RANKS.length + 1;
   };
-  const ranked = all.flatMap((c) => {
-    const r = rank(c);
-    return r === null ? [] : [{ c, r }];
-  });
-  ranked.sort((a, b) => a.r - b.r || a.c.column - b.c.column);
-  const few = new Set(ranked.slice(0, Math.max(FEW, asked.size)).map((x) => x.c));
+  const ranked = all
+    .filter((c) => rank(c) < Infinity)
+    .sort((a, b) => rank(a) - rank(b) || a.column - b.column);
+  const few = new Set(ranked.slice(0, Math.max(6, asked.size)));
   return { all, few: all.filter((c) => few.has(c)) };
 }
 
