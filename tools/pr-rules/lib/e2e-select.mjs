@@ -150,7 +150,11 @@ export function selectE2e(files, { root = process.cwd(), truncated = false, engi
     }
   }
   // Added whatever the tree holds: a missing spec fails the job (Playwright finds no tests) instead of being skipped.
-  if (names.some(e2eA11y)) chosen.add(E2E_A11Y_SPEC);
+  if (names.some(e2eA11y)) {
+    // Nothing else chosen although the job had to run for another path (a deleted spec): it ran every spec; keep that.
+    if (!chosen.size && names.some((n) => E2E_HARNESS.test(n) || e2eWebScreen(n))) return ALL;
+    chosen.add(E2E_A11Y_SPEC);
+  }
   if (![...chosen].every((s) => SPEC_NAME.test(s))) return ALL;
   return chosen.size ? { run: true, all: false, specs: [...chosen].sort() } : NONE;
 }

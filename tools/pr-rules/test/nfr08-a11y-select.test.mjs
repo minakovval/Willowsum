@@ -63,3 +63,7 @@ test('the daily check of main asks a PR for this run only when it was merged und
   assert.equal(jobsToRun(files('packages/ui/src/index.ts'), { a11y: false }).e2e, false);
   assert.ok(Date.parse(E2E_A11Y_FROM) > Date.parse('2026-12-30T00:00:00Z'));
 });
+
+test('a deleted spec beside a UI file still runs every spec, as before the rule', () => {
+  assert.equal(sel('apps/web/e2e/gone.spec.ts', 'packages/ui/src/index.ts').all, true);
+});

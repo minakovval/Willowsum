@@ -472,3 +472,11 @@ test('heavy tests once: a merge before the e2e of a re-run of the draft run itse
   assert.match(ci(r(302, 'e2e', 'failure', '10:03', '10:10'))[0] ?? '', /важкі тести відкладено/);
   assert.deepEqual(ci(r(302, 'e2e', 'success', '09:42', '09:55')), []);
 });
+
+test('owner 2026-12-30: the daily check asks a UI PR for e2e only when it was merged under the rule', () => {
+  const e2e = { id: 300, name: 'e2e', app: 'github-actions', status: 'completed', conclusion: 'skipped', completed_at: '2026-11-12T09:50:00Z' };
+  const ci = (merged_at) =>
+    findings(input({ pulls: [pr({ merged_at, requiredJobs: [...JOBS, 'e2e'], checkRuns: [...green(), e2e] })] })).filter((f) => /e2e: skipped/.test(f.message));
+  assert.equal(ci('2026-12-30T10:00:00Z').length, 0);
+  assert.equal(ci('2026-12-31T10:00:00Z').length, 1);
+});

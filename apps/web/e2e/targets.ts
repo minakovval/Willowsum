@@ -6,9 +6,9 @@
  * `findTargetProblems` runs inside the page (Playwright serialises it), so it is self-contained. Checked are the visible,
  * enabled interactive elements: native controls and the interactive ARIA roles. It scrolls the page.
  *
- * - `target` (DS-14@ds FR 7, AC8; NFR-08@ds): the real hit area is at least 44 × 44 CSS px, under 1 px of rounding
- *   allowed. The visible control may be smaller (an invisible `::after` extends it), so the area is probed with
- *   `elementFromPoint`, not read from the box; a press on the control's `<label>` counts.
+ * - `target` (DS-14@ds FR 7, AC8; NFR-08@ds): the real hit area is at least 44 × 44 CSS px. The probed square is 42.4 px,
+ *   i.e. up to 1.6 px of rounding slack. The visible control may be smaller (an invisible `::after` extends it), so the
+ *   area is probed with `elementFromPoint`, not read from the box; a press on the control's `<label>` counts.
  * - `hint` (CMP-25, CMP-59): a button or link that shows only an icon has our tooltip (`aria-describedby` to a
  *   `role="tooltip"` element); a native `title` alone is not one.
  *
@@ -169,7 +169,13 @@ export function findTargetProblems(): TargetProblem[] {
     el.getAttribute("aria-expanded") === "true" &&
     (el.hasAttribute("aria-haspopup") || el.classList.contains("ws-icon-button-info"));
 
-  for (const el of document.body.querySelectorAll(INTERACTIVE)) {
+  const all = [...document.body.querySelectorAll(INTERACTIVE)];
+  // Read before anything scrolls: a route link (`#/…`) scrolled above the window later is not a skip link.
+  const skipLinks = new Set(
+    all.filter((el) => el.matches("a[href^='#']") && el.getBoundingClientRect().bottom <= 0),
+  );
+
+  for (const el of all) {
     if (el.matches(":disabled") || el.closest("[aria-disabled='true'], [inert]") || behindDialog(el))
       continue;
     const byLabel = labelsOf(el).some(drawn);
@@ -182,8 +188,7 @@ export function findTargetProblems(): TargetProblem[] {
         detail: `«${name(el)}» shows only an icon and has no tooltip`,
       });
 
-    const skipLink = el.matches("a[href^='#']") && el.getBoundingClientRect().bottom <= 0;
-    if (skipLink || inRunningText(el) || hitAreaFits(el)) continue;
+    if (skipLinks.has(el) || inRunningText(el) || hitAreaFits(el)) continue;
     const box = el.getBoundingClientRect();
     problems.push({
       kind: "target",
