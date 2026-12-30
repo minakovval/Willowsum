@@ -13,9 +13,18 @@
   display: grid;
   gap: var(--ws-space-2);
 }
+.imp-card-field h3,
 .imp-card-field h4,
 .imp-card-field p {
   margin: 0;
+}
+/* A question right under the step's title is an `h3` and looks as the `h4` inside a card does. */
+.imp-card-field h3 {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: bold;
+  line-height: inherit;
+  letter-spacing: inherit;
 }
 .imp-card-filled {
   display: grid;

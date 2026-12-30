@@ -15,6 +15,7 @@ import {
   type SplitRecord,
   type TableRoles,
 } from "../index.ts";
+import { expectLinearGrowth } from "../../../growth.test-helper.ts";
 
 // Synthetic readers: an ISO date and a plain decimal. Roles are what a caller would know; the finder names none.
 const readDate: TableRoles["readDate"] = (cell) =>
@@ -680,15 +681,25 @@ describe("ENG-02@engine FR 4: nothing is lost outside a table", () => {
 
 describe("ENG-02@engine FR 7: cost", () => {
   it("ENG-02@engine FR 7: 100 000 records and long runs of titles are read in linear time", () => {
-    const rows = Array.from({ length: 60_000 }, (_, i) => [day(i), "Shop", `-${i}.00`, "", "x"]);
-    const titles = Array.from({ length: 40_000 }, (_, i) => ["Name", i % 2 ? "Two" : "One", "", "", ""]);
-    for (const cells of [
-      [...rows, ...titles],
-      [...titles, ...rows],
-      rows.flatMap((row, i) => (i % 3 ? [row] : [row, titles[i % titles.length]!])),
-      Array.from({ length: 2000 }, () => Array.from({ length: 512 }, () => "1".repeat(60) + "x")),
-    ]) {
-      const started = performance.now();
+    /** The four hostile shapes, each 1/`part` of the full size. */
+    const shapes = (part: number) => {
+      const rows = Array.from({ length: 60_000 / part }, (_, i) => [day(i), "Shop", `-${i}.00`, "", "x"]);
+      const titles = Array.from({ length: 40_000 / part }, (_, i) => [
+        "Name",
+        i % 2 ? "Two" : "One",
+        "",
+        "",
+        "",
+      ]);
+      return [
+        () => [...rows, ...titles],
+        () => [...titles, ...rows],
+        () => rows.flatMap((row, i) => (i % 3 ? [row] : [row, titles[i % titles.length]!])),
+        () =>
+          Array.from({ length: 2000 / part }, () => Array.from({ length: 512 }, () => "1".repeat(60) + "x")),
+      ];
+    };
+    const readAll = (cells: string[][]) => () => {
       const tables = findTables(cells);
       try {
         buildLedger(
@@ -698,8 +709,21 @@ describe("ENG-02@engine FR 7: cost", () => {
       } catch (error) {
         expect(error).toBeInstanceOf(NothingToImportError);
       }
-      expect(performance.now() - started).toBeLessThan(20_000);
-    }
+    };
+    // A sixteenth keeps the measuring cheap: the full size dominates this test and is read once.
+    const part = shapes(16);
+    shapes(1).forEach((full, i) => expectLinearGrowth(16, readAll(part[i]!()), readAll(full())));
+  }, 120_000);
+
+  it("ENG-02@engine FR 7: a wide table is read in time that grows with its columns", () => {
+    const table = (columns: number) =>
+      Array.from({ length: 2000 }, () => Array.from({ length: columns }, () => "1".repeat(60) + "x"));
+    const [narrow, wide] = [table(32), table(512)];
+    expectLinearGrowth(
+      16,
+      () => findTables(narrow),
+      () => findTables(wide),
+    );
   }, 120_000);
 });
 
@@ -881,9 +905,11 @@ describe("ENG-02@engine FR 4, FR 8: a money row is never lost or changed without
   });
 
   it("ENG-02@engine FR 7: the time for many numbered titles in a row does not grow with their square", () => {
-    const run = Array.from({ length: 100_000 }, () => ["Date", "Payee", "Total 2026"]);
-    const start = performance.now();
-    findTables([HEADER.split(";"), ["2026-03-01", "Shop", "-1"], ...run, ["2026-03-02", "Bar", "-2"]]);
-    expect(performance.now() - start).toBeLessThan(5000);
+    const titled = (length: number) => {
+      const run = Array.from({ length }, () => ["Date", "Payee", "Total 2026"]);
+      const cells = [HEADER.split(";"), ["2026-03-01", "Shop", "-1"], ...run, ["2026-03-02", "Bar", "-2"]];
+      return () => findTables(cells);
+    };
+    expectLinearGrowth(8, titled(12_500), titled(100_000));
   }, 60_000);
 });

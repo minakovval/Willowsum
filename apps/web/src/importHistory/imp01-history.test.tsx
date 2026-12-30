@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { I18nProvider } from "@willowsum/i18n";
+import { formatDate, formatDateTime, I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
@@ -73,6 +73,10 @@ function api(items: unknown[] | Reply, extra: Record<string, Reply | (() => Repl
   });
 }
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 beforeEach(() => {
   installMatchMedia({ width: 1280 });
   resetAuthState();
@@ -113,6 +117,27 @@ describe("IMP-01@poc FR 9 — the record of a batch in the history", () => {
     expect(within(cells[7]!).getByText("Залишок збігається")).toBeTruthy();
     expect(within(cells[7]!).getByText("Розбіжність, залишок без змін")).toBeTruthy();
   });
+
+  it.each([
+    ["2026-11-03T09:14:00Z", "2026-11-03", "11:14"],
+    // Near midnight the local day is not the UTC day: the two lines name the same day as the full text.
+    ["2026-11-02T22:30:00Z", "2026-11-03", "00:30"],
+  ])(
+    "IMP-01@poc FR 9: %s shows the local date with the time under it; the toggle keeps the full text",
+    async (appliedAt, date, time) => {
+      vi.stubEnv("TZ", "Europe/Kyiv");
+      renderAt(HISTORY_AT, api([record({ appliedAt })]).client);
+      const table = await screen.findByRole("table", { name: "Історія імпорту" });
+      const cell = within(within(table).getAllByRole("row")[1]!).getAllByRole("cell")[0]!;
+      const toggle = within(cell).getByRole("button");
+      // The message joins the parts of a date with non-breaking spaces.
+      expect(toggle.getAttribute("aria-label")!.replace(/\s/g, " ")).toContain(
+        formatDateTime("uk", appliedAt, "Europe/Kyiv"),
+      );
+      const lines = [...toggle.querySelectorAll(".ws-tx-when > span")].map((line) => line.textContent);
+      expect(lines).toEqual([formatDate("uk", date), time]);
+    },
+  );
 
   it("IMP-01@poc FR 9: the author, versions, template or profile and the link to the original are in the batch's expandable row, which toggles aria-expanded", async () => {
     renderAt(HISTORY_AT, api([record()]).client);

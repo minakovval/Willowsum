@@ -380,6 +380,16 @@ describe("ENG-08@engine: the step «Рахунки» of a file read by the new e
     expect(first.getByText("Ваша відповідь:")).toBeTruthy();
   });
 
+  it.each([
+    ["apart from the cards, under the step's title", TWO, 3],
+    ["in the card of its account", [row(F1, null, "Card ··4417", { decision: "create" })], 4],
+  ] as const)("ENG-08@engine FR 14: a question %s skips no heading level", async (_where, rows, level) => {
+    const { client } = api({ rows: [...rows], reading: readingOf([moneyField]) });
+    renderAt(at, client);
+    const name = "Залишок — це ваші гроші чи ваш борг?";
+    expect(await screen.findByRole("heading", { level, name })).toBeTruthy();
+  });
+
   it("ENG-08@engine FR5: a 409 — the file was read again — reads the step anew", async () => {
     const { client, calls } = api({
       reading: readingOf([moneyField]),
