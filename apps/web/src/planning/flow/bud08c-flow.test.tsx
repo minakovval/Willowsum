@@ -535,6 +535,23 @@ describe("BUD-08@poc FR 10, FR 11: the view «Помісячно»", () => {
     ]);
   });
 
+  it("BUD-08@poc FR 10: the descriptions compare finished months only, name all equal ones and are left out below two", async () => {
+    const report = yearReport("ytd", "2026", ["2026-07", "2026-08", "2026-09", "2026-10"]);
+    const nets = ["920.00", "1500.00", "920.00", "9000.00"];
+    report.months = report.months.map((x, i) => ({ ...x, netFlow: m(nets[i]!), savingsRate: "10.0" }));
+    open({ cashflow: { status: 200, body: report } }, url);
+    await screen.findAllByRole("img", { name: /^Чистий потік, / });
+    expect(text()).toMatch(
+      /найвищий — Серпень 2026 \(1 500 €\), найнижчий — Липень 2026 і Вересень 2026 \(920 €\)/,
+    );
+    // Equal rates in every finished month: nothing to single out.
+    expect(text()).not.toContain("найвища —");
+    cleanup();
+    open({ cashflow: { status: 200, body: yearReport("ytd", "2026", ["2026-09", "2026-10"]) } }, url);
+    await screen.findAllByRole("img", { name: /^Чистий потік, / });
+    expect(text()).not.toContain("найвищ");
+  });
+
   it("BUD-08@poc FR 11: the period's rate and the average of the monthly rates are the API's numbers", async () => {
     open({ cashflow: { status: 200, body: yearReport("ytd", "2026", MONTHS) } }, url);
     await screen.findAllByRole("img", { name: /^Чистий потік, / });

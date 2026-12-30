@@ -93,20 +93,24 @@ export async function loadFlow(api: ApiClient, s: FlowState): Promise<Load<FlowD
   };
 }
 
-/** The month of a period that is highest or lowest by `pick` (the first of equal ones); `null` below two values. */
-export function extremesBy(
-  months: readonly FlowMonth[],
-  pick: (m: FlowMonth) => string | null,
-): { high: FlowMonth; low: FlowMonth } | null {
+/**
+ * The months of a period that are highest and lowest by `pick`, all of equal ones; `null` below two values and when
+ * all of them are equal. The caller gives finished months only: a month in progress is not compared (guide 19.5).
+ */
+export function extremesBy<T>(
+  months: readonly T[],
+  pick: (m: T) => string | null,
+): { high: T[]; low: T[] } | null {
   const with_ = months.filter((m) => pick(m) !== null);
   if (with_.length < 2) return null;
-  let high = with_[0]!;
-  let low = with_[0]!;
-  for (const m of with_) {
-    if (new Decimal(pick(m)!).gt(pick(high)!)) high = m;
-    if (new Decimal(pick(m)!).lt(pick(low)!)) low = m;
-  }
-  return { high, low };
+  const values = with_.map((m) => new Decimal(pick(m)!));
+  const max = Decimal.max(...values);
+  const min = Decimal.min(...values);
+  if (max.eq(min)) return null;
+  return {
+    high: with_.filter((_m, i) => values[i]!.eq(max)),
+    low: with_.filter((_m, i) => values[i]!.eq(min)),
+  };
 }
 
 /** `true` when the amount is below zero (the screen explains a negative «Залишилось на рахунках»). */

@@ -535,10 +535,12 @@ function MonthlyView({ data, running }: { data: FlowData; running: string }) {
   }));
   const rate = (r: string | null) =>
     r === null ? t("flow.kpi.rate.none") : formatPercent(locale, r, { digits: 1 });
-  const byMonth = (id: string | null): FlowMonth | undefined => months.find((m) => m.month === id);
-  const high = byMonth(report.totals.highest);
-  const low = byMonth(report.totals.lowest);
-  const rateEnds = extremesBy(months, (m) => m.savingsRate);
+  // BUD-08 FR 10: the descriptions compare finished months only (guide 19.5).
+  const finished = months.filter((m) => m.month < running);
+  const netEnds = extremesBy(finished, (m) => m.netFlow.amount);
+  const rateEnds = extremesBy(finished, (m) => m.savingsRate);
+  const names = (list: readonly FlowMonth[]) =>
+    new Intl.ListFormat(locale === "uk" ? "uk-UA" : "en-GB").format(list.map((m) => named(m.month)));
   const hasFromGoals = months.some((m) => isNonZero(m.fromGoals));
   const dash = t("chart.dash");
 
@@ -587,13 +589,13 @@ function MonthlyView({ data, running }: { data: FlowData; running: string }) {
             <h2 id={`${group}-net`} className="ws-text-label flow-title">
               {t("flow.net.title")}
             </h2>
-            {high && low ? (
+            {netEnds ? (
               <p className="ws-muted flow-card-note">
                 {t("flow.net.note", {
-                  high: named(high.month),
-                  highAmount: money(high.netFlow),
-                  low: named(low.month),
-                  lowAmount: money(low.netFlow),
+                  high: names(netEnds.high),
+                  highAmount: money(netEnds.high[0]!.netFlow),
+                  low: names(netEnds.low),
+                  lowAmount: money(netEnds.low[0]!.netFlow),
                 })}
               </p>
             ) : null}
@@ -639,10 +641,10 @@ function MonthlyView({ data, running }: { data: FlowData; running: string }) {
           {rateEnds ? (
             <p className="ws-muted flow-card-note">
               {t("flow.rate.note", {
-                high: named(rateEnds.high.month),
-                highRate: rate(rateEnds.high.savingsRate),
-                low: named(rateEnds.low.month),
-                lowRate: rate(rateEnds.low.savingsRate),
+                high: names(rateEnds.high),
+                highRate: rate(rateEnds.high[0]!.savingsRate),
+                low: names(rateEnds.low),
+                lowRate: rate(rateEnds.low[0]!.savingsRate),
               })}
             </p>
           ) : null}

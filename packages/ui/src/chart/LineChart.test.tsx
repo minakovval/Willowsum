@@ -255,6 +255,27 @@ describe("CMP-42@poc LineChart", () => {
     expect(d).not.toContain("L");
   });
 
+  it("CMP-42@poc: a series with `legendEnd` shows in the legend the value its line ends with and that date", () => {
+    const { container } = chart({
+      forecast: { today: "2026-08-10", legend: false },
+      series: [
+        {
+          id: "f",
+          name: "Прогноз за темпом",
+          legendEnd: true,
+          points: [
+            { date: "2026-08-10", value: "620.00" },
+            { date: "2027-04-15", value: "1500.00" },
+          ],
+        },
+      ],
+    });
+    const legend = norm(container.querySelector(".ws-chart-legend")?.textContent);
+    expect(legend).toContain("1 500,00 €");
+    expect(legend).not.toContain("620");
+    expect(legend).toContain("на 15 квітня 2027");
+  });
+
   it("CMP-42@poc AC7: with a week step, a hover on 10–16 August 2026 shows the dotted line, a marker on each of three series and the table «на <дата>», «Δ т/т», «%»", () => {
     const daily = (id: string, name: string, base: number): LineSeries => ({
       id,

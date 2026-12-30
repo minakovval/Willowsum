@@ -67,6 +67,8 @@ export interface LineSeries {
    * square, and never split into an actual and a forecast part.
    */
   plan?: boolean;
+  /** The legend shows the value the line ends with and its date, not the value on today (a goal's forecast). */
+  legendEnd?: boolean;
 }
 
 /** A mark on the time axis («Взято кредит»); the details are in the tooltip. */
@@ -449,7 +451,11 @@ function LineChartView({
       : t("chart.tooltip.delta", { period: t(`delta.period.${step}` as "delta.period.day") });
   const open = active !== null && !dismissed && buckets[active] !== undefined;
   const activeBucket = active !== null ? buckets[active] : undefined;
-  const lastValues = series.map((_s, i) => {
+  const endOf = (s: LineSeries) =>
+    s.legendEnd ? [...s.points].sort((a, b) => (a.date < b.date ? -1 : 1)).at(-1) : undefined;
+  const lastValues = series.map((s, i) => {
+    const end = endOf(s);
+    if (end) return end.value;
     const arr = values[i] ?? [];
     // DS-17: the legend shows the value on today, not the end of the forecast.
     for (let k = arr.length - 1; k >= 0; k--) if (arr[k] != null && !ahead[i]?.[k]) return arr[k] ?? null;
@@ -510,15 +516,32 @@ function LineChartView({
     </div>
   ) : (
     <ul className="ws-chart-legend">
-      {legendItems.map(({ s, st, i }) => (
-        <li key={s.id} className="ws-chart-legend-item">
-          <Swatch kind="line" tone={st.tone} dash={st.dash} marker={st.marker} />
-          <TruncatedText text={s.name} className="ws-muted" />
-          {lastValues[i] != null ? (
+      {legendItems.map(({ s, st, i }) => {
+        const end = endOf(s);
+        const value =
+          lastValues[i] != null ? (
             <b className="ws-tabular">{money(locale, lastValues[i] ?? "0", currency)}</b>
-          ) : null}
-        </li>
-      ))}
+          ) : null;
+        return (
+          <li
+            key={s.id}
+            className={end ? "ws-chart-legend-item ws-chart-legend-item--dated" : "ws-chart-legend-item"}
+          >
+            <Swatch kind="line" tone={st.tone} dash={st.dash} marker={st.marker} />
+            <TruncatedText text={s.name} className="ws-muted" />
+            {end ? (
+              <span>
+                {value}{" "}
+                <span className="ws-muted">
+                  {t("chart.legend.onDate", { date: longDate(locale, end.date) })}
+                </span>
+              </span>
+            ) : (
+              value
+            )}
+          </li>
+        );
+      })}
       {forecast && forecast.legend !== false ? (
         <li className="ws-chart-legend-item ws-chart-legend-item--forecast">
           <Swatch

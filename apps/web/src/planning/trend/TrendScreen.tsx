@@ -143,6 +143,8 @@ function TrendScreenBody({ today }: { today: string }) {
     months.map((m) => pick(m)?.amount ?? null);
 
   const ends = extremes(months);
+  const names = (list: readonly TrendMonth[]) =>
+    new Intl.ListFormat(locale === "uk" ? "uk-UA" : "en-GB").format(list.map(label));
   const first = months[0];
   const last = months.at(-1);
   const failure = result.state === "error" ? failureOf(result.failure) : null;
@@ -208,10 +210,10 @@ function TrendScreenBody({ today }: { today: string }) {
             {ends ? (
               <p className="ws-muted trend-note">
                 {t("trend.card.extremes", {
-                  high: label(ends.high),
-                  highAmount: money(ends.high.spent!.amount),
-                  low: label(ends.low),
-                  lowAmount: money(ends.low.spent!.amount),
+                  high: names(ends.high),
+                  highAmount: money(ends.high[0]!.spent!.amount),
+                  low: names(ends.low),
+                  lowAmount: money(ends.low[0]!.spent!.amount),
                 })}{" "}
                 · {t("trend.card.hint")}
               </p>

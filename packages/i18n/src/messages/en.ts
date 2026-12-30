@@ -4166,6 +4166,7 @@ export const en: Messages = {
   "gallery.viewSwitch.errorText": "Could not load the card data.",
   "gallery.viewSwitch.long":
     "A very long title of a card with a chart that does not fit one header line and wraps, Supercalifragilisticexpialidociouswordwithoutspacestotestwrapping",
+  "chart.legend.onDate": "on {date}",
   "chart.legend.group": "Highlight a line",
   "chart.series.aria": "{series}, {category}, {value}",
   "chart.delta.better": "better",

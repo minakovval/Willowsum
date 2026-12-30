@@ -82,6 +82,7 @@ export function projectionSeries(goal: Goal, today: string, names: ProjectionNam
       id: "forecast",
       name: names.forecast,
       shape: "linear",
+      legendEnd: true,
       points: line(asOfDay, collected, forecastOn, target),
     });
   return series;

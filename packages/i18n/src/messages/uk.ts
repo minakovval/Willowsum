@@ -4142,6 +4142,7 @@ export const uk = {
   "gallery.viewSwitch.errorText": "Не вдалося завантажити дані картки.",
   "gallery.viewSwitch.long":
     "Дуже довга назва картки з графіком, що не вміщується в один рядок заголовка і перенесена, Надзвичайнодовгеслововбезпробілівщобперевіритиперенесення",
+  "chart.legend.onDate": "на {date}",
   "chart.legend.group": "Виділити лінію",
   "chart.series.aria": "{series}, {category}, {value}",
   "chart.delta.better": "краще",

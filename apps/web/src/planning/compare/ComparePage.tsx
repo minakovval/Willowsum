@@ -303,7 +303,8 @@ function BaseControl({
             base: text(b),
             period: s.type === "month" && locale === "uk" ? lastYear.toLocaleLowerCase("uk-UA") : lastYear,
           });
-    return { value: b, label: off ? why : text(b), disabled: off };
+    // The chosen base keeps its own name: the line under the field says why it cannot be shown (guide 17.3).
+    return { value: b, label: off && b !== chosen ? why : text(b), disabled: off };
   });
   const full =
     compare !== null &&

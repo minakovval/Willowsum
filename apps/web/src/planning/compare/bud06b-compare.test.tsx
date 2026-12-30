@@ -973,4 +973,9 @@ describe("BUD-06@poc FR 12: a period that has not ended", () => {
     // A finished month keeps its difference.
     expect(all[10]).toContain("▼");
   });
+
+  it("BUD-06@poc FR 12: a long period heading wraps and ends where its amounts end", () => {
+    const css = readFileSync(join(process.cwd(), "src/planning/compare/compare.css"), "utf8");
+    expect(css).toMatch(/\.cmp-body \.ws-dtable th\.ws-dtable-end \{\s*white-space: normal;/);
+  });
 });

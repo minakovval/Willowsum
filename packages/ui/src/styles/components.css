@@ -6746,6 +6746,11 @@ button.ws-calendar-title:focus-visible,
   white-space: nowrap;
 }
 
+/* A series that shows its end value and date: the two go under a name that leaves them no room (guide 17.3). */
+.ws-chart-legend-item--dated {
+  flex-wrap: wrap;
+}
+
 .ws-chart-swatch.ws-chart-swatch--dotted {
   border: 1px solid var(--ws-chart-tone);
   background:
