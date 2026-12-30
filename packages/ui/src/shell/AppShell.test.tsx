@@ -326,6 +326,23 @@ describe("UX-09@poc focus mode", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
+  it("CMP-21@ds FR 6: the shell's question names the subject the page gives it", () => {
+    render(
+      <I18nProvider>
+        <FocusShell
+          title="Імпорт виписки"
+          closeLabel="Закрити"
+          onClose={vi.fn()}
+          unsaved={{ onSave: vi.fn(), subject: "parsingRules" }}
+        >
+          <p>Форма</p>
+        </FocusShell>
+      </I18nProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Закрити" }));
+    expect(screen.getByRole("alertdialog").textContent).toContain("Правила розбору не збережено.");
+  });
+
   it("CMP-21@ds FR 6: the shell's question names what is lost, fills only «Зберегти» and asks before the tab closes", () => {
     renderFocus({ onSave: vi.fn() });
     const event = new Event("beforeunload", { cancelable: true });

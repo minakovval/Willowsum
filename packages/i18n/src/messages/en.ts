@@ -480,6 +480,7 @@ export const en: Messages = {
   "dialog.unsaved.subject.category": "The category is not saved.",
   "dialog.unsaved.subject.group": "The group is not saved.",
   "dialog.unsaved.subject.rule": "The rule is not saved.",
+  "dialog.unsaved.subject.parsingRules": "The parsing rules are not saved.",
   "dialog.unsaved.subject.bulk": "The bulk change is not applied.",
   "dialog.unsaved.subject.balance": "The balance is not saved.",
   "dialog.unsaved.subject.viewName": "The view name is not saved.",

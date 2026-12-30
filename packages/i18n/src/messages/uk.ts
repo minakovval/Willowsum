@@ -478,6 +478,7 @@ export const uk = {
   "dialog.unsaved.subject.category": "Категорію не збережено.",
   "dialog.unsaved.subject.group": "Групу не збережено.",
   "dialog.unsaved.subject.rule": "Правило не збережено.",
+  "dialog.unsaved.subject.parsingRules": "Правила розбору не збережено.",
   "dialog.unsaved.subject.bulk": "Масову зміну не застосовано.",
   "dialog.unsaved.subject.balance": "Залишок не збережено.",
   "dialog.unsaved.subject.viewName": "Назву вигляду не збережено.",

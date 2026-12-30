@@ -868,6 +868,14 @@ describe("UX-09@poc AC6 — «×» of the import wizard with unsaved changes on 
     expect(window.location.hash).toBe(`#${rulesPath(BATCH, F1)}`);
   });
 
+  it("CMP-21@ds FR 6: the question of the rule editor names the parsing rules as not saved", async () => {
+    await edited();
+    close();
+    expect((await unsaved()).textContent).toContain(
+      "Правила розбору не збережено. Якщо не зберегти, введене зникне.",
+    );
+  });
+
   it("UX-09@poc AC6: «Не зберігати» leaves the wizard without writing anything", async () => {
     const { calls } = await edited();
     close();
