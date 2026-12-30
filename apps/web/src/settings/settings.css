@@ -68,6 +68,11 @@
   display: grid;
   align-content: start;
   gap: var(--ws-space-4);
+}
+
+/* GRID-00 FR 12. The selector stays as on main: tools/ui-guards/baseline.json knows this px value by it. */
+.settings-form,
+.profile-page {
   max-width: 820px;
 }
 
