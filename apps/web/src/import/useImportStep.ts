@@ -20,6 +20,7 @@ import {
 import { draftPath, openDraft, sha256Hex } from "./draft.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { rowsOf, type FileRow, type Local } from "./model.ts";
+import { replaceRoute } from "../routing/origin.ts";
 
 /** How often the parse is read while a file is pending; tests set it low. */
 export const POLLING = { ms: 1000 };
@@ -238,7 +239,7 @@ export function useImportStep(
           const d = await openDraft(api, hashes);
           if (!alive.current) return null;
           if (d.ok) {
-            window.location.replace(hrefFor(draftPath(d.data.draft.batch.id, d.data.draft.step)));
+            replaceRoute(hrefFor(draftPath(d.data.draft.batch.id, d.data.draft.step)));
             return null;
           }
         }

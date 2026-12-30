@@ -48,6 +48,7 @@ import {
 } from "./wizard.ts";
 import { GroupAdd, NameButton, RowMenu, useCategoryActions } from "./CategoryActions.tsx";
 import { UnbudgetedMark } from "./UnbudgetedMark.tsx";
+import { leave, replaceRoute } from "../../routing/origin.ts";
 
 type Method = "spending" | "zero";
 /** The key of a problem field of a «План доходу» row (the rows of the limits are keyed by the category). */
@@ -75,13 +76,16 @@ export function BudgetWizardPage() {
   useDocumentTitle(title);
   const load = useCallback((api: Parameters<typeof loadWizard>[0]) => loadWizard(api), []);
   const { result, reload } = useLoad(load);
-  const close = () => {
-    window.location.hash = BUDGET.path;
-  };
+  // UX guide 11.5: back to the screen the wizard was opened from («План», a month of «Бюджет»); its own import link
+  // is part of the wizard.
+  const close = () =>
+    leave(BUDGET.path, {
+      own: (path) => path === childPath("budgetNew") || path.startsWith(IMPORT_WIZARD_PATH),
+    });
   const data = result.state === "ready" ? result.data : null;
   const exists = data?.kind === "exists";
   useEffect(() => {
-    if (exists) window.location.replace(`#${BUDGET.path}`);
+    if (exists) replaceRoute(hrefFor(BUDGET.path));
   }, [exists]);
   return (
     <FocusShell title={title} closeLabel={t("shell.close")} onClose={close}>

@@ -62,7 +62,7 @@ import { DraftBanner } from "../import/DraftBanner.tsx";
 import type { DraftGone } from "../import/CancelDraft.tsx";
 import { RemainingBanner } from "../import/RemainingBanner.tsx";
 import { useImportDraft, type Draft } from "../import/draft.ts";
-import { DeletedToast } from "./DeletedToast.tsx";
+import { useRestoredCount } from "./deleted.ts";
 import { DoubtfulPairs } from "./DoubtfulPairs.tsx";
 import { PairsPanel } from "./PairsPanel.tsx";
 import { TransactionDetailPanel } from "./TransactionDetailPanel.tsx";
@@ -82,6 +82,7 @@ import {
   type BulkReport,
   type Selection,
 } from "./bulk.ts";
+import { replaceRoute } from "../routing/origin.ts";
 import "./transactions.css";
 import "./transactionDetail.css";
 
@@ -115,7 +116,9 @@ export function TransactionsPage({
   const title = t(TRANSACTIONS.label);
   useDocumentTitle(tab === "rules" ? t("rules.title") : title);
   const [adding, setAdding] = useState(newTransaction);
-  const [created, setCreated] = useState(0);
+  const [added, setCreated] = useState(0);
+  // What the list shows is read again after a new transaction and after «Відмінити» of a delete (DS-03@PoC AC10).
+  const created = added + useRestoredCount();
   const counts = useTabCounts();
   // IMP-08@main-flows FR 1, AC21: with no transactions the two actions are in the middle of the page, the header has none.
   const [listEmpty, setListEmpty] = useState(false);
@@ -141,7 +144,7 @@ export function TransactionsPage({
   const pairs = pairsLive ?? counts.pairs;
   const close = () => {
     setAdding(false);
-    if (newTransaction) window.location.replace(hrefFor(TRANSACTIONS.path));
+    if (newTransaction) replaceRoute(hrefFor(TRANSACTIONS.path));
   };
   // FR 25, AC16: an empty queue shows the name only; «Пари · N» the same way.
   const tabs: PageTab[] = [
@@ -241,7 +244,6 @@ export function TransactionsPage({
           <RulesPanel />
         )}
       </PageHeaderTemplate>
-      <DeletedToast onRestored={() => setCreated((n) => n + 1)} />
       <NewTransactionDialog open={adding} onClose={close} onCreated={() => setCreated((n) => n + 1)} />
     </AppLayout>
   );
