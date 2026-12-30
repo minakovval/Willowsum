@@ -346,7 +346,7 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
       <UnsavedDialog
         open={guard.pending !== null}
         subject="recurringPayment"
-        canSave={Object.keys(check(v)).length === 0}
+        canSave={Object.keys(check(v, locale)).length === 0}
         busy={saving}
         busyLabel={t("recurring.form.save")}
         error={askFailed ? t("dialog.unsaved.saveError") : undefined}
