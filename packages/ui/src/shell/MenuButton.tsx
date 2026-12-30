@@ -13,6 +13,10 @@ import { useTooltip } from "../tooltip/Tooltip.tsx";
 export interface MenuItem {
   id: string;
   label: string;
+  /** The words of its own button when the action stands outside a menu (`MoreActions`) and `label` is too long. */
+  short?: string;
+  /** Its name when it stands alone and `label` does not say to what («Перейменувати: Житло»); it has the words of `short`. */
+  ariaLabel?: string;
   /** One line under the label (CMP-69@ds «Меню «+ Додати»»); it describes the item, it is not part of its name. */
   subtitle?: string;
   icon: IconName;

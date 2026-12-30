@@ -70,7 +70,7 @@ export function partLabel(goal: Goal): MessageKey {
  * S-137 «Картка цілі» (BUD-05@PoC FR 4, FR 6, FR 13; canvas PocPlanGoalCard, PocPlanGoalCardContribute,
  * PocPlanGoalCardAchieved): the name, the template and the part, collected / target with the percent and the bar, the
  * date, the required monthly contribution, the forecast and the pace, «Внести» (a popover) or — for a separate account —
- * the hint about a transfer, and the warning of an account below its envelopes with «Зменшити конверт» (EC1, `ShortfallNote`), the menu «⋯» with «Змінити ціль» (S-138; BUD-05 FR 13, AC 7), «Закрити без витрати» and «Видалити». «Списати з цілі» (S-139, BUD-05@PoC d)) opens `SpendDialog`: primary on an achieved goal, secondary otherwise.
+ * the hint about a transfer, and the warning of an account below its envelopes with «Зменшити конверт» (EC1, `ShortfallNote`), the pencil «Змінити ціль» (S-138; BUD-05 FR 13, AC 7) and «Закрити без витрати» and «Видалити» as named buttons (CMP-61). «Списати з цілі» (S-139, BUD-05@PoC d)) opens `SpendDialog`: primary on an achieved goal, secondary otherwise.
  */
 export function GoalCard({
   goal,
@@ -178,30 +178,26 @@ export function GoalCard({
           </p>
         </div>
         {goal.achieved ? <span className="goal-achieved">{t("planning.goals.achieved")}</span> : null}
-        <IconButton icon="edit" label={t("planning.goals.menu.edit")} onClick={() => setEditing(true)} />
-        <MoreActions
-          items={[
-            {
-              id: "edit",
-              label: t("planning.goals.menu.edit"),
-              icon: "edit",
-              onSelect: () => setEditing(true),
-            },
-            {
-              id: "close",
-              label: t("planning.goals.menu.close"),
-              icon: "check",
-              onSelect: () => setAsking("close"),
-            },
-            {
-              id: "delete",
-              label: t("planning.goals.menu.delete"),
-              icon: "trash",
-              danger: true,
-              onSelect: () => setAsking("delete"),
-            },
-          ]}
-        />
+        <div className="goal-card-head-actions">
+          <IconButton icon="edit" label={t("planning.goals.menu.edit")} onClick={() => setEditing(true)} />
+          <MoreActions
+            items={[
+              {
+                id: "close",
+                label: t("planning.goals.menu.close"),
+                icon: "check",
+                onSelect: () => setAsking("close"),
+              },
+              {
+                id: "delete",
+                label: t("planning.goals.menu.delete"),
+                icon: "trash",
+                danger: true,
+                onSelect: () => setAsking("delete"),
+              },
+            ]}
+          />
+        </div>
       </header>
       <div className="goal-card-sum">
         <b className="ws-text-heading-2">{money(locale, goal.collected)}</b>

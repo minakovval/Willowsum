@@ -17,11 +17,11 @@ import {
   ConfirmDialog,
   Icon,
   IconButton,
-  MenuButton,
   merchantInitials,
   Skeleton,
   Tooltip,
   type MenuItem,
+  MoreActions,
 } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
@@ -605,17 +605,8 @@ function MoreMenu({
       onSelect: onDelete,
     });
   return (
-    <MenuButton
-      menuLabel={t("txDetail.more")}
-      ariaLabel={t("txDetail.more")}
-      title={t("txDetail.more")}
-      placement="down"
-      align="end"
-      className="ws-icon-button"
-      items={items}
-    >
-      <Icon name="more" size={16} inButton />
-    </MenuButton>
+    // One or two stay icons beside «✕»: the panel is 440 px wide.
+    <MoreActions items={items} look="icon" />
   );
 }
 

@@ -678,9 +678,9 @@ describe("FIN-12@poc c) S-053 «Картка рахунку»", () => {
     expect(plain(h1.textContent)).toContain("Щоденний");
     expect(within(h1).getByText("Закритий")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Додати дані з файлів" })).toBeNull();
-    // UX-09 № 2: a closed account keeps «…» with the settings only (read only: no balance, merge or close).
-    fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
-    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Налаштування рахунку"]);
+    // UX-09 № 2, CMP-61: a closed account keeps the settings only, one named control without «…» (read only).
+    expect(screen.queryByRole("button", { name: "Ще дії" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Налаштування рахунку" })).toBeTruthy();
   });
 
   it("S-053 route: `/money/accounts/<id>` is the card, `/money/accounts/new` and the settings path are not", () => {

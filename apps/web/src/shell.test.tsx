@@ -325,11 +325,10 @@ describe("UX-09@ds navigation", () => {
     expect(window.location.hash).toBe("#/money/transactions");
   });
 
-  it("UX-09@main-flows FR 3, UX-09 item 2: «Історія імпорту» in the «…» of the «Транзакції» header opens the «Імпорт» page", () => {
+  it("UX-09@main-flows FR 3, UX-09 item 2: «Історія імпорту» in the «Транзакції» header opens the «Імпорт» page", () => {
     window.location.hash = "#/money/transactions";
     render(<App />);
-    act(() => screen.getByRole("button", { name: "Ще дії" }).click());
-    follow(screen.getByRole("menuitem", { name: "Історія імпорту" }));
+    follow(screen.getByRole("link", { name: "Історія імпорту" }));
     expect(h1()).toBe("Імпорт");
   });
 

@@ -674,18 +674,20 @@ describe("FIN-03@poc FR 1: the entry points of «Нова транзакція»
   it("GRID-02@main-flows FR 1, FLW-19@main-flows FR 2, FIN-03@poc FR 1: «Нова транзакція» in the header of «Гроші → Транзакції» opens the form over the page", async () => {
     renderAt("#/money/transactions", app());
     const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).closest("header")!;
-    // The «…» (last; «Історія імпорту», «Шаблони імпорту») is the icon-only button after them (FIN-03@poc FR 21).
-    const actions = [...header.querySelectorAll("a, button")]
-      .filter((el) => el.getAttribute("aria-haspopup") !== "menu")
-      .map((el) => el.textContent);
-    expect(actions).toEqual(["Додати дані з файлів", "Нова транзакція"]);
+    // CMP-61: «Історія імпорту» and «Шаблони імпорту» are two named buttons after them, no «…».
+    const actions = [...header.querySelectorAll("a, button")].map((el) => el.textContent);
+    expect(actions).toEqual([
+      "Додати дані з файлів",
+      "Нова транзакція",
+      "Історія імпорту",
+      "Шаблони імпорту",
+    ]);
     expect(within(header).getByRole("link", { name: "Додати дані з файлів" }).className).not.toMatch(
       /ws-button-(primary|tonal|quiet)/,
     );
     expect(within(header).getByRole("button", { name: "Нова транзакція" }).className).toContain(
       "ws-button-tonal",
     );
-    expect([...header.querySelectorAll("a, button")].at(-1)?.getAttribute("aria-haspopup")).toBe("menu");
     act(() => within(header).getByRole("button", { name: "Нова транзакція" }).click());
     expect(screen.getByRole("dialog", { name: "Нова транзакція" })).toBeTruthy();
     act(() => within(dialog()).getByRole("button", { name: "Скасувати" }).click());

@@ -158,7 +158,7 @@ export function TransactionsPage({
     },
     { id: "rules", label: t("tx.tab.rules"), href: hrefFor(childPath("rules")) },
   ];
-  // UX-09 № 32: «Історія імпорту» is in «…» (two items, so it is the menu, not a lone button — CMP-61 AC11).
+  // UX-09 № 32, CMP-61 AC11: two extra actions, so both are buttons after «Нова транзакція».
   const more: MenuItem[] = [
     {
       id: "history",

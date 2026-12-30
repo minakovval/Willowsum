@@ -2,8 +2,8 @@ import { useT } from "@willowsum/i18n";
 import { ListRowTemplate, MoreActions } from "@willowsum/ui";
 
 /**
- * CMP-61@PoC AC10, AC11 in the design-system gallery: a single extra action is a named button, several are «…»;
- * the row of a list has «…» at its end (no pencil: the row opens the editor); the «…» shows on hover or focus of the row (DS-12 FR 6).
+ * CMP-61@PoC AC10, AC11 in the design-system gallery: one or two extra actions are visible controls (named buttons or
+ * icons), three or more are «…»; the row of a list has «…» at its end (no pencil: the row opens the editor); the «…» shows on hover or focus of the row (DS-12 FR 6).
  */
 export function MoreActionsDemo() {
   const t = useT();
@@ -22,6 +22,14 @@ export function MoreActionsDemo() {
         <figcaption className="ws-text-label ws-muted">{t("gallery.moreActions.one")}</figcaption>
         <MoreActions items={[exportItem]} />
       </figure>
+      <figure data-case="two">
+        <figcaption className="ws-text-label ws-muted">{t("gallery.moreActions.two")}</figcaption>
+        <MoreActions items={[duplicate, remove]} />
+      </figure>
+      <figure data-case="two-icons">
+        <figcaption className="ws-text-label ws-muted">{t("gallery.moreActions.twoIcons")}</figcaption>
+        <MoreActions items={[duplicate, remove]} look="icon" />
+      </figure>
       <figure data-case="many">
         <figcaption className="ws-text-label ws-muted">{t("gallery.moreActions.many")}</figcaption>
         <MoreActions items={[duplicate, exportItem, remove]} />
@@ -31,7 +39,7 @@ export function MoreActionsDemo() {
         <ListRowTemplate
           title={t("gallery.moreActions.rowTitle")}
           href="#/gallery"
-          actions={[duplicate, remove]}
+          actions={[duplicate, exportItem, remove]}
         />
       </figure>
     </div>

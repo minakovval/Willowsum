@@ -35,7 +35,7 @@ export function PageHeader({
   controls?: readonly PageHeaderControl[] | undefined;
   /** An optional quiet icon beside the title that concerns the whole page. */
   pageControl?: PageHeaderControl | undefined;
-  /** The rare actions of the page: «…» is the last control of the row and always opens a menu (DS-24 R1, П-4 5). */
+  /** The extra actions of the page, last in the row: one or two are buttons, three or more «…» (`MoreActions`). */
   more?: readonly MenuItem[] | undefined;
   as?: "h1" | "h2" | undefined;
 }) {

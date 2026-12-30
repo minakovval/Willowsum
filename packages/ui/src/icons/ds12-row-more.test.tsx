@@ -7,7 +7,9 @@ import { IconButton } from "./IconButton.tsx";
 
 afterEach(cleanup);
 
+// Three actions: from three they are «…» (CMP-61 AC11).
 const items = [
+  { id: "c", label: "Перейменувати", icon: "edit" as const },
   { id: "a", label: "Дублювати", icon: "note" as const },
   { id: "b", label: "Видалити", icon: "trash" as const, danger: true },
 ];

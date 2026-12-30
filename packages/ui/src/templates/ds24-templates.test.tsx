@@ -27,6 +27,7 @@ const LONG =
 const items = [
   { id: "rules", label: "Правила категорій", icon: "note" as const, onSelect: vi.fn() },
   { id: "history", label: "Історія імпорту", icon: "download" as const, onSelect: vi.fn() },
+  { id: "export", label: "Експортувати", icon: "download" as const, onSelect: vi.fn() },
 ];
 const tabs = {
   label: "Підсторінки",

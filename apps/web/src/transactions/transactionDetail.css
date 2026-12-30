@@ -41,12 +41,6 @@
   min-inline-size: 0;
 }
 
-/* The menu «…» keeps the size of its button (the shell's menu root takes the whole width). */
-.txd-head-row > .ws-menu-root {
-  flex: none;
-  width: auto;
-}
-
 .txd-name {
   overflow-wrap: anywhere;
 }

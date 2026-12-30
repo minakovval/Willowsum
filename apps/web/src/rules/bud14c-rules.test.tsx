@@ -221,7 +221,7 @@ describe("BUD-14@poc S-197 «Правила категорій»", () => {
     expect(a.calls.every((c) => c.method === "GET")).toBe(true);
   });
 
-  it("UX-09@poc № 32: «Правила» is the fourth tab of «Транзакції» (after «Пари»), and «…» does not hold the rules any more", async () => {
+  it("UX-09@poc № 32: «Правила» is the fourth tab of «Транзакції» (after «Пари»), and the header actions do not hold the rules any more", async () => {
     const a = api(SIX(), {
       "GET /v1/transactions": { status: 599 as never },
     });
@@ -233,9 +233,10 @@ describe("BUD-14@poc S-197 «Правила категорій»", () => {
       "Пари",
       "Правила",
     ]);
-    fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
-    expect(screen.queryByRole("menuitem", { name: /Правила/ })).toBeNull();
-    expect(screen.getByRole("menuitem", { name: "Історія імпорту" })).toBeTruthy();
+    const header = screen.getByRole("heading", { level: 1 }).closest("header")!;
+    expect(within(header).queryByRole("link", { name: /Правила/ })).toBeNull();
+    expect(within(header).queryByRole("button", { name: /Правила/ })).toBeNull();
+    expect(within(header).getByRole("link", { name: "Історія імпорту" })).toBeTruthy();
   });
 
   it("UX-09@poc № 32: the tab «Правила» has the one heading «Транзакції»; its tab panel holds the rules and the actions «Нове правило»", async () => {

@@ -7,9 +7,9 @@ import {
   Disclosure,
   Field,
   Icon,
-  MenuButton,
   Skeleton,
   type MenuItem,
+  MoreActions,
 } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
@@ -307,8 +307,21 @@ function GroupBlock({
   const t = useT();
   const listId = `cat-group-${group.id}`;
   const groupItems: MenuItem[] = [
-    { id: "rename", label: t("categories.action.rename"), icon: "edit", onSelect: onRename },
-    { id: "new", label: t("categories.action.newInGroup"), icon: "list", onSelect: onNewCategory },
+    {
+      id: "rename",
+      label: t("categories.action.rename"),
+      ariaLabel: t("planning.budget.rename.of", { name: group.name }),
+      icon: "edit",
+      onSelect: onRename,
+    },
+    {
+      id: "new",
+      label: t("categories.action.newInGroup"),
+      ariaLabel: t("planning.budget.group.add", { group: group.name }),
+      // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+      icon: "plus",
+      onSelect: onNewCategory,
+    },
   ];
   return (
     <section className="cat-group" aria-labelledby={`${listId}-name`}>
@@ -360,21 +373,9 @@ function GroupBlock({
 }
 
 function MoreButton({ label, items, note }: { label: string; items: MenuItem[]; note?: string | undefined }) {
-  const t = useT();
   return (
     <span className="cat-more">
-      <MenuButton
-        menuLabel={label}
-        ariaLabel={t("categories.more")}
-        title={t("categories.more")}
-        placement="down"
-        align="end"
-        className="ws-icon-button"
-        items={items}
-        note={note}
-      >
-        <Icon name="more" size={16} inButton />
-      </MenuButton>
+      <MoreActions items={items} look="icon" menuLabel={label} note={note} />
     </span>
   );
 }
@@ -403,8 +404,20 @@ function categoryMenu(
   act: MenuActions,
 ): { items: MenuItem[]; note?: string | undefined } {
   const items: MenuItem[] = [
-    { id: "rename", label: t("categories.action.rename"), icon: "edit", onSelect: act.rename },
-    { id: "appearance", label: t("categories.action.appearance"), icon: "art", onSelect: act.appearance },
+    {
+      id: "rename",
+      label: t("categories.action.rename"),
+      ariaLabel: t("planning.budget.rename.of", { name: c.name }),
+      icon: "edit",
+      onSelect: act.rename,
+    },
+    {
+      id: "appearance",
+      label: t("categories.action.appearance"),
+      ariaLabel: t("categories.action.appearance.of", { name: c.name }),
+      icon: "art",
+      onSelect: act.appearance,
+    },
   ];
   if (c.kind === "expense")
     items.push({

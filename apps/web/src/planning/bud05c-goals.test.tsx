@@ -463,16 +463,16 @@ describe("BUD-05@poc FR 4, FR 6, FR 13: the card", () => {
   });
 
   // Criterion 7 in part (the menu with «Змінити ціль», the quiet «Внести»); its main action «Витратити» is row 129, so the tests name FR 13.
-  it("BUD-05@poc FR 13: an achieved goal has «✓ Досягнуто», a quiet «Внести» and the menu «⋯» with «Змінити ціль», «Закрити без витрати» and «Видалити»; no pause", async () => {
+  it("BUD-05@poc FR 13: an achieved goal has «✓ Досягнуто», a quiet «Внести», the pencil «Змінити ціль» and the buttons «Закрити без витрати» and «Видалити»; no pause", async () => {
     open(api([LAPTOP]));
     const card = (await screen.findByRole("heading", { level: 2, name: "Ноутбук для Соні" })).closest(
       "section",
     )!;
     expect(plain(card.textContent)).toContain("✓ Досягнуто");
     expect(within(card).getByRole("button", { name: "Внести" }).className).not.toContain("ws-button-primary");
-    fireEvent.click(within(card).getByRole("button", { name: "Ще дії" }));
-    const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
-    expect(items.map((i) => i.textContent)).toEqual(["Змінити ціль", "Закрити без витрати", "Видалити"]);
+    for (const name of ["Змінити ціль", "Закрити без витрати", "Видалити"])
+      expect(within(card).getByRole("button", { name })).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: "Ще дії" })).toBeNull();
     expect(screen.queryByText(/пауз/i)).toBeNull();
     expect(screen.queryByText(/Відстає|Автовнесок|Архів/)).toBeNull();
   });
@@ -490,21 +490,19 @@ describe("BUD-05@poc FR 4, FR 6, FR 13: the card", () => {
     const card = (await screen.findByRole("heading", { level: 2, name: "Ноутбук для Соні" })).closest(
       "section",
     )!;
-    fireEvent.click(within(card).getByRole("button", { name: "Ще дії" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Закрити без витрати" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Закрити без витрати" }));
     const dialog = await screen.findByRole("dialog", { name: "Закрити без витрати «Ноутбук для Соні»?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Закрити без витрати" }));
     expect(await screen.findByRole("heading", { level: 2, name: "Додайте першу ціль" })).toBeTruthy();
     expect(fake.calls.some((c) => c.method === "POST" && c.path === `/v1/goals/${GOAL_C}/close`)).toBe(true);
   });
 
-  it("Е-5 rule 3 (board ScreenGoals): «Закрити без витрати» is one name — the menu item, the dialog title and the main button of the dialog", async () => {
+  it("Е-5 rule 3 (board ScreenGoals): «Закрити без витрати» is one name — the button of the card, the dialog title and the main button of the dialog", async () => {
     open(api([LAPTOP]));
     const card = (await screen.findByRole("heading", { level: 2, name: "Ноутбук для Соні" })).closest(
       "section",
     )!;
-    fireEvent.click(within(card).getByRole("button", { name: "Ще дії" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Закрити без витрати" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Закрити без витрати" }));
     const dialog = await screen.findByRole("dialog", { name: /^Закрити без витрати «Ноутбук для Соні»\?$/ });
     expect(within(dialog).getByRole("button", { name: "Закрити без витрати" })).toBeTruthy();
   });
@@ -523,8 +521,7 @@ describe("BUD-05@poc FR 4, FR 6, FR 13: the card", () => {
     const card = (await screen.findByRole("heading", { level: 2, name: "Ноутбук для Соні" })).closest(
       "section",
     )!;
-    fireEvent.click(within(card).getByRole("button", { name: "Ще дії" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Видалити" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Видалити" }));
     const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
     expect(await within(dialog).findByText(/Помилка/)).toBeTruthy();

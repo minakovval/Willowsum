@@ -29,6 +29,7 @@ const LONG =
 const menu = [
   { id: "edit", label: "Змінити", icon: "edit" as const, onSelect: vi.fn() },
   { id: "delete", label: "Видалити", icon: "trash" as const, danger: true, onSelect: vi.fn() },
+  { id: "copy", label: "Дублювати", icon: "note" as const, onSelect: vi.fn() },
 ];
 const columns = [
   { key: "who", label: "Отримувач / платник", width: "50%", sortable: true },
@@ -65,7 +66,7 @@ describe("DS-24@ui-base FR 1: table template", () => {
       within(popup)
         .getAllByRole("menuitem")
         .map((i) => i.textContent),
-    ).toEqual(["Змінити", "Видалити"]);
+    ).toEqual(["Змінити", "Видалити", "Дублювати"]);
     fireEvent.keyDown(popup, { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();
     expect(document.activeElement).toBe(opener);

@@ -78,7 +78,14 @@ export function debtRecord(t: Translate, locale: Locale, debt: Debt, payoff: Rea
       amount: { value: debt.balance.amount, currency: debt.balance.currency },
     },
     actions: [
-      { id: "open", label: t("debts.openAccount.named", { name: debt.name }), icon: "chevron-right", href },
+      {
+        id: "open",
+        label: t("debts.openAccount.named", { name: debt.name }),
+        short: t("debts.openAccount"),
+        ariaLabel: t("debts.openAccount.named", { name: debt.name }),
+        icon: "chevron-right",
+        href,
+      },
     ],
   };
 }
