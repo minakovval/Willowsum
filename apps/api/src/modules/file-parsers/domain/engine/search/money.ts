@@ -67,6 +67,8 @@ export interface RowMoney {
   readonly currency: string | null;
   readonly original: Purchase | null;
   readonly marks: readonly AmountMark[];
+  /** IMP-02 FR 9: the amount's own column names `named`, the row would be in `row`: its currency is left open. */
+  readonly columnCurrency?: { readonly named: string; readonly row: string };
   /** Informational: the typed sum was calculated at the rate of this date. It asks for no review. */
   readonly rateDate?: string;
 }
@@ -263,6 +265,10 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
   const kind = headerKind(header);
   const sideOf = (record: number) => own.find((c) => c.values(record) !== null) ?? own[0]!;
   const amountOf = (record: number) => sideOf(record).values(record);
+  // Two columns of one amount whose names write different money («Debit (UAH),Credit (USD)»): each holds its own rows.
+  const sideCodes = own.map((c) => sole(mentionOf(c.header, "header").codes));
+  const sidesDiffer = new Set(sideCodes).size > 1;
+  const namedOf = (record: number) => (sidesDiffer ? sideCodes[own.indexOf(sideOf(record))]! : null);
   const besideA = (record: number) => said(sideOf(record).beside(record));
 
   const taken = new Set(own.map((c) => table.figures.get(c.column)!.sameAs));
@@ -833,9 +839,20 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
       if (off) marks.push("rate-mismatch");
     }
     const rateDate = rateDates.get(record);
+    // A sum the person typed is in no column of the file.
+    const named = typed.has(record) || amountOf(record) === null ? null : namedOf(record);
+    const columnCurrency =
+      named !== null && currency !== null && named !== currency ? { named, row: currency } : null;
+    if (columnCurrency && !marks.includes("row-code-differs")) marks.push("row-code-differs");
     rows.set(
       record,
-      Object.freeze({ currency, original, marks: Object.freeze(marks), ...(rateDate && { rateDate }) }),
+      Object.freeze({
+        currency: columnCurrency ? null : currency,
+        original,
+        marks: Object.freeze(marks),
+        ...(rateDate && { rateDate }),
+        ...(columnCurrency && { columnCurrency }),
+      }),
     );
   }
 

@@ -331,7 +331,7 @@ function heldToNames(
       : asQuestion(e);
   }
   if (e.currencyAbsent) return e;
-  const names = [realCodes(column().codes), fee].filter((codes) => codes !== null);
+  const names = [e.currencyOneOf ?? null, realCodes(column().codes), fee].filter((codes) => codes !== null);
   if (names.length === 0) return e;
   return { ...e, currencyOneOf: names[0]!.filter((c) => names.every((codes) => codes.includes(c))) };
 }
@@ -434,7 +434,9 @@ function accountReading(
       !e.currencyAbsent &&
       (e.currencyNamed ?? code) === code &&
       !e.flags.includes("currency-unknown") &&
-      !e.flags.includes("currency-ambiguous");
+      !e.flags.includes("currency-ambiguous") &&
+      // #2528: nor what the row's own side of a pair does not write.
+      (e.currencyOneOf?.includes(code) ?? true);
     // #2462: nor the account's where the amount's name writes other currencies.
     return lendable && (!column().codes?.length || column().codes!.includes(code)) ? inCurrency(e, code) : e;
   });

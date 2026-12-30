@@ -109,7 +109,9 @@ function eventOf(
 ): StatementEvent {
   const { row, date, amount, currency, fee, balance } = operation;
   const words = wordsOf(old, operation.cells);
-  const absent = currency === null && unsettled;
+  const conflict = operation.columnCurrency;
+  // A row its own column contradicts is lent no account's currency.
+  const absent = currency === null && (unsettled || conflict !== undefined);
   const original = operation.original as StatementEvent["original"];
   return {
     ...NO_FACTS,
@@ -120,6 +122,7 @@ function eventOf(
     date,
     currency,
     ...(absent && { currencyAbsent: true as const }),
+    ...(conflict && { currencyMark: { text: conflict.row, candidates: [conflict.named, conflict.row] } }),
     legs: amount === null ? [] : [{ amount, currency }],
     // The engine's amount is what moved on the account: the fee is within it.
     ...(fee !== null && { fee: { amount: fee, currency }, feeIncluded: true }),
@@ -131,6 +134,7 @@ function eventOf(
       ...(date === null ? (["date-unreadable"] as const) : []),
       ...(amount === null ? (["amount-unreadable"] as const) : []),
       ...(absent ? (["currency-missing"] as const) : []),
+      ...(conflict ? (["currency-ambiguous"] as const) : []),
       ...(words && old!.flags.includes("text-cut") ? (["text-cut"] as const) : []),
     ],
   };

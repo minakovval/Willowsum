@@ -6771,6 +6771,9 @@ export const en: Messages = {
   "importQ.errors.reason.no-date-amount": "no date and no amount",
   "importQ.errors.reason.currency": "no currency",
   "importQ.errors.reason.currency-unfit": "the currency does not fit",
+  "importQ.errors.reason.currency-conflict": "the currencies disagree, change the column assignment",
+  "importQ.errors.currencyConflict":
+    "The amount column’s name says {named}, and the row’s currency is {own}. Change the column assignment.",
   "importQ.errors.reason.fee": "the fee could not be read",
   "importQ.errors.reason.fee-basis": "unclear whether the amount includes the fee",
   "importQ.errors.reason.fee-other": "the fee cannot be recorded",

@@ -724,6 +724,7 @@ export function readEvents(
     return codes?.length ? codes : null;
   };
   const namedBy = { amount: nameOf("amount"), debit: nameOf("debit"), credit: nameOf("credit") };
+  const sidesDiffer = sign === "debit-credit" && namedBy.debit?.join() !== namedBy.credit?.join();
 
   const events = data.map(({ r, i }): StatementEvent => {
     const flags = new Set<EventFlag>();
@@ -1064,6 +1065,8 @@ export function readEvents(
       ...(bankStatus ? { bankStatus } : {}),
       ...(currencyAbsent ? { currencyAbsent: true as const } : {}),
       ...(currencyNamed !== null ? { currencyNamed } : {}),
+      // #2528: of two sides named in different money, a row without a currency is lent only what its own side writes.
+      ...(currency === null && sidesDiffer && namedByHeader !== null ? { currencyOneOf: namedByHeader } : {}),
       ...(currencyOfOperation ? { currencyOfOperation: true as const } : {}),
       ...(amountFromOperation ? { amountFromOperation: true as const } : {}),
       ...(currencyPrinted ? { currencyPrinted } : {}),

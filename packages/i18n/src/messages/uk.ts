@@ -6709,6 +6709,9 @@ export const uk = {
   "importQ.errors.reason.no-date-amount": "немає ні дати, ні суми",
   "importQ.errors.reason.currency": "немає валюти",
   "importQ.errors.reason.currency-unfit": "валюта не підходить",
+  "importQ.errors.reason.currency-conflict": "валюти суперечать, змініть призначення колонок",
+  "importQ.errors.currencyConflict":
+    "Назва колонки суми — {named}, а валюта рядка — {own}. Змініть призначення колонок.",
   "importQ.errors.reason.fee": "комісію не вдалося прочитати",
   "importQ.errors.reason.fee-basis": "не видно, чи сума вже містить комісію",
   "importQ.errors.reason.fee-other": "комісію не можна записати",
