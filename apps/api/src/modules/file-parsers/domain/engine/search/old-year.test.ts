@@ -1,4 +1,5 @@
 // A file of another calendar may print a year that is 7 or 8 behind: the year of an old file is asked, never converted.
+// A year written with four digits from 1970 on is not asked; the files below write the old years with two.
 // Synthetic data only.
 import { describe, expect, it } from "vitest";
 
@@ -8,13 +9,16 @@ import { readingsToShow } from "./variants.ts";
 
 const HEADER = "Date; Text; Amount; Balance";
 
-/** A statement of these date texts, oldest first. */
-function file(dates: readonly string[]): string[][] {
+/** «28.03.2018» as «28.03.18»: two digits of a year. A year to come stays whole. */
+const short = (date: string): string => date.replace(/^(\d\d\.\d\d\.)20([01]\d|2[0-6])$/, "$1$2");
+
+/** A statement of these date texts, oldest first; `write` says how each is written. */
+function file(dates: readonly string[], write: (date: string) => string = short): string[][] {
   let balance = 100_000;
   const rows = dates.map((date, i) => {
     const amount = AMOUNTS[i]!;
     balance += amount;
-    return `${date}; Shop ${String.fromCharCode(65 + i)}; ${money(amount)}; ${money(balance)}`;
+    return `${write(date)}; Shop ${String.fromCharCode(65 + i)}; ${money(amount)}; ${money(balance)}`;
   });
   return lines(HEADER, ...rows);
 }
@@ -32,7 +36,10 @@ const OLD = [
   "15.03.2018",
   "28.03.2018",
 ];
-const uploaded: Partial<SearchInput> = { uploadedOn: "2026-12-26" };
+/** Two digits of a year leave the order of a date open: the person has answered it. */
+const ORDER = { table: 1, dateOrder: "dmy" } as const;
+const unanswered: Partial<SearchInput> = { uploadedOn: "2026-12-26" };
+const uploaded: Partial<SearchInput> = { ...unanswered, answers: ORDER };
 
 const expected: Extract<OpenField, { field: "old-year" }> = {
   field: "old-year",
@@ -76,7 +83,7 @@ describe("a year more than 6 years back", () => {
     expect(shown.fields.map((field) => field.field)).toEqual(["old-year"]);
     const [variant, ...others] = shown.fields[0]!.variants;
     expect(others).toEqual([]);
-    expect(variant!.answers).toEqual({ table: 1, oldYear: 2018 });
+    expect(variant!.answers).toEqual({ ...ORDER, oldYear: 2018 });
     expect(variant!.left).toEqual([]);
   });
 
@@ -93,7 +100,7 @@ describe("a year more than 6 years back", () => {
           "09.09.2018",
           "10.09.2018",
         ]),
-        uploaded,
+        unanswered,
       ),
     );
     expect(shown.kind).toBe("rows");
@@ -106,15 +113,15 @@ describe("a year more than 6 years back", () => {
 
   it("ENG-04@engine, edge case 11: «the year is right» lets the file pass with nothing else changed", () => {
     const before = search(file(OLD), uploaded);
-    const after = search(file(OLD), { ...uploaded, answers: { table: 1, oldYear: 2018 } });
+    const after = search(file(OLD), { ...uploaded, answers: { ...ORDER, oldYear: 2018 } });
     expect(after.open).toEqual([]);
     expect({ ...after, open: [] }).toEqual({ ...before, open: [] });
-    const shown = readingsToShow(input(file(OLD), { ...uploaded, answers: { table: 1, oldYear: 2018 } }));
+    const shown = readingsToShow(input(file(OLD), { ...uploaded, answers: { ...ORDER, oldYear: 2018 } }));
     expect(shown.kind).toBe("settled");
   });
 
   it("ENG-04@engine, edge case 11: an answer about another year closes nothing", () => {
-    const result = search(file(OLD), { ...uploaded, answers: { table: 1, oldYear: 2017 } });
+    const result = search(file(OLD), { ...uploaded, answers: { ...ORDER, oldYear: 2017 } });
     expect(asked(result)).toEqual([expected]);
   });
 
@@ -156,14 +163,14 @@ describe("a year more than 6 years back", () => {
   });
 
   it("ENG-04@engine, edge case 11: the upload date alone sets the bound", () => {
-    expect(openFields(search(file(OLD), { uploadedOn: "2024-03-28" }))).toEqual([]);
-    expect(openFields(search(file(OLD), { uploadedOn: "2024-03-29" }))).toEqual(["old-year"]);
+    expect(openFields(search(file(OLD), { ...uploaded, uploadedOn: "2024-03-28" }))).toEqual([]);
+    expect(openFields(search(file(OLD), { ...uploaded, uploadedOn: "2024-03-29" }))).toEqual(["old-year"]);
   });
 
   it("ENG-04@engine, edge case 11: a year of two digits is asked the same way", () => {
     const result = search(
       file(["13.01.18", "25.01.18", "28.01.18", "29.01.18", "30.01.18", "31.01.18", "14.02.18", "27.02.18"]),
-      { ...uploaded, answers: { table: 1, dateOrder: "dmy" } },
+      uploaded,
     );
     expect(asked(result)).toMatchObject([{ date: "2018-02-27", year: 2018 }]);
   });
@@ -175,7 +182,7 @@ describe("a year more than 6 years back", () => {
 
   it("ENG-04@engine, edge case 10: a total line with a recent date does not hide the old year", () => {
     const cells = [...file(OLD), ["26.12.2026", "Total", "", "700,00"]];
-    const answers = { table: 1, roles: { amount: 2, balance: 3 } };
+    const answers = { ...ORDER, roles: { amount: 2, balance: 3 } };
     const result = search(cells, { ...uploaded, answers });
     expect(result.reading!.operations.map((o) => o.record)).not.toContain(9);
     expect(asked(result)).toMatchObject([{ date: "2018-03-28" }]);
@@ -190,7 +197,7 @@ describe("a year more than 6 years back", () => {
 
   it("ENG-04@engine, edge case 10: dates without a year under a period of an old year are asked", () => {
     const cells = file(["13 Jan", "25 Jan", "28 Jan", "29 Jan", "14 Feb", "27 Feb", "15 Mar", "28 Mar"]);
-    const result = search(cells, { ...uploaded, period: ["01.01.2018", "31.03.2018"] });
+    const result = search(cells, { ...unanswered, period: ["01.01.2018", "31.03.2018"] });
     expect(openFields(result)).toEqual(["old-year"]);
   });
 
@@ -206,7 +213,7 @@ describe("a year more than 6 years back", () => {
   );
 
   it("ENG-04@engine edge case 10: a recent line of 0,00 is no witness while the amount is open", () => {
-    const cells = lines("Date; Text; Xa; Yb", "13.01.2018; a; 12,00; 5,00", "14.02.2018; b; 14,00; 6,00");
+    const cells = lines("Date; Text; Xa; Yb", "13.01.18; a; 12,00; 5,00", "14.02.18; b; 14,00; 6,00");
     const recent = [...cells, ["26.12.2026", "Fee", "0,00", "0,00"]];
     const result = search(recent, uploaded);
     expect(result.amount).toBeNull();
@@ -224,7 +231,7 @@ describe("a year more than 6 years back", () => {
   });
 
   it("ENG-04@engine edge case 10: a recent date on a row without an amount hides no old year", () => {
-    const answers = { table: 1, roles: { amount: 2, balance: 3 } };
+    const answers = { ...ORDER, roles: { amount: 2, balance: 3 } };
     const result = search(still("Note", ""), { ...uploaded, answers });
     expect(asked(result)).toMatchObject([{ date: "2018-03-28" }]);
   });
@@ -236,14 +243,14 @@ describe("a year more than 6 years back", () => {
     const last = balanceOf(file(OLD));
     const header = ["Date", "Text", "Amount", "Balance", "Status"];
     const cells = [header, ...rows, ["26.12.2026", "Shop Z", "-5,00", last, state]];
-    const answers = { table: 1, roles: { amount: 2, balance: 3 } };
+    const answers = { ...ORDER, roles: { amount: 2, balance: 3 } };
     const result = search(cells, { ...uploaded, answers });
     expect(asked(result)).toMatchObject([{ date: "2018-03-28" }]);
   });
 
   it("ENG-04@engine edge case 10: a named year does not hide the old year that is printed", () => {
     const yearless = ["13 Jan", "25 Jan", "28 Jan", "29 Jan", "14 Feb", "27 Feb", "15 Mar"];
-    const cells = file([...yearless, "28 Mar 2018"]);
+    const cells = file([...yearless, "28 Mar 18"]);
     const answers = { table: 1, year: 2026 };
     const result = search(cells, { ...uploaded, answers });
     expect(asked(result)).toEqual([expected]);
@@ -273,10 +280,53 @@ describe("a year more than 6 years back", () => {
       "Date; Text; Amount; Balance",
       "13.01.2062; Shop A; -12,00; 988,00",
       "14.02.2062; Shop B; -20,00; 968,00",
-      "28.03.2018; Fee; 0,00; 968,00",
+      "28.03.18; Fee; 0,00; 968,00",
       "15.03.2062; Shop C; 8,50; 976,50",
     );
-    const answers = { table: 1, roles: { amount: 2, balance: 3 } };
+    const answers = { ...ORDER, roles: { amount: 2, balance: 3 } };
     expect(asked(search(cells, { ...uploaded, answers }))).toMatchObject([{ date: "2018-03-28" }]);
+  });
+
+  const whole = (date: string) => date;
+
+  it("ENG-04@engine, edge case 12: a year written with four digits is not asked, with a period or without", () => {
+    const cells = file(OLD, whole);
+    for (const more of [{}, { period: ["01.01.2018", "31.03.2018"] as const }]) {
+      const result = search(cells, { ...unanswered, ...more });
+      expect(result.open).toEqual([]);
+      expect(result.reading!.operations.at(-1)!.date).toBe("2018-03-28");
+      expect(readingsToShow(input(cells, { ...unanswered, ...more })).kind).toBe("settled");
+    }
+  });
+
+  it("ENG-04@engine, edge case 12: a stored «the year is right» about such a file is read, and changes nothing", () => {
+    const cells = file(OLD, whole);
+    const answered = search(cells, { ...unanswered, answers: { table: 1, oldYear: 2018 } });
+    expect(answered).toEqual(search(cells, unanswered));
+  });
+
+  const ending = (last: string) =>
+    file(["13.11.1969", "14.11.1969", "15.11.1969", "16.11.1969", "17.11.1969", "18.11.1969", last], whole);
+
+  it.each([
+    ["31.12.1969", 1],
+    ["01.01.1970", 0],
+  ])("ENG-04@engine, edge case 13: four digits are asked only before 1970 (%s)", (last, count) => {
+    expect(asked(search(ending(last), unanswered)).length).toBe(count);
+  });
+
+  it.each([
+    [["13.01.18", "14.02.18", "28.03.2018"], 0],
+    [["13.01.2018", "14.02.2018", "28.03.18"], 1],
+  ])("ENG-04@engine, edge case 14: the latest date decides how the year is written (%j)", (dates, count) => {
+    expect(asked(search(file(dates, whole), unanswered)).length).toBe(count);
+  });
+
+  it.each([
+    [["28.03.2018", "28.03.18"], 3],
+    [["28.03.18", "28.03.2018"], 2],
+  ])("ENG-04@engine, edge case 14: one latest date written both ways is asked (%j)", (last, record) => {
+    const result = search(file(["13.01.2018", ...last], whole), unanswered);
+    expect(asked(result)).toMatchObject([{ date: "2018-03-28", record }]);
   });
 });

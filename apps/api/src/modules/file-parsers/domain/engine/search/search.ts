@@ -167,7 +167,7 @@ export type OpenField =
   | { readonly field: "date-order"; readonly variants: readonly DateOrder[] }
   | { readonly field: "year"; readonly columns: readonly number[] }
   | { readonly field: "primary-date"; readonly variants: readonly number[] }
-  /** «Чи правильний рік?»: the latest date of the main column is more than 6 years before the upload. */
+  /** «Чи правильний рік?»: the latest date of the main column is more than 6 years old and its year is in doubt. */
   | {
       readonly field: "old-year";
       readonly column: number;

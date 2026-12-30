@@ -479,7 +479,7 @@ describe("templates order the card of the new engine", () => {
   it("ENG-08 requirement FR-6: a file of an old year still shows its card where the space has a template", async () => {
     const space = await newSpace();
     await saveTemplate(space, "Банк", PLAIN, dated("dmy"));
-    const bytes = text(["Date;Description;Amount", "15.03.2009;A;-10.00", "20.03.2009;B;5.00"]);
+    const bytes = text(["Date;Description;Amount", "15.03.1969;A;-10.00", "20.03.1969;B;5.00"]);
     const { reading } = await card(space, await parsed(space, bytes, { accountId: space.card }));
     expect(reading!.open.map((o) => o.field)).toContain("old-year");
   });

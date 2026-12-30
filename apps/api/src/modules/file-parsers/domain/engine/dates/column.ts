@@ -20,7 +20,7 @@ const UPLOAD_SLACK_DAYS = 1;
 const PLANNED_DAYS = 366;
 /** A two-digit year without a period: the one in the hundred years that end this far after the upload. */
 const SHORT_YEARS_AHEAD = 10;
-/** A latest date further back than this asks whether the year is right: another calendar runs 7 or 8 behind. */
+/** A latest date further back than this may ask whether the year is right: another calendar runs 7 or 8 behind. */
 const OLD_AFTER_YEARS = 6;
 /** A longer period is not one of a statement, and bounds the search of a missing year. */
 const MAX_PERIOD_YEARS = 10;
@@ -508,11 +508,18 @@ export interface LatestDate {
   readonly date: string;
 }
 
+/** The cell writes its year with four digits: not two, not an era's number, not none. */
+function yearInFull(text: string): boolean {
+  const parsed = parseDate(text);
+  return !!parsed && !parsed.short && !parsed.era && parsed.candidates[0]?.year != null;
+}
+
 /**
- * The latest date of these rows where it is more than 6 years before the upload: nothing is converted, the person says
- * whether the year is right. Dates after the upload are marked already and do not vouch for the others. A year the
- * person gave is not asked again, and does not vouch for the years the file prints. Where no date of these rows vouches,
- * the dates of `others` do.
+ * The latest date of these rows where it is more than 6 years before the upload and its writing leaves a doubt about the
+ * year: nothing is converted, the person says whether the year is right. A year of four digits from 1970 on leaves none;
+ * of one date written both ways the doubtful writing speaks. Dates after the upload are marked already and do not vouch
+ * for the others. A year the person gave is not asked again, and does not vouch for the years the file prints. Where no
+ * date of these rows vouches, the dates of `others` do.
  */
 export function oldLatestDate(
   column: DateColumnFacts,
@@ -520,17 +527,22 @@ export function oldLatestDate(
   others: readonly number[] = [],
 ): LatestDate | null {
   const { uploadedOn } = column.context;
-  let latest: LatestDate | null = null;
+  let latest: (LatestDate & { readonly full: boolean }) | null = null;
   for (const row of rows) {
-    const { reading, marks } = readDateCell(column, column.cells[row] ?? "");
+    const text = column.cells[row] ?? "";
+    const { reading, marks } = readDateCell(column, text);
     if (reading.kind !== "value" || marks.includes("after-upload") || marks.includes("year-answered"))
       continue;
-    if (!latest || reading.value > latest.date) latest = { row, date: reading.value };
+    const date = reading.value;
+    if (latest && date < latest.date) continue;
+    const full = yearInFull(text);
+    if (!latest || date > latest.date || (latest.full && !full)) latest = { row, date, full };
   }
   if (!latest && others.length > 0) return oldLatestDate(column, others);
   // ISO texts compare as dates; exactly 6 years back is not asked.
   const bound = `${yearOf(uploadedOn) - OLD_AFTER_YEARS}${uploadedOn.slice(4)}`;
-  return !latest || latest.date >= bound ? null : latest;
+  if (!latest || latest.date >= bound || (latest.full && latest.date >= EARLIEST)) return null;
+  return { row: latest.row, date: latest.date };
 }
 
 /** The reader of `TableLayout.readDate`. */

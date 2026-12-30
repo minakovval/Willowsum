@@ -1,6 +1,6 @@
-// Random statements with a known truth (ENG-04 edge cases 10 and 11): a file whose latest written date is more than 6
-// years before the upload never passes without the question, another one never gets it, and the answer changes nothing
-// else. A recent line of 0,00 and a year the person named for dates without one change neither. PROPERTY_RUNS raises the number of files for a heavy run.
+// Random statements with a known truth (ENG-04 edge cases 10-12): a file whose latest written date is more than 6
+// years before the upload and has two digits of a year never passes without the question, another one never gets it,
+// and the answer changes nothing else. A recent line of 0,00 and a year the person named for dates without one change neither. PROPERTY_RUNS raises the number of files for a heavy run.
 import { describe, expect, it } from "vitest";
 
 import { money, search } from "./fixtures.test-helper.ts";
@@ -42,7 +42,7 @@ function file(seed: number) {
   const times = Array.from({ length: count }, (_, i) => (i === count - 1 ? 0 : r.below(span + 1)))
     .sort((a, b) => b - a)
     .map((back) => latest - back * DAY);
-  const style = r.pick(["full", "short", "iso", "name"] as const);
+  const style = r.pick(["full", "short", "short", "iso", "name"] as const);
   const gaps = r.chance(4);
   // Some dates without their year, which the person then names; the latest one is printed whole.
   const named = style === "name" && r.chance(2);
@@ -98,7 +98,8 @@ function file(seed: number) {
     cells: [header, ...(newest ? rows.reverse() : rows)],
     uploadedOn,
     latest: iso(latest),
-    old: latest < bound,
+    old: latest < bound && style === "short",
+    stale: latest < bound,
     zero,
     year: yearless.includes(true) ? year : null,
   };
@@ -133,7 +134,7 @@ describe("random old and recent files", () => {
       else if (!made.old && fields.length === 0) quiet++;
       else failures.push(`${seed}: old ${made.old}, asked ${fields.length}, latest ${made.latest}`);
       if (made.old && made.zero) seen.zero++;
-      if (made.old && named) seen.named++;
+      if (made.stale && named) seen.named++;
       const [field] = fields;
       if (!field) continue;
       if (field.date !== made.latest) failures.push(`${seed}: example ${field.date}, latest ${made.latest}`);
