@@ -1,14 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { createAuditLog } from "../src/modules/audit/index.ts";
-import { argon2Hasher, createIdentityServices } from "../src/modules/identity/index.ts";
-import { SYNTHETIC_CAPTCHA_PASS, syntheticCaptchaVerifier } from "../src/platform/adapters/captcha/index.ts";
+import { argon2Hasher } from "../src/modules/identity/index.ts";
+import { SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
 import { syntheticMailSender, type MailMessage } from "../src/platform/adapters/mail/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import { fakeFlags } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
-import { syntheticBreachedPasswords } from "../src/platform/adapters/password-breach/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * Release cloud, row CA part 1: acceptance scenarios 1 and 2 of docs/plans/release-cloud.md on a real PostgreSQL
@@ -31,12 +29,8 @@ const nextIp = () => `203.0.${150 + Math.floor(++ipCounter / 250)}.${ipCounter %
 
 /** One start of the server process: new services and a new HTTP server over the same database, as after a restart. */
 async function boot(): Promise<Target> {
-  const services = createIdentityServices({
+  const services = testParts(db).identity({
     mail,
-    captcha: syntheticCaptchaVerifier(),
-    breaches: syntheticBreachedPasswords(),
-    audit: createAuditLog(db.databases.for("audit")),
-    webOrigin: WEB,
     spaces: householdSpaces(db),
     now: () => t,
     hasher: argon2Hasher(),
@@ -44,20 +38,19 @@ async function boot(): Promise<Target> {
       pending.push(task());
     },
   });
-  const server = buildServer({
-    // As main.ts starts a deployed process: HSTS on every answer of the API too (NFR-01, NFR-14).
-    hsts: true,
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...fakeFlags(), isEnabledForAll: async () => true },
-        identity: services,
-        allowedOrigins: new Set([WEB]),
-        deployed: true,
-      }),
-  });
+  const server = testServer(
+    db,
+    {
+      flags: { ...fakeFlags(), isEnabledForAll: async () => true },
+      identity: services,
+      deployed: true,
+      authenticate: undefined,
+    },
+    {
+      // As main.ts starts a deployed process: HSTS on every answer of the API too (NFR-01, NFR-14).
+      hsts: true,
+    },
+  );
   await server.ready();
   booted.push(server);
   return server;

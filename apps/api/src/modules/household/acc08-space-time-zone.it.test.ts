@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../../api.ts";
-import { buildServer } from "../../platform/process/server.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "../../../test/http.ts";
+import type { buildServer } from "../../platform/process/server.ts";
+import { principalHeader } from "../../../test/http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
 import { accountsAndTransactions } from "../../../test/space-ledger-app.ts";
 import { createAuditLog, type AuditLog } from "../audit/index.ts";
-import { createHouseholdServices, spaceToday, type HouseholdSpaces } from "./index.ts";
+import { spaceToday, type HouseholdSpaces } from "./index.ts";
+import { testParts, testServer } from "../../../test/test-server.ts";
 
 /**
  * ACC-08@poc AC1 (the owner person), AC6–AC9 (the space's time zone), server side, through the real API on a real
@@ -68,18 +68,10 @@ beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        household: createHouseholdServices({ audit }),
-        ...accountsAndTransactions(db, audit, NOW),
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    household: testParts(db, { audit }).household(),
+    ...accountsAndTransactions(db, audit, NOW),
+    allowedOrigins: new Set([WEB]),
   });
   await app.ready();
 });
@@ -281,23 +273,14 @@ describe("ACC-08@poc FR 5: the Owner changes the time zone, forward only", () =>
 
   it("ACC-08@poc AC9: a failed audit write leaves the old zone (no change without its entry)", async () => {
     const space = await newSpace("Дмитро Аудитний", "Europe/Madrid");
-    const failing = buildServer({
-      readiness: async () => ({ ready: true }),
-      api: (a) =>
-        mountApi(a, {
-          databases: db.databases,
-          entitlements: "all-enabled",
-          flags: fakeFlags(),
-          authenticate: testAuthenticate,
-          household: createHouseholdServices({
-            audit: {
-              record: async () => {
-                throw new Error("audit unavailable");
-              },
-            },
-          }),
-          allowedOrigins: new Set([WEB]),
-        }),
+    const failing = testServer(db, {
+      household: testParts(db).household({
+        audit: {
+          record: async () => {
+            throw new Error("audit unavailable");
+          },
+        },
+      }),
     });
     await failing.ready();
     const res = await failing.inject({

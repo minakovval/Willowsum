@@ -1,9 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { syntheticHouseholds } from "@willowsum/synthetic";
-import { mountApi } from "../../api.ts";
-import { buildServer } from "../../platform/process/server.ts";
+import type { buildServer } from "../../platform/process/server.ts";
 import { setupRealModules, realModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
-import { principalHeader, testAuthenticate } from "../../../test/http.ts";
+import { principalHeader } from "../../../test/http.ts";
 import { createAuditLog } from "../audit/index.ts";
 import { FLAG_KEY_MAX_LENGTH, FLAG_KEY_PATTERN } from "./domain/index.ts";
 import {
@@ -16,6 +15,7 @@ import {
   type FlagAdmin,
   type FlagRuntime,
 } from "./index.ts";
+import { testServer } from "../../../test/test-server.ts";
 
 /**
  * CICD-06 on a real PostgreSQL and the real API: rollout and kill switches stored in the module's schema,
@@ -40,16 +40,7 @@ beforeAll(async () => {
   const audit = createAuditLog(db.databases.for("audit"));
   admin = createFlagAdminFor(db.databases.for("feature-flags"), audit, realModules);
   runtime = createFlagRuntimeFor(db.databases.for("feature-flags"), { now: () => t });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: runtime,
-        authenticate: testAuthenticate,
-      }),
-  });
+  app = testServer(db, { flags: runtime, allowedOrigins: undefined });
   await app.ready();
 });
 

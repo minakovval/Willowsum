@@ -1,21 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createAccountDirectory, createAccountsServices } from "../src/modules/accounts/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
-import { createTransactionsServices, createTransferCandidates } from "../src/modules/transactions/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createFxRates } from "../src/modules/fx-rates/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
-import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * FIN-03@accounts FR 5 б) (wave 5 row 17), through the real API on a real PostgreSQL: after manual entry («Нова
@@ -128,54 +121,21 @@ beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
   const audit = createAuditLog(db.databases.for("audit"));
-  const ledger = createLedger(db.databases.for("ledger"));
   const fx = createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-        }),
-        transactions: createTransactionsServices({
-          accounts: createAccountDirectory(db.databases.for("accounts")),
-          ledger,
-          totals: createListTotals({ rates: officialDatedRates(fx), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          categories: createCategoryDirectory({
-            db: db.databases.for("categories"),
-            audit,
-            newId: randomUUID,
-          }),
-          rates: (requests) => fx.rates(requests),
-          duplicates: createDuplicateCheck(),
-        }),
-        transferMatching: createTransferMatchingServices({
-          candidates: createTransferCandidates(db.databases.for("transactions")),
-          rates: (requests) => fx.rates(requests),
-        }),
-        categories: createCategoriesServices({
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          usage: [],
-        }),
-        allowedOrigins: new Set([WEB]),
+  const parts = testParts(db, { now: () => NOW, audit, fxRates: fx });
+  app = testServer(db, {
+    accounts: parts.accounts(),
+    transactions: parts.transactions({
+      categories: createCategoryDirectory({
+        db: db.databases.for("categories"),
+        audit,
+        newId: randomUUID,
       }),
+      rates: (requests) => fx.rates(requests),
+      duplicates: createDuplicateCheck(),
+    }),
+    transferMatching: parts.transferMatching(),
+    categories: parts.categories(),
   });
   await app.ready();
   // The NBU rates of the cross-currency cases: 43,50 UAH per EUR on 11-02, 44,00 on 11-04 (a later, different rate).

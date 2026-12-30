@@ -2,13 +2,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../../api.ts";
-import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
-import { syntheticBreachedPasswords } from "../../platform/adapters/password-breach/index.ts";
+import { SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
 import { localErasureLog } from "../../platform/adapters/erasure-log/index.ts";
 import { syntheticMailSender } from "../../platform/adapters/mail/index.ts";
 import { memoryObjectStorage, type ObjectStorage } from "../../platform/adapters/object-storage/index.ts";
-import { buildServer } from "../../platform/process/server.ts";
+import type { buildServer } from "../../platform/process/server.ts";
 import { fakeFlags } from "../../../test/http.ts";
 import { leakText } from "../../../test/leak-text.ts";
 import { rowCount, spaceRows, withTestErasureDatabases } from "../../../test/erasure-helpers.ts";
@@ -16,24 +14,18 @@ import { randomUUID } from "node:crypto";
 import { Money } from "@willowsum/domain-kernel";
 import { planImport } from "../duplicate-matching/index.ts";
 import { createImportCandidates } from "../transactions/index.ts";
-import { createHouseholdServices } from "../household/index.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
 import { createAuditLog } from "../audit/index.ts";
-import {
-  argon2Hasher,
-  authenticateSession,
-  createIdentityServices,
-  spendSessionStepUp,
-} from "../identity/index.ts";
+import { argon2Hasher, authenticateSession, spendSessionStepUp } from "../identity/index.ts";
 import {
   createClearData,
   createClearDataRecovery,
   createDataErasure,
-  createDataErasureServices,
   dataErasureWorkerQueue,
   pendingClearDataSpaces,
 } from "./index.ts";
 import { CLEAR_DATA_WORD } from "./domain/index.ts";
+import { testParts, testServer } from "../../../test/test-server.ts";
 
 /**
  * NFR-12 / ACC-07@accounts «Очистити всі дані» (server part) on a real PostgreSQL through the real API: confirmation word,
@@ -161,18 +153,15 @@ beforeAll(async () => {
   logDir = mkdtempSync(path.join(tmpdir(), "ws-acc07-"));
   db = await setupRealModules(4);
   const spaces = householdSpaces(db);
-  const identity = createIdentityServices({
+  const parts = testParts(db);
+  const identity = parts.identity({
     mail,
-    captcha: syntheticCaptchaVerifier(),
-    breaches: syntheticBreachedPasswords(),
-    audit: createAuditLog(db.databases.for("audit")),
-    webOrigin: WEB,
     spaces,
     now: () => t,
     hasher: argon2Hasher(),
     deliver: (task) => void pending.push(task()),
   });
-  const dataErasure = createDataErasureServices(
+  const dataErasure = parts.dataErasure(
     createClearData({
       databases: db.databases,
       log: log(),
@@ -190,22 +179,16 @@ beforeAll(async () => {
       },
     }),
   );
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: {
-          ...fakeFlags(),
-          isEnabledForAll: async (f: string) => f !== "data-erasure.clear-data" || flagOn,
-        },
-        identity,
-        spaces,
-        dataErasure,
-        household: createHouseholdServices({ audit: createAuditLog(db.databases.for("audit")) }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags: {
+      ...fakeFlags(),
+      isEnabledForAll: async (f: string) => f !== "data-erasure.clear-data" || flagOn,
+    },
+    identity,
+    spaces,
+    dataErasure,
+    household: parts.household(),
+    authenticate: undefined,
   });
   await app.ready();
 });
@@ -974,15 +957,9 @@ describe("ACC-07@accounts EC3: closing the tab does not stop the run", () => {
 
 describe("ACC-07@accounts: GET /v1/space/clear-data without erasure services is 500 INTERNAL (not 503)", () => {
   it("answers 500 INTERNAL, as documented on the route, when the process has no erasure services", async () => {
-    const bare = buildServer({
-      readiness: async () => ({ ready: true }),
-      api: (a) =>
-        mountApi(a, {
-          databases: db.databases,
-          entitlements: "all-enabled",
-          flags: { ...fakeFlags(), isEnabledForAll: async () => true },
-          allowedOrigins: new Set([WEB]),
-        }),
+    const bare = testServer(db, {
+      flags: { ...fakeFlags(), isEnabledForAll: async () => true },
+      authenticate: undefined,
     });
     await bare.ready();
     try {
@@ -1025,15 +1002,9 @@ describe("ACC-07@accounts AC6, rights (security review #1332): another space's i
 describe("ACC-07@accounts (security review #1332): the 500 of GET /v1/space/clear-data without erasure services leaks nothing", () => {
   it("the body is the generic problem only: no configuration name, path, stack, cookie or ids, for a signed-in caller too", async () => {
     const p = await person("no-services");
-    const bare = buildServer({
-      readiness: async () => ({ ready: true }),
-      api: (a) =>
-        mountApi(a, {
-          databases: db.databases,
-          entitlements: "all-enabled",
-          flags: { ...fakeFlags(), isEnabledForAll: async () => true },
-          allowedOrigins: new Set([WEB]),
-        }),
+    const bare = testServer(db, {
+      flags: { ...fakeFlags(), isEnabledForAll: async () => true },
+      authenticate: undefined,
     });
     await bare.ready();
     try {

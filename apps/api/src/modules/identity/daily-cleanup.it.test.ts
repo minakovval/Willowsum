@@ -1,21 +1,19 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../../api.ts";
-import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
-import { syntheticBreachedPasswords } from "../../platform/adapters/password-breach/index.ts";
+import { SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
 import { syntheticMailSender } from "../../platform/adapters/mail/index.ts";
-import { buildServer } from "../../platform/process/server.ts";
+import type { buildServer } from "../../platform/process/server.ts";
 import { fakeFlags } from "../../../test/http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
 import { createAuditLog } from "../audit/index.ts";
 import {
   argon2Hasher,
   createIdentityMaintenance,
-  createIdentityServices,
   SESSION_ABSOLUTE_MS,
   SIGN_IN_LOCK_MS,
   UNCONFIRMED_ACCOUNT_TTL_MS,
 } from "./index.ts";
 import { databaseIdentityStore } from "./adapters/index.ts";
+import { testParts, testServer } from "../../../test/test-server.ts";
 
 /**
  * ACC-01@poc part c: the daily task (FR 6, AC8, AC9; NFR-12; ADR-0010) on a real PostgreSQL through the real API.
@@ -103,12 +101,8 @@ const count = async (sql: string, values: unknown[] = []) =>
 beforeAll(async () => {
   db = await setupRealModules();
   const audit = createAuditLog(db.databases.for("audit"));
-  const services = createIdentityServices({
+  const services = testParts(db, { audit }).identity({
     mail,
-    captcha: syntheticCaptchaVerifier(),
-    breaches: syntheticBreachedPasswords(),
-    audit,
-    webOrigin: WEB,
     spaces: householdSpaces(db),
     now: () => t,
     hasher: argon2Hasher(),
@@ -122,17 +116,11 @@ beforeAll(async () => {
     spaces: householdSpaces(db),
     now: () => t,
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...fakeFlags(), isEnabledForAll: async () => true },
-        identity: services,
-        spaces: householdSpaces(db),
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags: { ...fakeFlags(), isEnabledForAll: async () => true },
+    identity: services,
+    spaces: householdSpaces(db),
+    authenticate: undefined,
   });
   await app.ready();
 });

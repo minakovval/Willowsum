@@ -1,34 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { workerQueues } from "../src/wiring.ts";
-import {
-  createAccountList,
-  createAccountsServices,
-  createCreditAccounts,
-} from "../src/modules/accounts/index.ts";
-import { createAuditLog } from "../src/modules/audit/index.ts";
-import { createBudgetAccounts, createBudgetServices } from "../src/modules/budget/index.ts";
-import { createCashflowServices } from "../src/modules/cashflow/index.ts";
-import { createCategoryDirectory } from "../src/modules/categories/index.ts";
-import { createTransactionCategories } from "../src/modules/categorization/index.ts";
-import { createDebtPayoffServices } from "../src/modules/debt-payoff/index.ts";
-import { createFxRates, createFxReporting } from "../src/modules/fx-rates/index.ts";
-import { createGoalFlows, createGoalSpends } from "../src/modules/goals/index.ts";
-import { createSpaceKeys, createSpaceTodays, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import {
-  createBudgetTransactions,
-  createCashflowMovements,
-  createTransferCandidates,
-} from "../src/modules/transactions/index.ts";
-import { createTransferProposalSides } from "../src/modules/transfer-matching/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createSpaceTodays, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * ARC-03@poc FR 7, П-27 (#1014, wave 4 plan row 8): budget, accounts, cashflow and debt-payoff take «сьогодні» from
@@ -127,82 +105,22 @@ async function firstScheduleMonth(space: Space): Promise<string> {
 beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
-  const audit = createAuditLog(db.databases.for("audit"));
-  const ledger = createLedger(db.databases.for("ledger"));
-  const liabilities = createLiabilities(db.databases.for("liabilities"), audit);
-  const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
-  const fx = createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now });
-  const rates = createFxRates({ db: db.databases.for("fx-rates"), now: clock.now });
   // The one `today(space)` of the four modules, as src/main.ts wires it.
   const spaceToday = createSpaceTodays(db.databases.for("household"), clock.now);
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities,
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx,
-          audit,
-          clock,
-          newId: randomUUID,
-          spaceToday,
-        }),
-        budget: createBudgetServices({
-          planEnabled: async () => true,
-          categories: directory,
-          accounts: createAccountList(db.databases.for("accounts")),
-          transactions: createBudgetTransactions(db.databases.for("transactions")),
-          categorization: createTransactionCategories(db.databases.for("categorization")),
-          fx,
-          audit,
-          clock,
-          newId: randomUUID,
-          spaceToday,
-        }),
-        cashflow: createCashflowServices({
-          categories: directory,
-          budgetAccounts: createBudgetAccounts(
-            db.databases.for("budget"),
-            createAccountList(db.databases.for("accounts")),
-          ),
-          transactions: createBudgetTransactions(db.databases.for("transactions")),
-          categorization: createTransactionCategories(db.databases.for("categorization")),
-          transfers: createTransferProposalSides({
-            candidates: createTransferCandidates(db.databases.for("transactions")),
-            rates: (requests) => rates.rates(requests),
-          }),
-          fx,
-          movements: createCashflowMovements(db.databases.for("transactions")),
-          goals: {
-            ...createGoalFlows(db.databases.for("goals")),
-            ...createGoalSpends(db.databases.for("goals")),
-          },
-          credit: createCreditAccounts(db.databases.for("accounts")),
-          liabilities,
-          ledger,
-          clock,
-          spaceToday,
-        }),
-        debtPayoff: createDebtPayoffServices({
-          accounts: createCreditAccounts(db.databases.for("accounts")),
-          liabilities,
-          ledger,
-          fx,
-          audit,
-          clock,
-          newId: randomUUID,
-          spaceToday,
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  const parts = testParts(db, { clock });
+  app = testServer(db, {
+    accounts: parts.accounts({
+      spaceToday,
+    }),
+    budget: parts.budget({
+      spaceToday,
+    }),
+    cashflow: parts.cashflow({
+      spaceToday,
+    }),
+    debtPayoff: parts.debtPayoff({
+      spaceToday,
+    }),
   });
   await app.ready();
 });

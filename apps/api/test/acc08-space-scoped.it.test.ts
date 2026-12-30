@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { createAuditLog } from "../src/modules/audit/index.ts";
-import { createHouseholdServices, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { leakText } from "./leak-text.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * ACC-08@poc FR 2 for a scoped member (#200), through the real API on a real PostgreSQL: `GET /v1/space` needs only
@@ -45,18 +44,7 @@ function getSpace(space: Space, role: string) {
 beforeAll(async () => {
   db = await setupRealModules(4);
   spaces = householdSpaces(db);
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        household: createHouseholdServices({ audit: createAuditLog(db.databases.for("audit")) }),
-        allowedOrigins: new Set([WEB]),
-      }),
-  });
+  app = testServer(db, { household: testParts(db).household() });
   await app.ready();
 });
 

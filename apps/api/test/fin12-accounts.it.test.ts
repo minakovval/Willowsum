@@ -1,27 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { Money } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxReporting } from "../src/modules/fx-rates/index.ts";
-import {
-  createAccountsServices,
-  createAccountStatements,
-  type AccountStatements,
-} from "../src/modules/accounts/index.ts";
+import { createAccountStatements, type AccountStatements } from "../src/modules/accounts/index.ts";
 import { leakText } from "./leak-text.ts";
 import {
   runStatementStep,
   type StatementStep,
   type StatementStepTx,
 } from "../src/modules/import-sessions/application/statements.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * FIN-12@poc a) and FIN-04@poc AC5, AC7 (wave 2 row 13), through the real API on a real PostgreSQL: closing an account
@@ -143,30 +136,9 @@ beforeAll(async () => {
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
   ledger = createLedger(db.databases.for("ledger"));
-  const services = createAccountsServices({
-    walletUsage: [],
-    pendingPostings: [],
-    ledger,
-    liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-    keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-    fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-    audit,
-    clock: { now: () => NOW },
-    newId: randomUUID,
-  });
+  const services = testParts(db, { now: () => NOW, ledger, audit }).accounts();
   statements = createAccountStatements(db.databases.for("accounts"), services);
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts: services,
-        allowedOrigins: new Set([WEB]),
-      }),
-  });
+  app = testServer(db, { accounts: services });
   await app.ready();
 });
 

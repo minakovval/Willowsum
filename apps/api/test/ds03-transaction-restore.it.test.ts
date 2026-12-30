@@ -1,24 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { Decimal } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { schedulerDailyTasks, workerQueues } from "../src/wiring.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { AUDIT_MASK, createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createAccountDirectory, createAccountsServices } from "../src/modules/accounts/index.ts";
-import { createTransactionsErasure, createTransactionsServices } from "../src/modules/transactions/index.ts";
+import { createTransactionsErasure } from "../src/modules/transactions/index.ts";
 import { leakText } from "./leak-text.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
 import { RESTORE_ROW_SQL, RESTORED_COLUMNS } from "../src/modules/transactions/adapters/db/deleted.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * DS-03@poc AC10, server part (wave 4 row 22, the first point of #1041): «Відмінити» in the toast after «Видалити» of a transaction
@@ -137,43 +133,22 @@ beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
-  const ledger = createLedger(db.databases.for("ledger"));
   const base = fakeFlags();
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...base, isEnabled: async (_householdId, flag) => !off.has(flag) },
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-          audit,
-          clock: { now: () => clock },
-          newId: randomUUID,
-        }),
-        transactions: createTransactionsServices({
-          accounts: createAccountDirectory(db.databases.for("accounts")),
-          ledger,
-          totals: createListTotals({
-            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW })),
-            now: () => NOW,
-          }),
-          audit,
-          clock: { now: () => clock },
-          newId: randomUUID,
-          // FIN-03 FR 35: hidden duplicates shown again by a deletion.
-          flags: { isEnabled: async (_householdId: string, flag: string) => !off.has(flag) },
-          duplicates: createDuplicateCheck(),
-        }),
-        allowedOrigins: new Set([WEB]),
+  const serverParts = testParts(db, { now: () => clock, audit });
+  app = testServer(db, {
+    flags: { ...base, isEnabled: async (_householdId, flag) => !off.has(flag) },
+    accounts: serverParts.accounts({
+      fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
+    }),
+    transactions: serverParts.transactions({
+      totals: createListTotals({
+        rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW })),
+        now: () => NOW,
       }),
+      // FIN-03 FR 35: hidden duplicates shown again by a deletion.
+      flags: { isEnabled: async (_householdId: string, flag: string) => !off.has(flag) },
+      duplicates: createDuplicateCheck(),
+    }),
   });
   await app.ready();
 });

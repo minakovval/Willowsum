@@ -1,18 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { principalHeader } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, createSpaceTodays, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createSpaceTodays, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
 import { createLiabilities, type Liabilities } from "../src/modules/liabilities/index.ts";
-import { createFxReporting } from "../src/modules/fx-rates/index.ts";
-import { createAccountsServices } from "../src/modules/accounts/index.ts";
 import { Money } from "@willowsum/domain-kernel";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * FIN-14@accounts (server): «Кредитні картки» through the real API on a real PostgreSQL — the manual limit, utilisation
@@ -175,30 +172,10 @@ beforeAll(async () => {
   audit = createAuditLog(db.databases.for("audit"));
   ledger = createLedger(db.databases.for("ledger"));
   liabilities = createLiabilities(db.databases.for("liabilities"), audit);
-  const services = createAccountsServices({
-    walletUsage: [],
-    pendingPostings: [],
-    ledger,
-    liabilities,
-    keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-    fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
-    audit,
-    clock,
+  const services = testParts(db, { clock, ledger, liabilities, audit }).accounts({
     spaceToday: createSpaceTodays(db.databases.for("household"), clock.now),
-    newId: randomUUID,
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts: services,
-        allowedOrigins: new Set([WEB]),
-      }),
-  });
+  app = testServer(db, { accounts: services });
   await app.ready();
 });
 

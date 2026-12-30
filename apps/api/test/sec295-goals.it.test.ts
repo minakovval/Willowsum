@@ -1,24 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { workerQueues } from "../src/wiring.ts";
-import { createAccountDirectory, createAccountsServices } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createFxReporting } from "../src/modules/fx-rates/index.ts";
-import {
-  createGoalsErasure,
-  createGoalsServices,
-  createGoalsWorkerQueue,
-} from "../src/modules/goals/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import type { createGoalsServices } from "../src/modules/goals/index.ts";
+import { createGoalsErasure, createGoalsWorkerQueue } from "../src/modules/goals/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { leakText } from "./leak-text.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * Security review of PR #295 (BUD-05@poc a, module goals): FR 3 under concurrency (the account's lock), the schema's
@@ -106,26 +99,10 @@ async function reservedOn(householdId: string, accountId: string): Promise<strin
 }
 
 function services() {
-  const ledger = createLedger(db.databases.for("ledger"));
+  const parts = testParts(db, { clock, audit });
   return {
-    accounts: createAccountsServices({
-      walletUsage: [],
-      pendingPostings: [],
-      ledger,
-      liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-      keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-      fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
-      audit,
-      clock,
-      newId: randomUUID,
-    }),
-    goals: createGoalsServices({
-      accounts: createAccountDirectory(db.databases.for("accounts")),
-      ledger,
-      audit,
-      clock,
-      newId: randomUUID,
-    }),
+    accounts: parts.accounts(),
+    goals: parts.goals(),
   };
 }
 
@@ -136,18 +113,7 @@ beforeAll(async () => {
   const build = (off: readonly string[]) => {
     const svc = services();
     if (off.length === 0) goalsSvc = svc.goals;
-    return buildServer({
-      readiness: async () => ({ ready: true }),
-      api: (a) =>
-        mountApi(a, {
-          databases: db.databases,
-          entitlements: "all-enabled",
-          flags: fakeFlags({ off }),
-          authenticate: testAuthenticate,
-          ...svc,
-          allowedOrigins: new Set([WEB]),
-        }),
-    });
+    return testServer(db, { flags: fakeFlags({ off }), ...svc, allowedOrigins: new Set([WEB]) });
   };
   app = build([]);
   flagOff = build(["goals.savings"]);

@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
-import { createAuditLog } from "../src/modules/audit/index.ts";
 import type { HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createSavedViewsErasure, createSavedViewsServices } from "../src/modules/saved-views/index.ts";
+import { createSavedViewsErasure } from "../src/modules/saved-views/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * Security review of PR #1121 (DAT-01@accounts FR 7, FR 9; NFR-12@poc FR 3): the properties the module's own suite
@@ -21,18 +20,9 @@ let app: ReturnType<typeof buildServer>;
 beforeAll(async () => {
   db = await setupRealModules(4);
   spaces = householdSpaces(db);
-  const audit = createAuditLog(db.databases.for("audit"));
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...fakeFlags(), isEnabled: async () => true },
-        authenticate: testAuthenticate,
-        savedViews: createSavedViewsServices({ audit, newId: randomUUID }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags: { ...fakeFlags(), isEnabled: async () => true },
+    savedViews: testParts(db).savedViews(),
   });
   await app.ready();
 });

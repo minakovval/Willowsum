@@ -1,19 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createAccountDirectory, createAccountsServices } from "../src/modules/accounts/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
-import { createTransactionsServices } from "../src/modules/transactions/index.ts";
+import { createAccountDirectory } from "../src/modules/accounts/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
 
 /**
@@ -149,52 +143,24 @@ beforeAll(async () => {
   });
   const base = fakeFlags();
   const isEnabled = async (_householdId: string, flag: string) => !off.has(flag);
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...base, isEnabled },
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          walletUsage: [],
-          pendingPostings: [],
-        }),
-        transactions: createTransactionsServices({
-          accounts: createAccountDirectory(db.databases.for("accounts")),
-          ledger,
-          totals: createListTotals({
-            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW })),
-            now: () => NOW,
-          }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          categories: createCategoryDirectory({
-            db: db.databases.for("categories"),
-            audit,
-            newId: randomUUID,
-          }),
-          flags: { isEnabled },
-          // FR 18 (16c): hiding is for a «Можливий дубль» only.
-          duplicates: createDuplicateCheck(),
-        }),
-        categories: createCategoriesServices({
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          usage: [],
-        }),
-        allowedOrigins: new Set([WEB]),
+  const serverParts = testParts(db, { now: () => NOW, audit });
+  app = testServer(db, {
+    flags: { ...base, isEnabled },
+    accounts: serverParts.accounts({
+      ledger,
+    }),
+    transactions: serverParts.transactions({
+      ledger,
+      categories: createCategoryDirectory({
+        db: db.databases.for("categories"),
+        audit,
+        newId: randomUUID,
       }),
+      flags: { isEnabled },
+      // FR 18 (16c): hiding is for a «Можливий дубль» only.
+      duplicates: createDuplicateCheck(),
+    }),
+    categories: serverParts.categories(),
   });
   await app.ready();
 });
@@ -217,6 +183,7 @@ import { applyHandOff, type TransactionHandOff } from "../src/modules/transactio
 import { transactionRows as lockedRows } from "../src/modules/transactions/adapters/queue/hand-off.ts";
 import { transactionAudit } from "../src/modules/transactions/adapters/http/services.ts";
 import { leakText } from "./leak-text.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 const patch = (space: Space, id: string, body: unknown) =>
   call(space, "PATCH", `/v1/transactions/${id}`, body);

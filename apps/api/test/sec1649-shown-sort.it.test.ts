@@ -1,25 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import {
-  createAccountDirectory,
-  createAccountNames,
-  createAccountsServices,
-} from "../src/modules/accounts/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createFxRates } from "../src/modules/fx-rates/index.ts";
+import { createAccountNames } from "../src/modules/accounts/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
 import { createMerchantNames, merchantKey } from "../src/modules/merchants/index.ts";
-import { createTransactionsServices } from "../src/modules/transactions/index.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * Security review of #1649 (FIN-03@poc FR 13): the properties the PR's own tests leave unproven — the sort by
@@ -127,58 +118,28 @@ beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
   const audit = createAuditLog(db.databases.for("audit"));
-  const ledger = createLedger(db.databases.for("ledger"));
   const fx = createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW });
   const merchants = createMerchantNames(db.databases.for("merchants"));
   const names = createAccountNames(db.databases.for("accounts"));
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-        }),
-        transactions: createTransactionsServices({
-          accounts: createAccountDirectory(db.databases.for("accounts")),
-          ledger,
-          totals: createListTotals({ rates: officialDatedRates(fx), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          categories: createCategoryDirectory({
-            db: db.databases.for("categories"),
-            audit,
-            newId: randomUUID,
-          }),
-          rates: (requests) => fx.rates(requests),
-          duplicates: createDuplicateCheck(),
-          merchantNames: {
-            namesByKeys: (h, keys) => merchants.namesByKeys(h, keys),
-          },
-          accountNames: {
-            names: (h, ids) => names.names(h, ids),
-          },
-        }),
-        categories: createCategoriesServices({
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          usage: [],
-        }),
-        allowedOrigins: new Set([WEB]),
+  const parts = testParts(db, { now: () => NOW, audit, fxRates: fx });
+  app = testServer(db, {
+    accounts: parts.accounts(),
+    transactions: parts.transactions({
+      categories: createCategoryDirectory({
+        db: db.databases.for("categories"),
+        audit,
+        newId: randomUUID,
       }),
+      rates: (requests) => fx.rates(requests),
+      duplicates: createDuplicateCheck(),
+      merchantNames: {
+        namesByKeys: (h, keys) => merchants.namesByKeys(h, keys),
+      },
+      accountNames: {
+        names: (h, ids) => names.names(h, ids),
+      },
+    }),
+    categories: parts.categories(),
   });
   await app.ready();
   // Official NBU rates: 1 EUR = 40 UAH on the 14th, 20 UAH on the 16th.

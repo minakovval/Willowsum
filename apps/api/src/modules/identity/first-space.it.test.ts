@@ -1,13 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../../api.ts";
-import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
-import { syntheticBreachedPasswords } from "../../platform/adapters/password-breach/index.ts";
+import { SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
 import { syntheticMailSender } from "../../platform/adapters/mail/index.ts";
-import { buildServer } from "../../platform/process/server.ts";
+import type { buildServer } from "../../platform/process/server.ts";
 import { fakeFlags } from "../../../test/http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
-import { createAuditLog } from "../audit/index.ts";
-import { argon2Hasher, createIdentityServices, SESSION_IDLE_MS } from "./index.ts";
+import { argon2Hasher, SESSION_IDLE_MS } from "./index.ts";
+import { testParts, testServer } from "../../../test/test-server.ts";
 
 /** The household module's spaces, as the wiring hands them over (identity never imports household). */
 type HouseholdSpaces = ReturnType<typeof householdSpaces>;
@@ -110,12 +108,8 @@ beforeAll(async () => {
     spacesOf: (accountId) => spaces.spacesOf(accountId),
     createSpace: (owner) => spaces.createSpace(owner),
   };
-  const services = createIdentityServices({
+  const services = testParts(db).identity({
     mail,
-    captcha: syntheticCaptchaVerifier(),
-    breaches: syntheticBreachedPasswords(),
-    audit: createAuditLog(db.databases.for("audit")),
-    webOrigin: WEB,
     spaces: flaky,
     now: () => t,
     hasher: argon2Hasher(),
@@ -124,22 +118,16 @@ beforeAll(async () => {
     },
   });
   const base = fakeFlags();
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: {
-          ...base,
-          isModuleAvailable: async (module) => !killed.has(module),
-          moduleState: async (module) => (killed.has(module) ? "killed" : "on"),
-          isEnabledForAll: async (flag) => !off.has(flag),
-        },
-        identity: services,
-        spaces: flaky,
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags: {
+      ...base,
+      isModuleAvailable: async (module) => !killed.has(module),
+      moduleState: async (module) => (killed.has(module) ? "killed" : "on"),
+      isEnabledForAll: async (flag) => !off.has(flag),
+    },
+    identity: services,
+    spaces: flaky,
+    authenticate: undefined,
   });
   await app.ready();
 });

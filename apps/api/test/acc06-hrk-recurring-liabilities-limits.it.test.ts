@@ -1,42 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { workerQueues } from "../src/wiring.ts";
-import {
-  createAccountDirectory,
-  createAccountList,
-  createAccountsServices,
-} from "../src/modules/accounts/index.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
-import {
-  createBudgetCategoryUsage,
-  createBudgetServices,
-  type BudgetServices,
-} from "../src/modules/budget/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
-import {
-  createCategorizationServices,
-  createTransactionCategories,
-} from "../src/modules/categorization/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createSpaceKeys, createSpaceTodays, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createMerchantDirectory, createMerchantsServices } from "../src/modules/merchants/index.ts";
-import { createRecurringCategoryUsage, createRecurringServices } from "../src/modules/recurring/index.ts";
-import {
-  createBudgetTransactions,
-  createTransactionHistory,
-  createTransactionLookup,
-  createTransactionsServices,
-  createTransactionTexts,
-} from "../src/modules/transactions/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBudgetCategoryUsage, type BudgetServices } from "../src/modules/budget/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createSpaceTodays, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createRecurringCategoryUsage } from "../src/modules/recurring/index.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * ACC-06@accounts AC6, owner decision 2026-12-05: the HRK cut-off of decision «1а» (HRK amounts only for dates before
@@ -131,88 +105,31 @@ beforeAll(async () => {
   db = await setupRealModules(8);
   spaces = householdSpaces(db);
   const audit = createAuditLog(db.databases.for("audit"));
-  const ledger = createLedger(db.databases.for("ledger"));
-  const accounts = createAccountDirectory(db.databases.for("accounts"));
   const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
-  const fx = createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx,
-          audit,
-          clock,
-          newId: randomUUID,
-          spaceToday: createSpaceTodays(db.databases.for("household"), clock.now),
-        }),
-        transactions: createTransactionsServices({
-          accounts,
-          ledger,
-          totals: createListTotals({
-            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: clock.now })),
-            now: clock.now,
-          }),
-          audit,
-          clock,
-          newId: randomUUID,
-          spaceToday: createSpaceTodays(db.databases.for("household"), clock.now),
-          categories: directory,
-          flags: fakeFlags(),
-        }),
-        merchants: createMerchantsServices({
-          transactions: createTransactionTexts(db.databases.for("transactions")),
-          audit,
-        }),
-        categories: createCategoriesServices({
-          audit,
-          clock,
-          newId: randomUUID,
-          usage: [
-            createRecurringCategoryUsage(db.databases.for("recurring")),
-            createBudgetCategoryUsage(db.databases.for("budget"), () => budgetServices),
-          ],
-        }),
-        categorization: createCategorizationServices({
-          transactions: createTransactionLookup(db.databases.for("transactions")),
-          categories: directory,
-          audit,
-        }),
-        recurring: createRecurringServices({
-          history: createTransactionHistory(db.databases.for("transactions")),
-          transactionCategories: createTransactionCategories(db.databases.for("categorization")),
-          fx,
-          merchants: createMerchantDirectory(db.databases.for("merchants")),
-          accounts,
-          categories: directory,
-          audit,
-          clock,
-          newId: randomUUID,
-          spaceToday: createSpaceTodays(db.databases.for("household"), clock.now),
-        }),
-        budget: (budgetServices = createBudgetServices({
-          planEnabled: async () => true,
-          categories: directory,
-          accounts: createAccountList(db.databases.for("accounts")),
-          transactions: createBudgetTransactions(db.databases.for("transactions")),
-          categorization: createTransactionCategories(db.databases.for("categorization")),
-          fx,
-          audit,
-          clock,
-          newId: randomUUID,
-          spaceToday: createSpaceTodays(db.databases.for("household"), clock.now),
-        })),
-        allowedOrigins: new Set([WEB]),
-      }),
+  const parts = testParts(db, { clock, audit, categoryDirectory: directory });
+  app = testServer(db, {
+    accounts: parts.accounts({
+      spaceToday: createSpaceTodays(db.databases.for("household"), clock.now),
+    }),
+    transactions: parts.transactions({
+      spaceToday: createSpaceTodays(db.databases.for("household"), clock.now),
+      categories: directory,
+      flags: fakeFlags(),
+    }),
+    merchants: parts.merchants(),
+    categories: parts.categories({
+      usage: [
+        createRecurringCategoryUsage(db.databases.for("recurring")),
+        createBudgetCategoryUsage(db.databases.for("budget"), () => budgetServices),
+      ],
+    }),
+    categorization: parts.categorization(),
+    recurring: parts.recurring({
+      spaceToday: createSpaceTodays(db.databases.for("household"), clock.now),
+    }),
+    budget: (budgetServices = parts.budget({
+      spaceToday: createSpaceTodays(db.databases.for("household"), clock.now),
+    })),
   });
   await app.ready();
 });

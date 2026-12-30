@@ -1,30 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { schedulerDailyTasks, workerQueues } from "../src/wiring.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createAccountDirectory, createAccountsServices } from "../src/modules/accounts/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
-import {
-  createDuplicateCandidates,
-  createTransactionsServices,
-  createTransferCandidates,
-} from "../src/modules/transactions/index.ts";
-import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
-import {
-  createDuplicateCheck,
-  createDuplicateMatchingServices,
-} from "../src/modules/duplicate-matching/index.ts";
+import { createFxRates } from "../src/modules/fx-rates/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createDuplicateCandidates } from "../src/modules/transactions/index.ts";
+import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * FIN-03@poc b) (wave 2 row 16c), through the real API on a real PostgreSQL: duplicates of a transaction — «Можливий
@@ -188,56 +176,23 @@ beforeAll(async () => {
   const base = fakeFlags();
   const isEnabled = async (_householdId: string, flag: string) => !off.has(flag);
   const fx = createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...base, isEnabled },
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-        }),
-        transactions: createTransactionsServices({
-          accounts: createAccountDirectory(db.databases.for("accounts")),
-          ledger,
-          totals: createListTotals({ rates: officialDatedRates(fx), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          categories: createCategoryDirectory({
-            db: db.databases.for("categories"),
-            audit,
-            newId: randomUUID,
-          }),
-          flags: { isEnabled },
-          rates: (requests) => fx.rates(requests),
-          duplicates: createDuplicateCheck(),
-        }),
-        duplicateMatching: createDuplicateMatchingServices({
-          candidates: createDuplicateCandidates(db.databases.for("transactions")),
-        }),
-        transferMatching: createTransferMatchingServices({
-          candidates: createTransferCandidates(db.databases.for("transactions")),
-          rates: (requests) => fx.rates(requests),
-        }),
-        categories: createCategoriesServices({
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          usage: [],
-        }),
-        allowedOrigins: new Set([WEB]),
+  const serverParts = testParts(db, { now: () => NOW, ledger, audit, fxRates: fx });
+  app = testServer(db, {
+    flags: { ...base, isEnabled },
+    accounts: serverParts.accounts(),
+    transactions: serverParts.transactions({
+      categories: createCategoryDirectory({
+        db: db.databases.for("categories"),
+        audit,
+        newId: randomUUID,
       }),
+      flags: { isEnabled },
+      rates: (requests) => fx.rates(requests),
+      duplicates: createDuplicateCheck(),
+    }),
+    duplicateMatching: serverParts.duplicateMatching(),
+    transferMatching: serverParts.transferMatching(),
+    categories: serverParts.categories(),
   });
   await app.ready();
 });

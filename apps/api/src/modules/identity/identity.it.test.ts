@@ -1,21 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../../api.ts";
 import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
-import { syntheticBreachedPasswords } from "../../platform/adapters/password-breach/index.ts";
 import { syntheticMailSender, type MailMessage } from "../../platform/adapters/mail/index.ts";
-import { buildServer } from "../../platform/process/server.ts";
+import type { buildServer } from "../../platform/process/server.ts";
 import { exportedText, testTelemetryForFile } from "../../platform/telemetry/testing.ts";
 import { fakeFlags } from "../../../test/http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
 import { createAuditLog } from "../audit/index.ts";
-import {
-  argon2Hasher,
-  createIdentityServices,
-  SESSION_ABSOLUTE_MS,
-  SESSION_IDLE_MS,
-  SIGN_IN_LOCK_MS,
-} from "./index.ts";
+import { argon2Hasher, SESSION_ABSOLUTE_MS, SESSION_IDLE_MS, SIGN_IN_LOCK_MS } from "./index.ts";
 import { leakText } from "../../../test/leak-text.ts";
+import { testParts, testServer } from "../../../test/test-server.ts";
 
 /**
  * ACC-01@poc part a on a real PostgreSQL through the real API (ADR-0009): sign-up, the «Перевірте пошту» screen,
@@ -122,12 +115,9 @@ function sessionCookieOf(res: { headers: Record<string, unknown> }): string | un
 
 beforeAll(async () => {
   db = await setupRealModules();
-  const services = createIdentityServices({
+  const services = testParts(db).identity({
     mail,
     captcha,
-    breaches: syntheticBreachedPasswords(),
-    audit: createAuditLog(db.databases.for("audit")),
-    webOrigin: WEB,
     spaces: householdSpaces(db),
     now: () => t,
     hasher: argon2Hasher(),
@@ -135,17 +125,7 @@ beforeAll(async () => {
       pending.push(task());
     },
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags,
-        identity: services,
-        allowedOrigins: new Set([WEB]),
-      }),
-  });
+  app = testServer(db, { flags, identity: services, authenticate: undefined });
   await app.ready();
 });
 
@@ -870,33 +850,20 @@ describe("ARC-09 / NFR-10 / NFR-17: emails, names, passwords and tokens never re
 
   it("a letter that fails to send is logged by its error class only", async () => {
     telemetry.memory.reset();
-    const failing = createIdentityServices({
+    const failing = testParts(db).identity({
       mail: {
         send: async (message) => {
           throw new Error(`could not send to ${message.to}`);
         },
       },
       captcha,
-      breaches: syntheticBreachedPasswords(),
-      audit: createAuditLog(db.databases.for("audit")),
-      webOrigin: WEB,
       spaces: householdSpaces(db),
       now: () => t,
       deliver: (task) => {
         pending.push(task());
       },
     });
-    const failingApp = buildServer({
-      readiness: async () => ({ ready: true }),
-      api: (a) =>
-        mountApi(a, {
-          databases: db.databases,
-          entitlements: "all-enabled",
-          flags,
-          identity: failing,
-          allowedOrigins: new Set([WEB]),
-        }),
-    });
+    const failingApp = testServer(db, { flags, identity: failing, authenticate: undefined });
     await failingApp.ready();
     const email = nextEmail("mail-failure");
     const res = await failingApp.inject({

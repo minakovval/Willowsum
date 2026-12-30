@@ -1,30 +1,20 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import { workerQueues } from "../src/wiring.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import {
-  createAccountDirectory,
-  createAccountsServices,
-  lockAccounts,
-} from "../src/modules/accounts/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createAccountDirectory, lockAccounts } from "../src/modules/accounts/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
 import {
   categorizationRulePorts,
   createCategorizationCategoryUsage,
-  createCategorizationServices,
 } from "../src/modules/categorization/index.ts";
 import { createMerchantDirectory } from "../src/modules/merchants/index.ts";
 import {
@@ -33,10 +23,10 @@ import {
   createTransactionRuleInputs,
   createTransactionRuleTags,
   createTransactionPendingPostings,
-  createTransactionsServices,
   createTransactionWalletUsage,
   type TransactionRuleTags,
 } from "../src/modules/transactions/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * BUD-14@poc FR 7, EC5 (wave 4 row 15, #504 item 1): a rule's tags are written in module transactions' own transaction
@@ -283,71 +273,49 @@ beforeAll(async () => {
   const ledger = createLedger(db.databases.for("ledger"));
   const accounts = createAccountDirectory(db.databases.for("accounts"));
   const base = fakeFlags();
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...base, isEnabled },
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          walletUsage: [createTransactionWalletUsage(db.databases.for("transactions"))],
-          pendingPostings: [
-            createTransactionPendingPostings(db.databases.for("transactions"), { accounts, ledger, audit }),
-          ],
-        }),
-        transactions: createTransactionsServices({
-          accounts,
-          ledger,
-          totals: createListTotals({
-            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW })),
-            now: () => NOW,
-          }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          categories: directory,
-          flags: { isEnabled },
-        }),
-        categories: createCategoriesServices({
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          usage: [
-            createTransactionCategoryUsage(db.databases.for("transactions")),
-            createCategorizationCategoryUsage(db.databases.for("categorization"), lookup),
-          ],
-        }),
-        categorization: createCategorizationServices({
-          transactions: lookup,
-          categories: directory,
-          audit,
-          rules: categorizationRulePorts({
+  const parts = testParts(db, {
+    now: () => NOW,
+    ledger,
+    audit,
+    accountDirectory: accounts,
+    transactionLookup: lookup,
+    categoryDirectory: directory,
+  });
+  app = testServer(db, {
+    flags: { ...base, isEnabled },
+    accounts: parts.accounts({
+      walletUsage: [createTransactionWalletUsage(db.databases.for("transactions"))],
+      pendingPostings: [
+        createTransactionPendingPostings(db.databases.for("transactions"), { accounts, ledger, audit }),
+      ],
+    }),
+    transactions: parts.transactions({
+      categories: directory,
+      flags: { isEnabled },
+    }),
+    categories: parts.categories({
+      usage: [
+        createTransactionCategoryUsage(db.databases.for("transactions")),
+        createCategorizationCategoryUsage(db.databases.for("categorization"), lookup),
+      ],
+    }),
+    categorization: parts.categorization({
+      rules: categorizationRulePorts({
+        accounts,
+        merchants: createMerchantDirectory(db.databases.for("merchants")),
+        inputs: createTransactionRuleInputs(db.databases.for("transactions")),
+        tags: stopping(
+          createTransactionRuleTags({
+            db: db.databases.for("transactions"),
             accounts,
-            merchants: createMerchantDirectory(db.databases.for("merchants")),
-            inputs: createTransactionRuleInputs(db.databases.for("transactions")),
-            tags: stopping(
-              createTransactionRuleTags({
-                db: db.databases.for("transactions"),
-                accounts,
-                newId: randomUUID,
-                flags: { isEnabled },
-              }),
-            ),
+            newId: randomUUID,
+            flags: { isEnabled },
           }),
-          scanMax: 2000,
-          clock: { now: () => NOW },
-        }),
-        allowedOrigins: new Set([WEB]),
+        ),
       }),
+      scanMax: 2000,
+      clock: { now: () => NOW },
+    }),
   });
   await app.ready();
 });

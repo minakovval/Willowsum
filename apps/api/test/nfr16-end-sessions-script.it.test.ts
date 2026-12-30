@@ -2,16 +2,11 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
-import {
-  argon2Hasher,
-  createIdentityServices,
-  createSessionRevocation,
-} from "../src/modules/identity/index.ts";
-import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
+import { argon2Hasher, createSessionRevocation } from "../src/modules/identity/index.ts";
+import { SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
 import { syntheticMailSender } from "../src/platform/adapters/mail/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { fakeFlags } from "./http.ts";
 import {
   apiDir,
@@ -20,7 +15,7 @@ import {
   setupRealModules,
   type RealModulesDatabase,
 } from "./real-modules.ts";
-import { syntheticBreachedPasswords } from "../src/platform/adapters/password-breach/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * NFR-16@cloud FR 10: the operator's command `src/end-sessions.ts` as a process, with the processes' own configuration
@@ -127,29 +122,19 @@ async function ends() {
 beforeAll(async () => {
   db = await setupRealModules(4);
   const spaces = householdSpaces(db);
-  const services = createIdentityServices({
+  const services = testParts(db).identity({
     mail,
-    captcha: syntheticCaptchaVerifier(),
-    breaches: syntheticBreachedPasswords(),
-    audit: createAuditLog(db.databases.for("audit")),
-    webOrigin: WEB,
     spaces,
     hasher: argon2Hasher(),
     deliver: (task) => {
       pending.push(task());
     },
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...fakeFlags(), isEnabledForAll: async () => true },
-        identity: services,
-        spaces,
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags: { ...fakeFlags(), isEnabledForAll: async () => true },
+    identity: services,
+    spaces,
+    authenticate: undefined,
   });
   await app.ready();
 });

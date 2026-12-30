@@ -1,50 +1,32 @@
 import { randomUUID } from "node:crypto";
 import { Decimal } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import { workerQueues } from "../src/wiring.ts";
-import {
-  createAccountDirectory,
-  createAccountList,
-  createAccountsServices,
-  createCreditAccounts,
-} from "../src/modules/accounts/index.ts";
+import { createAccountList, createCreditAccounts } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { createBudgetAccounts } from "../src/modules/budget/index.ts";
-import {
-  createCashflowServices,
-  createLoanInterest,
-  type CashflowPorts,
-} from "../src/modules/cashflow/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
-import {
-  createCategorizationServices,
-  createTransactionCategories,
-} from "../src/modules/categorization/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createGoalFlows, createGoalSpends, createGoalsServices } from "../src/modules/goals/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createLoanInterest, type CashflowPorts } from "../src/modules/cashflow/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createTransactionCategories } from "../src/modules/categorization/index.ts";
+import { createFxRates, createFxReporting } from "../src/modules/fx-rates/index.ts";
+import { createGoalFlows, createGoalSpends } from "../src/modules/goals/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import {
   createBudgetTransactions,
   createCashflowMovements,
   createTransactionLookup,
-  createTransactionsServices,
   createTransferCandidates,
 } from "../src/modules/transactions/index.ts";
-import {
-  createTransferMatchingServices,
-  createTransferProposalSides,
-} from "../src/modules/transfer-matching/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createTransferProposalSides } from "../src/modules/transfer-matching/index.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * FIN-01@poc FR 26, AC 19–21: a payment to a «Кредит» account — a confirmed pair of a transfer from an own account, or an
@@ -179,7 +161,6 @@ beforeAll(async () => {
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
   const ledger = createLedger(db.databases.for("ledger"));
-  const accounts = createAccountDirectory(db.databases.for("accounts"));
   const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
   const lookup = createTransactionLookup(db.databases.for("transactions"));
   const fx = createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now });
@@ -206,54 +187,32 @@ beforeAll(async () => {
     liabilities: createLiabilities(db.databases.for("liabilities"), audit),
     ledger,
   };
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...fakeFlags(), isEnabled: async (_h: string, flag: string) => !flagsOff.has(flag) },
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx,
-          audit,
-          clock,
-          newId: randomUUID,
-          loanInterest: createLoanInterest(cashflowPorts),
-        }),
-        transactions: createTransactionsServices({
-          accounts,
-          ledger,
-          totals: createListTotals({ rates: officialDatedRates(rates), now: clock.now }),
-          audit,
-          clock,
-          newId: randomUUID,
-          categories: directory,
-          flags: fakeFlags(),
-          rates: (requests) => rates.rates(requests),
-        }),
-        categories: createCategoriesServices({ audit, clock, newId: randomUUID, usage: [] }),
-        categorization: createCategorizationServices({ transactions: lookup, categories: directory, audit }),
-        transferMatching: createTransferMatchingServices({
-          candidates: createTransferCandidates(db.databases.for("transactions")),
-          rates: (requests) => rates.rates(requests),
-        }),
-        cashflow: createCashflowServices({ ...cashflowPorts, clock }),
-        goals: createGoalsServices({
-          accounts,
-          ledger,
-          transactions: lookup,
-          audit,
-          clock,
-          newId: randomUUID,
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  const parts = testParts(db, {
+    clock,
+    ledger,
+    audit,
+    fx,
+    fxRates: rates,
+    transactionLookup: lookup,
+    categoryDirectory: directory,
+  });
+  app = testServer(db, {
+    flags: { ...fakeFlags(), isEnabled: async (_h: string, flag: string) => !flagsOff.has(flag) },
+    accounts: parts.accounts({
+      loanInterest: createLoanInterest(cashflowPorts),
+    }),
+    transactions: parts.transactions({
+      categories: directory,
+      flags: fakeFlags(),
+      rates: (requests) => rates.rates(requests),
+    }),
+    categories: parts.categories(),
+    categorization: parts.categorization(),
+    transferMatching: parts.transferMatching(),
+    cashflow: parts.cashflow({ ...cashflowPorts }),
+    goals: parts.goals({
+      transactions: lookup,
+    }),
   });
   await app.ready();
 });
