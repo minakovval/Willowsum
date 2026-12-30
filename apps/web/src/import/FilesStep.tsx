@@ -35,6 +35,7 @@ import { useImportStep } from "./useImportStep.ts";
 import { stepHref, useWizardRow } from "./useStepRow.ts";
 import { useAccountsPassed } from "./useStepOutcomes.ts";
 import { ReadAgainPanel } from "./ReadAgainPanel.tsx";
+import { replaceRoute } from "../routing/origin.ts";
 
 const ACCEPT = ".csv,.tsv,.xlsx,.xls";
 const NEXT_REASON = {
@@ -83,7 +84,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
   const [preset] = useState(() => importAccountOf(window.location.hash));
   const step = useImportStep(
     batchId,
-    (id) => window.location.replace(hrefFor(preset ? importForAccountPath(preset, id) : importPath(id))),
+    (id) => replaceRoute(hrefFor(preset ? importForAccountPath(preset, id) : importPath(id))),
     preset,
   );
   const { accounts, batch, rows } = step;
@@ -246,7 +247,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
     if (kind === "delete") return onClose();
     setConfirm(undefined);
     // The new address moves the focus to the main area (DS-14 item 8): the opener is gone with the draft.
-    window.location.replace(emptyStep);
+    replaceRoute(emptyStep);
   };
   const firstName = rows[0]?.name;
   const rest = rows.length - 1;
@@ -275,7 +276,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
     if (typeof result !== "string") return;
     if (result === "failed") return setFailedRows((old) => new Set([...old, row.key]));
     setAnnouncement(t("import.file.removed", { name: row.name }));
-    if (result === "emptied") window.location.replace(emptyStep);
+    if (result === "emptied") replaceRoute(emptyStep);
   };
 
   return (
