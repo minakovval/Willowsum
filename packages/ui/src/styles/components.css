@@ -1373,6 +1373,11 @@
   text-align: end;
 }
 
+/* CMP-02@ds FR 14: a message of two lines starts beside its icon, not across the field from it. */
+.ws-field[data-amount] .ws-field-error > span {
+  text-align: start;
+}
+
 /* CMP-26@ds FR 2: design v2 draws a 1 px `line` between rows (none under the summary or the heading, none before a row's own detail). */
 [data-design="v2"] .ws-dtable tbody .ws-dtable-row:not(:first-child) {
   border-block-start: 1px solid var(--ws-line);
