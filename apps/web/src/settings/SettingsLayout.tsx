@@ -44,7 +44,7 @@ export function SettingsLayout({
         {nested ? null : (
           <div className="ws-breadcrumbs settings-head-room" aria-hidden="true">
             <ol>
-              <li>&nbsp;</li>
+              <li>{"\u00a0"}</li>
             </ol>
           </div>
         )}
