@@ -26,3 +26,20 @@ export const STATIC_ANALYSIS_TIMEOUT_MS = 60_000;
  */
 const coverageOn = Boolean(globalThis.process?.env.CI) || globalThis.process?.env.WS_COVERAGE === '1';
 export const UNPACK_TIMEOUT_MS = coverageOn ? 300_000 : 60_000;
+
+/**
+ * Default time limit of one unit test and of one hook, set by every unit vitest config of the repository. It is a
+ * guard against a test that hangs, not a speed requirement.
+ *
+ * Why not Vitest's defaults (test 5 s, hook 10 s): nobody chose them, and they apply to whole tests that normally
+ * take 3–5 s in CI. In about 30 green full runs since 28 Dec 2026 the slowest tests without a limit of their own
+ * already took 4.8–5.1 s and dozens took 3–5 s; the failing ones took 5–10 s, with no code change. Coverage makes
+ * product code about 1.5–6 times slower, the runners have 2 vCPU with test files in parallel, and the whole api
+ * suite took from 257 s to 912 s in green runs (more than a 3x spread).
+ *
+ * Basis of 30 s: about 3 times the slowest failure seen, the same as the integration config, and it still stops a
+ * test that hangs. A test that promises a cost checks it itself (counted work or growth), never through this limit.
+ * The guard apps/api/test/unit-test-budget.test.ts fails when a unit config lacks these limits.
+ */
+export const UNIT_TEST_TIMEOUT_MS = 30_000;
+export const UNIT_HOOK_TIMEOUT_MS = 30_000;

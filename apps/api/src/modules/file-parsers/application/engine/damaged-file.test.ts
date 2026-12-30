@@ -5,6 +5,7 @@ import { zlibUnzip } from "../../adapters/excel/unzip.ts";
 import { chooseReading, splitTable } from "../../domain/engine/index.ts";
 import { linesOf, splitByDelimiter } from "../../domain/engine/table/records.ts";
 import { TABLE_LIMITS } from "../../domain/table.ts";
+import { expectLinearGrowth } from "../../growth.test-helper.ts";
 import { comparable, readEngineFile, uncheckedOf } from "./read-engine-file.ts";
 import type { EngineAnswers, EngineInput, EngineReading } from "./types.ts";
 
@@ -93,10 +94,14 @@ describe("ENG-01@engine a cell over the ceiling", () => {
   });
 
   it("ENG-02@engine FR 1: rows of many cut cells are split in time that grows with the size", () => {
-    const text = Array.from({ length: 1500 }, () => Array(500).fill('a"').join(";")).join("\n");
-    const from = performance.now();
-    expect(splitTable(text).kind).toBe("split");
-    expect(performance.now() - from).toBeLessThan(4000);
+    const text = (rows: number) =>
+      Array.from({ length: rows }, () => Array(500).fill('a"').join(";")).join("\n");
+    const [few, many] = [text(375), text(1500)];
+    expectLinearGrowth(
+      4,
+      () => splitTable(few),
+      () => expect(splitTable(many).kind).toBe("split"),
+    );
   });
 });
 
