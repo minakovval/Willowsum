@@ -512,9 +512,12 @@ describe("IMP-08@main-flows FR 14, AC (categorizing): what the automatic categor
     const transactions = createImportBatchTransactions(db.databases.for("transactions"));
     const categories = createTransactionCategories(db.databases.for("categorization"));
     expect((await transactions.createdUndispatched(other.householdId, ids)).size).toBe(0);
+    // Only the ids asked for, not every one the space has waiting.
+    expect([...(await transactions.createdUndispatched(space.householdId, [ids[0]!]))]).toEqual([ids[0]]);
     await handOver(space.householdId, ids, "queued");
     expect((await categories.queued(space.householdId, ids)).size).toBe(3);
     expect((await categories.queued(other.householdId, ids)).size).toBe(0);
+    expect([...(await categories.queued(space.householdId, [ids[0]!]))]).toEqual([ids[0]]);
     expect((await result(space, batch.batchId, true)).statusCode).toBe(404);
   });
 });
