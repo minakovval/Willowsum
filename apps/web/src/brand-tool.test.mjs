@@ -120,11 +120,12 @@ describe("DS-02@poc the brand comes from one source", () => {
       "packages/ui/src/tokens",
       "packages/ui/scripts",
       "tools/tokens-json",
-      "design/design-system/tokens.notes.json",
     ])
       cpSync(path.join(root, file), path.join(dir, file), { recursive: true });
     const derived = DERIVED_STEPS.map((s) => s.path);
     for (const file of derived) write(file, "old");
+    // Made-up descriptions: a web test reads nothing of the canvas (tools/pr-rules/test/ci-paths.test.mjs).
+    write(path.join(path.dirname(derived[1]), "tokens.notes.json"), "{}");
     const png = (drawing, size) => Buffer.from(`${size} ${drawing}`);
     expect(await run(dir, { render: png })).toEqual(expect.arrayContaining(derived));
     for (const file of derived)
