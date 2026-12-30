@@ -289,11 +289,11 @@ afterAll(async () => {
   await db?.close();
 });
 
-/** The worker as main.ts wires it for bulk actions (no flags), until no job of the space is left. */
 /** The bulk actions of the API process on their own clock, which a test moves (`bulkNow`). */
 const bulkActions = (flags?: Parameters<typeof bulkActionsServicesFor>[3]) =>
   testParts(db, { now: () => bulkNow, audit }).bulkActions(undefined, flags);
 
+/** The worker as main.ts wires it for bulk actions (no flags), until no job of the space is left. */
 async function drain(space: Space, flags?: Parameters<typeof bulkActionsServicesFor>[3]): Promise<void> {
   const worker = createWorker({
     queues: [createBulkActionsWorkerQueue(db.databases.for("bulk-actions"), bulkActions(flags))],

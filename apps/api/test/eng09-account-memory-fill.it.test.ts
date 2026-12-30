@@ -58,7 +58,11 @@ interface Space {
   readonly accountId: string;
   readonly householdId: string;
   readonly eur: string;
+  /** The space's own client address: the upload limit (NFR-14 FR 5, 30 a minute per address) counts per space, not per file. */
+  readonly ip: string;
 }
+
+let ips = 0;
 
 function addAccount(householdId: string): string {
   const id = randomUUID();
@@ -74,13 +78,14 @@ function addAccount(householdId: string): string {
 async function newSpace(): Promise<Space> {
   const accountId = randomUUID();
   const { householdId } = await spaces.ensureFirstSpace({ accountId, displayName: "Олена Синтетична" });
-  return { accountId, householdId, eur: addAccount(householdId) };
+  return { accountId, householdId, eur: addAccount(householdId), ip: `198.51.100.${(++ips % 250) + 1}` };
 }
 
 const call = (space: Space, method: "GET" | "POST", url: string, body?: unknown) =>
   app.inject({
     method,
     url,
+    remoteAddress: space.ip,
     headers: {
       origin: WEB,
       ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
@@ -171,6 +176,7 @@ async function parsed(space: Space, bytes: Buffer, account = space.eur): Promise
   const res = await app.inject({
     method: "POST",
     url: `/v1/import/batches/${batchId}/files`,
+    remoteAddress: space.ip,
     headers: {
       origin: WEB,
       ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
