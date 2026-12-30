@@ -1,5 +1,5 @@
 import { Decimal } from "@willowsum/domain-kernel";
-import type { StatementEvent } from "../../file-parsers/index.ts";
+import { headerCurrencyHints, type StatementEvent } from "../../file-parsers/index.ts";
 import { accountBalanceOf, type AccountBalanceStatus } from "./account-balances.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import {
@@ -55,6 +55,9 @@ const choiceAt = (decisions: readonly Decided[], fileId: string, key: string): C
   return d?.kind === "account-currency" ? { currency: d.currency, multiCurrency: d.multiCurrency } : null;
 };
 
+/** A row's reading, with the codes to offer first while its currency is unknown. */
+type CurrencyReadingRow = CurrencyReading & { readonly currencyHints?: readonly string[] };
+
 /**
  * How the file itself (or the person's choice) reads the currency of each row of the step, by the row's first file; a row
  * whose file has no stored rows is left out. The files are opened one after another and never kept: a batch holds up to
@@ -66,15 +69,19 @@ export async function currencyReadings(
   batchId: string,
   rows: readonly AccountRow[],
   decisions: readonly Decided[],
-): Promise<ReadonlyMap<AccountRow, CurrencyReading>> {
-  const out = new Map<AccountRow, CurrencyReading>();
+): Promise<ReadonlyMap<AccountRow, CurrencyReadingRow>> {
+  const out = new Map<AccountRow, CurrencyReadingRow>();
   for (const fileId of new Set(rows.map((r) => r.parts[0]!.fileId))) {
     const sealed = await currencySource(tx, open, batchId, fileId);
     if (!sealed) continue;
     for (const row of rows) {
       if (row.parts[0]!.fileId !== fileId) continue;
       const key = row.parts[0]!.key ?? OWN_ACCOUNT;
-      out.set(row, currencyReadingOf(sealed, key, choiceAt(decisions, fileId, key), null));
+      const read = currencyReadingOf(sealed, key, choiceAt(decisions, fileId, key), null);
+      // ENG-05@engine FR 2, FR 3: a code in a sum column's name orders the choices of a currency nothing tells.
+      const hints =
+        read.currencyBasis === "unknown" && sealed.engine ? headerCurrencyHints(sealed.engine) : [];
+      out.set(row, hints.length > 0 ? { ...read, currencyHints: hints } : read);
     }
   }
   return out;
@@ -83,17 +90,21 @@ export async function currencyReadings(
 /** The reading fields of one row of the step; `{}` — the row's file has no stored rows. */
 export function currencyFieldsOf(
   row: AccountRow,
-  readings: ReadonlyMap<AccountRow, CurrencyReading>,
+  readings: ReadonlyMap<AccountRow, CurrencyReadingRow>,
   wallets: Wallets,
-): Partial<CurrencyReading> {
+): Partial<CurrencyReadingRow> {
   const read = readings.get(row);
   if (read === undefined) return {};
   const held = row.accountId === null ? undefined : wallets.get(row.accountId.toLowerCase());
   const reading = held ? heldReading(held) : read;
   // The file names its currency outside the rows (a statement's header).
-  return reading.currencyBasis === "unknown" && row.currency !== null
-    ? { ...reading, currency: row.currency, currencyBasis: "header" }
-    : reading;
+  if (reading.currencyBasis !== "unknown" || row.currency === null) return reading;
+  return {
+    currency: row.currency,
+    currencyBasis: "header",
+    currencyBasisColumn: reading.currencyBasisColumn,
+    multiCurrency: reading.multiCurrency,
+  };
 }
 
 export const CURRENCY_PREVIEW_EXAMPLES = 3;

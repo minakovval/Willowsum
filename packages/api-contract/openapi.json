@@ -50483,6 +50483,12 @@
                               "null"
                             ]
                           },
+                          "currencyHints": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "joined": {
                             "anyOf": [
                               {
