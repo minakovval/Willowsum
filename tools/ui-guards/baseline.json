@@ -175,7 +175,7 @@
     "css-size | apps/web/src/import/import.css | .imp-orig-scroll { max-block-size: max(480px, calc(100vh - 280px)) }": 1,
     "css-size | apps/web/src/planning/planning.css |  { @media: @media (min-width: 1024px) }": 1,
     "css-size | apps/web/src/settings/settings.css |  { @media: @media (min-width: 1024px) }": 1,
-    "css-size | apps/web/src/settings/settings.css | .settings-form, .profile-page { max-width: 820px }": 1,
+    "css-size | apps/web/src/settings/settings.css | .settings-form { max-width: 820px }": 1,
     "css-size | apps/web/src/settings/settings.css | .step-up { width: min(560px, calc(100vw - 2 * var(--ws-space-4))) }": 1,
     "css-size | apps/web/src/transactions/transactions.css |  { @container: @container (max-width: 519px) }": 1
   }

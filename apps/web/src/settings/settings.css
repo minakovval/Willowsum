@@ -1,15 +1,27 @@
 /* S-186 «Налаштування», S-187 «Профіль», S-032 step-up (boards PocSettings, PocProfilePassword, PocStepUp). Tokens only. */
 
+/* The header of the four settings pages keeps one height: the breadcrumbs, or their room under «Загальне». */
+.settings-head {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-head-room {
+  visibility: hidden;
+}
+
 /* GRID-05@PoC FR 1: header, then navigation 3 + form 9 on the 12-column grid of Expanded and wider. */
 .settings-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--ws-gutter);
+  gap: var(--ws-space-4);
   margin-block-start: var(--ws-space-4);
 }
 
 @media (min-width: 1024px) {
   .settings-layout {
+    /* The 24 px gutter of the 12 columns, as a space token: the U1 check cannot swap --ws-gutter. */
+    gap: var(--ws-space-5);
     grid-template-columns: repeat(12, minmax(0, 1fr));
     align-items: start;
   }
@@ -52,15 +64,11 @@
   box-shadow: inset var(--ws-space-1) 0 0 var(--ws-brand);
 }
 
-.settings-form,
-.profile-page {
+.settings-form {
   display: grid;
+  align-content: start;
   gap: var(--ws-space-4);
   max-width: 820px;
-}
-
-.profile-page {
-  margin-block-start: var(--ws-space-4);
 }
 
 .settings-section {

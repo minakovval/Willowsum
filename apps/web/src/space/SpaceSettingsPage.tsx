@@ -5,13 +5,11 @@ import { outcome, useAuthApi } from "../auth/api.ts";
 import { TextField } from "../auth/fields.tsx";
 import type { Failure } from "../auth/failure.ts";
 import { ValueRow } from "../settings/ValueRow.tsx";
-import { AppLayout } from "../pages/AppLayout.tsx";
 import { EmptyState } from "../pages/SectionPage.tsx";
-import { SETTINGS_PATH } from "../routing/routes.ts";
-import { hrefFor } from "../routing/useHashPath.ts";
+import { SettingsLayout } from "../settings/SettingsLayout.tsx";
+import { SPACE_SETTINGS_PATH } from "../routing/routes.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { publishSpace, useSpace, type Space } from "./api.ts";
-import "../settings/settings.css";
 import "./space.css";
 
 /**
@@ -26,35 +24,20 @@ export function SpaceSettingsPage() {
   const { state, retry } = useSpace();
 
   return (
-    <AppLayout sectionId="more" pageId="settings">
-      <div className="space-page">
-        <nav className="ws-breadcrumbs" aria-label={t("shell.breadcrumbs")}>
-          <ol>
-            <li>
-              <a href={hrefFor(SETTINGS_PATH)}>{t("shell.settings")}</a>
-            </li>
-            <li aria-current="page">{title}</li>
-          </ol>
-        </nav>
-        <div className="space-head">
-          <h1>{title}</h1>
-          {state.kind !== "off" ? <p className="ws-muted">{t("space.subtitle")}</p> : null}
-        </div>
-        {state.kind === "loading" ? (
-          <section className="ws-card space-card">
-            <Skeleton variant="text" lines={4} />
-          </section>
-        ) : state.kind === "off" ? (
-          <EmptyState icon="settings" />
-        ) : state.kind === "error" ? (
-          <LoadError supportId={state.supportId} retry={retry} />
-        ) : (
-          <>
-            <SpaceCard space={state.space} />
-          </>
-        )}
-      </div>
-    </AppLayout>
+    <SettingsLayout current={SPACE_SETTINGS_PATH} title={title}>
+      {state.kind !== "off" ? <p className="ws-muted">{t("space.subtitle")}</p> : null}
+      {state.kind === "loading" ? (
+        <section className="ws-card space-card">
+          <Skeleton variant="text" lines={4} />
+        </section>
+      ) : state.kind === "off" ? (
+        <EmptyState icon="settings" />
+      ) : state.kind === "error" ? (
+        <LoadError supportId={state.supportId} retry={retry} />
+      ) : (
+        <SpaceCard space={state.space} />
+      )}
+    </SettingsLayout>
   );
 }
 
