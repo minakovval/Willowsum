@@ -6,6 +6,7 @@ import {
   PROFILE_PATH,
   rootOf,
   SECTIONS,
+  SETTINGS_PATH,
   unbuiltOf,
   SPACE_SETTINGS_PATH,
   START_PATH,
@@ -105,22 +106,17 @@ export function shellContent(
   });
   const unbuiltLink = (id: UnbuiltId, icon: MenuItem["icon"]): MenuItem =>
     link(id, t(unbuiltOf(id).title), icon, unbuiltOf(id).path);
+  // UX-09@ds FR 18 (owner, 2026-12-30, «Коротке меню»): every item leads to a page of its own.
   const profileItems: MenuItem[] = [
-    {
-      ...link("profile", t("shell.profile.profile"), "person", PROFILE_PATH),
-      group: t("shell.profile.personal"),
-    },
-    link("security", t("shell.profile.security"), "shield", PROFILE_PATH),
-    unbuiltLink("language", "globe"),
-    { ...unbuiltLink("members", "household"), group: t("shell.profile.spaceGroup", { space }) },
-    link("currency", t("shell.profile.currency"), "money", SPACE_SETTINGS_PATH),
-    unbuiltLink("access", "key"),
+    link("profile", t("shell.profile.profile"), "person", PROFILE_PATH),
+    link("settings", t("shell.settings"), "settings", SETTINGS_PATH),
     {
       ...link("space", space, "home", SPACE_SETTINGS_PATH),
       avatar: space,
       current: true,
       group: t("shell.profile.spaces"),
     },
+    unbuiltLink("members", "household"),
     { ...link("help", t("shell.profile.help"), "info", unbuiltOf("help").path), separator: true },
     // ACC-04@PoC AC3 (#1123): last, in the ordinary tone (canvas PocProfile).
     { id: "signOut", label: t("shell.signOut"), icon: "sign-out", onSelect: onSignOut, separator: true },
