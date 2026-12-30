@@ -114,24 +114,13 @@
 
 .goal-card-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--ws-space-3);
 }
 
-/* The actions go to the next line, together, before the name gets less than this share of the header. */
 .goal-card-title {
-  flex: 1 1 55%;
+  flex: 1;
   min-inline-size: 0;
-}
-
-.goal-card-head-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--ws-space-2);
-  margin-inline-start: auto;
 }
 
 .goal-card-title > * {

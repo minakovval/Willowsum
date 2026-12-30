@@ -611,7 +611,9 @@ describe("FIN-03@poc c): header, tabs and toolbar", () => {
     expect(within(toolbar()).queryByRole("button", { name: "Параметри" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Параметри" })).toBeNull();
     const header = screen.getByRole("heading", { level: 1 }).closest("header")!;
-    const actions = [...header.querySelectorAll("a, button")].map((el) => el.textContent);
+    const actions = [...header.querySelectorAll("a, button")].map(
+      (el) => el.getAttribute("aria-label") ?? el.textContent,
+    );
     expect(actions).toEqual([
       "Додати дані з файлів",
       "Нова транзакція",
@@ -621,7 +623,7 @@ describe("FIN-03@poc c): header, tabs and toolbar", () => {
     expect(actions.join()).not.toMatch(/Параметри|валют/);
   });
 
-  it("GRID-02@main-flows FR 1, FLW-19@main-flows FR 1, UX-09@main-flows FR 3, FIN-03@main-flows FR 7, FIN-03@poc FR 21, FIN-03@main-flows AC9: the header has the secondary «Імпортувати виписку» and the tonal «Нова транзакція» (both an icon and a label), after them the buttons «Історія імпорту» and «Шаблони імпорту» and no «…» (CMP-61), no quiet link; under it the tabs «Транзакції» · «До розбору» · «Пари» · «Правила»; no «+ Додати» on the page (FLW-19@poc FR 1)", async () => {
+  it("GRID-02@main-flows FR 1, FLW-19@main-flows FR 1, UX-09@main-flows FR 3, FIN-03@main-flows FR 7, FIN-03@poc FR 21, FIN-03@main-flows AC9: the header has the secondary «Імпортувати виписку» and the tonal «Нова транзакція» (both an icon and a label), after them the icon buttons «Історія імпорту» and «Шаблони імпорту» and no «…» (CMP-61), no quiet link; under it the tabs «Транзакції» · «До розбору» · «Пари» · «Правила»; no «+ Додати» on the page (FLW-19@poc FR 1)", async () => {
     open();
     await loaded();
     const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).closest("header")!;
@@ -637,11 +639,16 @@ describe("FIN-03@poc c): header, tabs and toolbar", () => {
     expect(header.querySelector(".app-quiet-link")).toBeNull();
     const controls = [...header.querySelectorAll("a, button")];
     expect(within(header).queryByRole("button", { name: "Ще дії" })).toBeNull();
-    expect(controls.map((el) => el.textContent)).toEqual([
+    expect(controls.map((el) => el.getAttribute("aria-label") ?? el.textContent)).toEqual([
       "Додати дані з файлів",
       "Нова транзакція",
       "Історія імпорту",
       "Шаблони імпорту",
+    ]);
+    // The owner's choice (2026-12-30): the rare actions are icon buttons, no words.
+    expect(controls.slice(2).map((el) => [el.className, el.textContent])).toEqual([
+      ["ws-icon-button", ""],
+      ["ws-icon-button", ""],
     ]);
     const tabs = within(screen.getByRole("tablist", { name: "Розділи транзакцій" })).getAllByRole("tab");
     expect(tabs.map((tab) => tab.textContent?.split(" · ")[0])).toEqual([

@@ -171,7 +171,7 @@ test("BUD-05@poc FR 8, Е-5 rule 5: while the transactions load, «Списат�
 const LONG_NAME =
   "Відпустка всією родиною в Італії наступного літа з поїздками до Риму, Флоренції, Венеції та на узбережжя";
 
-test("BUD-05@poc FR 1, CMP-61@poc AC11: a goal card with a long name keeps its title block wide and its named actions inside the header", async ({
+test("BUD-05@poc FR 1, CMP-61@poc AC11: a goal card with a long name keeps its title block wide and its actions inside the header", async ({
   page,
 }) => {
   await answer(page, LONG_NAME);
@@ -200,7 +200,7 @@ test("BUD-05@poc FR 1, CMP-61@poc AC11: a goal card with a long name keeps its t
   expect(m.h2Height).toBeLessThan(m.lineHeight * 6);
 });
 
-test("BUD-05@poc FR 1: a goal name of one long word wraps — no horizontal scroll, the list stays left of the card, the header actions on one line each", async ({
+test("BUD-05@poc FR 1: a goal name of one long word wraps — no horizontal scroll, the list stays left of the card, the header actions keep their size", async ({
   page,
 }) => {
   const word = "Надзвичайнодовгаоднословеснаназвацілібезжоднихпробілівдлятест";

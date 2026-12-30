@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { IconButton } from "../icons/IconButton.tsx";
 import type { IconName } from "../icons/Icon.tsx";
-import { MoreActions } from "../shell/MoreActions.tsx";
+import { MoreActions, type ActionLook } from "../shell/MoreActions.tsx";
 import type { MenuItem } from "../shell/MenuButton.tsx";
 import { TruncatedText } from "../tooltip/Tooltip.tsx";
 
@@ -25,6 +25,7 @@ export function PageHeader({
   controls = [],
   pageControl,
   more,
+  moreLook,
   as: Heading = "h1",
 }: {
   title: string;
@@ -37,6 +38,8 @@ export function PageHeader({
   pageControl?: PageHeaderControl | undefined;
   /** The extra actions of the page, last in the row: one or two are buttons, three or more «…» (`MoreActions`). */
   more?: readonly MenuItem[] | undefined;
+  /** How one or two extra actions look; words by default. */
+  moreLook?: ActionLook | undefined;
   as?: "h1" | "h2" | undefined;
 }) {
   return (
@@ -57,7 +60,7 @@ export function PageHeader({
           <IconButton key={c.label} icon={c.icon} label={c.label} onClick={c.onClick} />
         ))}
         {primary}
-        {more && more.length > 0 ? <MoreActions items={more} /> : null}
+        {more && more.length > 0 ? <MoreActions items={more} look={moreLook} /> : null}
       </div>
     </header>
   );
