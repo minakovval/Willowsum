@@ -199,6 +199,9 @@ function closingOfRows(
  */
 function meaningRead(old: StatementParse, operations: readonly EngineOperation[]): boolean {
   if (old.checks.bounds.balanceUnclear) return false;
+  // Its amounts must be those that move the balance: of two columns of sums it may have read the other one.
+  const chains = old.checks.controls.filter(({ kind }) => kind === "balance-chain");
+  if (chains.length === 0 || chains.some(({ status }) => status !== "verified")) return false;
   const fileRow = fileRowOf(old);
   const read = new Map(old.events.events.map((event) => [fileRow(event.row), event] as const));
   return operations.every(({ row, balance }) => {

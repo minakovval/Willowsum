@@ -513,6 +513,26 @@ describe("IMP-08@main-flows FR 8: the balance of a new account from the balances
       },
     }) as EngineAnswers;
 
+  const BILLED = table([
+    ["Date", "Description", "Amount", "Billed amount", "Currency", "Balance"],
+    ...ALL_POSITIVE.map((amount, i) => {
+      const balance = ALL_POSITIVE.slice(0, i + 1).reduce((sum, one) => sum + one, 1000);
+      const other = `${i % 2 ? "-" : ""}${amount + 1}.00`;
+      return [`${13 + i}.05.2026`, `Shop ${i}`, other, `${amount}.00`, "EUR", `${balance}.00`];
+    }),
+  ]);
+  const directionOf = (value: "in" | "out") =>
+    ({
+      tables: {
+        "1": {
+          direction: [
+            { field: "row", row: 1, value },
+            { field: "row", row: 2, value },
+          ],
+        },
+      },
+    }) as EngineAnswers;
+
   it.each([
     ["a running total from zero, the question answered", beside(MOSTLY_IN, 0), firstRowIs("operation")],
     [
@@ -528,6 +548,9 @@ describe("IMP-08@main-flows FR 8: the balance of a new account from the balances
       firstRowIs("operation"),
     ],
     ["purchases the old reading cannot read", beside(ALL_POSITIVE, 1000, HEAD, "+"), everyRow("out")],
+    // The old reading took the other column of sums: its signs say nothing of the sums that move the balance.
+    ["purchases beside a column of other sums, the direction answered", BILLED, directionOf("out")],
+    ["money in beside a column of other sums, the direction answered", BILLED, directionOf("in")],
   ] as const)(
     "IMP-08@main-flows FR 8: %s — the balance may not be money, nothing is offered",
     async (_name, text, answers) => {
