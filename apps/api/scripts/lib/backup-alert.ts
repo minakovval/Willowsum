@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import type { MailSender } from "../../src/platform/adapters/mail/index.ts";
 
 /**
@@ -49,7 +50,7 @@ export function backupAlertMessage(stale: readonly StaleCopy[]): { subject: stri
       : `${BACKUP_KINDS[kind]}: ${ageMinutes} хв (ліміт ${BACKUP_LIMIT_MINUTES[kind]} хв).`,
   );
   return {
-    subject: "Willowsum: резервна копія застаріла",
+    subject: `${BRAND_NAME}: резервна копія застаріла`,
     text: [
       "Перевірка стану копій на сервері (кожні 10 хв) знайшла копії старші за ліміт:",
       ...lines,

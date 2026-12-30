@@ -197,10 +197,10 @@ export function buildOpenApi(routes: readonly ApiRoute[]): Json {
   return {
     openapi: "3.1.1",
     info: {
-      title: "Willowsum API",
+      title: "App API",
       version: API_VERSION,
       description:
-        "The one HTTP API of every Willowsum client (ARC-07). Within /v1 only compatible changes are made; removal only after a deprecation mark and at least 6 months. Errors are RFC 9457 problem details with a machine code.",
+        "The one HTTP API of every client of the product (ARC-07). Within /v1 only compatible changes are made; removal only after a deprecation mark and at least 6 months. Errors are RFC 9457 problem details with a machine code.",
     },
     paths,
     components: { schemas: { Problem: jsonSchema(ProblemSchema, "output") } },

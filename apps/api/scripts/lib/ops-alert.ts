@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import type { MailSender } from "../../src/platform/adapters/mail/index.ts";
 
 /**
@@ -39,7 +40,7 @@ export function parseOpsAlert(args: readonly string[]): OpsAlert {
 /** Fixed words, the kind and the release tag only. */
 export function opsAlertMessage({ event, tag }: OpsAlert): { subject: string; text: string } {
   return {
-    subject: `Willowsum: збій доставки (${event})`,
+    subject: `${BRAND_NAME}: збій доставки (${event})`,
     text: [
       `Випуск ${tag}: ${OPS_EVENTS[event]}`,
       "Що робити: journalctl -u willowsum-watch* та tail /opt/willowsum/app/releases.log на сервері; ранбук — docs/ops/incidents.md.",

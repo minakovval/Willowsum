@@ -92,6 +92,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
+      # DS-02: in the job that always runs, since the generated files include some that no path filter leads here from.
+      - name: Files generated from brand/ are up to date
+        run: node tools/brand/index.mjs --check
       - name: Requirements checker unit tests
         run: node --test tools/req-check
       # The split of the e2e specs and integration files into parts (no spec lost). Offline, instant.

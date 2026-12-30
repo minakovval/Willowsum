@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import { syntheticMailSender } from "../../src/platform/adapters/mail/index.ts";
 import { OPS_EVENTS, opsAlertMessage, parseOpsAlert, sendOpsAlert } from "./ops-alert.ts";
@@ -19,7 +20,7 @@ describe("delivery alert letter", () => {
     );
     for (const event of Object.keys(OPS_EVENTS) as (keyof typeof OPS_EVENTS)[]) {
       const { subject, text } = opsAlertMessage({ event, tag: "abcdef0" });
-      expect(subject).toBe(`Willowsum: збій доставки (${event})`);
+      expect(subject).toBe(`${BRAND_NAME}: збій доставки (${event})`);
       expect(text).toContain(`Випуск abcdef0: ${OPS_EVENTS[event]}`);
     }
   });

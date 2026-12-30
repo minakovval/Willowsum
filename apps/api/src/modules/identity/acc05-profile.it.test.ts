@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
 import { syntheticMailSender } from "../../platform/adapters/mail/index.ts";
@@ -516,7 +517,7 @@ describe("ACC-05@poc AC5: a password under 12 characters is refused; a valid one
     expect((await new Browser().signIn(email)).statusCode).toBe(401);
     expect((await new Browser().signIn(email, NEW_PASSWORD)).json()).toEqual({ status: "signed-in" });
     const letters = lettersTo(email, from);
-    expect(letters.map((m) => m.subject)).toEqual(["Пароль у Willowsum змінено"]);
+    expect(letters.map((m) => m.subject)).toEqual([`Пароль у ${BRAND_NAME} змінено`]);
     expect(letters[0]!.text).toContain("змінено в профілі");
     expect(letters[0]!.text).toContain("http://localhost:5173/#/password/reset");
     expect(letters[0]!.text).not.toMatch(/token=/);
@@ -532,7 +533,7 @@ describe("ACC-05@poc AC5: a password under 12 characters is refused; a valid one
     const { email, browser } = await signedIn("ac5-reset-link");
     await request("POST", "/v1/password-resets", { body: { email } });
     await flush();
-    const resetLetter = lettersTo(email).find((m) => m.subject === "Відновлення пароля у Willowsum")!;
+    const resetLetter = lettersTo(email).find((m) => m.subject === `Відновлення пароля у ${BRAND_NAME}`)!;
     const link = /\/#\/password\/reset\?token=([A-Za-z0-9_-]{43})$/m.exec(resetLetter.text)![1]!;
     await browser.changePassword(NEW_PASSWORD);
     const res = await request("POST", "/v1/password-resets/check", { body: { token: link } });
@@ -604,7 +605,7 @@ describe("NFR-01@poc AC7: the password change asks only the current password in 
     const from = mail.sent.length;
     expect((await browser.changePassword(NEW_PASSWORD)).statusCode).toBe(200);
     await flush();
-    expect(lettersTo(email, from).map((m) => m.subject)).toEqual(["Пароль у Willowsum змінено"]);
+    expect(lettersTo(email, from).map((m) => m.subject)).toEqual([`Пароль у ${BRAND_NAME} змінено`]);
   });
 });
 
@@ -664,7 +665,7 @@ describe("NFR-15@poc AC2: with 3 failed sign-ins in 15 min, two wrong step-up pa
       status: "signed-in",
     });
     const letters = lettersTo(email, from);
-    expect(letters.map((m) => m.subject)).toEqual(["Вхід у Willowsum тимчасово заблоковано"]);
+    expect(letters.map((m) => m.subject)).toEqual([`Вхід у ${BRAND_NAME} тимчасово заблоковано`]);
     expect(letters[0]!.text).toContain("http://localhost:5173/#/password/reset");
   });
 });
@@ -706,7 +707,7 @@ describe("ACC-05@poc business rule, NFR-01@poc FR 12: a wrong current password i
       status: "signed-in",
     });
     const letters = lettersTo(email, from).filter(
-      (m) => m.subject === "Вхід у Willowsum тимчасово заблоковано",
+      (m) => m.subject === `Вхід у ${BRAND_NAME} тимчасово заблоковано`,
     );
     expect(letters).toHaveLength(1);
     expect(letters[0]!.text).not.toContain(NEW_PASSWORD);
@@ -880,7 +881,7 @@ describe("ACC-05@poc business rule, NFR-01@poc FR 12 (security review #1400): pa
     expect(alive.filter((r) => r.statusCode === 401)).toHaveLength(1);
     expect(code(await new Browser().signIn(email))).toBe("SIGN_IN_LOCKED");
     const locked = lettersTo(email, from).filter(
-      (m) => m.subject === "Вхід у Willowsum тимчасово заблоковано",
+      (m) => m.subject === `Вхід у ${BRAND_NAME} тимчасово заблоковано`,
     );
     expect(locked).toHaveLength(1);
     t += 15 * MINUTE;

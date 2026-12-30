@@ -1438,7 +1438,7 @@ export const setOneSidedTransferRoute = defineRoute({
   path: "/v1/transactions/{transactionId}/one-sided-transfer",
   operationId: "setOneSidedTransfer",
   summary:
-    "«Це переказ» / «Це не переказ» of a one-sided transfer — its other side on an account outside Willowsum (IMP-03 FR 14, FR 22): marked, it is neither income nor expense",
+    "«Це переказ» / «Це не переказ» of a one-sided transfer — its other side on an account outside the app (IMP-03 FR 14, FR 22): marked, it is neither income nor expense",
   access: { permission: "household.data.write", feature: TRANSFERS_FLAG },
   bodyLimitBytes: 1024,
   problems: ["ACCOUNT_CLOSED"],

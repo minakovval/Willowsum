@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
-import { ALLOWED_TEXT, EXCEPTIONS, PENDING_API } from './exceptions.mjs';
+import { ALLOWED_TEXT, EXCEPTIONS } from './exceptions.mjs';
 import { loadSource } from './source.mjs';
 
 const CODE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
@@ -75,10 +75,10 @@ function matcher(source) {
   };
 }
 
-/** `[{ file, line, what }]`; `pendingApi: false` shows what PR B still has to fix. */
-export function handwritten(root, { exceptions = EXCEPTIONS, pendingApi = PENDING_API } = {}) {
+/** `[{ file, line, what }]` */
+export function handwritten(root, { exceptions = EXCEPTIONS } = {}) {
   const what = matcher(loadSource(root));
-  const skipped = new Set([...Object.keys(exceptions), ...pendingApi]);
+  const skipped = new Set(Object.keys(exceptions));
   const offenders = [];
   for (const file of folders(root).flatMap((d) => walk(root, d))) {
     if (skipped.has(file)) continue;

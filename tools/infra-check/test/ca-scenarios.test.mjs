@@ -12,6 +12,9 @@ import { OWNER_DIR, REPO_ROOT, START_DIR, allBlocks, code, tfFiles } from '../li
 const ROOTS = [START_DIR, OWNER_DIR, path.join(REPO_ROOT, 'infra/edge')];
 
 const read = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+/** The app address, from the brand source (DS-02). */
+const HOST = JSON.parse(read('brand/brand.json')).appHost;
+const HOST_RE = HOST.replaceAll('.', '\\.');
 const caddy = code(read('infra/server/Caddyfile'));
 const proxyCompose = code(read('infra/server/compose.yaml'));
 const appCompose = code(read('infra/server/compose.app.yaml'));
@@ -28,13 +31,13 @@ test('CA scenario 1: one public address; only ports 80 and 443 are published, so
   assert.match(proxyCompose, /ports:\s*\n\s*- "80:80"\s*\n\s*- "443:443"\s*\n(?!\s*- )/, 'exactly 80 and 443');
   assert.doesNotMatch(appCompose, /^\s*ports:/m, 'the app publishes no port: the proxy is the only way in');
   const sites = [...caddy.matchAll(/^([^\s#{][^\n{]*)\{\s*$/gm)].map((m) => m[1].trim()).filter((s) => !/^servers|^timeouts|^\([a-z]+\)$/.test(s)); // `(name)` defines a snippet, not a site
-  assert.deepEqual(sites, ['willowsum.mina.yachts'], 'one site, named by its host');
+  assert.deepEqual(sites, [HOST], 'one site, named by its host');
   assert.match(caddy, /@app path \/v1\/\* \/health\/live/, 'the API and the liveness probe are what the address serves');
 });
 
 test('CA scenario 1 (NFR-01@cloud FR 1): every answer of the site carries HSTS, also an error of the proxy and the API behind it', () => {
   // The header block is at site level: it is added to the answers of /healthz, the placeholder, /v1 and the proxy errors.
-  const site = /willowsum\.mina\.yachts\s*\{([^]*)\n\}\s*$/.exec(caddy)?.[1] ?? '';
+  const site = new RegExp(`${HOST_RE}\\s*\\{([^]*)\\n\\}\\s*$`).exec(caddy)?.[1] ?? '';
   assert.match(site, /^\thandle \/healthz \{/m, 'the site has its own route');
   assert.match(site, /^\timport \/etc\/caddy\/upstream\/active\.caddy$/m, 'and the routes of the API and the web app (C5)');
   assert.equal([...caddy.matchAll(/Strict-Transport-Security/g)].length, 1, 'one header block for all of them, the web app snippet included');
@@ -130,6 +133,6 @@ test('CA scenario 6 (CICD-07@cloud FR 5): no external «живий» check — n
   assert.doesNotMatch(read('infra/server/Caddyfile') + appCompose, /uptimerobot|statuscake|pingdom|betteruptime/i);
   // Q-046 «а»: the dropped variant was a scheduled GitHub Actions job requesting the site; no workflow names the public host.
   for (const f of fs.readdirSync(path.join(REPO_ROOT, '.github/workflows'))) {
-    assert.doesNotMatch(read(`.github/workflows/${f}`), /willowsum\.mina\.yachts/, `${f}: no request to the public address`);
+    assert.doesNotMatch(read(`.github/workflows/${f}`), new RegExp(HOST_RE), `${f}: no request to the public address`);
   }
 });

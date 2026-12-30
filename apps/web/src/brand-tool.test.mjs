@@ -1,11 +1,11 @@
 // @vitest-environment node
 // The brand tool (tools/brand): one source in brand/, everything else generated from it.
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { EXCEPTIONS, PENDING_API } from "../../../tools/brand/lib/exceptions.mjs";
+import { EXCEPTIONS } from "../../../tools/brand/lib/exceptions.mjs";
 import { generate } from "../../../tools/brand/lib/generate.mjs";
 import { handwritten } from "../../../tools/brand/lib/handwritten.mjs";
 import { DERIVED_STEPS, run } from "../../../tools/brand/lib/run.mjs";
@@ -31,6 +31,19 @@ const LIGHT = ["#101010", "#202020", "#303030", "#404040"];
 const DARK = ["#A0A0A0", "#B0B0B0", "#C0C0C0", "#D0D0D0"];
 /* eslint-enable no-restricted-syntax */
 
+/** The app address the copied files hold today. */
+const HOST = JSON.parse(readFileSync(path.join(root, "brand/brand.json"), "utf8")).appHost;
+
+/** The server files of which one place (two in the page) is written by the tool; the rest is theirs. */
+const SERVER_FILES = [
+  "infra/edge/env/production.tfvars",
+  "infra/server/Caddyfile",
+  "infra/server/deploy",
+  "infra/server/setup.sh",
+  "infra/server/placeholder/index.html",
+  "infra/start-owner/outputs.tf",
+];
+
 const made = [];
 afterAll(() => {
   for (const dir of made) rmSync(dir, { recursive: true, force: true });
@@ -48,7 +61,8 @@ function otherBrand() {
   write("brand/brand.json", JSON.stringify({ ...brand, name: "Quince", appHost: "quince.example.org" }));
   write("brand/mark-light.svg", four(LIGHT));
   write("brand/mark-dark.svg", four(DARK));
-  cpSync(path.join(root, "apps/web/index.html"), path.join(dir, "apps/web/index.html"), { recursive: true });
+  for (const file of ["apps/web/index.html", ...SERVER_FILES])
+    cpSync(path.join(root, file), path.join(dir, file), { recursive: true });
   const read = (file) => readFileSync(path.join(dir, file), "utf8");
   return { dir, write, read };
 }
@@ -66,8 +80,8 @@ describe("DS-02@poc the brand comes from one source", () => {
   });
 
   it("DS-02@poc FR 4: every file of the exception lists still needs its entry", () => {
-    const found = new Set(handwritten(root, { exceptions: {}, pendingApi: [] }).map((o) => o.file));
-    expect([...Object.keys(EXCEPTIONS), ...PENDING_API].filter((f) => !found.has(f))).toEqual([]);
+    const found = new Set(handwritten(root, { exceptions: {} }).map((o) => o.file));
+    expect(Object.keys(EXCEPTIONS).filter((f) => !found.has(f))).toEqual([]);
   });
 
   it("DS-02@poc FR 4: a hand-written name, address or outline is found outside comments and test titles", () => {
@@ -134,6 +148,80 @@ describe("DS-02@poc the brand comes from one source", () => {
     for (const file of derived) write(file, "old");
     expect(await run(dir, { check: true, render })).toEqual(derived);
   }, 30_000);
+
+  it("DS-02@poc FR 4: the server files get the app address and the name, nothing else changes, modes stay", async () => {
+    const { dir, read } = otherBrand();
+    const mode = (file) => statSync(path.join(dir, file)).mode;
+    const modes = SERVER_FILES.map(mode);
+    const png = (drawing, size) => Buffer.from(`${size} ${drawing}`);
+    await generate(dir, { render: png });
+    const { appHost, name } = JSON.parse(readFileSync(path.join(root, "brand/brand.json"), "utf8"));
+    for (const file of SERVER_FILES) {
+      const before = readFileSync(path.join(root, file), "utf8");
+      const expected = file.endsWith(".html")
+        ? before.replaceAll(`>${name}<`, ">Quince<")
+        : before.replace(appHost, "quince.example.org");
+      expect(expected, file).not.toBe(before);
+      expect(read(file), file).toBe(expected);
+    }
+    expect(SERVER_FILES.map(mode)).toEqual(modes);
+    expect(read("packages/domain-kernel/src/brand.generated.ts")).toContain('BRAND_NAME = "Quince"');
+  });
+
+  it("DS-02@poc FR 4: a server file with no place for the value, or with two, is refused", async () => {
+    for (const file of SERVER_FILES) {
+      const { dir, write, read } = otherBrand();
+      const text = read(file);
+      // The copy still holds the values of this repository: the first line with the address, or the title.
+      const place = text.split("\n").find((line) => line.includes(HOST) || line.includes("<title>"));
+      for (const broken of [text.replace(place, ""), text.replace(place, `${place}\n${place}`)]) {
+        write(file, broken);
+        await expect(generate(dir, { check: true, render }), file).rejects.toThrow(`${file}: `);
+      }
+    }
+  });
+
+  it("DS-02@poc FR 4: an app address that is not a plain host name is refused", async () => {
+    const { dir, write, read } = otherBrand();
+    const brand = JSON.parse(read("brand/brand.json"));
+    const bad = [
+      "localhost",
+      "https://a.example",
+      "a.example/",
+      "a.example:443",
+      "*.example",
+      "-a.example",
+      "a..b",
+    ];
+    for (const appHost of [...bad, "a.example b", "a.example;id", "$(id).example", "a.example\n"]) {
+      write("brand/brand.json", JSON.stringify({ ...brand, appHost }));
+      await expect(generate(dir, { check: true, render }), appHost).rejects.toThrow(/appHost/);
+    }
+  });
+
+  it("DS-02@poc FR 4: a name or sender unsafe for a shell, HTML or a mail header is refused", async () => {
+    const { dir, write, read } = otherBrand();
+    const brand = JSON.parse(read("brand/brand.json"));
+    for (const key of ["name", "senderName"])
+      for (const character of [
+        '"',
+        "'",
+        "`",
+        "$",
+        "<",
+        ">",
+        "&",
+        "\n",
+        "\r",
+        "\t",
+        "\u0000",
+        "\u007f",
+        "\u2028",
+      ]) {
+        write("brand/brand.json", JSON.stringify({ ...brand, [key]: `Qui${character}nce` }));
+        await expect(generate(dir, { check: true, render }), `${key} ${character}`).rejects.toThrow(key);
+      }
+  });
 
   it("DS-02@poc FR 3: a long malformed transform is refused quickly", () => {
     const long = four(LIGHT).replace("rotate(0 50 50)", `${"rotate(1)  ".repeat(5000)}x`);

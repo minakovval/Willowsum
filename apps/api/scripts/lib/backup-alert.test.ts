@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import { syntheticMailSender } from "../../src/platform/adapters/mail/index.ts";
 import { backupAlertMessage, parseStale, sendBackupAlert } from "./backup-alert.ts";
@@ -7,7 +8,7 @@ import { backupAlertMessage, parseStale, sendBackupAlert } from "./backup-alert.
 describe("backup alert letter", () => {
   it("NFR-16@cloud FR 5: names the stale kinds with their age and limit", () => {
     const { subject, text } = backupAlertMessage(parseStale(["wal=22", "files=?"]));
-    expect(subject).toBe("Willowsum: резервна копія застаріла");
+    expect(subject).toBe(`${BRAND_NAME}: резервна копія застаріла`);
     expect(text).toContain("Останній заархівований сегмент WAL на сервері: 22 хв (ліміт 15 хв).");
     expect(text).toContain(
       "Остання копія файлів документів і експортів: вік не вдалося визначити (ліміт 15 хв).",

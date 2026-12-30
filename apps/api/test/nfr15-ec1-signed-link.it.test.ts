@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -119,7 +120,7 @@ async function resetPassword(email: string): Promise<void> {
   expect((await request("POST", "/v1/password-resets", { body: { email } })).statusCode).toBe(200);
   await flush();
   const letter = mail.sent
-    .filter((m) => m.to === email && m.subject === "Відновлення пароля у Willowsum")
+    .filter((m) => m.to === email && m.subject === `Відновлення пароля у ${BRAND_NAME}`)
     .at(-1)!;
   const token = tokenIn(letter.text, /\/#\/password\/reset\?token=([A-Za-z0-9_-]{43})/);
   const done = await request("POST", "/v1/password-resets/complete", {

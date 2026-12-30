@@ -2,6 +2,7 @@
 // beside a foreign server on 127.0.0.1:8082 (the Colima/Lima port forward of the owner's Mac), stops every child
 // when its window closes (SIGHUP) or the script is killed, and stops the leftovers of an earlier run on the next
 // start. It runs on its own throwaway database, directory and web port (localDevSettings), never on ws_dev.
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -101,7 +102,7 @@ async function startRun(): Promise<Run> {
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`not running within 150 s:\n${out}`)), 150_000);
     child.stdout!.on("data", () => {
-      if (out.includes("Willowsum is running")) {
+      if (out.includes(`${BRAND_NAME} is running`)) {
         clearTimeout(timer);
         resolve();
       }
@@ -406,7 +407,7 @@ describe("NFR-01@poc FR 2: pnpm local:dev --rotate-data-keys — the data-key ro
     const code = await new Promise<number | null>((resolve) => child.once("exit", resolve));
     expect(code, out).toBe(0);
     expect(out).toMatch(/Dry run: \d+ space\(s\) to get a new data key/);
-    expect(out).not.toContain("Willowsum is running");
+    expect(out).not.toContain(`${BRAND_NAME} is running`);
     // No role process of this run is left: the pids file is gone or holds none of ours.
     if (existsSync(pidsFile)) expect(children()).toEqual([]);
   }, 180_000);

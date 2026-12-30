@@ -11,7 +11,7 @@ const BASE = {
 const DEPLOYED = { ...BASE, WS_TELEMETRY_ENVIRONMENT: "production", WS_TELEMETRY: "off" };
 const LIVE_MAIL = {
   WS_MAIL_API_KEY: "re_synthetic_key_value_01",
-  WS_MAIL_FROM: "Willowsum <no-reply@example.test>",
+  WS_MAIL_FROM: "Sender <no-reply@example.test>",
 };
 
 const problems = (env: Record<string, string>, role = "scheduler"): string[] => {

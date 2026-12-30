@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import {
   deviceKey,
@@ -85,7 +86,7 @@ describe("ACC-04@poc FR 4: the new-device letter names the device and the time a
     expect(link).toBe(`https://app.example.test/#/not-me?token=${"T".repeat(43)}`);
     expect(letterTime(at)).toBe("05.11.2026, 23:14 UTC");
     const uk = newSignInLetter("Олена", { at, device: { browser: "chrome", os: "windows" } }, link);
-    expect(uk.subject).toBe("Новий вхід у ваш акаунт Willowsum");
+    expect(uk.subject).toBe(`Новий вхід у ваш акаунт ${BRAND_NAME}`);
     expect(uk.text).toContain("Chrome на Windows, 05.11.2026, 23:14 UTC");
     expect(uk.text).toContain(`Це був не я: ${link}`);
     const en = newSignInLetter("Olena", { at, device: { browser: "other", os: "other" } }, link, "en");
