@@ -532,9 +532,9 @@ function accountsOf(
       currency: input.chosenCurrency !== undefined ? input.chosenCurrency : (own.currency ?? null),
     },
   };
-  // ENG-08@engine AC 20, FR 4: several accounts are asked beside the sum column, not after it, where the question is
-  // never taken back once the columns are chosen: a sign that no balance can overrule, sheets that can have no balance,
-  // or a list already asked of the tables that are read, which the others then join at once and not in a second pass.
+  // ENG-08@engine FR 4: several accounts are asked beside the sum column, not after it, on a sign that no balance can
+  // overrule, on sheets that can have no balance, or where the tables already read ask it: the others join that list at
+  // once. There a balance read later may still join two blocks; `import-sessions` then asks their owners again.
   let seen = given;
   if (unchosen.length > 0) {
     const standing = [...records];

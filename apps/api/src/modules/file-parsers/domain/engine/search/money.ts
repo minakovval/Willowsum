@@ -1004,12 +1004,16 @@ function openCodes(variants: readonly CurrencyChoice[], chosen: string | null): 
 /**
  * The currency of the account while no sum is chosen yet (ENG-05@engine FR 5): the one code the currency column prints in
  * every dated row, where `moneyOf` proves it for each column the sum may be. A column of a purchase, another money beside
- * it, a name or a mark that says otherwise, a row without a code or of another one: nothing is told.
+ * it, a row without a code or of another one: nothing is told. Each column the sum
+ * may be reads every row again, so `spend` takes those rows off the file's bound first; past it nothing is told either.
+ * A `$` in the figures, a balance header or a line of another code is not weighed here: this is a hint for the account
+ * step, no row takes it, and `moneyOf` weighs them all once the sum is chosen.
  */
 export function unreadCurrencyOf(
   input: Omit<MoneyInput, "amount" | "operations">,
   amounts: readonly AmountColumns[],
   columns: readonly number[],
+  spend: (rows: number) => boolean,
 ): string | null {
   const { cells, table } = input;
   const records = table.data.filter((_, row) => !table.optional[row]);
@@ -1021,8 +1025,10 @@ export function unreadCurrencyOf(
   const named = (amount: AmountColumns) =>
     columnsOfAmount(amount).some((column) => table.figures.get(column)!.hint.balance);
   const rest = amounts.filter((amount) => !named(amount));
+  const tried = rest.length > 0 ? rest : amounts;
+  if (!spend(tried.length * table.data.length)) return null;
   const codes = new Set<string | null>();
-  for (const amount of rest.length > 0 ? rest : amounts) {
+  for (const amount of tried) {
     const refuse = () => new RangeError("no answer is given here");
     const { currency } = moneyOf({ ...input, amount, operations: records }, refuse).money;
     codes.add(currency.value);

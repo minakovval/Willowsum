@@ -318,6 +318,8 @@ const MAX_KEPT_ROWS = 250_000;
  * Rows read through the ledger by all searches of one call, each search counted as one read. Past it nothing is proven.
  */
 export const MAX_READ_ROWS = 1_500_000;
+/** Rows read to tell the currency of a sum not chosen yet, over all its columns and all tables. Past it none is told. */
+export const MAX_TOLD_ROWS = 1_500_000;
 /** The walks of `enumerate` over all its calls: the table as read, with a loose fee, and under another decimal mark. */
 export const MAX_SHARED_WALKED_ROWS = 3 * MAX_WALKED_ROWS;
 
@@ -327,6 +329,8 @@ export const MAX_SHARED_WALKED_ROWS = 3 * MAX_WALKED_ROWS;
  */
 export interface Work extends SharedWalk {
   rows: number;
+  /** Apart from `rows`: a currency not told proves nothing less of the rest of the file. */
+  told: number;
   /** Rows of whole reads one choice may hold. */
   readonly kept: number;
   /** Tables as read, by what of the answers they hang on. */
@@ -343,10 +347,12 @@ type Dated = Pick<Context, "dates" | "readings"> & { readonly main: MainDates | 
 
 export const newWork = ({
   rows = MAX_READ_ROWS,
+  told = MAX_TOLD_ROWS,
   walked = MAX_SHARED_WALKED_ROWS,
   kept = MAX_KEPT_ROWS,
 } = {}): Work => ({
   rows,
+  told,
   kept,
   walked,
   cut: false,
@@ -1715,7 +1721,7 @@ function currencyOf(
 
 /** The currency of a table nothing is read of yet, from its settled currency column alone (`unreadCurrencyOf`). */
 function unreadCurrency(
-  { input, table, figureLines }: Context,
+  { input, table, figureLines, work }: Context,
   columns: ColumnFacts,
   amounts: readonly AmountColumns[],
   balance: ColumnIndex | null | undefined,
@@ -1741,6 +1747,11 @@ function unreadCurrency(
     },
     amounts,
     currencies,
+    (rows) => {
+      if (rows > work.told) return false;
+      work.told -= rows;
+      return true;
+    },
   );
 }
 

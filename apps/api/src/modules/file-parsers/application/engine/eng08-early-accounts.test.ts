@@ -244,7 +244,7 @@ describe("ENG-08@engine FR 4, FR 7: the accounts of a book of sheets are asked o
     expect(split.variants.map((v) => v.answers.accounts!.split)).toEqual(["one", "several"]);
   });
 
-  it("ENG-08@engine AC 20: sheets that may yet have a balance wait; once two are read the third joins at once", () => {
+  it("ENG-08@engine FR 4: sheets that may yet have a balance wait; once two are read the third joins at once", () => {
     const first = readBook(TWO_FIGURES);
     expect(openFields(first)).not.toContain("accounts-split");
     expect(first.blocks).toEqual([]);
