@@ -30,6 +30,7 @@ import {
   RULE_RUN_PART_JOB,
   startAndDerive,
   categorizationAudit,
+  newTransactionsQueued,
   categorizationRoutes,
   categorizationTx,
   categorizationWorkerQueue,
@@ -485,9 +486,19 @@ export interface TransactionCategories {
   categoriesOf(householdId: string, ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
 }
 
+/** IMP-08@main-flows FR 14: which new transactions the automatic categorisation has not looked at yet. */
+export interface TransactionCategorizing {
+  /** Which of `ids` have their job of «Нова транзакція» still to run. Read only; bound to one space. */
+  queued(householdId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
+}
+
 /** `db` is the categorization module's own database (`ModuleDatabases.for("categorization")`). */
-export function createTransactionCategories(db: ModuleDatabase): TransactionCategories {
+export function createTransactionCategories(
+  db: ModuleDatabase,
+): TransactionCategories & TransactionCategorizing {
   return {
+    queued: (householdId, ids) =>
+      db.inHousehold(householdId, (q) => newTransactionsQueued(q, householdId, ids)),
     categoriesOf: (householdId, ids) =>
       db.inHousehold(householdId, async (q) => {
         const rows = await categorizationTx(q).read(householdId, ids);

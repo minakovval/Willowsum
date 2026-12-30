@@ -16,6 +16,8 @@ import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/mo
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import type { createImportSessionsServices } from "../src/modules/import-sessions/index.ts";
 import { createImportSessionsWorkerQueue } from "../src/modules/import-sessions/index.ts";
+import { TRANSACTION_CREATED_JOB } from "../src/modules/categorization/index.ts";
+import { enqueueJob } from "../src/platform/queue/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import {
   createImportBatchTransactions,
@@ -281,6 +283,7 @@ beforeAll(async () => {
         return {
           transactions: {
             page: (h, q) => (portCalls++, transactions.page(h, q)),
+            createdUndispatched: (h, ids) => (portCalls++, transactions.createdUndispatched(h, ids)),
             reversalsPending: (h, b) => (pendingCalls++, transactions.reversalsPending(h, b)),
             newest: (h, q) => (portCalls++, transactions.newest(h, q)),
             written: (h, b) => (portCalls++, transactions.written(h, b)),
@@ -290,6 +293,7 @@ beforeAll(async () => {
               portCalls++,
               categorized ? categorized(ids) : categories.categoriesOf(h, ids)
             ),
+            queued: (h, ids) => (portCalls++, categories.queued(h, ids)),
           },
           proposals: {
             countFor: (h, b) => (portCalls++, proposals.countFor(h, b)),
@@ -324,6 +328,8 @@ describe("IMP-08@poc FR 11: the step «Результат» reads the apply's re
         cardPaymentTransfers: 0,
         transferProposals: { count: 1, more: false },
         uncategorized: 3,
+        // Their «Нова транзакція» is still in the outbox: no worker of categorization runs here.
+        categorizing: 3,
         pairingFailed: false,
       },
       // #674: an applied batch has no rollback.
@@ -380,6 +386,7 @@ describe("IMP-08@poc FR 11: the step «Результат» reads the apply's re
       cardPaymentTransfers: 0,
       transferProposals: { count: 0, more: false },
       uncategorized: 0,
+      categorizing: 0,
       pairingFailed: false,
     });
   });
@@ -432,6 +439,86 @@ describe("IMP-08@poc FR 11: the step «Результат» reads the apply's re
     const res = await result(space, batch.batchId);
     expect(res.statusCode, res.body).toBe(409);
     expect(res.json()).toMatchObject({ code: "BATCH_STATE_CONFLICT" });
+  });
+});
+
+describe("IMP-08@main-flows FR 14, AC (categorizing): what the automatic categorisation has not looked at yet", () => {
+  const followUp = async (space: Space, batchId: string) => (await result(space, batchId)).json().followUp;
+
+  /** The worker's hand-over, by hand: the events are dispatched, one job per transaction in `state`. */
+  async function handOver(householdId: string, ids: readonly string[], state: string) {
+    await db.databases.for("categorization").inHousehold(householdId, async (q) => {
+      for (const id of ids) await enqueueJob(q, TRANSACTION_CREATED_JOB, randomUUID(), { transactionId: id });
+    });
+    await db.owner.query(
+      `UPDATE categorization.jobs SET state = $2 WHERE household_id = $1 AND payload->>'transactionId' = ANY($3::text[])`,
+      [householdId, state, ids],
+    );
+    await db.owner.query(
+      `UPDATE transactions.outbox_events SET dispatched_at = now()
+        WHERE household_id = $1 AND payload->>'transactionId' = ANY($2::text[])`,
+      [householdId, ids],
+    );
+  }
+
+  it.each([
+    ["queued", 3],
+    ["running", 3],
+    ["done", 0],
+    ["dead", 0],
+  ])(
+    "IMP-08@main-flows FR 14: the event handed over, the job «%s» — %i still categorising",
+    async (state, waiting) => {
+      const space = await newSpace();
+      const batch = await appliedPair(space);
+      const ids = (await batchTransactions(space.householdId, batch.batchId)).map((t) => t.id);
+      await handOver(space.householdId, ids, state);
+      expect(await followUp(space, batch.batchId)).toMatchObject({ uncategorized: 3, categorizing: waiting });
+    },
+  );
+
+  it("IMP-08@main-flows FR 14: some events in the outbox, some jobs queued — the union, each transaction once", async () => {
+    const space = await newSpace();
+    const batch = await appliedPair(space);
+    const [first, second] = (await batchTransactions(space.householdId, batch.batchId)).map((t) => t.id);
+    await handOver(space.householdId, [first!], "done");
+    await handOver(space.householdId, [second!], "queued");
+    // The second's event is read as pending too (a crash before «dispatched»): still one.
+    await db.owner.query(
+      `UPDATE transactions.outbox_events SET dispatched_at = NULL
+        WHERE household_id = $1 AND payload->>'transactionId' = $2`,
+      [space.householdId, second],
+    );
+    expect(await followUp(space, batch.batchId)).toMatchObject({ uncategorized: 3, categorizing: 2 });
+  });
+
+  it("IMP-08@main-flows FR 14: a transaction a person has given a category is neither «Без категорії» nor categorising", async () => {
+    const space = await newSpace();
+    const batch = await appliedPair(space);
+    const [salary] = await batchTransactions(space.householdId, batch.batchId);
+    await db.owner.query(
+      `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
+       VALUES ($1, $2, gen_random_uuid(), 'manual')`,
+      [space.householdId, salary!.id],
+    );
+    expect(await followUp(space, batch.batchId)).toMatchObject({ uncategorized: 2, categorizing: 2 });
+  });
+
+  it("IMP-08@main-flows FR 14, П-5: the reads are bound to the space — another space's ids answer nothing; a scoped member gets 404", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const batch = await appliedPair(space);
+    const ids = (await batchTransactions(space.householdId, batch.batchId)).map((t) => t.id);
+    const transactions = createImportBatchTransactions(db.databases.for("transactions"));
+    const categories = createTransactionCategories(db.databases.for("categorization"));
+    expect((await transactions.createdUndispatched(other.householdId, ids)).size).toBe(0);
+    // Only the ids asked for, not every one the space has waiting.
+    expect([...(await transactions.createdUndispatched(space.householdId, [ids[0]!]))]).toEqual([ids[0]]);
+    await handOver(space.householdId, ids, "queued");
+    expect((await categories.queued(space.householdId, ids)).size).toBe(3);
+    expect((await categories.queued(other.householdId, ids)).size).toBe(0);
+    expect([...(await categories.queued(space.householdId, [ids[0]!]))]).toEqual([ids[0]]);
+    expect((await result(space, batch.batchId, true)).statusCode).toBe(404);
   });
 });
 

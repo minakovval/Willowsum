@@ -8,13 +8,20 @@ import type { StoredRollback } from "./rollback.ts";
 describe("IMP-08@poc FR 11: the counts of the step «Результат»", () => {
   const BATCH = "00000000-0000-4000-8000-0000000000b1";
 
-  function ports(rows: number, categorized: (i: number) => boolean) {
+  function ports(
+    rows: number,
+    categorized: (i: number) => boolean,
+    waiting: { undispatched?: (i: number) => boolean; queued?: (i: number) => boolean } = {},
+  ) {
     const all = Array.from({ length: rows }, (_, i) => ({
       transactionId: `t${i}`,
       fileId: i < rows / 2 ? "f1" : "f2",
       row: i + 1,
     }));
     const pages: number[] = [];
+    const reads: string[] = [];
+    const only = (ids: readonly string[], wanted?: (i: number) => boolean) =>
+      new Set(ids.filter((id) => wanted?.(Number(id.slice(1)))));
     const p: ResultPorts = {
       transactions: async ({ batchId, limit, after }) => {
         expect(batchId).toBe(BATCH);
@@ -23,13 +30,16 @@ describe("IMP-08@poc FR 11: the counts of the step «Результат»", () =
         pages.push(page.length);
         return page;
       },
+      undispatched: async (ids) => (reads.push("outbox"), only(ids, waiting.undispatched)),
+      queued: async (ids) => (reads.push("jobs"), only(ids, waiting.queued)),
       categoriesOf: async (ids) => {
+        reads.push("categories");
         expect(ids.length).toBeLessThanOrEqual(RESULT_PAGE);
         return new Map(ids.filter((id) => categorized(Number(id.slice(1)))).map((id) => [id, "c"]));
       },
       proposals: async (batchId) => ({ count: batchId === BATCH ? 4 : 0, more: false }),
     };
-    return { p, pages };
+    return { p, pages, reads };
   }
 
   it("IMP-08@poc AC7: «4 пари переказів», «9 без категорії» — the counts of the batch", async () => {
@@ -38,7 +48,18 @@ describe("IMP-08@poc FR 11: the counts of the step «Результат»", () =
       cardPaymentTransfers: 0,
       transferProposals: { count: 4, more: false },
       uncategorized: 9,
+      categorizing: 0,
     });
+  });
+
+  it("IMP-08@main-flows FR 14: categorising — without a category and in the outbox or queued, counted once; a categorised one is not", async () => {
+    const { p, reads } = ports(12, (i) => i < 3, {
+      undispatched: (i) => i < 6,
+      queued: (i) => i >= 4 && i < 8,
+    });
+    expect(await followUpOf(p, BATCH)).toMatchObject({ uncategorized: 9, categorizing: 5 });
+    // The outbox before the jobs before the categories: a row moving between them is never missed.
+    expect(reads).toEqual(["outbox", "jobs", "categories"]);
   });
 
   it("IMP-08@poc FR 11: a batch of more rows than a page is read in bounded pages after the last (file, row)", async () => {
