@@ -39,3 +39,26 @@ test("CMP-22@poc AC5: «Ще завантажується…» after 10 s moves 
   await swap.getByRole("button", { name: "Показати вміст" }).click();
   expect({ heading: await top("h3"), next: await top(".gallery-skeleton__neighbour") }).toEqual(before);
 });
+
+test("CMP-22@poc AC: the slow line of a loading row lies whole in its gallery card and moves nothing", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/?design=v2#/gallery/tokens");
+  const cards = ["list-row-loading", "tx-loading"].map((name) => page.locator(`[data-case="${name}"]`));
+  const height = (card: (typeof cards)[number]) => card.evaluate((e) => e.getBoundingClientRect().height);
+  for (const card of cards) await expect(card.locator(".ws-skeleton-region")).toBeVisible();
+  const before = await Promise.all(cards.map(height));
+  await page.clock.runFor(10_100);
+  for (const [i, card] of cards.entries()) {
+    const line = card.locator(".ws-skeleton-slow");
+    await expect(line).toBeVisible();
+    const gap = await card.evaluate(
+      (e) =>
+        e.getBoundingClientRect().bottom -
+        e.querySelector(".ws-skeleton-slow")!.getBoundingClientRect().bottom,
+    );
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(await height(card)).toBe(before[i]);
+  }
+});
