@@ -9,6 +9,7 @@ export type UnsavedSubject =
   | "transfer"
   | "split"
   | "budget"
+  | "budgetSettings"
   | "recurringPayment"
   | "profile"
   | "account"
