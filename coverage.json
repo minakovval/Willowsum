@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-30T21:22:15.267Z",
-  "sha": "96d3134f73bc68163326fc088b9d85f2ef643fa0",
+  "generatedAt": "2026-12-30T22:41:55.381Z",
+  "sha": "bd47f8a420101b72ae6630fafb65cffb472b0393",
   "releases": [
     {
       "release": "PoC",
@@ -172,16 +172,16 @@
         "total": 400
       },
       "AC": {
-        "covered": 346,
-        "total": 407
+        "covered": 352,
+        "total": 413
       },
       "EC": {
         "covered": 29,
         "total": 34
       },
       "items": {
-        "covered": 703,
-        "total": 841
+        "covered": 709,
+        "total": 847
       }
     },
     {
@@ -913,8 +913,8 @@
     }
   ],
   "distinct": {
-    "covered": 3962,
-    "mentions": 24676
+    "covered": 3969,
+    "mentions": 24714
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -2128,13 +2128,16 @@
     "CMP-21:003ceec7fee93623",
     "CMP-21:03acd9f36ebaf2df",
     "CMP-21:0aa3792aa9b79efa",
+    "CMP-21:0dba8511faa23dae",
     "CMP-21:1f291359add5293a",
+    "CMP-21:245ac1dac9b94951",
     "CMP-21:2a9468d0f56be231",
     "CMP-21:2b24b83cc5183638",
     "CMP-21:35ed789eb0c56c85",
     "CMP-21:367560a0f0d8dfd2",
     "CMP-21:4035f2020c61dd10",
     "CMP-21:41cc0a2514dbae9b",
+    "CMP-21:4287609ae52f3691",
     "CMP-21:46f9378b201dcf03",
     "CMP-21:4755403284a969b5",
     "CMP-21:4bfd2bc9614cb0a5",
@@ -2142,11 +2145,11 @@
     "CMP-21:5a3be3d187fa0e04",
     "CMP-21:5c187d80f9591d7b",
     "CMP-21:61cc2dee9833a799",
-    "CMP-21:65380a7e16232aa1",
     "CMP-21:6616f140c914f8f6",
     "CMP-21:669de49ad969c038",
     "CMP-21:6db1a0a587a6fb51",
     "CMP-21:6e96b696e661352a",
+    "CMP-21:719ab6dea84187e0",
     "CMP-21:7581d728717c3307",
     "CMP-21:7bef2795b646750d",
     "CMP-21:7f11ec66a4f7f63e",
@@ -2161,15 +2164,17 @@
     "CMP-21:9af7e7f117c7bd4f",
     "CMP-21:a10e7bd2bf718bdd",
     "CMP-21:a5f5ded3d0efa361",
+    "CMP-21:a76b0887a4d3c642",
+    "CMP-21:a9a93b81054d1fc0",
     "CMP-21:b102fdda23e2ebf7",
     "CMP-21:b6033b69ae4d045d",
     "CMP-21:c35f0a95e2412a40",
     "CMP-21:c4aadd9cf55fa774",
     "CMP-21:c52f050c68b9d9c8",
     "CMP-21:c539a19cc6473750",
+    "CMP-21:c57d9bde23a35f45",
     "CMP-21:c789298c120b5eaf",
     "CMP-21:c92c2b9e858963f9",
-    "CMP-21:c9b362aa1c41b53e",
     "CMP-21:cb0b0951eb4b90cc",
     "CMP-21:cb3baae3a08bd887",
     "CMP-21:d44fc34c3d6e8dc0",
@@ -2182,6 +2187,8 @@
     "CMP-21:e5ab6e0624c392f2",
     "CMP-21:eece4e76030ab762",
     "CMP-21:ef0faffee135ce75",
+    "CMP-21:f3c6e1725f9cf142",
+    "CMP-21:f6ed78a3837646e5",
     "CMP-21:f865ea37af1481f2",
     "CMP-21:fe6b91bfbad492fd",
     "CMP-22:0ac205dbc61abf0b",
