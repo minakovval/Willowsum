@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { noVault } from "./no-vault.ts";
 import { hkdfSync, randomBytes, createDecipheriv } from "node:crypto";
 import {
@@ -189,7 +190,7 @@ describe("NFR-01@poc FR 2: the installation's random master key in a file", () =
     const junk = path.join(root, `junk-${++n}`, "k.json");
     mkdirSync(path.dirname(junk), { mode: 0o700 });
     writeFileSync(junk, "SECRET-LOOKING-CONTENT-0123456789", { mode: 0o600 });
-    expect(() => fileKeyManagement({ file: junk })).toThrow(/not a Willowsum local KMS key file/);
+    expect(() => fileKeyManagement({ file: junk })).toThrow(`not a ${BRAND_NAME} local KMS key file`);
   });
 
   it("NFR-01@poc FR 2: no error names a key byte or the file's content", async () => {

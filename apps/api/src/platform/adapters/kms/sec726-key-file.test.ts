@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { noVault } from "./no-vault.ts";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -80,7 +81,7 @@ describe("NFR-01@poc FR 2: guards of the installation's key file (security revie
     fileKeyManagement({ file });
     const stored = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
     writeFileSync(file, JSON.stringify({ ...stored, retired: ["inst-1"] }), { mode: 0o600 });
-    expect(() => fileKeyManagement({ file })).toThrow(/not a Willowsum local KMS key file/);
+    expect(() => fileKeyManagement({ file })).toThrow(`not a ${BRAND_NAME} local KMS key file`);
   });
 
   it("NFR-01@poc FR 2: the fixed-label key of the re-wrap never wraps and names no current version", async () => {

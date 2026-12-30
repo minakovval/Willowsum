@@ -37,6 +37,9 @@ test('narrow jobs run on their own paths', () => {
   assert.deepEqual(jobsToRun(files('apps/web/e2e/playwright.config.ts')), { ...none, web: true, api: true, e2e: true });
   assert.deepEqual(jobsToRun(files('apps/web/e2e/auth.spec.ts')), { ...none, web: true, api: true, e2e: true });
   assert.deepEqual(jobsToRun(files('tools/req-check/index.mjs')), { ...none, web: true, api: true });
+  // DS-02: a change of the brand source runs everything that reads it, and the always-run job checks the generated files.
+  assert.deepEqual(jobsToRun(files('brand/brand.json')), { ...all, 'local-env': false, e2e: false });
+  assert.match(read('.github/workflows/pr-checks.yml'), /^ {8}run: node tools\/brand\/index\.mjs --check$/m);
 });
 
 test('fail closed: pipeline, filter, toolchain, a renamed file, an empty or truncated list run every job', () => {

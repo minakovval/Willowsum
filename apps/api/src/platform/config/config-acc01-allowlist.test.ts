@@ -20,7 +20,7 @@ const live = {
   WS_WEB_ORIGIN: "https://app.example.org",
   WS_CAPTCHA_SECRET: "synthetic-synthetic-synthetic",
   WS_MAIL_API_KEY: "synthetic-synthetic-synthetic",
-  WS_MAIL_FROM: "Willowsum <no-reply@example.org>",
+  WS_MAIL_FROM: "Sender <no-reply@example.org>",
 };
 const LIST = "olena.synthetic@example.test, Taras.Synthetic@Example.TEST";
 

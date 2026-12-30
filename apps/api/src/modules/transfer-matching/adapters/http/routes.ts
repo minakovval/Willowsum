@@ -483,7 +483,7 @@ export const listOneSidedTransfersRoute = defineRoute({
   path: "/v1/one-sided-transfers",
   operationId: "listOneSidedTransfers",
   summary:
-    "«Односторонні · N»: transactions whose other side is on an account outside Willowsum — flagged (they still count as usual) or marked «Це переказ» (neither income nor expense), newest first (IMP-03 FR 14, FR 18, FR 22)",
+    "«Односторонні · N»: transactions whose other side is on an account outside the app — flagged (they still count as usual) or marked «Це переказ» (neither income nor expense), newest first (IMP-03 FR 14, FR 18, FR 22)",
   access: { permission: "household.data.read", feature: FEATURE },
   response: {
     status: 200,

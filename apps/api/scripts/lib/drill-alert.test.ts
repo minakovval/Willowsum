@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import { syntheticMailSender } from "../../src/platform/adapters/mail/index.ts";
 import { sendAlert } from "./backup-alert.ts";
@@ -8,7 +9,7 @@ import { drillAlertMessage, isDrillArgs, parseDrill } from "./drill-alert.ts";
 describe("restore drill alert letter", () => {
   it("CICD-07@cloud FR 3: names a leftover environment older than 6 hours with its age and the limit", () => {
     const { subject, text } = drillAlertMessage(parseDrill(["drill=400", "drill=500"]));
-    expect(subject).toBe("Willowsum: перевірка відновлення з копії");
+    expect(subject).toBe(`${BRAND_NAME}: перевірка відновлення з копії`);
     expect(text).toContain("старіше за ліміт: 400 хв (ліміт 360 хв)");
     expect(text).toContain("500 хв (ліміт 360 хв)");
   });

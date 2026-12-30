@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import {
   canonicalLocale,
@@ -77,8 +78,8 @@ describe("ACC-05@poc FR 5: the new password has at least 12 characters; a securi
         expect(letter.text).not.toContain("token=");
       }
     }
-    expect(passwordChangedInProfileLetter("Олена", link).subject).toBe("Пароль у Willowsum змінено");
+    expect(passwordChangedInProfileLetter("Олена", link).subject).toBe(`Пароль у ${BRAND_NAME} змінено`);
     expect(passwordChangedInProfileLetter("Олена", link, "en").text).toContain("in your profile");
-    expect(stepUpLockedLetter("Олена", link).subject).toBe("Вхід у Willowsum тимчасово заблоковано");
+    expect(stepUpLockedLetter("Олена", link).subject).toBe(`Вхід у ${BRAND_NAME} тимчасово заблоковано`);
   });
 });

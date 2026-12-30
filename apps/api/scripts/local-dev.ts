@@ -22,6 +22,7 @@
  * the pids of a run are kept in infra/local/.state/dev/pids.json and the next start stops what is still ours; while
  * it waits for the cluster lock it says who holds it.
  */
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { createWriteStream, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -581,7 +582,7 @@ try {
 }
 
 console.log(`
-Willowsum is running: ${web}/#/signup  (open it in Chrome)
+${BRAND_NAME} is running: ${web}/#/signup  (open it in Chrome)
 Logs: ${shown(logDir)}/{api,worker,scheduler,web}.log
 
 Letters are not sent. Type the email you signed up with and press Enter to get its confirmation link.

@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import { syntheticMailSender } from "../../src/platform/adapters/mail/index.ts";
 import { logAlertMessage, parseLogFindings, sendLogAlert } from "./log-alert.ts";
@@ -87,7 +88,7 @@ describe("log scan letter", () => {
 
   it("ARC-09@cloud FR 4: the letter names the field and the detector in words", () => {
     const { subject, text } = logAlertMessage(parseLogFindings(findings));
-    expect(subject).toBe("Willowsum: у логах сервера знайдено персональні дані");
+    expect(subject).toBe(`${BRAND_NAME}: у логах сервера знайдено персональні дані`);
     expect(text).toContain("поле attributes.ws.module — детектор email");
     expect(text).toContain("поле a.b[] — детектор digit-run");
     expect(text).not.toMatch(/@/);

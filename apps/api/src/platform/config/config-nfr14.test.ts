@@ -18,7 +18,7 @@ const deployed = (environment: string) => ({
   WS_WEB_ORIGIN: "https://app.example.org",
   WS_CAPTCHA_SECRET: "synthetic-synthetic-synthetic",
   WS_MAIL_API_KEY: "synthetic-synthetic-synthetic",
-  WS_MAIL_FROM: "Willowsum <no-reply@example.org>",
+  WS_MAIL_FROM: "Sender <no-reply@example.org>",
   // ACC-01 FR 16: the family's addresses (synthetic).
   WS_SIGNUP_ALLOWLIST: "olena.synthetic@example.test",
 });

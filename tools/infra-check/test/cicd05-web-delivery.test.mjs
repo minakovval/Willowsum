@@ -12,6 +12,7 @@ import { REPO_ROOT } from '../lib/hcl.mjs';
 import { NEW, OLD, at, hexOf, release, siteOf } from '../lib/release-harness.mjs';
 
 const read = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+const HOST_RE = JSON.parse(read('brand/brand.json')).appHost.replaceAll('.', '\\.');
 const OLDER = `sha256:${'0c'.repeat(32)}`;
 const hexes = (...d) => d.map(hexOf).sort();
 /** Nothing moved: no restore point, no migration, no start, no switch; the proxy and the folders are as before. */
@@ -27,7 +28,7 @@ function untouched(r, why) {
 test('CICD-05@cloud FR 3: the web app is copied out of a stopped container and switched with the API slot in one reload; the one before stays, older ones go', () => {
   const r = release({ served: [OLD, OLDER], unpacked: { [OLD]: 'abc1234', [OLDER]: '1111111' } });
   assert.equal(r.status, 0, r.stderr + r.log);
-  const order = [/^create --pull=never --network none \S+@sha256:0b0b/, /^cp cid-site:\/app\/site\/\. -$/, /^rm cid-site$/, /restore-point\.ts/, /^route: api-b$/, /^curl https:\/\/willowsum\.mina\.yachts\/version\.json$/, /^RECORD ok/].map((re) => at(r.lines, re));
+  const order = [/^create --pull=never --network none \S+@sha256:0b0b/, /^cp cid-site:\/app\/site\/\. -$/, /^rm cid-site$/, /restore-point\.ts/, /^route: api-b$/, new RegExp(`^curl https://${HOST_RE}/version\\.json$`), /^RECORD ok/].map((re) => at(r.lines, re));
   assert.ok(order.every((i) => i >= 0), r.log);
   assert.deepEqual([...order].sort((a, b) => a - b), order, r.log);
   assert.equal(at(r.lines, /^(start|run|exec) .*cid-site/), -1, 'the image is never run for its files');

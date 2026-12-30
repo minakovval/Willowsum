@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
 import { syntheticMailSender, type MailMessage } from "../../platform/adapters/mail/index.ts";
@@ -97,7 +98,7 @@ const completeReset = (token: string, password = NEW_PASSWORD, cookie?: string) 
 
 const lettersTo = (address: string): MailMessage[] => mail.sent.filter((m) => m.to === address);
 const resetLetters = (address: string) =>
-  lettersTo(address).filter((m) => m.subject === "Відновлення пароля у Willowsum");
+  lettersTo(address).filter((m) => m.subject === `Відновлення пароля у ${BRAND_NAME}`);
 
 function tokenIn(message: MailMessage, pattern: RegExp): string {
   const m = pattern.exec(message.text);
@@ -416,7 +417,7 @@ describe("ACC-01 AC17 / NFR-15 FR 3: a reset changes the password and ends every
     expect((await signIn({ email, password: NEW_PASSWORD })).json()).toEqual({ status: "signed-in" });
     await flush();
     const notice = lettersTo(email).at(-1)!;
-    expect(notice.subject).toBe("Пароль у Willowsum змінено");
+    expect(notice.subject).toBe(`Пароль у ${BRAND_NAME} змінено`);
     expect(notice.text).toContain(`${WEB}/#/password/reset`);
     expect(notice.text).not.toContain(token);
     expect(notice.text).not.toContain(NEW_PASSWORD);
@@ -647,8 +648,8 @@ describe("Owner decision 2026-11-12: a new sign-up of an unconfirmed address rep
     await flush();
     const letters = lettersTo(email);
     expect(letters.map((l) => l.subject)).toEqual([
-      "Підтвердьте email для Willowsum",
-      "Підтвердьте email для Willowsum",
+      `Підтвердьте email для ${BRAND_NAME}`,
+      `Підтвердьте email для ${BRAND_NAME}`,
     ]);
     expect(letters[1]!.text.toLowerCase()).toContain("якщо ви не реєструвалися — нічого не робіть");
     // The attacker's earlier link confirms nothing; the attacker's token still answers (no oracle) but sends nothing.
@@ -712,7 +713,7 @@ describe("Owner decision 2026-11-12: a new sign-up of an unconfirmed address rep
     await signUp({ name: "Чужий Синтетик", email, password: NEW_PASSWORD });
     await flush();
     expect(await accountRow(email)).toEqual(before);
-    expect(lettersTo(email).at(-1)!.subject).toBe("Спроба реєстрації з вашою адресою у Willowsum");
+    expect(lettersTo(email).at(-1)!.subject).toBe(`Спроба реєстрації з вашою адресою у ${BRAND_NAME}`);
     expect((await signIn({ email, password: NEW_PASSWORD })).statusCode).toBe(401);
   });
 

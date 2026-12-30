@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
 import { syntheticMailSender, type MailMessage } from "../../platform/adapters/mail/index.ts";
@@ -153,7 +154,7 @@ describe("ACC-01 AC1: sign-up creates an unconfirmed account and sends a confirm
     await flush();
     const letters = lettersTo(email);
     expect(letters).toHaveLength(1);
-    expect(letters[0]!.subject).toBe("Підтвердьте email для Willowsum");
+    expect(letters[0]!.subject).toBe(`Підтвердьте email для ${BRAND_NAME}`);
     expect(letters[0]!.text).toContain(`${WEB}/#/verify?token=`);
     expect(letters[0]!.text).toContain("24 години");
     const { rows } = await db.owner.query(
@@ -406,7 +407,7 @@ describe("ACC-01 AC11, AC25, FR 8 / NFR-15 FR 1: a taken address gets the same a
     await flush();
     const letters = lettersTo(taken);
     const attempt = letters.at(-1)!;
-    expect(attempt.subject).toBe("Спроба реєстрації з вашою адресою у Willowsum");
+    expect(attempt.subject).toBe(`Спроба реєстрації з вашою адресою у ${BRAND_NAME}`);
     expect(attempt.text).toContain(`${WEB}/#/password/reset`);
     expect(attempt.text).not.toContain("/verify");
     const after = await db.owner.query(
@@ -425,8 +426,8 @@ describe("ACC-01 AC11, AC25, FR 8 / NFR-15 FR 1: a taken address gets the same a
     await flush();
     const letters = lettersTo(email);
     expect(letters.map((l) => l.subject)).toEqual([
-      "Підтвердьте email для Willowsum",
-      "Підтвердьте email для Willowsum",
+      `Підтвердьте email для ${BRAND_NAME}`,
+      `Підтвердьте email для ${BRAND_NAME}`,
     ]);
     expect((await request("POST", "/v1/email-confirmations", { body: { token: old } })).json()).toEqual({
       result: "invalid",

@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { INTEGRITY_CHECKS, SOURCE_CHECKS, type IntegrityCheck, type IntegrityFindings } from "./journal.ts";
 
 /**
@@ -74,7 +75,7 @@ export function integrityAlertMessage(summary: IntegrityAlertSummary): { subject
     (check) => `${CHECK_TITLES[check]}: ${summary.findings[check]}.`,
   );
   return {
-    subject: "Willowsum: перевірка цілісності журналу знайшла розбіжність",
+    subject: `${BRAND_NAME}: перевірка цілісності журналу знайшла розбіжність`,
     text: [
       "Щоденна перевірка цілісності журналу проводок знайшла порушення (кількість записів або подій, для кешу залишків — рахунків, за видом перевірки):",
       ...lines,

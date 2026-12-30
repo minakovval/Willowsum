@@ -17,7 +17,7 @@ function live(answer: (r: Request) => Response | Promise<Response>) {
   const sender = httpMailSender({
     baseUrl: "https://mail.test",
     apiKey: KEY,
-    from: "Willowsum <no-reply@example.test>",
+    from: "Sender <no-reply@example.test>",
     fetch: recorder.fetch,
   });
   return { recorder, sender };
@@ -55,7 +55,7 @@ describe("ARC-05 port «mail»", () => {
     expect(request.headers.get("authorization")).toBe(`Bearer ${KEY}`);
     expect(request.headers.get("content-type")).toBe("application/json");
     expect(await request.clone().json()).toEqual({
-      from: "Willowsum <no-reply@example.test>",
+      from: "Sender <no-reply@example.test>",
       to: MESSAGE.to,
       subject: MESSAGE.subject,
       text: MESSAGE.text,

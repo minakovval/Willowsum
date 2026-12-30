@@ -3,7 +3,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseMark } from './svg.mjs';
 
-const TEXT_KEYS = ['name', 'workingName', 'appHost', 'senderName'];
+const TEXT_KEYS = ['name', 'workingName', 'senderName'];
+// The name goes into code, HTML and mail headers: no quotes, shell or markup characters, line breaks or controls.
+const UNSAFE = /["'`$<>&{}\\\p{Cc}\p{Zl}\p{Zp}]/u;
+// The address goes into shell scripts and server configuration: a host name of at least two labels and nothing else.
+const HOST = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i;
 
 const outline = (mark) => JSON.stringify([mark.viewBox, mark.shapes.map((s) => [s.d, s.transform ?? ''])]);
 
@@ -12,8 +16,10 @@ export function loadSource(root) {
   const dir = path.join(root, 'brand');
   const brand = JSON.parse(readFileSync(path.join(dir, 'brand.json'), 'utf8'));
   for (const key of TEXT_KEYS)
-    if (typeof brand[key] !== 'string' || !brand[key].trim() || /["<>&{}\\]/.test(brand[key]))
-      throw new Error(`brand/brand.json: «${key}» must be a non-empty string without " < > & { } \\`);
+    if (typeof brand[key] !== 'string' || !brand[key].trim() || UNSAFE.test(brand[key]))
+      throw new Error(`brand/brand.json: «${key}» must be a non-empty string without quotes, \` $ < > & { } \\ or line breaks`);
+  if (typeof brand.appHost !== 'string' || !HOST.test(brand.appHost))
+    throw new Error('brand/brand.json: «appHost» must be a host name (letters, digits, dots, hyphens)');
   if (!/^\S+$/.test(brand.name)) throw new Error('brand/brand.json: «name» is one word');
   const { background, radius, markScale } = brand.icon ?? {};
   if (!/^#[0-9A-F]{6}$/i.test(background) || !(radius >= 0 && radius <= 32) || !(markScale > 0 && markScale <= 1))

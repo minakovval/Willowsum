@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import type { MailSender } from "../../src/platform/adapters/mail/index.ts";
 import { DETECTOR_NAMES, type DetectorName } from "../../src/platform/telemetry/redaction.ts";
 import { sendAlert } from "./backup-alert.ts";
@@ -32,7 +33,7 @@ export function parseLogFindings(args: readonly string[]): Finding[] {
 
 export function logAlertMessage(findings: readonly Finding[]): { subject: string; text: string } {
   return {
-    subject: "Willowsum: у логах сервера знайдено персональні дані",
+    subject: `${BRAND_NAME}: у логах сервера знайдено персональні дані`,
     text: [
       "Щотижнева перевірка логів сервера знайшла рядки, де значення спрацьовує детектор фільтра експортера (значення тут не наводиться):",
       ...findings.map((f) => `- поле ${f.field} — детектор ${f.detector}`),

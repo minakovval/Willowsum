@@ -40,6 +40,9 @@ const HEADER = '// Generated from brand/ by `node tools/brand/index.mjs`. Do not
 const brandModule = (source) =>
   `${HEADER}\n/** The product name (DS-02); messages write it as \`{brand}\`. */\nexport const BRAND_NAME = ${JSON.stringify(source.brand.name)};\n`;
 
+const kernelBrandModule = (source) =>
+  `${HEADER}\n/** The product name (DS-02), for the texts of the API: letters and alerts. */\nexport const BRAND_NAME = ${JSON.stringify(source.brand.name)};\n`;
+
 function markModule(source) {
   const shapes = source.shapes.map((s) =>
     ['    {', `      d: ${JSON.stringify(s.d)},`, ...(s.transform ? [`      transform: ${JSON.stringify(s.transform)},`] : []), '    },'].join('\n'),
@@ -91,6 +94,37 @@ function indexHtml(source, current) {
   return current.replace(REGION, (_all, indent) => lines.map((l) => indent + l).join('\n'));
 }
 
+/**
+ * A file of which the tool writes only marked places: each pattern (global, multiline, the text before the value in its
+ * first group) has to match exactly once. The rest of the file and its mode stay.
+ */
+const inPlace = (file, ...places) => ({
+  path: file,
+  build(source, current = '') {
+    return places.reduce((text, [pattern, value]) => {
+      const found = text.match(pattern)?.length ?? 0;
+      if (found !== 1) throw new Error(`${file}: ${found} places match ${pattern}, exactly one is needed`);
+      return text.replace(pattern, (_all, before) => before + value(source));
+    }, current);
+  },
+});
+const host = (source) => source.brand.appHost;
+const name = (source) => escape(source.brand.name);
+
+const SERVER_TARGETS = [
+  inPlace('infra/edge/env/production.tfvars', [/^(app_host\s*=\s*")[^"\n]*(?="$)/gm, host]),
+  // The one site of the proxy: a top-level block named by a host (snippets are in brackets, the options have no name).
+  inPlace('infra/server/Caddyfile', [/^()[a-z0-9.-]+(?= \{$)/gim, host]),
+  inPlace('infra/server/deploy', [/^(domain=)[a-z0-9.-]+/gim, host]),
+  inPlace('infra/server/setup.sh', [/^(domain=)[a-z0-9.-]+/gim, host]),
+  inPlace(
+    'infra/server/placeholder/index.html',
+    [/(<title>)[^<\n]*(?=<\/title>)/g, name],
+    [/(<h1>)[^<\n]*(?=<\/h1>)/g, name],
+  ),
+  inPlace('infra/start-owner/outputs.tf', [/(\(A record of )[a-z0-9.-]+(?=\))/gi, host]),
+];
+
 const ASSETS = 'packages/ui/src/brand/assets';
 const LOGOS = 'design/design-system/assets/Logos';
 const FILES = [
@@ -105,12 +139,15 @@ const expanded = (text) => text.replace(/<(path|rect)([^>]*?)\/>/g, '<$1$2></$1>
 /** `canvasCopy: true` — a copy kept beside the canvas files, which `--check` covers and the tests leave alone. */
 export const TEXT_TARGETS = [
   { path: 'packages/i18n/src/brand.generated.ts', build: brandModule },
+  // For the API: the one place its domain layers may import from (ARC-01 FR 5).
+  { path: 'packages/domain-kernel/src/brand.generated.ts', build: kernelBrandModule },
   { path: 'packages/ui/src/brand/mark.generated.ts', build: markModule },
   { path: 'packages/ui/src/tokens/mark.generated.ts', build: markColorsModule },
   ...FILES.map(([name, build]) => ({ path: `${ASSETS}/${name}`, build })),
   ...FILES.map(([name, build]) => ({ path: `${LOGOS}/${name}`, build: (s) => expanded(build(s)), canvasCopy: true })),
   { path: 'apps/web/public/favicon.svg', build: faviconSvg },
   { path: 'apps/web/index.html', build: indexHtml },
+  ...SERVER_TARGETS,
 ];
 
 export const PNG_TARGETS = [

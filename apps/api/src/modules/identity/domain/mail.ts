@@ -3,6 +3,7 @@
  * full; no amounts or other data of a space. The letter about a sign-up with a taken address carries only the
  * link to password reset, never a confirmation link (ACC-01 FR 8).
  */
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import type { DeviceBrowser, DeviceName, DeviceOs } from "./device.ts";
 
 export const MAIL_LOCALES = ["uk", "en"] as const;
@@ -37,11 +38,11 @@ export function passwordResetTokenLink(webOrigin: string, token: string): string
 
 const CONFIRMATION: Record<MailLocale, (name: string, link: string) => Letter> = {
   uk: (name, link) => ({
-    subject: "Підтвердьте email для Willowsum",
+    subject: `Підтвердьте email для ${BRAND_NAME}`,
     text: [
       `Вітаємо, ${name}!`,
       "",
-      "Щоб завершити реєстрацію у Willowsum, підтвердьте свою адресу за посиланням:",
+      `Щоб завершити реєстрацію у ${BRAND_NAME}, підтвердьте свою адресу за посиланням:`,
       link,
       "",
       "Посилання дійсне 24 години і спрацьовує один раз. Діє лише посилання з останнього листа.",
@@ -49,11 +50,11 @@ const CONFIRMATION: Record<MailLocale, (name: string, link: string) => Letter> =
     ].join("\n"),
   }),
   en: (name, link) => ({
-    subject: "Confirm your email for Willowsum",
+    subject: `Confirm your email for ${BRAND_NAME}`,
     text: [
       `Hello, ${name}!`,
       "",
-      "To finish signing up for Willowsum, confirm your address with this link:",
+      `To finish signing up for ${BRAND_NAME}, confirm your address with this link:`,
       link,
       "",
       "The link is valid for 24 hours and works once. Only the link in the latest email works.",
@@ -64,11 +65,11 @@ const CONFIRMATION: Record<MailLocale, (name: string, link: string) => Letter> =
 
 const SIGN_UP_ATTEMPT: Record<MailLocale, (name: string, link: string) => Letter> = {
   uk: (name, link) => ({
-    subject: "Спроба реєстрації з вашою адресою у Willowsum",
+    subject: `Спроба реєстрації з вашою адресою у ${BRAND_NAME}`,
     text: [
       `Вітаємо, ${name}!`,
       "",
-      "Хтось спробував зареєструватися у Willowsum з цією адресою, але акаунт із нею вже є.",
+      `Хтось спробував зареєструватися у ${BRAND_NAME} з цією адресою, але акаунт із нею вже є.`,
       "Якщо це були ви і ви не пам'ятаєте пароль, скиньте його тут:",
       link,
       "",
@@ -76,11 +77,11 @@ const SIGN_UP_ATTEMPT: Record<MailLocale, (name: string, link: string) => Letter
     ].join("\n"),
   }),
   en: (name, link) => ({
-    subject: "Sign-up attempt with your address at Willowsum",
+    subject: `Sign-up attempt with your address at ${BRAND_NAME}`,
     text: [
       `Hello, ${name}!`,
       "",
-      "Someone tried to sign up for Willowsum with this address, but an account with it already exists.",
+      `Someone tried to sign up for ${BRAND_NAME} with this address, but an account with it already exists.`,
       "If it was you and you do not remember the password, reset it here:",
       link,
       "",
@@ -91,11 +92,11 @@ const SIGN_UP_ATTEMPT: Record<MailLocale, (name: string, link: string) => Letter
 
 const PASSWORD_RESET: Record<MailLocale, (name: string, link: string) => Letter> = {
   uk: (name, link) => ({
-    subject: "Відновлення пароля у Willowsum",
+    subject: `Відновлення пароля у ${BRAND_NAME}`,
     text: [
       `Вітаємо, ${name}!`,
       "",
-      "Щоб задати новий пароль у Willowsum, перейдіть за посиланням:",
+      `Щоб задати новий пароль у ${BRAND_NAME}, перейдіть за посиланням:`,
       link,
       "",
       "Посилання дійсне 60 хвилин і спрацьовує один раз; попередні посилання відновлення вже не діють.",
@@ -104,11 +105,11 @@ const PASSWORD_RESET: Record<MailLocale, (name: string, link: string) => Letter>
     ].join("\n"),
   }),
   en: (name, link) => ({
-    subject: "Reset your Willowsum password",
+    subject: `Reset your ${BRAND_NAME} password`,
     text: [
       `Hello, ${name}!`,
       "",
-      "To set a new password for Willowsum, follow this link:",
+      `To set a new password for ${BRAND_NAME}, follow this link:`,
       link,
       "",
       "The link is valid for 60 minutes and works once; earlier reset links no longer work.",
@@ -120,21 +121,21 @@ const PASSWORD_RESET: Record<MailLocale, (name: string, link: string) => Letter>
 
 const PASSWORD_CHANGED: Record<MailLocale, (name: string, link: string) => Letter> = {
   uk: (name, link) => ({
-    subject: "Пароль у Willowsum змінено",
+    subject: `Пароль у ${BRAND_NAME} змінено`,
     text: [
       `Вітаємо, ${name}!`,
       "",
-      "Пароль вашого акаунта у Willowsum щойно змінено через відновлення пароля. Усі сесії акаунта завершено.",
+      `Пароль вашого акаунта у ${BRAND_NAME} щойно змінено через відновлення пароля. Усі сесії акаунта завершено.`,
       "Якщо це були не ви, негайно відновіть пароль тут:",
       link,
     ].join("\n"),
   }),
   en: (name, link) => ({
-    subject: "Your Willowsum password was changed",
+    subject: `Your ${BRAND_NAME} password was changed`,
     text: [
       `Hello, ${name}!`,
       "",
-      "The password of your Willowsum account was just changed through a password reset. Every session of the account has ended.",
+      `The password of your ${BRAND_NAME} account was just changed through a password reset. Every session of the account has ended.`,
       "If it was not you, reset your password now:",
       link,
     ].join("\n"),
@@ -143,21 +144,21 @@ const PASSWORD_CHANGED: Record<MailLocale, (name: string, link: string) => Lette
 
 const PASSWORD_CHANGED_IN_PROFILE: Record<MailLocale, (name: string, link: string) => Letter> = {
   uk: (name, link) => ({
-    subject: "Пароль у Willowsum змінено",
+    subject: `Пароль у ${BRAND_NAME} змінено`,
     text: [
       `Вітаємо, ${name}!`,
       "",
-      "Пароль вашого акаунта у Willowsum щойно змінено в профілі. Усі інші сесії акаунта завершено.",
+      `Пароль вашого акаунта у ${BRAND_NAME} щойно змінено в профілі. Усі інші сесії акаунта завершено.`,
       "Якщо це були не ви, негайно відновіть пароль тут:",
       link,
     ].join("\n"),
   }),
   en: (name, link) => ({
-    subject: "Your Willowsum password was changed",
+    subject: `Your ${BRAND_NAME} password was changed`,
     text: [
       `Hello, ${name}!`,
       "",
-      "The password of your Willowsum account was just changed in your profile. Every other session of the account has ended.",
+      `The password of your ${BRAND_NAME} account was just changed in your profile. Every other session of the account has ended.`,
       "If it was not you, reset your password now:",
       link,
     ].join("\n"),
@@ -166,22 +167,22 @@ const PASSWORD_CHANGED_IN_PROFILE: Record<MailLocale, (name: string, link: strin
 
 const STEP_UP_LOCKED: Record<MailLocale, (name: string, link: string) => Letter> = {
   uk: (name, link) => ({
-    subject: "Вхід у Willowsum тимчасово заблоковано",
+    subject: `Вхід у ${BRAND_NAME} тимчасово заблоковано`,
     text: [
       `Вітаємо, ${name}!`,
       "",
-      "Під час підтвердження дії паролем у вашому акаунті Willowsum кілька разів поспіль введено неправильний пароль.",
+      `Під час підтвердження дії паролем у вашому акаунті ${BRAND_NAME} кілька разів поспіль введено неправильний пароль.`,
       "Сесію завершено, а вхід заблоковано на 15 хвилин; після цього для входу знадобиться CAPTCHA.",
       "Якщо це були не ви, відновіть пароль тут:",
       link,
     ].join("\n"),
   }),
   en: (name, link) => ({
-    subject: "Sign-in to Willowsum is temporarily locked",
+    subject: `Sign-in to ${BRAND_NAME} is temporarily locked`,
     text: [
       `Hello, ${name}!`,
       "",
-      "While an action in your Willowsum account was being confirmed with the password, a wrong password was entered several times.",
+      `While an action in your ${BRAND_NAME} account was being confirmed with the password, a wrong password was entered several times.`,
       "The session has ended and sign-in is locked for 15 minutes; after that, signing in needs a CAPTCHA.",
       "If it was not you, reset your password here:",
       link,
@@ -290,11 +291,11 @@ const NEW_SIGN_IN: Record<
   (name: string, sign: { when: string; device: string }, link: string) => Letter
 > = {
   uk: (name, sign, link) => ({
-    subject: "Новий вхід у ваш акаунт Willowsum",
+    subject: `Новий вхід у ваш акаунт ${BRAND_NAME}`,
     text: [
       `Вітаємо, ${name}!`,
       "",
-      `У ваш акаунт Willowsum щойно увійшли з нового пристрою чи браузера: ${sign.device}, ${sign.when}.`,
+      `У ваш акаунт ${BRAND_NAME} щойно увійшли з нового пристрою чи браузера: ${sign.device}, ${sign.when}.`,
       "Якщо це були ви — нічого робити не треба.",
       "Якщо це були не ви, захистіть акаунт: ми завершимо всі сесії і надішлемо посилання для нового пароля.",
       `Це був не я: ${link}`,
@@ -303,11 +304,11 @@ const NEW_SIGN_IN: Record<
     ].join("\n"),
   }),
   en: (name, sign, link) => ({
-    subject: "New sign-in to your Willowsum account",
+    subject: `New sign-in to your ${BRAND_NAME} account`,
     text: [
       `Hello, ${name}!`,
       "",
-      `Someone just signed in to your Willowsum account from a new device or browser: ${sign.device}, ${sign.when}.`,
+      `Someone just signed in to your ${BRAND_NAME} account from a new device or browser: ${sign.device}, ${sign.when}.`,
       "If it was you, there is nothing to do.",
       "If it was not you, protect the account: we will end every session and send a link for a new password.",
       `It was not me: ${link}`,

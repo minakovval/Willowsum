@@ -25,3 +25,4 @@ export { flowOf, resolveMergedCategory } from "./flow.ts";
 export type { Flow, FlowCategory } from "./flow.ts";
 export { isId, newId, parseId } from "./ids.ts";
 export type { Id } from "./ids.ts";
+export { BRAND_NAME } from "./brand.generated.ts";

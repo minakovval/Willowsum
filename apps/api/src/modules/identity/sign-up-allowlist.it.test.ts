@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
 import { syntheticMailSender, type MailMessage } from "../../platform/adapters/mail/index.ts";
@@ -202,7 +203,7 @@ describe("ACC-01 AC27, FR 16: a listed address signs up; it is matched trimmed a
     expect(account.email_confirmed_at).toBeNull();
     const letters = lettersTo(listed);
     expect(letters).toHaveLength(1);
-    expect(letters[0]!.subject).toBe("Підтвердьте email для Willowsum");
+    expect(letters[0]!.subject).toBe(`Підтвердьте email для ${BRAND_NAME}`);
     expect(
       (
         await request("POST", "/v1/email-confirmations", { body: { token: confirmToken(letters[0]!) } })
