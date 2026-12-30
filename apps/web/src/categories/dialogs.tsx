@@ -179,6 +179,7 @@ function NameForm({
 
   return (
     <FormDialog
+      subject={target.kind === "newGroup" || target.kind === "renameGroup" ? "group" : "category"}
       open
       onClose={onClose}
       title={title}

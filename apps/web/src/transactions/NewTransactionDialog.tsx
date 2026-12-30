@@ -14,6 +14,8 @@ import {
   Select,
   Skeleton,
   Stepper,
+  unsavedQuestion,
+  useQuestionFocus,
   type CategoryChoice,
   type DialogAction,
   type SearchGroup,
@@ -26,6 +28,7 @@ import { failureOf } from "../auth/failure.ts";
 import { useSpaceToday, type SpaceDay } from "../space/today.tsx";
 import { IMPORT_WIZARD_PATH, transactionPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
+import { useUnsavedGuard, type Pending } from "../routing/useUnsavedGuard.ts";
 import {
   ACCOUNT_KINDS,
   createAccount,
@@ -219,6 +222,51 @@ function NewTransactionForm({
   // The save waits for the quote: the credit and the warning must not change under a pressed button.
   const canSave = valid && !(transfer && quoteLoading);
 
+  // CMP-21@ds FR 6: something differs from what the form opened with (a value put back is not a change).
+  const openedAccount = firstChoice(
+    transferTo ? accounts.filter((a) => a.id !== transferTo) : accounts,
+    accountId,
+  );
+  const openedToAccount = firstChoice(
+    accounts.filter((a) => a.id !== chosenAccount) as Account[],
+    transferTo,
+  );
+  const dirty =
+    !partial &&
+    !similar &&
+    (formType !== (transferTo ? "transfer" : "expense") ||
+      amount !== null ||
+      (chosen !== null && chosen !== openedAccount) ||
+      (transfer && toChosen !== null && toChosen !== openedToAccount) ||
+      (picked !== null && picked !== today) ||
+      [counterparty, categoryId, description, tags].some((value) => value !== "") ||
+      status !== "posted" ||
+      (receivedEdited && receivedTyped !== null));
+  const guard = useUnsavedGuard(dirty);
+  const asking = guard.pending !== null && mode === "form" && !partial && !similar;
+  useQuestionFocus(
+    asking,
+    stepsRef,
+    `[data-step="${step}"] :is(input, select, textarea, button):not([disabled])`,
+  );
+  // A link or «Назад» met a quick «Новий рахунок» / «Нова категорія»: the person stays, nothing is lost.
+  useEffect(() => {
+    if (mode !== "form" && guard.pending) guard.keep();
+  }, [mode, guard]);
+  // After «Не зберігати» or «Зберегти» on the way elsewhere the dialog closes once the browser has arrived: the header
+  // and the list outlive the address change, and closing earlier would replace the address being travelled to. The
+  // close runs from an effect, so it is the arrived screen's `onClose` (and nothing runs once the dialog is gone).
+  const [left, setLeft] = useState(false);
+  useEffect(() => {
+    if (left) onClose();
+  }, [left, onClose]);
+  const goOn = (waiting: Pending) => {
+    if (waiting.navigation)
+      window.addEventListener("hashchange", () => setTimeout(() => setLeft(true)), { once: true });
+    waiting.go();
+  };
+  const close = () => guard.request(onClose);
+
   const go = (next: number) => {
     setMoves((n) => n + 1);
     setStep(next);
@@ -250,6 +298,13 @@ function NewTransactionForm({
 
   const submit = async () => {
     if (!canSave || busy) return;
+    // Pressed in the question: after the save the person goes where they were heading.
+    const waiting = guard.pending;
+    const finish = () => {
+      guard.release();
+      if (waiting) goOn(waiting);
+      else onClose();
+    };
     setBusy(true);
     setFailure(null);
     if (transfer) {
@@ -274,7 +329,7 @@ function NewTransactionForm({
         return;
       }
       onCreated?.(result.transaction);
-      onClose();
+      finish();
       return;
     }
     const input = {
@@ -301,9 +356,12 @@ function NewTransactionForm({
       return;
     }
     onCreated?.(result.transaction);
-    if (result.kind === "partial") setPartial(result.transaction);
-    else if (hint) setSimilar(result.transaction);
-    else onClose();
+    if (result.kind === "partial" || hint) {
+      // There is something to tell about the saved transaction: the person stays on it.
+      guard.keep();
+      if (result.kind === "partial") setPartial(result.transaction);
+      else setSimilar(result.transaction);
+    } else finish();
   };
 
   if (partial) {
@@ -374,7 +432,7 @@ function NewTransactionForm({
       />
     );
 
-  const actions: DialogAction[] = [{ label: t("newTx.cancel"), onClick: onClose }];
+  const actions: DialogAction[] = [{ label: t("newTx.cancel"), onClick: close }];
   if (step > 0) actions.push({ label: t("newTx.back"), onClick: () => go(step - 1) });
   if (step < STEPS.length - 1)
     actions.push({ label: t("newTx.next"), onClick: () => go(step + 1), disabled: !valid });
@@ -386,17 +444,37 @@ function NewTransactionForm({
     disabled: !canSave,
   });
 
+  const question = asking
+    ? unsavedQuestion(t, {
+        subject: transfer ? "transfer" : "transaction",
+        canSave: valid,
+        saveDisabled: !canSave,
+        busyLabel: t("newTx.submitBusy"),
+        onKeep: guard.keep,
+        onDiscard: () => {
+          const waiting = guard.pending;
+          guard.release();
+          guard.keep();
+          if (waiting) goOn(waiting);
+        },
+        onSave: () => void submit(),
+      })
+    : null;
+
   return (
     <Dialog
       open
-      onClose={onClose}
-      title={t(transferTo ? "newTx.transfer.title" : "newTx.title")}
+      onClose={asking ? guard.keep : close}
+      title={question?.title ?? t(transferTo ? "newTx.transfer.title" : "newTx.title")}
+      text={question?.text}
+      icon={asking ? "edit" : undefined}
+      alert={asking ? true : undefined}
       align="start"
-      bar="form"
-      closeLabel={t("shell.close")}
-      actions={actions}
+      bar={asking ? "equal" : "form"}
+      closeLabel={asking ? undefined : t("shell.close")}
+      actions={question?.actions ?? actions}
       busy={busy}
-      note={valid ? undefined : t("newTx.missing", { fields: missing.join(", ") })}
+      note={asking || valid ? undefined : t("newTx.missing", { fields: missing.join(", ") })}
       error={
         failure ? (
           <FailureText failure={failure} />
@@ -405,7 +483,7 @@ function NewTransactionForm({
         ) : undefined
       }
     >
-      <div className="newtx">
+      <div className="newtx" hidden={asking || undefined} inert={asking || undefined}>
         <Stepper steps={STEPS.map((s, i) => ({ label: t(s), state: stepState(i) }))} onSelect={go} />
         <div ref={stepsRef} className="ws-form-steps">
           {[0, 1, 2].map((i) => (
@@ -420,7 +498,12 @@ function NewTransactionForm({
                 <>
                   <div className="newtx-head">
                     <p className="newtx-hint">{t("newTx.hint.required")}</p>
-                    <a className="app-quiet-link" href={hrefFor(IMPORT_WIZARD_PATH)} onClick={onClose}>
+                    <a
+                      className="app-quiet-link"
+                      href={hrefFor(IMPORT_WIZARD_PATH)}
+                      // With input the navigation itself is held and asked about.
+                      onClick={dirty ? undefined : onClose}
+                    >
                       {t("action.importStatement")}
                     </a>
                   </div>

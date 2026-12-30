@@ -11,6 +11,7 @@ import {
   Skeleton,
   Stepper,
   type StepState,
+  UnsavedDialog,
 } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { failureOf } from "../../auth/failure.ts";
@@ -49,11 +50,27 @@ import {
 import { GroupAdd, NameButton, RowMenu, useCategoryActions } from "./CategoryActions.tsx";
 import { UnbudgetedMark } from "./UnbudgetedMark.tsx";
 import { leave, replaceRoute } from "../../routing/origin.ts";
+import { useUnsavedGuard } from "../../routing/useUnsavedGuard.ts";
 
 type Method = "spending" | "zero";
 /** The key of a problem field of a «План доходу» row (the rows of the limits are keyed by the category). */
 const INCOME = "inc:";
 type Ready = Extract<WizardData, { kind: "ready" }>;
+
+/** The same amounts by key; an empty field and an absent one are the same, «120» and «120.00» too. */
+function sameAmounts(
+  a: ReadonlyMap<string, string | null>,
+  b: ReadonlyMap<string, string | null>,
+  /** An empty row still counts (a row added to «План доходу»). */
+  rows = false,
+): boolean {
+  if (rows && a.size !== b.size) return false;
+  return [...new Set([...a.keys(), ...b.keys()])].every((id) => {
+    const [x, y] = [a.get(id) || null, b.get(id) || null];
+    if (rows && a.has(id) !== b.has(id)) return false;
+    return x === null || y === null ? x === y : new Decimal(x).equals(y);
+  });
+}
 
 /** The month in the running text: lower case in Ukrainian («листопад»), as the catalogue has it in English. */
 const monthWord = (t: Translate, locale: string, period: string): string => {
@@ -140,6 +157,13 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
   // The amounts chosen on «Розподіл», by row key (`plan:` rows of a surplus, `src:` rows of a deficit).
   const [chosen, setChosen] = useState<ReadonlyMap<string, string | null>>(new Map());
   const key = useRef<{ body: string; key: string } | null>(null);
+  // What the limits step opened with (the server's suggestion or nothing): only a change of it counts as input.
+  const [prefill, setPrefill] = useState<{
+    incomes: readonly IncomeRow[];
+    limits: ReadonlyMap<string, string | null>;
+  }>({ incomes: [], limits: new Map() });
+  const [adding, setAdding] = useState(false);
+  const [askFailed, setAskFailed] = useState(false);
 
   const start = wizard.midPeriod
     ? (wizard.starts.find((s) => s.start === startId) ?? null)
@@ -224,14 +248,19 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
     setOpened(method);
     setProblems(new Set());
     setRemoved(new Set());
-    if (method === "spending") {
-      // FR 3, FR 21: the list holds the income categories that had income, each with the server's plan.
-      setIncomes(spending.incomes.map((i) => ({ id: i.categoryId, amount: i.plan.amount })));
-      setLimits(new Map(groups.flatMap((g) => g.categories).map((c) => [c.id, c.suggested?.amount ?? null])));
-    } else {
-      setIncomes([]);
-      setLimits(new Map());
-    }
+    // FR 3, FR 21: the list holds the income categories that had income, each with the server's plan.
+    const filled =
+      method === "spending"
+        ? {
+            incomes: spending.incomes.map((i) => ({ id: i.categoryId, amount: i.plan.amount })),
+            limits: new Map(
+              groups.flatMap((g) => g.categories).map((c) => [c.id, c.suggested?.amount ?? null]),
+            ),
+          }
+        : { incomes: [], limits: new Map<string, string | null>() };
+    setPrefill(filled);
+    setIncomes(filled.incomes);
+    setLimits(filled.limits);
     setStep(2);
   };
 
@@ -244,8 +273,8 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
     }
   };
 
-  const submit = async () => {
-    if (busy || start === null || problems.size > 0) return;
+  const create = async (): Promise<boolean> => {
+    if (busy || start === null || problems.size > 0) return false;
     setBusy(true);
     setFailed(false);
     const body = createBody({ start, currency, incomes: liveIncomes, limits: liveLimits, rows });
@@ -254,8 +283,15 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
     if (key.current?.body !== text) key.current = { body: text, key: newKey() };
     const o = await createBudget(api, body, key.current.key);
     setBusy(false);
-    if (o.ok || (o.kind === "problem" && o.problem.code === "BUDGET_EXISTS")) onClose();
-    else setFailed(true);
+    const done = o.ok || (o.kind === "problem" && o.problem.code === "BUDGET_EXISTS");
+    if (!done) setFailed(true);
+    return done;
+  };
+
+  const submit = async () => {
+    if (!(await create())) return;
+    guard.release();
+    onClose();
   };
 
   const states = (i: number): StepState => (i === step ? "current" : i < step ? "done" : "unavailable");
@@ -288,6 +324,25 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
         : choiceStatus === "over" || alloc.refused === "over"
           ? t("planning.budget.wizard.dist.reason.over")
           : null;
+
+  // CMP-21@ds FR 6: a choice, an amount or a row that differs from what the wizard opened with. Going through the
+  // steps alone enters nothing.
+  const dirty =
+    method !== (spending.available ? "spending" : "zero") ||
+    startId !== null ||
+    wizard.fromSpending.base?.to !== data.wizard.fromSpending.base?.to ||
+    problems.size > 0 ||
+    adding ||
+    chosen.size > 0 ||
+    removed.size > 0 ||
+    !sameAmounts(liveLimits, new Map([...prefill.limits].filter(([id]) => present.has(id)))) ||
+    !sameAmounts(
+      new Map(liveIncomes.map((r) => [r.id, r.amount])),
+      new Map(prefill.incomes.filter((r) => present.has(r.id)).map((r) => [r.id, r.amount])),
+      true,
+    );
+  const guard = useUnsavedGuard(dirty);
+  const canCreate = step === 3 && start !== null && createBlock === null;
 
   return (
     <div className="bud-wiz">
@@ -340,6 +395,7 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
           incomes={incomes}
           onIncomes={setIncomes}
           onIncomeProblem={(id, problem) => setProblem(`${INCOME}${id}`, problem)}
+          onAdding={setAdding}
           limits={limits}
           removed={removed}
           onRemoved={(id) => setRemoved((old) => new Set(old).add(id))}
@@ -418,6 +474,23 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
           />
         )}
       </div>
+      <UnsavedDialog
+        open={guard.pending !== null}
+        subject="budget"
+        canSave={canCreate}
+        busy={busy}
+        busyLabel={t("planning.budget.wizard.create")}
+        error={askFailed ? t("dialog.unsaved.saveError") : undefined}
+        onKeep={() => {
+          setAskFailed(false);
+          guard.keep();
+        }}
+        onDiscard={guard.proceed}
+        onSave={() => {
+          setAskFailed(false);
+          void create().then((ok) => (ok ? guard.proceed() : setAskFailed(true)));
+        }}
+      />
     </div>
   );
 }
@@ -682,6 +755,7 @@ function LimitsStep({
   incomes,
   onIncomes,
   onIncomeProblem,
+  onAdding,
   limits,
   onLimit,
   removed,
@@ -696,6 +770,8 @@ function LimitsStep({
   incomes: readonly IncomeRow[];
   onIncomes: (rows: readonly IncomeRow[]) => void;
   onIncomeProblem: (id: string, problem: boolean) => void;
+  /** A row of «План доходу» is being filled and is not in the list yet. */
+  onAdding: (filled: boolean) => void;
   limits: ReadonlyMap<string, string | null>;
   onLimit: (id: string, v: string | null, problem: boolean) => void;
   removed: ReadonlySet<string>;
@@ -708,6 +784,11 @@ function LimitsStep({
   // The row being added under the list of income categories: the chosen category and its plan (FR 21).
   const [adding, setAdding] = useState<{ category: string; amount: string | null } | null>(null);
   const [addProblem, setAddProblem] = useState(false);
+  const filled = adding !== null && (adding.category !== "" || adding.amount !== null);
+  useEffect(() => {
+    onAdding(filled);
+    return () => onAdding(false);
+  }, [filled, onAdding]);
   const creating = useRef<"income" | "expense">("expense");
   const actions = useCategoryActions({
     tree,

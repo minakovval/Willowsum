@@ -102,6 +102,7 @@ for (const design of ["v1", "v2"] as const) {
     await openCase(page, "form", `?design=${design}`);
     const form = page.getByRole("dialog", { name: "Нова ціль" });
     await form.getByLabel(/^Назва/).fill("Відпустка");
+    await form.getByLabel(/^Цільова сума/).fill("3000");
     const before = await box(page);
     await page.keyboard.press("Escape");
     const question = page.getByRole("alertdialog", { name: "Зберегти зміни?" });
@@ -138,6 +139,7 @@ test("CMP-21@poc AC24: the focus is never on <body> — on «Редагуват�
   await openCase(page, "form");
   const goal = page.getByRole("dialog", { name: "Нова ціль" });
   await goal.getByLabel(/^Назва/).fill("Відпустка");
+  await goal.getByLabel(/^Цільова сума/).fill("3000");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("alertdialog", { name: "Зберегти зміни?" })).toBeVisible();
   expect(await active()).toEqual({ tag: "BUTTON", text: "Редагувати далі", inDialog: true });

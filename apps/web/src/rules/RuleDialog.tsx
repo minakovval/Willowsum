@@ -321,6 +321,7 @@ export function RuleDialog({
   return (
     <>
       <FormDialog
+        subject="rule"
         open={!listing}
         onClose={onClose}
         title={suggestion ? t("suggestions.edit.title") : t("rules.dialog.title")}

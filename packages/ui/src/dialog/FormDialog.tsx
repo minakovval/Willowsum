@@ -1,8 +1,18 @@
-import { createContext, useContext, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { formatNumber, useI18n } from "@willowsum/i18n";
 import { Icon } from "../icons/Icon.tsx";
 import { Stepper, type StepState } from "../stepper/Stepper.tsx";
 import { Dialog, type DialogAction, type DialogProps } from "./Dialog.tsx";
+import { unsavedQuestion, watchUnload, useQuestionFocus, type UnsavedSubject } from "./unsaved.tsx";
 
 /** One field of the form as the dialog needs to know it: where it is, whether it is required and valid. */
 export interface FormDialogField {
@@ -77,10 +87,11 @@ export interface FormDialogProps extends Pick<
    */
   hints?: readonly (string | undefined)[] | undefined;
   /**
-   * CMP-21@PoC FR 24: the form has unsaved changes, so closing it (✕, Esc, «Скасувати») first asks «Зберегти зміни?»
-   * in the same dialog. Left out: the dialog compares the values of its own controls with those it opened with.
+   * CMP-21@ds FR 6: the form has unsaved changes, so closing it (✕, Esc, «Скасувати») first asks in the same dialog. Left out: the dialog compares the values of its own controls with those it opened with.
    */
   dirty?: boolean | undefined;
+  /** What the question names as not saved; «Зміни» by default. */
+  subject?: UnsavedSubject | undefined;
   /** The step's content: the fields of `form.step`, one column, each full width, the label above. */
   children: (form: FormDialogState) => ReactNode;
 }
@@ -126,6 +137,7 @@ export function FormDialog({
   reason,
   hints,
   dirty,
+  subject = "changes",
   children,
 }: FormDialogProps) {
   const { t, locale } = useI18n();
@@ -149,13 +161,13 @@ export function FormDialog({
   };
   const changed = () =>
     dirty ?? (baseline.current !== null && differs(baseline.current, signature(stepsRef.current)));
-  // CMP-21@PoC FR 24: unsaved changes turn the same dialog into «Зберегти зміни?», never a second dialog.
-  const refocus = useRef(false);
+  // The tab's own question needs to know before anything is closed: compared again after every render and input.
+  const [, setInputs] = useState(0);
+  useEffect(() => watchUnload(open && changed()));
+  // CMP-21@ds FR 6: unsaved changes turn the same dialog into the question, never a second dialog.
   const requestClose = () => {
-    if (changed()) {
-      refocus.current = true;
-      setConfirming(true);
-    } else onClose();
+    if (changed()) setConfirming(true);
+    else onClose();
   };
   // Opening again starts the form afresh: its first step, nothing left yet (state adjusted during render).
   const [wasOpen, setWasOpen] = useState(open);
@@ -256,30 +268,28 @@ export function FormDialog({
   const hinted = (i: number) => fields.some((f) => f.required && stepOf(f) === i);
   const hint = requiredHint(t("dialog.form.requiredHint"));
 
-  const keepEditing = () => {
-    refocus.current = true;
-    setConfirming(false);
-  };
+  const keepEditing = () => setConfirming(false);
   const asking = confirming && open;
-  // The form is hidden while the question shows (and back): focus goes to «Редагувати далі», then to the first field
-  // of the current step, never to <body> (CMP-21 «Клавіатура і екранний читач»: focus on the safe action).
-  useLayoutEffect(() => {
-    if (!refocus.current) return;
-    refocus.current = false;
-    const dlg = stepsRef.current?.closest("dialog");
-    const target = asking
-      ? dlg?.querySelector<HTMLElement>(".ws-dialog-action")
-      : stepsRef.current?.querySelector<HTMLElement>(
-          `[data-step="${current}"] :is(input, select, textarea, button):not([disabled])`,
-        );
-    target?.focus();
-  }, [asking, current]);
+  useQuestionFocus(
+    asking,
+    stepsRef,
+    `[data-step="${current}"] :is(input, select, textarea, button):not([disabled])`,
+  );
+  const question = asking
+    ? unsavedQuestion(t, {
+        subject,
+        canSave: formValid,
+        onKeep: keepEditing,
+        onDiscard: onClose,
+        onSave: onSubmit,
+      })
+    : null;
   return (
     <Dialog
       open={open}
       onClose={asking ? keepEditing : requestClose}
-      title={asking ? t("dialog.form.unsaved.title") : title}
-      text={asking ? t("dialog.form.unsaved.text") : text}
+      title={question?.title ?? title}
+      text={question?.text ?? text}
       icon={asking ? "edit" : icon}
       tone={asking ? "info" : tone}
       alert={asking ? true : undefined}
@@ -288,23 +298,15 @@ export function FormDialog({
       bar={asking ? "equal" : "form"}
       busy={busy}
       error={error}
-      note={asking ? (formValid ? undefined : note) : note}
-      actions={
-        asking
-          ? [
-              { label: t("dialog.form.unsaved.edit"), onClick: keepEditing },
-              { label: t("dialog.form.unsaved.discard"), variant: "danger", onClick: onClose },
-              {
-                label: t("dialog.form.unsaved.save"),
-                variant: "primary",
-                disabled: !formValid,
-                onClick: onSubmit,
-              },
-            ]
-          : actions
-      }
+      note={asking ? undefined : note}
+      actions={question?.actions ?? actions}
     >
-      <div className="ws-form-body" hidden={asking || undefined} inert={asking || undefined}>
+      <div
+        className="ws-form-body"
+        hidden={asking || undefined}
+        inert={asking || undefined}
+        onInput={() => setInputs((n) => n + 1)}
+      >
         <FormContext.Provider value={{ fields, shows }}>
           {count > 1 && steps ? (
             <Stepper steps={steps.map((s, i) => ({ label: s.label, state: stateOf(i) }))} onSelect={go} />
@@ -375,7 +377,7 @@ export function FormMore({ label, fields: ids, children }: FormMoreProps) {
   );
 }
 
-/** The value of every control inside `root`, by element: what «Зберегти зміни?» compares (CMP-21@PoC FR 24). */
+/** The value of every control inside `root`, by element: what the unsaved question compares (CMP-21@ds FR 6). */
 function signature(root: HTMLElement | null): ReadonlyMap<Element, string> {
   const values = new Map<Element, string>();
   if (!root) return values;

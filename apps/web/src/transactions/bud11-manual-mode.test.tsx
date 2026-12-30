@@ -169,6 +169,8 @@ describe("BUD-11@poc FR 2: a manual expense through the one form «Нова тр
     expect(link.getAttribute("href")).toBe(`#${IMPORT_WIZARD_PATH}`);
     act(() => link.click());
     expect(screen.queryByRole("dialog")).toBeNull();
+    // The link's own navigation ends inside this test: a late one would reach the next test's form and be asked about.
+    await waitFor(() => expect(window.location.hash).toBe(`#${IMPORT_WIZARD_PATH}`));
   });
 
   it("BUD-11@poc AC1 (form): 25 € in «Кафе і ресторани» is saved by «Нова транзакція» as one expense of −25 with its category", async () => {

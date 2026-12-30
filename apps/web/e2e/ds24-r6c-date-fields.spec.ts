@@ -159,6 +159,8 @@ test("DS-24@ui-base FR 1: the date triggers of the filter popup, the recurring f
 
     // 3. The debt plan with a one-off payment row (long loan name in the picker).
     await p.goto("/#/planning/debts/plan");
+    // The filled recurring form is not saved: leaving it asks first (CMP-21@ds FR 6).
+    await p.getByRole("alertdialog").getByRole("button", { name: "Не зберігати" }).click();
     await p.getByRole("button", { name: "Додати разовий платіж" }).click();
     const oneOff = p.locator(".debts-oneoff");
     await expect(oneOff).toHaveCount(1);

@@ -563,6 +563,7 @@ function GoalForm({
 
   return (
     <FormDialog
+      subject="goal"
       open
       onClose={onClose}
       title={t(goal ? "planning.goals.edit.title" : "planning.goals.new.title")}

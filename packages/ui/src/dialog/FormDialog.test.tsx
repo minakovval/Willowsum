@@ -500,7 +500,7 @@ describe("CMP-21@poc FormDialog", () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
-  it("CMP-21@ds AC11, CMP-21@poc AC27: a form without changes closes at once; so does one whose values were put back; «Зберегти» is inactive while a required field is empty", () => {
+  it("CMP-21@ds AC11, CMP-21@poc AC27: a form without changes closes at once; so does one whose values were put back; with a required field empty the question has no «Зберегти»", () => {
     const close = vi.fn();
     render(<GoalForm onClose={close} />);
     act(() => button("Скасувати").click());
@@ -516,7 +516,8 @@ describe("CMP-21@poc FormDialog", () => {
     render(<GoalForm />);
     type("Назва", "Відпустка");
     act(() => button("Скасувати").click());
-    expect(screen.getByRole("button", { name: "Зберегти" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("alertdialog", { name: "Вийти без збереження?" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Зберегти" })).toBeNull();
   });
 
   it("CMP-21@poc AC1: focus starts on the first field of step 1 and moves to the first field of each new step", () => {
