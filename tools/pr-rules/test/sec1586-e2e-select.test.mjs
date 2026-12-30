@@ -31,12 +31,12 @@ test('security review #1586: a truncated file list selects all even when the vis
 
 test('security review #1586: a spec with one known and one unknown goto runs on a change of another area', () => {
   const root = tree({ 'apps/web/e2e/mixed.spec.ts': 'await p.goto("/#/a");\nawait p.goto("/#/nowhere");\n' });
-  assert.deepEqual(selectE2e(files('apps/web/src/auth/B.tsx'), { root }).specs, ['mixed.spec.ts']);
+  assert.deepEqual(selectE2e(files('apps/web/src/auth/B.tsx'), { root }).specs, ['ds06-a11y-v2.spec.ts', 'mixed.spec.ts']);
 });
 
 test('security review #1586: a spec that opens the root and reaches an area later runs on a change of another area', () => {
   const root = tree({ 'apps/web/e2e/fromroot.spec.ts': 'await p.goto("/");\nawait expect(p).toHaveURL(/#\\/a/);\nconst u = "#/a";\n' });
-  assert.deepEqual(selectE2e(files('apps/web/src/auth/B.tsx'), { root }).specs, ['fromroot.spec.ts']);
+  assert.deepEqual(selectE2e(files('apps/web/src/auth/B.tsx'), { root }).specs, ['ds06-a11y-v2.spec.ts', 'fromroot.spec.ts']);
 });
 
 test('security review #1586: domain-kernel selects every spec; api-contract alone none', () => {

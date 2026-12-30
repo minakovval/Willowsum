@@ -3,12 +3,15 @@ import { createRequire } from "node:module";
 import { expect, type Page } from "@playwright/test";
 import { DESIGN_ATTRIBUTE, DESIGN_QUERY_PARAM } from "@willowsum/ui/tokens";
 import { findContrastProblems, type ContrastProblem } from "./contrast.ts";
+import { findTargetProblems, type TargetProblem } from "./targets.ts";
 
 /**
  * Release ds, row E2: the accessibility check of a rendered page in design v2 — axe-core with the WCAG 2.2 AA rule sets
  * of DS-06@ds AC2 (serious and critical only) plus the contrast check of contrast.ts (text 4.5 : 1, interface elements
- * 3 : 1, NFR-08@ds FR 3), in the light or the dark theme (DS-11@ds FR 10). What a page shows becomes stable finding keys:
- * `axe|<rule>|<element path>` and `contrast|<kind>|<element path>`, compared with a baseline that only shrinks (a11y-v2-baseline.json).
+ * 3 : 1, NFR-08@ds FR 3), in the light or the dark theme (DS-11@ds FR 10), and in the light theme the tap area and icon
+ * hint checks of targets.ts (geometry does not depend on the theme). What a page shows becomes stable finding keys:
+ * `axe|<rule>|<element path>`, `contrast|<kind>|<element path>`, `target|<element path>` and `hint|<element path>`,
+ * compared with a baseline that only shrinks (a11y-v2-baseline.json).
  * axe-core is the design system's own pinned copy (packages/ui), loaded into the page by evaluation, so the app's
  * Content-Security-Policy stays as it is.
  */
@@ -79,10 +82,17 @@ export function stablePath(element: string): string {
 /** An axe finding is its rule and the element it names, so a new element breaking a listed rule is a new finding. */
 export const axeKey = (rule: string, target: string): string => `axe|${rule}|${stablePath(target)}`;
 
-export function findingKeys(axe: readonly AxeViolation[], contrast: readonly ContrastProblem[]): string[] {
+const targetKey = (p: TargetProblem): string => `${p.kind}|${stablePath(p.element)}`;
+
+export function findingKeys(
+  axe: readonly AxeViolation[],
+  contrast: readonly ContrastProblem[],
+  targets: readonly TargetProblem[] = [],
+): string[] {
   const keys = new Set<string>();
   for (const v of axe) for (const t of v.targets) keys.add(axeKey(v.rule, t));
   for (const p of contrast) keys.add(`contrast|${p.kind}|${stablePath(p.element)}`);
+  for (const p of targets) keys.add(targetKey(p));
   return [...keys].sort();
 }
 
@@ -115,7 +125,7 @@ export interface Measured {
   readonly detail: string;
 }
 
-/** Both checks on the page as it is now. */
+/** Every check on the page as it is now. */
 export async function measure(page: Page): Promise<Measured> {
   const axe = await runAxe(page);
   // NFR-08@ds FR 3: the value of a disabled field is held to 4.5 : 1 too.
@@ -132,8 +142,12 @@ export async function measure(page: Page): Promise<Measured> {
     if (!lines.has(key))
       lines.set(key, `«${p.text}» ${p.ratio} < ${p.required} (${p.foreground} on ${p.background})`);
   }
+  // Last: it scrolls the page.
+  const dark = await page.evaluate(() => document.documentElement.getAttribute("data-theme") === "dark");
+  const targets: TargetProblem[] = dark ? [] : await page.evaluate(findTargetProblems);
+  for (const p of targets) if (!lines.has(targetKey(p))) lines.set(targetKey(p), p.detail);
   const detail = [...lines].map(([k, v]) => `${k} ${v}`).join("\n");
-  return { keys: findingKeys(axe, contrast), detail };
+  return { keys: findingKeys(axe, contrast, targets), detail };
 }
 
 /**

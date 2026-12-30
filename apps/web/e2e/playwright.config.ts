@@ -52,7 +52,12 @@ const chromiumProject = {
   use: {
     ...devices["Desktop Chrome"],
     viewport,
-    ...(chromiumPath ? { launchOptions: { executablePath: chromiumPath } } : {}),
+    // CI's headless shell hints fonts and rounds every letter's width to whole pixels, so controls sized by their
+    // text would measure differently than in a real browser.
+    launchOptions: {
+      args: ["--font-render-hinting=none"],
+      ...(chromiumPath ? { executablePath: chromiumPath } : {}),
+    },
   },
 };
 const webkitProject = {

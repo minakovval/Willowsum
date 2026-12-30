@@ -52,7 +52,8 @@ export const E2E_HARNESS = /^(apps\/web\/e2e\/|apps\/api\/test\/e2e-support\.ts$
 /**
  * Light process until the first server launch (owner, 2026-12-23): a PR also runs the e2e for server or money code of a
  * full-process category (every spec) and for the sign-in, money entry and import screens (the affected specs,
- * lib/e2e-select.mjs). Every other screen and packages/ui, i18n, api-contract wait for `main`.
+ * lib/e2e-select.mjs). Every other screen and packages/ui, i18n, api-contract wait for `main`, except the one
+ * accessibility spec below.
  */
 const E2E_SERVER_CATEGORIES = ['auth', 'permissions', 'encryption', 'money', 'import', 'schema'];
 const E2E_WEB = /^apps\/web\/src\/((auth|import|importHistory|importRules|importTemplates|transactions|accounts|settings)\/|pages\/ImportWizardPage\.tsx$)/;
@@ -61,6 +62,15 @@ const NOT_CODE = /(^|\/)test\/|\.test\.(ts|tsx|mjs)$|\.md$/i;
 export const e2eAllFor = (name) => /^(apps\/api|packages\/domain-kernel)\//.test(name) && !NOT_CODE.test(name) && categoriesOf(name).some((c) => E2E_SERVER_CATEGORIES.includes(c));
 /** A screen file whose change runs the specs it affects. */
 export const e2eWebScreen = (name) => E2E_WEB.test(name) && !NOT_CODE.test(name);
+/**
+ * NFR-08@ds, DS-14@ds FR 7 (owner 2026-12-30: the measurable rules of the UX guide are checked automatically and a
+ * violation blocks the merge): any product code of the web app or the UI library also runs the accessibility spec, the
+ * one that opens every route. It is added to the selection and never widens it.
+ */
+export const E2E_A11Y_SPEC = 'ds06-a11y-v2.spec.ts';
+/** PRs merged before the rule had no such run: the daily check does not ask them for it. */
+export const E2E_A11Y_FROM = '2026-12-31T00:00:00Z';
+export const e2eA11y = (name) => /^(apps\/web|packages\/ui)\/src\//.test(name) && !NOT_CODE.test(name);
 
 /**
  * «e2e on main» (owner 2026-12-10, option «г»; .github/workflows/e2e-main.yml) runs every 3 hours, and only when app code
@@ -80,10 +90,11 @@ export function e2eMainNeeded(names) {
 
 /**
  * @param {{ filename: string, previous_filename?: string }[]} files the PR's changed files (GitHub files API)
- * @param {{ truncated?: boolean, engineIdle?: boolean }} [opts] truncated: the API returned fewer files than the PR has
+ * @param {{ truncated?: boolean, engineIdle?: boolean, a11y?: boolean }} [opts] truncated: the API returned fewer files
+ *   than the PR has; a11y: false only for the daily check of a PR merged before E2E_A11Y_FROM
  * @returns {Record<string, boolean>} job name → must run
  */
-export function jobsToRun(files, { truncated = false, engineIdle = false } = {}) {
+export function jobsToRun(files, { truncated = false, engineIdle = false, a11y = true } = {}) {
   const all = Object.fromEntries(PATH_FILTERED_JOBS.map((j) => [j, true]));
   if (truncated || !files?.length) return all;
   const names = files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean));
@@ -94,7 +105,7 @@ export function jobsToRun(files, { truncated = false, engineIdle = false } = {})
     api: code.length > 0,
     'local-env': code.some((n) => NARROW['local-env'].test(n)),
     infra: code.some((n) => NARROW.infra.test(n)),
-    e2e: engineIdle !== true && code.some((n) => E2E_HARNESS.test(n) || e2eAllFor(n) || e2eWebScreen(n)),
+    e2e: engineIdle !== true && code.some((n) => E2E_HARNESS.test(n) || e2eAllFor(n) || e2eWebScreen(n) || (a11y && e2eA11y(n))),
   };
 }
 

@@ -232,9 +232,17 @@ test('e2e on a PR: money entry, sign-in and import screens run the affected spec
   }
 });
 
-test('e2e on a PR: other screens, ui, i18n, api-contract and light server code wait for main', () => {
+// owner 2026-12-30: UI source runs the accessibility spec alone; the screen specs still wait for main.
+test('e2e on a PR: other screens and ui run only the accessibility spec', () => {
+  for (const n of ['apps/web/src/planning/BudgetPage.tsx', 'apps/web/src/categories/CategoriesPage.tsx', 'apps/web/src/App.tsx', 'packages/ui/src/index.ts']) {
+    const [job, sel] = both([n]);
+    assert.equal(job, true, n);
+    assert.deepEqual(sel, { run: true, all: false, specs: ['ds06-a11y-v2.spec.ts'] }, n);
+  }
+});
+
+test('e2e on a PR: i18n, api-contract and light server code wait for main', () => {
   for (const n of [
-    'apps/web/src/planning/BudgetPage.tsx', 'apps/web/src/categories/CategoriesPage.tsx', 'apps/web/src/App.tsx', 'packages/ui/src/index.ts',
     'packages/i18n/src/index.ts', 'packages/api-contract/src/schema.ts', 'apps/api/src/modules/categories/index.ts',
     'apps/api/src/modules/ledger/x.test.ts', 'apps/web/src/import/x.test.tsx', 'apps/web/src/import/README.md',
   ]) {

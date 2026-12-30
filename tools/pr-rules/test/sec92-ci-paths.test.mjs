@@ -13,7 +13,7 @@ test('sec92: a docs/design/.claude directory nested in code, or a different case
   for (const f of ['apps/web/src/docs/x.ts', 'packages/ui/design/tokens.ts', 'apps/api/.claude/x.json', 'Docs/x.md', 'DESIGN/x.json', 'apps/api/docs/README.md']) {
     assert.equal(isDocsOnly(f), false, f);
   }
-  assert.deepEqual(jobsToRun(files('apps/web/src/docs/x.ts')), appCode);
+  assert.deepEqual(jobsToRun(files('apps/web/src/docs/x.ts')), { ...appCode, e2e: true }); // UI source (owner 2026-12-30)
   assert.deepEqual(jobsToRun(files('infra/docs/x.md')), { ...all, 'local-env': false, e2e: false });
   assert.deepEqual(jobsToRun(files('infra/local/docs/x.md')), { ...all, e2e: false });
 });

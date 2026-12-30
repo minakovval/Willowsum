@@ -86,13 +86,16 @@ test('main runs e2e for the paths the PR job runs it for, plus app code (one cla
     assert.equal(jobsToRun([{ filename: f }]).e2e, true, f);
     assert.equal(e2eMainNeeded([f]), true, f);
   }
-  assert.equal(jobsToRun([{ filename: 'apps/web/src/a.tsx' }]).e2e, false);
+  assert.equal(jobsToRun([{ filename: 'apps/web/src/a.tsx' }]).e2e, true); // the accessibility spec (owner 2026-12-30)
   assert.equal(e2eMainNeeded(['apps/web/src/a.tsx']), true);
+  assert.equal(jobsToRun([{ filename: 'apps/api/src/x.ts' }]).e2e, false);
+  assert.equal(e2eMainNeeded(['apps/api/src/x.ts']), true);
 });
 
-test('the PR runs e2e only for specs, harness or pipeline', () => {
+test('the PR runs e2e only for specs, harness, pipeline or UI source', () => {
   const f = (...n) => n.map((filename) => ({ filename }));
-  assert.equal(jobsToRun(f('apps/web/src/routes/Settings.tsx', 'apps/api/src/x.ts')).e2e, false);
+  assert.equal(jobsToRun(f('apps/web/src/routes/Settings.tsx', 'apps/api/src/x.ts')).e2e, true); // owner 2026-12-30
+  assert.equal(jobsToRun(f('apps/web/src/routes/Settings.test.tsx', 'apps/api/src/x.ts')).e2e, false);
   assert.equal(jobsToRun(f('apps/web/e2e/settings.spec.ts')).e2e, true);
   assert.equal(jobsToRun(f('.github/workflows/e2e-main.yml')).e2e, true);
   assert.equal(jobsToRun([]).e2e, true); // fail closed
