@@ -19,6 +19,7 @@ describe("BUD-01@poc AC11: the dictionary of MCC", () => {
 
   it("BUD-01@poc FR 4: codes added by their ISO 18245 meaning; codes that do not say what the money went on give none", () => {
     const added: Record<string, string[]> = {
+      mobile: ["4812"],
       internet: ["4816"],
       transport: ["4789"],
       healthcare: ["4119", "5975", "5976"],
@@ -36,9 +37,9 @@ describe("BUD-01@poc AC11: the dictionary of MCC", () => {
     };
     for (const [key, codes] of Object.entries(added))
       for (const code of codes) expect([code, keyOfMcc(code)]).toEqual([code, key]);
-    // Money transfer, cash, miscellaneous and department or electronics shops; telephone equipment and dance halls or
-    // schools mean more than one category.
-    for (const code of ["4829", "6010", "6011", "5399", "7399", "5311", "5331", "5732", "4812", "7911"])
+    // Money transfer, cash, miscellaneous and department or electronics shops; dance halls or schools
+    // mean more than one category.
+    for (const code of ["4829", "6010", "6011", "5399", "7399", "5311", "5331", "5732", "7911"])
       expect([code, keyOfMcc(code)]).toEqual([code, null]);
   });
 

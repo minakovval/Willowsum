@@ -72,6 +72,7 @@ const MCC_RANGES: readonly (readonly [number, number, string])[] = [
   [1520, 1799, "repairs"],
   [5039, 5072, "repairs"],
   // Single codes added by their ISO 18245 meaning (IMP-08, owner 2026-12-30).
+  [4812, 4812, "mobile"],
   [4816, 4816, "internet"],
   [4789, 4789, "transport"],
   [4119, 4119, "healthcare"],
