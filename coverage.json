@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-30T13:55:03.918Z",
-  "sha": "1d48b754f78273824847548d389716bf378d09f9",
+  "generatedAt": "2026-12-30T13:58:21.113Z",
+  "sha": "73a574496db4b1b05d6372e43d272d3f7aa2400f",
   "releases": [
     {
       "release": "PoC",
