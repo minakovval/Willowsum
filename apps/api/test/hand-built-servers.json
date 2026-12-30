@@ -9,7 +9,6 @@
     "apps/api/test/api-security-r2.test.ts": 1,
     "apps/api/test/api-security-r3.test.ts": 2,
     "apps/api/test/api-security-r4.test.ts": 1,
-    "apps/api/test/api-security.test.ts": 1,
-    "apps/api/test/eng08-walkthrough.it.test.ts": 2
+    "apps/api/test/api-security.test.ts": 1
   }
 }
