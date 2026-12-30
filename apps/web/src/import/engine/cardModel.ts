@@ -6,7 +6,7 @@ import {
   type Locale,
   type MessageKey,
 } from "@willowsum/i18n";
-import type { Answers, OpenField, Read, Reading, RememberedField } from "./readingApi.ts";
+import type { Answers, OpenField, Read, Reading, Remembered } from "./readingApi.ts";
 
 /** ENG-08@engine FR 1–3, FR 8; IMP-08@engine FR 3: a file's confirmation card. Pure; money stays text.
  * No text names an encoding, a format, a role, a column letter or a field code. */
@@ -179,9 +179,46 @@ function dateWords(column: number, key: string, reading: Reading, w: Words): str
   return alike.length > 1 ? w("answer.columnNth", { name, n }) : w("answer.column", { name });
 }
 
+type Roles = NonNullable<NonNullable<Answers["tables"]>[string]["roles"]>;
+
+/** `said` with the file's word in its place, kept apart from ours (ENG-08@engine FR 15). */
+function withWord(said: (word: string) => string, word: string): Sentence {
+  const [before, after] = said("\u0000").split("\u0000");
+  return [{ text: before! }, { text: word, bdi: true }, { text: after! }];
+}
+
+/** The column of a sum in words: its header, with its place from the left when headers are equal or empty. */
+function columnSaid(what: string, column: number, key: string, reading: Reading, w: Words): Sentence {
+  const columns = reading.tables.find((t) => String(t.firstRecord) === key)?.columns ?? [];
+  const name = columns.find((c) => c.column === column)?.header;
+  if (!name) return [{ text: w("answer.fromPlace", { what, n: column + 1 }) }];
+  const alike = columns.filter((c) => c.header === name);
+  const n = alike.findIndex((c) => c.column === column) + 1;
+  const said = alike.length > 1 ? "answer.fromNth" : "answer.from";
+  return withWord((word) => w(said, { what, name: word, n }), name);
+}
+
+/** The columns of the sums in words; `whole`: nothing of `roles` is left unsaid. */
+function rolesSaid(roles: Roles, key: string, reading: Reading, w: Words) {
+  const said: Sentence[] = [];
+  let whole = true;
+  const column = (role: string, at: number) =>
+    said.push(columnSaid(w(`answer.what.${role}`), at, key, reading, w));
+  for (const [role, at] of Object.entries(roles)) {
+    if (role === "amount" && typeof at === "number") column(role, at);
+    else if (role === "amount" && at && Object.keys(at).sort().join() === "in,out") {
+      column("out", (at as Record<string, number>).out!);
+      column("in", (at as Record<string, number>).in!);
+    } else if (role === "balance" && typeof at === "number") column(role, at);
+    else if (role === "balance" && at === null) said.push([{ text: w("answer.noBalance") }]);
+    else whole = false;
+  }
+  return { said, whole };
+}
+
 /** What the answers say in words, every one that has words, for a variant no row shows. */
 function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Words): Sentence[] {
-  const out: string[] = [];
+  const out: (string | Sentence)[] = [];
   // A sign remembered for a word of the file: «word» — expense or income.
   const byWord: Sentence[] = [];
   if (answers.oldYear !== undefined)
@@ -189,6 +226,7 @@ function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Wo
   for (const [key, a] of Object.entries(answers.tables ?? {})) {
     if (a.dateOrder === "dmy" || a.dateOrder === "mdy") out.push(w(`answer.${a.dateOrder}`));
     if (a.primaryDate !== undefined) out.push(dateWords(a.primaryDate, key, reading, w));
+    if (a.roles) out.push(...rolesSaid(a.roles, key, reading, w).said);
     if (a.number === "comma" || a.number === "dot") out.push(w(`answer.${a.number}`));
     if (a.feeIncluded !== undefined) out.push(w(a.feeIncluded ? "answer.feeIn" : "answer.feeOver"));
     const sign = a.direction?.find((d) => d.field === "table")?.value;
@@ -197,9 +235,8 @@ function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Wo
       if (d.field === "row" && (d.value === "out" || d.value === "in")) out.push(w(`flow.${d.value}`));
     for (const d of a.direction ?? [])
       if (d.field === "type" && d.type !== undefined && (d.value === "out" || d.value === "in")) {
-        const said = w("answer.typeWord", { word: "\u0000", flow: w(`flow.${d.value}`) });
-        const [before, after] = said.split("\u0000");
-        byWord.push([{ text: before! }, { text: d.type, bdi: true }, { text: after! }]);
+        const flow = w(`flow.${d.value}`);
+        byWord.push(withWord((word) => w("answer.typeWord", { word, flow }), d.type));
       }
     if (a.currency?.kind === "one" && a.currency.code)
       out.push(w("answer.oneCurrency", { code: a.currency.code }));
@@ -217,7 +254,7 @@ function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Wo
   if (split === "one" || split === "several") out.push(w(`answer.split.${split}`));
   const owner = Object.values(owners ?? {}).at(-1);
   if (owner !== undefined) out.push(w(owner === "skip" ? "answer.owner.leaveOut" : "answer.owner.account"));
-  return unique([...byWord, ...out.map((text) => [{ text }])]);
+  return unique([...byWord, ...out.map((x) => (typeof x === "string" ? [{ text: x }] : x))]);
 }
 
 /** The same answers, whatever the order of their keys. */
@@ -445,6 +482,7 @@ function saidWhole(table: object, key: string, reading: Reading, ctx: CardContex
     ([name, value]) =>
       name !== "states" &&
       name !== "recordClasses" &&
+      (name !== "roles" || rolesSaid(value as Roles, key, reading, w).whole) &&
       [value].flat().every((item: { readonly field?: unknown }) => {
         if (item.field === "row") return false;
         const one = { [name]: Array.isArray(value) ? [item] : item };
@@ -464,7 +502,7 @@ function hintedOf(
     if (unasked.some((f) => tablesOf(f)?.includes(r.table) ?? true)) return [];
     const key = String(r.table);
     let whole = true;
-    const offers = r.fields.flatMap((x: RememberedField, i): HintedAnswer[] => {
+    const offers = r.fields.flatMap((x: Remembered["fields"][number], i): HintedAnswer[] => {
       if (!x.afterHints || x.mark !== "as-previous") return [];
       if (reading.open.some((o) => o.field === x.field && o.table === r.table)) return [];
       const table = x.answers.tables?.[key];

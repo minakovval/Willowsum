@@ -515,3 +515,70 @@ describe("ENG-08@engine: the words of a card", () => {
     },
   );
 });
+
+describe("ENG-08@engine FR 8: a remembered column is said in words", () => {
+  const table = (headers: readonly (string | null)[]) => ({
+    tables: [
+      {
+        firstRecord: 0,
+        rows: 3,
+        columns: headers.map((header, column) => ({ column, header, role: "unused" })),
+      },
+    ],
+  });
+  const lines = (
+    roles: object,
+    headers: readonly (string | null)[] = ["Date", "Text", "Amount", "Balance"],
+    locale: "uk" | "en" = "uk",
+  ) => {
+    const answers = { tables: { "0": { roles } } } as Answers;
+    const reading = readingOf([{ field: "amount", variants: [fieldA("2", "20"), fieldA("3", "18.4")] }], {
+      ...memoryOf({ field: "amount", mark: "as-previous", answers }),
+      ...table(headers),
+    });
+    return cardOf(reading, { ...context(reading), locale })!.fields[0]!.remembered!.lines;
+  };
+  const said = (...args: Parameters<typeof lines>) =>
+    lines(...args)
+      .map((l) => plain(l.map((x) => x.text).join("")))
+      .join("; ");
+
+  it.each([
+    ["the headers", { amount: 2, balance: 3 }, undefined, "сума з «Amount», залишок з «Balance»"],
+    ["no balance", { amount: 2, balance: null }, undefined, "сума з «Amount», залишку немає"],
+    [
+      "equal headers",
+      { amount: 2, balance: 3 },
+      ["Date", "Sum", "Sum", "Sum"],
+      "сума з «Sum» (№ 2 зліва), залишок з «Sum» (№ 3 зліва)",
+    ],
+    [
+      "empty headers",
+      { amount: 2, balance: 3 },
+      ["Date", "Text", "", null],
+      "сума зі стовпчика № 3 зліва, залишок зі стовпчика № 4 зліва",
+    ],
+    [
+      "money out and in apart",
+      { amount: { out: 2, in: 3 } },
+      ["Date", "Text", "Paid", "Got"],
+      "витрати з «Paid», надходження з «Got»",
+    ],
+  ])("ENG-08@engine FR 8: %s", (_what, roles, headers, words) => {
+    expect(said(roles, headers)).toBe(words);
+  });
+
+  it("ENG-08@engine FR 8, FR 14: the same in English", () => {
+    expect(said({ amount: 2, balance: 3 }, undefined, "en")).toBe(
+      "the amount from “Amount”, the balance from “Balance”",
+    );
+    expect(said({ amount: 2, balance: null }, undefined, "en")).toBe("the amount from “Amount”, no balance");
+  });
+
+  it("ENG-08@engine FR 8: a header is words of the file, its direction is its own", () => {
+    const bdi = lines({ amount: 2, balance: null }, ["Date", "Text", "סכום"])
+      .flat()
+      .filter((x) => x.bdi);
+    expect(bdi.map((x) => x.text)).toEqual(["סכום"]);
+  });
+});

@@ -219,8 +219,9 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const name = r.name ?? t("importAccounts.unnamed");
     return twin && first ? t("importAccounts.engine.firstRow", { name, row: first }) : name;
   };
-  const question = (q: (typeof questions)[number]) => (
+  const question = (q: (typeof questions)[number], level: 3 | 4) => (
     <AccountQuestion
+      level={level}
       key={q.key}
       batchId={batchId}
       question={q}
@@ -650,7 +651,9 @@ export function AccountsStep({ batchId }: { batchId: string }) {
         onManual={setOpen}
         decision={view.cells.decision}
       >
-        {onlyCard(fileId) === id ? questions.filter((q) => q.fileId === fileId).map(question) : null}
+        {onlyCard(fileId) === id
+          ? questions.filter((q) => q.fileId === fileId).map((q) => question(q, 4))
+          : null}
       </AccountCard>
     );
   };
@@ -660,7 +663,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     ...(onlyCard(fileId) ? [] : questions.filter((q) => q.fileId === fileId)).map((q) => (
       <section key={q.key} className="ws-card imp-q">
         <bdi>{step.files.get(fileId)?.name}</bdi>
-        {question(q)}
+        {question(q, 3)}
       </section>
     )),
     ...cards.filter((s) => s.row.parts[0]!.fileId === fileId).map((s) => rowView(s) as ReactNode),

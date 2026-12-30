@@ -1277,7 +1277,7 @@ describe("ENG-09@engine: an answer that stands on the hints of the table (afterH
       reading(undefined, { field: "amount", mark: "format-changed", answers: {} }),
       DATE,
     ],
-    ["its answer has no words", reading(held("direction", tableOf({ roles: { amount: 2 } }), true)), both],
+    ["its answer has no words", reading(held("direction", tableOf({ roles: { note: 2 } }), true)), both],
     [
       "a part of its answer has no words",
       reading(held("direction", tableOf({ ...SIGN.tables!["0"], delimiter: ";" }), true)),

@@ -65,8 +65,26 @@ describe("ENG-09@engine FR 3: a hinted answer is offered only when the card says
     expect(said(readingOf([DATE], memoryOf(dated, hint(own(answer)))))).toEqual([]);
   });
 
+  it.each([
+    ["a column and no balance", { amount: 2, balance: null }],
+    ["both columns", { amount: 1, balance: 2 }],
+    ["money out and in apart", { amount: { out: 1, in: 2 } }],
+  ])("ENG-09@engine FR 3: offered for %s: the card says every column", (_what, roles) => {
+    const amount = held("amount", own({ roles }), { afterHints: true });
+    expect(said(readingOf([DATE], memoryOf(dated, amount, hint())))).toEqual([own({ roles }), own(SIGN)]);
+  });
+
+  it.each([
+    ["a role with no words", { amount: 2, note: 1 }],
+    ["half of a pair", { amount: { out: 1 } }],
+    ["a pair with a third column", { amount: { out: 1, in: 2, fee: 0 } }],
+  ])("ENG-09@engine FR 3: none for %s: not all of it is said", (_what, roles) => {
+    const amount = held("amount", own({ roles }), { afterHints: true });
+    expect(said(readingOf([DATE], memoryOf(dated, amount, hint())))).toEqual([]);
+  });
+
   it("ENG-09@engine FR 3: none when another hint of the table cannot be said: the sign stands on its column", () => {
-    const amount = held("amount", fieldA("2", "20").answers, { afterHints: true });
+    const amount = held("amount", own({ roles: { amount: 2, note: 1 } }), { afterHints: true });
     expect(said(readingOf([DATE], memoryOf(dated, amount, hint())))).toEqual([]);
   });
 });
