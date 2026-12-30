@@ -1000,3 +1000,40 @@ function openCodes(variants: readonly CurrencyChoice[], chosen: string | null): 
   if (codes.length > 0) return codes;
   return chosen !== null && isCurrencyCode(chosen) ? [chosen] : COMMON_CODES;
 }
+
+/**
+ * The currency of the account while no sum is chosen yet (ENG-05@engine FR 5): the one code the currency column prints in
+ * every dated row, where `moneyOf` proves it for each column the sum may be. A column of a purchase, another money beside
+ * it, a name or a mark that says otherwise, a row without a code or of another one: nothing is told.
+ */
+export function unreadCurrencyOf(
+  input: Omit<MoneyInput, "amount" | "operations">,
+  amounts: readonly AmountColumns[],
+  columns: readonly number[],
+): string | null {
+  const { cells, table } = input;
+  const records = table.data.filter((_, row) => !table.optional[row]);
+  const own = columns.filter(
+    (column) => !namesFee(table.headers[column]!) && !isPurchase(headerKind(table.headers[column]!)),
+  );
+  if (records.length === 0 || own.length === 0 || amounts.length === 0) return null;
+  // A column named as a balance is the sum only where no other can be.
+  const named = (amount: AmountColumns) =>
+    columnsOfAmount(amount).some((column) => table.figures.get(column)!.hint.balance);
+  const rest = amounts.filter((amount) => !named(amount));
+  const codes = new Set<string | null>();
+  for (const amount of rest.length > 0 ? rest : amounts) {
+    const refuse = () => new RangeError("no answer is given here");
+    const { currency } = moneyOf({ ...input, amount, operations: records }, refuse).money;
+    codes.add(currency.value);
+    if (codes.has(null)) return null;
+  }
+  const [code] = codes;
+  if (codes.size !== 1 || !code) return null;
+  const printed = (record: number) =>
+    own.some((column) => {
+      const said = mentionOf(cells[record]![column] ?? "", "cell").codes;
+      return said.length === 1 && said[0] === code;
+    });
+  return records.every(printed) ? code : null;
+}

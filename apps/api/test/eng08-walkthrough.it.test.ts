@@ -522,4 +522,78 @@ describe("walk-through with the new reading engine", () => {
     },
     120_000,
   );
+
+  // «Betrag» and «Saldo» could each be the sum, so it is asked and no row is read yet.
+  const unread = (month: string, start: number) => {
+    let balance = start;
+    const rows = Array.from({ length: 6 }, (_, i) => {
+      balance -= (i + 1) * 10;
+      return `${13 + i}.${month}.2026;Laden ${i};-${i + 1}0,00;EUR;${balance},00`;
+    });
+    return csv(["Buchungstag;Verwendungszweck;Betrag;Währung;Saldo", ...rows]);
+  };
+
+  it("7. ENG-05@engine FR 5, FR 10: the currency column names the account's currency before and after", async () => {
+    const space = await newSpace();
+    const first = await parsed(space, unread("04", 900), null);
+    expect(fields(await read(space, first))).toContain("amount");
+    const { accounts: before } = await get(space, `${base(first)}/accounts`);
+    expect(before[0]).toMatchObject({ currency: "EUR", rowCount: 6 });
+    await decide(space, first, [{ kind: "file-account", action: "existing", accountId: space.eur }]);
+    expect(fields(await answerAll(space, first))).not.toContain("currency");
+    await rowsReviewed(space, first, (await shown(space, first))!.parseId);
+    const applied = await apply(space, first);
+    expect(applied.statusCode, applied.body).toBe(200);
+
+    const next = await parsed(space, unread("05", 690), null);
+    expect(fields(await read(space, next))).not.toContain("currency");
+    await decide(space, next, [{ kind: "file-account", action: "existing", accountId: space.eur }]);
+    const { accounts: after } = await get(space, `${base(next)}/accounts`);
+    expect(after[0]).toMatchObject({ currency: "EUR", currencyBasis: "account" });
+    expect(fields(await read(space, next))).not.toContain("currency");
+  }, 90_000);
+
+  it("8. ENG-08@engine FR 4, FR 7: accounts chosen for three sheets before the sums stay, with the directions", async () => {
+    const space = await newSpace();
+    const b = await parsed(space, bySheet(), null, "invented.xlsx");
+    const first = await read(space, b);
+    expect(fields(first).filter((f) => f === "amount")).toHaveLength(3);
+    expect(fields(first)).toContain("accounts-split");
+    const res = await call(space, "POST", `${reading(b)}/answers`, {
+      parseId: first.parseId,
+      set: { accounts: { split: "several" } },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    await work(space.householdId);
+    const listed = () => accountRowsOf(space, b);
+    expect(await listed()).toMatchObject(ACCOUNTS.map(() => ({ rowCount: 20, decision: null })));
+    await decide(
+      space,
+      b,
+      ACCOUNTS.map((name, i) => ({
+        account: `a${i}`,
+        kind: "file-account",
+        action: "create",
+        name,
+        currency: "EUR",
+      })),
+    );
+    const chosen = ACCOUNTS.map(() => ({ rowCount: 20, decision: "create" }));
+    expect(await listed()).toMatchObject(chosen);
+    for (let i = 0; i < 6; i++) {
+      const r = await read(space, b);
+      const set = r.open.find((o) => o.blocks && o.field !== "owner")?.variants[0]?.answers;
+      if (!set) break;
+      const answered = await call(space, "POST", `${reading(b)}/answers`, { parseId: r.parseId, set });
+      expect(answered.statusCode, answered.body).toBe(200);
+      expect(answered.json()).toMatchObject({ reopened: [] });
+      await work(space.householdId);
+      expect(await listed()).toMatchObject(chosen);
+    }
+    const last = await read(space, b);
+    expect(fields(last)).not.toContain("amount");
+    expect(fields(last)).not.toContain("direction");
+    expect(fields(last)).not.toContain("accounts-split");
+    expect(last.counts.operations).toBe(60);
+  }, 120_000);
 });

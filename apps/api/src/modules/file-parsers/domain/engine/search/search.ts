@@ -64,6 +64,7 @@ import {
 import { feeCell, isNet, isRateOrNumber, looseFee, uncheckedFees, type FeeCell } from "./fee.ts";
 import {
   moneyOf,
+  unreadCurrencyOf,
   type CurrencyChoice,
   type DebitedAnswer,
   type Money,
@@ -294,6 +295,10 @@ export interface SearchResult {
   readonly numberColumns: ReadonlyMap<number, NumberColumn>;
   /** Output only: what the choice of the amount and balance columns stands on; null — nothing that proves it. */
   readonly chosenBy: "proof" | "person" | null;
+  /** While no reading is shown, the one currency the currency column says the account is in; null — nothing is told. */
+  readonly unreadCurrency: string | null;
+  /** Whether a column beside the sum's may yet be a balance, once the columns are chosen. */
+  readonly balancePossible: boolean;
 }
 
 export class SearchError extends DomainError {
@@ -1708,6 +1713,37 @@ function currencyOf(
   );
 }
 
+/** The currency of a table nothing is read of yet, from its settled currency column alone (`unreadCurrencyOf`). */
+function unreadCurrency(
+  { input, table, figureLines }: Context,
+  columns: ColumnFacts,
+  amounts: readonly AmountColumns[],
+  balance: ColumnIndex | null | undefined,
+): string | null {
+  const currencies = columns.flatMap((rule, column) =>
+    rule.basis !== "open" && rule.value === "currency" ? [column] : [],
+  );
+  return unreadCurrencyOf(
+    {
+      cells: input.cells,
+      table,
+      balance,
+      chain: false,
+      unverified: [],
+      signed: new Map(),
+      bySign: false,
+      lines: input.lines ?? [],
+      printed: figureLines.map((line) => line.mention),
+      chosenCurrency: null,
+      country: input.country ?? null,
+      answer: undefined,
+      debited: [],
+    },
+    amounts,
+    currencies,
+  );
+}
+
 /** The reading without the rows that moved no money: what the status counts. */
 function movedOf(reading: SearchReading, { pending, voided }: RowStates): SearchReading {
   if (pending.size + voided.size === 0) return reading;
@@ -2252,5 +2288,9 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
     dateColumns: table.dates,
     numberColumns: new Map([...table.figures].map(([column, f]) => [column, f.number])),
     chosenBy: chosenBy(context, chosen),
+    unreadCurrency: reading
+      ? null
+      : unreadCurrency(context, columns, read ? [read.set.amount] : seen.amounts, balance),
+    balancePossible: typeof balance === "number" || seen.balances.length > 1,
   });
 }

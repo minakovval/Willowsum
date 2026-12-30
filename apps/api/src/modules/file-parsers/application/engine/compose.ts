@@ -270,6 +270,19 @@ export function compose(
     ...blockOf,
     ...blocks.flatMap((block) => block.waiting.map((record) => [record, block.id] as const)),
   ]);
+  // ENG-05@engine FR 5: before a sum is chosen, the currency column alone may already say what the account is in.
+  const unreadAt = (record: number): string | null => {
+    const read = statements.find((one) =>
+      within(
+        tables.find((t) => t.firstRecord === one.first)!,
+        record,
+      ),
+    );
+    return read?.result!.unreadCurrency ?? null;
+  };
+  const oneOf = (codes: readonly (string | null)[]) =>
+    codes.length > 0 && codes.every((code) => code === codes[0]) ? codes[0]! : null;
+  const unreadCurrency = oneOf(reads.map((read) => read.result?.unreadCurrency ?? null));
   const taken = blocks.filter((block) => block.owner.value !== "skip");
   const twice = countedTwice(statements, blockOf, taken);
   const doubt = lost
@@ -308,7 +321,7 @@ export function compose(
       name: block.name === null ? null : masked(block.name),
       last4: block.last4,
       sheets: block.sheets.map((sheet) => masked(sheets[sheet]!.name)),
-      currency: block.currency,
+      currency: block.currency ?? oneOf([...block.records, ...block.waiting].map(unreadAt)),
       owner: { value: block.owner.value, basis: block.owner.basis },
       // Its rows go to another account than the one the file was uploaded into, so they must say which block they are.
       ...(block.owner.value !== null &&
@@ -319,6 +332,7 @@ export function compose(
       rows: new Set([...block.records, ...block.waiting]).size,
       example: block.records[0] ?? block.waiting[0] ?? null,
     })),
+    ...(unreadCurrency !== null && { unreadCurrency }),
     skippedSheets: skipped.map(({ name, reason }) => ({ name: masked(name), reason })),
     report: withUnplaced(
       source,
@@ -511,15 +525,27 @@ function accountsOf(
       currency: input.chosenCurrency !== undefined ? input.chosenCurrency : (own.currency ?? null),
     },
   };
-  // ENG-08@engine AC 20: several accounts are asked beside the sum column, not after it. Only a sign that no balance
-  // can overrule is asked so early, so the question is never taken back once the columns are chosen.
+  // ENG-08@engine AC 20, FR 4: several accounts are asked beside the sum column, not after it, where the question is
+  // never taken back once the columns are chosen: a sign that no balance can overrule, sheets that can have no balance,
+  // or a list already asked of the tables that are read, which the others then join at once and not in a second pass.
   let seen = given;
   if (unchosen.length > 0) {
     const standing = [...records];
     for (const at of unchosen) standing[at] = { ...standing[at]!, class: "operation" };
     const ahead = { ...given, ledger: { records: standing } };
     const found = decideAccounts(ahead);
-    if (found.split.basis === "open" && found.marks.length > 0) seen = ahead;
+    const early = () => {
+      if (found.marks.length > 0) return true;
+      if (found.blocks.length < 2) return false;
+      const waits = (at: number) => {
+        const { firstRecord, lastRecord } = tables[at]!;
+        return unchosen.some((record) => record >= firstRecord && record <= lastRecord);
+      };
+      if (reads.every((read, at) => !waits(at) || !read.result!.balancePossible)) return true;
+      const read = decideAccounts(given);
+      return read.split.basis === "open" && read.blocks.length > 1;
+    };
+    if (found.split.basis === "open" && early()) seen = ahead;
   }
   let kept: AccountsAnswers = {};
   let reading = decideAccounts(seen, kept);

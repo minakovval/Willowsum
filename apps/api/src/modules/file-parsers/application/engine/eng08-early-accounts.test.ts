@@ -3,7 +3,10 @@
 import { describe, expect, it } from "vitest";
 
 import { zlibUnzip } from "../../adapters/excel/unzip.ts";
+import { book, row, text } from "../../domain/engine/excel/testing.ts";
+import { parseStatement } from "../parse-statement.ts";
 import { readEngineFile } from "./read-engine-file.ts";
+import { statementOfEngine } from "./to-statement.ts";
 import type { EngineAnswers, EngineInput, EngineReading } from "./types.ts";
 
 const INPUT: EngineInput = {
@@ -145,5 +148,124 @@ describe("ENG-08@engine AC 20: several accounts are asked with the sum column", 
     expect(fields(first)).not.toContain("accounts-split");
     expect(first.blocks).toEqual([]);
     expect(chosen(lines).reading.open.map((f) => f.field)).not.toContain("accounts-split");
+  });
+});
+
+/** A workbook with one sheet per account; every sheet prints `headers` and `count` rows of `line`. */
+const workbook = (
+  headers: readonly string[],
+  line: (at: number, sheet: string) => readonly string[],
+  sheets: readonly (readonly [string, number])[],
+): Uint8Array =>
+  book({
+    sheets: sheets.map(([name, count]) => ({
+      name,
+      rows: [headers, ...Array.from({ length: count }, (_, at) => line(at, name))]
+        .map((cells, at) => row(at + 1, ...cells.map((value, c) => text(`${"ABCDE"[c]!}${at + 1}`, value))))
+        .join(""),
+    })),
+  });
+const amount = (at: number) => `${at % 3 ? "-" : ""}${at + 1}.00`;
+const dated = (at: number) => `2026-05-${13 + (at % 15)}`;
+const SHEETS = [
+  ["Everyday", 15],
+  ["Savings", 20],
+  ["Travel", 25],
+] as const;
+const PLAIN = workbook(
+  ["Date", "Description", "Amount"],
+  (at, sheet) => [dated(at), `Shop ${sheet} ${at}`, amount(at)],
+  SHEETS,
+);
+/** A second figure that may yet be a balance. */
+const TWO_FIGURES = workbook(
+  ["Date", "Description", "Amount", "Fee total"],
+  (at, sheet) => [dated(at), `Shop ${sheet} ${at}`, `-${at + 1}0.00`, `${at + 1}.00`],
+  SHEETS,
+);
+const readBook = (bytes: Uint8Array, answers: EngineAnswers = {}) =>
+  readEngineFile(bytes, INPUT, answers, zlibUnzip);
+const shape = ({ blocks }: EngineReading) => blocks.map(({ id, sheets, rows }) => [id, sheets, rows]);
+const openFields = (reading: EngineReading) => reading.open.map((f) => f.field);
+
+/** Every table answered by the first variant of its questions, `upTo` of them in all. */
+function answeredTables(bytes: Uint8Array, given: EngineAnswers, upTo = Infinity) {
+  let answers = given;
+  let reading = readBook(bytes, answers);
+  for (let done = 0; done < upTo; done++) {
+    const next = reading.open.find((f) => f.table !== null && f.variants.length > 0);
+    if (!next) break;
+    const tables = { ...answers.tables };
+    for (const [at, more] of Object.entries(next.variants[0]!.answers.tables ?? {})) {
+      tables[at] = { ...tables[at], ...more };
+    }
+    answers = { ...answers, tables };
+    reading = readBook(bytes, answers);
+    expect(reading.rejected).toEqual([]);
+  }
+  return reading;
+}
+
+describe("ENG-08@engine FR 4, FR 7: the accounts of a book of sheets are asked once", () => {
+  it("ENG-08@engine AC 12: the first card asks every sheet's sum and the split, with every sheet's account", () => {
+    const first = readBook(PLAIN);
+    expect(openFields(first).filter((f) => f === "amount")).toHaveLength(3);
+    expect(openFields(first).filter((f) => f === "accounts-split")).toHaveLength(1);
+    expect(openFields(first).filter((f) => f === "owner")).toHaveLength(3);
+    expect(shape(first)).toEqual([
+      [0, ["Everyday"], 15],
+      [1, ["Savings"], 20],
+      [2, ["Travel"], 25],
+    ]);
+  });
+
+  it("ENG-08@engine FR 7: «several» and three accounts given first stay through every later answer", () => {
+    const early: EngineAnswers = {
+      accounts: { split: "several", owners: { "0": "acc-1", "1": "skip", "2": "acc-1" } },
+    };
+    const first = readBook(PLAIN, early);
+    const after = answeredTables(PLAIN, early);
+    expect(first.rejected).toEqual([]);
+    expect(after.open.filter((f) => f.field === "amount")).toEqual([]);
+    expect(shape(after)).toEqual(shape(first));
+    expect(after.blocks.map((b) => b.owner)).toEqual(first.blocks.map((b) => b.owner));
+  });
+
+  it("IMP-15@engine AC 2: sheets named by their years are asked early, «one» first", () => {
+    const years = workbook(
+      ["Date", "Description", "Amount"],
+      (at, sheet) => [dated(at), `Shop ${sheet} ${at}`, amount(at)],
+      [
+        ["2023", 4],
+        ["2024", 5],
+      ],
+    );
+    const split = readBook(years).open.find((f) => f.field === "accounts-split")!;
+    expect(split.variants.map((v) => v.answers.accounts!.split)).toEqual(["one", "several"]);
+  });
+
+  it("ENG-08@engine AC 20: sheets that may yet have a balance wait; once two are read the third joins at once", () => {
+    const first = readBook(TWO_FIGURES);
+    expect(openFields(first)).not.toContain("accounts-split");
+    expect(first.blocks).toEqual([]);
+    // One table read: still nothing to list. Two: the list is asked, with the unread sheet in it.
+    expect(openFields(answeredTables(TWO_FIGURES, {}, 1))).not.toContain("accounts-split");
+    const two = answeredTables(TWO_FIGURES, {}, 2);
+    expect(openFields(two)).toContain("amount");
+    expect(openFields(two)).toContain("accounts-split");
+    expect(shape(two)).toEqual([
+      [0, ["Everyday"], 15],
+      [1, ["Savings"], 20],
+      [2, ["Travel"], 25],
+    ]);
+  });
+
+  it("ENG-08@engine AC 12: an account whose rows are not read yet shows the rows of its sheet", () => {
+    const rowCounts = (reading: EngineReading) =>
+      statementOfEngine(parseStatement(PLAIN), reading, "money").parsed.checks.accounts!.accounts.map(
+        (account) => account.rowCount,
+      );
+    expect(rowCounts(readBook(PLAIN))).toEqual([15, 20, 25]);
+    expect(rowCounts(answeredTables(PLAIN, {}))).toEqual([15, 20, 25]);
   });
 });

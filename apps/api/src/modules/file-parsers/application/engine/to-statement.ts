@@ -234,7 +234,13 @@ export function statementOfEngine(
     ),
   ].sort((a, b) => a.row - b.row);
   const currencies = [...new Set(events.flatMap(({ currency }) => currency ?? []))].sort();
-  const currency = currencies.length === 1 ? currencies[0]! : null;
+  // Rows nobody read yet carry no currency; the file's column may still say the account's.
+  const currency =
+    currencies.length === 1
+      ? currencies[0]!
+      : currencies.length === 0
+        ? (reading.unreadCurrency ?? null)
+        : null;
   const days = events.flatMap((event) => (event.bankStatus ? [] : (event.date ?? []))).sort();
   // One printed figure is not the balance of several accounts.
   const closing = several ? null : closingOf(kept, holds);
@@ -302,7 +308,13 @@ export function statementOfEngine(
         clarifications: [],
         flags,
         cardDebt: null,
-        ...(several && { accounts: accountsOfBlocks(owned, events) }),
+        ...(several && {
+          accounts: accountsOfBlocks(
+            owned,
+            events,
+            asked.open.some(({ table }) => table !== null),
+          ),
+        }),
         ...(card && {
           card: {
             ...card,

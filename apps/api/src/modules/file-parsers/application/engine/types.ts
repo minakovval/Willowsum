@@ -254,6 +254,8 @@ export interface EngineReading {
   readonly tables: readonly EngineTable[];
   readonly open: readonly EngineOpenField[];
   readonly blocks: readonly EngineBlock[];
+  /** While no table shows a reading: the one currency their currency columns say the account is in. */
+  readonly unreadCurrency?: string;
   /** ENG-08@engine FR 4: what may be answered about a sign of several accounts, answered or not. */
   readonly splitChoices?: readonly ("one" | "several")[];
   readonly skippedSheets: readonly { readonly name: string; readonly reason: string }[];
