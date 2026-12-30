@@ -68,7 +68,7 @@ describe("DS-06@poc colour tokens (items 1, 3, 5, 6)", () => {
     expect(value("body", "color")).toBe("var(--ws-ink)");
     expect(value(".ws-card", "background")).toBe("var(--ws-surface-200)");
     expect(value(".ws-field-box", "background")).toBe("var(--ws-surface-200)");
-    // The accent is the goal and the small leaf only, never text or a border (checked in full by AC4 and AC5);
+    // The accent is the goal only, never text or a border (checked in full by AC4 and AC5);
     // here the accent token itself is the brand's amber.
     expect(colors.accent.light).toBe(brandColors.amber);
     expect(

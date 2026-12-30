@@ -121,7 +121,7 @@ export const colors: Readonly<Record<ColorTokenName, ColorToken>> = {
   brand: {
     light: "#0B2545",
     dark: "#EBDFC6",
-    usage: "Large leaf; primary button fill, strong text accents.",
+    usage: "Primary button fill, strong text accents.",
   },
   "brand-hover": { light: "#173A66", dark: "#F3EAD6", usage: "Primary button fill on hover." },
   "brand-tint": {
@@ -138,12 +138,12 @@ export const colors: Readonly<Record<ColorTokenName, ColorToken>> = {
   "brand-2": {
     light: "#1D4E89",
     dark: "#9DB2C8",
-    usage: "Middle leaf; charts and secondary marks; at least 3:1 on surface-100 and surface-200.",
+    usage: "Charts and secondary marks; at least 3:1 on surface-100 and surface-200.",
   },
   accent: {
     light: "#E3A33B",
     dark: "#E3A33B",
-    usage: "Small leaf; goal or next step only; fill only, one per screen; never text.",
+    usage: "Goal or next step only; fill only, one per screen; never text.",
   },
   "on-accent": { light: "#0B2545", dark: "#0B2545", usage: "Text on an accent fill." },
   link: {

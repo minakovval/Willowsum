@@ -9,7 +9,8 @@ import { EXCEPTIONS } from "../../../tools/brand/lib/exceptions.mjs";
 import { generate } from "../../../tools/brand/lib/generate.mjs";
 import { handwritten } from "../../../tools/brand/lib/handwritten.mjs";
 import { DERIVED_STEPS, run } from "../../../tools/brand/lib/run.mjs";
-import { TEXT_TARGETS } from "../../../tools/brand/lib/targets.mjs";
+import { loadSource } from "../../../tools/brand/lib/source.mjs";
+import { iconSvg, TEXT_TARGETS } from "../../../tools/brand/lib/targets.mjs";
 import { parseMark, stripMetadata } from "../../../tools/brand/lib/svg.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -117,7 +118,10 @@ describe("DS-02@poc the brand comes from one source", () => {
     const colours = read("packages/ui/src/tokens/mark.generated.ts");
     for (const colour of [...LIGHT, ...DARK]) expect(colours).toContain(colour);
     const favicon = read("apps/web/public/favicon.svg");
-    expect(favicon).toContain('class="m4"');
+    // The tab icon is the rounded app icon (DS-02 FR 12): the ground and the four shapes in the dark colours.
+    expect(favicon).toBe(read("packages/ui/src/brand/assets/app-icon.svg"));
+    expect(favicon).toContain('rx="');
+    for (const colour of DARK) expect(favicon).toContain(colour);
     expect(favicon).not.toMatch(/metadata|c2pa/);
     expect(read("apps/web/index.html")).toContain("<title>Quince</title>");
     expect(await generate(dir, { check: true, render })).toEqual([]);
@@ -197,6 +201,24 @@ describe("DS-02@poc the brand comes from one source", () => {
       write("brand/brand.json", JSON.stringify({ ...brand, appHost }));
       await expect(generate(dir, { check: true, render }), appHost).rejects.toThrow(/appHost/);
     }
+  });
+
+  it("DS-02@poc FR 5: the full-bleed icon takes its own scale; a scale outside 0–1 is refused", async () => {
+    const { dir, write, read } = otherBrand();
+    const brand = JSON.parse(read("brand/brand.json"));
+    const { markScale, fullBleedScale } = brand.icon;
+    const source = loadSource(dir);
+    for (const [rounded, share] of [
+      [true, markScale],
+      [false, fullBleedScale],
+    ])
+      expect(iconSvg(source, { rounded })).toContain(`scale(${Number(((share * 64) / 100).toFixed(4))})`);
+    expect(iconSvg(source, { rounded: false })).not.toContain("rx=");
+    for (const key of ["markScale", "fullBleedScale"])
+      for (const value of [0, 1.1, undefined]) {
+        write("brand/brand.json", JSON.stringify({ ...brand, icon: { ...brand.icon, [key]: value } }));
+        await expect(generate(dir, { check: true, render }), `${key} ${value}`).rejects.toThrow(key);
+      }
   });
 
   it("DS-02@poc FR 4: a name or sender unsafe for a shell, HTML or a mail header is refused", async () => {

@@ -4,8 +4,9 @@ The product name, address, sender and mark are changed here, then one command: `
 (it also rebuilds `tokens.css` and `design-system/tokens.json`; `--check` lists stale files and changes nothing).
 Never edit a generated file.
 
-- `brand.json`: `name`, `workingName`, `appHost`, `senderName`, `icon` (background colour, corner radius and mark
-  size of the app icon; the radius is in units of a 64 × 64 icon, `markScale` is the share of the icon the mark canvas takes).
+- `brand.json`: `name`, `workingName`, `appHost`, `senderName`, `icon` (background colour, corner radius and the two mark
+  sizes of the app icon; the radius is in units of a 64 × 64 icon; a scale is the share of the icon the mark canvas takes:
+  `markScale` in the rounded icon, which is also the browser tab icon, `fullBleedScale` in the full-bleed home-screen icon).
 - `mark-light.svg`, `mark-dark.svg`: the same shapes (square `viewBox`, `path`, `g`, `transform`, `fill`) in the
   colours of each theme. The app icon uses the dark colours.
 - `mark-mono.svg` (optional): the one-colour mark; without it every shape takes the first light colour.

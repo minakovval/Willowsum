@@ -21,9 +21,10 @@ export function loadSource(root) {
   if (typeof brand.appHost !== 'string' || !HOST.test(brand.appHost))
     throw new Error('brand/brand.json: «appHost» must be a host name (letters, digits, dots, hyphens)');
   if (!/^\S+$/.test(brand.name)) throw new Error('brand/brand.json: «name» is one word');
-  const { background, radius, markScale } = brand.icon ?? {};
-  if (!/^#[0-9A-F]{6}$/i.test(background) || !(radius >= 0 && radius <= 32) || !(markScale > 0 && markScale <= 1))
-    throw new Error('brand/brand.json: «icon» needs background #RRGGBB, radius 0–32 and markScale 0–1');
+  const { background, radius, markScale, fullBleedScale } = brand.icon ?? {};
+  const share = (n) => n > 0 && n <= 1;
+  if (!/^#[0-9A-F]{6}$/i.test(background) || !(radius >= 0 && radius <= 32) || !share(markScale) || !share(fullBleedScale))
+    throw new Error('brand/brand.json: «icon» needs background #RRGGBB, radius 0–32, markScale and fullBleedScale 0–1');
   const read = (name) => parseMark(readFileSync(path.join(dir, name), 'utf8'), `brand/${name}`);
   const light = read('mark-light.svg');
   const dark = read('mark-dark.svg');

@@ -1,10 +1,10 @@
 {
   "apps/web/public/favicon-32.png": {
-    "input": "667cf61c1c7cc3faf1fad7bcfb571aa1fa7701a61a234995c4f5e6a65691edd8",
-    "output": "74b4b6942197dd3346bbac15ffd89cf02ff82080806e278398ec4d9b57220467"
+    "input": "2ce707cb5bb80a53fe7800dd01691a834ec17e7a58f9e45c3b449ca297308d34",
+    "output": "722a1cc48085cc26885ad5717b5b2a31c41417bbde7248c6a2db6e150d158ba4"
   },
   "apps/web/public/apple-touch-icon.png": {
-    "input": "f0874c077053c2824af70b60bca24c3b97c458d83d1006874c9610f3507d2fa1",
-    "output": "e881f5bcc9a1d139dd795a5405e805cbdf9216080329b153dea2fafc08f5e8cf"
+    "input": "c1a52990e903a634abfe7a98fee87828fa1df3e76947d3f2a1fa67111e1dfdc9",
+    "output": "68bff013a62f0ab56970c32e522be87541763723fc1caab8d140e42c7b261af8"
   }
 }
