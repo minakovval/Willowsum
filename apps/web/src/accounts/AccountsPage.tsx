@@ -10,8 +10,10 @@ import {
   Icon,
   ListPanelTemplate,
   SkeletonShapes,
+  useRestoredListState,
 } from "@willowsum/ui";
-import { ACCOUNTS, IMPORT_WIZARD_PATH } from "../routing/routes.ts";
+import { leave } from "../routing/origin.ts";
+import { ACCOUNTS, childPath, IMPORT_WIZARD_PATH } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
@@ -33,6 +35,28 @@ import {
 import { MoneyTogether, RateBanner, Sources } from "./Summary.tsx";
 import "./accounts.css";
 
+interface View {
+  readonly showClosed: boolean;
+  readonly filters: AccountFilters;
+  readonly query: string;
+  readonly sort: SortDirection | null;
+}
+const FIRST_VIEW: View = { showClosed: false, filters: NO_FILTERS, query: "", sort: null };
+
+function isView(value: unknown): value is View {
+  const v = value as Partial<View> | null;
+  return (
+    typeof v === "object" &&
+    v !== null &&
+    typeof v.showClosed === "boolean" &&
+    typeof v.query === "string" &&
+    (v.sort === null || v.sort === "asc" || v.sort === "desc") &&
+    typeof v.filters === "object" &&
+    v.filters !== null &&
+    FILTER_FIELDS.every((f) => typeof v.filters![f] === "string")
+  );
+}
+
 /**
  * S-050 «Рахунки» (FIN-01@PoC c), GRID-02@PoC FR 1; canvas PocMoneyAccounts, PocMoneyAccountsStale): the header with
  * «Імпортувати виписку» and «Додати рахунок» and no tabs, «Гроші разом» 8 + «Джерела даних» 4, the list toolbar,
@@ -42,13 +66,22 @@ export function AccountsPage({ creating = false, today }: { creating?: boolean; 
   const t = useT();
   const title = t(ACCOUNTS.label);
   useDocumentTitle(title);
-  const [showClosed, setShowClosed] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [filters, setFilters] = useState<AccountFilters>(NO_FILTERS);
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<SortDirection | null>(null);
+  // UX guide 11.5: back from an account card, the filters, the sort and the scroll position are as they were.
+  const [loaded, setLoaded] = useState(false);
+  const [view, setView] = useRestoredListState<View>("money-accounts", FIRST_VIEW, {
+    ready: loaded,
+    valid: isView,
+  });
+  const { showClosed, filters, query, sort } = view;
+  const change = (next: Partial<View>) => setView((v) => ({ ...v, ...next }));
+  const setShowClosed = (showClosed: boolean) => change({ showClosed });
+  const setFilters = (filters: AccountFilters) => change({ filters });
+  const setQuery = (query: string) => change({ query });
   const accounts = useAccounts(showClosed);
   const summary = useAccountsSummary();
+  // The rows and the cards above them are on screen: the page is tall enough for the saved position.
+  if (!loaded && accounts.state.kind === "ready" && summary.state.kind !== "loading") setLoaded(true);
   const favourite = useFavourite(accounts.patch);
   const add = () => setAdding(true);
   const off = accounts.state.kind === "off";
@@ -110,7 +143,7 @@ export function AccountsPage({ creating = false, today }: { creating?: boolean; 
             filters={filters}
             query={query}
             sort={sort}
-            onSort={() => setSort((d) => (d === "asc" ? "desc" : "asc"))}
+            onSort={() => change({ sort: sort === "asc" ? "desc" : "asc" })}
             showClosed={showClosed}
             summary={summary.state.kind === "ready" ? summary.state.data : null}
             favourite={favourite}
@@ -125,12 +158,12 @@ export function AccountsPage({ creating = false, today }: { creating?: boolean; 
               open
               today={day}
               initialKind={kindFromHash(window.location.hash)}
-              onClose={() => {
-                window.location.hash = hrefFor(ACCOUNTS.path);
-              }}
+              // UX guide 11.5: back to «Борги» or the page of «+ Додати» the form was opened from.
+              onClose={() => leave(ACCOUNTS.path, ownForm)}
               onCreated={() => {
                 // FIN-01@main-flows: a saved account always returns to the list; no budget creation follows.
-                window.location.hash = hrefFor(ACCOUNTS.path);
+                // The saved account is shown on the list, so only «Рахунки» itself is returned to.
+                leave(ACCOUNTS.path, { ...ownForm, accept: (path) => path === ACCOUNTS.path });
                 accounts.retry();
                 summary.retry();
               }}
@@ -141,6 +174,8 @@ export function AccountsPage({ creating = false, today }: { creating?: boolean; 
     </AppLayout>
   );
 }
+
+const ownForm = { own: (path: string) => path === childPath("newAccount") };
 
 /** `#/money/accounts/new?type=loan` («Додати кредит» of «Борги») opens the form with that kind chosen. */
 function kindFromHash(hash: string): AccountKind | undefined {

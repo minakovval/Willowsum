@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { I18nProvider } from "@willowsum/i18n";
 import { HideAmountsProvider, MAIN_ID, ThemeProvider } from "@willowsum/ui";
 import { CheckEmailPage } from "./auth/CheckEmailPage.tsx";
@@ -29,6 +29,8 @@ import { ProfilePage } from "./settings/ProfilePage.tsx";
 import { SettingsPage } from "./settings/SettingsPage.tsx";
 import { UnbuiltPage } from "./pages/UnbuiltPage.tsx";
 import { SpaceSettingsPage } from "./space/SpaceSettingsPage.tsx";
+import { useRestoredCount } from "./transactions/deleted.ts";
+import { DeletedToast } from "./transactions/DeletedToast.tsx";
 import { TransactionDetailPage } from "./transactions/TransactionDetailPage.tsx";
 import { TransactionHistoryPage } from "./transactions/TransactionHistoryPage.tsx";
 import { BudgetPage } from "./planning/BudgetPage.tsx";
@@ -54,6 +56,7 @@ import {
   type Route,
 } from "./routing/routes.ts";
 import { initialLocale } from "./i18n/languages.ts";
+import { replaceRoute } from "./routing/origin.ts";
 import { recordVisit, rememberPage } from "./routing/session.ts";
 import { hrefFor, useHashPath } from "./routing/useHashPath.ts";
 
@@ -63,9 +66,10 @@ function Router() {
   const path = canonicalPath(requested);
   const route = resolveRoute(path);
   const first = useRef(true);
+  const restored = useRestoredCount();
 
   useEffect(() => {
-    if (requested !== path) window.location.replace(hrefFor(path));
+    if (requested !== path) replaceRoute(hrefFor(path));
   }, [requested, path]);
 
   useEffect(() => {
@@ -96,12 +100,26 @@ function Router() {
       {/* ACC-04@PoC: the app's own pages keep the session; sign-in, sign-up and «Не знайдено» do not. */}
       {inApp && <SessionKeeper />}
       {/* One profile for the app's pages; the sign-in screen unmounts it (ACC-04@PoC AC3). */}
-      {inApp ? <ProfileProvider>{appPage(route)}</ProfileProvider> : appPage(route)}
+      {inApp ? (
+        <ProfileProvider>
+          {/* «Відмінити» brings the row back at once: «Транзакції» reads again in place, any other page anew. */}
+          <Fragment key={showsTransactions(route) ? "transactions" : restored}>{appPage(route)}</Fragment>
+          {/* DS-03@PoC AC10: a delete returns to the screen it was opened from, whichever that is. */}
+          <DeletedToast />
+        </ProfileProvider>
+      ) : (
+        appPage(route)
+      )}
       {/* BUD-21@main-flows FR 11: the notice of an acceptance, on the page it returned to. */}
       {inApp && <AcceptedToast />}
     </HideAmountsProvider>
   );
 }
+
+const TRANSACTION_TABS: readonly ChildId[] = ["rules", "newTransaction", "review", "pairs"];
+const showsTransactions = (route: Route) =>
+  (route.kind === "page" && route.page.id === TRANSACTIONS.id) ||
+  (route.kind === "child" && TRANSACTION_TABS.includes(route.child.id));
 
 function appPage(route: Exclude<Route, { kind: "gallery" }>) {
   switch (route.kind) {

@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { createAuthClient } from "../auth/api.ts";
 import { plain, renderAt, resetAuthState, SUPPORT_ID, type Reply, withTestSpace } from "../auth/testing.tsx";
 import { numberProblem, parseRate } from "./newAccount.ts";
+import { forgetOrigins } from "../routing/origin.ts";
 
 /**
  * FIN-01@poc c2) — S-052 «Новий рахунок» on the CMP-21 b) form dialog over S-050 (canvas PocMoneyNewAcc,
@@ -133,6 +134,8 @@ async function fillBasics(name = "Поточний monobank", amount = "1200", c
 
 beforeEach(() => {
   resetAuthState();
+  // The tests share one browser history: the screen an earlier test ended on is not where this form was opened from.
+  forgetOrigins();
   installMatchMedia();
 });
 

@@ -29,6 +29,7 @@ import type { Failure } from "./useReviewStep.ts";
 import { PAGE } from "./reviewApi.ts";
 import "./import.css";
 import { ReadAgainPanel } from "./ReadAgainPanel.tsx";
+import { replaceRoute } from "../routing/origin.ts";
 
 const ISSUE = {
   unreadable: "importReview.issue.unreadable",
@@ -494,7 +495,7 @@ function Done({
     done.data.errorRows === 0 &&
     !followUp?.pairingFailed;
   useEffect(() => {
-    if (finished) window.location.replace(hrefFor(TRANSACTIONS.path));
+    if (finished) replaceRoute(hrefFor(TRANSACTIONS.path));
   }, [finished]);
 
   return (
