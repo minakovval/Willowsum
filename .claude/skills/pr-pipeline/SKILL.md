@@ -5,7 +5,7 @@ description: Run one Willowsum PR from task to merge — author, reviews for a f
 
 # PR pipeline
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-27
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-30
 
 For the thread that leads a PR. Rules: AGENTS.md «Process». The thread runs on Opus and leads; Sonnet writes the code.
 
@@ -27,7 +27,17 @@ For the thread that leads a PR. Rules: AGENTS.md «Process». The thread runs on
 2. **Author**: a `pr-author` agent (Sonnet; Opus for money, encryption, schema) with `implement-requirement`, in its own
    worktree. The brief names the `SP:` line, the ID and slice, the files to read, the branch, the session URL for the trailers, and
    `PR: #N` once it exists (token records are found by it). Do not repeat what the skill says. The PR opens as a draft.
-3. **Light or documents-only PR**: go to step 6.
+3. **Screen check** (owner, 2026-12-30), when the PR adds a screen, dialog or wizard step, or noticeably changes one: a
+   fresh `screen-reviewer` agent (description «рецензія екрана PR N») gets only the screenshots, the kind of screen, what a
+   person does there and the path of the guide; never the code, the PR or the author's reasons. The screenshots: every
+   page, dialog and step the PR changes, with data, empty, with an error and with long texts (from the author,
+   `screen-from-canvas` §6; plain pages also from the CI artifact `screenshots`, files `*.v2.png` only), copied into a folder of their own.
+   Violations go to a `pr-author` agent in one request, together with the review findings of a full PR; you compare the
+   new screenshots with the table. A rule that a requirement contradicts is not fixed: ask the owner; if they already
+   decided it, name the decision in the PR body. «Справа смаку» goes to the owner with the pictures and
+   does not hold the merge. The PR body keeps the table with what was done about each row.
+   The script `.claude/workflows/pr-cycle.js` merges without this step: do not use it for such a PR.
+   **Light or documents-only PR**: then go to step 6.
 4. **Full PR**: fresh `pr-reviewer` agents, never the author's session: `review-pr`, and for `sensitive` also
    `security-review` by a second agent. `review-pr` runs on Sonnet, `security-review` on Opus (pass
    `model: opus`; Sonnet may do `sensitive:pipeline`).

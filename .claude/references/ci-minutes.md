@@ -1,6 +1,6 @@
 # CI minutes and path filters
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-27
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-30
 
 Read when you add or change a workflow, or a job was skipped by its path filter.
 
@@ -9,8 +9,8 @@ minutes. A new push cancels the PR's run in progress (draft and ready runs separ
 `local-env`, `infra` and `e2e` when the PR's paths do not need them (docs-only PRs skip all five). `e2e` (NFR-07@PoC,
 Chromium only) in a PR: all specs for server or money-kernel code of the full categories (auth, permissions,
 encryption, money, import, schema), the pipeline, toolchain and e2e harness; the affected specs for changed spec files
-and the sign-in, import and money-entry screens (`e2eWebScreen`); none for other screens, `packages/ui`, `i18n` or
-`api-contract` alone. A skipped job counts as
+and the sign-in, import and money-entry screens (`e2eWebScreen`); the accessibility spec `ds06-a11y-v2.spec.ts` for
+any product code of `apps/web/src` or `packages/ui/src` (owner, 2026-12-30); none for `i18n` or `api-contract` alone. A skipped job counts as
 passed only when `tools/pr-rules/lib/ci-paths.mjs` says the PR did not need it. On each push to `main`:
 «Requirements traceability» publishes the generated traceability files; «Contract check on main» runs
 `pnpm contract:check` and `pnpm typecheck`.
