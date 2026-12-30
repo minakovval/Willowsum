@@ -473,11 +473,67 @@ describe("IMP-08@main-flows FR 8: the balance of a new account from the balances
         answers: SPLIT,
       },
     ],
+    [
+      "the last row without a balance",
+      { text: table([HEAD, ...lines.slice(0, 7), [...lines[7]!.slice(0, 4), ""]]), answers: PLAIN },
+    ],
     ["a chain that breaks", { text: table([HEAD, ...lines.slice(0, 3), ...lines.slice(4)]), answers: PLAIN }],
   ] as [string, Given][])("IMP-08@main-flows FR 8: %s — nothing is offered", async (_name, given) => {
     const { got, offer } = await offerOf(given);
     // The columns are settled: the refusal is of the balance, not of an unread file.
     expect(got.engine!.open.map(({ field }) => field)).not.toContain("amount");
+    expect(offer).toBeNull();
+  });
+
+  // Security review of #2821. FR 8 offers a balance only if the file shows that it means money (IMP-17@poc FR 3).
+  const beside = (amounts: readonly number[], opening: number) => {
+    let balance = opening;
+    return table([
+      HEAD,
+      ...amounts.map((amount, i) => {
+        balance += amount;
+        return [`${13 + i}.05.2026`, `Shop ${i}`, `${amount}.00`, "EUR", `${balance}.00`];
+      }),
+    ]);
+  };
+  const MOSTLY_IN = [1000, 50, -20, 7, 15, -3, 8, 11];
+  const ALL_POSITIVE = [10, 5, 101, 20, 7, 15, 3, 8];
+  const firstRowIs = (value: string) =>
+    ({ tables: { "1": { recordClasses: [{ record: 1, value }] } } }) as EngineAnswers;
+  const everyRow = (value: "in" | "out") =>
+    ({
+      tables: {
+        "1": {
+          roles: { amount: 2, balance: 4 },
+          direction: [
+            { field: "row", row: 1, value },
+            { field: "row", row: 2, value },
+          ],
+        },
+      },
+    }) as EngineAnswers;
+
+  it.each([
+    ["a running total from zero, the question answered", beside(MOSTLY_IN, 0), firstRowIs("operation")],
+    [
+      "purchases printed positive beside a balance that grows with them",
+      beside(ALL_POSITIVE, 1000),
+      everyRow("out"),
+    ],
+    ["positive amounts only", beside(ALL_POSITIVE, 1000), everyRow("in")],
+  ] as const)(
+    "IMP-08@main-flows FR 8: %s — the balance may not be money, nothing is offered",
+    async (_name, text, answers) => {
+      const { got, offer } = await offerOf({ text, answers });
+      expect.soft(got.engine!.open).toEqual([]);
+      expect(offer).toBeNull();
+    },
+  );
+
+  it("IMP-08@main-flows FR 8: a question of the file is open — nothing is offered yet", async () => {
+    const text = table([["Card 1111"], ["Card 2222"], HEAD, ...lines]);
+    const { got, offer } = await offerOf({ text });
+    expect.soft(got.engine!.open.map(({ field }) => field)).toContain("accounts-split");
     expect(offer).toBeNull();
   });
 });

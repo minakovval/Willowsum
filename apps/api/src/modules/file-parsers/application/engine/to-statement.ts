@@ -266,7 +266,10 @@ export function statementOfEngine(
   const days = events.flatMap((event) => (event.bankStatus ? [] : (event.date ?? []))).sort();
   // One printed figure is not the balance of several accounts.
   const closing = several ? null : closingOf(kept, holds);
-  const offered = several || closing !== null ? null : closingOfRows(kept, holds);
+  const asking = reading.open.some(({ blocks }) => blocks);
+  const afterRows = several || asking || closing !== null ? null : closingOfRows(kept, holds);
+  // IMP-17@poc FR 3: a balance which may be a debt or a running total is not offered.
+  const offered = afterRows !== null && old.checks.bounds.balanceUnclear ? null : afterRows;
   const asked = engineChecksOf(kept, answered, several);
   // Rows of a table no account was told of yet are not the skipped account's: the file still asks about them.
   const unreadSheet = (reading.skippedSheets ?? []).some(({ reason }) => reason === "rows-unread");
