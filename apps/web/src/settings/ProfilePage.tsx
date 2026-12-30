@@ -5,15 +5,13 @@ import { outcome, useAuthApi } from "../auth/api.ts";
 import { failureOf, type Failure } from "../auth/failure.ts";
 import { TextField, useFieldError } from "../auth/fields.tsx";
 import { nameError } from "../auth/rules.ts";
-import { AppLayout } from "../pages/AppLayout.tsx";
-import { SETTINGS_PATH } from "../routing/routes.ts";
-import { hrefFor } from "../routing/useHashPath.ts";
+import { PROFILE_PATH } from "../routing/routes.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { initialsOf, isSignedOut, useProfile, type Profile } from "./api.ts";
 import { AppearanceSection } from "./AppearanceSection.tsx";
 import { PasswordChange } from "./PasswordChange.tsx";
 import { ProfileLoadError } from "./parts.tsx";
-import "./settings.css";
+import { SettingsLayout } from "./SettingsLayout.tsx";
 
 /**
  * S-187 «Профіль» (ACC-05@PoC FR 1, 2, 4, 5; board PocProfilePassword): initials, the name with «Зберегти», the
@@ -28,34 +26,23 @@ export function ProfilePage() {
   useDocumentTitle(title);
   const { load, reload, replace } = useProfile();
   return (
-    <AppLayout sectionId="more" pageId="settings">
-      <nav className="ws-breadcrumbs" aria-label={t("shell.breadcrumbs")}>
-        <ol>
-          <li>
-            <a href={hrefFor(SETTINGS_PATH)}>{t("shell.settings")}</a>
-          </li>
-          <li aria-current="page">{title}</li>
-        </ol>
-      </nav>
-      <h1>{title}</h1>
-      <div className="profile-page">
-        {load.state === "loading" ? (
-          <section className="ws-card settings-section" aria-label={t("profile.loading")}>
-            <Skeleton variant="row" lines={3} />
-          </section>
-        ) : load.state === "error" ? (
-          <section className="ws-card settings-section" aria-label={title}>
-            <ProfileLoadError failure={load.failure} onRetry={reload} />
-          </section>
-        ) : (
-          <>
-            <ProfileForm profile={load.profile} onSaved={replace} />
-            <PasswordChange />
-          </>
-        )}
-        <AppearanceSection />
-      </div>
-    </AppLayout>
+    <SettingsLayout current={PROFILE_PATH} title={title}>
+      {load.state === "loading" ? (
+        <section className="ws-card settings-section" aria-label={t("profile.loading")}>
+          <Skeleton variant="row" lines={3} />
+        </section>
+      ) : load.state === "error" ? (
+        <section className="ws-card settings-section" aria-label={title}>
+          <ProfileLoadError failure={load.failure} onRetry={reload} />
+        </section>
+      ) : (
+        <>
+          <ProfileForm profile={load.profile} onSaved={replace} />
+          <PasswordChange />
+        </>
+      )}
+      <AppearanceSection />
+    </SettingsLayout>
   );
 }
 

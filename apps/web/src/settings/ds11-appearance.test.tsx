@@ -56,7 +56,7 @@ describe("ACC-05@ds «Вигляд» on «Профіль»", () => {
     expect(radios.map((r) => r.labels?.[0]?.textContent)).toEqual(["Світла", "Темна", "Як у системі"]);
     expect(radios.map((r) => r.checked)).toEqual([false, true, false]);
     // The third card, under «Пароль» (board DSP01).
-    const cards = [...document.querySelectorAll(".profile-page > .ws-card")];
+    const cards = [...document.querySelectorAll(".settings-form > .ws-card")];
     expect(cards.indexOf(card)).toBe(cards.length - 1);
     expect(cards.indexOf(card)).toBeGreaterThan(
       cards.indexOf(screen.getByRole("region", { name: "Пароль" })),

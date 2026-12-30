@@ -109,6 +109,43 @@ test.describe("NFR-07@poc: desktop layout at 1280 px", () => {
     expect(Math.round(nav.y)).toBe(Math.round(form.y));
   });
 
+  test("GRID-05@accounts FR 1: the four pages of «Налаштування» — the navigation and the form stand in one place", async ({
+    page,
+  }) => {
+    const json = (body: unknown) => ({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(body),
+    });
+    await page.route("**/v1/profile", (route) =>
+      route.fulfill(
+        json({ name: "Олена Синтетична", email: "olena@example.test", locale: null, timeZone: null }),
+      ),
+    );
+    await answerSpace(page);
+    await page.route("**/v1/categories", (route) => route.fulfill(json({ groups: [] })));
+    const measured = [];
+    for (const [path, title] of [
+      ["/settings", "Налаштування"],
+      ["/settings/profile", "Профіль"],
+      ["/settings/household", "Простір"],
+      ["/settings/categories", "Категорії"],
+    ] as const) {
+      await page.goto(`/#${path}`);
+      await expect(h1(page)).toHaveText(title);
+      const nav = (await page.locator(".settings-nav").boundingBox())!;
+      const form = (await page.locator(".settings-form").boundingBox())!;
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      measured.push({ nav: [nav.x, nav.y, nav.width], form: [form.x, form.y, form.width], overflow });
+    }
+    const [general, ...others] = measured;
+    expect(general!.form[2]).toBeLessThanOrEqual(820);
+    expect(general!.overflow).toBe(0);
+    for (const other of others) expect(other).toEqual(general);
+  });
+
   /** Measures the regions of a «Планування» page on the 12 columns of 1280 px: a span of n columns is n·c + (n−1)·24. */
   const planning = async (page: Page, path: string, title: string) => {
     await answerSpace(page);
