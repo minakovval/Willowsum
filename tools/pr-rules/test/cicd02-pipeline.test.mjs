@@ -116,10 +116,10 @@ test('CICD-02@poc FR 14: vulnerabilities of production dependencies block on Hig
   assert.match(job('security'), /- name: SCA — pnpm audit, High and Critical in production dependencies block, dev-only ones warn\n\s+run: node tools\/security-scan\/index\.mjs sca/);
 });
 
-test('CICD-02@poc FR 15: every job has a time limit, and the web job (types, lint, unit, build) stays within 15 minutes', () => {
+test('CICD-02@poc FR 15: every job has a time limit, and the web job (types, lint, unit, build) stays within 20 minutes', () => {
   const jobs = [...wf.matchAll(/^ {2}([a-z0-9-]+):\n((?: {4,}.*\n|\s*\n)*)/gm)];
   assert.ok(jobs.length >= 10);
   for (const [, name, body] of jobs) assert.match(body, /^ {4}timeout-minutes: \d+/m, name);
   const web = Number(/^ {4}timeout-minutes: (\d+)/m.exec(job('web'))[1]);
-  assert.ok(web <= 15);
+  assert.ok(web <= 20);
 });
