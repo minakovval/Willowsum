@@ -9,10 +9,12 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { growth } from "../ui-guards/lib.mjs";
 
 const BUILDER = "apps/api/test/test-server.ts";
 const BASELINE = "apps/api/test/hand-built-servers.json";
+
+/** Files of `next` above `base` (new or a higher count). */
+const growth = (next, base) => Object.keys(next).filter((f) => next[f] > (base[f] ?? 0));
 
 /** What a test may not call itself: `mountApi` and every `create…Services` the builder imports. */
 export const guardedNames = (builder) => new Set(["mountApi", ...builder.match(/\bcreate\w+Services\b/g)]);
