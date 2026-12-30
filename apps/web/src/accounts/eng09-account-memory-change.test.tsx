@@ -125,7 +125,10 @@ describe("ENG-09@engine: a change", () => {
     await waitFor(() => expect(calls.some((c) => c.path.endsWith("/affected-imports"))).toBe(true));
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole("region", { name: "Раніше додано за старою відповіддю" })).toBeNull();
-    expect(document.body.textContent).not.toMatch(/імпорт/i);
+    // UX-09@ds FR 2: the menu of «Гроші» has its own «Імпорт», so the hint is looked for outside the navigation.
+    const page = document.body.cloneNode(true) as HTMLElement;
+    for (const nav of page.querySelectorAll("nav")) nav.remove();
+    expect(page.textContent).not.toMatch(/імпорт/i);
   });
 
   it("ENG-09@engine FR 7: an import that cannot be cancelled says so and has no button", async () => {

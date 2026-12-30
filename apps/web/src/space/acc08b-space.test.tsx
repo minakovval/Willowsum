@@ -267,12 +267,9 @@ describe("ACC-08@poc the space in the profile", () => {
     // The current space is named under «Простори» (UX-09@ds FR 18); there is nothing to switch to or create.
     expect(items.map((i) => i.querySelector(".ws-menu-label")?.textContent)).toEqual([
       "Профіль",
-      "Безпека",
-      "Мова",
-      "Учасники",
-      "Валюта",
-      "Доступ",
+      "Налаштування",
       "Родина Коваль",
+      "Учасники",
       "Довідка і підтримка",
       "Вийти",
     ]);

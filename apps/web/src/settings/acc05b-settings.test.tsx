@@ -95,7 +95,7 @@ describe("GRID-05@poc S-186 «Налаштування»", () => {
     await screen.findByText(PROFILE.email);
   });
 
-  it("GRID-05@accounts: «Налаштування» open from «Ще»; the profile menu leads to «Профіль» and to the space settings", async () => {
+  it("GRID-05@accounts: «Налаштування» open from «Ще»; the profile menu leads to «Профіль», «Налаштування» and the space settings", async () => {
     const api = fakeApi({ "GET /v1/profile": ok(PROFILE) });
     renderAt("#/planning/budget", api.client);
     const main = screen.getByRole("navigation", { name: "Основна навігація" });
@@ -109,9 +109,14 @@ describe("GRID-05@poc S-186 «Налаштування»", () => {
     expect(within(menu).getByRole("menuitem", { name: "Профіль" }).getAttribute("href")).toBe(
       "#/settings/profile",
     );
-    expect(within(menu).getByRole("menuitem", { name: "Валюта" }).getAttribute("href")).toBe(
-      "#/settings/household",
+    expect(within(menu).getByRole("menuitem", { name: "Налаштування" }).getAttribute("href")).toBe(
+      "#/settings",
     );
+    expect(
+      within(menu)
+        .getByRole("menuitem", { name: /простір/i })
+        .getAttribute("href"),
+    ).toBe("#/settings/household");
   });
 
   it("GRID-05@poc FR 3: the pages of «Налаштування» name no plan and no plan limit — they are not set in the page code", async () => {

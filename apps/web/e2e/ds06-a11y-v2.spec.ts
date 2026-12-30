@@ -46,7 +46,7 @@ const BASELINE: Baseline = JSON.parse(
 const NOT_FOUND = "/no-such-page";
 /** The routes of a signed-in person, from the app's own table (a new route is checked without editing this file). */
 const SIGNED_IN: readonly string[] = [
-  // «Ще» links to pages that live elsewhere («Імпорт», «Правила», «Налаштування»): one test per route.
+  // Some pages are also children or settings routes («Імпорт», «Налаштування»): one test per route.
   ...new Set([
     "/",
     ...SECTIONS.flatMap((s) => s.pages.map((p) => p.path)),

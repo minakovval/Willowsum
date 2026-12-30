@@ -11,7 +11,6 @@ import {
   type TableRow,
 } from "@willowsum/ui";
 import { AppLayout } from "../pages/AppLayout.tsx";
-import { ChildHeader } from "../pages/SectionPage.tsx";
 import { childPath, IMPORT_WIZARD_PATH, type ChildDef } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
@@ -23,17 +22,19 @@ import "./importTemplates.css";
 export type ImportTab = "history" | "templates";
 
 /**
- * «Імпорт» (S-163 history, S-294 «Шаблони»; IMP-07@PoC FR 13): the page opened by «Історія імпорту» on «Транзакції», with the
- * tabs «Історія» (row 140, `HistoryTab`) and «Шаблони» (row 143).
+ * «Імпорт» (S-163 history, S-294 «Шаблони»; IMP-07@PoC FR 13): a page of «Гроші» (UX-09@ds FR 2), also opened by «Історія
+ * імпорту» on «Транзакції», with the tabs «Історія» (row 140, `HistoryTab`) and «Шаблони» (row 143).
  */
 export function ImportPage({ child, tab }: { child: ChildDef; tab: ImportTab }) {
   const { t } = useI18n();
   const title = t(child.title);
   useDocumentTitle(title);
   return (
-    <AppLayout sectionId="money" pageId={child.parent.id}>
+    <AppLayout sectionId="money" pageId="import">
       <div className="imt-head">
-        <ChildHeader child={child} title={title} />
+        <div className="app-page-head">
+          <h1>{title}</h1>
+        </div>
         <div className="imt-actions">
           <Button
             variant="primary"

@@ -10,8 +10,6 @@ export interface PageDef {
   path: string;
   label: MessageKey;
   icon: IconName;
-  /** A link to a page that belongs to another route («Ще → Правила» opens a tab of «Транзакції»). */
-  alias?: true;
 }
 
 /** An L1 section; its link opens `root`, or its first page (UX-09@ds FR 6). */
@@ -67,9 +65,7 @@ export type UnbuiltId =
   | "liability"
   | "document"
   | "vaultDocument"
-  | "language"
-  | "members"
-  | "access";
+  | "members";
 
 export const UNBUILT_PAGES: readonly UnbuiltDef[] = [
   unbuiltDef("home", "home", "/home/overview", "shell.nav.home"),
@@ -89,9 +85,7 @@ export const UNBUILT_PAGES: readonly UnbuiltDef[] = [
   unbuiltDef("liability", null, "/new/liability", "shell.add.liability"),
   unbuiltDef("document", null, "/new/document", "shell.add.document"),
   unbuiltDef("vaultDocument", null, "/new/vault-document", "shell.add.vaultDocument"),
-  unbuiltDef("language", null, "/profile/language", "shell.profile.language"),
   unbuiltDef("members", null, "/profile/members", "shell.profile.members"),
-  unbuiltDef("access", null, "/profile/access", "shell.profile.access"),
 ];
 
 export const unbuiltOf = (id: UnbuiltId): UnbuiltDef => UNBUILT_PAGES.find((p) => p.id === id)!;
@@ -109,14 +103,13 @@ const unbuiltPage = (id: UnbuiltId, icon: IconName): PageDef => {
   return { id, sectionId: p.sectionId!, path: p.path, label: p.title, icon };
 };
 
-const linkPage = (id: string, icon: IconName, label: MessageKey, path: string, alias?: true): PageDef => ({
-  id,
-  sectionId: "more",
-  path,
-  label,
-  icon,
-  ...(alias ? { alias } : {}),
-});
+const linkPage = (
+  sectionId: SectionId,
+  id: string,
+  icon: IconName,
+  label: MessageKey,
+  path: string,
+): PageDef => ({ id, sectionId, path, label, icon });
 
 /**
  * UX-09@ds FR 1–2, CMP-69@ds: the sections of the header and their pages, in the order of the owner's canvas. A page
@@ -132,6 +125,8 @@ export const SECTIONS: readonly SectionDef[] = [
     pages: [
       page("money", "transactions", "transactions", "shell.nav.transactions"),
       page("money", "accounts", "accounts", "shell.nav.accounts"),
+      // UX-09@ds FR 2 (owner, 2026-12-30): a page of its own; the address stays below «Транзакції».
+      linkPage("money", "import", "upload", "shell.nav.import", "/money/transactions/import"),
     ],
   },
   {
@@ -172,9 +167,7 @@ export const SECTIONS: readonly SectionDef[] = [
     root: "settings",
     pages: [
       unbuiltPage("vault", "vault"),
-      linkPage("settings", "settings", "shell.settings", "/settings"),
-      linkPage("import", "upload", "shell.nav.import", "/money/transactions/import", true),
-      linkPage("rules", "filter", "shell.nav.rules", "/money/transactions/rules", true),
+      linkPage("more", "settings", "settings", "shell.settings", "/settings"),
       unbuiltPage("help", "info"),
     ],
   },
@@ -529,12 +522,14 @@ export function resolveRoute(path: string): Route {
   if (auth) return { kind: "auth", screen: auth };
   const unbuilt = UNBUILT_PAGES.find((p) => p.path === path);
   if (unbuilt) return { kind: "unbuilt", unbuilt };
+  // A child with an address of its own comes first: «Імпорт» is also a page of «Гроші», and its tabs render it.
+  const exact = CHILDREN.find((c) => c.path === path);
+  if (exact) return { kind: "child", section: sectionOf(exact.parent), child: exact };
   for (const section of SECTIONS) {
-    const p = section.pages.find((x) => x.path === path && !x.alias);
+    const p = section.pages.find((x) => x.path === path);
     if (p) return { kind: "page", section, page: p };
   }
   const child =
-    CHILDREN.find((c) => c.path === path) ??
     (ACCOUNT_SETTINGS_PATH.test(path) ? ACCOUNT_SETTINGS : undefined) ??
     (ACCOUNT_PATH.test(path) ? ACCOUNT : undefined) ??
     (ACCOUNT_MEMORY_PATH.test(path) ? ACCOUNT_MEMORY : undefined) ??
