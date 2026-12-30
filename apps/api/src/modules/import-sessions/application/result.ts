@@ -23,6 +23,10 @@ export interface ResultPorts {
     readonly limit: number;
     readonly after?: { readonly fileId: string; readonly row: number };
   }) => Promise<readonly { readonly transactionId: string; readonly fileId: string; readonly row: number }[]>;
+  /** Module transactions' `ImportBatchTransactions.createdUndispatched`, for the caller's space. */
+  readonly undispatched: (ids: readonly string[]) => Promise<ReadonlySet<string>>;
+  /** Module categorization's `TransactionCategorizing.queued`, for the caller's space. */
+  readonly queued: (ids: readonly string[]) => Promise<ReadonlySet<string>>;
   /** Module categorization's `TransactionCategories.categoriesOf`, for the caller's space: an absent id has none. */
   readonly categoriesOf: (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>;
   /** Module transfer-matching's `ImportBatchProposals.countFor`, for the caller's space. */
@@ -44,6 +48,11 @@ export interface BatchFollowUp {
   readonly joinedPairs?: number;
   /** FR 11, AC7 «N без категорії»: the batch's shown transactions, not split and no side of a transfer, without one. */
   readonly uncategorized: number;
+  /**
+   * IMP-08@main-flows FR 14: how many of `uncategorized` the automatic categorisation has not looked at yet (their event
+   * is in the outbox or their job is queued or running). A job that is `done` or `dead` does not count.
+   */
+  readonly categorizing: number;
 }
 
 export interface BatchResult {
@@ -81,12 +90,20 @@ export const hasFollowUp = (batch: Pick<Batch, "state">): boolean => batch.state
 /** What is left to do after the apply, read from the modules that own it (bounded: pages of `RESULT_PAGE`). */
 export async function followUpOf(ports: ResultPorts, batchId: string): Promise<BatchFollowUp> {
   let uncategorized = 0;
+  let categorizing = 0;
   let after: { fileId: string; row: number } | undefined;
   for (;;) {
     const page = await ports.transactions({ batchId, limit: RESULT_PAGE, ...(after ? { after } : {}) });
     if (page.length === 0) break;
-    const categories = await ports.categoriesOf(page.map((t) => t.transactionId));
-    uncategorized += page.filter((t) => !categories.has(t.transactionId)).length;
+    const ids = page.map((t) => t.transactionId);
+    // The order matters. Outbox, then jobs: the worker makes the job before it marks the event dispatched. Categories
+    // last: a job that finished in between has committed its category by then.
+    const undispatched = await ports.undispatched(ids);
+    const queued = await ports.queued(ids);
+    const categories = await ports.categoriesOf(ids);
+    const without = ids.filter((id) => !categories.has(id));
+    uncategorized += without.length;
+    categorizing += without.filter((id) => undispatched.has(id) || queued.has(id)).length;
     if (page.length < RESULT_PAGE) break;
     const last = page.at(-1)!;
     after = { fileId: last.fileId, row: last.row };
@@ -94,5 +111,5 @@ export async function followUpOf(ports: ResultPorts, batchId: string): Promise<B
   const transferProposals = await ports.proposals(batchId);
   const joined = await ports.joined?.(batchId);
   const joinedPairs = joined === undefined ? {} : { joinedPairs: joined };
-  return { cardPaymentTransfers: 0, transferProposals, uncategorized, ...joinedPairs };
+  return { cardPaymentTransfers: 0, transferProposals, uncategorized, categorizing, ...joinedPairs };
 }

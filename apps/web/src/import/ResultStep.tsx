@@ -489,6 +489,8 @@ function Done({
     !gone &&
     !done.loading &&
     done.data !== null &&
+    done.categorizing === 0 &&
+    !done.watched &&
     ![...done.seen].some(isOpenable) &&
     done.data.errorRows === 0 &&
     !followUp?.pairingFailed;
@@ -576,7 +578,11 @@ function Done({
       <WizardBarFrame>
         {gone ? null : (
           <p className="ws-wizard-bar-status">
-            {t(done.data && left.length === 0 ? "importDone.status.done" : "importDone.status")}
+            {t(
+              done.data && left.length === 0 && done.categorizing === 0
+                ? "importDone.status.done"
+                : "importDone.status",
+            )}
           </p>
         )}
         <div className="ws-wizard-bar-actions">

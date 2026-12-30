@@ -51,6 +51,7 @@ import {
   counterpartCandidates,
   duplicateCandidates,
   type StoredDoubt,
+  createdUndispatched,
   importBatchTransactions,
   importNewest,
   importWritten,
@@ -821,6 +822,11 @@ export interface ImportBatchTransactions {
    * space's batch counts 0.
    */
   reversalsPending(householdId: string, batchId: string): Promise<number>;
+  /**
+   * IMP-08@main-flows FR 14: which of `ids` still wait in the outbox for «Нова транзакція» to be handed to its consumers
+   * (categorization makes its job only then). Ask before the consumer's jobs, so an event moving between is not missed.
+   */
+  createdUndispatched(householdId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
   /** IMP-08@main-flows FR 14: a page of all the batch's transactions in the space now, newest first. Read only. */
   newest(householdId: string, query: ImportedNewestQuery): Promise<readonly ImportedListed[]>;
   /** All of them — ids, accounts, dates and kinds — for the total, the period and the counts. Read only. */
@@ -834,6 +840,8 @@ export function createImportBatchTransactions(db: ModuleDatabase): ImportBatchTr
       db.inHousehold(householdId, (q) => importBatchTransactions(q, householdId, query)),
     reversalsPending: (householdId, batchId) =>
       db.inHousehold(householdId, (q) => reversalsPending(q, householdId, batchId)),
+    createdUndispatched: (householdId, ids) =>
+      db.inHousehold(householdId, (q) => createdUndispatched(q, householdId, ids)),
     newest: (householdId, query) => db.inHousehold(householdId, (q) => importNewest(q, householdId, query)),
     written: (householdId, batchId) =>
       db.inHousehold(householdId, (q) => importWritten(q, householdId, batchId)),

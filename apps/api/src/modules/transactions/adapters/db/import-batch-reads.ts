@@ -1,4 +1,5 @@
 import type { ModuleQueryRunner } from "../../../../platform/db/module-db.ts";
+import { transactionCreated } from "../../events.ts";
 
 /**
  * The step «Результат» of the import wizard (IMP-08@PoC FR 11, AC7) for module import-sessions: the transactions an
@@ -39,6 +40,24 @@ export const importBatchTransactionsParams = (
   query.after?.row ?? null,
   query.limit,
 ];
+
+/**
+ * IMP-08@main-flows FR 14: which of `ids` still have their «Нова транзакція» in the outbox, not handed to its consumers
+ * yet (categorization's job for it does not exist until then). On the partial index of pending events; ids only.
+ */
+export async function createdUndispatched(
+  q: ModuleQueryRunner,
+  householdId: string,
+  ids: readonly string[],
+): Promise<ReadonlySet<string>> {
+  const { rows } = await q.query<{ id: string }>(
+    `SELECT payload->>'transactionId' AS id FROM outbox_events
+      WHERE household_id = $1 AND dispatched_at IS NULL AND event_name = $2
+        AND payload->>'transactionId' = ANY($3::text[])`,
+    [householdId, transactionCreated.name, ids],
+  );
+  return new Set(rows.map((r) => r.id));
+}
 
 export async function importBatchTransactions(
   q: ModuleQueryRunner,

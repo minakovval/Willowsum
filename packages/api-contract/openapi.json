@@ -66972,6 +66972,11 @@
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
                             },
+                            "categorizing": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
                             "pairingFailed": {
                               "type": "boolean"
                             }
@@ -66980,6 +66985,7 @@
                             "cardPaymentTransfers",
                             "transferProposals",
                             "uncategorized",
+                            "categorizing",
                             "pairingFailed"
                           ],
                           "additionalProperties": false

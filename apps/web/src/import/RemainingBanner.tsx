@@ -48,11 +48,18 @@ function BannerFor({ batchId, followUp }: { batchId: string; followUp: FollowUp 
   if (!done.data) return null;
   const left = itemsLeft(done.counts);
   if (left === 0) return null;
+  const num = (n: number) => formatNumber(locale, String(n));
+  const text = t("importDone.banner.text", { count: num(left) });
   return (
     <Banner
       tone="info"
       title={t("importDone.banner.title")}
-      text={t("importDone.banner.text", { count: formatNumber(locale, String(left)) })}
+      // The categories still being set are said too; they are not one of the items.
+      text={
+        done.categorizing > 0
+          ? `${text} ${t("importDone.banner.sorting", { count: num(done.categorizing) })}`
+          : text
+      }
       action={{
         label: t("importDone.banner.action"),
         onAction: () => window.location.assign(hrefFor(importPath(batchId, "result"))),

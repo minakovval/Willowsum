@@ -21,6 +21,7 @@ import {
 import { madeAccounts, pairFigures, type ItemCounts, type ItemId, type MadeAccount } from "./doneModel.ts";
 import { RULES_CHANGED } from "../rules/suggestions/acceptedNotice.ts";
 import { loadResult, type FollowUp } from "./resultApi.ts";
+import { useCategorizing } from "./useCategorizing.ts";
 
 /** What one read of the step «Готово» got; a part that could not be read is `null` (its tile says so and offers a retry). */
 export interface DoneData {
@@ -46,11 +47,15 @@ export interface DoneState {
   /** Items that had a count earlier on this visit: they stay in the list as «вирішено» (FR 14). */
   readonly seen: ReadonlySet<ItemId>;
   readonly reload: () => void;
+  /** Transactions the automatic categorisation still works on; above 0 «Без категорії» is not an open item. */
+  readonly categorizing: number;
+  /** The categorisation ran while the person looked at the step: it does not leave by itself then. */
+  readonly watched: boolean;
 }
 
 const ZERO: ItemCounts = { history: 0, pairs: 0, doubtful: 0, errors: 0, balances: 0, uncategorized: 0 };
 
-export function countsOf(data: DoneData): ItemCounts {
+export function countsOf(data: DoneData, categorizing = 0): ItemCounts {
   const pairs = pairFigures(data.followUp, data.proposals);
   return {
     history: data.historyPending ?? 0,
@@ -59,7 +64,8 @@ export function countsOf(data: DoneData): ItemCounts {
     errors: data.errorRows ?? 0,
     // The API has no «no opening balance» flag (the balance includes the imported rows): 0 until it exists, FR 14.
     balances: 0,
-    uncategorized: data.followUp.uncategorized,
+    // While the categories are being set the figure is not yet one for the person to act on.
+    uncategorized: categorizing > 0 ? 0 : data.followUp.uncategorized,
   };
 }
 
@@ -75,6 +81,10 @@ export function useDone(batchId: string, followUp: FollowUp | null): DoneState {
   const [seen, setSeen] = useState<ReadonlySet<ItemId>>(new Set());
   const [round, setRound] = useState(0);
   const latest = useRef(0);
+  const shown = useRef<FollowUp | null>(null);
+  useEffect(() => {
+    shown.current = data?.followUp ?? null;
+  }, [data]);
 
   useEffect(() => {
     if (!followUp) return;
@@ -106,11 +116,12 @@ export function useDone(batchId: string, followUp: FollowUp | null): DoneState {
         written: w?.ok ? w.data : null,
         pairs: q?.ok ? q.data : null,
         space: s?.ok ? (s.data.items as SpaceAccounts) : null,
-        followUp: (r?.ok ? r.data.followUp : null) ?? followUp,
+        // A read of the result that failed keeps what is on the screen.
+        followUp: round === 0 ? followUp : ((r?.ok ? r.data.followUp : null) ?? shown.current ?? followUp),
         historyPending: h,
         errorRows: e,
       };
-      const counts = countsOf(next);
+      const counts = countsOf(next, next.followUp.categorizing);
       setSeen((old) => {
         const grown = new Set(old);
         for (const id of Object.keys(counts) as ItemId[]) if (counts[id] > 0) grown.add(id);
@@ -138,5 +149,28 @@ export function useDone(batchId: string, followUp: FollowUp | null): DoneState {
     };
   }, [reload]);
 
-  return { loading: loading && followUp !== null, data, counts: data ? countsOf(data) : ZERO, seen, reload };
+  const onRead = useCallback((read: FollowUp) => setData((d) => d && { ...d, followUp: read }), []);
+  const categorizing = useCategorizing(
+    api,
+    batchId,
+    followUp ? (data?.followUp.categorizing ?? 0) : 0,
+    onRead,
+    // Once the categories are set, the step is read whole again: the table of transactions gets them.
+    reload,
+  );
+  const [watched, setWatched] = useState(false);
+  if (categorizing > 0 && !watched) setWatched(true);
+  // A wait that was given up on leaves «Без категорії» in the list with its number: it stays there once decided.
+  const gaveUp = categorizing === 0 && (data?.followUp.categorizing ?? 0) > 0;
+  if (gaveUp && (data?.followUp.uncategorized ?? 0) > 0 && !seen.has("uncategorized"))
+    setSeen(new Set([...seen, "uncategorized"]));
+  return {
+    loading: loading && followUp !== null,
+    data,
+    counts: data ? countsOf(data, categorizing) : ZERO,
+    seen,
+    reload,
+    categorizing,
+    watched,
+  };
 }
