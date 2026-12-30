@@ -9,7 +9,9 @@ const ALLOWED = {
 const TAG = /<(\/?)([A-Za-z][\w:.-]*)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/y;
 const ATTRIBUTE = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 const PATH_DATA = /^[MmLlHhVvCcSsQqTtAaZz0-9\s,.+\-eE]+$/;
-const TRANSFORM = /^(?:\s*(?:matrix|translate|scale|rotate|skewX|skewY)\(\s*[-+0-9.eE\s,]+\)\s*,?)+$/;
+// Each part can start in only one way, so a malformed list is refused in linear time.
+const FUNCTION = String.raw`(?:matrix|translate|scale|rotate|skewX|skewY)\([-+0-9.eE\s,]+\)`;
+const TRANSFORM = new RegExp(String.raw`^\s*${FUNCTION}(?:\s*(?:,\s*)?${FUNCTION})*\s*$`);
 
 /** The text without the parts that draw nothing. */
 export function stripMetadata(text) {

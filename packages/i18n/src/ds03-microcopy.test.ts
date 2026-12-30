@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { CATALOGUES } from "./index.ts";
+import { BRAND_NAME, CATALOGUES } from "./index.ts";
 
 /**
  * DS-03@poc a): checks over the text catalogue (uk, en) and the web and UI sources.
@@ -32,7 +32,7 @@ const ownWords = (value: string): string =>
  * FR 2: words that may carry a capital after the first letter. One reason per entry; a word not here fails.
  */
 const CAPITAL_ALLOWED: Readonly<Record<string, string>> = {
-  Willowsum: "the product name",
+  [BRAND_NAME]: "the product name",
   НБУ: "abbreviation: the National Bank of Ukraine (the rate source)",
   NBU: "abbreviation: the National Bank of Ukraine (the rate source)",
   CSV: "abbreviation of a file format",

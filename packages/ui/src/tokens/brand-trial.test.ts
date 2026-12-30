@@ -169,15 +169,15 @@ const files = [
 
 /** Where colour values live (the source and what is generated from it); `design.ts` holds per-design values. */
 const TOKEN_SOURCES = ["color.ts", "design.ts", "elevation.ts"].map((f) => `packages/ui/src/tokens/${f}`);
-const GENERATED = ["packages/ui/src/styles/tokens.css", "packages/ui/src/tokens/mark.generated.ts"];
+const GENERATED = [
+  "packages/ui/src/styles/tokens.css",
+  "packages/ui/src/tokens/mark.generated.ts",
+  // DS-02 FR 5: generated from brand/ with the colours of the mark, whatever they are (tools/brand --check).
+  "apps/web/public/favicon.svg",
+  ...["app-icon", "mark-light", "mark-dark", "mark-mono"].map((n) => `packages/ui/src/brand/assets/${n}.svg`),
+];
 /** Files that must write a brand colour down, each with the reason. */
 const EXCEPTIONS: Readonly<Record<string, string>> = {
-  "apps/web/public/favicon.svg": "the tab icon is a file the browser draws without the page's CSS variables",
-  "packages/ui/src/brand/assets/app-icon.svg":
-    "DS-02 FR 5: brand file for use outside the interface, fixed colours",
-  "packages/ui/src/brand/assets/mark-light.svg": "DS-02 FR 5: brand file, fixed light-theme colours",
-  "packages/ui/src/brand/assets/mark-dark.svg": "DS-02 FR 5: brand file, fixed dark-theme colours",
-  "packages/ui/src/brand/assets/mark-mono.svg": "DS-02: brand file, the one-colour navy mark",
   "apps/web/e2e/ugly-theme.spec.ts": "a deliberate hard-coded colour: the probe that the ugly theme reports",
 };
 

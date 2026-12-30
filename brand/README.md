@@ -1,7 +1,8 @@
 # Brand source (DS-02)
 
 The product name, address, sender and mark are changed here, then one command: `node tools/brand/index.mjs`
-(`--check` lists stale files and changes nothing). Never edit a generated file.
+(it also rebuilds `tokens.css` and `design-system/tokens.json`; `--check` lists stale files and changes nothing).
+Never edit a generated file.
 
 - `brand.json`: `name`, `workingName`, `appHost`, `senderName`, `icon` (background colour, corner radius and mark
   size of the app icon; the radius is in units of a 64 × 64 icon, `markScale` is the share of the icon the mark canvas takes).

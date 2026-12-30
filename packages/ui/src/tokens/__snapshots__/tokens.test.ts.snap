@@ -513,9 +513,7 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-heat-3: color-mix(in srgb, var(--ws-brand) 75%, var(--ws-surface-200));
   --ws-heat-4: var(--ws-brand);
   --ws-chart-loss-hatch: repeating-linear-gradient(45deg, var(--ws-loss) 0 3px, var(--ws-surface-200) 3px 6px);
-  --ws-mark-1: #0B2545;
-  --ws-mark-2: #1D4E89;
-  --ws-mark-3: #E3A33B;
+  --ws-mark-*: from brand/;
 }
 
 /* DS-11: dark theme when chosen. */
@@ -602,9 +600,7 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-heat-3: color-mix(in srgb, var(--ws-brand) 75%, var(--ws-surface-200));
   --ws-heat-4: var(--ws-brand);
   --ws-chart-loss-hatch: repeating-linear-gradient(45deg, var(--ws-loss) 0 3px, var(--ws-surface-200) 3px 6px);
-  --ws-mark-1: #EBDFC6;
-  --ws-mark-2: #9DB2C8;
-  --ws-mark-3: #E3A33B;
+  --ws-mark-*: from brand/;
 }
 
 /* DS-11: «Як у системі» — no data-theme on the root element. */
@@ -692,9 +688,7 @@ exports[`design tokens > generated CSS snapshot 1`] = `
     --ws-heat-3: color-mix(in srgb, var(--ws-brand) 75%, var(--ws-surface-200));
     --ws-heat-4: var(--ws-brand);
     --ws-chart-loss-hatch: repeating-linear-gradient(45deg, var(--ws-loss) 0 3px, var(--ws-surface-200) 3px 6px);
-    --ws-mark-1: #EBDFC6;
-    --ws-mark-2: #9DB2C8;
-    --ws-mark-3: #E3A33B;
+    --ws-mark-*: from brand/;
   }
 }
 
@@ -1048,9 +1042,7 @@ exports[`design tokens > generated CSS snapshot 1`] = `
     --ws-heat-3: color-mix(in srgb, var(--ws-brand) 75%, var(--ws-surface-200));
     --ws-heat-4: var(--ws-brand);
     --ws-chart-loss-hatch: repeating-linear-gradient(45deg, var(--ws-loss) 0 3px, var(--ws-surface-200) 3px 6px);
-    --ws-mark-1: #0B2545;
-    --ws-mark-2: #1D4E89;
-    --ws-mark-3: #E3A33B;
+    --ws-mark-*: from brand/;
   }
   :root[data-design="v1"]:not([data-theme="light"]),
   :root[data-design="v1"] [data-theme] {
@@ -1345,15 +1337,7 @@ exports[`design tokens > generated CSS snapshot 1`] = `
 }
 
 /* DS-02: the shapes of the mark. */
-.ws-mark-1 {
-  fill: var(--ws-mark-1);
-}
-.ws-mark-2 {
-  fill: var(--ws-mark-2);
-}
-.ws-mark-3 {
-  fill: var(--ws-mark-3);
-}
+.ws-mark-* { one rule per shape }
 "
 `;
 

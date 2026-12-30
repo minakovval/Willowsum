@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { EXCEPTIONS, PENDING_API } from "../../../tools/brand/lib/exceptions.mjs";
 import { generate } from "../../../tools/brand/lib/generate.mjs";
 import { handwritten } from "../../../tools/brand/lib/handwritten.mjs";
+import { DERIVED_STEPS, run } from "../../../tools/brand/lib/run.mjs";
 import { TEXT_TARGETS } from "../../../tools/brand/lib/targets.mjs";
 import { parseMark, stripMetadata } from "../../../tools/brand/lib/svg.mjs";
 
@@ -110,6 +111,34 @@ describe("DS-02@poc the brand comes from one source", () => {
     // A file edited by hand is stale.
     writeFileSync(path.join(dir, "apps/web/public/favicon.svg"), `${favicon}<!-- edited -->`);
     expect(await generate(dir, { check: true, render })).toEqual(["apps/web/public/favicon.svg"]);
+  });
+
+  it("DS-02@poc FR 4: the one command also rebuilds tokens.css and tokens.json, and the check covers them", async () => {
+    const { dir, write, read } = otherBrand();
+    for (const file of [
+      "packages/ui/package.json",
+      "packages/ui/src/tokens",
+      "packages/ui/scripts",
+      "tools/tokens-json",
+      "design/design-system/tokens.notes.json",
+    ])
+      cpSync(path.join(root, file), path.join(dir, file), { recursive: true });
+    const derived = DERIVED_STEPS.map((s) => s.path);
+    for (const file of derived) write(file, "old");
+    const png = (drawing, size) => Buffer.from(`${size} ${drawing}`);
+    expect(await run(dir, { render: png })).toEqual(expect.arrayContaining(derived));
+    for (const file of derived)
+      for (const colour of [...LIGHT, ...DARK]) expect(read(file).toUpperCase(), file).toContain(colour);
+    expect(await run(dir, { check: true, render })).toEqual([]);
+    for (const file of derived) write(file, "old");
+    expect(await run(dir, { check: true, render })).toEqual(derived);
+  }, 30_000);
+
+  it("DS-02@poc FR 3: a long malformed transform is refused quickly", () => {
+    const long = four(LIGHT).replace("rotate(0 50 50)", `${"rotate(1)  ".repeat(5000)}x`);
+    const started = performance.now();
+    expect(() => parseMark(long)).toThrow(/transform/);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 
   it("DS-02@poc FR 3: editor metadata is dropped; scripts and other shapes in the dark file are refused", async () => {
