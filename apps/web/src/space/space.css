@@ -1,21 +1,5 @@
 /* ACC-08@PoC, ACC-06@PoC «Налаштування → Простір» (S-200): canvas PocSettingsSpace. Tokens only (DS-06 item 1, DS-09). */
 
-.space-page {
-  display: grid;
-  gap: var(--ws-space-4);
-  max-width: calc(var(--ws-space-8) * 13 - var(--ws-space-3));
-}
-
-.space-head {
-  display: grid;
-  gap: var(--ws-space-1);
-}
-
-.space-head h1,
-.space-head p {
-  margin: 0;
-}
-
 .space-card {
   display: grid;
   gap: var(--ws-space-4);

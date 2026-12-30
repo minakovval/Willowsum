@@ -12,10 +12,9 @@ import {
   MoreActions,
 } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
-import { AppLayout } from "../pages/AppLayout.tsx";
 import { EmptyState } from "../pages/SectionPage.tsx";
-import { SETTINGS_PATH } from "../routing/routes.ts";
-import { hrefFor } from "../routing/useHashPath.ts";
+import { CATEGORIES_SETTINGS_PATH } from "../routing/routes.ts";
+import { SettingsLayout } from "../settings/SettingsLayout.tsx";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import {
   failureOf,
@@ -42,40 +41,27 @@ export function CategoriesPage() {
   useDocumentTitle(title);
   const { state, reload } = useCategoryTree();
   return (
-    <AppLayout sectionId="more" pageId="settings">
-      <div className="cat-page">
-        <nav className="ws-breadcrumbs" aria-label={t("shell.breadcrumbs")}>
-          <ol>
-            <li>
-              <a href={hrefFor(SETTINGS_PATH)}>{t("shell.settings")}</a>
-            </li>
-            <li aria-current="page">{title}</li>
-          </ol>
-        </nav>
-        <div className="cat-head">
-          <h1>{title}</h1>
-          <p className="ws-muted">{t("categories.subtitle")}</p>
+    <SettingsLayout current={CATEGORIES_SETTINGS_PATH} title={title}>
+      <p className="ws-muted">{t("categories.subtitle")}</p>
+      {state.kind === "loading" ? (
+        // BUD-01@PoC «Стани»: the skeleton of the tree.
+        <div className="ws-card cat-tree" aria-busy="true">
+          <Skeleton variant="row" lines={8} />
         </div>
-        {state.kind === "loading" ? (
-          // BUD-01@PoC «Стани»: the skeleton of the tree.
-          <div className="ws-card cat-tree" aria-busy="true">
-            <Skeleton variant="row" lines={8} />
-          </div>
-        ) : state.kind === "off" ? (
-          <EmptyState icon="settings" />
-        ) : state.kind === "error" ? (
-          <section className="ws-card cat-error" role="alert">
-            <p>{t("categories.load.error")}</p>
-            <Button label={t("categories.retry")} onClick={reload} />
-            {state.supportId ? (
-              <p className="ws-muted">{t("categories.code", { code: state.supportId })}</p>
-            ) : null}
-          </section>
-        ) : (
-          <CategoryTree tree={state.tree} reload={reload} />
-        )}
-      </div>
-    </AppLayout>
+      ) : state.kind === "off" ? (
+        <EmptyState icon="settings" />
+      ) : state.kind === "error" ? (
+        <section className="ws-card cat-error" role="alert">
+          <p>{t("categories.load.error")}</p>
+          <Button label={t("categories.retry")} onClick={reload} />
+          {state.supportId ? (
+            <p className="ws-muted">{t("categories.code", { code: state.supportId })}</p>
+          ) : null}
+        </section>
+      ) : (
+        <CategoryTree tree={state.tree} reload={reload} />
+      )}
+    </SettingsLayout>
   );
 }
 

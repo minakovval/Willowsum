@@ -193,6 +193,31 @@ describe("GRID-05@poc S-186 «Налаштування»", () => {
   });
 });
 
+describe("GRID-05@accounts: the four pages of «Налаштування» share one layout", () => {
+  const PAGES = [
+    ["#/settings", "Загальне"],
+    ["#/settings/profile", "Профіль"],
+    ["#/settings/household", "Простір"],
+    ["#/settings/categories", "Категорії"],
+  ] as const;
+
+  for (const [hash, label] of PAGES)
+    it(`GRID-05@accounts FR 1: ${hash} — the settings navigation with «${label}» current, beside the form column`, () => {
+      const api = fakeApi({ "GET /v1/profile": ok(PROFILE) });
+      renderAt(hash, api.client);
+      const nav = screen.getByRole("navigation", { name: "Розділи налаштувань" });
+      const links = within(nav).getAllByRole("link");
+      expect(links.map((l) => l.textContent)).toEqual(PAGES.map(([, name]) => name));
+      expect(links.map((l) => l.getAttribute("href"))).toEqual(PAGES.map(([path]) => path));
+      expect(
+        links.filter((l) => l.getAttribute("aria-current") === "page").map((l) => l.textContent),
+      ).toEqual([label]);
+      const layout = nav.parentElement!;
+      expect(layout.className).toBe("settings-layout");
+      expect([...layout.children].map((c) => c.className)).toEqual(["settings-nav", "settings-form"]);
+    });
+});
+
 describe("ACC-05@poc S-187 «Профіль»", () => {
   it("ACC-05@poc FR 1, AC6: initials, the name, the email read-only, «Змінити пароль» and «Зберегти»; no photo, phone or «Змінити email»", async () => {
     await openProfile();

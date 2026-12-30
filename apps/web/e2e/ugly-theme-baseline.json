@@ -194,10 +194,7 @@
   "/planning/recurring/new": [
     "main.ws-main > div.ws-main-inner > section.rec-card.rec-form-card.ws-card|padding-*"
   ],
-  "/settings": [
-    "main.ws-main > div.ws-main-inner > div.settings-layout|column-gap",
-    "main.ws-main > div.ws-main-inner > div.settings-layout|row-gap"
-  ],
+  "/settings": [],
   "/settings/household": [],
   "/settings/profile": [],
   "/signup": [
