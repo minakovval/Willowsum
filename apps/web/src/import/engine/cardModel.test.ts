@@ -205,6 +205,17 @@ describe("ENG-08@engine: the words of a card", () => {
     expect(JSON.stringify(field!.heading + field!.note!.text)).not.toContain("brand-new-field");
   });
 
+  it("ENG-09@engine FR 3: a remembered balance column is headed as a question about the balance", () => {
+    const answers = { tables: { "0": { roles: { balance: 3 } } } };
+    const reading = readingOf(
+      [{ field: "amount", variants: [fieldA("2", "20"), fieldA("3", "18.4")] }],
+      memoryOf({ field: "balance", mark: "as-previous", answers, afterHints: true }),
+    );
+    expect(cardOf(reading, context(reading))!.hinted.map((h) => h.heading)).toEqual([
+      "Де залишок після операції?",
+    ]);
+  });
+
   it("ENG-08@engine FR2: fields that share one list of rows are one question; different lists are a question each", () => {
     const shared = variantsOf(["dmy", "mdy"], ["as-marked", "reversed"]);
     const joint = readingOf([
@@ -550,7 +561,7 @@ describe("ENG-08@engine FR 8: a remembered column is said in words", () => {
       "equal headers",
       { amount: 2, balance: 3 },
       ["Date", "Sum", "Sum", "Sum"],
-      "сума з «Sum» (№ 2 зліва), залишок з «Sum» (№ 3 зліва)",
+      "сума з «Sum» (стовпчик № 3 зліва), залишок з «Sum» (стовпчик № 4 зліва)",
     ],
     [
       "empty headers",

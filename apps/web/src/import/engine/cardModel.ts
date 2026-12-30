@@ -94,7 +94,7 @@ type Words = (key: string, params?: Record<string, string | number>) => string;
 type Part = "date" | "desc" | "flow" | "money" | "fee" | "original" | "account" | "balance";
 
 const HEADINGS: ReadonlySet<string> = new Set(
-  `date-order year old-year primary-date number amount direction row-amount currency row-currency account-currency
+  `date-order year old-year primary-date number amount balance direction row-amount currency row-currency account-currency
   money-or-debt fee state record-class amount-role debited delimiter encoding accounts-split owner`.split(
     /\s+/,
   ),
@@ -190,10 +190,14 @@ function withWord(said: (word: string) => string, word: string): Sentence {
 /** The column of a sum in words: its header, with its place from the left when headers are equal or empty. */
 function columnSaid(what: string, column: number, key: string, reading: Reading, w: Words): Sentence {
   const columns = reading.tables.find((t) => String(t.firstRecord) === key)?.columns ?? [];
-  const name = columns.find((c) => c.column === column)?.header;
+  // Headers that look the same are the same here: spaces and characters nobody sees tell nothing apart.
+  const seen = (header: string | null | undefined) =>
+    (header ?? "").replace(/[\p{Cf}\p{Cc}\s]+/gu, " ").trim();
+  const name = seen(columns.find((c) => c.column === column)?.header);
   if (!name) return [{ text: w("answer.fromPlace", { what, n: column + 1 }) }];
-  const alike = columns.filter((c) => c.header === name);
-  const n = alike.findIndex((c) => c.column === column) + 1;
+  const alike = columns.filter((c) => seen(c.header) === name);
+  // Its place in the table, as the words for an empty header count it.
+  const n = column + 1;
   const said = alike.length > 1 ? "answer.fromNth" : "answer.from";
   return withWord((word) => w(said, { what, name: word, n }), name);
 }
