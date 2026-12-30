@@ -170,14 +170,22 @@ const row = (label: string) =>
     (d) => d.querySelector("dt")?.textContent === label,
   );
 const button = (name: string | RegExp) => within(card()).getByRole("button", { name });
-/** Owner 2026-12-10: the actions of the transaction live in «…». */
+/** CMP-61: three or more actions of the transaction live in «…», one or two are their own icon controls. */
 const openMore = async () => {
   if (!screen.queryByRole("menu")) await act(async () => button("Ще дії").click());
   return screen.getByRole("menu", { name: "Ще дії" });
 };
-const menuItem = async (name: string) => within(await openMore()).getByRole("menuitem", { name });
-const hasMenuItem = async (name: string) =>
-  within(await openMore()).queryByRole("menuitem", { name }) !== null;
+const findAction = async (name: string) => {
+  if (within(card()).queryByRole("button", { name: "Ще дії" }))
+    return within(await openMore()).queryByRole("menuitem", { name });
+  return within(card()).queryByRole("button", { name }) ?? within(card()).queryByRole("link", { name });
+};
+const menuItem = async (name: string) => {
+  const found = await findAction(name);
+  if (!found) throw new Error(`no action «${name}»`);
+  return found;
+};
+const hasMenuItem = async (name: string) => (await findAction(name)) !== null;
 const calls = (api: ReturnType<typeof fakeApi>, key: string) =>
   api.calls.filter((c) => `${c.method} ${c.path}` === key);
 
@@ -507,6 +515,12 @@ describe("BUD-13@poc b): «Розділити» from S-047 and the split in the 
     await loaded();
     expect(await hasMenuItem("Розділити")).toBe(false);
     expect(await menuItem("Схожі транзакції")).toBeTruthy();
+    // CMP-61: two actions are two icon controls beside the close button, named, and there is no «…».
+    expect(within(card()).queryByRole("button", { name: "Ще дії" })).toBeNull();
+    expect(within(card()).getByRole("link", { name: "Схожі транзакції" }).className).toContain(
+      "ws-icon-button",
+    );
+    expect(within(card()).getByRole("link", { name: "Історія змін" }).className).toContain("ws-icon-button");
   });
 
   it("S-047: a refused «Об’єднати назад» shows «Помилка» with «Код: …»; the split stays", async () => {

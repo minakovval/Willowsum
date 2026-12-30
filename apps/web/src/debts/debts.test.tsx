@@ -179,9 +179,10 @@ describe("BUD-19@poc S-143 «Борги»", () => {
     expect(plain(within(row).getByText(/4 100,00/).textContent)).toBe("4 100,00 €");
     expect(plain(within(row).getByText(/9,9/).textContent)).toBe("9,9 %");
     expect(plain(within(row).getByText(/310,00/).textContent)).toBe("310,00 €");
-    // DS-24 R2 table template: the row's action is in «Ще дії».
-    fireEvent.click(within(row).getByRole("button", { name: "Ще дії" }));
-    const open = screen.getByRole("menuitem", { name: "Відкрити рахунок «Автокредит»" });
+    // CMP-61: the row's one action is a visible link, named with the account.
+    expect(within(row).queryByRole("button", { name: "Ще дії" })).toBeNull();
+    const open = within(row).getByRole("link", { name: "Відкрити рахунок «Автокредит»" });
+    expect(open.textContent).toBe("Відкрити рахунок");
     expect(open.getAttribute("href")).toBe(`#/money/accounts/${LOAN}/settings`);
     expect(heading().parentElement!.querySelector("a, button")).toBeNull();
     expect(within(screen.getByRole("main")).queryByText(/Активи/)).toBeNull();

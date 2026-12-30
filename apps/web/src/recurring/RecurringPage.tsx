@@ -565,7 +565,7 @@ function PaymentActions({
   };
   return items.length > 0 ? (
     <>
-      <RowActions items={items} />
+      <RowActions items={items} alwaysVisible />
       <ConfirmDialog
         open={cancelling}
         onClose={() => setCancelling(false)}

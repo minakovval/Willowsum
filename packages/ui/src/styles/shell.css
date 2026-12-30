@@ -749,13 +749,21 @@ button.ws-menu-item {
   flex: none;
 }
 
+/* CMP-61@PoC AC10: at the end of a row one or two buttons sit on the right and wrap, 8 px apart. */
+.ws-row-actions--end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+}
+
 /* The «…» is only as wide as its button: the menu root's width: 100% would take a whole flex header. */
 .ws-row-actions .ws-menu-root {
   width: auto;
 }
 
 /* Its menu is as wide as its longest item, not the menu minimum («Закрити без витрати» on one line). */
-.ws-row-actions .ws-menu {
+/* A menu with a note keeps the menu width: the note wraps instead of stretching it. */
+.ws-row-actions .ws-menu:not([aria-describedby]) {
   inline-size: max-content;
 }
 

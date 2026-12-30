@@ -233,19 +233,23 @@ describe("BUD-01@poc S-196 «Категорії»", () => {
     expect(sent(calls, "PATCH")[0]!.path).toBe(`/v1/categories/${byName(data, "Подорожі").id}`);
   });
 
-  it("BUD-01@poc FR 3: «Переказ» and «Коригування» cannot be hidden or merged, and their group has no menu", async () => {
+  it("BUD-01@poc FR 3: «Переказ» and «Коригування» cannot be hidden or merged; they have two icon controls and their group has no actions", async () => {
     const { client } = api();
     renderAt(PATH, client);
     await screen.findByText("Переказ");
     for (const name of ["Переказ", "Коригування"]) {
-      const menu = openMenu(name);
-      expect(items(menu)).toEqual(["Перейменувати", "Іконка і колір"]);
-      fireEvent.keyDown(menu, { key: "Escape" });
+      // CMP-61: two actions are two named icon controls of the row, no «…».
+      const actions = [...row(name).querySelectorAll(".cat-more button")];
+      expect(actions.map((b) => b.getAttribute("aria-label"))).toEqual([
+        `Перейменувати: ${name}`,
+        `Іконка і колір: ${name}`,
+      ]);
+      expect(within(row(name)).queryByRole("button", { name: "Ще дії" })).toBeNull();
     }
     const head = screen
       .getByRole("region", { name: "Службові" })
       .querySelector<HTMLElement>(".cat-group-head")!;
-    expect(within(head).queryByRole("button", { name: "Ще дії" })).toBeNull();
+    expect(within(head).queryByRole("button", { name: /Ще дії|Перейменувати|Додати категорію/ })).toBeNull();
   });
 
   it("BUD-01@poc AC15: an income category «Зарплата» has no «Обов’язкова» in its menu and no badge", async () => {
@@ -487,7 +491,7 @@ describe("BUD-01@poc S-196 «Категорії»", () => {
     expect(sent(calls, "PATCH")[0]!.body).toEqual({ name: "Сад і город" });
   });
 
-  it("BUD-01@poc FR 2: «Нова категорія» from a group's «…» has that group chosen; a group is renamed from the same menu", async () => {
+  it("BUD-01@poc FR 2: «Нова категорія» from a group's header has that group chosen; a group is renamed from the same header", async () => {
     const data = tree();
     const { client, calls } = api(
       {
@@ -498,12 +502,8 @@ describe("BUD-01@poc S-196 «Категорії»", () => {
     );
     renderAt(PATH, client);
     await screen.findByText("Оренда");
-    fireEvent.click(screen.getAllByRole("button", { name: "Ще дії" })[0]!);
-    fireEvent.click(
-      within(screen.getByRole("menu", { name: "Дії групи «Житло»" })).getByRole("menuitem", {
-        name: "Нова категорія в групі",
-      }),
-    );
+    // CMP-61: two actions of a group are two icon buttons, each named with the group.
+    fireEvent.click(screen.getByRole("button", { name: "Додати категорію в групу Житло" }));
     const dialog = await screen.findByRole("dialog", { name: "Нова категорія" });
     expect((within(dialog).getByRole("combobox", { name: /Група/ }) as HTMLSelectElement).value).toBe(
       data.groups[0]!.id,
@@ -516,8 +516,7 @@ describe("BUD-01@poc S-196 «Категорії»", () => {
     expect(sent(calls, "POST")[0]!.body).toEqual({ name: "Ремонт даху", groupId: data.groups[0]!.id });
 
     const leisure = screen.getByRole("region", { name: "Відпочинок" });
-    fireEvent.click(within(leisure).getByRole("button", { name: "Ще дії" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Перейменувати" }));
+    fireEvent.click(within(leisure).getByRole("button", { name: "Перейменувати: Відпочинок" }));
     const rename = await screen.findByRole("dialog", { name: "Перейменувати «Відпочинок»" });
     fireEvent.change(within(rename).getByRole("textbox", { name: /Назва/ }), {
       target: { value: "Дозвілля" },

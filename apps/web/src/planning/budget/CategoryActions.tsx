@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { useT } from "@willowsum/i18n";
-import { Button, Checkbox, Icon, IconButton, MenuButton, Popover, type MenuItem } from "@willowsum/ui";
+import { Button, Checkbox, IconButton, MoreActions, Popover, type MenuItem } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import type { Category, Tree } from "../../categories/api.ts";
 import { DeleteCategoryDialog } from "../../categories/DeleteCategoryDialog.tsx";
@@ -144,22 +144,16 @@ export function RowMenu({
   const [open, setOpen] = useState(false);
   return (
     <span className="ws-popover-host" ref={host}>
-      <MenuButton
+      <MoreActions
         menuLabel={t("categories.menu.category", { name: category.name })}
         ariaLabel={t("planning.budget.cat.more", { name: category.name })}
-        title={t("categories.more")}
-        placement="down"
-        align="end"
-        className="ws-icon-button"
         items={categoryMenu(t, {
           mandatory: () => setOpen(true),
           rename: () => actions.rename(category),
           removeFromBudget,
           remove: () => actions.remove(category),
         })}
-      >
-        <Icon name="more" size={16} inButton />
-      </MenuButton>
+      />
       <MandatoryPopover
         category={open ? category : null}
         anchor={host}

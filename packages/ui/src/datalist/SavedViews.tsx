@@ -178,7 +178,7 @@ export function SavedViewsBar({
       {unsaved ? (
         <Button variant="quiet" label={t("datalist.views.save")} onClick={() => open({ kind: "save" })} />
       ) : null}
-      {own.length > 0 ? <RowActions items={own} /> : null}
+      {own.length > 0 ? <RowActions items={own} look="icon" /> : null}
       <span className="ws-visually-hidden" role="status">
         {said}
       </span>

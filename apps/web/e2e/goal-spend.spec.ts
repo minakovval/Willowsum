@@ -171,7 +171,7 @@ test("BUD-05@poc FR 8, Е-5 rule 5: while the transactions load, «Списат�
 const LONG_NAME =
   "Відпустка всією родиною в Італії наступного літа з поїздками до Риму, Флоренції, Венеції та на узбережжя";
 
-test("BUD-05@poc FR 1, CMP-61@poc AC11: a goal card with a long name keeps its title block wide and the «⋯» at the end of the header", async ({
+test("BUD-05@poc FR 1, CMP-61@poc AC11: a goal card with a long name keeps its title block wide and its actions inside the header", async ({
   page,
 }) => {
   await answer(page, LONG_NAME);
@@ -182,12 +182,12 @@ test("BUD-05@poc FR 1, CMP-61@poc AC11: a goal card with a long name keeps its t
     const rect = (sel: string) => c.querySelector<HTMLElement>(sel)!.getBoundingClientRect();
     const head = rect(".goal-card-head");
     const title = rect(".goal-card-title");
-    const more = rect(".goal-card-head button[aria-label='Ще дії']");
+    const last = [...c.querySelectorAll<HTMLElement>(".goal-card-head button")].at(-1)!;
     const h2 = c.querySelector<HTMLElement>(".goal-card-title h2")!;
     return {
       head: head.width,
       title: title.width,
-      moreRight: more.right,
+      lastRight: last.getBoundingClientRect().right,
       headRight: head.right,
       h2Height: h2.getBoundingClientRect().height,
       lineHeight: Number.parseInt(getComputedStyle(h2).lineHeight, 10),
@@ -195,12 +195,12 @@ test("BUD-05@poc FR 1, CMP-61@poc AC11: a goal card with a long name keeps its t
   });
   await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/goals-1280.png" });
   expect(m.title).toBeGreaterThan(m.head * 0.5);
-  expect(m.moreRight).toBeGreaterThan(m.headRight - 24);
+  expect(m.lastRight).toBeLessThanOrEqual(m.headRight);
   // A heading of a few lines, not one character per line.
   expect(m.h2Height).toBeLessThan(m.lineHeight * 6);
 });
 
-test("BUD-05@poc FR 1: a goal name of one long word wraps — no horizontal scroll, the list stays left of the card, the «⋯» menu items on one line", async ({
+test("BUD-05@poc FR 1: a goal name of one long word wraps — no horizontal scroll, the list stays left of the card, the header actions keep their size", async ({
   page,
 }) => {
   const word = "Надзвичайнодовгаоднословеснаназвацілібезжоднихпробілівдлятест";
@@ -208,12 +208,14 @@ test("BUD-05@poc FR 1: a goal name of one long word wraps — no horizontal scro
   await page.goto("/#/planning/goals");
   const card = page.getByRole("region", { name: word });
   await expect(card).toBeVisible();
-  await card.getByRole("button", { name: "Ще дії" }).click();
+  await expect(card.getByRole("button", { name: "Видалити" })).toBeVisible();
   const m = await page.evaluate(() => ({
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     rowRight: document.querySelector(".goal-row")!.getBoundingClientRect().right,
     cardLeft: document.querySelector(".goal-card")!.getBoundingClientRect().left,
-    items: [...document.querySelectorAll(".ws-menu-item")].map((i) => i.getBoundingClientRect().height),
+    items: [...document.querySelectorAll(".goal-card-head button")].map(
+      (i) => i.getBoundingClientRect().height,
+    ),
   }));
   expect(m.overflow).toBe(0);
   expect(m.rowRight).toBeLessThanOrEqual(m.cardLeft);

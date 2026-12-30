@@ -134,6 +134,8 @@
 }
 
 .cat-more {
+  display: flex;
+  gap: var(--ws-space-2);
   margin-inline-start: auto;
 }
 

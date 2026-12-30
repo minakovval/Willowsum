@@ -109,8 +109,7 @@ async function openEdit() {
     </AuthApiProvider>,
   );
   const card = (await screen.findByRole("heading", { level: 2, name: "Новий диван" })).closest("section")!;
-  fireEvent.click(within(card).getByRole("button", { name: "Ще дії" }));
-  fireEvent.click(screen.getByRole("menuitem", { name: "Змінити ціль" }));
+  fireEvent.click(within(card).getByRole("button", { name: "Змінити ціль" }));
   await screen.findByRole("dialog", { name: "Змінити ціль" });
   return fake;
 }

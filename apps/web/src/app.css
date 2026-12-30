@@ -2595,6 +2595,11 @@ code {
   margin-block-end: var(--ws-space-2);
 }
 
+/* One or two actions are siblings without a wrapper: the figure spaces them. */
+.gallery-more-actions > figure > :not(figcaption) + * {
+  margin-inline-start: var(--ws-space-2);
+}
+
 .gallery-popover {
   display: grid;
   justify-items: start;

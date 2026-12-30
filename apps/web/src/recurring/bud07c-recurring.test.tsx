@@ -753,6 +753,15 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     expect(within(rowOf("^YouTube")).queryByText("Можливо, скасований")).toBeNull();
   });
 
+  it("CMP-61@poc AC10, BUD-07@poc FR 10: three actions of an overdue, possibly cancelled payment are one «…» that does not wait for a hover", async () => {
+    renderAt(PAGE, statusApi().client);
+    await screen.findByRole("table");
+    const more = within(rowOf("^Квартплата")).getByRole("button", { name: "Ще дії" });
+    expect(more.closest(".ws-row-actions--reveal")).toBeNull();
+    fireEvent.click(more);
+    expect(screen.getAllByRole("menuitem").length).toBeGreaterThanOrEqual(3);
+  });
+
   it("BUD-07@poc FR 10: «Залишити» keeps the payment and the list is read again", async () => {
     const keep = vi.fn(() => ({ status: 200, body: PAYMENTS[2] }));
     const { client, calls } = statusApi({ "POST /v1/recurring/payments/p3/keep": keep });
@@ -813,8 +822,9 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     renderAt(PAGE, client);
     await screen.findByRole("table");
     expect(within(rowOf("^YouTube")).queryByRole("button", { name: "Ще дії" })).toBeNull();
-    fireEvent.click(within(rowOf("^Зарплата")).getByRole("button", { name: "Ще дії" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Позначити пропущеним" }));
+    // CMP-61: the one action of the row is a visible button, no «…».
+    expect(within(rowOf("^Зарплата")).queryByRole("button", { name: "Ще дії" })).toBeNull();
+    fireEvent.click(within(rowOf("^Зарплата")).getByRole("button", { name: "Позначити пропущеним" }));
     await waitFor(() => expect(skip).toHaveBeenCalledTimes(1));
     expect(plain(document.getElementById("rec-notice")!.textContent)).toBe(
       "Списання «Зарплата · Олена» за 10 лист. позначено пропущеним.",
@@ -827,8 +837,9 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     });
     renderAt(PAGE, client);
     await screen.findByRole("table");
-    fireEvent.click(within(rowOf("^Зарплата")).getByRole("button", { name: "Ще дії" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Позначити пропущеним" }));
+    // CMP-61: the one action of the row is a visible button, no «…».
+    expect(within(rowOf("^Зарплата")).queryByRole("button", { name: "Ще дії" })).toBeNull();
+    fireEvent.click(within(rowOf("^Зарплата")).getByRole("button", { name: "Позначити пропущеним" }));
     await waitFor(() =>
       expect(document.getElementById("rec-notice")!.textContent).toContain("Не вдалося зберегти рішення."),
     );
