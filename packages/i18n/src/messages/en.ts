@@ -5222,7 +5222,8 @@ export const en: Messages = {
   "importDone.item.uncategorized.action": "Show",
   "importDone.item.uncategorized.hint":
     "Give them categories: until then budgets and reports show them as “No category”.",
-  "importDone.item.uncategorized.sorting": "Sorting into categories… Transactions left: {count}.",
+  "importDone.item.uncategorized.sorting":
+    "Sorting into categories… {count} of {total} left. You can leave, the work goes on.",
   "importDone.categorizing.start": "Sorting into categories. Transactions left: {count}.",
   "importDone.categorizing.end": "Categories are set.",
   "importDone.categorizing.endLeft": "Transactions left without a category: {count}.",
@@ -5250,6 +5251,7 @@ export const en: Messages = {
   "importDone.cancel.manual": "We will show your manual changes made after the import before cancelling.",
   "importDone.banner.title": "Left to decide after the import",
   "importDone.banner.text": "Items waiting: {count}. The list stays until it is done.",
+  "importDone.banner.sorting": "Still sorting into categories, {count} left.",
   "importDone.banner.action": "Continue review",
   "importDone.dialog.dismiss": "Don't cancel",
   "importDone.cancel.action": "Cancel import",

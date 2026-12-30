@@ -179,6 +179,8 @@ describe("DS-14@main-flows: the decision list", () => {
     expect(screen.getByRole("heading", { name: /^Лишилось вирішити · 4\s+з\s+5$/ })).toBeTruthy();
     const row = [...container.querySelectorAll(".ws-decision-row")].at(-1)!;
     expect(row.querySelector(".ws-visually-hidden")!.textContent).toContain("триває");
+    // It has no number, so the numbered rows agree with the heading's counter.
+    expect(row.querySelector(".ws-step-marker")!.textContent).toBe("");
     rerender(
       <I18nProvider initialLocale="uk">
         <DecisionList items={[items[0]!, waiting]} />

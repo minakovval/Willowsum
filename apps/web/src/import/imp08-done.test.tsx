@@ -1312,7 +1312,7 @@ describe("IMP-08@main-flows FR 13, FR 14 — the tables of «Транзакці�
 
 describe("IMP-08@main-flows FR 14 — «Готово» waits for the automatic categorisation", () => {
   const RESULT = `GET /v1/import/batches/${BATCH}/result`;
-  const SORTING = "Розставляємо категорії… Лишилось транзакцій:";
+  const SORTING = "Розставляємо категорії… Лишилось";
   /** A result whose follow-up the test changes between reads; no transfers to confirm. */
   function sorting(first: { categorizing: number; uncategorized: number }) {
     const state = { ...first, reads: 0, fail: false, hold: null as null | Promise<void> };
@@ -1356,11 +1356,14 @@ describe("IMP-08@main-flows FR 14 — «Готово» waits for the automatic c
   });
 
   it("IMP-08@main-flows FR 14, AC63: while categories are being set «Без категорії» says so with the number left, is not in «Далі», and is re-read until none wait; the end is said once", async () => {
-    const { client, state } = sorting({ categorizing: 120, uncategorized: 150 });
+    const { client, state, calls } = sorting({ categorizing: 120, uncategorized: 150 });
+    const tableReads = () => calls.filter((c) => c.path.includes("/transactions")).length;
     renderAt(at, client);
     await shown();
-    expect(plain(list().textContent)).toContain(`${SORTING} 120.`);
+    expect(plain(list().textContent)).toContain(`${SORTING} 120 з `);
     expect(plain(list().textContent)).not.toContain("150");
+    // The row says of how many (the tile's number) and that one may leave; it carries no number of its own.
+    expect(plain(list().textContent)).toMatch(/Лишилось 120 з [\d ]+\. Можна вийти, робота триватиме\./);
     expect(next()).toBeNull();
     expect(screen.queryByText("Усе вирішено")).toBeNull();
     expect(said()).toContain("Розставляємо категорії. Лишилось транзакцій: 120.");
@@ -1368,13 +1371,16 @@ describe("IMP-08@main-flows FR 14 — «Готово» waits for the automatic c
     state.categorizing = 40;
     state.uncategorized = 70;
     await wait(3_100);
-    expect(plain(list().textContent)).toContain(`${SORTING} 40.`);
+    expect(plain(list().textContent)).toContain(`${SORTING} 40 з `);
     // Said at the start only, not at every read.
     expect(said()).toContain("Розставляємо категорії. Лишилось транзакцій: 120.");
 
     state.categorizing = 0;
     state.uncategorized = 30;
+    const before = tableReads();
     await wait(4_600);
+    // FR 14: the table of transactions is read again, so it shows the categories set.
+    await waitFor(() => expect(tableReads()).toBeGreaterThan(before));
     await waitFor(() => expect(next()).not.toBeNull());
     expect(plain(list().textContent)).not.toContain(SORTING);
     expect(said()).toContain("Без категорії лишилось транзакцій: 30.");
@@ -1411,7 +1417,7 @@ describe("IMP-08@main-flows FR 14 — «Готово» waits for the automatic c
     await act(async () => release());
     state.hold = null;
     await wait(100);
-    expect(plain(list().textContent)).toContain(`${SORTING} 500.`);
+    expect(plain(list().textContent)).toContain(`${SORTING} 500 з `);
     state.fail = false;
     await wait(4_600);
     expect(state.reads).toBe(before + 2);
@@ -1427,7 +1433,7 @@ describe("IMP-08@main-flows FR 14 — «Готово» waits for the automatic c
     renderAt(at, client);
     await shown();
     await wait(100_000);
-    expect(plain(list().textContent)).toContain(`${SORTING} 7.`);
+    expect(plain(list().textContent)).toContain(`${SORTING} 7 з `);
     await wait(40_000);
     await waitFor(() => expect(next()).not.toBeNull());
     expect(plain(list().textContent)).not.toContain(SORTING);
@@ -1435,6 +1441,19 @@ describe("IMP-08@main-flows FR 14 — «Готово» waits for the automatic c
     const reads = state.reads;
     await wait(60_000);
     expect(state.reads).toBe(reads);
+  });
+
+  it("IMP-08@main-flows FR 14: after the wait is given up «Без категорії», decided elsewhere, stays as «вирішено»", async () => {
+    const { client, state } = sorting({ categorizing: 7, uncategorized: 20 });
+    renderAt(at, client);
+    await shown();
+    await wait(140_000);
+    await waitFor(() => expect(next()).not.toBeNull());
+    state.categorizing = 0;
+    state.uncategorized = 0;
+    act(() => void window.dispatchEvent(new Event("focus")));
+    await waitFor(() => expect(next()).toBeNull());
+    expect(screen.getByRole("button", { name: "Змінити: Без категорії" })).toBeTruthy();
   });
 
   it("IMP-08@main-flows FR 14: nothing is read while the tab is hidden or after the step is left", async () => {
@@ -1449,7 +1468,7 @@ describe("IMP-08@main-flows FR 14 — «Готово» waits for the automatic c
     // The time away does not count as standing still.
     await wait(3_100);
     expect(state.reads).toBe(before + 1);
-    expect(plain(list().textContent)).toContain(`${SORTING} 9.`);
+    expect(plain(list().textContent)).toContain(`${SORTING} 9 з `);
     view.unmount();
     await wait(60_000);
     expect(state.reads).toBe(before + 1);
@@ -1481,5 +1500,28 @@ describe("IMP-08@main-flows FR 14 — «Готово» waits for the automatic c
     await wait(3_100);
     const banner = await screen.findByText("Лишилось вирішити після імпорту");
     expect(plain(banner.closest("[role]")?.textContent)).toContain("Пунктів, що чекають: 1.");
+  });
+
+  it("IMP-08@main-flows FR 14, ПВ-25: with something else to decide the banner also says that categories are still being set", async () => {
+    const fake = api({
+      "GET /v1/import/batches": () => ({ status: 200, body: { items: [batch()], nextCursor: null } }),
+      [RESULT]: () => ({
+        status: 200,
+        body: resultOf(
+          followUp({ transferProposals: { count: 2, more: false }, uncategorized: 8, categorizing: 5 }),
+        ),
+      }),
+      "GET /v1/duplicate-proposals": () => ({ status: 200, body: { count: 0, items: [] } }),
+    });
+    render(
+      <I18nProvider initialLocale="uk">
+        <AuthApiProvider value={fake.client}>
+          <RemainingBanner />
+        </AuthApiProvider>
+      </I18nProvider>,
+    );
+    const banner = await screen.findByText("Лишилось вирішити після імпорту");
+    expect(plain(banner.closest("[role]")?.textContent)).toContain("Пунктів, що чекають: 1.");
+    expect(plain(banner.closest("[role]")?.textContent)).toContain("Ще розставляємо категорії, лишилось 5.");
   });
 });

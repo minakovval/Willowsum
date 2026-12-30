@@ -160,6 +160,10 @@ export function useDone(batchId: string, followUp: FollowUp | null): DoneState {
   );
   const [watched, setWatched] = useState(false);
   if (categorizing > 0 && !watched) setWatched(true);
+  // A wait that was given up on leaves «Без категорії» in the list with its number: it stays there once decided.
+  const gaveUp = categorizing === 0 && (data?.followUp.categorizing ?? 0) > 0;
+  if (gaveUp && (data?.followUp.uncategorized ?? 0) > 0 && !seen.has("uncategorized"))
+    setSeen(new Set([...seen, "uncategorized"]));
   return {
     loading: loading && followUp !== null,
     data,

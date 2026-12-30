@@ -198,7 +198,10 @@ export function DoneSummary({
         id,
         title: t(ITEM_TITLE_KEY[id]),
         count: "",
-        description: t("importDone.item.uncategorized.sorting", { count: num(done.categorizing) }),
+        description: t("importDone.item.uncategorized.sorting", {
+          count: num(done.categorizing),
+          total: num(count),
+        }),
         state: "pending",
         waiting,
         actionLabel: t(ITEM_ACTION[id]),

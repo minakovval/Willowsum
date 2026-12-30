@@ -46,6 +46,7 @@ export function DecisionList({ items, onAction, loading = false }: DecisionListP
   const headingId = useId();
   const ordered = [...items.filter((i) => i.state === "done"), ...items.filter((i) => i.state !== "done")];
   const mine = items.filter((i) => !i.waiting);
+  const numbered = ordered.filter((i) => !i.waiting);
   const left = mine.filter((i) => i.state !== "done").length;
   return (
     <section className="ws-decision-list" aria-labelledby={headingId} aria-busy={loading || undefined}>
@@ -72,7 +73,11 @@ export function DecisionList({ items, onAction, loading = false }: DecisionListP
               data-state={item.state}
               aria-current={item.state === "current" ? "true" : undefined}
             >
-              <StepMarker state={item.state} number={String(ordered.indexOf(item) + 1)} size="dialog" />
+              <StepMarker
+                state={item.state}
+                number={item.waiting ? undefined : String(numbered.indexOf(item) + 1)}
+                size="dialog"
+              />
               <span className="ws-decision-body">
                 <span className="ws-decision-title">{item.title}</span>
                 {item.description ? (
