@@ -16,7 +16,7 @@ const VAULT = {
 const LIVE = {
   WS_PROVIDER_MODE: "live",
   WS_MAIL_API_KEY: "re_synthetic_key_value_01",
-  WS_MAIL_FROM: "Willowsum <no-reply@example.test>",
+  WS_MAIL_FROM: "Sender <no-reply@example.test>",
   WS_CAPTCHA_SECRET: "captcha-synthetic-value-01",
   WS_WEB_ORIGIN: "https://app.example.test",
   WS_ALLOWED_ORIGINS: "https://app.example.test",

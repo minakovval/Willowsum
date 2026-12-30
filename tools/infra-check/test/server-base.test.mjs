@@ -12,6 +12,8 @@ import { OWNER_DIR, REPO_ROOT, START_DIR, allBlocks, code, resources, tfFiles } 
 
 const SERVER_DIR = path.join(REPO_ROOT, 'infra/server');
 const read = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+/** The app address, from the brand source (DS-02). */
+const HOST_RE = JSON.parse(read('brand/brand.json')).appHost.replaceAll('.', '\\.');
 const caddyfile = read('infra/server/Caddyfile');
 const compose = read('infra/server/compose.yaml');
 const setup = read('infra/server/setup.sh');
@@ -26,7 +28,7 @@ test('NFR-01@cloud FR 1, criterion «Шифрування в передачі»:
   assert.ok(Number(m[1]) >= 31536000, 'max-age at least one year');
   assert.doesNotMatch(header, /preload/i, 'no preload: not quickly reversible, the zone is shared');
   // The header block is at site level, outside handle: it covers /healthz, the placeholder and the future app.
-  const site = /willowsum\.mina\.yachts\s*\{([^]*)\n\}\s*$/.exec(caddyCode)?.[1] ?? '';
+  const site = new RegExp(`${HOST_RE}\\s*\\{([^]*)\\n\\}\\s*$`).exec(caddyCode)?.[1] ?? '';
   const outsideHandle = site.replace(/handle[^{]*\{[^}]*\}/g, '');
   assert.match(outsideHandle, /Strict-Transport-Security/);
 });
@@ -36,7 +38,7 @@ test('NFR-01@cloud FR 1: TLS 1.2 and 1.3 only, certificates automatic and from t
   assert.doesNotMatch(caddyCode, /tls1\.[01]\b|ssl3/i, 'no TLS 1.0 / 1.1');
   assert.doesNotMatch(caddyCode, /auto_https\s+(off|disable_redirects)|local_certs|tls\s+internal|acme_ca|ca\s+https?:|ciphers|skip_install_trust|on_demand/, 'no switch that turns off redirects or automatic certificates, no staging CA, no cipher list to weaken');
   assert.doesNotMatch(caddyCode, /^\s*http:\/\//m, 'no plain-HTTP site that would serve content');
-  assert.match(caddyCode, /^willowsum\.mina\.yachts\s*\{/m, 'the site is named by its host: Caddy then redirects port 80 and gets the certificate itself');
+  assert.match(caddyCode, new RegExp(`^${HOST_RE}\\s*\\{`, 'm'), 'the site is named by its host: Caddy then redirects port 80 and gets the certificate itself');
   assert.doesNotMatch(caddyCode, /https?:\/\/willowsum/, 'a scheme in the site address would switch the redirect off');
 });
 

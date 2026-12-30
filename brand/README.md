@@ -10,3 +10,12 @@ Never edit a generated file.
   colours of each theme. The app icon uses the dark colours.
 - `mark-mono.svg` (optional): the one-colour mark; without it every shape takes the first light colour.
 - `generated.lock.json`: written by the command (hashes of the PNG files).
+
+The command writes the name into the web app, letters, alerts and the placeholder page, and the address (`appHost`)
+into `infra/`: the proxy site, `deploy`, `setup.sh`, the edge `app_host` and one output description.
+It does **not** change DNS, certificates, Cloudflare, the mail domain, `WS_MAIL_FROM` on the server, letters already
+sent, the texts of `docs/ops/`, or technical names (packages, `/opt/willowsum`, database, services).
+
+A new address: 1) the domain is ready first (DNS points to the server, mail domain verified); 2) set `appHost`;
+3) run the command; 4) merge; 5) deploy (the owner runs `setup.sh` again for the proxy; `WS_MAIL_FROM` and
+`WS_WEB_ORIGIN`, `WS_ALLOWED_ORIGINS` in the server's configuration are changed by hand).

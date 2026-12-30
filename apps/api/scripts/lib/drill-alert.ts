@@ -7,6 +7,8 @@
  *   `drillfail=<step>`   the drill failed at one step of a fixed list.
  * Free text cannot reach the letter: every argument is a fixed word and a number.
  */
+import { BRAND_NAME } from "@willowsum/domain-kernel";
+
 export const DRILL_STEPS = {
   leftover: "знищення середовища попереднього запуску",
   image: "завантаження образу перевірки з реєстру",
@@ -66,7 +68,7 @@ export function drillAlertMessage(f: DrillFindings): { subject: string; text: st
     );
   if (f.failedStep) lines.push(`Перевірка відновлення не вдалася на кроці: ${DRILL_STEPS[f.failedStep]}.`);
   return {
-    subject: "Willowsum: перевірка відновлення з копії",
+    subject: `${BRAND_NAME}: перевірка відновлення з копії`,
     text: [
       "Щотижнева перевірка відновлення останньої копії на сервері повідомляє:",
       ...lines,

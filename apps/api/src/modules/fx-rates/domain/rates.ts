@@ -1,4 +1,5 @@
 import {
+  BRAND_NAME,
   Decimal,
   RATE_MAX_SCALE,
   currencyAcceptedBefore,
@@ -143,7 +144,7 @@ export function staleAlertMessage(info: { lastSuccessAt: number | null; failures
       ? "Успішного оновлення ще не було."
       : `Останнє успішне оновлення: ${utcMinute(info.lastSuccessAt)}.`;
   return {
-    subject: "Willowsum: курси валют не оновлювалися понад 24 год",
+    subject: `${BRAND_NAME}: курси валют не оновлювалися понад 24 год`,
     text: [
       "Щоденне оновлення курсів валют не вдається понад 24 години.",
       since,

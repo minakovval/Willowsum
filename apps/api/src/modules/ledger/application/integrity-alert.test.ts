@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import {
   alertIntegrityFindings,
@@ -218,7 +219,7 @@ describe("FIN-04@poc FR 10: the letter and the period key hold only the kinds an
       findings: findings({ "unbalanced-entry": 3, "reversal-mismatch": 1 }),
       failedSpaces: 2,
     });
-    expect(letter.subject).toBe("Willowsum: перевірка цілісності журналу знайшла розбіжність");
+    expect(letter.subject).toBe(`${BRAND_NAME}: перевірка цілісності журналу знайшла розбіжність`);
     expect(letter.text).toContain("Незбалансований запис: 3.");
     expect(letter.text).toContain("Сторно не збігається з початковим записом: 1.");
     expect(letter.text).not.toContain("Запис без проводок");

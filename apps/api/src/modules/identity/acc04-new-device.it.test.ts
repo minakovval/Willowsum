@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
 import { syntheticMailSender } from "../../platform/adapters/mail/index.ts";
@@ -134,7 +135,7 @@ async function confirmedAccount(label: string): Promise<string> {
 /** The letters of an address since `from` (an index into the outbox). */
 const lettersTo = (email: string, from = 0) => mail.sent.slice(from).filter((m) => m.to === email);
 const newDeviceLetters = (email: string, from = 0) =>
-  lettersTo(email, from).filter((m) => m.subject === "Новий вхід у ваш акаунт Willowsum");
+  lettersTo(email, from).filter((m) => m.subject === `Новий вхід у ваш акаунт ${BRAND_NAME}`);
 const notMeToken = (text: string) => /\/#\/not-me\?token=([A-Za-z0-9_-]{43})$/m.exec(text)?.[1];
 const resetToken = (text: string) => /\/#\/password\/reset\?token=([A-Za-z0-9_-]{43})$/m.exec(text)?.[1];
 
@@ -350,7 +351,7 @@ describe("ACC-04@poc AC7: «Це був не я» → every session ends, a rese
     // The reset link is on its way to the account's email.
     await flush();
     const reset = lettersTo(email, from);
-    expect(reset.map((m) => m.subject)).toEqual(["Відновлення пароля у Willowsum"]);
+    expect(reset.map((m) => m.subject)).toEqual([`Відновлення пароля у ${BRAND_NAME}`]);
     const link = resetToken(reset[0]!.text)!;
     // Any sign-in is refused, from any device, even with the right password; a wrong one stays a plain failure.
     for (const ua of [CHROME_WINDOWS, FIREFOX_LINUX]) {

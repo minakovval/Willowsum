@@ -2839,7 +2839,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** «Односторонні · N»: transactions whose other side is on an account outside Willowsum — flagged (they still count as usual) or marked «Це переказ» (neither income nor expense), newest first (IMP-03 FR 14, FR 18, FR 22) */
+        /** «Односторонні · N»: transactions whose other side is on an account outside the app — flagged (they still count as usual) or marked «Це переказ» (neither income nor expense), newest first (IMP-03 FR 14, FR 18, FR 22) */
         get: operations["listOneSidedTransfers"];
         put?: never;
         post?: never;
@@ -3942,7 +3942,7 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** «Це переказ» / «Це не переказ» of a one-sided transfer — its other side on an account outside Willowsum (IMP-03 FR 14, FR 22): marked, it is neither income nor expense */
+        /** «Це переказ» / «Це не переказ» of a one-sided transfer — its other side on an account outside the app (IMP-03 FR 14, FR 22): marked, it is neither income nor expense */
         put: operations["setOneSidedTransfer"];
         post?: never;
         delete?: never;

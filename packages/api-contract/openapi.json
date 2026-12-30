@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.1",
   "info": {
-    "title": "Willowsum API",
+    "title": "App API",
     "version": "v1",
-    "description": "The one HTTP API of every Willowsum client (ARC-07). Within /v1 only compatible changes are made; removal only after a deprecation mark and at least 6 months. Errors are RFC 9457 problem details with a machine code."
+    "description": "The one HTTP API of every client of the product (ARC-07). Within /v1 only compatible changes are made; removal only after a deprecation mark and at least 6 months. Errors are RFC 9457 problem details with a machine code."
   },
   "paths": {
     "/v1/accounts": {
@@ -87308,7 +87308,7 @@
     "/v1/one-sided-transfers": {
       "get": {
         "operationId": "listOneSidedTransfers",
-        "summary": "«Односторонні · N»: transactions whose other side is on an account outside Willowsum — flagged (they still count as usual) or marked «Це переказ» (neither income nor expense), newest first (IMP-03 FR 14, FR 18, FR 22)",
+        "summary": "«Односторонні · N»: transactions whose other side is on an account outside the app — flagged (they still count as usual) or marked «Це переказ» (neither income nor expense), newest first (IMP-03 FR 14, FR 18, FR 22)",
         "tags": [
           "transfer-matching"
         ],
@@ -113679,7 +113679,7 @@
     "/v1/transactions/{transactionId}/one-sided-transfer": {
       "put": {
         "operationId": "setOneSidedTransfer",
-        "summary": "«Це переказ» / «Це не переказ» of a one-sided transfer — its other side on an account outside Willowsum (IMP-03 FR 14, FR 22): marked, it is neither income nor expense",
+        "summary": "«Це переказ» / «Це не переказ» of a one-sided transfer — its other side on an account outside the app (IMP-03 FR 14, FR 22): marked, it is neither income nor expense",
         "tags": [
           "transactions"
         ],

@@ -32,7 +32,8 @@ export const EVERYTHING = /^(\.github\/|tools\/pr-rules\/|package\.json$|pnpm-lo
  */
 const NARROW = {
   'local-env': /^(infra\/local\/|tools\/local-env\/)/,
-  infra: /^(infra\/|tools\/infra-check\/|tools\/observability\/)/,
+  // brand/ (DS-02): the server files take the app address and name from it, and the infra tests read it.
+  infra: /^(infra\/|brand\/|tools\/infra-check\/|tools\/observability\/)/,
 };
 
 /**

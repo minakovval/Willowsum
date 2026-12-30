@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -11,7 +12,7 @@ import { mailSender, syntheticMailSender } from "./index.ts";
  */
 const letter = (to: string) => ({
   to,
-  subject: "Підтвердьте email для Willowsum",
+  subject: `Підтвердьте email для ${BRAND_NAME}`,
   text: "Посилання:\nhttp://localhost:5176/#/verify?token=synthetic",
 });
 const NO_LIVE = () => {

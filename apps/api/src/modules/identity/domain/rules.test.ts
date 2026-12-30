@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import {
   afterFailure,
@@ -182,7 +183,7 @@ describe("ACC-01 FR 10, AC16, AC17: the reset letters", () => {
       expect(letter.text.match(/https?:\/\//g)).toHaveLength(1);
     }
     expect(passwordChangedLetter("Олена", passwordResetLink(origin)).subject).toBe(
-      "Пароль у Willowsum змінено",
+      `Пароль у ${BRAND_NAME} змінено`,
     );
   });
 

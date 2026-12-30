@@ -12,8 +12,12 @@ const caddyfile = readFileSync(new URL("../../../infra/server/Caddyfile", import
   .split("\n")
   .filter((line) => !/^\s*#/.test(line))
   .join("\n");
+const { appHost } = JSON.parse(
+  readFileSync(new URL("../../../brand/brand.json", import.meta.url), "utf8"),
+) as { appHost: string };
 const snippet = /^\(web\) \{\n([\s\S]*?)\n\}$/m.exec(caddyfile)?.[1] ?? "";
-const site = /^willowsum\.mina\.yachts \{\n([\s\S]*)\n\}/m.exec(caddyfile)?.[1] ?? "";
+const siteRe = new RegExp(`^${appHost.replaceAll(".", "\\.")} \\{\\n([\\s\\S]*)\\n\\}`, "m");
+const site = siteRe.exec(caddyfile)?.[1] ?? "";
 
 /** `Name "value"` lines: the headers every answer of a block gets, by lower-case name. */
 function headersOf(block: string): Record<string, string> {

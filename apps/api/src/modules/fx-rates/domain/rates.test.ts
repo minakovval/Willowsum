@@ -1,4 +1,4 @@
-import { Decimal } from "@willowsum/domain-kernel";
+import { BRAND_NAME, Decimal } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import {
   crossRate,
@@ -56,7 +56,7 @@ describe("VAL-05@poc domain: cross rates through the hryvnia and the retry pause
 
   it("VAL-05 FR4: the alert letter states facts only — no amounts, rates or currencies", () => {
     const letter = staleAlertMessage({ lastSuccessAt: Date.UTC(2026, 10, 12, 14, 0, 0, 0), failures: 7 });
-    expect(letter.subject).toBe("Willowsum: курси валют не оновлювалися понад 24 год");
+    expect(letter.subject).toBe(`${BRAND_NAME}: курси валют не оновлювалися понад 24 год`);
     expect(letter.text).toContain("Останнє успішне оновлення: 2026-11-12 14:00 UTC.");
     expect(letter.text).toContain("Невдалих спроб поспіль: 7.");
     const all = `${letter.subject}\n${letter.text}`;

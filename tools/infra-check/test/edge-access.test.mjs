@@ -11,6 +11,8 @@ import { REPO_ROOT, START_DIR, allBlocks, code, resources, tfvars } from '../lib
 const EDGE_DIR = path.join(REPO_ROOT, 'infra/edge');
 const read = (rel) => fs.readFileSync(path.join(EDGE_DIR, rel), 'utf8');
 const readRepo = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+/** The app address, from the brand source (DS-02). */
+const HOST_RE = JSON.parse(readRepo('brand/brand.json')).appHost.replaceAll('.', '\\.');
 const edge = (type) => resources(type, EDGE_DIR);
 const one = (type, name) => {
   const r = edge(type).find((x) => x.labels[1] === name);
@@ -72,7 +74,7 @@ test('ACC-01 C9a: the app application covers the whole host with the family poli
   assert.match(app.body, /app_launcher_visible\s*=\s*false/);
   const host = new RegExp(/regex\("([^"]+)"/.exec(validation('app_host'))[1].replaceAll('\\\\', '\\'));
   for (const bad of ['https://willowsum.example.test', 'willowsum.example.test/', '*.example.test', 'willowsum.example.test:443', 'localhost']) assert.ok(!host.test(bad), bad);
-  assert.equal(tfvars(path.join(EDGE_DIR, 'env/production.tfvars')).app_host, /^willowsum\.mina\.yachts \{$/m.exec(readRepo('infra/server/Caddyfile'))[0].split(' ')[0], 'the same host as the reverse proxy');
+  assert.equal(tfvars(path.join(EDGE_DIR, 'env/production.tfvars')).app_host, new RegExp(`^${HOST_RE} \\{$`, 'm').exec(readRepo('infra/server/Caddyfile'))[0].split(' ')[0], 'the same host as the reverse proxy');
 });
 
 test('ACC-01 C9a: the one exception is the static liveness path /healthz, bypass for everyone, nothing else', () => {

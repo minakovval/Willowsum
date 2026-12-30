@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@willowsum/domain-kernel";
 import { randomBytes, randomUUID } from "node:crypto";
 import {
   closeSync,
@@ -119,7 +120,7 @@ function checkDirectory(file: string): void {
 }
 
 function parse(file: string, text: string): KeyFileState {
-  const invalid = () => new KmsKeyFileError(file, "is not a Willowsum local KMS key file");
+  const invalid = () => new KmsKeyFileError(file, `is not a ${BRAND_NAME} local KMS key file`);
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -180,7 +181,7 @@ function read(file: string): { state: KeyFileState; stamp: Stamp } {
     const s = fstatSync(fd);
     if (!s.isFile()) throw new KmsKeyFileError(file, "is not a regular file");
     checkOwnerAndMode(file, s);
-    if (s.size > MAX_FILE_BYTES) throw new KmsKeyFileError(file, "is not a Willowsum local KMS key file");
+    if (s.size > MAX_FILE_BYTES) throw new KmsKeyFileError(file, `is not a ${BRAND_NAME} local KMS key file`);
     return { state: parse(file, readFileSync(fd, "utf8")), stamp: stampOf(s) };
   } finally {
     closeSync(fd);
