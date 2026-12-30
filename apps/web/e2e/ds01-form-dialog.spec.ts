@@ -266,8 +266,7 @@ test("DS-01@poc AC33: at 1280 px in «Змінити ціль» clearing «На�
 }) => {
   await stub(page, [SAVED]);
   const card = page.locator("section").filter({ has: page.getByRole("heading", { level: 2, name: NAME }) });
-  await card.getByRole("button", { name: "Ще дії" }).click();
-  await page.getByRole("menuitem", { name: "Змінити ціль" }).click();
+  await card.getByRole("button", { name: "Змінити ціль" }).click();
   const dialog = page.getByRole("dialog", { name: "Змінити ціль" });
   await expect(dialog).toBeVisible();
   const name = dialog.getByLabel(/^Назва/);

@@ -119,6 +119,10 @@
   у пізнішому релізі. CI запускає тести модулів попередньої версії на новій схемі.
 - Кожна таблиця з даними клієнтів має генератор у `src/modules/<module>/synthetic.ts` (`tools/synthetic`);
   без нього тест ізоляції `test/isolation.it.test.ts` падає.
+- Тести будують сервер і служби модулів через `test/test-server.ts` (`testParts`, `testServer`); нову обов'язкову
+  частину додають лише там. Прямі виклики `mountApi` і `create…Services` у тестах відхиляє
+  `node tools/test-guards/api-server.mjs`; старі винятки — `test/hand-built-servers.json`, список лише коротшає
+  (`--update`).
 
 ## HTTP API (ARC-07)
 

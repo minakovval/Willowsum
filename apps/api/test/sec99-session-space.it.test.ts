@@ -2,16 +2,15 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { apiOptions } from "../src/api.ts";
-import { createAuditLog } from "../src/modules/audit/index.ts";
-import { argon2Hasher, createIdentityServices } from "../src/modules/identity/index.ts";
-import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
+import { argon2Hasher } from "../src/modules/identity/index.ts";
+import { SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
 import { syntheticMailSender } from "../src/platform/adapters/mail/index.ts";
 import { registerApi } from "../src/platform/http/api.ts";
 import { defineRoute } from "../src/platform/http/route.ts";
 import { buildServer } from "../src/platform/process/server.ts";
 import { fakeFlags } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
-import { syntheticBreachedPasswords } from "../src/platform/adapters/password-breach/index.ts";
+import { testParts } from "./test-server.ts";
 
 /**
  * Security review of PR #99 (ACC-01@poc part c1): the session → space binding of src/api.ts observed through the
@@ -106,12 +105,8 @@ async function spaceOf(accountId: string): Promise<string> {
 beforeAll(async () => {
   db = await setupRealModules(4);
   const spaces = householdSpaces(db);
-  const identity = createIdentityServices({
+  const identity = testParts(db).identity({
     mail,
-    captcha: syntheticCaptchaVerifier(),
-    breaches: syntheticBreachedPasswords(),
-    audit: createAuditLog(db.databases.for("audit")),
-    webOrigin: WEB,
     spaces,
     hasher: argon2Hasher(),
     deliver: (task) => {

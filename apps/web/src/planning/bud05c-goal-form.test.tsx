@@ -488,8 +488,7 @@ describe("DS-03@poc в) the toast after saving a goal and the error with no know
     const card = (await screen.findByRole("heading", { level: 2, name: "Відпустка в Італії" })).closest(
       "section",
     )!;
-    fireEvent.click(within(card).getByRole("button", { name: "Ще дії" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Змінити ціль" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Змінити ціль" }));
     await screen.findByRole("dialog", { name: "Змінити ціль" });
     fireEvent.change(field(/^Назва/), { target: { value: "Відпустка в Римі" } });
     fireEvent.click(button("Зберегти"));
@@ -541,24 +540,21 @@ describe("BUD-05@poc c) S-138 «Змінити ціль»", () => {
   async function openEdit(fake: ReturnType<typeof api>, name: string) {
     open(fake);
     const card = (await screen.findByRole("heading", { level: 2, name })).closest("section")!;
-    fireEvent.click(within(card).getByRole("button", { name: "Ще дії" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Змінити ціль" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Змінити ціль" }));
     await screen.findByRole("dialog", { name: "Змінити ціль" });
   }
 
   // Criterion 7 in part: its main action «Витратити» is row 129, so this test is named by FR 13, not by the criterion.
-  it("BUD-05@poc FR 13: the menu «⋯» of a goal, an achieved one too, starts with «Змінити ціль»; an achieved goal keeps a quiet «Внести»", async () => {
+  it("BUD-05@poc FR 13: a goal, an achieved one too, has the pencil «Змінити ціль» before «Закрити без витрати» and «Видалити»; an achieved goal keeps a quiet «Внести»", async () => {
     open(api([LAPTOP]));
     const card = (await screen.findByRole("heading", { level: 2, name: "Ноутбук для Соні" })).closest(
       "section",
     )!;
     expect(within(card).getByRole("button", { name: "Внести" }).className).not.toContain("ws-button-primary");
-    fireEvent.click(within(card).getByRole("button", { name: "Ще дії" }));
-    expect(
-      within(screen.getByRole("menu"))
-        .getAllByRole("menuitem")
-        .map((i) => i.textContent),
-    ).toEqual(["Змінити ціль", "Закрити без витрати", "Видалити"]);
+    const actions = [...card.querySelectorAll(".goal-card-head button")].map(
+      (b) => b.getAttribute("aria-label") ?? b.textContent,
+    );
+    expect(actions).toEqual(["Змінити ціль", "Закрити без витрати", "Видалити"]);
   });
 
   it("BUD-05@poc AC14: with every field valid all steps are open; clearing «Цільова сума» makes «Зберегти» and «Далі» inactive with the line, closes step 2; entering 4 000 € brings them back; only the changed fields are sent", async () => {

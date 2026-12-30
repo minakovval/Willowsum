@@ -151,11 +151,12 @@ describe("BUD-05@poc FR 4 (#583 board items)", () => {
     expect(rule(".goal-card-percent")).toContain("margin-inline-start: auto;");
   });
 
-  it("BUD-05@poc FR 13, board item 6: the header has the pencil «Змінити ціль» before «Ще дії»", () => {
+  it("BUD-05@poc FR 13, board item 6: the header has the pencil «Змінити ціль» before the icon buttons «Закрити без витрати» and «Видалити» (CMP-61)", () => {
     card(goal());
     const head = document.querySelector(".goal-card-head")!;
     const names = [...head.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
-    expect(names).toEqual(["Змінити ціль", "Ще дії"]);
+    expect(names).toEqual(["Змінити ціль", "Закрити без витрати", "Видалити"]);
+    expect(head.textContent).not.toMatch(/Закрити|Видалити/);
   });
 
   it("BUD-05@poc FR 1, board item 7: every row of the list has the icon of its template", () => {

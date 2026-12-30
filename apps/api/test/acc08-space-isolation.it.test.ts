@@ -1,12 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { createAuditLog } from "../src/modules/audit/index.ts";
-import { createCategoriesServices } from "../src/modules/categories/index.ts";
 import type { HouseholdSpaces } from "../src/modules/household/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * ACC-08@poc FR 3, AC3, AC4 through the real API on a real PostgreSQL: a space is the boundary of data isolation.
@@ -72,24 +70,7 @@ async function addSameName(space: Space): Promise<Category> {
 beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
-  const audit = createAuditLog(db.databases.for("audit"));
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        categories: createCategoriesServices({
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          usage: [],
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
-  });
+  app = testServer(db, { categories: testParts(db, { now: () => NOW }).categories() });
   await app.ready();
 });
 

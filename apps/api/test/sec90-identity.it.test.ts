@@ -1,15 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
 import type { PasswordHasher } from "../src/modules/identity/application/index.ts";
-import { argon2Hasher, createIdentityServices } from "../src/modules/identity/index.ts";
+import { argon2Hasher } from "../src/modules/identity/index.ts";
 import { SYNTHETIC_CAPTCHA_PASS, syntheticCaptchaVerifier } from "../src/platform/adapters/captcha/index.ts";
 import { syntheticMailSender, type MailMessage } from "../src/platform/adapters/mail/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { exportedText, testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import { fakeFlags } from "./http.ts";
 import { householdSpaces, realModules, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
-import { syntheticBreachedPasswords } from "../src/platform/adapters/password-breach/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * Security review of PR #90 (ACC-01@poc part a): enumeration, lockout races, CAPTCHA failing closed, single-use
@@ -110,12 +109,9 @@ async function confirmed(label: string, target?: Target): Promise<string> {
 }
 
 function build(deployed: boolean): Target {
-  const services = createIdentityServices({
+  const services = testParts(db).identity({
     mail,
     captcha,
-    breaches: syntheticBreachedPasswords(),
-    audit: createAuditLog(db.databases.for("audit")),
-    webOrigin: WEB,
     spaces: householdSpaces(db),
     now: () => t,
     hasher,
@@ -123,18 +119,7 @@ function build(deployed: boolean): Target {
       pending.push(task());
     },
   });
-  return buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags,
-        identity: services,
-        allowedOrigins: new Set([WEB]),
-        deployed,
-      }),
-  });
+  return testServer(db, { flags, identity: services, deployed, authenticate: undefined });
 }
 
 beforeAll(async () => {

@@ -189,7 +189,7 @@ describe("FIN-12@poc d) the «…» menu of S-053", () => {
     expect(within(menu).getByRole("separator")).toBeTruthy();
   });
 
-  it("FIN-12@poc FR 8 (screen): a closed account has «…» with the settings only — no «Оновити залишок» (FR 15) and nothing to close", async () => {
+  it("FIN-12@poc FR 8 (screen): a closed account has the one named control «Налаштування рахунку» and no «…» — no «Оновити залишок» (FR 15) and nothing to close", async () => {
     renderAt(
       at,
       api({
@@ -200,10 +200,9 @@ describe("FIN-12@poc d) the «…» menu of S-053", () => {
       }).client,
     );
     await screen.findByText("Закритий");
-    fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
-    expect(screen.getAllByRole("menuitem").map((i) => plain(i.textContent))).toEqual([
-      "Налаштування рахунку",
-    ]);
+    expect(screen.queryByRole("button", { name: "Ще дії" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Налаштування рахунку" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Оновити залишок|Закрити рахунок|Об’єднати/ })).toBeNull();
   });
 });
 

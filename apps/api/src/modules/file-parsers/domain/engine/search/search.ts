@@ -64,6 +64,7 @@ import {
 import { feeCell, isNet, isRateOrNumber, looseFee, uncheckedFees, type FeeCell } from "./fee.ts";
 import {
   moneyOf,
+  unreadCurrencyOf,
   type CurrencyChoice,
   type DebitedAnswer,
   type Money,
@@ -294,6 +295,10 @@ export interface SearchResult {
   readonly numberColumns: ReadonlyMap<number, NumberColumn>;
   /** Output only: what the choice of the amount and balance columns stands on; null — nothing that proves it. */
   readonly chosenBy: "proof" | "person" | null;
+  /** While no reading is shown, the one currency the currency column says the account is in; null — nothing is told. */
+  readonly unreadCurrency: string | null;
+  /** Whether a column beside the sum's may yet be a balance, once the columns are chosen. */
+  readonly balancePossible: boolean;
 }
 
 export class SearchError extends DomainError {
@@ -313,6 +318,8 @@ const MAX_KEPT_ROWS = 250_000;
  * Rows read through the ledger by all searches of one call, each search counted as one read. Past it nothing is proven.
  */
 export const MAX_READ_ROWS = 1_500_000;
+/** Rows read to tell the currency of a sum not chosen yet, over all its columns and all tables. Past it none is told. */
+export const MAX_TOLD_ROWS = 1_500_000;
 /** The walks of `enumerate` over all its calls: the table as read, with a loose fee, and under another decimal mark. */
 export const MAX_SHARED_WALKED_ROWS = 3 * MAX_WALKED_ROWS;
 
@@ -322,6 +329,8 @@ export const MAX_SHARED_WALKED_ROWS = 3 * MAX_WALKED_ROWS;
  */
 export interface Work extends SharedWalk {
   rows: number;
+  /** Apart from `rows`: a currency not told proves nothing less of the rest of the file. */
+  told: number;
   /** Rows of whole reads one choice may hold. */
   readonly kept: number;
   /** Tables as read, by what of the answers they hang on. */
@@ -338,10 +347,12 @@ type Dated = Pick<Context, "dates" | "readings"> & { readonly main: MainDates | 
 
 export const newWork = ({
   rows = MAX_READ_ROWS,
+  told = MAX_TOLD_ROWS,
   walked = MAX_SHARED_WALKED_ROWS,
   kept = MAX_KEPT_ROWS,
 } = {}): Work => ({
   rows,
+  told,
   kept,
   walked,
   cut: false,
@@ -1708,6 +1719,42 @@ function currencyOf(
   );
 }
 
+/** The currency of a table nothing is read of yet, from its settled currency column alone (`unreadCurrencyOf`). */
+function unreadCurrency(
+  { input, table, figureLines, work }: Context,
+  columns: ColumnFacts,
+  amounts: readonly AmountColumns[],
+  balance: ColumnIndex | null | undefined,
+): string | null {
+  const currencies = columns.flatMap((rule, column) =>
+    rule.basis !== "open" && rule.value === "currency" ? [column] : [],
+  );
+  return unreadCurrencyOf(
+    {
+      cells: input.cells,
+      table,
+      balance,
+      chain: false,
+      unverified: [],
+      signed: new Map(),
+      bySign: false,
+      lines: input.lines ?? [],
+      printed: figureLines.map((line) => line.mention),
+      chosenCurrency: null,
+      country: input.country ?? null,
+      answer: undefined,
+      debited: [],
+    },
+    amounts,
+    currencies,
+    (rows) => {
+      if (rows > work.told) return false;
+      work.told -= rows;
+      return true;
+    },
+  );
+}
+
 /** The reading without the rows that moved no money: what the status counts. */
 function movedOf(reading: SearchReading, { pending, voided }: RowStates): SearchReading {
   if (pending.size + voided.size === 0) return reading;
@@ -2252,5 +2299,9 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
     dateColumns: table.dates,
     numberColumns: new Map([...table.figures].map(([column, f]) => [column, f.number])),
     chosenBy: chosenBy(context, chosen),
+    unreadCurrency: reading
+      ? null
+      : unreadCurrency(context, columns, read ? [read.set.amount] : seen.amounts, balance),
+    balancePossible: typeof balance === "number" || seen.balances.length > 1,
   });
 }

@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import type { HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createSavedViewsErasure, createSavedViewsServices } from "../src/modules/saved-views/index.ts";
+import { createSavedViewsErasure } from "../src/modules/saved-views/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * DAT-01@accounts FR 7 and FR 9 (wave 5 row 8), the server part of the module `saved-views`, through the real API on a
@@ -64,17 +64,9 @@ beforeAll(async () => {
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
   const base = fakeFlags();
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...base, isEnabled: async (_householdId, flag) => !off.has(flag) },
-        authenticate: testAuthenticate,
-        savedViews: createSavedViewsServices({ audit, newId: randomUUID }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags: { ...base, isEnabled: async (_householdId, flag) => !off.has(flag) },
+    savedViews: testParts(db, { audit }).savedViews(),
   });
   await app.ready();
 });

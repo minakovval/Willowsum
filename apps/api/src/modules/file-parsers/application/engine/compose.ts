@@ -270,6 +270,19 @@ export function compose(
     ...blockOf,
     ...blocks.flatMap((block) => block.waiting.map((record) => [record, block.id] as const)),
   ]);
+  // ENG-05@engine FR 5: before a sum is chosen, the currency column alone may already say what the account is in.
+  // One pass over the tables: a hostile file holds tens of thousands of them.
+  const lastOf = new Map(tables.map((table) => [table.firstRecord, table.lastRecord]));
+  const unreadCodes = new Map(
+    statements.flatMap(({ first, result }) => {
+      const code = result!.unreadCurrency;
+      if (code === null) return [];
+      return range(first, lastOf.get(first)! + 1).map((record) => [record, code] as const);
+    }),
+  );
+  const oneOf = (codes: readonly (string | null)[]) =>
+    codes.length > 0 && codes.every((code) => code === codes[0]) ? codes[0]! : null;
+  const unreadCurrency = oneOf(reads.map((read) => read.result?.unreadCurrency ?? null));
   const taken = blocks.filter((block) => block.owner.value !== "skip");
   const twice = countedTwice(statements, blockOf, taken);
   const doubt = lost
@@ -308,7 +321,9 @@ export function compose(
       name: block.name === null ? null : masked(block.name),
       last4: block.last4,
       sheets: block.sheets.map((sheet) => masked(sheets[sheet]!.name)),
-      currency: block.currency,
+      currency:
+        block.currency ??
+        oneOf([...block.records, ...block.waiting].map((at) => unreadCodes.get(at) ?? null)),
       owner: { value: block.owner.value, basis: block.owner.basis },
       // Its rows go to another account than the one the file was uploaded into, so they must say which block they are.
       ...(block.owner.value !== null &&
@@ -319,6 +334,7 @@ export function compose(
       rows: new Set([...block.records, ...block.waiting]).size,
       example: block.records[0] ?? block.waiting[0] ?? null,
     })),
+    ...(unreadCurrency !== null && { unreadCurrency }),
     skippedSheets: skipped.map(({ name, reason }) => ({ name: masked(name), reason })),
     report: withUnplaced(
       source,
@@ -444,6 +460,8 @@ function accountsOf(
   const byHand = new Set<number>();
   // Dated rows of a table that has no operation only because its columns are not chosen yet.
   const unchosen: number[] = [];
+  /** The tables such rows are of, by their place. */
+  const waits = new Set<number>();
   const listed = tables.map((table, at) => {
     const reading = reads[at]!.result?.reading;
     for (const header of table.headerRecords) {
@@ -474,7 +492,10 @@ function accountsOf(
         // A dated total or balance line is no operation once the columns are chosen, so it names no account now.
         const line = cells[record]!;
         if (reason !== "not-read" || !datedLine(line)) continue;
-        if (line.every((cell) => wordingOf(cell) === "other")) unchosen.push(record);
+        if (line.every((cell) => wordingOf(cell) === "other")) {
+          unchosen.push(record);
+          waits.add(at);
+        }
       }
     }
     for (const { record, currency } of reading?.operations ?? []) {
@@ -511,15 +532,23 @@ function accountsOf(
       currency: input.chosenCurrency !== undefined ? input.chosenCurrency : (own.currency ?? null),
     },
   };
-  // ENG-08@engine AC 20: several accounts are asked beside the sum column, not after it. Only a sign that no balance
-  // can overrule is asked so early, so the question is never taken back once the columns are chosen.
+  // ENG-08@engine FR 4: several accounts are asked beside the sum column, not after it, on a sign that no balance can
+  // overrule, on sheets that can have no balance, or where the tables already read ask it: the others join that list at
+  // once. There a balance read later may still join two blocks; `import-sessions` then asks their owners again.
   let seen = given;
   if (unchosen.length > 0) {
     const standing = [...records];
     for (const at of unchosen) standing[at] = { ...standing[at]!, class: "operation" };
     const ahead = { ...given, ledger: { records: standing } };
     const found = decideAccounts(ahead);
-    if (found.split.basis === "open" && found.marks.length > 0) seen = ahead;
+    const early = () => {
+      if (found.marks.length > 0) return true;
+      if (found.blocks.length < 2) return false;
+      if ([...waits].every((at) => !reads[at]!.result!.balancePossible)) return true;
+      const read = decideAccounts(given);
+      return read.split.basis === "open" && read.blocks.length > 1;
+    };
+    if (found.split.basis === "open" && early()) seen = ahead;
   }
   let kept: AccountsAnswers = {};
   let reading = decideAccounts(seen, kept);

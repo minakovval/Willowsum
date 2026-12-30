@@ -1,16 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { mountApi } from "../src/api.ts";
 import { schedulerDailyTasks } from "../src/wiring.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { TECHNICAL_LIMITS } from "../src/platform/http/limits.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import {
   BULK_ITEMS_MAX,
   createBulkActionsErasure,
-  createBulkActionsServices,
   createBulkActionsWorkerQueue,
   type BulkActionHandler,
   type BulkActionsServices,
@@ -19,8 +17,9 @@ import {
   type BulkValues,
 } from "../src/modules/bulk-actions/index.ts";
 import type { HouseholdSpaces } from "../src/modules/household/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * DAT-03@poc a) (wave 2 row 17 — the server part), through the real API and worker on a real PostgreSQL. The engine is
@@ -249,26 +248,15 @@ beforeAll(async () => {
   db = await setupRealModules(4);
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
-  services = createBulkActionsServices({
+  services = testParts(db, { now: () => now, audit }).bulkActions({
     targets: [target],
     actions: [setLabel, setRaw, setHeld],
-    audit,
-    clock: { now: () => now },
-    newId: randomUUID,
     partSize: 20,
   });
   const base = fakeFlags();
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...base, isEnabled: async (_h: string, flag: string) => !off.has(flag) },
-        authenticate: testAuthenticate,
-        bulkActions: services,
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags: { ...base, isEnabled: async (_h: string, flag: string) => !off.has(flag) },
+    bulkActions: services,
   });
   await app.ready();
 });

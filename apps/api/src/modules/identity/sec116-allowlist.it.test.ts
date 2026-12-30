@@ -1,16 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { mountApi } from "../../api.ts";
-import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
-import { syntheticBreachedPasswords } from "../../platform/adapters/password-breach/index.ts";
+import { SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
 import { syntheticMailSender, type MailMessage } from "../../platform/adapters/mail/index.ts";
 import type { ModuleDatabase, ModuleQueryRunner } from "../../platform/db/module-db.ts";
-import { buildServer } from "../../platform/process/server.ts";
+import type { buildServer } from "../../platform/process/server.ts";
 import { exportedText, testTelemetryForFile } from "../../platform/telemetry/testing.ts";
 import { fakeFlags } from "../../../test/http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
 import { createAuditLog } from "../audit/index.ts";
 import type { PasswordHasher } from "./application/index.ts";
-import { argon2Hasher, createIdentityServices } from "./index.ts";
+import { argon2Hasher } from "./index.ts";
+import { testParts, testServer } from "../../../test/test-server.ts";
 
 /**
  * ACC-01@poc FR 16, AC26, AC27 (#107) on a real PostgreSQL through the real API: sign-up is open only to the
@@ -37,7 +36,6 @@ let db: RealModulesDatabase;
 let app: ReturnType<typeof buildServer>;
 let t = Date.UTC(2026, 10, 12, 14, 23, 41, 700); // not on the hour
 const mail = syntheticMailSender();
-const captcha = syntheticCaptchaVerifier();
 const flags = { ...fakeFlags(), isEnabledForAll: async () => true };
 let hashes = 0;
 const real = argon2Hasher();
@@ -97,12 +95,9 @@ let ipCounter = 0;
 const nextIp = () => `203.0.${100 + Math.floor(++ipCounter / 250)}.${ipCounter % 250}`;
 
 function makeApp(list: readonly string[]) {
-  const services = createIdentityServices({
+  const services = testParts(db).identity({
     mail,
-    captcha,
-    breaches: syntheticBreachedPasswords(),
     audit: createAuditLog(timedDatabase(db.databases.for("audit"))),
-    webOrigin: WEB,
     spaces: householdSpaces(db),
     now: () => t,
     hasher,
@@ -112,18 +107,13 @@ function makeApp(list: readonly string[]) {
     signUpAllowlist: list,
   });
   const identityDb = countingDatabase(db.databases.for("identity"));
-  return buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: {
-          for: (module: string) => (module === "identity" ? identityDb : db.databases.for(module)),
-        },
-        entitlements: "all-enabled",
-        flags,
-        identity: services,
-        allowedOrigins: new Set([WEB]),
-      }),
+  return testServer(db, {
+    databases: {
+      for: (module: string) => (module === "identity" ? identityDb : db.databases.for(module)),
+    },
+    flags,
+    identity: services,
+    authenticate: undefined,
   });
 }
 

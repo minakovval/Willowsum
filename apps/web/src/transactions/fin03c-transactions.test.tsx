@@ -605,19 +605,25 @@ describe("FIN-03@poc c): the table of «Транзакції» (S-046)", () => {
 });
 
 describe("FIN-03@poc c): header, tabs and toolbar", () => {
-  it("FIN-03@poc AC 24: while the list has no parameter menu item the toolbar has no «Параметри» button, and the list parameters are not in the page header «…» (it holds «Історія імпорту» and «Шаблони імпорту» only; UX-09 № 32)", async () => {
+  it("FIN-03@poc AC 24: while the list has no parameter menu item the toolbar has no «Параметри» button, and the list parameters are not among the page header actions («Історія імпорту» and «Шаблони імпорту» only besides the add buttons; UX-09 № 32)", async () => {
     open();
     await loaded();
     expect(within(toolbar()).queryByRole("button", { name: "Параметри" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Параметри" })).toBeNull();
     const header = screen.getByRole("heading", { level: 1 }).closest("header")!;
-    await act(async () => within(header).getByRole("button", { name: "Ще дії" }).click());
-    const items = within(screen.getByRole("menu", { name: "Ще дії" })).getAllByRole("menuitem");
-    expect(items.map((i) => i.textContent)).toEqual(["Історія імпорту", "Шаблони імпорту"]);
-    expect(items.map((i) => i.textContent).join()).not.toMatch(/Параметри|валют/);
+    const actions = [...header.querySelectorAll("a, button")].map(
+      (el) => el.getAttribute("aria-label") ?? el.textContent,
+    );
+    expect(actions).toEqual([
+      "Додати дані з файлів",
+      "Нова транзакція",
+      "Історія імпорту",
+      "Шаблони імпорту",
+    ]);
+    expect(actions.join()).not.toMatch(/Параметри|валют/);
   });
 
-  it("GRID-02@main-flows FR 1, FLW-19@main-flows FR 1, UX-09@main-flows FR 3, FIN-03@main-flows FR 7, FIN-03@poc FR 21, FIN-03@main-flows AC9: the header has the secondary «Імпортувати виписку» and the tonal «Нова транзакція» (both an icon and a label), «…» last with «Історія імпорту» and «Шаблони імпорту», no link beside the buttons; under it the tabs «Транзакції» · «До розбору» · «Пари» · «Правила»; no «+ Додати» on the page (FLW-19@poc FR 1)", async () => {
+  it("GRID-02@main-flows FR 1, FLW-19@main-flows FR 1, UX-09@main-flows FR 3, FIN-03@main-flows FR 7, FIN-03@poc FR 21, FIN-03@main-flows AC9: the header has the secondary «Імпортувати виписку» and the tonal «Нова транзакція» (both an icon and a label), after them the icon buttons «Історія імпорту» and «Шаблони імпорту» and no «…» (CMP-61), no quiet link; under it the tabs «Транзакції» · «До розбору» · «Пари» · «Правила»; no «+ Додати» on the page (FLW-19@poc FR 1)", async () => {
     open();
     await loaded();
     const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).closest("header")!;
@@ -630,18 +636,20 @@ describe("FIN-03@poc c): header, tabs and toolbar", () => {
     expect(add.className).toContain("ws-button-tonal");
     expect(add.className).toContain("ws-button-with-icon");
     expect(within(header).queryByRole("button", { name: /Додати/ })).toBeNull();
-    expect(within(header).queryByRole("link", { name: "Історія імпорту" })).toBeNull();
     expect(header.querySelector(".app-quiet-link")).toBeNull();
     const controls = [...header.querySelectorAll("a, button")];
-    const more = within(header).getByRole("button", { name: "Ще дії" });
-    expect(controls.at(-1)).toBe(more);
-    expect(controls.indexOf(imp)).toBeLessThan(controls.indexOf(add));
-    await act(async () => more.click());
-    expect(
-      within(screen.getByRole("menu", { name: "Ще дії" }))
-        .getAllByRole("menuitem")
-        .map((i) => i.textContent),
-    ).toEqual(["Історія імпорту", "Шаблони імпорту"]);
+    expect(within(header).queryByRole("button", { name: "Ще дії" })).toBeNull();
+    expect(controls.map((el) => el.getAttribute("aria-label") ?? el.textContent)).toEqual([
+      "Додати дані з файлів",
+      "Нова транзакція",
+      "Історія імпорту",
+      "Шаблони імпорту",
+    ]);
+    // The owner's choice (2026-12-30): the rare actions are icon buttons, no words.
+    expect(controls.slice(2).map((el) => [el.className, el.textContent])).toEqual([
+      ["ws-icon-button", ""],
+      ["ws-icon-button", ""],
+    ]);
     const tabs = within(screen.getByRole("tablist", { name: "Розділи транзакцій" })).getAllByRole("tab");
     expect(tabs.map((tab) => tab.textContent?.split(" · ")[0])).toEqual([
       "Транзакції",
@@ -652,14 +660,11 @@ describe("FIN-03@poc c): header, tabs and toolbar", () => {
     expect(tabs[0]!.getAttribute("aria-selected")).toBe("true");
   });
 
-  it("FIN-03@poc AC22: «Історія імпорту» in «…» opens «Імпорт», not the import wizard", async () => {
+  it("FIN-03@poc AC22: «Історія імпорту» in the header opens «Імпорт», not the import wizard", async () => {
     open();
     await loaded();
     const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).closest("header")!;
-    await act(async () => within(header).getByRole("button", { name: "Ще дії" }).click());
-    const link = within(screen.getByRole("menu", { name: "Ще дії" })).getByRole("menuitem", {
-      name: "Історія імпорту",
-    });
+    const link = within(header).getByRole("link", { name: "Історія імпорту" });
     expect(link.getAttribute("href")).toBe("#/money/transactions/import");
     go(link.getAttribute("href")!);
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Імпорт"));
@@ -695,7 +700,7 @@ describe("FIN-03@poc c): header, tabs and toolbar", () => {
     expect(screen.queryByRole("toolbar")).toBeNull();
   });
 
-  it("FIN-03@poc FR 13: one row above the table holds the search «Пошук за мерчантом, описом»; no «Колонки», no «Картки / Таблиця»; the page header has one «…» (BUD-14@poc FR 4, UX-09 № 32: «Правила» is a tab)", async () => {
+  it("FIN-03@poc FR 13: one row above the table holds the search «Пошук за мерчантом, описом»; no «Колонки», no «Картки / Таблиця»; the page header has no «…» for its two rare actions (CMP-61; BUD-14@poc FR 4, UX-09 № 32: «Правила» is a tab)", async () => {
     open();
     await loaded();
     const bar = toolbar();
@@ -706,7 +711,7 @@ describe("FIN-03@poc c): header, tabs and toolbar", () => {
     expect(within(bar).queryByRole("button", { name: "Колонки" })).toBeNull();
     expect(within(bar).queryByRole("radiogroup")).toBeNull();
     const header = screen.getByRole("heading", { level: 1 }).closest("header")!;
-    expect(within(header).getAllByRole("button", { name: "Ще дії" })).toHaveLength(1);
+    expect(within(header).queryByRole("button", { name: "Ще дії" })).toBeNull();
   });
 
   it("DAT-01@poc FR 5: the search takes at most the 200 characters the server accepts, so a long paste still gets a list, not the error state", async () => {

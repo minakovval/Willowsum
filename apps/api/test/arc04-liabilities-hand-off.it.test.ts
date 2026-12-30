@@ -1,24 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import type { HouseholdQueryRunner } from "../src/platform/db/module-db.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { schedulerDailyTasks, workerQueues } from "../src/wiring.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import {
   createLiabilities,
   createLiabilitiesErasure,
   type Liabilities,
 } from "../src/modules/liabilities/index.ts";
-import { createFxReporting } from "../src/modules/fx-rates/index.ts";
-import { createAccountsServices } from "../src/modules/accounts/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * ARC-04@poc FR 2–4 for liabilities (issue #252 item 3, the rest; #263; ADR-0015): `liabilities.register` and
@@ -34,7 +30,6 @@ const NOW = Date.parse(`${TODAY}T10:00:00Z`);
 let db: RealModulesDatabase;
 let spaces: HouseholdSpaces;
 let audit: AuditLog;
-let ledger: Ledger;
 let liabilities: Liabilities;
 let app: ReturnType<typeof buildServer>;
 
@@ -179,30 +174,8 @@ beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
-  ledger = createLedger(db.databases.for("ledger"));
   liabilities = createLiabilities(db.databases.for("liabilities"), audit);
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities,
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
-  });
+  app = testServer(db, { accounts: testParts(db, { now: () => NOW, liabilities, audit }).accounts() });
   await app.ready();
 });
 

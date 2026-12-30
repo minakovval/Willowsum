@@ -1,18 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { Money } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
-import { argon2Hasher, createIdentityServices } from "../src/modules/identity/index.ts";
+import { argon2Hasher } from "../src/modules/identity/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
-import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
+import { SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
 import { syntheticMailSender } from "../src/platform/adapters/mail/index.ts";
 import { scheduleDaily, type DailySchedule } from "../src/platform/process/daily.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { schedulerDailyTasks } from "../src/wiring.ts";
 import { fakeFlags } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
-import { syntheticBreachedPasswords } from "../src/platform/adapters/password-breach/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * NFR-12@poc: retention, on a real PostgreSQL through the real API and the scheduler's own task list
@@ -200,12 +199,8 @@ beforeAll(async () => {
   db = await setupRealModules();
   const audit = createAuditLog(db.databases.for("audit"));
   const spaces = householdSpaces(db);
-  const services = createIdentityServices({
+  const services = testParts(db, { audit }).identity({
     mail,
-    captcha: syntheticCaptchaVerifier(),
-    breaches: syntheticBreachedPasswords(),
-    audit,
-    webOrigin: WEB,
     spaces,
     now: () => t,
     hasher: argon2Hasher(),
@@ -218,17 +213,11 @@ beforeAll(async () => {
   daily = scheduleDaily(schedulerDailyTasks({ databases: db.databases, audit, spaces, now: () => t }), {
     firstDelayMs: 2 ** 31 - 1,
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...fakeFlags(), isEnabledForAll: async () => true },
-        identity: services,
-        spaces,
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags: { ...fakeFlags(), isEnabledForAll: async () => true },
+    identity: services,
+    spaces,
+    authenticate: undefined,
   });
   await app.ready();
 });

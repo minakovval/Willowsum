@@ -282,11 +282,6 @@
   color: var(--ws-brand-2);
 }
 
-/* «…» «Ще дії» sits in the row of the heading actions (canvas PocMoneyAccount), not on a line of its own. */
-.accounts-head-actions > .ws-menu-root {
-  width: auto;
-}
-
 /* The radio of an option: 16 px (`space-4`; the board draws 18 px, no token for it). */
 .aclose-option-head input {
   inline-size: var(--ws-space-4);

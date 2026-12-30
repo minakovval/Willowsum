@@ -1,17 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { Money } from "@willowsum/domain-kernel";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker, type JobStore, type WorkerQueue } from "../src/platform/queue/index.ts";
 import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import { workerQueues } from "../src/wiring.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import {
   createLedger,
   createLedgerIntegrityCheck,
@@ -19,15 +16,14 @@ import {
   type LedgerAccount,
   type PostInput,
 } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createAccountDirectory, createAccountsServices } from "../src/modules/accounts/index.ts";
+import { createFxRates } from "../src/modules/fx-rates/index.ts";
+import { createAccountDirectory } from "../src/modules/accounts/index.ts";
 import {
   createTransactionPendingPostings,
   createTransactionsErasure,
-  createTransactionsServices,
 } from "../src/modules/transactions/index.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * NFR-04@accounts «Швидкість»: the journal entries of one batch of hand-off jobs are written together and each account's
@@ -281,42 +277,15 @@ beforeAll(async () => {
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
   ledger = createLedger(db.databases.for("ledger"));
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-        }),
-        transactions: createTransactionsServices({
-          accounts: createAccountDirectory(db.databases.for("accounts")),
-          ledger,
-          totals: createListTotals({
-            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW })),
-            now: () => NOW,
-          }),
-          audit,
-          clock: { now: () => NOW },
-          rates: (requests) =>
-            createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW }).rates(requests),
-          duplicates: createDuplicateCheck(),
-          newId: randomUUID,
-          flags: fakeFlags(),
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  const parts = testParts(db, { now: () => NOW, ledger, audit });
+  app = testServer(db, {
+    accounts: parts.accounts(),
+    transactions: parts.transactions({
+      rates: (requests) =>
+        createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW }).rates(requests),
+      duplicates: createDuplicateCheck(),
+      flags: fakeFlags(),
+    }),
   });
   await app.ready();
 });

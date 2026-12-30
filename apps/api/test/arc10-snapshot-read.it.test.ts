@@ -1,29 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import type { HouseholdQueryRunner } from "../src/platform/db/module-db.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { reportsSnapshotSources, workerQueues } from "../src/wiring.ts";
 import {
   createAccountDirectory,
   createAccountList,
-  createAccountsServices,
   createCreditAccounts,
 } from "../src/modules/accounts/index.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
 import { createBudgetAccounts } from "../src/modules/budget/index.ts";
 import { createLoanInterest, type CashflowPorts } from "../src/modules/cashflow/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
 import { publishCategoriesChanged } from "../src/modules/categorization/adapters/db/publish.ts";
-import {
-  createCategorizationServices,
-  createTransactionCategories,
-} from "../src/modules/categorization/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
+import { createTransactionCategories } from "../src/modules/categorization/index.ts";
+import { createFxRates, createFxReporting } from "../src/modules/fx-rates/index.ts";
 import { createGoalFlows, createGoalSpends } from "../src/modules/goals/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import { runPass, snapshotCalculators } from "../src/modules/reports/application/index.ts";
@@ -31,22 +25,19 @@ import { databaseSnapshotStore } from "../src/modules/reports/adapters/index.ts"
 import {
   createBudgetTransactions,
   createCashflowMovements,
-  createTransactionLookup,
   createTransactionPairing,
-  createTransactionsServices,
   createTransferCandidates,
 } from "../src/modules/transactions/index.ts";
 import { holdTx } from "../src/modules/transfer-matching/adapters/db/hold-store.ts";
 import { refundTx } from "../src/modules/transfer-matching/adapters/db/refund-store.ts";
 import {
   createRefundPairLookup,
-  createTransferMatchingServices,
   createTransferProposalSides,
 } from "../src/modules/transfer-matching/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { leakNumber, leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * ARC-10@accounts FR 2 on PostgreSQL: the read of the net-worth snapshots, who may read them, and that a change of the
@@ -196,7 +187,6 @@ beforeAll(async () => {
   const audit = createAuditLog(db.databases.for("audit"));
   const ledger = createLedger(db.databases.for("ledger"));
   const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
-  const lookup = createTransactionLookup(db.databases.for("transactions"));
   const fx = createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now });
   const rates = createFxRates({ db: db.databases.for("fx-rates"), now: clock.now });
   const ports: CashflowPorts = {
@@ -223,46 +213,21 @@ beforeAll(async () => {
     ledger,
   };
   loanInterest = createLoanInterest(ports);
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...fakeFlags(), isEnabled: async (_h: string, flag: string) => !flagsOff.has(flag) },
-        authenticate: testAuthenticate,
-        allowedOrigins: new Set([WEB]),
-        reports: { today: async () => TODAY },
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx,
-          audit,
-          clock,
-          newId: randomUUID,
-          loanInterest,
-        }),
-        transactions: createTransactionsServices({
-          accounts: createAccountDirectory(db.databases.for("accounts")),
-          ledger,
-          totals: createListTotals({ rates: officialDatedRates(rates), now: clock.now }),
-          audit,
-          clock,
-          newId: randomUUID,
-          categories: directory,
-          flags: fakeFlags(),
-          rates: (requests) => rates.rates(requests),
-        }),
-        categories: createCategoriesServices({ audit, clock, newId: randomUUID, usage: [] }),
-        categorization: createCategorizationServices({ transactions: lookup, categories: directory, audit }),
-        transferMatching: createTransferMatchingServices({
-          candidates: createTransferCandidates(db.databases.for("transactions")),
-          rates: (requests) => rates.rates(requests),
-        }),
-      }),
+  const parts = testParts(db, { clock, ledger, audit, fx, fxRates: rates, categoryDirectory: directory });
+  app = testServer(db, {
+    flags: { ...fakeFlags(), isEnabled: async (_h: string, flag: string) => !flagsOff.has(flag) },
+    reports: { today: async () => TODAY },
+    accounts: parts.accounts({
+      loanInterest,
+    }),
+    transactions: parts.transactions({
+      categories: directory,
+      flags: fakeFlags(),
+      rates: (requests) => rates.rates(requests),
+    }),
+    categories: parts.categories(),
+    categorization: parts.categorization(),
+    transferMatching: parts.transferMatching(),
   });
   await app.ready();
 });

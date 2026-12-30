@@ -1,16 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxReporting } from "../src/modules/fx-rates/index.ts";
-import { createAccountsServices } from "../src/modules/accounts/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * FIN-12@poc FR 7 (follow-up of #920, issue #923): «Перенести на інший рахунок» with account ids in upper case, through
@@ -67,30 +62,8 @@ beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
-  const ledger = createLedger(db.databases.for("ledger"));
-  const services = createAccountsServices({
-    walletUsage: [],
-    pendingPostings: [],
-    ledger,
-    liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-    keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-    fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-    audit,
-    clock: { now: () => NOW },
-    newId: randomUUID,
-  });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts: services,
-        allowedOrigins: new Set([WEB]),
-      }),
-  });
+  const services = testParts(db, { now: () => NOW, audit }).accounts();
+  app = testServer(db, { accounts: services });
   await app.ready();
 });
 

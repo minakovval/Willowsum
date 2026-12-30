@@ -6,10 +6,10 @@ import {
   FitAmount,
   Icon,
   isIconName,
-  MenuButton,
   Skeleton,
   Tooltip,
   TransactionRow,
+  MoreActions,
 } from "@willowsum/ui";
 import {
   ACCOUNTS,
@@ -303,7 +303,8 @@ function Head({ account: a, onOpen }: { account: AccountDetail; onOpen: (dialog:
 /**
  * «…» «Ще дії» (GRID-02@PoC FR 15, AC9; CMP-61 «Кнопка «…»»; canvas PocMoneyAccount): «Оновити залишок» (S-055a) and
  * «Об'єднати з іншим рахунком» (FIN-12@PoC FR 12) and «Закрити рахунок» (S-055), the dangerous one last after a
- * separator. «Об'єднати» is also meant for the account settings (S-054), which have no page yet (PR body).
+ * separator. «Об'єднати» is also meant for the account settings (S-054), which have no page yet (PR body). A closed
+ * account has the settings only: a button with that name, not a menu (CMP-61 AC11).
  */
 function MoreMenu({
   onOpen,
@@ -316,13 +317,7 @@ function MoreMenu({
 }) {
   const t = useT();
   return (
-    <MenuButton
-      menuLabel={t("accountCard.more")}
-      ariaLabel={t("accountCard.more")}
-      title={t("accountCard.more")}
-      placement="down"
-      align="end"
-      className="ws-icon-button"
+    <MoreActions
       items={[
         { id: "settings", label: t("accountCard.settings"), icon: "settings", href: settingsHref },
         // FIN-12@PoC FR 8, FR 15: a closed account is read only — no «Оновити залишок», nothing to merge or close.
@@ -350,9 +345,7 @@ function MoreMenu({
               },
             ] as const)),
       ]}
-    >
-      <Icon name="more" size={16} inButton />
-    </MenuButton>
+    />
   );
 }
 

@@ -1,30 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { workerQueues } from "../src/wiring.ts";
-import { createAccountDirectory, createAccountsServices } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
-import {
-  createCategorizationServices,
-  createTransactionCategories,
-} from "../src/modules/categorization/index.ts";
-import { createGoalsServices } from "../src/modules/goals/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import {
-  createGoalTransactions,
-  createTransactionLookup,
-  createTransactionsServices,
-} from "../src/modules/transactions/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createFxRates, createFxReporting } from "../src/modules/fx-rates/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createTransactionCategories } from "../src/modules/categorization/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createGoalTransactions, createTransactionLookup } from "../src/modules/transactions/index.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * Security review of #2373 (BUD-05@poc FR 10, AC16): which operations move the window of the average, the refusal of a
@@ -147,63 +134,25 @@ beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
-  const ledger = createLedger(db.databases.for("ledger"));
-  const accounts = createAccountDirectory(db.databases.for("accounts"));
   const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
-          audit,
-          clock,
-          newId: randomUUID,
-        }),
-        transactions: createTransactionsServices({
-          accounts,
-          ledger,
-          totals: createListTotals({
-            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: clock.now })),
-            now: clock.now,
-          }),
-          rates: (requests) =>
-            createFxRates({ db: db.databases.for("fx-rates"), now: clock.now }).rates(requests),
-          audit,
-          clock,
-          newId: randomUUID,
-        }),
-        categories: createCategoriesServices({ audit, clock, newId: randomUUID, usage: [] }),
-        categorization: createCategorizationServices({
-          transactions: createTransactionLookup(db.databases.for("transactions")),
-          categories: directory,
-          audit,
-        }),
-        goals: createGoalsServices({
-          accounts,
-          ledger,
-          transactions: createTransactionLookup(db.databases.for("transactions")),
-          reads: {
-            transactions: createGoalTransactions(db.databases.for("transactions")),
-            fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
-            categorization: createTransactionCategories(db.databases.for("categorization")),
-            categories: directory,
-          },
-          audit,
-          clock,
-          newId: randomUUID,
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  const parts = testParts(db, { clock, audit, categoryDirectory: directory });
+  app = testServer(db, {
+    accounts: parts.accounts(),
+    transactions: parts.transactions({
+      rates: (requests) =>
+        createFxRates({ db: db.databases.for("fx-rates"), now: clock.now }).rates(requests),
+    }),
+    categories: parts.categories(),
+    categorization: parts.categorization(),
+    goals: parts.goals({
+      transactions: createTransactionLookup(db.databases.for("transactions")),
+      reads: {
+        transactions: createGoalTransactions(db.databases.for("transactions")),
+        fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
+        categorization: createTransactionCategories(db.databases.for("categorization")),
+        categories: directory,
+      },
+    }),
   });
   await app.ready();
 });

@@ -1,16 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
-import { createAuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxReporting } from "../src/modules/fx-rates/index.ts";
-import { createAccountsServices, createNetWorthHoldings } from "../src/modules/accounts/index.ts";
+import { createNetWorthHoldings } from "../src/modules/accounts/index.ts";
 import { accountsTx } from "../src/modules/accounts/adapters/db/store.ts";
 import {
   ENTRY_RECORDED_JOB,
@@ -20,6 +15,7 @@ import {
 import { computeHistory, computeNetWorth, runPass } from "../src/modules/reports/application/index.ts";
 import { createReportsRecovery, createSnapshotReader } from "../src/modules/reports/index.ts";
 import { reportsSnapshotSources } from "../src/wiring.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * Security review of #2148 (C11 part 2b), the reviewer's tests: the snapshot read stays in its
@@ -68,30 +64,8 @@ async function createAccount(space: Space, name: string, amount: string, currenc
 beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
-  const audit = createAuditLog(db.databases.for("audit"));
-  const services = createAccountsServices({
-    walletUsage: [],
-    pendingPostings: [],
-    ledger: createLedger(db.databases.for("ledger")),
-    liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-    keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-    fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
-    audit,
-    clock,
-    newId: randomUUID,
-  });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts: services,
-        allowedOrigins: new Set([WEB]),
-      }),
-  });
+  const services = testParts(db, { clock }).accounts();
+  app = testServer(db, { accounts: services });
   await app.ready();
 });
 

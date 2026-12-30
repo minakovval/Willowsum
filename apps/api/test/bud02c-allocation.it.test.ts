@@ -1,40 +1,24 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Money } from "@willowsum/domain-kernel";
-import { mountApi } from "../src/api.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { workerQueues } from "../src/wiring.ts";
-import {
-  createAccountDirectory,
-  createAccountList,
-  createAccountsServices,
-} from "../src/modules/accounts/index.ts";
+import { createAccountList } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import {
   createBudgetCategoryUsage,
-  createBudgetServices,
   type PeriodObligations,
   type BudgetServices,
 } from "../src/modules/budget/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
-import {
-  createCategorizationServices,
-  createTransactionCategories,
-} from "../src/modules/categorization/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import {
-  createBudgetTransactions,
-  createTransactionLookup,
-  createTransactionsServices,
-} from "../src/modules/transactions/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createTransactionCategories } from "../src/modules/categorization/index.ts";
+import { createFxReporting } from "../src/modules/fx-rates/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createBudgetTransactions } from "../src/modules/transactions/index.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /** BUD-01 FR 12: the budget services the category delete removes limits with (created with the server). */
 let budgetServices: BudgetServices;
@@ -181,78 +165,41 @@ beforeAll(async () => {
   db = await setupRealModules(8);
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
-  const ledger = createLedger(db.databases.for("ledger"));
-  const accounts = createAccountDirectory(db.databases.for("accounts"));
   const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
-  const lookup = createTransactionLookup(db.databases.for("transactions"));
   const fx = createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now });
+  const parts = testParts(db, { clock, audit, fx, categoryDirectory: directory });
   const server = (withObligations: boolean) =>
-    buildServer({
-      readiness: async () => ({ ready: true }),
-      api: (a) =>
-        mountApi(a, {
-          databases: db.databases,
-          entitlements: "all-enabled",
-          flags: fakeFlags(),
-          authenticate: testAuthenticate,
-          accounts: createAccountsServices({
-            walletUsage: [],
-            pendingPostings: [],
-            ledger,
-            liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-            keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-            fx,
-            audit,
-            clock,
-            newId: randomUUID,
-          }),
-          transactions: createTransactionsServices({
-            accounts,
-            ledger,
-            totals: createListTotals({
-              rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: clock.now })),
-              now: clock.now,
-            }),
-            audit,
-            clock,
-            newId: randomUUID,
-            categories: directory,
-            flags: fakeFlags(),
-          }),
-          categories: createCategoriesServices({
-            audit,
-            clock,
-            newId: randomUUID,
-            usage: [createBudgetCategoryUsage(db.databases.for("budget"), () => budgetServices)],
-          }),
-          categorization: createCategorizationServices({
-            transactions: lookup,
-            categories: directory,
-            audit,
-          }),
-          budget: (budgetServices = createBudgetServices({
-            planEnabled: async () => true,
-            categories: directory,
-            accounts: createAccountList(db.databases.for("accounts")),
-            transactions: createBudgetTransactions(db.databases.for("transactions")),
-            categorization: createTransactionCategories(db.databases.for("categorization")),
-            fx,
-            audit,
-            clock,
-            newId: randomUUID,
-            ...(withObligations
-              ? {
-                  obligations: {
-                    async month(householdId: string, period: string, currency: string, from?: string) {
-                      seen.push({ householdId, period, currency, ...(from ? { from } : {}) });
-                      return owed(period, from);
-                    },
-                  },
-                }
-              : {}),
-          })),
-          allowedOrigins: new Set([WEB]),
-        }),
+    testServer(db, {
+      accounts: parts.accounts(),
+      transactions: parts.transactions({
+        categories: directory,
+        flags: fakeFlags(),
+      }),
+      categories: parts.categories({
+        usage: [createBudgetCategoryUsage(db.databases.for("budget"), () => budgetServices)],
+      }),
+      categorization: parts.categorization(),
+      budget: (budgetServices = parts.budget({
+        planEnabled: async () => true,
+        categories: directory,
+        accounts: createAccountList(db.databases.for("accounts")),
+        transactions: createBudgetTransactions(db.databases.for("transactions")),
+        categorization: createTransactionCategories(db.databases.for("categorization")),
+        fx,
+        audit,
+        clock,
+        newId: randomUUID,
+        ...(withObligations
+          ? {
+              obligations: {
+                async month(householdId: string, period: string, currency: string, from?: string) {
+                  seen.push({ householdId, period, currency, ...(from ? { from } : {}) });
+                  return owed(period, from);
+                },
+              },
+            }
+          : {}),
+      })),
     });
   app = server(true);
   bare = server(false);

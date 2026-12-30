@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { apiRoutes, mountApi } from "../../api.ts";
-import { buildServer } from "../../platform/process/server.ts";
+import { apiRoutes } from "../../api.ts";
+import type { buildServer } from "../../platform/process/server.ts";
 import { isPublic } from "../../platform/http/route.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "../../../test/http.ts";
+import { fakeFlags, principalHeader } from "../../../test/http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
 import { createAuditLog, type AuditLog } from "../audit/index.ts";
-import { createHouseholdServices, type HouseholdSpaces } from "./index.ts";
+import type { HouseholdSpaces } from "./index.ts";
 import { leakText } from "../../../test/leak-text.ts";
+import { testParts, testServer } from "../../../test/test-server.ts";
 
 /**
  * ACC-08@poc FR 2, FR 4, FR 5 and AC5, server side, through the real API on a real PostgreSQL: the space's name for
@@ -77,17 +78,9 @@ beforeAll(async () => {
     },
   };
   const base = fakeFlags();
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...base, isEnabled: async (_householdId, flag) => !off.has(flag) },
-        authenticate: testAuthenticate,
-        household: createHouseholdServices({ audit: flaky }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags: { ...base, isEnabled: async (_householdId, flag) => !off.has(flag) },
+    household: testParts(db).household({ audit: flaky }),
   });
   await app.ready();
 });

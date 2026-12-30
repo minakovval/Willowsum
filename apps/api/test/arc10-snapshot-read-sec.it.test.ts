@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import type { HouseholdQueryRunner } from "../src/platform/db/module-db.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { categorizationTx } from "../src/modules/categorization/adapters/db/store.ts";
 import { reviewRulesTx } from "../src/modules/categorization/adapters/db/review-rules.ts";
 import {
@@ -17,9 +16,10 @@ import { transactionsTx } from "../src/modules/transactions/adapters/db/store.ts
 import { holdTx } from "../src/modules/transfer-matching/adapters/db/hold-store.ts";
 import { refundTx } from "../src/modules/transfer-matching/adapters/db/refund-store.ts";
 import { createTransferMatchingErasure } from "../src/modules/transfer-matching/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { leakNumber, leakText } from "./leak-text.ts";
 import { setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testServer } from "./test-server.ts";
 
 /**
  * Security review of #2272 (ARC-10@accounts FR 2, #2212), the reviewer's tests: a scoped member leaves no trace and
@@ -77,22 +77,13 @@ async function computed(householdId: string, date = TODAY): Promise<void> {
 
 beforeAll(async () => {
   db = await setupRealModules(10);
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        allowedOrigins: new Set(["http://localhost:5173"]),
-        reports: {
-          today: async () => {
-            todayCalls += 1;
-            return TODAY;
-          },
-        },
-      }),
+  app = testServer(db, {
+    reports: {
+      today: async () => {
+        todayCalls += 1;
+        return TODAY;
+      },
+    },
   });
   await app.ready();
 });

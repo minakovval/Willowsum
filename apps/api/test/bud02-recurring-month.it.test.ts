@@ -1,42 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { workerQueues } from "../src/wiring.ts";
-import {
-  createAccountDirectory,
-  createAccountsServices,
-  createCreditAccounts,
-} from "../src/modules/accounts/index.ts";
+import { createCreditAccounts } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
-import {
-  createCategorizationServices,
-  createTransactionCategories,
-} from "../src/modules/categorization/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createMerchantDirectory, createMerchantsServices } from "../src/modules/merchants/index.ts";
-import {
-  createRecurringCategoryUsage,
-  createRecurringLoans,
-  createRecurringServices,
-} from "../src/modules/recurring/index.ts";
-import {
-  createAccountInflows,
-  createTransactionHistory,
-  createTransactionLookup,
-  createTransactionsServices,
-  createTransactionTexts,
-} from "../src/modules/transactions/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createRecurringCategoryUsage, createRecurringLoans } from "../src/modules/recurring/index.ts";
+import { createAccountInflows } from "../src/modules/transactions/index.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * BUD-02@poc FR 9 (#1046 item 1; wave 4 row 12): `GET /v1/recurring/months/{month}` — the card «Регулярні платежі» of
@@ -200,75 +178,29 @@ beforeAll(async () => {
   audit = createAuditLog(db.databases.for("audit"));
   const ledger = createLedger(db.databases.for("ledger"));
   const liabilities = createLiabilities(db.databases.for("liabilities"), audit);
-  const fx = createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now });
   const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
-  const recurring = createRecurringServices({
-    history: createTransactionHistory(db.databases.for("transactions")),
-    transactionCategories: createTransactionCategories(db.databases.for("categorization")),
-    fx,
-    merchants: createMerchantDirectory(db.databases.for("merchants")),
-    accounts: createAccountDirectory(db.databases.for("accounts")),
-    categories: directory,
+  const parts = testParts(db, { clock, categoryDirectory: directory, audit, ledger, liabilities });
+  const recurring = parts.recurring({
     loans: createRecurringLoans({
       credit: createCreditAccounts(db.databases.for("accounts")),
       liabilities,
       inflows: createAccountInflows(db.databases.for("transactions")),
       ledger,
     }),
-    audit,
-    clock,
-    newId: randomUUID,
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...fakeFlags(), isEnabled: async (_h: string, flag: string) => !flagsOff.has(flag) },
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities,
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx,
-          audit,
-          clock,
-          newId: randomUUID,
-        }),
-        transactions: createTransactionsServices({
-          accounts: createAccountDirectory(db.databases.for("accounts")),
-          ledger,
-          totals: createListTotals({
-            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: clock.now })),
-            now: clock.now,
-          }),
-          audit,
-          clock,
-          newId: randomUUID,
-          categories: directory,
-          flags: fakeFlags(),
-        }),
-        merchants: createMerchantsServices({
-          transactions: createTransactionTexts(db.databases.for("transactions")),
-          audit,
-        }),
-        categories: createCategoriesServices({
-          audit,
-          clock,
-          newId: randomUUID,
-          usage: [createRecurringCategoryUsage(db.databases.for("recurring"))],
-        }),
-        categorization: createCategorizationServices({
-          transactions: createTransactionLookup(db.databases.for("transactions")),
-          categories: directory,
-          audit,
-        }),
-        recurring,
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags: { ...fakeFlags(), isEnabled: async (_h: string, flag: string) => !flagsOff.has(flag) },
+    accounts: parts.accounts(),
+    transactions: parts.transactions({
+      categories: directory,
+      flags: fakeFlags(),
+    }),
+    merchants: parts.merchants(),
+    categories: parts.categories({
+      usage: [createRecurringCategoryUsage(db.databases.for("recurring"))],
+    }),
+    categorization: parts.categorization(),
+    recurring,
   });
   await app.ready();
 });

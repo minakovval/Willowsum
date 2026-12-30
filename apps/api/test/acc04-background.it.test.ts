@@ -2,11 +2,10 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
 import { createHouseholdSpaces } from "../src/modules/household/index.ts";
-import { argon2Hasher, createIdentityServices } from "../src/modules/identity/index.ts";
-import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
+import { argon2Hasher } from "../src/modules/identity/index.ts";
+import { SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { syntheticMailSender } from "../src/platform/adapters/mail/index.ts";
 import { CONTEXT_ROLE } from "../src/platform/db/isolation.ts";
@@ -14,7 +13,7 @@ import { enableContextLogin, enableModuleLogin, migrate } from "../src/platform/
 import { ModuleDatabases } from "../src/platform/db/module-db.ts";
 import { moduleRoleName } from "../src/platform/modules/rules.ts";
 import { createWorker, enqueueJob, type Worker } from "../src/platform/queue/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { urlAs } from "./db.ts";
 import { fakeFlags } from "./http.ts";
 import {
@@ -27,7 +26,7 @@ import {
   type Behaviour,
 } from "./queue-fixture.ts";
 import { migrateRealModules, realModules, createRealModulesDatabase } from "./real-modules.ts";
-import { syntheticBreachedPasswords } from "../src/platform/adapters/password-breach/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * ACC-04@poc AC4 and the edge case of a long background operation, on a real PostgreSQL: an operation the user
@@ -91,30 +90,23 @@ beforeAll(async () => {
   });
   const audit = createAuditLog(databases.for("audit"));
   const spaces = createHouseholdSpaces(databases.for("household"), audit, localKeyManagement());
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases,
-        entitlements: "all-enabled",
-        flags: { ...fakeFlags(), isEnabledForAll: async () => true },
-        identity: createIdentityServices({
-          mail,
-          captcha: syntheticCaptchaVerifier(),
-          breaches: syntheticBreachedPasswords(),
-          audit,
-          webOrigin: WEB,
-          spaces,
-          now: () => t,
-          hasher: argon2Hasher(),
-          deliver: (task) => {
-            pending.push(task());
-          },
-        }),
+  app = testServer(
+    { databases },
+    {
+      flags: { ...fakeFlags(), isEnabledForAll: async () => true },
+      identity: testParts({ databases }, { audit }).identity({
+        mail,
         spaces,
-        allowedOrigins: new Set([WEB]),
+        now: () => t,
+        hasher: argon2Hasher(),
+        deliver: (task) => {
+          pending.push(task());
+        },
       }),
-  });
+      spaces,
+      authenticate: undefined,
+    },
+  );
   await app.ready();
   b = behaviour();
   worker = createWorker({

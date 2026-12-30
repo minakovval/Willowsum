@@ -1,34 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
-import { createTransactionCategories } from "../src/modules/categorization/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createAccountDirectory, createAccountsServices } from "../src/modules/accounts/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
-import { createMerchantDirectory, createMerchantsServices } from "../src/modules/merchants/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
 import {
   createRecurringCategoryUsage,
   createRecurringErasure,
-  createRecurringServices,
   createRecurringWorkerQueue,
   HAND_OFF_JOB,
 } from "../src/modules/recurring/index.ts";
-import {
-  createTransactionHistory,
-  createTransactionsServices,
-  createTransactionTexts,
-} from "../src/modules/transactions/index.ts";
 import { listProposals, rejectProposal } from "../src/modules/recurring/application/index.ts";
 import { recurringTx } from "../src/modules/recurring/adapters/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * sec324 (security review of #324, BUD-07@poc a2): idempotency keys of the new create routes, the merchant lock,
@@ -157,7 +143,6 @@ beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
-  const ledger = createLedger(db.databases.for("ledger"));
   const base = fakeFlags();
   const isEnabled = async (_householdId: string, flag: string) => !off.has(flag);
   const categories = createCategoryDirectory({
@@ -165,61 +150,19 @@ beforeAll(async () => {
     audit,
     newId: randomUUID,
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...base, isEnabled },
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          walletUsage: [],
-          pendingPostings: [],
-        }),
-        transactions: createTransactionsServices({
-          accounts: createAccountDirectory(db.databases.for("accounts")),
-          ledger,
-          totals: createListTotals({
-            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW })),
-            now: () => NOW,
-          }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          categories,
-          flags: { isEnabled },
-        }),
-        merchants: createMerchantsServices({
-          transactions: createTransactionTexts(db.databases.for("transactions")),
-          audit,
-        }),
-        categories: createCategoriesServices({
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          usage: [createRecurringCategoryUsage(db.databases.for("recurring"))],
-        }),
-        recurring: createRecurringServices({
-          history: createTransactionHistory(db.databases.for("transactions")),
-          merchants: createMerchantDirectory(db.databases.for("merchants")),
-          accounts: createAccountDirectory(db.databases.for("accounts")),
-          categories,
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          transactionCategories: createTransactionCategories(db.databases.for("categorization")),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  const parts = testParts(db, { now: () => NOW, audit, categoryDirectory: categories });
+  app = testServer(db, {
+    flags: { ...base, isEnabled },
+    accounts: parts.accounts(),
+    transactions: parts.transactions({
+      categories,
+      flags: { isEnabled },
+    }),
+    merchants: parts.merchants(),
+    categories: parts.categories({
+      usage: [createRecurringCategoryUsage(db.databases.for("recurring"))],
+    }),
+    recurring: parts.recurring(),
   });
   await app.ready();
 });
@@ -450,17 +393,7 @@ describe("sec324: the merchant lock holds a second decision until the first comm
     const space = await newSpace();
     const account = await createAccount(space);
     await streaming(space, account);
-    const services = createRecurringServices({
-      history: createTransactionHistory(db.databases.for("transactions")),
-      merchants: createMerchantDirectory(db.databases.for("merchants")),
-      accounts: createAccountDirectory(db.databases.for("accounts")),
-      categories: createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID }),
-      audit,
-      clock: { now: () => NOW },
-      newId: randomUUID,
-      transactionCategories: createTransactionCategories(db.databases.for("categorization")),
-      fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-    });
+    const services = testParts(db, { now: () => NOW, audit }).recurring();
     const {
       items: [proposal],
     } = await listProposals(services.deps, space.householdId);
