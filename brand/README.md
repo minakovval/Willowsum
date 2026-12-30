@@ -15,7 +15,9 @@ Never edit a generated file.
 The command writes the name into the web app, letters, alerts and the placeholder page, and the address (`appHost`)
 into `infra/`: the proxy site, `deploy`, `setup.sh`, the edge `app_host` and one output description.
 It does **not** change DNS, certificates, Cloudflare, the mail domain, `WS_MAIL_FROM` on the server, letters already
-sent, the texts of `docs/ops/`, or technical names (packages, `/opt/willowsum`, database, services).
+sent, the texts of `docs/ops/`, the budget alert in `infra/start-owner/limits.tf`, or technical names (packages,
+`/opt/willowsum`, database, services). `senderName` is the agreed sender name; no code reads it, the server sends with
+the name in `WS_MAIL_FROM`.
 
 A new address: 1) the domain is ready first (DNS points to the server, mail domain verified); 2) set `appHost`;
 3) run the command; 4) merge; 5) deploy (the owner runs `setup.sh` again for the proxy; `WS_MAIL_FROM` and

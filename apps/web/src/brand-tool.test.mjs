@@ -196,6 +196,7 @@ describe("DS-02@poc the brand comes from one source", () => {
       "*.example",
       "-a.example",
       "a..b",
+      "A.example",
     ];
     for (const appHost of [...bad, "a.example b", "a.example;id", "$(id).example", "a.example\n"]) {
       write("brand/brand.json", JSON.stringify({ ...brand, appHost }));
@@ -233,6 +234,12 @@ describe("DS-02@poc the brand comes from one source", () => {
         "<",
         ">",
         "&",
+        "(",
+        ")",
+        ";",
+        "|",
+        "\u202e",
+        "\u200b",
         "\n",
         "\r",
         "\t",

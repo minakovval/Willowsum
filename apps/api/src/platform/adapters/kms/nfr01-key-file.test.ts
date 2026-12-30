@@ -95,6 +95,11 @@ describe("NFR-01@poc FR 2: the installation's random master key in a file", () =
     expect(readFileSync(a, "utf8")).not.toBe(readFileSync(b, "utf8"));
   });
 
+  it("NFR-01@poc FR 2: the fixed label is this exact text, whatever the brand: wraps made with it stay readable", async () => {
+    const wrapped = await localKeyManagement().wrap(randomBytes(32), { space: SPACE });
+    expect(unwrapWithFixedLabel(wrapped.masterKeyVersion, wrapped.ciphertext, SPACE)).toBe(true);
+  });
+
   it("NFR-01@poc FR 2: a database copy together with the repository unwraps no space key", async () => {
     const kms = fileKeyManagement({ file: fresh() });
     const wrapped = await kms.wrap(randomBytes(32), { space: SPACE });
