@@ -1,17 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { Decimal } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
-import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxReporting } from "../src/modules/fx-rates/index.ts";
-import { createAccountsServices } from "../src/modules/accounts/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * Security review of PR #218 (FIN-01@poc b): the rate date shown, a rate published ahead of its day, and a scoped
@@ -26,8 +20,6 @@ const EUR_UAH = "43.94491";
 
 let db: RealModulesDatabase;
 let spaces: HouseholdSpaces;
-let audit: AuditLog;
-let ledger: Ledger;
 let app: ReturnType<typeof buildServer>;
 let now = NOW;
 const off = new Set<string>();
@@ -111,31 +103,11 @@ async function seedRates(rows: [date: string, currency: string, rate: string][])
 beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
-  audit = createAuditLog(db.databases.for("audit"));
-  ledger = createLedger(db.databases.for("ledger"));
   const base = fakeFlags();
   const clock = { now: () => now };
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...base, isEnabled: async (_householdId, flag) => !off.has(flag) },
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
-          audit,
-          clock,
-          newId: randomUUID,
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags: { ...base, isEnabled: async (_householdId, flag) => !off.has(flag) },
+    accounts: testParts(db, { clock }).accounts(),
   });
   await app.ready();
 });

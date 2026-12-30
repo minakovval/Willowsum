@@ -1,19 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { workerQueues } from "../src/wiring.ts";
-import { createAccountsServices, createCreditAccounts } from "../src/modules/accounts/index.ts";
-import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createDebtPayoffServices } from "../src/modules/debt-payoff/index.ts";
-import { createFxReporting } from "../src/modules/fx-rates/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * BUD-19@poc FR 9, EC3 and FIN-01@poc FR 3 (owner decision 2026-11-29): the field «Ставка змінна» of a loan through the
@@ -28,7 +21,6 @@ const clock = { now: () => now };
 
 let db: RealModulesDatabase;
 let spaces: HouseholdSpaces;
-let audit: AuditLog;
 let app: ReturnType<typeof buildServer>;
 
 interface Space {
@@ -129,40 +121,8 @@ async function n(sql: string, ...values: unknown[]): Promise<number> {
 beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
-  audit = createAuditLog(db.databases.for("audit"));
-  const ledger = createLedger(db.databases.for("ledger"));
-  const liabilities = createLiabilities(db.databases.for("liabilities"), audit);
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities,
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
-          audit,
-          clock,
-          newId: randomUUID,
-        }),
-        debtPayoff: createDebtPayoffServices({
-          accounts: createCreditAccounts(db.databases.for("accounts")),
-          liabilities,
-          ledger,
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
-          audit,
-          clock,
-          newId: randomUUID,
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
-  });
+  const parts = testParts(db, { clock });
+  app = testServer(db, { accounts: parts.accounts(), debtPayoff: parts.debtPayoff() });
   await app.ready();
 });
 

@@ -2,24 +2,15 @@ import { randomUUID } from "node:crypto";
 import { Money } from "@willowsum/domain-kernel";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { workerQueues } from "../src/wiring.ts";
-import {
-  createAccountDirectory,
-  createAccountsServices,
-  lockAccounts,
-} from "../src/modules/accounts/index.ts";
-import { createAuditLog } from "../src/modules/audit/index.ts";
-import { createFxReporting } from "../src/modules/fx-rates/index.ts";
-import { createGoalsServices } from "../src/modules/goals/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import { lockAccounts } from "../src/modules/accounts/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * BUD-05@poc FR 3 (the envelopes of an account never exceed its balance) with #298 «Залишок читається поза
@@ -86,40 +77,17 @@ async function savings(space: Space, amount: string): Promise<string> {
 beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
-  const audit = createAuditLog(db.databases.for("audit"));
   const ledger = createLedger(db.databases.for("ledger"));
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
-          audit,
-          clock,
-          newId: randomUUID,
-        }),
-        goals: createGoalsServices({
-          accounts: createAccountDirectory(db.databases.for("accounts")),
-          ledger: {
-            ...ledger,
-            balanceAt: async (...args: Parameters<typeof ledger.balanceAt>) =>
-              changedBalance ?? ledger.balanceAt(...args),
-          },
-          audit,
-          clock,
-          newId: randomUUID,
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  const parts = testParts(db, { clock, ledger });
+  app = testServer(db, {
+    accounts: parts.accounts(),
+    goals: parts.goals({
+      ledger: {
+        ...ledger,
+        balanceAt: async (...args: Parameters<typeof ledger.balanceAt>) =>
+          changedBalance ?? ledger.balanceAt(...args),
+      },
+    }),
   });
   await app.ready();
 });

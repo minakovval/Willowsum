@@ -1,16 +1,14 @@
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../../api.ts";
-import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
+import { SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
 import { syntheticMailSender } from "../../platform/adapters/mail/index.ts";
 import { httpBreachedPasswords } from "../../platform/adapters/password-breach/index.ts";
 import { recordingFetch } from "../../platform/adapters/testing.ts";
-import { buildServer } from "../../platform/process/server.ts";
+import type { buildServer } from "../../platform/process/server.ts";
 import { fakeFlags } from "../../../test/http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
-import { createAuditLog } from "../audit/index.ts";
 import { passwordChangedInProfileLetter } from "./domain/index.ts";
-import { createIdentityServices } from "./index.ts";
+import { testParts, testServer } from "../../../test/test-server.ts";
 
 /**
  * NFR-01@accounts FR 6, ACC-01@accounts FR 20 and ACC-05@accounts FR 6 on a real PostgreSQL through the real API:
@@ -162,17 +160,14 @@ const comparable = (res: Res) => ({
 beforeAll(async () => {
   db = await setupRealModules(4);
   const spaces = householdSpaces(db);
-  const services = createIdentityServices({
+  const services = testParts(db).identity({
     mail,
-    captcha: syntheticCaptchaVerifier(),
     breaches: httpBreachedPasswords({
       baseUrl: "https://breach.test",
       fetch: provider.fetch,
       // The breaker stays closed: each test sees its own provider's answer.
       policy: { breaker: { failureThreshold: 1000 } },
     }),
-    audit: createAuditLog(db.databases.for("audit")),
-    webOrigin: WEB,
     spaces,
     signUpAllowlist: LISTED,
     now: () => t,
@@ -180,17 +175,11 @@ beforeAll(async () => {
       pending.push(task());
     },
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...fakeFlags(), isEnabledForAll: async () => true },
-        identity: services,
-        spaces,
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags: { ...fakeFlags(), isEnabledForAll: async () => true },
+    identity: services,
+    spaces,
+    authenticate: undefined,
   });
   await app.ready();
 });

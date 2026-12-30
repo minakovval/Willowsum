@@ -1,26 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker, type JobStore } from "../src/platform/queue/index.ts";
 import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import { workerQueues } from "../src/wiring.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createAccountDirectory, createAccountsServices } from "../src/modules/accounts/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
-import { createGoalsServices, createGoalSpends } from "../src/modules/goals/index.ts";
-import {
-  categorizationRulePorts,
-  createCategorizationServices,
-} from "../src/modules/categorization/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createAccountDirectory } from "../src/modules/accounts/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createGoalSpends } from "../src/modules/goals/index.ts";
+import { categorizationRulePorts } from "../src/modules/categorization/index.ts";
 import { rulesTx } from "../src/modules/categorization/adapters/db/rules.ts";
 import { categoriesChanged } from "../src/modules/categorization/index.ts";
 import { createRule } from "../src/modules/categorization/application/rules.ts";
@@ -29,8 +20,8 @@ import {
   createTransactionLookup,
   createTransactionRuleInputs,
   createTransactionRuleTags,
-  createTransactionsServices,
 } from "../src/modules/transactions/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * NFR-04@accounts on a real PostgreSQL, through the real API and the worker's queues: the same actions in two spaces,
@@ -306,76 +297,42 @@ beforeAll(async () => {
   audit = createAuditLog(db.databases.for("audit"));
   const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
   const lookup = createTransactionLookup(db.databases.for("transactions"));
-  const ledger = createLedger(db.databases.for("ledger"));
   const accounts = createAccountDirectory(db.databases.for("accounts"));
   const base = fakeFlags();
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...base, isEnabled },
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
-          audit,
-          clock,
-          newId: randomUUID,
-          walletUsage: [],
-          pendingPostings: [],
-        }),
-        transactions: createTransactionsServices({
+  const parts = testParts(db, {
+    clock,
+    audit,
+    accountDirectory: accounts,
+    transactionLookup: lookup,
+    categoryDirectory: directory,
+  });
+  app = testServer(db, {
+    flags: { ...base, isEnabled },
+    accounts: parts.accounts(),
+    transactions: parts.transactions({
+      categories: directory,
+      flags: { isEnabled },
+      goalSpends: createGoalSpends(db.databases.for("goals")),
+    }),
+    categories: parts.categories(),
+    categorization: parts.categorization({
+      rules: categorizationRulePorts({
+        accounts,
+        merchants: createMerchantDirectory(db.databases.for("merchants")),
+        inputs: createTransactionRuleInputs(db.databases.for("transactions")),
+        tags: createTransactionRuleTags({
+          db: db.databases.for("transactions"),
           accounts,
-          ledger,
-          totals: createListTotals({
-            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: clock.now })),
-            now: clock.now,
-          }),
-          audit,
-          clock,
           newId: randomUUID,
-          categories: directory,
           flags: { isEnabled },
-          goalSpends: createGoalSpends(db.databases.for("goals")),
         }),
-        categories: createCategoriesServices({
-          audit,
-          clock,
-          newId: randomUUID,
-          usage: [],
-        }),
-        categorization: createCategorizationServices({
-          transactions: lookup,
-          categories: directory,
-          audit,
-          rules: categorizationRulePorts({
-            accounts,
-            merchants: createMerchantDirectory(db.databases.for("merchants")),
-            inputs: createTransactionRuleInputs(db.databases.for("transactions")),
-            tags: createTransactionRuleTags({
-              db: db.databases.for("transactions"),
-              accounts,
-              newId: randomUUID,
-              flags: { isEnabled },
-            }),
-          }),
-          scanMax: 2000,
-          clock,
-        }),
-        goals: createGoalsServices({
-          accounts,
-          ledger,
-          transactions: lookup,
-          audit,
-          clock,
-          newId: randomUUID,
-        }),
-        allowedOrigins: new Set([WEB]),
       }),
+      scanMax: 2000,
+      clock,
+    }),
+    goals: parts.goals({
+      transactions: lookup,
+    }),
   });
   await app.ready();
 });

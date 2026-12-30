@@ -2,19 +2,16 @@ import { randomUUID } from "node:crypto";
 import { Money } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leakNumber, leakText } from "./leak-text.ts";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
 import { createLiabilities, type Liabilities } from "../src/modules/liabilities/index.ts";
-import { createFxReporting } from "../src/modules/fx-rates/index.ts";
-import { createAccountsServices } from "../src/modules/accounts/index.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { workerQueues } from "../src/wiring.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * Security review of PR #233 (FIN-12@poc b): «Основне» — isolation between spaces and roles, no existence oracle,
@@ -142,30 +139,10 @@ beforeAll(async () => {
     },
   };
   const services = (log: Pick<AuditLog, "record">) =>
-    createAccountsServices({
-      walletUsage: [],
-      pendingPostings: [],
-      ledger,
-      liabilities,
-      keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-      fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
+    testParts(db, { now: () => NOW, ledger, liabilities, audit }).accounts({
       audit: log as AuditLog,
-      clock: { now: () => NOW },
-      newId: randomUUID,
     });
-  const server = (log: Pick<AuditLog, "record">) =>
-    buildServer({
-      readiness: async () => ({ ready: true }),
-      api: (a) =>
-        mountApi(a, {
-          databases: db.databases,
-          entitlements: "all-enabled",
-          flags: fakeFlags(),
-          authenticate: testAuthenticate,
-          accounts: services(log),
-          allowedOrigins: new Set([WEB]),
-        }),
-    });
+  const server = (log: Pick<AuditLog, "record">) => testServer(db, { accounts: services(log) });
   app = server(audit);
   auditDown = server(flaky);
   await Promise.all([app.ready(), auditDown.ready()]);

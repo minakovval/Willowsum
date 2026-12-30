@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Money } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { apiRoutes, mountApi } from "../src/api.ts";
+import { apiRoutes } from "../src/api.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import {
   FIXED_CONVERSION_SOURCE,
@@ -12,14 +12,11 @@ import {
   officialDatedRates,
   type ReportedAmount,
 } from "../src/modules/fx-rates/index.ts";
-import {
-  SPACE_REPORTING_CURRENCY,
-  createHouseholdServices,
-  type HouseholdSpaces,
-} from "../src/modules/household/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { SPACE_REPORTING_CURRENCY, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * ACC-06@poc, server side, on a real PostgreSQL: the reporting currency is an attribute of the space, EUR for every
@@ -100,18 +97,7 @@ beforeAll(async () => {
   db = await setupRealModules(4);
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        household: createHouseholdServices({ audit }),
-        allowedOrigins: new Set([WEB]),
-      }),
-  });
+  app = testServer(db, { household: testParts(db, { audit }).household() });
   await app.ready();
 });
 

@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createHouseholdServices, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { accountsAndTransactions } from "./space-ledger-app.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * ACC-05@poc AC4 and edge case 1, server side, on a real PostgreSQL through the real API: the date of an event is a
@@ -48,18 +48,10 @@ beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        household: createHouseholdServices({ audit }),
-        ...accountsAndTransactions(db, audit, NOW),
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    household: testParts(db, { audit }).household(),
+    ...accountsAndTransactions(db, audit, NOW),
+    allowedOrigins: new Set([WEB]),
   });
   await app.ready();
 });

@@ -1,41 +1,21 @@
 // ===== FILE: apps/api/test/sec708-category-delete.it.test.ts =====
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import {
-  createAccountDirectory,
-  createAccountList,
-  createAccountsServices,
-} from "../src/modules/accounts/index.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import {
-  createBudgetCategoryUsage,
-  createBudgetServices,
-  type BudgetServices,
-} from "../src/modules/budget/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
-import {
-  createCategorizationCategoryUsage,
-  createCategorizationServices,
-  createTransactionCategories,
-} from "../src/modules/categorization/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
+import { createBudgetCategoryUsage, type BudgetServices } from "../src/modules/budget/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createCategorizationCategoryUsage } from "../src/modules/categorization/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createRecurringCategoryUsage } from "../src/modules/recurring/index.ts";
 import {
-  createBudgetTransactions,
   createTransactionCategoryUsage,
   createTransactionLookup,
-  createTransactionsServices,
 } from "../src/modules/transactions/index.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * BUD-01@poc FR 12, AC23, AC24; BUD-02@poc FR 23 (wave 2 row 221; owner decision 2026-11-26): the exact reason of the
@@ -155,69 +135,27 @@ beforeAll(async () => {
   db = await setupRealModules(8);
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
-  const ledger = createLedger(db.databases.for("ledger"));
-  const accounts = createAccountDirectory(db.databases.for("accounts"));
   const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
   const lookup = createTransactionLookup(db.databases.for("transactions"));
-  const fx = createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...fakeFlags(), isEnabled: async (_h: string, f: string) => !off.has(f) },
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx,
-          audit,
-          clock,
-          newId: randomUUID,
-        }),
-        transactions: createTransactionsServices({
-          accounts,
-          ledger,
-          totals: createListTotals({
-            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: clock.now })),
-            now: clock.now,
-          }),
-          audit,
-          clock,
-          newId: randomUUID,
-          categories: directory,
-          flags: fakeFlags(),
-        }),
-        // As src/main.ts wires it.
-        categories: createCategoriesServices({
-          audit,
-          clock,
-          newId: randomUUID,
-          usage: [
-            createTransactionCategoryUsage(db.databases.for("transactions")),
-            createCategorizationCategoryUsage(db.databases.for("categorization"), lookup),
-            createBudgetCategoryUsage(db.databases.for("budget"), () => budgetServices),
-            createRecurringCategoryUsage(db.databases.for("recurring")),
-          ],
-        }),
-        categorization: createCategorizationServices({ transactions: lookup, categories: directory, audit }),
-        budget: (budgetServices = createBudgetServices({
-          planEnabled: async () => true,
-          categories: directory,
-          accounts: createAccountList(db.databases.for("accounts")),
-          transactions: createBudgetTransactions(db.databases.for("transactions")),
-          categorization: createTransactionCategories(db.databases.for("categorization")),
-          fx,
-          audit,
-          clock,
-          newId: randomUUID,
-        })),
-        allowedOrigins: new Set([WEB]),
-      }),
+  const parts = testParts(db, { clock, audit, transactionLookup: lookup, categoryDirectory: directory });
+  app = testServer(db, {
+    flags: { ...fakeFlags(), isEnabled: async (_h: string, f: string) => !off.has(f) },
+    accounts: parts.accounts(),
+    transactions: parts.transactions({
+      categories: directory,
+      flags: fakeFlags(),
+    }),
+    // As src/main.ts wires it.
+    categories: parts.categories({
+      usage: [
+        createTransactionCategoryUsage(db.databases.for("transactions")),
+        createCategorizationCategoryUsage(db.databases.for("categorization"), lookup),
+        createBudgetCategoryUsage(db.databases.for("budget"), () => budgetServices),
+        createRecurringCategoryUsage(db.databases.for("recurring")),
+      ],
+    }),
+    categorization: parts.categorization(),
+    budget: (budgetServices = parts.budget()),
   });
   await app.ready();
 });

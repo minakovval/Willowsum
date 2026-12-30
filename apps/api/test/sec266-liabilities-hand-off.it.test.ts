@@ -4,28 +4,24 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { localErasureLog } from "../src/platform/adapters/erasure-log/index.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { exportedText, testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import { schedulerDailyTasks, workerQueues } from "../src/wiring.ts";
 import { personWithSpace, spaceRows, withTestErasureDatabases } from "./erasure-helpers.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
 import { createDataErasure } from "../src/modules/data-erasure/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import {
   createLiabilities,
   createLiabilitiesErasure,
   type Liabilities,
 } from "../src/modules/liabilities/index.ts";
-import { createFxReporting } from "../src/modules/fx-rates/index.ts";
-import { createAccountsServices } from "../src/modules/accounts/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * Security probes of ARC-04 d (PR #266): the audit entry of `liabilities.register` / `changeKind` is never lost and
@@ -43,7 +39,6 @@ const telemetry = testTelemetryForFile();
 let db: RealModulesDatabase;
 let spaces: HouseholdSpaces;
 let audit: AuditLog;
-let ledger: Ledger;
 let liabilities: Liabilities;
 let app: ReturnType<typeof buildServer>;
 
@@ -146,30 +141,8 @@ beforeAll(async () => {
   db = await setupRealModules(8);
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
-  ledger = createLedger(db.databases.for("ledger"));
   liabilities = createLiabilities(db.databases.for("liabilities"), audit);
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities,
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
-  });
+  app = testServer(db, { accounts: testParts(db, { now: () => NOW, audit }).accounts() });
   await app.ready();
 });
 

@@ -1,40 +1,28 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { bulkActionsServicesFor, workerQueues } from "../src/wiring.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createAccountDirectory, createAccountsServices } from "../src/modules/accounts/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createAccountDirectory } from "../src/modules/accounts/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
 import {
   categorizationRulePorts,
-  createCategorizationServices,
   createSpaceLearningRows,
   createTransactionCategories,
 } from "../src/modules/categorization/index.ts";
-import {
-  createMerchantDirectory,
-  createMerchantsServices,
-  createReviewGroupDirectory,
-} from "../src/modules/merchants/index.ts";
+import { createMerchantDirectory, createReviewGroupDirectory } from "../src/modules/merchants/index.ts";
 import {
   createReviewConfirmations,
   createReviewQueueState,
-  createTransactionLookup,
   createTransactionRuleInputs,
   createTransactionTexts,
-  createTransactionsServices,
 } from "../src/modules/transactions/index.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * BUD-21@main-flows FR 13, FR 14 (G7 part 4, server), through the real API on a real PostgreSQL: the question under a
@@ -171,97 +159,59 @@ beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
-  const ledger = createLedger(db.databases.for("ledger"));
   const base = fakeFlags();
   const merchantDirectory = createMerchantDirectory(db.databases.for("merchants"));
   const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
-  const fx = createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...base, isEnabled },
-        authenticate: testAuthenticate,
-        // The file makes hundreds of requests from one address within a minute (the default class would answer 429).
-        rateLimits: "off",
-        accounts: createAccountsServices({
-          walletUsage: [],
-          pendingPostings: [],
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx,
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-        }),
-        transactions: createTransactionsServices({
-          accounts: createAccountDirectory(db.databases.for("accounts")),
-          ledger,
-          totals: createListTotals({
-            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW })),
-            now: () => NOW,
-          }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          categories: directory,
-          flags: { isEnabled },
-          duplicates: createDuplicateCheck(),
-          categoryOf: createTransactionCategories(db.databases.for("categorization")),
-        }),
-        categories: createCategoriesServices({
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          usage: [],
-        }),
-        categorization: createCategorizationServices({
-          transactions: createTransactionLookup(db.databases.for("transactions")),
-          categories: directory,
-          audit,
-          rules: categorizationRulePorts({
-            accounts: createAccountDirectory(db.databases.for("accounts")),
-            merchants: {
-              ...merchantDirectory,
-              knownMerchants: (householdId, texts) => {
-                reads.texts += texts.length;
-                return merchantDirectory.knownMerchants(householdId, texts);
-              },
-            },
-            inputs: createTransactionRuleInputs(db.databases.for("transactions")),
-          }),
-          clock: { now: () => clockNow },
-          flags: { isEnabled },
-          reviewRule: {
-            groups: createReviewGroupDirectory(
-              db.databases.for("merchants"),
-              createTransactionTexts(db.databases.for("transactions")),
-            ),
-            confirmations: createReviewConfirmations(db.databases.for("transactions")),
-            queue: createReviewQueueState(db.databases.for("transactions")),
-            learning: (() => {
-              const rows = createSpaceLearningRows({
-                db: db.databases.for("categorization"),
-                inputs: createTransactionRuleInputs(db.databases.for("transactions")),
-              });
-              return (householdId: string) => {
-                reads.learning += 1;
-                return rows(householdId);
-              };
-            })(),
+  const parts = testParts(db, { now: () => NOW, audit, categoryDirectory: directory });
+  app = testServer(db, {
+    flags: { ...base, isEnabled },
+    // The file makes hundreds of requests from one address within a minute (the default class would answer 429).
+    rateLimits: "off",
+    accounts: parts.accounts(),
+    transactions: parts.transactions({
+      categories: directory,
+      flags: { isEnabled },
+      duplicates: createDuplicateCheck(),
+      categoryOf: createTransactionCategories(db.databases.for("categorization")),
+    }),
+    categories: parts.categories(),
+    categorization: parts.categorization({
+      rules: categorizationRulePorts({
+        accounts: createAccountDirectory(db.databases.for("accounts")),
+        merchants: {
+          ...merchantDirectory,
+          knownMerchants: (householdId, texts) => {
+            reads.texts += texts.length;
+            return merchantDirectory.knownMerchants(householdId, texts);
           },
-        }),
-        merchants: createMerchantsServices({
-          transactions: createTransactionTexts(db.databases.for("transactions")),
-          audit,
-          categories: createTransactionCategories(db.databases.for("categorization")),
-        }),
-        bulkActions: bulkActionsServicesFor(audit, db.databases, { now: () => NOW }, { isEnabled }),
-        allowedOrigins: new Set([WEB]),
+        },
+        inputs: createTransactionRuleInputs(db.databases.for("transactions")),
       }),
+      clock: { now: () => clockNow },
+      flags: { isEnabled },
+      reviewRule: {
+        groups: createReviewGroupDirectory(
+          db.databases.for("merchants"),
+          createTransactionTexts(db.databases.for("transactions")),
+        ),
+        confirmations: createReviewConfirmations(db.databases.for("transactions")),
+        queue: createReviewQueueState(db.databases.for("transactions")),
+        learning: (() => {
+          const rows = createSpaceLearningRows({
+            db: db.databases.for("categorization"),
+            inputs: createTransactionRuleInputs(db.databases.for("transactions")),
+          });
+          return (householdId: string) => {
+            reads.learning += 1;
+            return rows(householdId);
+          };
+        })(),
+      },
+    }),
+    merchants: parts.merchants({
+      categories: createTransactionCategories(db.databases.for("categorization")),
+    }),
+    bulkActions: bulkActionsServicesFor(audit, db.databases, { now: () => NOW }, { isEnabled }),
   });
   await app.ready();
 });

@@ -1,21 +1,19 @@
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
+import { SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
 import { syntheticMailSender } from "../src/platform/adapters/mail/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { fakeFlags } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
 import {
   argon2Hasher,
   createIdentityMaintenance,
-  createIdentityServices,
   UNCONFIRMED_ACCOUNT_TTL_MS,
 } from "../src/modules/identity/index.ts";
 import { databaseIdentityStore } from "../src/modules/identity/adapters/index.ts";
 import { DELETE_BATCH } from "../src/modules/identity/application/index.ts";
-import { syntheticBreachedPasswords } from "../src/platform/adapters/password-breach/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * ACC-01@poc part c: the daily task (FR 6, AC8, AC9; NFR-12; ADR-0010) on a real PostgreSQL through the real API.
@@ -103,12 +101,8 @@ const count = async (sql: string, values: unknown[] = []) =>
 beforeAll(async () => {
   db = await setupRealModules();
   const audit = createAuditLog(db.databases.for("audit"));
-  const services = createIdentityServices({
+  const services = testParts(db, { audit }).identity({
     mail,
-    captcha: syntheticCaptchaVerifier(),
-    breaches: syntheticBreachedPasswords(),
-    audit,
-    webOrigin: WEB,
     spaces: householdSpaces(db),
     now: () => t,
     hasher: argon2Hasher(),
@@ -122,17 +116,11 @@ beforeAll(async () => {
     spaces: householdSpaces(db),
     now: () => t,
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...fakeFlags(), isEnabledForAll: async () => true },
-        identity: services,
-        spaces: householdSpaces(db),
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags: { ...fakeFlags(), isEnabledForAll: async () => true },
+    identity: services,
+    spaces: householdSpaces(db),
+    authenticate: undefined,
   });
   await app.ready();
 });

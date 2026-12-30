@@ -1,17 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { apiRoutes, mountApi } from "../src/api.ts";
-import { syntheticBreachedPasswords } from "../src/platform/adapters/password-breach/index.ts";
-import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
+import { apiRoutes } from "../src/api.ts";
+import { SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
 import { syntheticMailSender } from "../src/platform/adapters/mail/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createCategoriesServices } from "../src/modules/categories/index.ts";
-import { createHouseholdServices } from "../src/modules/household/index.ts";
-import { createIdentityErasure, createIdentityServices } from "../src/modules/identity/index.ts";
+import { createIdentityErasure } from "../src/modules/identity/index.ts";
 import { fakeFlags } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * ACC-08@accounts FR 7, AC4, AC7 through the real API on a real PostgreSQL: the `Willowsum-Space` header is no way
@@ -119,44 +117,29 @@ beforeAll(async () => {
   db = await setupRealModules(4);
   const spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
-  const services = createIdentityServices({
+  const parts = testParts(db, { now: () => Date.now(), audit });
+  const services = parts.identity({
     mail,
-    captcha: syntheticCaptchaVerifier(),
-    breaches: syntheticBreachedPasswords(),
-    audit,
-    webOrigin: WEB,
     spaces,
     deliver: (task) => {
       pending.push(task());
     },
   });
   const flags = fakeFlags();
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: {
-          ...flags,
-          isEnabled: async () => true,
-          isEnabledForAll: async () => true,
-        },
-        identity: services,
-        spaces,
-        household: createHouseholdServices({
-          audit,
-          spaces,
-          displayName: createIdentityErasure({ db: db.databases.for("identity"), audit }).displayNameOf,
-        }),
-        categories: createCategoriesServices({
-          audit,
-          clock: { now: () => Date.now() },
-          newId: randomUUID,
-          usage: [],
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags: {
+      ...flags,
+      isEnabled: async () => true,
+      isEnabledForAll: async () => true,
+    },
+    identity: services,
+    spaces,
+    household: parts.household({
+      spaces,
+      displayName: createIdentityErasure({ db: db.databases.for("identity"), audit }).displayNameOf,
+    }),
+    categories: parts.categories(),
+    authenticate: undefined,
   });
   await app.ready();
 });

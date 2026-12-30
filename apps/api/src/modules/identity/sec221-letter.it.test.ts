@@ -1,13 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../../api.ts";
-import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
-import { syntheticBreachedPasswords } from "../../platform/adapters/password-breach/index.ts";
+import { SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
 import { syntheticMailSender } from "../../platform/adapters/mail/index.ts";
-import { buildServer } from "../../platform/process/server.ts";
+import type { buildServer } from "../../platform/process/server.ts";
 import { fakeFlags } from "../../../test/http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
 import { createAuditLog } from "../audit/index.ts";
-import { argon2Hasher, createIdentityServices } from "./index.ts";
+import { argon2Hasher } from "./index.ts";
+import { testParts, testServer } from "../../../test/test-server.ts";
 
 /**
  * Security review of PR #221 (ACC-04@poc a3): a sign-in whose journal entry cannot be written must not leave its new
@@ -145,12 +144,9 @@ const flakyAudit = () => {
 beforeAll(async () => {
   db = await setupRealModules(4);
   const spaces = householdSpaces(db);
-  const services = createIdentityServices({
+  const services = testParts(db).identity({
     mail,
-    captcha: syntheticCaptchaVerifier(),
-    breaches: syntheticBreachedPasswords(),
     audit: flakyAudit(),
-    webOrigin: WEB,
     spaces,
     now: () => t,
     hasher: argon2Hasher(),
@@ -158,17 +154,11 @@ beforeAll(async () => {
       pending.push(task());
     },
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...fakeFlags(), isEnabledForAll: async () => true },
-        identity: services,
-        spaces,
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags: { ...fakeFlags(), isEnabledForAll: async () => true },
+    identity: services,
+    spaces,
+    authenticate: undefined,
   });
   await app.ready();
 });

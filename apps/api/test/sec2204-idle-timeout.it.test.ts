@@ -1,14 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
+import { SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
 import { syntheticMailSender } from "../src/platform/adapters/mail/index.ts";
-import { syntheticBreachedPasswords } from "../src/platform/adapters/password-breach/index.ts";
-import { buildServer } from "../src/platform/process/server.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { fakeFlags } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
-import { createAuditLog } from "../src/modules/audit/index.ts";
-import { createHouseholdServices } from "../src/modules/household/index.ts";
-import { argon2Hasher, createIdentityServices } from "../src/modules/identity/index.ts";
+import { argon2Hasher } from "../src/modules/identity/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * Security review of #2204 (ACC-04@accounts, NFR-01@accounts): sign-out of the other devices against a foreign Origin,
@@ -153,13 +150,9 @@ beforeAll(async () => {
     },
   };
   const argon = argon2Hasher();
-  const audit = createAuditLog(db.databases.for("audit"));
-  const services = createIdentityServices({
+  const parts = testParts(db);
+  const services = parts.identity({
     mail,
-    captcha: syntheticCaptchaVerifier(),
-    breaches: syntheticBreachedPasswords(),
-    audit,
-    webOrigin: WEB,
     spaces,
     now: () => t,
     hasher: {
@@ -174,18 +167,12 @@ beforeAll(async () => {
       pending.push(task());
     },
   });
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: { ...fakeFlags(), isEnabledForAll: async () => true },
-        identity: services,
-        spaces,
-        household: createHouseholdServices({ audit }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  app = testServer(db, {
+    flags: { ...fakeFlags(), isEnabledForAll: async () => true },
+    identity: services,
+    spaces,
+    household: parts.household(),
+    authenticate: undefined,
   });
   await app.ready();
 });

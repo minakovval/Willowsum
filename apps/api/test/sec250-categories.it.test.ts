@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
+import { principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
-import { createAuditLog } from "../src/modules/audit/index.ts";
 import type { HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createCategoriesErasure, createCategoriesServices } from "../src/modules/categories/index.ts";
+import { createCategoriesErasure } from "../src/modules/categories/index.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * Security review of PR #250 (BUD-01 a): household isolation of the categories schema in the database (row policies
@@ -70,24 +69,7 @@ async function byName(space: Space, name: string): Promise<{ id: string; groupId
 beforeAll(async () => {
   db = await setupRealModules(4);
   spaces = householdSpaces(db);
-  const audit = createAuditLog(db.databases.for("audit"));
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        categories: createCategoriesServices({
-          audit,
-          clock: { now: () => Date.now() },
-          newId: randomUUID,
-          usage: [],
-        }),
-        allowedOrigins: new Set([WEB]),
-      }),
-  });
+  app = testServer(db, { categories: testParts(db, { now: () => Date.now() }).categories() });
   await app.ready();
 });
 

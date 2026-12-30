@@ -1,32 +1,24 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mountApi } from "../src/api.ts";
-import { buildServer } from "../src/platform/process/server.ts";
-import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
-import { createListTotals } from "../src/platform/lists/list-total.ts";
+import type { buildServer } from "../src/platform/process/server.ts";
 import { bulkActionsServicesFor } from "../src/wiring.ts";
-import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { principalHeader } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
-import { createLedger } from "../src/modules/ledger/index.ts";
-import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createAccountDirectory, createAccountsServices } from "../src/modules/accounts/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
+import type { HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
 import {
   createCategorizationCategoryUsage,
-  createCategorizationServices,
   createCategoryTransactions,
 } from "../src/modules/categorization/index.ts";
 import {
   createTransactionCategoryUsage,
   createTransactionLookup,
-  createTransactionsServices,
 } from "../src/modules/transactions/index.ts";
 import { transactionsWithCategories } from "../src/modules/categorization/adapters/index.ts";
 import { splitTransactionsIn } from "../src/modules/transactions/adapters/db/store.ts";
+import { testParts, testServer } from "./test-server.ts";
 
 /**
  * FIN-03@poc FR 22 «Категорії» of the list «Транзакції», the server part of «Показати транзакції» in the dialog
@@ -155,52 +147,26 @@ beforeAll(async () => {
   audit = createAuditLog(db.databases.for("audit"));
   const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
   const lookup = createTransactionLookup(db.databases.for("transactions"));
-  const ledger = createLedger(db.databases.for("ledger"));
-  app = buildServer({
-    readiness: async () => ({ ready: true }),
-    api: (a) =>
-      mountApi(a, {
-        databases: db.databases,
-        entitlements: "all-enabled",
-        flags: fakeFlags(),
-        authenticate: testAuthenticate,
-        accounts: createAccountsServices({
-          ledger,
-          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
-          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
-          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          walletUsage: [],
-          pendingPostings: [],
-        }),
-        transactions: createTransactionsServices({
-          accounts: createAccountDirectory(db.databases.for("accounts")),
-          ledger,
-          totals: createListTotals({
-            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW })),
-            now: () => NOW,
-          }),
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          categories: directory,
-          categoryTransactions: createCategoryTransactions(db.databases.for("categorization")),
-        }),
-        categories: createCategoriesServices({
-          audit,
-          clock: { now: () => NOW },
-          newId: randomUUID,
-          usage: [
-            createTransactionCategoryUsage(db.databases.for("transactions")),
-            createCategorizationCategoryUsage(db.databases.for("categorization"), lookup),
-          ],
-        }),
-        categorization: createCategorizationServices({ transactions: lookup, categories: directory, audit }),
-        bulkActions: bulkActionsServicesFor(audit, db.databases, { now: () => NOW }),
-        allowedOrigins: new Set([WEB]),
-      }),
+  const serverParts = testParts(db, {
+    now: () => NOW,
+    audit,
+    transactionLookup: lookup,
+    categoryDirectory: directory,
+  });
+  app = testServer(db, {
+    accounts: serverParts.accounts(),
+    transactions: serverParts.transactions({
+      categories: directory,
+      categoryTransactions: createCategoryTransactions(db.databases.for("categorization")),
+    }),
+    categories: serverParts.categories({
+      usage: [
+        createTransactionCategoryUsage(db.databases.for("transactions")),
+        createCategorizationCategoryUsage(db.databases.for("categorization"), lookup),
+      ],
+    }),
+    categorization: serverParts.categorization(),
+    bulkActions: bulkActionsServicesFor(audit, db.databases, { now: () => NOW }),
   });
   await app.ready();
 });
