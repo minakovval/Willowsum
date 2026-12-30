@@ -222,6 +222,8 @@ function ScenarioPanel({
                   variant="primary"
                   disabled
                   disabledReason={t("debts.plan.saveWhy")}
+                  // While the plan is being counted again the wait is short: no text that comes and goes.
+                  reasonInTooltip={calc.kind === "loading"}
                 />
               )}
               {saved === "saved" ? (

@@ -255,7 +255,7 @@ describe("CMP-28@ds TransactionRow", () => {
     expect(rule(".ws-tx-category-none")).toMatch(/border:[^;]+ dashed var\(--ws-border-control\)/);
   });
 
-  it("CMP-28@ds AC3: spending reads «−42,90 €» and income «2 400,00 €», both in ink", () => {
+  it("CMP-28@ds AC3: spending reads «−42,90 €» and income «+2 400,00 €», both in ink; a transfer keeps the bare number", () => {
     const { container } = render(
       wrap(
         <>
@@ -266,14 +266,22 @@ describe("CMP-28@ds TransactionRow", () => {
             amount={{ value: "2400.00", currency: "EUR" }}
             onOpen={() => undefined}
           />
+          <TransactionRow
+            merchant="Зарплата"
+            date="2026-10-01"
+            type="transfer"
+            amount={{ value: "100.00", currency: "EUR" }}
+            onOpen={() => undefined}
+          />
         </>,
       ),
     );
+    expect(screen.getByRole("button", { name: /^Зарплата.*плюс\s2\s400,00\sєвро/ })).toBeTruthy();
     expect(
       [...container.querySelectorAll(".ws-row-money-main .ws-amount")]
         .map((a) => norm(a.textContent))
         .filter(Boolean),
-    ).toEqual(["−42,90 €", "2 400,00 €"]);
+    ).toEqual(["−42,90 €", "+2 400,00 €", "100,00 €"]);
     expect(rule(".ws-row-money")).toMatch(/color:\s*var\(--ws-ink\)/);
     expect(rule(AMOUNT)).not.toMatch(/color/);
   });

@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { colors } from "@willowsum/ui";
@@ -165,6 +168,33 @@ describe("DS-01@poc «Бюджет»: the cards of the top row", () => {
     expect(plain(recurring.textContent)).not.toMatch(/Усі регулярні платежі|›/);
     // The body: the month's expected regular payments as the budget gives them (BUD-02 FR 16).
     expect(plain(recurring.textContent)).toContain("209 €");
+  });
+
+  it("DS-01@poc AC14: a press anywhere on the card «Регулярні платежі» opens its page: its one «›» link is stretched over the card", async () => {
+    openBudget();
+    await screen.findByRole("table");
+    const region = card("recurring");
+    const link = within(region).getByRole("link", { name: "Відкрити «Регулярні платежі»" });
+    // One real link, inside the card it covers; no nested controls, the other cards of the row lead nowhere.
+    expect(region.classList.contains("ws-card")).toBe(true);
+    expect(link.classList.contains("ws-card-link")).toBe(true);
+    expect(link.querySelector("a, button")).toBeNull();
+    expect(card("income").querySelector(".ws-card-link")).toBeNull();
+    expect(card("spendable").querySelector(".ws-card-link")).toBeNull();
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "cardLink.css"), "utf8").replace(
+      /\s+/g,
+      " ",
+    );
+    expect(css).toContain(".ws-card:has(.ws-card-link) { position: relative; }");
+    expect(css).toContain(".ws-card .ws-card-link.ws-icon-button { position: static; }");
+    expect(css).toMatch(
+      /\.ws-card-link\.ws-icon-button::after \{ content: ""; position: absolute; inset: 0;/,
+    );
+    // The controls inside stay above the link.
+    expect(css).toMatch(
+      /:is\(a:not\(\.ws-card-link\), button, [^)]*\[tabindex\]\) \{ position: relative; z-index: var\(--ws-layer-local-1\); \}/,
+    );
+    expect(css).toMatch(/\.ws-card:has\(\.ws-card-link\):hover \{ border-color:/);
   });
 
   it("DS-01@poc AC14: the card «Регулярні платежі» shows «—» when the month's payments are not known and a calm line when there are none", async () => {

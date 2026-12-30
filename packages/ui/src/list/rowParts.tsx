@@ -30,8 +30,14 @@ export interface RowOpen {
  * The amount for the screen reader, DS-04 item 10 («мінус 180 000 євро»); «Сума прихована» while amounts are
  * hidden (DS-18): the real value is never in the name then.
  */
-export function spokenRowAmount(locale: Locale, t: Translate, hidden: boolean, amount: RowMoney): string {
-  return hidden ? t("amount.hidden") : speakMoney(locale, amount.value, amount.currency);
+export function spokenRowAmount(
+  locale: Locale,
+  t: Translate,
+  hidden: boolean,
+  amount: RowMoney,
+  signed = false,
+): string {
+  return hidden ? t("amount.hidden") : speakMoney(locale, amount.value, amount.currency, { signed });
 }
 
 /**
@@ -54,11 +60,14 @@ export function spokenDelta(locale: Locale, t: Translate, hidden: boolean, delta
  */
 export function RowAmount({
   amount,
+  signed = false,
   secondary,
   note,
   children,
 }: {
   amount: RowMoney;
+  /** Money in carries «+» (DS-04 FR 4: a flow keeps its sign). */
+  signed?: boolean;
   /** FIN-03@PoC FR 13: the smaller line under the main amount — the amount in the record's own currency. */
   secondary?: RowMoney | undefined;
   /** A short grey line under the main amount instead of `secondary` («немає курсу»). */
@@ -67,8 +76,10 @@ export function RowAmount({
 }) {
   const { locale } = useI18n();
   const { hidden } = useHideAmounts();
-  const full = formatMoney(locale, amount.value, amount.currency);
-  const compact = formatCompactAmount({ value: amount.value, currency: amount.currency, locale });
+  const full = formatMoney(locale, amount.value, amount.currency, { signed });
+  const short = formatCompactAmount({ value: amount.value, currency: amount.currency, locale });
+  // The abbreviated form has no plus of its own: it takes the one of the full form.
+  const compact = short !== null && full.startsWith("+") ? `+${short}` : short;
   return (
     <span className="ws-row-money">
       <span className="ws-row-money-main">
@@ -83,7 +94,7 @@ export function RowAmount({
       </span>
       {secondary && !hidden ? (
         <span className="ws-row-money-sub ws-muted ws-tabular" aria-hidden="true">
-          {keepNumbersTogether(formatMoney(locale, secondary.value, secondary.currency))}
+          {keepNumbersTogether(formatMoney(locale, secondary.value, secondary.currency, { signed }))}
         </span>
       ) : null}
       {note ? (

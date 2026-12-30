@@ -118,7 +118,7 @@ async function deleteIt() {
 }
 const confirmDelete = () =>
   act(async () =>
-    within(screen.getByRole("alertdialog", { name: "Видалити транзакцію?" }))
+    within(screen.getByRole("alertdialog", { name: /^Видалити\s«Сільпо»,\s−42,80\s€\sвід\s2\sлистопада\?$/ }))
       .getByRole("button", { name: "Видалити транзакцію" })
       .click(),
   );

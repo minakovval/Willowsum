@@ -118,7 +118,7 @@ async function deleteIt() {
 }
 const confirmDelete = () =>
   act(async () =>
-    within(screen.getByRole("alertdialog", { name: "Видалити транзакцію?" }))
+    within(screen.getByRole("alertdialog", { name: /^Видалити\s«Сільпо»,\s−42,80\s€\sвід\s2\sлистопада\?$/ }))
       .getByRole("button", { name: "Видалити транзакцію" })
       .click(),
   );
@@ -205,7 +205,9 @@ describe("DS-03@poc AC10: «Відмінити» after «Видалити»", ()
   it("DS-03@poc AC10: in the dialog of the same page «Скасувати» closes it without changes: nothing is deleted, no toast", async () => {
     const api = open(handlers());
     await deleteIt();
-    const dialog = screen.getByRole("alertdialog", { name: "Видалити транзакцію?" });
+    const dialog = screen.getByRole("alertdialog", {
+      name: /^Видалити\s«Сільпо»,\s−42,80\s€\sвід\s2\sлистопада\?$/,
+    });
     await act(async () => within(dialog).getByRole("button", { name: "Скасувати" }).click());
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(calls(api, "DELETE")).toEqual([]);

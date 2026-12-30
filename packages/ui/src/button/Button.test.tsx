@@ -152,9 +152,41 @@ describe("CMP-01@poc Button", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("CMP-01@poc AC6: a non-obvious reason is a tooltip on hover and on keyboard focus, and the button's description; it is not drawn beside the button", () => {
-    const { container } = render(
+  it("CMP-01@ds AC7: a non-obvious reason is visible text beside the button and its description, not repeated by a tooltip; an obvious one has no text", () => {
+    const { container, rerender } = render(
       <Button label="Імпортувати" disabled disabledReason="Спершу оберіть рахунок" />,
+    );
+    const button = screen.getByRole("button", { name: "Імпортувати" });
+    const text = screen.getByText("Спершу оберіть рахунок");
+    expect(text.hidden).toBe(false);
+    expect(text.className).toContain("ws-disabled-reason");
+    expect(button.getAttribute("aria-describedby")).toBe(text.id);
+    fireEvent.mouseEnter(button);
+    act(() => button.focus());
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    rerender(<Button label="Імпортувати" disabled />);
+    expect(container.textContent).toBe("Імпортувати");
+    // The button is the same element with or without the text, so it keeps the focus.
+    expect(screen.getByRole("button", { name: "Імпортувати" })).toBe(button);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("CMP-01@ds FR 3: `reasonSide` puts the text before the button; an icon-only button keeps the reason in its tooltip; a busy button shows none", () => {
+    const { container, rerender } = render(
+      <Button label="Далі" disabled disabledReason="Оберіть період" reasonSide="before" />,
+    );
+    expect(container.firstElementChild!.textContent).toBe("Оберіть період");
+    rerender(<Button label="Наступна" icon="chevron-right" iconOnly disabled disabledReason="Остання" />);
+    expect(screen.queryByText("Остання")).toBeNull();
+    fireEvent.mouseEnter(screen.getByRole("button", { name: "Наступна" }));
+    expect(screen.getByRole("tooltip").textContent).toBe("Наступна · Остання");
+    rerender(<Button label="Далі" loading disabled disabledReason="Оберіть період" />);
+    expect(screen.queryByText("Оберіть період")).toBeNull();
+  });
+
+  it("CMP-01@ds FR 3: `reasonInTooltip` keeps the reason in a tooltip on hover and keyboard focus, as the button's description", () => {
+    const { container } = render(
+      <Button label="Імпортувати" disabled disabledReason="Спершу оберіть рахунок" reasonInTooltip />,
     );
     const button = screen.getByRole("button", { name: "Імпортувати" });
     expect(container.textContent).not.toContain("Спершу оберіть рахунок");

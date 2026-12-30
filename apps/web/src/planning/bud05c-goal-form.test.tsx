@@ -414,10 +414,7 @@ describe("BUD-05@poc c) S-138 «Нова ціль»: the form dialog", () => {
 });
 
 describe("DS-03@poc в) the toast after saving a goal and the error with no known cause", () => {
-  // AC7 of the PoC view is design v1 (its toast stays 8 s, v2: 5 s); v2 is the default, so its tests ask for v1.
-  const askForV1 = () => document.documentElement.setAttribute("data-design", "v1");
   afterEach(() => {
-    document.documentElement.removeAttribute("data-design");
     vi.useRealTimers();
   });
 
@@ -430,14 +427,13 @@ describe("DS-03@poc в) the toast after saving a goal and the error with no know
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   }
 
-  it("DS-03@poc AC7: «Ціль збережено» has a close button, goes 8 s after it appears and stays while the pointer or the focus is on it", async () => {
-    askForV1();
+  it("DS-03@poc AC7: «Ціль збережено» has a close button, goes 5 s after it appears and stays while the pointer or the focus is on it", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "Date"] });
     await createGoal(api([VACATION]));
     const shownToast = toast()!;
     const close = within(shownToast).getByRole("button", { name: "Закрити" });
 
-    // The pointer on it: well past 8 s, it stays; off it, the time left runs out.
+    // The pointer on it: well past 5 s, it stays; off it, the time left runs out.
     fireEvent.mouseEnter(shownToast);
     act(() => vi.advanceTimersByTime(20_000));
     expect(toast()).not.toBeNull();
@@ -447,18 +443,17 @@ describe("DS-03@poc в) the toast after saving a goal and the error with no know
     act(() => vi.advanceTimersByTime(20_000));
     expect(toast()).not.toBeNull();
     act(() => close.blur());
-    act(() => vi.advanceTimersByTime(7_000));
+    act(() => vi.advanceTimersByTime(4_000));
     expect(toast()).not.toBeNull();
     act(() => vi.advanceTimersByTime(1_100));
     expect(toast()).toBeNull();
   });
 
-  it("DS-03@poc AC7: untouched, «Ціль збережено» is there just before 8 s and gone at 8 s; «Закрити» closes it at once", async () => {
-    askForV1();
+  it("DS-03@poc AC7: untouched, «Ціль збережено» is there just before 5 s and gone at 5 s; «Закрити» closes it at once", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "Date"] });
     await createGoal(api([VACATION]));
     expect(toast()).not.toBeNull();
-    act(() => vi.advanceTimersByTime(7_900));
+    act(() => vi.advanceTimersByTime(4_900));
     expect(toast()).not.toBeNull();
     act(() => vi.advanceTimersByTime(200));
     expect(toast()).toBeNull();

@@ -479,6 +479,7 @@ function Body() {
                   label={counted(t, locale, "suggestions.panel.accept", selected.length)}
                   loading={busy}
                   {...none}
+                  reasonSide="before"
                   onClick={() => void accept()}
                 />
               )}

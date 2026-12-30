@@ -30,7 +30,7 @@ test("DS-03@poc AC10: «Відмінити» in the toast after «Видалит
     await panel.getByRole("button", { name: "Ще дії" }).click();
     await p.getByRole("menuitem", { name: /Видалити/ }).click();
     await p
-      .getByRole("alertdialog", { name: "Видалити транзакцію?" })
+      .getByRole("alertdialog", { name: /^Видалити\s«.+»,\s.+\sвід\s.+\?$/ })
       .getByRole("button", { name: "Видалити транзакцію" })
       .click();
     const toast = p.getByText("Транзакцію видалено").locator("xpath=ancestor::*[@role='status'][1]");
@@ -72,7 +72,7 @@ test("DS-03@poc AC10: «Відмінити» in the toast is reachable from the 
       await p.getByRole("complementary").getByRole("button", { name: "Ще дії" }).click();
       await p.getByRole("menuitem", { name: /Видалити/ }).click();
       await p
-        .getByRole("alertdialog", { name: "Видалити транзакцію?" })
+        .getByRole("alertdialog", { name: /^Видалити\s«.+»,\s.+\sвід\s.+\?$/ })
         .getByRole("button", { name: "Видалити транзакцію" })
         .click();
       await expect(p.getByText("Транзакцію видалено")).toBeVisible();

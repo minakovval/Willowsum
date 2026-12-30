@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode, Ref } from "react";
+import { useId, type MouseEvent, type ReactNode, type Ref } from "react";
 import { useT } from "@willowsum/i18n";
 import { Icon, type IconName } from "../icons/Icon.tsx";
 import { useTooltip } from "../tooltip/Tooltip.tsx";
@@ -51,13 +51,18 @@ interface ButtonBase {
 type DataAttributes = { [K in `data-${string}`]?: string | undefined };
 
 /**
- * CMP-01 «Вимкнено»: the same button at 35 % opacity, `aria-disabled` (it keeps its place in the focus order),
- * no text beside it. `disabledReason` is for a reason that is not obvious: it is the tooltip on hover and on
- * keyboard focus (AC6) and the button's description; leave it out when the reason is obvious (AC5).
+ * CMP-01 «Вимкнено»: `aria-disabled` (the button keeps its place in the focus order). `disabledReason` is for a
+ * reason that is not obvious: by default it is small visible text beside the button and the button's description;
+ * leave it out when the reason is obvious or the page already says it. `reasonInTooltip` puts it in the tooltip on
+ * hover and keyboard focus instead — only for a button repeated in the rows of a list and for a short busy wait; an
+ * icon-only button always does.
  */
 interface Availability {
   disabled?: boolean | undefined;
   disabledReason?: string | undefined;
+  reasonInTooltip?: boolean | undefined;
+  /** The side of the visible reason: `before` in a row aligned to its end, so the button stays where it is. */
+  reasonSide?: "before" | "after" | undefined;
 }
 
 export type ButtonProps = ButtonBase & Availability & DataAttributes;
@@ -65,7 +70,8 @@ export type ButtonProps = ButtonBase & Availability & DataAttributes;
 /**
  * CMP-01@PoC Button: starts an action. Five variants and three sizes on the `.ws-button` styles; the visible
  * height is 36 (or 32) px, the hit area at least 44 × 44 px. A disabled button keeps its place in the focus order
- * (`aria-disabled`, not `disabled`); a non-obvious reason is its tooltip. Text comes from the caller.
+ * (`aria-disabled`, not `disabled`); a non-obvious reason stands beside it (see `Availability`). Text comes from
+ * the caller.
  */
 export function Button({
   label,
@@ -82,6 +88,8 @@ export function Button({
   ref,
   disabled = false,
   disabledReason,
+  reasonInTooltip = false,
+  reasonSide = "after",
   describedBy,
   expanded,
   current,
@@ -91,10 +99,19 @@ export function Button({
 }: ButtonProps) {
   const t = useT();
   const inert = disabled || loading === true;
-  // The tooltip: an icon-only button's name (AC9), with the reason after it when disabled; a text button shows
-  // one for a disabled reason (AC6) or, when its label needs more, the `tooltip` prop (not in AC6; follow-up for CMP-01).
-  const reason = disabled && disabledReason ? disabledReason : undefined;
-  const tip = iconOnly ? (reason ? `${label} · ${reason}` : label) : (reason ?? tooltipText);
+  // The tooltip: an icon-only button's name (AC9), with the reason after it when disabled; a text button shows one
+  // for a reason asked for as a tooltip or, when its label needs more, the `tooltip` prop. Otherwise the reason is
+  // visible text; a busy button shows none.
+  const reason = disabled && loading !== true && disabledReason ? disabledReason : undefined;
+  const visibleReason = iconOnly || reasonInTooltip ? undefined : reason;
+  const reasonId = useId();
+  const tip = iconOnly
+    ? reason
+      ? `${label} · ${reason}`
+      : label
+    : reasonInTooltip
+      ? (reason ?? tooltipText)
+      : tooltipText;
   const { triggerProps, tooltip } = useTooltip(tip ?? "", tip !== undefined);
   const classes = [
     "ws-button",
@@ -139,7 +156,9 @@ export function Button({
     ...dataAttributes,
     ...triggerProps,
     "aria-describedby":
-      [triggerProps?.["aria-describedby"], describedBy].filter(Boolean).join(" ") || undefined,
+      [triggerProps?.["aria-describedby"], visibleReason && reasonId, describedBy]
+        .filter(Boolean)
+        .join(" ") || undefined,
     ref: (el: HTMLElement | null) => {
       triggerProps?.ref(el);
       if (typeof ref === "function") ref(el);
@@ -163,9 +182,17 @@ export function Button({
       {content}
     </button>
   );
+  // A sibling, never a wrapper: the button is not remounted (and keeps the focus) when the reason comes or goes.
+  const reasonText = visibleReason && (
+    <span id={reasonId} className="ws-button-reason ws-disabled-reason">
+      {visibleReason}
+    </span>
+  );
   return (
     <>
+      {reasonSide === "before" && reasonText}
       {element}
+      {reasonSide === "after" && reasonText}
       {tooltip}
       {loading !== undefined && (
         // One polite status: «Виконується» when the action starts, emptied when it ends (announced once).

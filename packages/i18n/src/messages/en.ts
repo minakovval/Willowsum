@@ -812,7 +812,8 @@ export const en: Messages = {
   "txDetail.error.body": "Could not load the transaction. Check your connection and try again.",
   "txDetail.panel.missing": "This transaction is gone. Close the panel and refresh the list.",
   "txDetail.action.error": "Could not complete the action. Please try again.",
-  "txDetail.delete.title": "Delete the transaction?",
+  "txDetail.delete.title": "Delete “{name}”, {amount} of {date}?",
+  "txDetail.delete.title.unnamed": "Delete {amount} of {date}?",
   "txDetail.delete.text":
     "The transaction will be deleted and the account balance will return to its previous value.",
   "txDetail.delete.confirm": "Delete transaction",
@@ -2544,7 +2545,7 @@ export const en: Messages = {
   "gallery.button.primary": "Primary",
   "gallery.button.tonal": "Tonal",
   "gallery.button.addAccount": "Add account",
-  "gallery.button.disabledReason": "Disabled, the reason is not obvious: a tooltip on hover and focus",
+  "gallery.button.disabledReason": "Disabled, the reason is not obvious: text beside the button",
   "gallery.button.ariaLabel": "Accessible name longer than the label",
   "gallery.button.reject": "Reject",
   "gallery.button.rejectNamed": "Reject the Netflix payment",
@@ -2576,7 +2577,7 @@ export const en: Messages = {
   "gallery.button.pageTitle": "Transactions",
   "gallery.button.more": "More actions",
   "gallery.button.formRow":
-    "Form action row: “Cancel”, then the primary; disabled is the same button at 35 % opacity, no text beside it",
+    "Form action row: “Cancel”, then the primary; disabled is a grey fill with a readable label, no text beside it",
   "gallery.button.saveChanges": "Save changes",
   "gallery.button.live": "Pressing again while loading",
   "gallery.button.save": "Save",
@@ -6234,9 +6235,6 @@ export const en: Messages = {
   "importRules.error.INVALID_PATTERN": "The search pattern is not valid.",
   "importRules.error.GROUP_OUT_OF_RANGE": "The search pattern has no such group.",
   "importRules.error.INVALID_CHARACTER": "This character is not allowed.",
-  "importRules.grid.prev.why": "These are the first rows of the table.",
-  "importRules.grid.next.why": "These are the last rows of the table.",
-  "importRules.mark.why": "Pick a row by its number first.",
   "gallery.checkbox.title": "Checkbox",
   "gallery.checkbox.intro":
     "CMP-04: the checkbox in every state — unchecked, checked, indeterminate, hover, focus, disabled, error. The state shows as a symbol, not only a colour.",

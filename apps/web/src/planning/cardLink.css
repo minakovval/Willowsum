@@ -1,0 +1,39 @@
+/* DS-01 «Перехід з картки»: a card with a page opens by a press anywhere on it. One real link, stretched over the card. */
+.ws-card:has(.ws-card-link) {
+  position: relative;
+}
+
+.ws-card:has(.ws-card-link):hover {
+  border-color: var(--ws-ink-muted);
+}
+
+/* The link gives up its own positioning, so its hit area is measured from the card. */
+.ws-card .ws-card-link.ws-icon-button {
+  position: static;
+}
+
+.ws-card .ws-card-link.ws-icon-button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  inline-size: auto;
+  block-size: auto;
+  transform: none;
+  border-radius: var(--ws-radius-md);
+}
+
+/* The square of the «›» is as large as the link, so the tooltip stands where it did. */
+.ws-card-link-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: inherit;
+  min-block-size: inherit;
+  align-self: stretch;
+}
+
+/* Buttons, links and fields inside the card stay above the stretched link and keep working. */
+.ws-card:has(.ws-card-link) :is(a:not(.ws-card-link), button, summary, input, select, [tabindex]) {
+  position: relative;
+  z-index: var(--ws-layer-local-1);
+}

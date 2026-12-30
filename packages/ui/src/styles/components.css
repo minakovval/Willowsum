@@ -481,8 +481,8 @@
 }
 
 /*
- * CMP-01 «Вимкнено»: the same button of its variant at 35 % opacity, «not allowed» cursor, no underline; no fill
- * of its own. It keeps its place in the focus order (aria-disabled); a non-obvious reason is its tooltip.
+ * CMP-01 «Вимкнено», design v1: the same button of its variant at 35 % opacity, «not allowed» cursor, no underline;
+ * no fill of its own. It keeps its place in the focus order (aria-disabled).
  */
 .ws-button:disabled,
 .ws-button[aria-disabled="true"],
@@ -491,6 +491,34 @@
   opacity: 0.35;
   text-decoration: none;
   cursor: not-allowed;
+}
+
+/*
+ * CMP-01@ds FR 3 (design v2): a disabled button of every variant is `disabled-ink` on `disabled-bg`, not dimmed, so
+ * its label stays readable; hover and press change nothing. A busy button keeps its look.
+ */
+[data-design="v2"] .ws-button:disabled,
+[data-design="v2"] .ws-button:not([aria-busy="true"])[aria-disabled="true"],
+[data-design="v2"] .ws-button:not([aria-busy="true"])[aria-disabled="true"]:hover,
+[data-design="v2"] .ws-button:not([aria-busy="true"])[aria-disabled="true"]:active {
+  border-color: transparent;
+  background: var(--ws-disabled-bg);
+  color: var(--ws-disabled-ink);
+  opacity: 1;
+}
+
+/* CMP-01: the visible reason beside a disabled button; it wraps and never pushes out of its row. */
+.ws-button-reason {
+  min-width: 0;
+  max-width: 40ch;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+/* In a banner the reason stands under the action, so the action keeps its place. */
+.ws-banner-action .ws-button-reason {
+  display: block;
+  max-width: 24ch;
 }
 
 /* The busy status of a Button: hidden like `.ws-visually-hidden`, without its -1px margin (a hard-coded value the U1 baseline must not grow by). */

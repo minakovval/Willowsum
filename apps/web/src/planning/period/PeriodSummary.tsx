@@ -9,7 +9,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Button, Disclosure, formatPeriodRange, Icon, Skeleton, StatusMark, IconButton } from "@willowsum/ui";
+import { Button, Disclosure, formatPeriodRange, Skeleton, StatusMark, IconButton } from "@willowsum/ui";
 import { failureOf } from "../../auth/failure.ts";
 import { useLoad } from "../../recurring/data.ts";
 import { chargeMark } from "../../recurring/status.tsx";
@@ -19,6 +19,7 @@ import { hrefFor } from "../../routing/useHashPath.ts";
 import { BudgetError } from "../budget/BudgetError.tsx";
 import { PlanRegion } from "../PlanGrid.tsx";
 import { txClause } from "../compare/ComparePage.tsx";
+import { CardLink } from "../CardLink.tsx";
 import "./period.css";
 import {
   isRefusal,
@@ -239,14 +240,7 @@ function Largest({ period }: { period: string }) {
     <section className="ws-card per-card" aria-labelledby="per-largest-title">
       <div className="per-head">
         {title}
-        <a
-          className="ws-icon-button"
-          href={open}
-          aria-label={t("planning.period.compare.open")}
-          title={t("planning.period.compare.open")}
-        >
-          <Icon name="chevron-right" size={16} />
-        </a>
+        <CardLink href={open} label={t("planning.period.compare.open")} />
       </div>
       {usable && base.window ? (
         <p className="ws-muted per-sub">

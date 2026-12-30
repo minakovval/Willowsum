@@ -1,7 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { formatMoneyWhole, useI18n } from "@willowsum/i18n";
-import { Button, Icon, Skeleton, StatusMark, Tooltip, useDesign } from "@willowsum/ui";
+import { Button, Icon, Skeleton, StatusMark, useDesign } from "@willowsum/ui";
 import type { MessageKey } from "@willowsum/i18n";
+import { CardLink } from "../CardLink.tsx";
 import { failureOf } from "../../auth/failure.ts";
 import { useLoad } from "../../recurring/data.ts";
 import { expectedText, shortDate } from "../../recurring/format.ts";
@@ -56,11 +57,7 @@ export function RecurringCard({ view }: { view: BudgetView }) {
         <h2 id="bud-recurring-title" className="ws-text-heading-3 bud-card-title">
           {title}
         </h2>
-        <Tooltip text={open}>
-          <a className="ws-icon-button" href={hrefFor(RECURRING.path)} aria-label={open}>
-            <Icon name="chevron-right" size={16} />
-          </a>
-        </Tooltip>
+        <CardLink href={hrefFor(RECURRING.path)} label={open} />
       </div>
       {figure}
       {result.state === "loading" ? (

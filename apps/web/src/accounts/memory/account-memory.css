@@ -39,5 +39,12 @@
 .acm-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--ws-space-2);
+}
+
+/* The reason of a button that is off goes on its own line, so the row of buttons does not move. */
+.acm-actions .ws-button-reason {
+  order: 1;
+  flex-basis: 100%;
 }

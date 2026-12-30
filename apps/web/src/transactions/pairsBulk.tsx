@@ -226,6 +226,7 @@ export function PairsBulk({
               label={t("pairs.bulk.confirmAll", { count: unambiguousCount })}
               disabled={reason !== undefined}
               disabledReason={reason}
+              reasonInTooltip={running}
               onClick={() =>
                 setOpen({
                   action: "proposals.confirm",

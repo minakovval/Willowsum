@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { formatDate, useI18n } from "@willowsum/i18n";
 import { Banner, Button, ConfirmDialog, Select } from "@willowsum/ui";
 import type { AccountItem } from "./api.ts";
@@ -55,6 +55,7 @@ export function WalletMoves({ accounts, busy, canSplit, notice, moves, onSplit, 
     return { tone: "error", text: t(n.key) };
   };
   const shown = notice ? line(notice) : null;
+  const whyId = useId();
 
   if (multi.length === 0 && joinable.length === 0 && moves.length === 0 && !notice) return null;
   return (
@@ -64,6 +65,12 @@ export function WalletMoves({ accounts, busy, canSplit, notice, moves, onSplit, 
       </h3>
       <p className="imp-note">{t("importAccounts.wallets.intro")}</p>
       {shown ? <Banner tone={shown.tone} inline title={shown.text} /> : null}
+      {/* CMP-01 «Вимкнено»: the buttons of the rows share one reason, said once for the list. */}
+      {!canSplit && multi.length > 0 ? (
+        <p id={whyId} className="ws-disabled-reason">
+          {t("importAccounts.wallets.split.noPermission")}
+        </p>
+      ) : null}
       <ul className="imp-wallets-list">
         {multi.map((a) => (
           <li key={a.id} className="imp-wallets-row">
@@ -82,7 +89,7 @@ export function WalletMoves({ accounts, busy, canSplit, notice, moves, onSplit, 
                     variant="secondary"
                     size="sm"
                     disabled={busy || !canSplit}
-                    {...(canSplit ? {} : { disabledReason: t("importAccounts.wallets.split.noPermission") })}
+                    describedBy={canSplit ? undefined : whyId}
                     onClick={() => onSplit(a.id, code)}
                   />
                 ))}
