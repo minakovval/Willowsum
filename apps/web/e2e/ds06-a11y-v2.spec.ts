@@ -70,7 +70,7 @@ async function verdict(page: Page, key: string): Promise<void> {
   const found = await measure(page);
   if (process.env["WS_A11Y_FOUND"])
     appendFileSync(process.env["WS_A11Y_FOUND"], JSON.stringify({ page: key, keys: found.keys }) + "\n");
-  const { added, stale } = compare(found.keys, BASELINE[key]);
+  const { added, stale } = compare(found.keys, BASELINE[key], found.borderline);
   expect(
     added,
     `New accessibility findings on ${key} (fix them; the baseline never grows):\n${found.detail}`,
@@ -170,10 +170,13 @@ test.describe("E2 check itself", () => {
       .small { position: relative; width: ${px(32)}; height: ${px(32)} }
       .wide::after { content: ""; position: absolute; inset: ${px(-6)} }
       ${style}</style></head><body><main><h1>Перевірка</h1>${body}</main></body></html>`;
-  const targetKeys = async (page: Page, body: string, style?: string) => {
+  const measured = async (page: Page, body: string, style?: string) => {
     await page.setContent(inPage(body, style));
-    return (await measure(page)).keys.filter((k) => /^(target|hint)\|/.test(k));
+    const { keys, borderline } = await measure(page);
+    return { keys: keys.filter((k) => /^(target|hint)\|/.test(k)), borderline };
   };
+  const targetKeys = async (page: Page, body: string, style?: string) =>
+    (await measured(page, body, style)).keys;
 
   test("DS-14@ds AC8: a 32 px button is too small, the same one with a 44 px ::after passes", async ({
     page,
@@ -182,11 +185,22 @@ test.describe("E2 check itself", () => {
       "target|main > button#a.small",
     ]);
     expect(await targetKeys(page, `<button class="small wide" id="a">Так</button>`)).toEqual([]);
-    // Rounding slack: the probed square is 43.2, so a side of 42 fails.
+    // Under the 42.4 square is a finding; between it and the 43.6 square only borderline.
     const sized = (side: number) =>
       `<button id="a" style="width:${px(side)};height:${px(side)}">Так</button>`;
     expect(await targetKeys(page, sized(43.5))).toEqual([]);
     expect(await targetKeys(page, sized(42))).toEqual(["target|main > button#a"]);
+    const key = "target|main > button#a";
+    expect(await measured(page, sized(42))).toEqual({ keys: [key], borderline: [] });
+    expect(await measured(page, sized(43))).toEqual({ keys: [], borderline: [key] });
+    expect(await measured(page, sized(43.8))).toEqual({ keys: [], borderline: [] });
+    expect(await measured(page, sized(44))).toEqual({ keys: [], borderline: [] });
+  });
+
+  test("DS-14@ds AC8: a borderline area is tolerated if listed and not reported if unlisted", () => {
+    expect(compare([], {}, ["target|a"])).toEqual({ added: [], stale: [] });
+    expect(compare([], { "target|a": "C3a" }, ["target|a"])).toEqual({ added: [], stale: [] });
+    expect(compare([], { "target|a": "C3a" }, ["target|b"])).toEqual({ added: [], stale: ["target|a"] });
   });
 
   test("DS-14@ds FR 7: a label counts as the checkbox's area, a neighbour that covers the area does not", async ({

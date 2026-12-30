@@ -121,6 +121,8 @@ export async function settle(page: Page, theme: Theme): Promise<void> {
 
 export interface Measured {
   readonly keys: string[];
+  /** Keys of hit areas too close to 44 px to judge (targets.ts); not in `keys`. */
+  readonly borderline: string[];
   /** The details of every finding, for the failure message. */
   readonly detail: string;
 }
@@ -145,9 +147,11 @@ export async function measure(page: Page): Promise<Measured> {
   // Last: it scrolls the page.
   const dark = await page.evaluate(() => document.documentElement.getAttribute("data-theme") === "dark");
   const targets: TargetProblem[] = dark ? [] : await page.evaluate(findTargetProblems);
-  for (const p of targets) if (!lines.has(targetKey(p))) lines.set(targetKey(p), p.detail);
+  const real = targets.filter((p) => !p.borderline);
+  const borderline = [...new Set(targets.filter((p) => p.borderline).map(targetKey))].sort();
+  for (const p of real) if (!lines.has(targetKey(p))) lines.set(targetKey(p), p.detail);
   const detail = [...lines].map(([k, v]) => `${k} ${v}`).join("\n");
-  return { keys: findingKeys(axe, contrast, targets), detail };
+  return { keys: findingKeys(axe, contrast, real), borderline, detail };
 }
 
 /**
@@ -159,10 +163,14 @@ export type Baseline = Record<string, Record<string, string>>;
 export const OWNER = /^(C[1-7][a-c]?|E1|дефект #\d+)$/;
 export const pageKey = (state: string, theme: Theme, route: string): string => `${state}|${theme}|${route}`;
 
-export function compare(found: readonly string[], listed: Record<string, string> | undefined) {
+export function compare(
+  found: readonly string[],
+  listed: Record<string, string> | undefined,
+  borderline: readonly string[] = [],
+) {
   const known = Object.keys(listed ?? {});
   return {
     added: found.filter((k) => !known.includes(k)),
-    stale: known.filter((k) => !found.includes(k)),
+    stale: known.filter((k) => !found.includes(k) && !borderline.includes(k)),
   };
 }

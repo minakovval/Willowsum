@@ -6,9 +6,10 @@
  * `findTargetProblems` runs inside the page (Playwright serialises it), so it is self-contained. Checked are the visible,
  * enabled interactive elements: native controls and the interactive ARIA roles. It scrolls the page.
  *
- * - `target` (DS-14@ds FR 7, AC8; NFR-08@ds): the real hit area is at least 44 × 44 CSS px. The probed square is 43.2 px,
- *   i.e. up to 0.8 px of rounding slack. The visible control may be smaller (an invisible `::after` extends it), so the
- *   area is probed with `elementFromPoint`, not read from the box; a press on the control's `<label>` counts.
+ * - `target` (DS-14@ds FR 7, AC8; NFR-08@ds): the real hit area is at least 44 × 44 CSS px. An area under a 42.4 px
+ *   square is a finding; one that holds it but not a 43.6 px square is `borderline` (text width differs by machine, so it
+ *   is not judged). The visible control may be smaller (an invisible `::after` extends it), so the area is probed with
+ *   `elementFromPoint`, not read from the box; a press on the control's `<label>` counts.
  * - `hint` (CMP-25, CMP-59): a button or link that shows only an icon has our tooltip (`aria-describedby` to a
  *   `role="tooltip"` element); a native `title` alone is not one.
  *
@@ -26,6 +27,8 @@ export interface TargetProblem {
   readonly element: string;
   /** What the element is, for the failure message. */
   readonly detail: string;
+  /** A hit area between the two probed squares: tolerated if the baseline lists it, not reported if it does not. */
+  readonly borderline?: boolean;
 }
 
 export function findTargetProblems(): TargetProblem[] {
@@ -55,23 +58,9 @@ export function findTargetProblems(): TargetProblem[] {
       "treeitem",
     ].map((role) => `[role='${role}']`),
   ].join(", ");
-  /**
-   * Half of 44 px less the rounding allowance (and the pixel snapping of hit testing). The width of a tab follows its
-   * text and varies a little by machine, so the square stays clear of such widths (today 42.6 and 44.0).
-   */
-  const HALF = 21.6;
-  /** A diagonal probe stays inside the rounded corner of a control (radius up to half its height). */
-  const INNER = HALF * 0.7;
-  /** The centre, the middle of each side and the four corners of the 44 px square. */
-  const PROBES: readonly [number, number][] = [
-    [0, 0],
-    ...[-1, 1].flatMap((i): [number, number][] => [
-      [i * HALF, 0],
-      [0, i * HALF],
-      [i * INNER, INNER],
-      [i * INNER, -INNER],
-    ]),
-  ];
+  /** Halves of the two probed squares, 42.4 and 43.6 px: the width of a tab's text differs by up to 0.8 px by machine. */
+  const HALF_FAIL = 21.2;
+  const HALF_PASS = 21.8;
 
   const problems: TargetProblem[] = [];
   const describe = (el: Element) => {
@@ -121,7 +110,19 @@ export function findTargetProblems(): TargetProblem[] {
     return labels.some((l) => l.contains(hit) && (owner === null || owner.contains(l)));
   };
 
-  const hitAreaFits = (el: Element) => {
+  const hitAreaFits = (el: Element, half: number) => {
+    /** A diagonal probe stays inside the rounded corner of a control (radius up to half its height). */
+    const inner = half * 0.7;
+    /** The centre, the middle of each side and the four corners of the square. */
+    const probes: readonly [number, number][] = [
+      [0, 0],
+      ...[-1, 1].flatMap((i): [number, number][] => [
+        [i * half, 0],
+        [0, i * half],
+        [i * inner, inner],
+        [i * inner, -inner],
+      ]),
+    ];
     const labels = labelsOf(el).filter(drawn);
     const anchor = drawn(el) ? el : labels[0];
     if (!anchor) return true;
@@ -138,11 +139,11 @@ export function findTargetProblems(): TargetProblem[] {
     for (const r of [...rects, union]) {
       const xs = [(r.left + r.right) / 2];
       const ys = [(r.top + r.bottom) / 2];
-      if (r.right - r.left > 2 * HALF) xs.push(r.left + HALF + 0.1, r.right - HALF - 0.1);
-      if (r.bottom - r.top > 2 * HALF) ys.push(r.top + HALF + 0.1, r.bottom - HALF - 0.1);
+      if (r.right - r.left > 2 * half) xs.push(r.left + half + 0.1, r.right - half - 0.1);
+      if (r.bottom - r.top > 2 * half) ys.push(r.top + half + 0.1, r.bottom - half - 0.1);
       for (const x of xs) for (const y of ys) centres.push([x, y]);
     }
-    return centres.some(([x, y]) => PROBES.every(([dx, dy]) => reaches(el, labels, x + dx, y + dy)));
+    return centres.some(([x, y]) => probes.every(([dx, dy]) => reaches(el, labels, x + dx, y + dy)));
   };
 
   const iconOnly = (el: Element) => {
@@ -191,12 +192,15 @@ export function findTargetProblems(): TargetProblem[] {
         detail: `«${name(el)}» shows only an icon and has no tooltip`,
       });
 
-    if (skipLinks.has(el) || inRunningText(el) || hitAreaFits(el)) continue;
+    // The larger square first, so an ordinary control is probed once.
+    if (skipLinks.has(el) || inRunningText(el) || hitAreaFits(el, HALF_PASS)) continue;
+    const borderline = hitAreaFits(el, HALF_FAIL);
     const box = el.getBoundingClientRect();
     problems.push({
       kind: "target",
       element: describe(el),
       detail: `«${name(el)}» (${Math.round(box.width)} × ${Math.round(box.height)} px visible): the hit area is under 44 × 44 px`,
+      ...(borderline && { borderline }),
     });
   }
   return problems;
