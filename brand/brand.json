@@ -1,7 +1,7 @@
 {
-  "name": "Willowsum",
+  "name": "Mirasum",
   "workingName": "Willowsum",
   "appHost": "willowsum.mina.yachts",
-  "senderName": "Willowsum",
-  "icon": { "background": "#0B2545", "radius": 14, "markScale": 0.64 }
+  "senderName": "Mirasum",
+  "icon": { "background": "#0B2545", "radius": 14, "markScale": 0.625, "fullBleedScale": 0.547 }
 }

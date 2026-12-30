@@ -14,25 +14,19 @@ const svg = (viewBox, body, attributes = '') =>
 export const markSvg = (source, colours) =>
   svg(source.viewBox.join(' '), paths(source, colours), ` role="img" aria-label="${escape(source.brand.name)}"`);
 
-/** The application icon: the mark in the dark colours on the icon ground; `rounded: false` — a full-bleed square. */
+/**
+ * The application icon, also the tab icon: the mark in the dark colours on the icon ground, so that it shows on a light and
+ * a dark tab bar. `rounded: false` — a full-bleed square, for a home screen that cuts the corners itself.
+ */
 export function iconSvg(source, { rounded = true } = {}) {
-  const { background, radius, markScale } = source.brand.icon;
+  const { background, radius, markScale, fullBleedScale } = source.brand.icon;
   const [x, y, size] = source.viewBox;
-  const scale = (markScale * ICON_BOX) / size;
+  const scale = ((rounded ? markScale : fullBleedScale) * ICON_BOX) / size;
   const offset = (ICON_BOX - size * scale) / 2;
   const at = (origin) => number(offset - origin * scale, 1);
   const ground = `<rect width="${ICON_BOX}" height="${ICON_BOX}"${rounded ? ` rx="${radius}"` : ''} fill="${background}"/>`;
   const mark = `<g transform="translate(${at(x)} ${at(y)}) scale(${number(scale, 4)})">${paths(source, source.dark)}</g>`;
   return svg(`0 0 ${ICON_BOX} ${ICON_BOX}`, ground + mark);
-}
-
-/** The tab icon: the mark itself, the dark colours by the browser's own theme (a file sees no CSS variables of the page). */
-export function faviconSvg(source) {
-  const rule = (colour, i) => `.m${i + 1}{fill:${colour}}`;
-  const dark = source.dark.map((c, i) => (c === source.light[i] ? '' : rule(c, i))).join('');
-  const style = source.light.map(rule).join('') + (dark ? `@media (prefers-color-scheme:dark){${dark}}` : '');
-  const shapes = source.shapes.map((s, i) => `<path class="m${i + 1}" d="${s.d}"${transformOf(s)}/>`).join('');
-  return svg(source.viewBox.join(' '), `<style>${style}</style>${shapes}`);
 }
 
 const HEADER = '// Generated from brand/ by `node tools/brand/index.mjs`. Do not edit.';
@@ -145,12 +139,12 @@ export const TEXT_TARGETS = [
   { path: 'packages/ui/src/tokens/mark.generated.ts', build: markColorsModule },
   ...FILES.map(([name, build]) => ({ path: `${ASSETS}/${name}`, build })),
   ...FILES.map(([name, build]) => ({ path: `${LOGOS}/${name}`, build: (s) => expanded(build(s)), canvasCopy: true })),
-  { path: 'apps/web/public/favicon.svg', build: faviconSvg },
+  { path: 'apps/web/public/favicon.svg', build: (s) => iconSvg(s) },
   { path: 'apps/web/index.html', build: indexHtml },
   ...SERVER_TARGETS,
 ];
 
 export const PNG_TARGETS = [
-  { path: 'apps/web/public/favicon-32.png', size: 32, build: (s) => markSvg(s, s.light) },
+  { path: 'apps/web/public/favicon-32.png', size: 32, build: (s) => iconSvg(s) },
   { path: 'apps/web/public/apple-touch-icon.png', size: 180, build: (s) => iconSvg(s, { rounded: false }) },
 ];

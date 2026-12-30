@@ -47,9 +47,9 @@ export function webPortFrom(env) {
   return port;
 }
 
-/** The app's address from the `pnpm local:dev` prompt («Willowsum is running: <origin>/#/signup»), or undefined. */
+/** The app's address from the `pnpm local:dev` prompt («<product name> is running: <origin>/#/signup»), or undefined. The name is not checked: it changes with `brand/`. */
 export function runningOrigin(output) {
-  return /Willowsum is running: (https?:\/\/[^\s/]+)\/#\/signup/.exec(output)?.[1];
+  return / is running: (https?:\/\/[^\s/]+)\/#\/signup/.exec(output)?.[1];
 }
 
 /** The run's own throwaway database: a `pnpm db:test` name (`ws_t_…`), so `db:test drop` may remove it. */

@@ -34,7 +34,7 @@
 
 Адреса застосунку: `<ХОСТ>` = **`willowsum.mina.yachts`** (рішення власника 2026-11-12). Інший хост —
 лише якщо власник прямо вказав його в повідомленні, яким передав тобі цей файл. Адреса відправника
-листів: `Willowsum <no-reply@mina.yachts>`.
+листів: `Mirasum <no-reply@mina.yachts>`.
 
 ## Крок 1. Resend: перевірити домен і створити ключ
 
@@ -72,7 +72,7 @@
 
 ```
 Пошта і CAPTCHA для Willowsum:
-- Хост застосунку: <ХОСТ>; відправник: Willowsum <no-reply@mina.yachts>
+- Хост застосунку: <ХОСТ>; відправник: Mirasum <no-reply@mina.yachts>
 - Resend: домен mina.yachts — <Verified / проблема>, регіон eu-west-1;
   ключ «willowsum-production» (Sending access, лише mina.yachts) збережено в менеджері паролів.
 - Cloudflare Turnstile: віджет «Willowsum» для <ХОСТ> (Managed) створено; ключі в менеджері паролів.

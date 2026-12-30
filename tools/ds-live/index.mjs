@@ -525,12 +525,14 @@ ${Object.entries(groups).map(([g, list]) => `### ${g}\n\n${list.map((s) => `- ${
 }
 
 function cover() {
+  // DS-02: the product name comes from the brand source.
+  const { name } = JSON.parse(readFileSync(path.join(ROOT, 'brand/brand.json'), 'utf8'));
   // Derivation: identity = navy surface (dark surface-100), brand blue, gain green and the warm accent of v2.
   // Pattern: a ledger grid of thin rows (the product reads statements and tables), one bar column per colour.
   // Name bottom-left in the display family; tagline from the product line.
   // Static, fixed 960 px layout; colours bound to token vars so the dark theme repaints it.
   return `<!-- @dsCard height=288 -->
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="288" viewBox="0 0 960 288" role="img" aria-label="Willowsum — дизайн-система v2" style="display:block;font-family:var(--font-display, Onest, system-ui, sans-serif)">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="288" viewBox="0 0 960 288" role="img" aria-label="${name} — дизайн-система v2" style="display:block;font-family:var(--font-display, Onest, system-ui, sans-serif)">
   <rect width="960" height="288" fill="var(--surface-100)"/>
   <g stroke="var(--border, #d9dce1)" stroke-width="1">
     ${Array.from({ length: 9 }, (_, i) => `<line x1="0" x2="960" y1="${32 * i + 16}" y2="${32 * i + 16}" opacity="0.5"/>`).join('\n    ')}
@@ -539,7 +541,7 @@ function cover() {
   <rect x="624" y="96" width="88" height="144" rx="16" fill="var(--gain)"/>
   <rect x="728" y="144" width="88" height="96" rx="16" fill="var(--loss)"/>
   <rect x="832" y="80" width="88" height="160" rx="16" fill="var(--ink)"/>
-  <text x="48" y="208" font-size="64" font-weight="600" letter-spacing="-1.5" fill="var(--ink)">Willowsum</text>
+  <text x="48" y="208" font-size="64" font-weight="600" letter-spacing="-1.5" fill="var(--ink)">${name}</text>
   <text x="50" y="240" font-size="14" fill="var(--ink-muted)">Дизайн-система v2 · зібрано з коду щодня</text>
 </svg>
 `;

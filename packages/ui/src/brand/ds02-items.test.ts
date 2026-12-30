@@ -117,7 +117,7 @@ describe("DS-02@poc the brand: name, mark and logo", () => {
     expect(MARK_COLORS.light.map((_, i) => varOf(lightBlock, `mark-${i + 1}`))).toEqual(fills(lightSource));
   });
 
-  it("DS-02@poc FR 13: amber appears in the interface only as the small leaf of the mark and as goal icons — never as a bar, text, number or button", () => {
+  it("DS-02@poc FR 13: amber appears in the interface only as a colour of the mark and as goal icons — never as a bar, text, number or button", () => {
     const sheets = ["components.css", "shell.css", "base.css"].map((f) => read(`../styles/${f}`));
     const used = sheets.flatMap((css) => [...css.matchAll(/([^{}]+)\{([^}]*var\(--ws-accent\)[^}]*)\}/g)]);
     for (const [, selector, body] of used) {

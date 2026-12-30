@@ -1362,7 +1362,7 @@ exports[`design tokens > snapshot of every token (a change here must be a delibe
     "accent": {
       "dark": "#E3A33B",
       "light": "#E3A33B",
-      "usage": "Small leaf; goal or next step only; fill only, one per screen; never text.",
+      "usage": "Goal or next step only; fill only, one per screen; never text.",
     },
     "border-control": {
       "dark": "#6F8CB0",
@@ -1372,12 +1372,12 @@ exports[`design tokens > snapshot of every token (a change here must be a delibe
     "brand": {
       "dark": "#EBDFC6",
       "light": "#0B2545",
-      "usage": "Large leaf; primary button fill, strong text accents.",
+      "usage": "Primary button fill, strong text accents.",
     },
     "brand-2": {
       "dark": "#9DB2C8",
       "light": "#1D4E89",
-      "usage": "Middle leaf; charts and secondary marks; at least 3:1 on surface-100 and surface-200.",
+      "usage": "Charts and secondary marks; at least 3:1 on surface-100 and surface-200.",
     },
     "brand-hover": {
       "dark": "#F3EAD6",

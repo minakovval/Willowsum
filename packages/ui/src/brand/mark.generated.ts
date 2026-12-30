@@ -5,16 +5,23 @@ export const MARK: {
   readonly viewBox: string;
   readonly shapes: readonly { readonly d: string; readonly transform?: string }[];
 } = {
-  viewBox: "0 0 64 64",
+  viewBox: "0 0 100 100",
   shapes: [
     {
-      d: "M8 56 V32 A24 24 0 0 1 32 8 H56 V32 A24 24 0 0 1 32 56 Z",
+      d: "M0 47 V26 A26 26 0 0 1 26 0 H47 V21 A26 26 0 0 1 21 47 Z",
+      transform: "translate(47 0) scale(-1 1)",
     },
     {
-      d: "M8 56 V40 A16 16 0 0 1 24 24 H40 V40 A16 16 0 0 1 24 56 Z",
+      d: "M0 47 V26 A26 26 0 0 1 26 0 H47 V21 A26 26 0 0 1 21 47 Z",
+      transform: "translate(53 0) scale(1 1)",
     },
     {
-      d: "M8 56 V48 A8 8 0 0 1 16 40 H24 V48 A8 8 0 0 1 16 56 Z",
+      d: "M0 47 V26 A26 26 0 0 1 26 0 H47 V21 A26 26 0 0 1 21 47 Z",
+      transform: "translate(53 100) scale(1 -1)",
+    },
+    {
+      d: "M0 47 V26 A26 26 0 0 1 26 0 H47 V21 A26 26 0 0 1 21 47 Z",
+      transform: "translate(47 100) scale(-1 -1)",
     },
   ],
 };

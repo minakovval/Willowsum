@@ -4,10 +4,11 @@ import path from 'node:path';
 import { parseMark } from './svg.mjs';
 
 const TEXT_KEYS = ['name', 'workingName', 'senderName'];
-// The name goes into code, HTML and mail headers: no quotes, shell or markup characters, line breaks or controls.
-const UNSAFE = /["'`$<>&{}\\\p{Cc}\p{Zl}\p{Zp}]/u;
+// The name goes into code, HTML and mail headers: no quotes, shell or markup characters, line breaks, controls or
+// invisible characters (a text-direction mark would make a letter's subject look different from the source).
+const UNSAFE = /["'`$<>&{}();|\\\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{DI}]/u;
 // The address goes into shell scripts and server configuration: a host name of at least two labels and nothing else.
-const HOST = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i;
+const HOST = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
 
 const outline = (mark) => JSON.stringify([mark.viewBox, mark.shapes.map((s) => [s.d, s.transform ?? ''])]);
 
@@ -17,13 +18,14 @@ export function loadSource(root) {
   const brand = JSON.parse(readFileSync(path.join(dir, 'brand.json'), 'utf8'));
   for (const key of TEXT_KEYS)
     if (typeof brand[key] !== 'string' || !brand[key].trim() || UNSAFE.test(brand[key]))
-      throw new Error(`brand/brand.json: «${key}» must be a non-empty string without quotes, \` $ < > & { } \\ or line breaks`);
+      throw new Error(`brand/brand.json: «${key}» must be a non-empty string without quotes, \` $ < > & { } ( ) ; | \\, line breaks or invisible characters`);
   if (typeof brand.appHost !== 'string' || !HOST.test(brand.appHost))
-    throw new Error('brand/brand.json: «appHost» must be a host name (letters, digits, dots, hyphens)');
+    throw new Error('brand/brand.json: «appHost» must be a host name (lower-case letters, digits, dots, hyphens)');
   if (!/^\S+$/.test(brand.name)) throw new Error('brand/brand.json: «name» is one word');
-  const { background, radius, markScale } = brand.icon ?? {};
-  if (!/^#[0-9A-F]{6}$/i.test(background) || !(radius >= 0 && radius <= 32) || !(markScale > 0 && markScale <= 1))
-    throw new Error('brand/brand.json: «icon» needs background #RRGGBB, radius 0–32 and markScale 0–1');
+  const { background, radius, markScale, fullBleedScale } = brand.icon ?? {};
+  const share = (n) => n > 0 && n <= 1;
+  if (!/^#[0-9A-F]{6}$/i.test(background) || !(radius >= 0 && radius <= 32) || !share(markScale) || !share(fullBleedScale))
+    throw new Error('brand/brand.json: «icon» needs background #RRGGBB, radius 0–32, markScale and fullBleedScale 0–1');
   const read = (name) => parseMark(readFileSync(path.join(dir, name), 'utf8'), `brand/${name}`);
   const light = read('mark-light.svg');
   const dark = read('mark-dark.svg');

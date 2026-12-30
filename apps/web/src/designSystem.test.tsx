@@ -51,7 +51,7 @@ describe("DS-06@poc colour roles in the app", () => {
     expect(sheets.length).toBeGreaterThan(0);
   });
 
-  it("DS-06@poc AC4: the app paints nothing in the accent (it is the small leaf and the goal icon only)", () => {
+  it("DS-06@poc AC4: the app paints nothing in the accent (it is the goal icon and a colour of the mark only)", () => {
     for (const [name, css] of sheets) expect(accentUsageViolations(css!), name).toEqual([]);
     for (const [name, code] of sources) {
       expect(code, name).not.toMatch(
