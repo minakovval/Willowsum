@@ -10,6 +10,7 @@ import {
   Select,
   type FormDialogField,
   type FormDialogState,
+  FieldError,
 } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { shiftMonth } from "../budget/model.ts";
@@ -422,11 +423,7 @@ function GoalForm({
             </output>
           </div>
         </div>
-        {p.monthsError ? (
-          <p className="ws-field-error" role="alert">
-            {p.monthsError}
-          </p>
-        ) : null}
+        {p.monthsError ? <FieldError alert>{p.monthsError}</FieldError> : null}
         <p className="ws-muted goal-cushion-hint" id={hintId}>
           {averageLine(p.average)}
         </p>

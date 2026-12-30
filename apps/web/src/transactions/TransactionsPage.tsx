@@ -355,7 +355,8 @@ function TransactionsList({
 
   // The search asks the server once typing stops, from the first page (DAT-01@PoC FR 5).
   useEffect(() => {
-    if (query === view.search) return;
+    // A text over the limit is not sent: the field says it is too long (CMP-02@ds FR 15).
+    if (query === view.search || query.length > SEARCH_MAX_LENGTH) return;
     const timer = window.setTimeout(
       () => setView((v) => ({ ...v, search: query, page: 1 })),
       SEARCH_DELAY_MS,

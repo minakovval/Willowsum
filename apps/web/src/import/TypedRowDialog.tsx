@@ -206,7 +206,12 @@ function TypedRowForm({
           label: t("importQ.type.save"),
           busyLabel: t("importReview.saving"),
           variant: "primary",
-          disabled: fields === undefined || bad.size > 0 || tooLong(form.amount) || tooLong(form.fee),
+          disabled:
+            fields === undefined ||
+            bad.size > 0 ||
+            tooLong(form.amount) ||
+            tooLong(form.fee) ||
+            form.description.length > 1000,
           onClick: () => void save(),
         },
       ]}

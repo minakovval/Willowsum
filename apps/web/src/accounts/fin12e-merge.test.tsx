@@ -181,7 +181,7 @@ describe("FIN-12@poc FR 12 S-055 «Об'єднати рахунки»", () => {
     const dialog = await openMerge();
     await within(dialog).findAllByRole("radio");
     fireEvent.click(within(dialog).getByRole("button", { name: "Об’єднати" }));
-    expect(await within(dialog).findByText("Оберіть рахунок, з яким об’єднати.")).toBeTruthy();
+    expect(await within(dialog).findByText(/Оберіть рахунок, з яким об’єднати\./)).toBeTruthy();
     expect(merges(fake.sent)).toHaveLength(0);
   });
 

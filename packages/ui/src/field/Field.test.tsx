@@ -476,7 +476,7 @@ describe("CMP-02@poc Field", () => {
     fireEvent.change(input, { target: { value: "три" } });
     fireEvent.blur(input);
     expect(norm(fieldOf(input).querySelector(".ws-field-error")!.textContent)).toBe(
-      "Помилка. Введіть число, наприклад 3 000,00.",
+      "Помилка. Введіть суму числом, наприклад 1 200,50.",
     );
     expect(spy).toHaveBeenLastCalledWith(null, "invalid");
     // Fixing it clears the error as soon as the text is a number again.

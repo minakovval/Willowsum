@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { newIdempotencyKey, type operations } from "@willowsum/api-contract";
-import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, DateField, Icon, Skeleton, UnsavedDialog } from "@willowsum/ui";
+import { useI18n, type Locale, type MessageKey } from "@willowsum/i18n";
+import { Button, DateField, Icon, readAmountText, Skeleton, UnsavedDialog } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { failureOf } from "../auth/failure.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
@@ -53,12 +53,23 @@ interface Values {
   variable: boolean;
 }
 
-function check(v: Values): Errors {
+/**
+ * «Сума» as the API takes it, or null: «12,50», and also with the sign, code or word of the chosen currency
+ * («12,50 €», CMP-02@ds FR 11). Another currency is not taken.
+ */
+function amountOf(v: Values, locale: Locale): string | null {
+  const plain = v.amount.replace(/\s/g, "");
+  if (AMOUNT.test(plain)) return /^[0.,]+$/.test(plain) ? null : plain.replace(",", ".");
+  if (!CURRENCY.test(v.currency)) return null;
+  const { value } = readAmountText(v.amount, locale, 2, v.currency);
+  return value !== null && AMOUNT.test(value) && !/^[0.]+$/.test(value) ? value : null;
+}
+
+function check(v: Values, locale: Locale): Errors {
   const e: Errors = {};
   const name = v.name.trim();
   if (name.length === 0 || [...name].length > NAME_MAX) e.name = "recurring.form.error.name";
-  const amount = v.amount.replace(/\s/g, "");
-  if (!AMOUNT.test(amount) || /^[0.,]+$/.test(amount)) e.amount = "recurring.form.error.amount";
+  if (amountOf(v, locale) === null) e.amount = "recurring.form.error.amount";
   if (!CURRENCY.test(v.currency)) e.currency = "recurring.form.error.currency";
   if (!DATE.test(v.anchorDate)) e.anchorDate = "recurring.form.error.date";
   if (v.endDate !== "" && (!DATE.test(v.endDate) || v.endDate < v.anchorDate))
@@ -66,10 +77,10 @@ function check(v: Values): Errors {
   return e;
 }
 
-function bodyOf(v: Values): Body {
+function bodyOf(v: Values, locale: Locale): Body {
   return {
     name: v.name.trim(),
-    amount: { amount: v.amount.replace(/\s/g, "").replace(",", "."), currency: v.currency },
+    amount: { amount: amountOf(v, locale) ?? "", currency: v.currency },
     frequency: v.frequency,
     anchorDate: v.anchorDate,
     type: v.type,
@@ -106,7 +117,7 @@ export function NewRecurringPaymentPage({ child, today }: { child: ChildDef; tod
 }
 
 function PaymentForm({ today, choices }: { today: string; choices: FormChoices }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const api = useAuthApi();
   const [initial] = useState<Values>(() => ({
     name: "",
@@ -149,14 +160,14 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
   };
 
   const persist = async (): Promise<boolean> => {
-    const found = check(v);
+    const found = check(v, locale);
     setErrors(found);
     setFailure(null);
     if (Object.keys(found).length > 0) {
       focusFirstInvalid(formRef.current);
       return false;
     }
-    const body = bodyOf(v);
+    const body = bodyOf(v, locale);
     const text = JSON.stringify(body);
     if (sent.current?.body !== text) sent.current = { body: text, key: newIdempotencyKey() };
     setSaving(true);

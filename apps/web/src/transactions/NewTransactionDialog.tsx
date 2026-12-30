@@ -56,6 +56,10 @@ import {
 } from "./newTransaction.ts";
 import "./newTransaction.css";
 
+const DESCRIPTION_MAX = 1000;
+const ACCOUNT_NAME_MAX = 80;
+const CATEGORY_NAME_MAX = 60;
+
 export interface NewTransactionDialogProps {
   open: boolean;
   onClose: () => void;
@@ -219,7 +223,8 @@ function NewTransactionForm({
   if (!dateOk) missing.push(t("newTx.date"));
   const valid = missing.length === 0;
   // The save waits for the quote: the credit and the warning must not change under a pressed button.
-  const canSave = valid && !(transfer && quoteLoading);
+  // A text over its limit stays in its field, which says so; nothing is saved with it (CMP-02@ds FR 15).
+  const canSave = valid && description.length <= DESCRIPTION_MAX && !(transfer && quoteLoading);
 
   // CMP-21@ds FR 6: something differs from what the form opened with (a value put back is not a change).
   const openedAccount = firstChoice(
@@ -616,7 +621,7 @@ function NewTransactionForm({
                     value={description}
                     onChange={setDescription}
                     placeholder={t("newTx.description.placeholder")}
-                    maxLength={1000}
+                    maxLength={DESCRIPTION_MAX}
                   />
                   {transfer ? null : (
                     <>
@@ -923,7 +928,7 @@ function QuickAccount({
     .join(", ");
 
   const save = async () => {
-    if (missing || balance === null || busy) return;
+    if (missing || balance === null || busy || name.length > ACCOUNT_NAME_MAX) return;
     setBusy(true);
     setError(null);
     const input = { kind, name, currency, balance, today };
@@ -963,7 +968,7 @@ function QuickAccount({
           label: t("newTx.newAccount.submit"),
           onClick: () => void save(),
           variant: "primary",
-          disabled: Boolean(missing),
+          disabled: Boolean(missing) || name.length > ACCOUNT_NAME_MAX,
         },
       ]}
     >
@@ -981,7 +986,7 @@ function QuickAccount({
           value={name}
           onChange={setName}
           placeholder={t("newTx.newAccount.name.placeholder")}
-          maxLength={80}
+          maxLength={ACCOUNT_NAME_MAX}
         />
         <div className="newtx-pair">
           <AmountField
@@ -1035,7 +1040,7 @@ export function QuickCategory({
     .join(", ");
 
   const save = async () => {
-    if (missing || busy) return;
+    if (missing || busy || name.length > CATEGORY_NAME_MAX) return;
     setBusy(true);
     setError(null);
     const o = await createCategory(api, { groupId, name });
@@ -1071,12 +1076,18 @@ export function QuickCategory({
           label: t("newTx.newCategory.submit"),
           onClick: () => void save(),
           variant: "primary",
-          disabled: Boolean(missing),
+          disabled: Boolean(missing) || name.length > CATEGORY_NAME_MAX,
         },
       ]}
     >
       <div className="newtx-step">
-        <Field label={t("newTx.newCategory.name")} required value={name} onChange={setName} maxLength={60} />
+        <Field
+          label={t("newTx.newCategory.name")}
+          required
+          value={name}
+          onChange={setName}
+          maxLength={CATEGORY_NAME_MAX}
+        />
         <Select
           label={t("newTx.newCategory.group")}
           required

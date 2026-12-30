@@ -730,12 +730,17 @@ describe("FIN-03@poc c): header, tabs and toolbar", () => {
     expect(within(header).queryByRole("button", { name: "Ще дії" })).toBeNull();
   });
 
-  it("DAT-01@poc FR 5: the search takes at most the 200 characters the server accepts, so a long paste still gets a list, not the error state", async () => {
+  it("DAT-01@poc FR 5, CMP-02@ds AC26: a search longer than the 200 characters the server accepts is kept whole, said to be too long and not sent, so the list never turns into the error state", async () => {
     const first = open();
     await loaded();
     const search = within(toolbar()).getByRole("searchbox") as HTMLInputElement;
-    expect(search.maxLength).toBe(200);
-    fireEvent.change(search, { target: { value: "Мерчант 3" + "x".repeat(300) } });
+    expect(search.getAttribute("maxlength")).toBeNull();
+    const long = "Мерчант 3" + "x".repeat(300);
+    fireEvent.change(search, { target: { value: long } });
+    expect(search.value).toBe(long);
+    expect(search.getAttribute("aria-invalid")).toBe("true");
+    expect(within(toolbar()).getByText(/Задовгий текст: 309 з 200 символів/)).toBeTruthy();
+    fireEvent.change(search, { target: { value: "Мерчант 3" + "x".repeat(191) } });
     await waitFor(() => expect(first.lastQuery().get("filter")).toMatch(/^search\.has:Мерчант 3x+$/));
     expect(first.lastQuery().get("filter")!.length).toBe("search.has:".length + 200);
     await waitFor(() => expect(screen.getByText("Нічого не знайдено")).toBeTruthy());
