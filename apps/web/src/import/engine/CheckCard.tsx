@@ -79,8 +79,7 @@ export function CheckCard(props: CheckCardProps) {
   const bad = shown?.status.groups.find((g) => g.status === "mismatch");
   // Of the reading shown alone: the choice goes with its `parseId`, the step may still hold an older difference.
   const difference = bad?.difference?.value ?? null;
-  const currency = bad?.currency ?? shown?.status.groups[0]?.currency ?? null;
-  const sum = difference && currency ? sumText(locale, difference, currency) : (difference ?? "");
+  const sum = difference === null ? "" : sumText(locale, difference, bad!.currency);
   const mismatch = checksum !== null || bad !== undefined;
   const atBalance = shown?.status.groups.every((g) => g.status !== "mismatch" || ofBalance(g.difference));
   // Until the reading says what kind of check failed, the figure is not shown: it may be a count.
@@ -361,7 +360,7 @@ function NearRows({ found, title }: { found: Around; title: string }) {
   const { t, locale } = useI18n();
   const balances = found.rows.some((r) => r.balance !== null);
   const money = (value: string | null, currency: string | null) =>
-    value === null || !currency ? "" : sumText(locale, value, currency);
+    value === null ? "" : sumText(locale, value, currency);
   const day = (record: number) => {
     const date = found.all.find((r) => r.record === record)?.date;
     return date ? formatDate(locale, date) : null;

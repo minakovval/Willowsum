@@ -359,6 +359,56 @@ describe("ENG-08@engine: «Не сходиться» and «Перегляньт�
     ).toEqual(["Операція", "Сума", "Залишок"]);
   });
 
+  it("ENG-08@engine FR 2, FR 10: of a file with no currency the sums, balances and the difference stand without one", async () => {
+    const bare = gap();
+    const reading = {
+      ...bare,
+      status: { ...bare.status, groups: [{ ...bare.status.groups[0]!, currency: null }] },
+    };
+    const items = [
+      row(1, { amount: "100", balance: "100", date: "2024-04-03" }),
+      row(2, { amount: "-11", balance: "89", date: "2024-04-04" }),
+      row(3, { amount: "-7", balance: "332", date: "2024-04-05" }),
+      row(4, { amount: "-5", balance: "327", date: "2024-04-06" }),
+    ].map((r) => ({ ...r, currency: null }));
+    show(
+      api(
+        { reading, mismatch: true, look: [4] },
+        rowsRoute(() => ({ items })),
+      ).client,
+    );
+    const c = await card(/^Не сходиться на 250$/);
+    const table = await within(c).findByRole("table");
+    const cells = within(table)
+      .getAllByRole("row")
+      .map((r) => plain(r.textContent));
+    expect(cells.join("|")).toMatch(/Purchase 2.*[-−]11.*89/);
+    expect(cells.join("|")).toMatch(/Purchase 3.*[-−]7.*332/);
+    expect(plain(within(table).getByText(/Тут залишок не сходиться/).textContent)).toBe(
+      "Тут залишок не сходиться: мав би бути 82",
+    );
+    expect(plain(c.textContent)).not.toContain("€");
+  });
+
+  it("ENG-08@engine FR 10: a difference with no currency is not said in another account's", async () => {
+    const bare = gap();
+    const [bad] = bare.status.groups;
+    const reading = {
+      ...bare,
+      status: {
+        ...bare.status,
+        groups: [
+          { ...bad!, account: "0", status: "verified", difference: null, review: [] },
+          { ...bad!, currency: null },
+        ],
+      },
+    };
+    show(api({ reading, mismatch: true, look: [3] }, operations).client);
+    expect(plain((await card(/^Не сходиться на/)).querySelector("h3")!.textContent)).toBe(
+      "Не сходиться на 250",
+    );
+  });
+
   it("ENG-08@engine FR11: a row to look at says its mark beside it", async () => {
     const items = [row(1), row(2), row(3, { marks: ["fee-unchecked"] })];
     show(

@@ -60,18 +60,22 @@ export function AccountQuestion({
   question,
   row,
   answer,
+  level,
 }: {
   batchId: string;
   question: Question;
   /** The example row, where the card around does not show one. */
   row: number | null;
   answer: ReturnType<typeof useEngineAnswer>;
+  /** Of the question's heading: 3 right under the step's title, 4 in a card with a heading of its own. */
+  level: 3 | 4;
 }) {
   const { t } = useI18n();
   const [changing, setChanging] = useState(false);
   const { posting, failed, send } = answer;
   const mine = failed?.key === question.key ? failed : null;
   const heading = t(question.heading);
+  const Heading = level === 3 ? "h3" : "h4";
   const id = `${question.key}-h`;
   const change = useRef<HTMLDivElement>(null);
   const picked = useRef(false);
@@ -83,7 +87,7 @@ export function AccountQuestion({
   });
   return (
     <div className="imp-card-field" role="group" aria-labelledby={id}>
-      <h4 id={id}>{heading}</h4>
+      <Heading id={id}>{heading}</Heading>
       {row !== null ? <FileRow batchId={batchId} fileId={question.fileId} row={row} /> : null}
       {question.answered && !changing ? (
         <div className="imp-card-filled" ref={change}>
