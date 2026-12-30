@@ -182,7 +182,7 @@ test.describe("E2 check itself", () => {
       "target|main > button#a.small",
     ]);
     expect(await targetKeys(page, `<button class="small wide" id="a">Так</button>`)).toEqual([]);
-    // Rounding slack: the probed square is 42.4, so a side of 42 fails.
+    // Rounding slack: the probed square is 43.2, so a side of 42 fails.
     const sized = (side: number) =>
       `<button id="a" style="width:${px(side)};height:${px(side)}">Так</button>`;
     expect(await targetKeys(page, sized(43.5))).toEqual([]);

@@ -6,8 +6,8 @@
  * `findTargetProblems` runs inside the page (Playwright serialises it), so it is self-contained. Checked are the visible,
  * enabled interactive elements: native controls and the interactive ARIA roles. It scrolls the page.
  *
- * - `target` (DS-14@ds FR 7, AC8; NFR-08@ds): the real hit area is at least 44 × 44 CSS px. The probed square is 42.4 px,
- *   i.e. up to 1.6 px of rounding slack. The visible control may be smaller (an invisible `::after` extends it), so the
+ * - `target` (DS-14@ds FR 7, AC8; NFR-08@ds): the real hit area is at least 44 × 44 CSS px. The probed square is 43.2 px,
+ *   i.e. up to 0.8 px of rounding slack. The visible control may be smaller (an invisible `::after` extends it), so the
  *   area is probed with `elementFromPoint`, not read from the box; a press on the control's `<label>` counts.
  * - `hint` (CMP-25, CMP-59): a button or link that shows only an icon has our tooltip (`aria-describedby` to a
  *   `role="tooltip"` element); a native `title` alone is not one.
@@ -55,8 +55,11 @@ export function findTargetProblems(): TargetProblem[] {
       "treeitem",
     ].map((role) => `[role='${role}']`),
   ].join(", ");
-  /** Half of 44 px less the rounding allowance (and the pixel snapping of hit testing). */
-  const HALF = 21.2;
+  /**
+   * Half of 44 px less the rounding allowance (and the pixel snapping of hit testing). The width of a tab follows its
+   * text and varies a little by machine, so the square stays clear of such widths (today 42.6 and 44.0).
+   */
+  const HALF = 21.6;
   /** A diagonal probe stays inside the rounded corner of a control (radius up to half its height). */
   const INNER = HALF * 0.7;
   /** The centre, the middle of each side and the four corners of the 44 px square. */

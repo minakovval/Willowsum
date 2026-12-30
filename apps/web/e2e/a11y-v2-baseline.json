@@ -23,6 +23,7 @@
     "target|div.ws-card.gallery-rows__list > div.ws-tx-row.ws-tx-row-table > span > button.ws-tx-sort": "дефект #2736",
     "target|div.ws-card.gallery-rows__list > div.ws-tx-row.ws-tx-row-table > span.ws-tx-head-amount > button.ws-tx-sort": "дефект #2736",
     "target|div.ws-chart.ws-chart--wide > div.ws-chart-layout > div.ws-chart-legend.ws-chart-legend--list > button.ws-chart-legend-button": "дефект #2736",
+    "target|div.ws-checkbox > label.ws-checkbox-row > span.ws-checkbox-control > input.ws-checkbox-input": "дефект #2736",
     "target|div.ws-field > div.ws-field-box > span.ws-currency-zone-wrap > button.ws-currency-zone": "дефект #2736",
     "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-bell": "дефект #2736",
     "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-hide": "дефект #2736",
@@ -42,6 +43,7 @@
     "target|header.ws-header > div.ws-header-actions > div.ws-menu-root > button.ws-button.ws-button-primary": "дефект #2736",
     "target|main#ws-main.gallery > section.gallery-section > div.gallery-icon-buttons > button.ws-icon-button": "дефект #2736",
     "target|main#ws-main.gallery > section.gallery-section > div.gallery-icon-buttons > button.ws-icon-button.ws-icon-button-compact": "дефект #2736",
+    "target|main#ws-main.gallery > section.gallery-section > div.ws-page-tabs > a#g-tabs-panel-tab-list.ws-page-tab": "дефект #2736",
     "target|section.gallery-section > div.gallery-header-chip > div.gallery-header-chip__chips > button.ws-toggle-chip": "дефект #2736",
     "target|section.gallery-section > div.gallery-more-actions > figure > button.ws-icon-button": "дефект #2736",
     "target|span.imp-reimport-decision > div.ws-select > span.ws-select-box > select#ws-select-control.ws-select-control": "дефект #2736",
@@ -200,6 +202,8 @@
     "target|div.ws-toolbar-start > div.ws-field > div.ws-field-box > input.ws-field-input": "дефект #2736",
     "target|div.ws-toolbar-start > div.ws-filter-bar > div.ws-filter-anchor > button.ws-filter-button": "дефект #2736",
     "target|header.ws-header > div.ws-header-actions > div.ws-menu-root > button.ws-button.ws-button-primary": "дефект #2736",
+    "target|thead > tr > th > button.ws-sort-header": "дефект #2736",
+    "target|thead > tr > th.ws-dtable-end > button.ws-sort-header": "дефект #2736",
     "target|tr > th.ws-dtable-select > span > input.ws-row-check": "дефект #2736",
     "target|tr.ws-dtable-row > td.ws-dtable-select > span > input.ws-row-check": "дефект #2736"
   },
@@ -423,6 +427,7 @@
     "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-hide": "дефект #2736",
     "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-search": "дефект #2736",
     "target|div.ws-main-inner > div.ws-page-template > div.ws-page-tabs > a#budget-panel-tab-plan.ws-page-tab": "дефект #2736",
+    "target|div.ws-main-inner > div.ws-page-template > div.ws-page-tabs > a#budget-panel-tab-trend.ws-page-tab": "дефект #2736",
     "target|div.ws-page-template > header.ws-page-header > div.ws-page-header__actions > a.ws-button.ws-button-with-icon": "дефект #2736",
     "target|fieldset.ws-segmented > div.ws-segmented-options > label.ws-segmented-option > input": "дефект #2736",
     "target|header.ws-header > div.ws-header-actions > div.ws-menu-root > button.ws-button.ws-button-primary": "дефект #2736"
@@ -831,6 +836,7 @@
     "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-hide": "дефект #2736",
     "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-search": "дефект #2736",
     "target|div.ws-main-inner > div.ws-page-template > div.ws-page-tabs > a#budget-panel-tab-plan.ws-page-tab": "дефект #2736",
+    "target|div.ws-main-inner > div.ws-page-template > div.ws-page-tabs > a#budget-panel-tab-trend.ws-page-tab": "дефект #2736",
     "target|div.ws-page-template > header.ws-page-header > div.ws-page-header__actions > a.ws-button.ws-button-with-icon": "дефект #2736",
     "target|fieldset.ws-segmented > div.ws-segmented-options > label.ws-segmented-option > input": "дефект #2736",
     "target|header.ws-header > div.ws-header-actions > div.ws-menu-root > button.ws-button.ws-button-primary": "дефект #2736"
