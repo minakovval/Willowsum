@@ -66524,6 +66524,16 @@
                               }
                             ]
                           },
+                          "balanceChoices": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "update",
+                                "keep"
+                              ]
+                            }
+                          },
                           "system": {
                             "type": "object",
                             "properties": {

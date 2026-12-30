@@ -28700,6 +28700,7 @@ export interface operations {
                         codes: ("confirm-account" | "file-accounts" | "clarifications" | "review-rows" | "flags" | "engine-fields")[];
                         files: {
                             balance: ("update" | "keep") | null;
+                            balanceChoices?: ("update" | "keep")[];
                             balanceWarnings: {
                                 breaks: number;
                                 difference: string;

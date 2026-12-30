@@ -212,6 +212,9 @@ describe("IMP-17@engine FR 1, FR 2: the balance differs", () => {
     expect(ready.refusals).toMatchObject([{ code: "flags" }]);
     expect(JSON.stringify(ready.refusals)).toContain('"choices":["update","keep"]');
     expect(ready.files[0]!.balance).toBeNull();
+    // Also once answered, when no refusal carries the choices any more.
+    for (const decisions of [[looked], [looked, chose("keep")]])
+      expect(readiness([got.review], decisions).files[0]!.balanceChoices).toEqual(["update", "keep"]);
   });
 
   it.each(["update", "keep"] as const)(
@@ -235,6 +238,15 @@ describe("IMP-17@engine FR 1, FR 2: the balance differs", () => {
     expect(offered(review, { kind: "balance", fileId: FILE, choice: "update" })).toThrow();
     expect(offered(review, { kind: "balance", fileId: FILE, choice: "keep" })).not.toThrow();
     expect(JSON.stringify(readiness([review], []).refusals)).toContain('"choices":["keep"]');
+    expect(readiness([review], [looked, chose("keep")]).files[0]!.balanceChoices).toEqual(["keep"]);
+  });
+
+  it("IMP-17@engine FR 2: a file whose printed balance is of no single account offers «keep» only", async () => {
+    const got = await read({ text: SHORT, answers: SHORT_ANSWERS });
+    const review = { ...got.review, checks: { ...got.review.checks, accountBalances: [] } };
+    expect(offered(review, { kind: "balance", fileId: FILE, choice: "update" })).toThrow();
+    expect(JSON.stringify(readiness([review], []).refusals)).toContain('"choices":["keep"]');
+    expect(readiness([review], []).files[0]!.balanceChoices).toEqual(["keep"]);
   });
 });
 
