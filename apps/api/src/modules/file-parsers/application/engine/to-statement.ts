@@ -1,6 +1,8 @@
 // ENG-08@engine FR 16: the new engine's reading in the shape the import takes. Every fact about money — sum, date,
 // currency, fee, balance, original sum, «pending» — comes from the new reading alone. The words about a row come from
 // the old reading of the same row, told by its number and by its own cells: a wrong text beside a sum is an error.
+import { Decimal } from "@willowsum/domain-kernel";
+
 import { isReadRow, type StatementEvent } from "../../domain/events.ts";
 import { wideSourceRow } from "../../domain/file-accounts.ts";
 import type { BatchFlag } from "../../domain/review.ts";
@@ -191,6 +193,21 @@ function closingOfRows(
     : null;
 }
 
+/**
+ * IMP-17@poc FR 3: whether a balance is money, a debt or a running total is told by the old reading alone, and it says
+ * so only of columns it read: without the amounts or the balance it has no doubt to tell, which proves nothing.
+ */
+function meaningRead(old: StatementParse, operations: readonly EngineOperation[]): boolean {
+  if (old.checks.bounds.balanceUnclear) return false;
+  const fileRow = fileRowOf(old);
+  const read = new Map(old.events.events.map((event) => [fileRow(event.row), event] as const));
+  return operations.every(({ row, balance }) => {
+    const event = read.get(row);
+    if (event === undefined || event.legs.length === 0) return false;
+    return balance === null || (event.balance !== null && new Decimal(event.balance).equals(balance));
+  });
+}
+
 /** The file's row of an old event: a table with a column per account numbers its events by row and column. */
 function fileRowOf({ checks }: StatementParse): (row: number) => number {
   const found = checks.accounts;
@@ -269,7 +286,7 @@ export function statementOfEngine(
   const asking = reading.open.some(({ blocks }) => blocks);
   const afterRows = several || asking || closing !== null ? null : closingOfRows(kept, holds);
   // IMP-17@poc FR 3: a balance which may be a debt or a running total is not offered.
-  const offered = afterRows !== null && old.checks.bounds.balanceUnclear ? null : afterRows;
+  const offered = afterRows !== null && meaningRead(old, operations) ? afterRows : null;
   const asked = engineChecksOf(kept, answered, several);
   // Rows of a table no account was told of yet are not the skipped account's: the file still asks about them.
   const unreadSheet = (reading.skippedSheets ?? []).some(({ reason }) => reason === "rows-unread");

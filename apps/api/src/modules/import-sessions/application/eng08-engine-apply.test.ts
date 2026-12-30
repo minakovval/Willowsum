@@ -486,13 +486,13 @@ describe("IMP-08@main-flows FR 8: the balance of a new account from the balances
   });
 
   // Security review of #2821. FR 8 offers a balance only if the file shows that it means money (IMP-17@poc FR 3).
-  const beside = (amounts: readonly number[], opening: number) => {
+  const beside = (amounts: readonly number[], opening: number, head = HEAD, mark = "") => {
     let balance = opening;
     return table([
-      HEAD,
+      head,
       ...amounts.map((amount, i) => {
         balance += amount;
-        return [`${13 + i}.05.2026`, `Shop ${i}`, `${amount}.00`, "EUR", `${balance}.00`];
+        return [`${13 + i}.05.2026`, `Shop ${i}`, `${amount}.00${mark}`, "EUR", `${balance}.00`];
       }),
     ]);
   };
@@ -521,6 +521,13 @@ describe("IMP-08@main-flows FR 8: the balance of a new account from the balances
       everyRow("out"),
     ],
     ["positive amounts only", beside(ALL_POSITIVE, 1000), everyRow("in")],
+    // The old reading, which alone tells the meaning, did not read the balances or the amounts: no doubt is no proof.
+    [
+      "a running total under a heading the old reading does not know",
+      beside(MOSTLY_IN, 0, ["Kuupäev", "Selgitus", "Summa", "Valuuta", "Jääk"]),
+      firstRowIs("operation"),
+    ],
+    ["purchases the old reading cannot read", beside(ALL_POSITIVE, 1000, HEAD, "+"), everyRow("out")],
   ] as const)(
     "IMP-08@main-flows FR 8: %s — the balance may not be money, nothing is offered",
     async (_name, text, answers) => {
