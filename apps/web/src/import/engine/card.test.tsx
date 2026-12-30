@@ -122,7 +122,8 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply> = {}) {
         columns: 3,
         width: 3,
         rows: [
-          { row: 1, cells: ["Date", "Description", "Amount"] },
+          // The names over the columns are those of the reading.
+          { row: 1, cells: m.reading?.tables[0]?.columns.map((c) => c.header ?? "") ?? [] },
           { row: 2, cells: ["03.04.2024", "Netflix", "12.50"] },
           { row: 3, cells: ["04.04.2024", "Market", "1.234"] },
         ],
@@ -154,6 +155,11 @@ const choices = (of: HTMLElement) =>
         .getAllByRole("button")
         .map((b) => plain(b.textContent)),
     );
+/** The rows of the file the card shows, each as its cells. */
+const fileRows = (of: HTMLElement) =>
+  [...of.querySelectorAll(".imp-filerow tbody tr")].map((tr) =>
+    [...tr.children].map((td) => plain(td.textContent)).join(" · "),
+  );
 const apply = () => screen.getByText("Застосувати").closest("a, button") as HTMLElement;
 /** The sentence a screen reader reads with «Застосувати». */
 const reasonOfApply = () =>
@@ -211,7 +217,7 @@ describe("ENG-08@engine: the card", () => {
     expect(group![0]).toMatch(/3 квіт\..*, Netflix, витрата 12,50 €, рахунок у євро/);
     expect(group![3]).toMatch(/4 бер\..*, Netflix, надходження 12,50 €, рахунок у євро/);
     expect(c.textContent).not.toMatch(/dmy|mdy|as-marked|direction|date-order|UTF|CSV/);
-    await waitFor(() => expect(plain(c.textContent)).toContain("У файлі: 03.04.2024 · Netflix · 12.50"));
+    await waitFor(() => expect(fileRows(c)).toContain("03.04.2024 · Netflix · 12.50"));
     expect(plain(c.textContent)).toContain("Відповідь вплине на 3 рядки.");
     // The approved look: each row in two lines, «date, description» over the money.
     expect(c.querySelectorAll(".imp-card-option br").length).toBeGreaterThan(0);
@@ -485,8 +491,8 @@ describe("ENG-08@engine: the card", () => {
     ]);
     show(api({ reading }).client);
     const c = await card();
-    await waitFor(() => expect(plain(c.textContent)).toContain("У файлі: 04.04.2024 · Market · 1.234"));
-    expect(plain(c.textContent)).toContain("У файлі: 03.04.2024 · Netflix · 12.50");
+    await waitFor(() => expect(fileRows(c)).toContain("04.04.2024 · Market · 1.234"));
+    expect(fileRows(c)).toContain("03.04.2024 · Netflix · 12.50");
   });
 });
 
@@ -507,8 +513,8 @@ describe("ENG-08@engine: rows, sums and fields of the same name", () => {
     const [dates, numbers] = choices(c);
     expect(dates!.every((x) => x.startsWith("3 квіт") || x.startsWith("4 бер"))).toBe(true);
     expect(numbers).toEqual(["1,234 €", "1 234,00 €"]);
-    await waitFor(() => expect(plain(c.textContent)).toContain("У файлі: 04.04.2024 · Market · 1.234"));
-    expect(plain(c.textContent)).toContain("У файлі: 03.04.2024 · Netflix · 12.50");
+    await waitFor(() => expect(fileRows(c)).toContain("04.04.2024 · Market · 1.234"));
+    expect(fileRows(c)).toContain("03.04.2024 · Netflix · 12.50");
   });
 
   it("ENG-08@engine FR2: a sum that is not a decimal is shown as the text it came as", async () => {
@@ -568,7 +574,7 @@ describe("ENG-08@engine: rows, sums and fields of the same name", () => {
     const c = await card();
     // Two fields of one heading are told apart by their number.
     for (const n of [1, 2]) within(c).getByRole("button", { name: `Змінити: Чи пройшла операція? (${n})` });
-    await waitFor(() => expect(plain(c.textContent)).toContain("У файлі: 04.04.2024 · Market · 1.234"));
+    await waitFor(() => expect(fileRows(c)).toContain("04.04.2024 · Market · 1.234"));
     await user.click(within(c).getByRole("button", { name: "Підтвердити" }));
     await waitFor(() =>
       expect(answers(calls)).toEqual([

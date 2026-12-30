@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@willowsum/i18n";
 import { Button, ChoiceCard, ChoiceGroup } from "@willowsum/ui";
-import { FileRow } from "./ConfirmCard.tsx";
+import { FileRow } from "./FileRow.tsx";
+import type { Reading } from "./readingApi.ts";
 import "./card.css";
 
 export interface CardVariant {
@@ -18,6 +19,8 @@ export function AccountCard(props: {
   name: string;
   details: string;
   row: number | null;
+  /** The reading of the file: its column names stand over the row. */
+  reading: Reading | null;
   currency: ReactNode;
   /** The chosen account in words; null — nothing (complete) is chosen. */
   answer: ReactNode | null;
@@ -49,7 +52,7 @@ export function AccountCard(props: {
         <bdi>{name}</bdi>
       </h3>
       <p className="imp-note">{props.details}</p>
-      {row !== null ? <FileRow batchId={batchId} fileId={fileId} row={row} /> : null}
+      {row !== null ? <FileRow batchId={batchId} fileId={fileId} row={row} reading={props.reading} /> : null}
       {props.currency}
       {answer !== null ? (
         <div className="imp-card-filled" ref={change}>
