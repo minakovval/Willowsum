@@ -733,8 +733,8 @@ function TransactionCategoryCell({ review, category }: Pick<TransactionRowProps,
   );
 }
 
-/** The date with the time under it. */
-function TransactionWhen({
+/** The date with the time under it: a local calendar date (`YYYY-MM-DD`) and a local time as shown. */
+export function TransactionWhen({
   date,
   time,
   className,
