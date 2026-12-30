@@ -5,7 +5,7 @@ description: Build one Willowsum design-system component or screen (DS-*, CMP-*,
 
 # Build a component or screen from the canvas
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-17
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-30
 
 Input: one requirement ID (or a small group, e.g. `CMP-33 / DS-12`) and the target release. Output: one pushed PR titled
 with the ID, every criterion of the view covered by a test, the component in its gallery entry, a screenshot check
@@ -70,7 +70,10 @@ states (empty, loading, error, disabled, focus), keyboard operation, accessible 
 - Contrast: every text and control pair has a `contrastRatio` test (4.5 : 1 text, 3 : 1 controls); a new pair goes into
   `CONTRAST_PAIRS`.
 - Reduced motion: transitions instant. Amounts spoken with sign and currency (DS-04).
-- No axe-core in the repo; adding it is a new dependency needing a justification.
+- `apps/web/e2e/ds06-a11y-v2.spec.ts` checks every page as it opens and blocks the merge: axe rules, contrast, a 44 × 44 px
+  hit area, our tooltip on an icon-only button. New routes are picked up from the route table, a page with an ID in its
+  address goes into `DETAIL`; the baseline only shrinks. It does not see what opens on a press (dialogs, menus): check
+  that yourself.
 
 ## 6. Visual check at 1280 px, light theme
 
@@ -87,6 +90,8 @@ styles; `packages/ui` components, styles, tokens). Otherwise the PR body says «
 - Made by an automated Playwright step, never by hand.
 - 1280 px, light theme, the affected screen or gallery entry filled with long data: names and titles of 60+ characters
   and one word without spaces, long amounts, long list rows, the longest uk string; uk only is enough.
+- For a new or noticeably changed screen also: each dialog and step, empty and with an error, for the screen check
+  (`pr-pipeline` step 3).
 - A PNG the reviewer can open (PR comment image or CI artifact), its path in the PR body with a short description
   (screen, data, what was compared with the board, result).
 
