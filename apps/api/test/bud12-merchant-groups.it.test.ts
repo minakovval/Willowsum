@@ -3,7 +3,7 @@ import { Decimal } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
-import { bulkActionsServicesFor, workerQueues } from "../src/wiring.ts";
+import { workerQueues } from "../src/wiring.ts";
 import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
@@ -266,7 +266,7 @@ beforeAll(async () => {
     merchants: parts.merchants({
       categories: createTransactionCategories(db.databases.for("categorization")),
     }),
-    bulkActions: bulkActionsServicesFor(audit, db.databases, { now: () => NOW }, { isEnabled }),
+    bulkActions: parts.bulkActions(undefined, { isEnabled }),
   });
   await app.ready();
 });

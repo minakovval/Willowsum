@@ -66,7 +66,7 @@
     "apps/api/test/imp02-legacy-flag.it.test.ts": 3,
     "apps/api/test/imp02-mono-fee.it.test.ts": 3,
     "apps/api/test/imp02-wallet-moves.it.test.ts": 3,
-    "apps/api/test/imp03-bulk.it.test.ts": 6,
+    "apps/api/test/imp03-bulk.it.test.ts": 10,
     "apps/api/test/imp03-card-payment-own-iban.it.test.ts": 4,
     "apps/api/test/imp03-exchanges.it.test.ts": 5,
     "apps/api/test/imp03-g6c-table-transfers.it.test.ts": 4,

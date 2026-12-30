@@ -40,7 +40,11 @@ import { createDuplicateMatchingServices } from "../src/modules/duplicate-matchi
 import { createFileStorage, linkKey } from "../src/modules/file-storage/index.ts";
 import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
 import { createGoalFlows, createGoalSpends, createGoalsServices } from "../src/modules/goals/index.ts";
-import { createHouseholdServices, createSpaceKeys } from "../src/modules/household/index.ts";
+import {
+  createHouseholdServices,
+  createSpaceKeys,
+  createSpaceTodays,
+} from "../src/modules/household/index.ts";
 import { createIdentityServices } from "../src/modules/identity/index.ts";
 import { createImportRecipesServices } from "../src/modules/import-recipes/index.ts";
 import { createImportSessionsServices } from "../src/modules/import-sessions/index.ts";
@@ -48,6 +52,7 @@ import { createLedger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import { createMerchantDirectory, createMerchantsServices } from "../src/modules/merchants/index.ts";
 import { createRecurringServices } from "../src/modules/recurring/index.ts";
+import type { ReportsServices } from "../src/modules/reports/index.ts";
 import { createSavedViewsServices } from "../src/modules/saved-views/index.ts";
 import {
   createBudgetTransactions,
@@ -169,6 +174,12 @@ export function testParts(db: Database, own: PartOverrides = {}) {
   const rates = (requests: Parameters<ReturnType<typeof createFxRates>["rates"]>[0]) =>
     shared.fxRates.rates(requests);
 
+  // Module reports has no factory of its own: main.ts wires the spaces' «today» (household).
+  const createReportsServices = (o: Partial<ReportsServices> = {}): ReportsServices => ({
+    ...o,
+    today: o.today ?? ((householdId) => createSpaceTodays(module("household"), now).today(householdId)),
+  });
+
   const services = {
     accounts: (o: Options<typeof createAccountsServices> = {}) =>
       createAccountsServices({
@@ -276,6 +287,7 @@ export function testParts(db: Database, own: PartOverrides = {}) {
         ledger: o.ledger ?? shared.ledger,
         clock: o.clock ?? clock,
       }),
+    reports: createReportsServices,
     merchants: (o: Options<typeof createMerchantsServices> = {}) =>
       createMerchantsServices({
         ...o,
@@ -349,6 +361,7 @@ export function testParts(db: Database, own: PartOverrides = {}) {
 /**
  * The HTTP server with the API mounted and the tests' usual defaults; `wiring` and `options` override any of them.
  * `authenticate` and `allowedOrigins` passed as `undefined` mean «none of the test's»: the session cookie, no origin.
+ * A sign-in or session test must pass `authenticate: undefined`, else `testAuthenticate` replaces the session check.
  */
 export function testServer(
   db: Database,

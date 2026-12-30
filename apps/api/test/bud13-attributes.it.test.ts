@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
-import { bulkActionsServicesFor, schedulerDailyTasks, workerQueues } from "../src/wiring.ts";
+import { schedulerDailyTasks, workerQueues } from "../src/wiring.ts";
 import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { AUDIT_MASK, createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
@@ -166,7 +166,7 @@ beforeAll(async () => {
         createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW }).rates(requests),
     }),
     categories: parts.categories(),
-    bulkActions: bulkActionsServicesFor(audit, db.databases, { now: () => NOW }, { isEnabled }),
+    bulkActions: parts.bulkActions(undefined, { isEnabled }),
   });
   await app.ready();
 });

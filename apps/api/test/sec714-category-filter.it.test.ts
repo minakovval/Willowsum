@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { buildServer } from "../src/platform/process/server.ts";
-import { bulkActionsServicesFor } from "../src/wiring.ts";
 import { principalHeader } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
@@ -166,7 +165,7 @@ beforeAll(async () => {
       ],
     }),
     categorization: serverParts.categorization(),
-    bulkActions: bulkActionsServicesFor(audit, db.databases, { now: () => NOW }),
+    bulkActions: serverParts.bulkActions(),
   });
   await app.ready();
 });

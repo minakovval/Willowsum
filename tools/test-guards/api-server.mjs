@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Issue #2782: an API test builds the server's parts with apps/api/test/test-server.ts, not by hand, so that a new
-// mandatory part is added in one place. `node tools/test-guards/api-server.mjs` checks the calls of `mountApi` and of
-// the services the builder wraps against apps/api/test/hand-built-servers.json (count per file, only shrinks).
+// mandatory part is added in one place. `node tools/test-guards/api-server.mjs` checks the calls of `mountApi`, of
+// `bulkActionsServicesFor` and of the services of `ApiWiring` or the builder against
+// apps/api/test/hand-built-servers.json (count per file, only shrinks). It fails when the builder lacks a service.
+// Not counted: calls through a namespace import or a local alias (`api.mountApi()`, `const m = mountApi; m()`).
 //   --update           shrinks the baseline to the current state (refuses when anything is above it)
 //   --init             writes the first baseline (only when there is none)
 //   --against <file>   also fails when the baseline has more than that file (the baseline of the base branch)
@@ -12,12 +14,26 @@ import ts from "typescript";
 
 const BUILDER = "apps/api/test/test-server.ts";
 const BASELINE = "apps/api/test/hand-built-servers.json";
+const API = "apps/api/src/api.ts";
 
 /** Files of `next` above `base` (new or a higher count). */
-const growth = (next, base) => Object.keys(next).filter((f) => next[f] > (base[f] ?? 0));
+const growth = (next, base) => Object.keys(next).filter((f) => !(next[f] <= (base[f] ?? 0)));
 
-/** What a test may not call itself: `mountApi` and every `create…Services` the builder imports. */
-export const guardedNames = (builder) => new Set(["mountApi", ...builder.match(/\bcreate\w+Services\b/g)]);
+/** `create<X>Services` for every `<X>Services` type api.ts imports: the services of `ApiWiring`. */
+export const wiringFactories = (api) =>
+  ts
+    .createSourceFile("api.ts", api, ts.ScriptTarget.Latest)
+    .statements.filter(ts.isImportDeclaration)
+    .flatMap((s) => s.importClause?.namedBindings?.elements ?? [])
+    .map((e) => e.name.text)
+    .filter((name) => /^\w+Services$/.test(name))
+    .map((name) => `create${name}`);
+
+const builderFactories = (builder) => builder.match(/\bcreate\w+Services\b/g) ?? [];
+
+/** What a test may not call itself: the wiring functions and every service of the builder and of `ApiWiring`. */
+export const guardedNames = (builder, api = "") =>
+  new Set(["mountApi", "bulkActionsServicesFor", ...builderFactories(builder), ...wiringFactories(api)]);
 
 /** How many times `source` calls a guarded function, under its own name or an import alias. */
 export function handBuilt(source, names) {
@@ -35,7 +51,8 @@ export function handBuilt(source, names) {
 
 /** `{file: calls}` over apps/api: every *.test.ts and every helper under test/, the builder excepted. */
 export function scan(root) {
-  const names = guardedNames(readFileSync(join(root, BUILDER), "utf8"));
+  const source = (file) => readFileSync(join(root, file), "utf8");
+  const names = guardedNames(source(BUILDER), source(API));
   const counts = {};
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -61,6 +78,15 @@ export function run(root, args = []) {
     const comment = "tools/test-guards/api-server.mjs: hand-built test servers (calls per file); only shrinks";
     writeFileSync(path, `${JSON.stringify({ comment, files }, null, 2)}\n`);
   };
+  const built = new Set(builderFactories(readFileSync(join(root, BUILDER), "utf8")));
+  const missing = wiringFactories(readFileSync(join(root, API), "utf8")).filter((name) => !built.has(name));
+  if (missing.length)
+    return {
+      ok: false,
+      lines: missing.map(
+        (name) => `MISSING ${name}: ${API} wires this service, add it to ${BUILDER} (testParts)`,
+      ),
+    };
   const have = scan(root);
   if (args.includes("--init")) {
     if (existsSync(path)) return { ok: false, lines: [`${BASELINE} exists; it is only shrunk (--update)`] };

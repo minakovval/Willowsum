@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { guardedNames, handBuilt, run } from "./api-server.mjs";
 
 const BUILDER = 'import { createAccountsServices } from "../src/modules/accounts/index.ts";';
+const API = 'import type { AccountsServices } from "./modules/accounts/index.ts";';
 const HAND = "const accounts = createAccountsServices({});\nmountApi(app, { accounts });\n";
 
 function repo(t, files) {
@@ -16,6 +17,7 @@ function repo(t, files) {
     writeFileSync(join(root, file), text);
   };
   put("apps/api/test/test-server.ts", BUILDER);
+  put("apps/api/src/api.ts", API);
   for (const [file, text] of Object.entries(files)) put(file, text);
   return { root, put };
 }
@@ -61,4 +63,26 @@ test("a shrunk baseline must be updated, and it never grows against the base bra
   put("base.json", '{"files":null}');
   put("apps/api/test/hand-built-servers.json", JSON.stringify({ files: { "apps/api/test/a.test.ts": 2 } }));
   assert.equal(run(root, ["--against", join(root, "base.json")]).ok, true);
+});
+
+test("a baseline count that is not a number does not switch the guard off", (t) => {
+  const { root, put } = repo(t, { "apps/api/test/a.test.ts": HAND });
+  const baseline = join(root, "apps/api/test/hand-built-servers.json");
+  run(root, ["--init"]);
+  put("base.json", readFileSync(baseline, "utf8"));
+  put("apps/api/test/hand-built-servers.json", JSON.stringify({ files: { "apps/api/test/a.test.ts": "x" } }));
+  assert.match(run(root).lines.join("\n"), /NEW apps\/api\/test\/a\.test\.ts/);
+  assert.match(run(root, ["--against", join(root, "base.json")]).lines.join("\n"), /grew against the base/);
+});
+
+test("every service of api.ts is guarded, and one the builder lacks is red", (t) => {
+  const { root, put } = repo(t, {});
+  run(root, ["--init"]);
+  put("apps/api/src/api.ts", `${API}\nimport { x, type ReportsServices } from "./modules/reports/index.ts";`);
+  const { ok, lines } = run(root);
+  assert.equal(ok, false);
+  assert.match(lines.join("\n"), /MISSING createReportsServices: .*add it to apps\/api\/test\/test-server\.ts/);
+  put("apps/api/test/test-server.ts", `${BUILDER}\nfunction createReportsServices() {}`);
+  put("apps/api/test/a.test.ts", "createReportsServices(); bulkActionsServicesFor();\n");
+  assert.match(run(root).lines.join("\n"), /a\.test\.ts: 2 /);
 });
