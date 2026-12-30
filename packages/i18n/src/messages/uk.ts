@@ -499,6 +499,7 @@ export const uk = {
   "decisions.state.current": "поточне",
   "decisions.state.pending": "не вирішено",
   "decisions.state.new": "є нове",
+  "decisions.state.waiting": "триває",
   "gallery.wizard.title": "Крокомір, нижня панель майстра, «Список рішень»",
   "gallery.wizard.intro":
     "Індикатор кроків сторінки-майстра, маркер стану, нижня панель майстра і «Список рішень» у всіх станах; значення вигадані.",
@@ -5174,6 +5175,10 @@ export const uk = {
   "importDone.item.uncategorized.action": "Показати",
   "importDone.item.uncategorized.hint":
     "Призначте їм категорії: доти в бюджеті й звітах вони стоятимуть як «Без категорії».",
+  "importDone.item.uncategorized.sorting": "Розставляємо категорії… Лишилось транзакцій: {count}.",
+  "importDone.categorizing.start": "Розставляємо категорії. Лишилось транзакцій: {count}.",
+  "importDone.categorizing.end": "Категорії розставлено.",
+  "importDone.categorizing.endLeft": "Без категорії лишилось транзакцій: {count}.",
   "importDone.pairs.one": "{count} пара",
   "importDone.pairs.few": "{count} пари",
   "importDone.pairs.many": "{count} пар",

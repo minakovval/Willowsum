@@ -15,6 +15,8 @@ export interface DecisionItem {
   state: StepMarkerState;
   /** The one quiet action of the row («Змінити» on a done row). */
   actionLabel: string;
+  /** Still being worked on by the system: not one to decide, so the heading's counter leaves it out. */
+  waiting?: boolean | undefined;
 }
 
 export interface DecisionListProps {
@@ -43,17 +45,18 @@ export function DecisionList({ items, onAction, loading = false }: DecisionListP
   const { t, locale } = useI18n();
   const headingId = useId();
   const ordered = [...items.filter((i) => i.state === "done"), ...items.filter((i) => i.state !== "done")];
-  const left = items.filter((i) => i.state !== "done").length;
+  const mine = items.filter((i) => !i.waiting);
+  const left = mine.filter((i) => i.state !== "done").length;
   return (
     <section className="ws-decision-list" aria-labelledby={headingId} aria-busy={loading || undefined}>
       <h3 id={headingId} className="ws-decision-heading">
-        {loading || items.length === 0
+        {loading || items.length === 0 || (left === 0 && mine.length < items.length)
           ? t("decisions.heading")
           : left === 0
             ? t("decisions.allDone")
             : t("decisions.title", {
                 left: formatNumber(locale, String(left)),
-                total: formatNumber(locale, String(items.length)),
+                total: formatNumber(locale, String(mine.length)),
               })}
       </h3>
       {loading ? (
@@ -75,7 +78,9 @@ export function DecisionList({ items, onAction, loading = false }: DecisionListP
                 {item.description ? (
                   <span className="ws-decision-description">{item.description}</span>
                 ) : null}
-                <span className="ws-visually-hidden">{t(STATE_KEY[item.state])}</span>
+                <span className="ws-visually-hidden">
+                  {t(item.waiting ? "decisions.state.waiting" : STATE_KEY[item.state])}
+                </span>
               </span>
               <span className="ws-decision-count">{item.count}</span>
               <Button

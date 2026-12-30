@@ -153,3 +153,21 @@ export const HISTORY_DERIVATION_JOB = defineJob({
   schema: z.strictObject({ derivationId: z.uuid() }),
   heavy: true,
 });
+
+/**
+ * IMP-08@main-flows FR 14: which of `ids` have their «Нова транзакція» job still to run (`queued` or `running`; `done`
+ * and `dead` do not count). On the partial index of the unfinished jobs; ids only.
+ */
+export async function newTransactionsQueued(
+  q: HouseholdQueryRunner,
+  householdId: string,
+  ids: readonly string[],
+): Promise<ReadonlySet<string>> {
+  const { rows } = await q.query<{ id: string }>(
+    `SELECT payload->>'transactionId' AS id FROM jobs
+      WHERE household_id = $1 AND state IN ('queued', 'running') AND name = $2
+        AND payload->>'transactionId' = ANY($3::text[])`,
+    [householdId, TRANSACTION_CREATED_JOB.name, ids],
+  );
+  return new Set(rows.map((r) => r.id));
+}

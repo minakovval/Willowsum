@@ -303,6 +303,8 @@ export interface ResultServices {
   readonly transactions: ImportBatchTransactions;
   readonly categories: {
     categoriesOf(householdId: string, ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
+    /** IMP-08@main-flows FR 14: module categorization's `TransactionCategorizing.queued`. */
+    queued(householdId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
   };
   readonly proposals: {
     countFor(

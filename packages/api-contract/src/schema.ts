@@ -29012,6 +29012,7 @@ export interface operations {
                         };
                         followUp: {
                             cardPaymentTransfers: number;
+                            categorizing: number;
                             joinedPairs?: number;
                             pairingFailed: boolean;
                             transferProposals: {

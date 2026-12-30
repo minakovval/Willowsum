@@ -173,6 +173,20 @@ describe("DS-14@main-flows: the decision list", () => {
     expect(rule(".ws-decision-title")).toContain("overflow-wrap: anywhere;");
   });
 
+  it("DS-14@main-flows FR 2: a row the system still works on is left out of the heading's counter and says «триває»", () => {
+    const waiting: DecisionItem = { ...items[2]!, id: "sorting", count: "", waiting: true };
+    const { container, rerender } = show(<DecisionList items={[...items, waiting]} />);
+    expect(screen.getByRole("heading", { name: /^Лишилось вирішити · 4\s+з\s+5$/ })).toBeTruthy();
+    const row = [...container.querySelectorAll(".ws-decision-row")].at(-1)!;
+    expect(row.querySelector(".ws-visually-hidden")!.textContent).toContain("триває");
+    rerender(
+      <I18nProvider initialLocale="uk">
+        <DecisionList items={[items[0]!, waiting]} />
+      </I18nProvider>,
+    );
+    expect(screen.getByRole("heading", { name: "Лишилось вирішити" })).toBeTruthy();
+  });
+
   it("DS-14@main-flows FR 2: the list has en strings", () => {
     show(<DecisionList items={items} />, "en");
     expect(screen.getByRole("heading", { name: /^Left to decide · 4\s+of\s+5$/ })).toBeTruthy();

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { formatDate, formatNumber, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
 import { DecisionList, KpiTileRow, type DecisionItem, type KpiRowItem } from "@willowsum/ui";
 import { ACCOUNTS, suggestionsPath, TRANSACTIONS } from "../routing/routes.ts";
@@ -189,10 +189,20 @@ export function DoneSummary({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t, locale, written, made, cats, pairs, done.loading, data]);
 
-  const listed = listedItems(counts, done.seen);
-  const firstOpen = listed.find((i) => !i.done)?.id;
-  const items: DecisionItem[] = listed.map(({ id, done: isDone }) => {
+  const listed = listedItems(counts, done.seen, done.categorizing);
+  const firstOpen = listed.find((i) => !i.done && !i.waiting)?.id;
+  const items: DecisionItem[] = listed.map(({ id, done: isDone, waiting }) => {
     const asks = isOpenable(id);
+    if (waiting)
+      return {
+        id,
+        title: t(ITEM_TITLE_KEY[id]),
+        count: "",
+        description: t("importDone.item.uncategorized.sorting", { count: num(done.categorizing) }),
+        state: "pending",
+        waiting,
+        actionLabel: t(ITEM_ACTION[id]),
+      };
     const n = num(counts[id]);
     return {
       id,
@@ -213,6 +223,7 @@ export function DoneSummary({
   return (
     <>
       <KpiTileRow label={t("importDone.tiles.label")} tiles={rows} />
+      <CategorizingAnnouncement waiting={done.categorizing} left={data?.followUp.uncategorized ?? 0} />
       <div className="imp-done-list">
         <DecisionList
           items={items}
@@ -227,6 +238,29 @@ export function DoneSummary({
         {openItems(counts).length >= 2 ? <p className="imp-note">{t("importDone.list.hint")}</p> : null}
       </div>
     </>
+  );
+}
+
+/** Said politely once when the categorisation starts to show and once when it ends, not at every read. */
+function CategorizingAnnouncement({ waiting, left }: { waiting: number; left: number }) {
+  const { t, locale } = useI18n();
+  const [said, setSaid] = useState({ active: false, text: "" });
+  const active = waiting > 0;
+  if (active !== said.active) {
+    const num = (n: number) => formatNumber(locale, String(n));
+    setSaid({
+      active,
+      text: active
+        ? t("importDone.categorizing.start", { count: num(waiting) })
+        : left > 0
+          ? t("importDone.categorizing.endLeft", { count: num(left) })
+          : t("importDone.categorizing.end"),
+    });
+  }
+  return (
+    <p className="ws-visually-hidden" role="status">
+      {said.text}
+    </p>
   );
 }
 

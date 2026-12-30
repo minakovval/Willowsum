@@ -1309,3 +1309,177 @@ describe("IMP-08@main-flows FR 13, FR 14 — the tables of «Транзакці�
     expect(within(row).queryByRole("button", { name: /^Транзакцій/ })).toBeNull();
   });
 });
+
+describe("IMP-08@main-flows FR 14 — «Готово» waits for the automatic categorisation", () => {
+  const RESULT = `GET /v1/import/batches/${BATCH}/result`;
+  const SORTING = "Розставляємо категорії… Лишилось транзакцій:";
+  /** A result whose follow-up the test changes between reads; no transfers to confirm. */
+  function sorting(first: { categorizing: number; uncategorized: number }) {
+    const state = { ...first, reads: 0, fail: false, hold: null as null | Promise<void> };
+    const reply = async (): Promise<Reply> => {
+      state.reads += 1;
+      await state.hold;
+      if (state.fail) return "network";
+      return {
+        status: 200,
+        body: resultOf(
+          followUp({
+            transferProposals: { count: 0, more: false },
+            uncategorized: state.uncategorized,
+            categorizing: state.categorizing,
+          }),
+        ),
+      };
+    };
+    const fake = api({
+      [RESULT]: reply,
+      "GET /v1/duplicate-proposals": () => ({ status: 200, body: { count: 0, items: [] } }),
+    });
+    return { state, ...fake };
+  }
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const next = () => screen.queryByRole("button", { name: /^Далі: без категорії/ });
+  const said = () => screen.getAllByRole("status").map((e) => plain(e.textContent));
+  let hidden = false;
+  const tab = (away: boolean) => {
+    hidden = away;
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  };
+  beforeEach(() => {
+    hidden = false;
+    vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"], shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("IMP-08@main-flows FR 14, AC63: while categories are being set «Без категорії» says so with the number left, is not in «Далі», and is re-read until none wait; the end is said once", async () => {
+    const { client, state } = sorting({ categorizing: 120, uncategorized: 150 });
+    renderAt(at, client);
+    await shown();
+    expect(plain(list().textContent)).toContain(`${SORTING} 120.`);
+    expect(plain(list().textContent)).not.toContain("150");
+    expect(next()).toBeNull();
+    expect(screen.queryByText("Усе вирішено")).toBeNull();
+    expect(said()).toContain("Розставляємо категорії. Лишилось транзакцій: 120.");
+
+    state.categorizing = 40;
+    state.uncategorized = 70;
+    await wait(3_100);
+    expect(plain(list().textContent)).toContain(`${SORTING} 40.`);
+    // Said at the start only, not at every read.
+    expect(said()).toContain("Розставляємо категорії. Лишилось транзакцій: 120.");
+
+    state.categorizing = 0;
+    state.uncategorized = 30;
+    await wait(4_600);
+    await waitFor(() => expect(next()).not.toBeNull());
+    expect(plain(list().textContent)).not.toContain(SORTING);
+    expect(said()).toContain("Без категорії лишилось транзакцій: 30.");
+    const reads = state.reads;
+    await wait(60_000);
+    expect(state.reads).toBe(reads);
+  });
+
+  it("IMP-08@main-flows FR 14: with nothing left after the categorisation there is no item, and the step does not leave by itself", async () => {
+    const { client, state } = sorting({ categorizing: 12, uncategorized: 12 });
+    renderAt(at, client);
+    await shown();
+    const table = () => screen.queryAllByRole("button", { name: /Без категорії/ });
+    state.categorizing = 0;
+    state.uncategorized = 0;
+    await wait(3_100);
+    await waitFor(() => expect(said()).toContain("Категорії розставлено."));
+    expect(plain(document.body.textContent)).not.toContain(SORTING);
+    expect(table()).toEqual([]);
+    expect(next()).toBeNull();
+    expect(window.location.hash).toBe(at);
+  });
+
+  it("IMP-08@main-flows FR 14: the reads do not overlap, a failed one keeps the screen, and they grow apart up to 10 s", async () => {
+    const { client, state } = sorting({ categorizing: 500, uncategorized: 500 });
+    renderAt(at, client);
+    await shown();
+    const before = state.reads;
+    let release = () => {};
+    state.hold = new Promise((r) => (release = r));
+    await wait(30_000);
+    expect(state.reads).toBe(before + 1);
+    state.fail = true;
+    await act(async () => release());
+    state.hold = null;
+    await wait(100);
+    expect(plain(list().textContent)).toContain(`${SORTING} 500.`);
+    state.fail = false;
+    await wait(4_600);
+    expect(state.reads).toBe(before + 2);
+    // 6.75 s, then 10 s at most.
+    await wait(6_800);
+    await wait(10_100);
+    await wait(10_100);
+    expect(state.reads).toBe(before + 5);
+  });
+
+  it("IMP-08@main-flows FR 14: a number that has not fallen for 2 minutes is shown as it is, and the reading stops", async () => {
+    const { client, state } = sorting({ categorizing: 7, uncategorized: 20 });
+    renderAt(at, client);
+    await shown();
+    await wait(100_000);
+    expect(plain(list().textContent)).toContain(`${SORTING} 7.`);
+    await wait(40_000);
+    await waitFor(() => expect(next()).not.toBeNull());
+    expect(plain(list().textContent)).not.toContain(SORTING);
+    expect(plain(next()!.textContent)).toContain("20");
+    const reads = state.reads;
+    await wait(60_000);
+    expect(state.reads).toBe(reads);
+  });
+
+  it("IMP-08@main-flows FR 14: nothing is read while the tab is hidden or after the step is left", async () => {
+    const { client, state } = sorting({ categorizing: 9, uncategorized: 9 });
+    const view = renderAt(at, client);
+    await shown();
+    const before = state.reads;
+    tab(true);
+    await wait(300_000);
+    expect(state.reads).toBe(before);
+    tab(false);
+    // The time away does not count as standing still.
+    await wait(3_100);
+    expect(state.reads).toBe(before + 1);
+    expect(plain(list().textContent)).toContain(`${SORTING} 9.`);
+    view.unmount();
+    await wait(60_000);
+    expect(state.reads).toBe(before + 1);
+  });
+
+  it("IMP-08@main-flows FR 14, ПВ-25: the banner on «Транзакції» does not count «Без категорії» while categories are being set, and counts it after", async () => {
+    const state = { categorizing: 5, uncategorized: 8 };
+    const reply = (): Reply => ({
+      status: 200,
+      body: resultOf(followUp({ transferProposals: { count: 0, more: false }, ...state })),
+    });
+    const fake = api({
+      "GET /v1/import/batches": () => ({ status: 200, body: { items: [batch()], nextCursor: null } }),
+      [RESULT]: reply,
+      "GET /v1/duplicate-proposals": () => ({ status: 200, body: { count: 0, items: [] } }),
+    });
+    render(
+      <I18nProvider initialLocale="uk">
+        <AuthApiProvider value={fake.client}>
+          <RemainingBanner />
+        </AuthApiProvider>
+      </I18nProvider>,
+    );
+    await waitFor(() => expect(fake.calls.some((c) => c.path === "/v1/import/history")).toBe(true));
+    await wait(100);
+    expect(screen.queryByText("Лишилось вирішити після імпорту")).toBeNull();
+    state.categorizing = 0;
+    state.uncategorized = 3;
+    await wait(3_100);
+    const banner = await screen.findByText("Лишилось вирішити після імпорту");
+    expect(plain(banner.closest("[role]")?.textContent)).toContain("Пунктів, що чекають: 1.");
+  });
+});

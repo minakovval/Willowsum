@@ -502,6 +502,7 @@ export const en: Messages = {
   "decisions.state.current": "current",
   "decisions.state.pending": "not decided",
   "decisions.state.new": "has something new",
+  "decisions.state.waiting": "in progress",
   "gallery.wizard.title": "Step row, wizard bottom bar, decision list",
   "gallery.wizard.intro":
     "The wizard-page step row, the status marker, the wizard bottom bar and the decision list in every state; the values are made up.",
@@ -5221,6 +5222,10 @@ export const en: Messages = {
   "importDone.item.uncategorized.action": "Show",
   "importDone.item.uncategorized.hint":
     "Give them categories: until then budgets and reports show them as “No category”.",
+  "importDone.item.uncategorized.sorting": "Sorting into categories… Transactions left: {count}.",
+  "importDone.categorizing.start": "Sorting into categories. Transactions left: {count}.",
+  "importDone.categorizing.end": "Categories are set.",
+  "importDone.categorizing.endLeft": "Transactions left without a category: {count}.",
   "importDone.pairs.one": "{count} pair",
   "importDone.pairs.few": "{count} pairs",
   "importDone.pairs.many": "{count} pairs",
