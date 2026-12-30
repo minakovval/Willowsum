@@ -16,7 +16,6 @@ export type UnsavedSubject =
   | "category"
   | "group"
   | "rule"
-  | "split"
   | "bulk"
   | "balance"
   | "viewName"
