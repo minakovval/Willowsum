@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { hrefFor, pathFromHash } from "../routing/useHashPath.ts";
-import { replaceRoute } from "../routing/origin.ts";
 
 /** The screens of ACC-01@PoC (screen map: S-001 `/signup`, S-002 `/signup/check-email`, S-003 `/verify`, S-004 `/login`). */
 export const SIGN_UP_PATH = "/signup";
@@ -13,7 +12,7 @@ export const PASSWORD_RESET_PATH = "/password/reset";
 export const NOT_ME_PATH = "/not-me";
 
 export function navigate(path: string, { replace = false }: { replace?: boolean } = {}): void {
-  if (replace) replaceRoute(hrefFor(path));
+  if (replace) window.location.replace(hrefFor(path));
   else window.location.hash = hrefFor(path);
 }
 

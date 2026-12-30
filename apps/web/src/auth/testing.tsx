@@ -2,7 +2,6 @@ import { configure, render } from "@testing-library/react";
 import { StrictMode } from "react";
 import { App } from "../App.tsx";
 import { AuthApiProvider, createAuthClient } from "./api.ts";
-import { forgetOrigins } from "../routing/origin.ts";
 import { resetRegistration } from "./registration.ts";
 
 /** Test helpers of the ACC-01 screens: a fake API on the app's origin (no network, ARC-05) and the app at a route. */
@@ -110,8 +109,6 @@ export const plain = (text: string | null | undefined) => (text ?? "").replace(/
 
 export function resetAuthState() {
   resetRegistration();
-  // A test file shares one browser history: what an earlier test visited is not where this one came from.
-  forgetOrigins();
   localStorage.clear();
   sessionStorage.clear();
 }
