@@ -115,6 +115,7 @@ test("CMP-21@ds AC10: «Зберегти зміни?» is 560 px with the quiet 
   same(save!.left - discard!.right, m.token.space3);
   expect(discard!.left - edit!.right).toBeGreaterThan(m.token.space3);
   expect(edit!.bordered).toBe(false);
+  expect(discard!.bordered).toBe(true);
   expect(new Set(m.buttons.map((b) => b.top)).size).toBe(1);
 });
 

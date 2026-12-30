@@ -1,4 +1,5 @@
 import type { MouseEvent } from "react";
+import { holdHash } from "./held.ts";
 import { canonicalPath, resolveRoute } from "./routes.ts";
 import { hrefFor, pathFromHash } from "./useHashPath.ts";
 
@@ -10,6 +11,9 @@ import { hrefFor, pathFromHash } from "./useHashPath.ts";
  *
  * The target is only ever an entry this document has shown itself: no address is read from a parameter, stored or
  * logged. After a reload or on a direct link nothing is known and the screen's own fallback applies.
+ *
+ * CMP-21@ds FR 6: it also holds a navigation that would lose input. The browser is taken back to the form's entry
+ * (positions stay true), the form asks, and «Не зберігати» travels to where the person was heading.
  */
 const entries = new Map<number, string>();
 const scrolls = new Map<number, number>();
@@ -21,6 +25,72 @@ let pending: { position: number; y: number } | null = null;
 /** How long a returned-to page may take to grow tall enough for its old scroll position. */
 const RESTORE_MS = 2000;
 
+/** A form holding input that leaving would lose. */
+export interface LeaveGuard {
+  /** Would showing `path` lose the input? */
+  blocks(path: string): boolean;
+  /** Asks the person; `proceed` goes where they were heading (once the guard no longer blocks). */
+  ask(proceed: () => void): void;
+}
+const guards: LeaveGuard[] = [];
+let holding: { from: number; guard: LeaveGuard; proceed: () => void } | null = null;
+
+/** Registers a guard; the latest one that blocks is asked. Returns its removal. */
+export function guardLeaving(guard: LeaveGuard): () => void {
+  guards.push(guard);
+  return () => void guards.splice(guards.indexOf(guard) >>> 0, 1);
+}
+
+/** The guard to ask before `hash` is shown. The session's end and sign-out (the sign-in screens) are never held. */
+function guardOf(hash: string): LeaveGuard | undefined {
+  if (!hash.startsWith("#/")) return undefined;
+  const path = canonicalPath(pathFromHash(hash));
+  if (resolveRoute(path).kind === "auth") return undefined;
+  return [...guards].reverse().find((guard) => guard.blocks(path));
+}
+
+/** Takes the browser back to the form's entry when the new address would lose input; `true` when it does. */
+function hold(event?: Event): boolean {
+  const stamped = positionOf(window.history.state);
+  if (holding) {
+    const { from, guard, proceed } = holding;
+    holding = null;
+    holdHash(null);
+    if (stamped !== from) return false;
+    event?.stopImmediatePropagation();
+    guard.ask(proceed);
+    return true;
+  }
+  const guard = replacing ? undefined : guardOf(window.location.hash);
+  if (!guard) return false;
+  let target = stamped;
+  if (target === null) {
+    // A new entry (a link): it gets its position before the way back, so «Не зберігати» can travel to it.
+    scrolls.set(current, window.scrollY);
+    target = current + 1;
+    for (const position of entries.keys()) if (position > current) entries.delete(position);
+    stamp(target);
+    entries.set(target, window.location.hash);
+  }
+  const delta = target - current;
+  if (delta === 0) return false;
+  const restore = pending;
+  pending = null;
+  leaving = false;
+  holding = {
+    from: current,
+    guard,
+    proceed: () => {
+      pending = restore;
+      window.history.go(delta);
+    },
+  };
+  holdHash(entries.get(current) ?? null);
+  event?.stopImmediatePropagation();
+  window.history.go(-delta);
+  return true;
+}
+
 const positionOf = (state: unknown): number | null => {
   const position = (state as { wsPos?: unknown } | null)?.wsPos;
   return typeof position === "number" ? position : null;
@@ -30,7 +100,8 @@ function stamp(position: number) {
   window.history.replaceState({ ...window.history.state, wsPos: position }, "");
 }
 
-function record() {
+function record(event?: Event) {
+  if (hold(event)) return;
   const stamped = positionOf(window.history.state);
   if (stamped !== null) current = stamped;
   else {
@@ -85,6 +156,11 @@ if (typeof window !== "undefined") {
 /** `location.replace` of a route: the new address takes the place of the shown entry, positions stay true. */
 export function replaceRoute(href: string): void {
   if (window.location.hash === href) return;
+  const guard = guardOf(href);
+  if (guard) {
+    leaving = false;
+    return guard.ask(() => replaceRoute(href));
+  }
   replacing = true;
   window.location.replace(href);
 }
@@ -144,4 +220,6 @@ export function forgetOrigins(): void {
   replacing = false;
   leaving = false;
   pending = null;
+  holding = null;
+  holdHash(null);
 }

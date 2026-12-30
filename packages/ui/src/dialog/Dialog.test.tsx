@@ -461,7 +461,7 @@ describe("CMP-21@poc Dialog — alignment and sizes", () => {
     expect(within(dialog).queryByRole("button", { name: "Скасувати" })).toBeNull();
   });
 
-  it("CMP-21@ds AC10, CMP-21@poc AC8: leaving a form with changes asks «Зберегти зміни?» with its text and exactly three buttons, no «Скасувати»; each button runs its own action", () => {
+  it("CMP-21@poc AC8: leaving a form with changes asks «Зберегти зміни?» with its text and exactly three buttons, no «Скасувати»; each button runs its own action", () => {
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(496);
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       return { width: this.classList.contains("ws-dialog-action-label") ? 100 : 0 } as DOMRect;

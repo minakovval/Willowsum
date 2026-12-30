@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { useT } from "@willowsum/i18n";
-import { Button, Icon, Skeleton } from "@willowsum/ui";
+import { Button, Icon, Skeleton, UnsavedDialog } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { failureOf, type Failure } from "../auth/failure.ts";
 import { TextField, useFieldError } from "../auth/fields.tsx";
 import { nameError } from "../auth/rules.ts";
 import { PROFILE_PATH } from "../routing/routes.ts";
+import { useUnsavedGuard } from "../routing/useUnsavedGuard.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { initialsOf, isSignedOut, useProfile, type Profile } from "./api.ts";
 import { AppearanceSection } from "./AppearanceSection.tsx";
@@ -63,10 +64,18 @@ function ProfileForm({ profile, onSaved }: { profile: Profile; onSaved: (p: Prof
   const error = nameError(name);
   const errorText = useFieldError(touched ? error : null);
 
+  // CMP-21@ds FR 6: a changed name (not one typed back) is asked about before the page is left.
+  const guard = useUnsavedGuard(draft !== null && draft.trim() !== profile.name);
+  const [askFailed, setAskFailed] = useState(false);
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setTouched(true);
     if (busy || error) return;
+    await persist();
+  }
+
+  async function persist(): Promise<boolean> {
     setBusy(true);
     setSave({ kind: "idle" });
     const o = await outcome(api.PATCH("/v1/profile", { body: { name: name.trim() } }));
@@ -76,7 +85,7 @@ function ProfileForm({ profile, onSaved }: { profile: Profile; onSaved: (p: Prof
       setTouched(false);
       onSaved(o.data);
       setSave({ kind: "saved" });
-      return;
+      return true;
     }
     const failure = failureOf(o);
     setSave({
@@ -90,6 +99,7 @@ function ProfileForm({ profile, onSaved }: { profile: Profile; onSaved: (p: Prof
               ? { key: "profile.error.save", code: failure.code }
               : failure,
     });
+    return false;
   }
 
   return (
@@ -152,6 +162,23 @@ function ProfileForm({ profile, onSaved }: { profile: Profile; onSaved: (p: Prof
           disabled={busy}
         />
       </div>
+      <UnsavedDialog
+        open={guard.pending !== null}
+        subject="profile"
+        canSave={!error}
+        busy={busy}
+        busyLabel={t("auth.busy")}
+        error={askFailed ? t("dialog.unsaved.saveError") : undefined}
+        onKeep={() => {
+          setAskFailed(false);
+          guard.keep();
+        }}
+        onDiscard={guard.proceed}
+        onSave={() => {
+          setAskFailed(false);
+          void persist().then((ok) => (ok ? guard.proceed() : setAskFailed(true)));
+        }}
+      />
     </form>
   );
 }

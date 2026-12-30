@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { shownHash } from "./held.ts";
 
 /**
  * The current route from the URL hash (`#/gallery/tokens` → `/gallery/tokens`). Hash routing keeps
@@ -19,7 +20,7 @@ const subscribe = (onChange: () => void) => {
 export function useHashPath(): string {
   return useSyncExternalStore(
     subscribe,
-    () => pathFromHash(window.location.hash),
+    () => pathFromHash(shownHash()),
     () => "/",
   );
 }
