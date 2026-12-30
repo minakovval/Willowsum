@@ -117,6 +117,7 @@ beforeAll(async () => {
   db = await setupRealModules();
   const services = testParts(db).identity({
     mail,
+    captcha,
     spaces: householdSpaces(db),
     now: () => t,
     hasher: argon2Hasher(),
@@ -855,6 +856,7 @@ describe("ARC-09 / NFR-10 / NFR-17: emails, names, passwords and tokens never re
           throw new Error(`could not send to ${message.to}`);
         },
       },
+      captcha,
       spaces: householdSpaces(db),
       now: () => t,
       deliver: (task) => {

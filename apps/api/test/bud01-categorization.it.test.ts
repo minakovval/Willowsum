@@ -169,7 +169,12 @@ beforeAll(async () => {
   const lookup = createTransactionLookup(db.databases.for("transactions"));
   const base = fakeFlags();
   const isEnabled = async (_householdId: string, flag: string) => !off.has(flag);
-  const serverParts = testParts(db, { now: () => NOW, audit, transactionLookup: lookup });
+  const serverParts = testParts(db, {
+    now: () => NOW,
+    audit,
+    transactionLookup: lookup,
+    categoryDirectory: directory,
+  });
   app = testServer(db, {
     flags: { ...base, isEnabled },
     accounts: serverParts.accounts(),

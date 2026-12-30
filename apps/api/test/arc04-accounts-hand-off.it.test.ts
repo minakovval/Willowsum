@@ -204,9 +204,7 @@ beforeAll(async () => {
   ledger = createLedger(db.databases.for("ledger"));
   liabilities = createLiabilities(db.databases.for("liabilities"), audit);
   app = testServer(db, {
-    accounts: testParts(db, { now: () => NOW, ledger, audit }).accounts({
-      liabilities,
-    }),
+    accounts: testParts(db, { now: () => NOW, ledger, liabilities, audit }).accounts(),
   });
   await app.ready();
 });

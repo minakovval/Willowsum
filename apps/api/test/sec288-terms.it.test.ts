@@ -101,9 +101,7 @@ beforeAll(async () => {
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
   liabilities = createLiabilities(db.databases.for("liabilities"), audit);
-  const services = testParts(db, { clock, audit }).accounts({
-    liabilities,
-  });
+  const services = testParts(db, { clock, liabilities, audit }).accounts();
   app = testServer(db, { accounts: services });
   await app.ready();
 });

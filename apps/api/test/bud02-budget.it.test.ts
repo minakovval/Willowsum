@@ -186,7 +186,7 @@ beforeAll(async () => {
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
   const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
-  const serverParts = testParts(db, { clock, audit });
+  const serverParts = testParts(db, { clock, audit, categoryDirectory: directory });
   app = testServer(db, {
     accounts: serverParts.accounts(),
     transactions: serverParts.transactions({

@@ -161,7 +161,7 @@ beforeAll(async () => {
     audit,
     newId: randomUUID,
   });
-  const parts = testParts(db, { now: () => NOW, audit });
+  const parts = testParts(db, { now: () => NOW, audit, categoryDirectory: categories });
   app = testServer(db, {
     flags: { ...base, isEnabled },
     accounts: parts.accounts(),

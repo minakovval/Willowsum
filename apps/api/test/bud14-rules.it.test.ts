@@ -226,7 +226,12 @@ beforeAll(async () => {
   const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
   const lookup = createTransactionLookup(db.databases.for("transactions"));
   const base = fakeFlags();
-  const parts = testParts(db, { now: () => NOW, audit, transactionLookup: lookup });
+  const parts = testParts(db, {
+    now: () => NOW,
+    audit,
+    transactionLookup: lookup,
+    categoryDirectory: directory,
+  });
   app = testServer(db, {
     flags: { ...base, isEnabled },
     accounts: parts.accounts(),

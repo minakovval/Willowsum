@@ -152,6 +152,7 @@ beforeAll(async () => {
       duplicates: createDuplicateCheck(),
     }),
     transferMatching: parts.transferMatching({
+      candidates,
       paired: lookup.pairedIds,
       refunds: {
         audit,

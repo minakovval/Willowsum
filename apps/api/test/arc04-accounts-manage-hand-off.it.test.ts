@@ -162,7 +162,7 @@ beforeAll(async () => {
   audit = createAuditLog(db.databases.for("audit"));
   ledger = createLedger(db.databases.for("ledger"));
   liabilities = createLiabilities(db.databases.for("liabilities"), audit);
-  services = testParts(db, { now: () => NOW, ledger, audit }).accounts();
+  services = testParts(db, { now: () => NOW, ledger, liabilities, audit }).accounts();
   app = testServer(db, { accounts: services });
   await app.ready();
 });

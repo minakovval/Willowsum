@@ -142,7 +142,7 @@ beforeAll(async () => {
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
   liabilities = createLiabilities(db.databases.for("liabilities"), audit);
-  app = testServer(db, { accounts: testParts(db, { now: () => NOW, audit }).accounts() });
+  app = testServer(db, { accounts: testParts(db, { now: () => NOW, liabilities, audit }).accounts() });
   await app.ready();
 });
 

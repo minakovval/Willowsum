@@ -196,6 +196,7 @@ beforeAll(async () => {
       pendingLoanPayments,
     }),
     cashflow: parts.cashflow({
+      transfers,
       clock,
     }),
     goals: parts.goals({
