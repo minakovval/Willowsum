@@ -271,7 +271,7 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.web != 'false' }}
     # Front-end packages: types, lint, formatting, unit tests and the static build.
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20 # normally 9-14 min; on a slow runner 15 cut 5 of about 35 runs with no error (owner, 2026-12-30)
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
