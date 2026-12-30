@@ -131,12 +131,20 @@ export function shortMoney(
     : { text: compact, abbreviated: true };
 }
 
+/** The width of a 12 px label, close to the font's own and never less: jsdom and the first paint measure nothing. */
+export function labelWidth(text: string): number {
+  let w = 0;
+  for (const ch of text) w += /[\s.,:;'’()]/.test(ch) ? 3.5 : /[0-9]/.test(ch) ? 7.4 : 6.6;
+  return w;
+}
+
 /** A legend or tooltip key: the shape of the series, so the colour is never the only sign (NFR-08 FR 4). */
 export function Swatch({
   kind,
   tone,
   hatched = false,
   dotted = false,
+  target = false,
   dash,
   marker = "circle",
 }: {
@@ -144,6 +152,8 @@ export function Swatch({
   tone: ChartColour;
   hatched?: boolean;
   dotted?: boolean;
+  /** The key of the columns drawn against a target: their darker fill. */
+  target?: boolean;
   dash?: readonly [number, number] | undefined;
   /** `null`: the line alone (the DS-17 forecast swatch, which is no series of its own). */
   marker?: MarkerShape | null;
@@ -152,7 +162,7 @@ export function Swatch({
   if (kind === "bar")
     return (
       <span
-        className={`ws-chart-swatch${hatched ? " ws-chart-swatch--hatched" : ""}${dotted ? " ws-chart-swatch--dotted" : ""}`}
+        className={`ws-chart-swatch${hatched ? " ws-chart-swatch--hatched" : ""}${dotted ? " ws-chart-swatch--dotted" : ""}${target ? " ws-chart-swatch--target" : ""}`}
         style={{ ["--ws-chart-tone" as string]: color }}
         aria-hidden="true"
       />

@@ -30,6 +30,7 @@ import {
   MarkerShapeSvg,
   allDecimal,
   Swatch,
+  labelWidth,
   TipTable,
   money,
   placeTip,
@@ -209,6 +210,22 @@ function axisLabel(locale: Locale, step: TimeStep, end: string): string {
   if (step === "quarter" || step === "month")
     return fmt({ month: "short", ...(end.slice(5, 7) === "12" ? { year: "numeric" } : {}) });
   return fmt({ day: "numeric", month: "short" });
+}
+
+/** The space two neighbouring date labels of the time axis keep between them. */
+const AXIS_GAP = 8;
+
+/**
+ * The dates of the time axis that fit: the last one (the newest date) first, then the first one, then the rest from the
+ * newest back; a label that would be printed over one already kept is left out.
+ */
+function apart<T extends { x: number; text: string }>(labels: readonly T[]): T[] {
+  const kept: T[] = [];
+  const order = [...labels.slice(-1), ...labels.slice(0, 1), ...labels.slice(1, -1).reverse()];
+  for (const l of order)
+    if (kept.every((k) => Math.abs(k.x - l.x) >= (labelWidth(k.text) + labelWidth(l.text)) / 2 + AXIS_GAP))
+      kept.push(l);
+  return labels.filter((l) => kept.includes(l));
 }
 
 /**
@@ -459,6 +476,12 @@ function LineChartView({
       : null;
   const tickEvery = Math.max(1, Math.ceil(buckets.length / Math.max(1, Math.floor(plotW / 70))));
 
+  const timeLabels = apart(
+    buckets
+      .filter((_b, k) => k % tickEvery === 0)
+      .map((b) => ({ end: b.end, x: b.x, text: axisLabel(locale, step, b.end) })),
+  );
+
   const legendItems = series.map((s, i) => ({ s, st: styleOf(s, i), i }));
   const legend = many ? (
     <div
@@ -606,13 +629,11 @@ function LineChartView({
               {zeroVisible || flat ? (
                 <line x1={PAD.left} x2={PAD.left + plotW} y1={y(0)} y2={y(0)} className="ws-chart-zero" />
               ) : null}
-              {buckets.map((b, k) =>
-                k % tickEvery === 0 ? (
-                  <text key={b.end} x={b.x} y={height - 8} textAnchor="middle" className="ws-chart-axis">
-                    {axisLabel(locale, step, b.end)}
-                  </text>
-                ) : null,
-              )}
+              {timeLabels.map((l) => (
+                <text key={l.end} x={l.x} y={height - 8} textAnchor="middle" className="ws-chart-axis">
+                  {l.text}
+                </text>
+              ))}
               {area && series[0] && values[0] ? (
                 <>
                   {/* DS-16@ds FR 11: in design v2 the fill is `chart-area` (a gradient 18 % → 2 %), drawn through the

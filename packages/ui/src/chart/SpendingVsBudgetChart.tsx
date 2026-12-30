@@ -18,6 +18,7 @@ import {
   MarkerShapeSvg,
   Swatch,
   allDecimal,
+  labelWidth,
   money,
   placeTip,
   tipStyle,
@@ -27,6 +28,30 @@ import {
   type ChartTone,
   type MarkerShape,
 } from "./shared.tsx";
+
+/** An opaque plate under a 12 px label whose baseline is at `y`: the lines of the chart end at its edges. */
+function LabelPlate({
+  x,
+  y,
+  anchor,
+  text,
+}: {
+  x: number;
+  y: number;
+  anchor: "middle" | "end";
+  text: string;
+}) {
+  const width = labelWidth(text) + 6;
+  return (
+    <rect
+      className="ws-budget-chart-plate"
+      x={anchor === "end" ? x - width + 3 : x - width / 2}
+      y={y - 11}
+      width={width}
+      height={15}
+    />
+  );
+}
 
 /** A planned payment of a day (rent, kindergarten), shown in the tooltip and the table. */
 export interface SpendingPayment {
@@ -89,7 +114,7 @@ const INSET = 8;
 const MIN_HEIGHT = 160;
 const HEADROOM = 1.1;
 /** How near (px) the forecast end may come to the budget line before the budget label moves below it. */
-const LABEL_CLEARANCE = 14;
+const LABEL_CLEARANCE = 26;
 /** Half the width of the «≈ 28 лист.» label: nearer the right edge it ends at the plot edge, clear of the Y labels. */
 const CROSSING_LABEL_HALF = 36;
 const TIP_WIDTH = 280;
@@ -357,6 +382,7 @@ function SpendingVsBudgetView({
   // goes below it, so the dotted line and the end marker never run through the text; a crossing label, always below
   // the line, then moves one row lower so the two labels never overprint at the right edge.
   const forecastEndY = showForecast ? y(model.endForecast ?? "0") : null;
+  const budgetText = t("chart.budget.line", { amount: wholeMoney(locale, budget, currency) });
   const labelBelow =
     forecastEndY !== null && forecastEndY <= budgetY && budgetY - forecastEndY < LABEL_CLEARANCE;
 
@@ -481,25 +507,6 @@ function SpendingVsBudgetView({
                 {marker(FORECAST, forecastIdx[forecastIdx.length - 1]!, model.endForecast ?? "0")}
               </g>
             ) : null}
-            <g data-budget="">
-              <line
-                x1={PAD.left}
-                x2={PAD.left + plotW}
-                y1={budgetY}
-                y2={budgetY}
-                stroke={toneVar("chart-reference")}
-                strokeWidth={1.5}
-                strokeDasharray={BUDGET_DASH}
-              />
-              <text
-                x={PAD.left + plotW}
-                y={labelBelow ? budgetY + 17 : budgetY - 9}
-                textAnchor="end"
-                className="ws-chart-target ws-budget-chart-halo"
-              >
-                {t("chart.budget.line", { amount: wholeMoney(locale, budget, currency) })}
-              </text>
-            </g>
             {todayDay && !few ? (
               <g
                 role="img"
@@ -525,6 +532,32 @@ function SpendingVsBudgetView({
                 </text>
               </g>
             ) : null}
+            {/* Over the other lines: none of them runs through the label of the budget. */}
+            <g data-budget="">
+              <line
+                x1={PAD.left}
+                x2={PAD.left + plotW}
+                y1={budgetY}
+                y2={budgetY}
+                stroke={toneVar("chart-reference")}
+                strokeWidth={1.5}
+                strokeDasharray={BUDGET_DASH}
+              />
+              <LabelPlate
+                x={PAD.left + plotW}
+                y={labelBelow ? budgetY + 17 : budgetY - 9}
+                anchor="end"
+                text={budgetText}
+              />
+              <text
+                x={PAD.left + plotW}
+                y={labelBelow ? budgetY + 17 : budgetY - 9}
+                textAnchor="end"
+                className="ws-chart-target"
+              >
+                {budgetText}
+              </text>
+            </g>
             {crossing !== null && days[crossing] ? (
               <g
                 role="img"
@@ -543,11 +576,17 @@ function SpendingVsBudgetView({
                 <text x={xOf(crossing)} y={budgetY + 4} textAnchor="middle" className="ws-budget-chart-bang">
                   !
                 </text>
+                <LabelPlate
+                  x={Math.min(xOf(crossing), PAD.left + plotW)}
+                  y={budgetY + (labelBelow ? 40 : 22)}
+                  anchor={xOf(crossing) > PAD.left + plotW - CROSSING_LABEL_HALF ? "end" : "middle"}
+                  text={t("chart.budget.crossing", { date: shortDay(locale, days[crossing]!.date) })}
+                />
                 <text
                   x={Math.min(xOf(crossing), PAD.left + plotW)}
                   y={budgetY + (labelBelow ? 40 : 22)}
                   textAnchor={xOf(crossing) > PAD.left + plotW - CROSSING_LABEL_HALF ? "end" : "middle"}
-                  className="ws-budget-chart-crossing ws-budget-chart-halo"
+                  className="ws-budget-chart-crossing"
                   fill={toneVar(crossingTone === "warning-line" ? "on-warning" : "ink-muted")}
                   data-crossing-label=""
                 >

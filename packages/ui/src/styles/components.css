@@ -6632,6 +6632,10 @@ button.ws-calendar-title:focus-visible,
   font-size: 0.75rem;
 }
 
+.ws-chart-axis-note {
+  font-weight: 600;
+}
+
 .ws-chart-value {
   fill: var(--ws-ink);
   font-size: 0.75rem;
@@ -6660,6 +6664,11 @@ button.ws-calendar-title:focus-visible,
 
 .ws-chart-over {
   fill: var(--ws-loss);
+}
+
+/* The key of the columns against a target is filled like the columns. */
+.ws-chart-swatch.ws-chart-swatch--target {
+  background: color-mix(in srgb, var(--ws-chart-tone) 82%, var(--ws-ink));
 }
 
 .ws-chart-target-mark {
@@ -6737,11 +6746,7 @@ button.ws-calendar-title:focus-visible,
   white-space: nowrap;
 }
 
-.ws-chart-legend-item > .ws-chart-swatch,
-.ws-chart-legend-item > .ws-chart-swatch-line,
-.ws-chart-legend-item > b,
-.ws-chart-legend-button > b,
-.ws-chart-legend-button > .ws-chart-swatch--dotted {
+.ws-chart-swatch.ws-chart-swatch--dotted {
   border: 1px solid var(--ws-chart-tone);
   background:
     radial-gradient(circle at 50% 50%, var(--ws-chart-tone) 0 1px, transparent 1.5px) 0 0 / 4px 4px,
@@ -7724,12 +7729,10 @@ button.ws-calendar-title:focus-visible,
   pointer-events: none;
 }
 
-/* The budget and crossing labels keep a surface halo so the series lines under them do not cross the text. */
-.ws-budget-chart-halo {
-  paint-order: stroke;
-  stroke: var(--ws-surface-200);
-  stroke-width: 3px;
-  stroke-linejoin: round;
+/* The budget and crossing labels stand on a plate of the surface colour: no line of the chart runs through them. */
+.ws-budget-chart-plate {
+  fill: var(--ws-surface-200);
+  pointer-events: none;
 }
 
 .ws-budget-chart-crossing {

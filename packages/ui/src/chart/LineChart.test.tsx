@@ -302,3 +302,31 @@ describe("CMP-42@poc LineChart", () => {
     expect(screen.getByRole("alert").textContent).toContain("Не вдалося побудувати графік");
   });
 });
+
+describe("CMP-42@poc: the dates of the time axis", () => {
+  it("CMP-42@poc: two dates a few days apart are not printed over each other; today's and the first and last stay", () => {
+    const dates = ["2026-09-05", "2026-12-22", "2026-12-30", "2027-04-15", "2027-06-30"];
+    for (const width of [640, 380]) {
+      const { container } = chart({
+        legend: false,
+        width,
+        series: [{ id: "a", name: "Зібрано", points: dates.map((date, i) => ({ date, value: String(i) })) }],
+      });
+      const labels = [...container.querySelectorAll("text.ws-chart-axis:not(.ws-tabular)")].map((t) => ({
+        x: Number(t.getAttribute("x")),
+        text: norm(t.textContent),
+      }));
+      // At 12 px a character of a date is at least 5.5 px wide, and the label is centred on its point.
+      for (let i = 1; i < labels.length; i++) {
+        const [a, b] = [labels[i - 1]!, labels[i]!];
+        expect(b.x - a.x).toBeGreaterThanOrEqual(((a.text.length + b.text.length) / 2) * 5.5);
+      }
+      const texts = labels.map((l) => l.text);
+      expect(texts[0]).toBe("5 вер.");
+      expect(texts.at(-1)).toBe("30 черв.");
+      expect(texts).not.toContain("22 груд.");
+      expect(texts).toContain("30 груд.");
+      cleanup();
+    }
+  });
+});

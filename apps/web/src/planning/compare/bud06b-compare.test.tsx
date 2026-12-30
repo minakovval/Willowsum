@@ -874,3 +874,103 @@ describe("BUD-06@poc «Стани інтерфейсу»", () => {
     );
   });
 });
+
+describe("BUD-06@poc FR 12: a period that has not ended", () => {
+  const running = (base = "previous", full = false) =>
+    compare(base, {
+      inProgress: true,
+      finished: false,
+      window: { from: "2026-11-01", to: "2026-11-12" },
+      base: {
+        available: true,
+        base,
+        full,
+        months: base.startsWith("avg") ? 3 : null,
+        window: { from: "2026-10-01", to: full ? "2026-10-31" : "2026-10-12" },
+      },
+      expenses: {
+        overall: row(
+          null,
+          "300.00",
+          "500.00",
+          change("-200.00", "40.0", "gain"),
+          "400.00",
+          change("-100.00", "25.0", "gain"),
+        ),
+        categories: [
+          row(
+            C.food,
+            "95.00",
+            "300.00",
+            change("-205.00", "68.3", "gain"),
+            "90.00",
+            change("5.00", "5.6", "loss-soft"),
+          ),
+          row(
+            C.cafe,
+            "260.00",
+            "200.00",
+            change("60.00", "30.0", "loss"),
+            "270.00",
+            change("-10.00", "3.7", "gain-soft"),
+          ),
+        ],
+      },
+    });
+  const openRunning = async (body: ReturnType<typeof running>, base = "previous") => {
+    open(
+      api(() => ({ status: 200, body })),
+      `#/planning/budget/compare?type=month&period=2026-11&base=${base}`,
+      "2026-11-12",
+    );
+    await screen.findByText(/Листопад 2026 триває/);
+  };
+
+  it("BUD-06@poc AC16: says «триває» with the dates of the data, names the column so, and under the plan shows what is left instead of a difference", async () => {
+    await openRunning(running());
+    expect(plain(document.querySelector('[data-note="in-progress"]')!.textContent)).toBe(
+      "Листопад 2026 триває: дані за 1–12 лист. 2026. План поточного місяця враховано цілком.",
+    );
+    const table = tableOf("Витрати");
+    expect(within(table).getByRole("columnheader", { name: "Листопад 2026 · триває" })).toBeTruthy();
+    const food = cells(rowOf(table, "Продукти"));
+    expect(food[3]).toBe("залишилось 205 €");
+    expect(food[3]).not.toContain("▼");
+    expect(rowOf(table, "Продукти").querySelector(".cmp-tone--gain")).toBeNull();
+    // Over the plan already is a fact of today: it stays.
+    expect(cells(rowOf(table, "Кафе і ресторани"))[3]).toContain("▲ 60,00 €");
+    expect(cells(rowOf(table, "Усього витрат"))[3]).toBe("залишилось 200 €");
+    // The same dates of the previous month compare like with like.
+    expect(cells(rowOf(table, "Усього витрат"))[5]).toContain("▼ 100,00 €");
+  });
+
+  it("BUD-06@poc FR 12: against a whole base (the full previous period, an average) less so far is not shown as a difference", async () => {
+    for (const [base, full] of [
+      ["previous", true],
+      ["avg3", false],
+    ] as const) {
+      await openRunning(running(base, full), base);
+      expect(cells(rowOf(tableOf("Витрати"), "Усього витрат"))[5]).toBe("триває");
+      expect(cells(rowOf(tableOf("Витрати"), "Продукти"))[5]).toContain("▲ 5,00 €");
+      cleanup();
+    }
+  });
+
+  it("BUD-06@poc FR 12: a finished period has no «триває»", async () => {
+    open(api());
+    await screen.findByRole("table", { name: "Витрати" });
+    expect(document.body.textContent).not.toContain("триває");
+    expect(document.body.textContent).not.toContain("залишилось");
+  });
+
+  it("BUD-06@poc FR 12: «Рік: план і факт» — the running month and the running year say «триває» instead of an under-plan difference", async () => {
+    open(api(), "#/planning/budget/compare?type=month&period=2026-10&view=year", "2026-11-12");
+    const table = await screen.findByRole("table", { name: /план і факт за місяцями/ });
+    const all = cells(rowOf(table, "Усього витрат"));
+    expect(all.at(-1)).toBe("триває");
+    expect(all[11]).toContain("триває");
+    expect(all.filter((t) => t.includes("триває"))).toHaveLength(2);
+    // A finished month keeps its difference.
+    expect(all[10]).toContain("▼");
+  });
+});

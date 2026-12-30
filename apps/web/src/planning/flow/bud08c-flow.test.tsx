@@ -308,6 +308,15 @@ describe("BUD-08@poc FR 2: the view «Місяць»", () => {
     expect(within(row("debt")).getByRole("link", { name: "Відкрити «Борги»" })).toBeTruthy();
   });
 
+  it("BUD-08@poc FR 2: «Залишилось на рахунках» is not a loss: its part of the band and its key are neutral, not the red of a category", async () => {
+    open();
+    await ready();
+    const colour = (selector: string) => document.querySelector<HTMLElement>(selector)!.style.background;
+    expect(colour('.flow-band-part[data-part="left"]')).toBe("var(--ws-chart-other)");
+    expect(colour('.flow-legend [data-part="left"] .flow-swatch')).toBe("var(--ws-chart-other)");
+    expect(colour('.flow-band-part[data-part="expenses"]')).toBe("var(--ws-chart-cat-1)");
+  });
+
   it("BUD-08@poc FR 2: the calculation reads income − spending = net flow − goals − investments − debt = left on the accounts", async () => {
     open();
     await ready();
@@ -761,5 +770,43 @@ describe("BUD-08@poc П-14, П-15: money and texts", () => {
     await ready();
     expect(plain(legend("left").textContent)).toContain("123 €");
     expect(text()).not.toMatch(/\d,\d{2}\s*€/);
+  });
+});
+
+describe("BUD-08@poc FR 10: the month that has not ended says «триває»", () => {
+  const url = "#/planning/budget/money-flow?type=ytd&period=2026";
+  const months = MONTHS.concat("2026-10"); // today is 21 October 2026
+
+  it("BUD-08@poc FR 10: the running month has the word under its column and in the table, and its column is hatched", async () => {
+    open({ cashflow: { status: 200, body: yearReport("ytd", "2026", months) } }, url);
+    const columns = await screen.findAllByRole("img", { name: /^Чистий потік, / });
+    expect(columns).toHaveLength(10);
+    expect(plain(columns.at(-1)!.getAttribute("aria-label"))).toContain("Жовтень 2026 · триває");
+    expect(plain(columns.at(-2)!.getAttribute("aria-label"))).not.toContain("триває");
+    expect(columns.at(-1)!.querySelector("path")!.getAttribute("fill")).toMatch(/^url\(#.*unfinished/);
+    expect(columns.at(-2)!.querySelector("path")!.getAttribute("fill")).not.toMatch(/unfinished/);
+    // One word under the axis of each of the two charts.
+    expect([...document.querySelectorAll("text.ws-chart-axis-note")].map((t) => t.textContent)).toEqual([
+      "триває",
+      "триває",
+    ]);
+    const table = within(screen.getByRole("table", { name: "Грошовий потік за місяцями" }));
+    expect(table.getByRole("row", { name: /Жовтень 2026 · триває/ })).toBeTruthy();
+    expect(table.queryByRole("row", { name: /Вересень 2026 · триває/ })).toBeNull();
+  });
+
+  it("BUD-08@poc FR 10: the view «Місяць» of the running month says «триває» with the dates of the data; a finished month does not", async () => {
+    open(
+      { cashflow: { status: 200, body: reportOf({ period: "2026-10" }, [monthOf({ month: "2026-10" })]) } },
+      "#/planning/budget/money-flow?type=month&period=2026-10",
+    );
+    await ready();
+    expect(plain(document.querySelector('[data-note="in-progress"]')!.textContent)).toBe(
+      "Жовтень 2026 триває: дані за 1–21 жовт. 2026",
+    );
+    cleanup();
+    open();
+    await ready();
+    expect(document.querySelector('[data-note="in-progress"]')).toBeNull();
   });
 });

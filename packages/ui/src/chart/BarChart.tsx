@@ -10,6 +10,7 @@ import {
   MarkerShapeSvg,
   allDecimal,
   Swatch,
+  labelWidth,
   TipTable,
   money,
   PERCENT as CHART_PERCENT,
@@ -42,6 +43,11 @@ export interface BarCategory {
   label: string;
   /** The full name for the legend, the tooltip and the screen reader («жовтень 2026»). */
   full?: string;
+  /**
+   * A period that has not ended: the word («триває») written under the label; its plain columns are hatched, so the
+   * mark is not by colour alone. The caller says it in `full` too, for the tooltip and the screen reader.
+   */
+  unfinished?: string;
 }
 
 export interface BarSeries {
@@ -108,6 +114,8 @@ const DEFAULT_TONES: readonly ChartTone[] = ["brand", "brand-2", "ink-muted", "b
 const MAX_SERIES = 5;
 const AXIS_WIDTH = 56;
 const PAD = { top: 22, right: AXIS_WIDTH, bottom: 24, left: 8 } as const;
+/** The row under the axis labels for the word of a period that has not ended. */
+const NOTE_ROW = 14;
 const MAX_BAR = 44;
 const GAP = 2;
 const RADIUS = 4;
@@ -152,13 +160,6 @@ function barPath(x: number, y: number, w: number, h: number, round: "top" | "bot
   if (round === "bottom")
     return `M${x} ${y}V${y + h - r}Q${x} ${y + h} ${x + r} ${y + h}H${x + w - r}Q${x + w} ${y + h} ${x + w} ${y + h - r}V${y}Z`;
   return `M${x} ${y}H${x + w}V${y + h}H${x}Z`;
-}
-
-/** The width of a 12 px label, close to the font's own and never less: jsdom and the first paint measure nothing. */
-function labelWidth(text: string): number {
-  let w = 0;
-  for (const ch of text) w += /[\s.,:;'’()]/.test(ch) ? 3.5 : /[0-9]/.test(ch) ? 7.4 : 6.6;
-  return w;
 }
 
 /**
@@ -254,7 +255,8 @@ function BarChartView({
   const barW = Math.min(target ? TARGET_MAX_BAR : MAX_BAR, band * 0.6);
   // Room for two lines of labels above the highest column.
   const top = target ? 2 * PAD.top : PAD.top;
-  const bottom = height - PAD.bottom;
+  const noteRow = categories.some((c) => c.unfinished !== undefined) ? NOTE_ROW : 0;
+  const bottom = height - PAD.bottom - noteRow;
 
   const model = useMemo(() => {
     // Per column: the positive and the negative stack in numbers (geometry only).
@@ -589,6 +591,11 @@ function BarChartView({
         })()
       : null;
 
+  // A column of a period that has not ended is hatched, unless its series has a pattern of its own or a target.
+  const isRunning = (s: (typeof segments)[number]) =>
+    !target && !s.series.hatched && !s.series.dotted && categories[s.category]?.unfinished !== undefined;
+  const unfinishedTones = [...new Set(segments.filter(isRunning).map((s) => s.tone))];
+
   const empty =
     n === 0 ||
     (series.every((s) => s.values.every((v) => v === null)) &&
@@ -602,7 +609,7 @@ function BarChartView({
           <ul className="ws-chart-legend">
             {series.map((s, i) => (
               <li key={s.id} className="ws-chart-legend-item">
-                <Swatch kind="bar" tone={toneOf(s, i)} />
+                <Swatch kind="bar" tone={toneOf(s, i)} target />
                 <span className="ws-muted">{s.name}</span>
               </li>
             ))}
@@ -611,7 +618,7 @@ function BarChartView({
               <span className="ws-muted">{target.overName}</span>
             </li>
             <li className="ws-chart-legend-item">
-              <Swatch kind="line" tone="ink" />
+              <Swatch kind="line" tone="ink" marker={null} />
               <span className="ws-muted">{target.name}</span>
             </li>
           </ul>
@@ -687,6 +694,19 @@ function BarChartView({
                   </pattern>
                 ) : null,
               )}
+              {unfinishedTones.map((tone) => (
+                <pattern
+                  key={tone}
+                  id={`${patternId}-unfinished-${tone}`}
+                  width="6"
+                  height="6"
+                  patternUnits="userSpaceOnUse"
+                  patternTransform="rotate(45)"
+                >
+                  <rect width="6" height="6" fill="var(--ws-surface-200)" />
+                  <rect width="4" height="6" fill={toneVar(tone)} />
+                </pattern>
+              ))}
             </defs>
             {scale.ticks.map((tick) => (
               <g key={tick}>
@@ -720,12 +740,22 @@ function BarChartView({
                 />
                 <text
                   x={PAD.left + band * i + band / 2}
-                  y={height - 6}
+                  y={height - 6 - noteRow}
                   textAnchor="middle"
                   className="ws-chart-axis"
                 >
                   {cut(i)}
                 </text>
+                {c.unfinished !== undefined ? (
+                  <text
+                    x={PAD.left + band * i + band / 2}
+                    y={height - 6}
+                    textAnchor="middle"
+                    className="ws-chart-axis ws-chart-axis-note"
+                  >
+                    {c.unfinished}
+                  </text>
+                ) : null}
               </g>
             ))}
             {segments.map((s) => {
@@ -751,8 +781,13 @@ function BarChartView({
                 onPointerEnter: () => select(s.category),
                 onPointerLeave: () => setActive((a) => (a === s.category ? null : a)),
               };
-              const patterned = s.series.hatched || s.series.dotted;
-              const fill = patterned ? `url(#${patternId}-${s.series.id})` : toneVar(s.tone);
+              const running = isRunning(s);
+              const patterned = s.series.hatched || s.series.dotted || running;
+              const fill = running
+                ? `url(#${patternId}-unfinished-${s.tone})`
+                : patterned
+                  ? `url(#${patternId}-${s.series.id})`
+                  : toneVar(s.tone);
               // A column above its target: the planned part up to the mark, the rest over it in `loss`.
               const markY = over !== null && plan !== null ? y(Math.max(0, toNumber(plan))) : null;
               const toned = { ["--ws-chart-tone" as string]: toneVar(s.tone) };
