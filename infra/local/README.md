@@ -53,7 +53,7 @@ steps below are for macOS (Terminal app).
 pnpm local:dev
 ```
 
-3. Wait for «Willowsum is running», then open `http://localhost:5173` in Chrome and sign up.
+3. Wait for «Mirasum is running», then open `http://localhost:5173` in Chrome and sign up.
 4. Letters are not sent. Type the email you signed up with in the Terminal window and press Enter: it prints a
    confirmation link; open it in Chrome.
 5. Ctrl+C in the Terminal, or closing the Terminal window, stops everything; your data is kept.
