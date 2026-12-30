@@ -90,7 +90,7 @@ styles; `packages/ui` components, styles, tokens). Otherwise the PR body says «
 - Made by an automated Playwright step, never by hand.
 - 1280 px, light theme, the affected screen or gallery entry filled with long data: names and titles of 60+ characters
   and one word without spaces, long amounts, long list rows, the longest uk string; uk only is enough.
-- For a new or noticeably changed screen also: each dialog and step, empty and with an error, for the screen check
+- For a new or noticeably changed screen also: the page itself, each dialog and each step, empty and with an error, for the screen check
   (`pr-pipeline` step 3).
 - A PNG the reviewer can open (PR comment image or CI artifact), its path in the PR body with a short description
   (screen, data, what was compared with the board, result).

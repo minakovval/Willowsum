@@ -31,11 +31,12 @@ For the thread that leads a PR. Rules: AGENTS.md «Process». The thread runs on
    fresh `screen-reviewer` agent (description «рецензія екрана PR N») gets only the screenshots, the kind of screen, what a
    person does there and the path of the guide; never the code, the PR or the author's reasons. The screenshots: every
    page, dialog and step the PR changes, with data, empty, with an error and with long texts (from the author,
-   `screen-from-canvas` §6; plain pages also from the CI artifact `screenshots`), copied into a folder of their own.
+   `screen-from-canvas` §6; plain pages also from the CI artifact `screenshots`, files `*.v2.png` only), copied into a folder of their own.
    Violations go to a `pr-author` agent in one request, together with the review findings of a full PR; you compare the
-   new screenshots with the table. A rule that a requirement or the owner's decision contradicts is not fixed: name it in
-   the PR body, and ask the owner when it is a real question. «Справа смаку» goes to the owner with the pictures and
+   new screenshots with the table. A rule that a requirement contradicts is not fixed: ask the owner; if they already
+   decided it, name the decision in the PR body. «Справа смаку» goes to the owner with the pictures and
    does not hold the merge. The PR body keeps the table with what was done about each row.
+   The script `.claude/workflows/pr-cycle.js` merges without this step: do not use it for such a PR.
    **Light or documents-only PR**: then go to step 6.
 4. **Full PR**: fresh `pr-reviewer` agents, never the author's session: `review-pr`, and for `sensitive` also
    `security-review` by a second agent. `review-pr` runs on Sonnet, `security-review` on Opus (pass
