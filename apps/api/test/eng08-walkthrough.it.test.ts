@@ -495,13 +495,13 @@ describe("walk-through with the new reading engine", () => {
     async (_, file, name, total) => {
       const space = await newSpace();
       const b = await parsed(space, file(), space.eur, name);
-      // No sum column yet: one row of the step with every row of the file, and nothing to apply.
-      expect(await accountRowsOf(space, b)).toMatchObject([{ rowCount: total }]);
+      // No sum column yet: every account stands with its own rows already (AC 12), and nothing to apply.
+      expect(await accountRowsOf(space, b)).toMatchObject(ACCOUNTS.map(() => ({ rowCount: total / 3 })));
       expect((await apply(space, b)).statusCode).toBe(409);
       for (let i = 0; i < 10; i++) {
         const r = await read(space, b);
         const shownRows = await accountRowsOf(space, b);
-        // A sheet whose sum is not chosen yet has no account of its own so far; no listed account says «0».
+        // No listed account says «0», whichever sums are chosen so far.
         for (const a of shownRows) expect(a.rowCount).toBeGreaterThan(0);
         const q = r.open.find((o) => o.blocks && o.field !== "owner" && o.field !== "accounts-split");
         if (!q) break;

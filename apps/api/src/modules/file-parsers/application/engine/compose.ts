@@ -271,15 +271,15 @@ export function compose(
     ...blocks.flatMap((block) => block.waiting.map((record) => [record, block.id] as const)),
   ]);
   // ENG-05@engine FR 5: before a sum is chosen, the currency column alone may already say what the account is in.
-  const unreadAt = (record: number): string | null => {
-    const read = statements.find((one) =>
-      within(
-        tables.find((t) => t.firstRecord === one.first)!,
-        record,
-      ),
-    );
-    return read?.result!.unreadCurrency ?? null;
-  };
+  // One pass over the tables: a hostile file holds tens of thousands of them.
+  const lastOf = new Map(tables.map((table) => [table.firstRecord, table.lastRecord]));
+  const unreadCodes = new Map(
+    statements.flatMap(({ first, result }) => {
+      const code = result!.unreadCurrency;
+      if (code === null) return [];
+      return range(first, lastOf.get(first)! + 1).map((record) => [record, code] as const);
+    }),
+  );
   const oneOf = (codes: readonly (string | null)[]) =>
     codes.length > 0 && codes.every((code) => code === codes[0]) ? codes[0]! : null;
   const unreadCurrency = oneOf(reads.map((read) => read.result?.unreadCurrency ?? null));
@@ -321,7 +321,9 @@ export function compose(
       name: block.name === null ? null : masked(block.name),
       last4: block.last4,
       sheets: block.sheets.map((sheet) => masked(sheets[sheet]!.name)),
-      currency: block.currency ?? oneOf([...block.records, ...block.waiting].map(unreadAt)),
+      currency:
+        block.currency ??
+        oneOf([...block.records, ...block.waiting].map((at) => unreadCodes.get(at) ?? null)),
       owner: { value: block.owner.value, basis: block.owner.basis },
       // Its rows go to another account than the one the file was uploaded into, so they must say which block they are.
       ...(block.owner.value !== null &&
@@ -458,6 +460,8 @@ function accountsOf(
   const byHand = new Set<number>();
   // Dated rows of a table that has no operation only because its columns are not chosen yet.
   const unchosen: number[] = [];
+  /** The tables such rows are of, by their place. */
+  const waits = new Set<number>();
   const listed = tables.map((table, at) => {
     const reading = reads[at]!.result?.reading;
     for (const header of table.headerRecords) {
@@ -488,7 +492,10 @@ function accountsOf(
         // A dated total or balance line is no operation once the columns are chosen, so it names no account now.
         const line = cells[record]!;
         if (reason !== "not-read" || !datedLine(line)) continue;
-        if (line.every((cell) => wordingOf(cell) === "other")) unchosen.push(record);
+        if (line.every((cell) => wordingOf(cell) === "other")) {
+          unchosen.push(record);
+          waits.add(at);
+        }
       }
     }
     for (const { record, currency } of reading?.operations ?? []) {
@@ -537,11 +544,7 @@ function accountsOf(
     const early = () => {
       if (found.marks.length > 0) return true;
       if (found.blocks.length < 2) return false;
-      const waits = (at: number) => {
-        const { firstRecord, lastRecord } = tables[at]!;
-        return unchosen.some((record) => record >= firstRecord && record <= lastRecord);
-      };
-      if (reads.every((read, at) => !waits(at) || !read.result!.balancePossible)) return true;
+      if ([...waits].every((at) => !reads[at]!.result!.balancePossible)) return true;
       const read = decideAccounts(given);
       return read.split.basis === "open" && read.blocks.length > 1;
     };
