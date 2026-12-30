@@ -6,7 +6,7 @@ import { parseMark } from './svg.mjs';
 const TEXT_KEYS = ['name', 'workingName', 'senderName'];
 // The name goes into code, HTML and mail headers: no quotes, shell or markup characters, line breaks, controls or
 // invisible characters (a text-direction mark would make a letter's subject look different from the source).
-const UNSAFE = /["'`$<>&{}();|\\\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+const UNSAFE = /["'`$<>&{}();|\\\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{DI}]/u;
 // The address goes into shell scripts and server configuration: a host name of at least two labels and nothing else.
 const HOST = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
 

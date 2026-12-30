@@ -240,6 +240,7 @@ describe("DS-02@poc the brand comes from one source", () => {
         "|",
         "\u202e",
         "\u200b",
+        "\u3164",
         "\n",
         "\r",
         "\t",
