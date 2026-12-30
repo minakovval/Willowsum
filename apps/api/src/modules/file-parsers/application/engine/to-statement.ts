@@ -169,6 +169,28 @@ function closingOf(
   return entered?.closing ?? group.closing;
 }
 
+/**
+ * IMP-08@main-flows FR 8: the balance after the last row, of an export that prints one beside every row and no figure of
+ * the whole. ENG-07@engine FR 13 leaves it «unverified» only for the end row of the chain, so it proves nothing about the
+ * file (no closing balance), yet it is what a new account holds. Money of the one account of a file read in full.
+ */
+function closingOfRows(
+  { tables, status, entered, report, unplaced }: EngineReading,
+  holds: EngineAccount["holds"] | null,
+): string | null {
+  if (holds === "debt" || tables.length !== 1 || status.groups.length !== 1 || entered?.closing) return null;
+  // A row nobody read may stand after the last balance.
+  if (unplaced.length > 0 || report.some((line) => line.class === "unrecognised")) return null;
+  const [group] = status.groups as [EngineReading["status"]["groups"][number]];
+  if (group.status !== "unverified" || group.reason !== "not-covered") return null;
+  const chain = group.checks.find(({ kind }) => kind === "balance-chain");
+  // Every row outside the chain is an end row.
+  const ends = new Set(group.unreconciled);
+  return chain?.state === "passed" && chain.unlinked.every((record) => ends.has(record))
+    ? group.closing
+    : null;
+}
+
 /** The file's row of an old event: a table with a column per account numbers its events by row and column. */
 function fileRowOf({ checks }: StatementParse): (row: number) => number {
   const found = checks.accounts;
@@ -244,6 +266,7 @@ export function statementOfEngine(
   const days = events.flatMap((event) => (event.bankStatus ? [] : (event.date ?? []))).sort();
   // One printed figure is not the balance of several accounts.
   const closing = several ? null : closingOf(kept, holds);
+  const offered = several || closing !== null ? null : closingOfRows(kept, holds);
   const asked = engineChecksOf(kept, answered, several);
   // Rows of a table no account was told of yet are not the skipped account's: the file still asks about them.
   const unreadSheet = (reading.skippedSheets ?? []).some(({ reason }) => reason === "rows-unread");
@@ -300,6 +323,7 @@ export function statementOfEngine(
           opening: null,
           closing,
           currency,
+          ...(offered !== null && { closingOfRows: offered }),
           // A person's figure is no evidence for another file.
           ...(reading.entered && closing !== null && { closingEntered: true as const }),
         },
