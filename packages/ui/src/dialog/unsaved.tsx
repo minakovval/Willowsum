@@ -8,7 +8,6 @@ export type UnsavedSubject =
   | "transaction"
   | "transfer"
   | "budget"
-  | "budgetSettings"
   | "recurringPayment"
   | "profile"
   | "account"

@@ -477,7 +477,6 @@ export const en: Messages = {
   "dialog.unsaved.subject.transaction": "The transaction is not saved.",
   "dialog.unsaved.subject.transfer": "The transfer is not saved.",
   "dialog.unsaved.subject.budget": "The budget is not saved.",
-  "dialog.unsaved.subject.budgetSettings": "The budget settings are not saved.",
   "dialog.unsaved.subject.recurringPayment": "The recurring payment is not saved.",
   "dialog.unsaved.subject.profile": "Your profile changes are not saved.",
   "dialog.unsaved.subject.account": "The account is not saved.",

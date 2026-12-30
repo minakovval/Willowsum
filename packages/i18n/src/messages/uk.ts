@@ -475,7 +475,6 @@ export const uk = {
   "dialog.unsaved.subject.transaction": "Транзакцію не збережено.",
   "dialog.unsaved.subject.transfer": "Переказ не збережено.",
   "dialog.unsaved.subject.budget": "Бюджет не збережено.",
-  "dialog.unsaved.subject.budgetSettings": "Налаштування бюджету не збережено.",
   "dialog.unsaved.subject.recurringPayment": "Регулярний платіж не збережено.",
   "dialog.unsaved.subject.profile": "Зміни профілю не збережено.",
   "dialog.unsaved.subject.account": "Рахунок не збережено.",
