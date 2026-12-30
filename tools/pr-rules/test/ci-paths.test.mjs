@@ -23,7 +23,7 @@ test('the module catalogue (ARC-01) and any code are not docs', () => {
   assert.equal(isDocsOnly('docs/requirements/arc/ARC-01.poc.md'), false);
   assert.equal(isDocsOnly('apps/api/src/modules/audit/README.md'), false);
   assert.deepEqual(jobsToRun(files('docs/requirements/arc/ARC-01.md')), { ...none, web: true, api: true });
-  assert.deepEqual(jobsToRun(files('apps/web/src/App.tsx', 'docs/x.md')), { ...none, web: true, api: true });
+  assert.deepEqual(jobsToRun(files('apps/web/src/App.tsx', 'docs/x.md')), { ...none, web: true, api: true, e2e: true });
 });
 
 test('narrow jobs run on their own paths', () => {
@@ -33,7 +33,9 @@ test('narrow jobs run on their own paths', () => {
   assert.deepEqual(jobsToRun(files('infra/start/network.tf')), { ...all, 'local-env': false, e2e: false });
   // NFR-07@poc, owner 2026-12-07: app and package code does not run e2e in a PR (it runs on main, hourly, when app code changed: e2e-main.yml);
   // a change of the specs or their harness does.
-  assert.deepEqual(jobsToRun(files('packages/ui/src/styles/shell.css')), { ...none, web: true, api: true });
+  // NFR-08@ds, owner 2026-12-30: product code of apps/web/src and packages/ui/src runs the job for the accessibility spec.
+  assert.deepEqual(jobsToRun(files('packages/ui/src/styles/shell.css')), { ...none, web: true, api: true, e2e: true });
+  assert.deepEqual(jobsToRun(files('packages/i18n/src/index.ts')), { ...none, web: true, api: true });
   assert.deepEqual(jobsToRun(files('apps/web/e2e/playwright.config.ts')), { ...none, web: true, api: true, e2e: true });
   assert.deepEqual(jobsToRun(files('apps/web/e2e/auth.spec.ts')), { ...none, web: true, api: true, e2e: true });
   assert.deepEqual(jobsToRun(files('tools/req-check/index.mjs')), { ...none, web: true, api: true });

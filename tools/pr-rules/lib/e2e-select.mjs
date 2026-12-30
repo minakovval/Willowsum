@@ -1,5 +1,6 @@
 // Which e2e specs a PR must run (NFR-07@PoC; owner decisions 2026-12-12 and 2026-12-23): all of them for server or money
-// code of a full-process category, else those that the changed sign-in, money entry and import screens can affect. The `changes`
+// code of a full-process category, else those that the changed sign-in, money entry and import screens can affect; and,
+// for any product code of apps/web/src or packages/ui/src, the accessibility spec too (owner 2026-12-30). The `changes`
 // job (index.mjs) writes the list to its `e2e_specs` output; the `e2e` job passes it to Playwright. `main` still runs every
 // spec every 3 hours (e2e-main.yml), the backstop for what this selection cannot see.
 //
@@ -19,7 +20,7 @@
 // area's change; the run on main catches it.
 import fs from 'node:fs';
 import path from 'node:path';
-import { E2E_HARNESS, EVERYTHING, e2eAllFor, e2eWebScreen, isDocsOnly } from './ci-paths.mjs';
+import { E2E_A11Y_SPEC, E2E_HARNESS, EVERYTHING, e2eA11y, e2eAllFor, e2eWebScreen, isDocsOnly } from './ci-paths.mjs';
 
 const ALL = Object.freeze({ run: true, all: true, specs: [] });
 const NONE = Object.freeze({ run: false, all: false, specs: [] });
@@ -148,6 +149,8 @@ export function selectE2e(files, { root = process.cwd(), truncated = false, engi
       return ALL; // fail closed: an unreadable map or tree
     }
   }
+  // Added whatever the tree holds: a missing spec fails the job (Playwright finds no tests) instead of being skipped.
+  if (names.some(e2eA11y)) chosen.add(E2E_A11Y_SPEC);
   if (![...chosen].every((s) => SPEC_NAME.test(s))) return ALL;
   return chosen.size ? { run: true, all: false, specs: [...chosen].sort() } : NONE;
 }

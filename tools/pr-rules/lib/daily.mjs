@@ -3,7 +3,7 @@
 // returns findings; `render` turns them into the alert issue. No network, no clock (the input carries `now`).
 import { browserTableFindings } from './browser-tables.mjs';
 import { reminderFindings } from './process-changes.mjs';
-import { HEAVY_DEFERRED_JOB, apiIntegrationNeeded, heavyState, jobsToRun, olderPrRun, withoutDraftSkips } from './ci-paths.mjs';
+import { E2E_A11Y_FROM, HEAVY_DEFERRED_JOB, apiIntegrationNeeded, heavyState, jobsToRun, olderPrRun, withoutDraftSkips } from './ci-paths.mjs';
 import { isLightPr } from './light.mjs';
 import { classifyFiles, ownerApprovalNeeded, ownerDecisionFiles, safeName, unionClassification } from './paths.mjs';
 
@@ -231,7 +231,7 @@ function checkCi(pr, findings) {
   // A job skipped by its path filter (ci-paths.mjs) passes only when the PR's files did not need it.
   // `pr.engineIdle` (owner 2026-12-25) was read from the merge commit; absent means the tests were needed.
   const paths = { truncated: pr.filesTruncated, engineIdle: pr.engineIdle };
-  const needed = jobsToRun(pr.files ?? [], paths);
+  const needed = jobsToRun(pr.files ?? [], { ...paths, a11y: at(pr.merged_at) >= at(E2E_A11Y_FROM) });
   const bad = [];
   for (const job of pr.requiredJobs) {
     const all = runs.filter((r) => r.name === job);

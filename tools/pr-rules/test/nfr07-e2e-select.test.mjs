@@ -54,9 +54,11 @@ test('shell files, shared packages and unmapped web files select every spec (fai
     assert.equal(selectE2e(files(f), { root: ROOT }).all, true, f);
   }
   // owner 2026-12-23: the shell outside sign-in, money entry and import, and ui and i18n alone, wait for main
-  for (const f of ['apps/web/src/App.tsx', 'apps/web/src/main.tsx', 'apps/web/src/pages/AppLayout.tsx', 'packages/ui/src/index.ts', 'packages/i18n/src/uk.ts']) {
-    assert.equal(selectE2e(files(f), { root: ROOT }).run, false, f);
+  // owner 2026-12-30: UI source runs the accessibility spec and nothing wider; i18n alone runs nothing.
+  for (const f of ['apps/web/src/App.tsx', 'apps/web/src/main.tsx', 'apps/web/src/pages/AppLayout.tsx', 'packages/ui/src/index.ts']) {
+    assert.deepEqual(selectE2e(files(f), { root: ROOT }), { run: true, all: false, specs: ['ds06-a11y-v2.spec.ts'] }, f);
   }
+  assert.equal(selectE2e(files('packages/i18n/src/uk.ts'), { root: ROOT }).run, false);
 });
 
 test('a renamed file counts both names', () => {
@@ -97,8 +99,8 @@ function tree(spec) {
 test('footprints: routes, helper imports, dynamic and unknown routes (wide specs run on any mapped change)', () => {
   const root = tree();
   const sel = (f) => selectE2e(files(f), { root });
-  assert.deepEqual(sel('apps/web/src/accounts/deep/x.ts'), { run: true, all: false, specs: ['dyn.spec.ts', 'one.spec.ts', 'unk.spec.ts'] });
-  assert.deepEqual(sel('apps/web/src/import/y.ts'), { run: true, all: false, specs: ['dyn.spec.ts', 'two.spec.ts', 'unk.spec.ts', 'viahelp.spec.ts'] });
+  assert.deepEqual(sel('apps/web/src/accounts/deep/x.ts'), { run: true, all: false, specs: ['ds06-a11y-v2.spec.ts', 'dyn.spec.ts', 'one.spec.ts', 'unk.spec.ts'] });
+  assert.deepEqual(sel('apps/web/src/import/y.ts'), { run: true, all: false, specs: ['ds06-a11y-v2.spec.ts', 'dyn.spec.ts', 'two.spec.ts', 'unk.spec.ts', 'viahelp.spec.ts'] });
   assert.equal(sel('apps/web/src/accounts/a.css').specs.includes('one.spec.ts'), true);
   assert.equal(sel('apps/web/src/import/app.css').all, true); // shell
   assert.equal(sel('apps/web/src/import/orphan.ts').all, true); // reachable from no screen: unmapped

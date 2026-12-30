@@ -32,7 +32,9 @@ import { dayOf, eur, monthOf, shiftMonth, World, worldToday } from "./world.ts";
 /**
  * Release ds, row E2: every built route in design v2, light and dark theme, 1280 px, in the states «з даними» and
  * «порожній» (DS-06@ds AC2), plus the screens before sign-in: axe-core WCAG 2.2 AA serious and critical, text
- * 4.5 : 1 and interface elements 3 : 1 (NFR-08@ds FR 3), the same checks in both themes (DS-11@ds FR 10).
+ * 4.5 : 1 and interface elements 3 : 1 (NFR-08@ds FR 3), the same checks in both themes (DS-11@ds FR 10); in the light
+ * theme also a 44 × 44 px hit area (DS-14@ds FR 7) and a tooltip on every icon-only button or link (targets.ts).
+ * A PR that changes product code of apps/web or packages/ui runs this spec (tools/pr-rules/lib/e2e-select.mjs).
  * What v2 still fails is listed in a11y-v2-baseline.json with the row that fixes it (the C rows own the component
  * styles); the list only shrinks. `WS_A11Y_FOUND=<file>` appends every page's findings as JSON lines (to rewrite
  * the baseline after a fix). Design v1 is not opened here: it does not change.
@@ -160,6 +162,86 @@ test.describe("E2 check itself", () => {
     expect((await measure(page)).keys).toContain("contrast|text|main > label > input");
   });
 
+  const inPage = (body: string, style = "") =>
+    `<!doctype html><html lang="uk"><head><title>t</title><style>
+      body { margin: 100px; font: 16px/1.5 sans-serif } button { border: 0; padding: 0 }
+      .small { position: relative; width: 32px; height: 32px }
+      .wide::after { content: ""; position: absolute; inset: -6px }
+      ${style}</style></head><body><main><h1>Перевірка</h1>${body}</main></body></html>`;
+  const targetKeys = async (page: Page, body: string, style?: string) => {
+    await page.setContent(inPage(body, style));
+    return (await measure(page)).keys.filter((k) => /^(target|hint)\|/.test(k));
+  };
+
+  test("DS-14@ds AC8: a 32 px button is too small, the same one with a 44 px ::after passes", async ({
+    page,
+  }) => {
+    expect(await targetKeys(page, `<button class="small" id="a">Так</button>`)).toEqual([
+      "target|main > button#a.small",
+    ]);
+    expect(await targetKeys(page, `<button class="small wide" id="a">Так</button>`)).toEqual([]);
+    // Under 1 px of rounding is allowed, a whole pixel is not.
+    const sized = (px: number) => `<button id="a" style="width:${px}px;height:${px}px">Так</button>`;
+    expect(await targetKeys(page, sized(43.5))).toEqual([]);
+    expect(await targetKeys(page, sized(42))).toEqual(["target|main > button#a"]);
+  });
+
+  test("DS-14@ds FR 7: a label counts as the checkbox's area, a neighbour that covers the area does not", async ({
+    page,
+  }) => {
+    const box = `<input type="checkbox" id="c" style="width:16px;height:16px">`;
+    expect(await targetKeys(page, box)).toEqual(["target|main > input#c"]);
+    expect(
+      await targetKeys(page, `<label style="display:block;width:200px;height:48px">${box} Так</label>`),
+    ).toEqual([]);
+    // A field hidden behind its drawn label is checked through the label.
+    const hidden = (height: number) =>
+      `<input type="radio" id="r" style="opacity:0;position:absolute"><label for="r" style="display:block;width:60px;height:${height}px">Так</label>`;
+    expect(await targetKeys(page, hidden(48))).toEqual([]);
+    expect(await targetKeys(page, hidden(32))).toEqual(["target|main > input#r"]);
+    const pair = `<div style="display:flex"><button class="small wide" id="a">Так</button><button class="small" id="b" style="width:60px;height:60px;margin-left:-4px;position:relative">Ні</button></div>`;
+    expect(await targetKeys(page, pair)).toEqual(["target|main > div > button#a.small.wide"]);
+  });
+
+  test("DS-14@ds FR 7: a link in running text, a skip link, what is inert or invisible at rest are exempt", async ({
+    page,
+  }) => {
+    const exempt = `<a href="#main" style="position:fixed;top:0;transform:translateY(-200%)">Перейти</a>
+      <p>Дивіться <a href="#/help">довідку</a> тут.</p>
+      <div inert><button class="small">Так</button></div>
+      <button class="small" style="opacity:0">Так</button>
+      <button class="small" disabled>Так</button>`;
+    expect(await targetKeys(page, exempt)).toEqual([]);
+    expect(await targetKeys(page, `<p><a id="a" href="#/help">Довідка</a></p>`)).toEqual([
+      "target|main > p > a#a",
+    ]);
+    const behind = `<button class="small">Так</button><div role="dialog" aria-modal="true" style="padding:40px"><button class="small wide">Ні</button></div>`;
+    expect(await targetKeys(page, behind)).toEqual([]);
+  });
+
+  test("NFR-08@ds: an icon-only button or link needs our tooltip, a native title is not one (CMP-25, CMP-59)", async ({
+    page,
+  }) => {
+    const icon = `<svg width="16" height="16" aria-hidden="true"><rect width="16" height="16"/></svg>`;
+    const button = (attrs: string, content = icon) =>
+      `<button id="a" style="width:44px;height:44px" aria-label="Закрити" ${attrs}>${content}</button>`;
+    const finding = ["hint|main > button#a"];
+    expect(await targetKeys(page, button(`title="Закрити"`))).toEqual(finding);
+    expect(await targetKeys(page, button(`title="Закрити"`, "×"))).toEqual(finding);
+    expect(
+      await targetKeys(page, `${button(`aria-describedby="t"`)}<div role="tooltip" id="t" hidden>x</div>`),
+    ).toEqual([]);
+    expect(await targetKeys(page, `${button(`aria-describedby="t"`)}<p id="t">x</p>`)).toEqual(finding);
+    expect(await targetKeys(page, button("", `${icon} Закрити`))).toEqual([]);
+    expect(await targetKeys(page, button(`aria-haspopup="dialog" aria-expanded="true"`))).toEqual([]);
+    expect(
+      await targetKeys(
+        page,
+        `<a id="a" href="#/x" aria-label="Далі" style="display:block;width:44px;height:44px">${icon}</a>`,
+      ),
+    ).toEqual(["hint|main > a#a"]);
+  });
+
   test("DS-06@ds AC2: a new finding fails, a listed one that is gone fails too, so the baseline only shrinks", () => {
     expect(compare(["axe|a"], { "axe|a": "C3a" })).toEqual({ added: [], stale: [] });
     expect(compare(["axe|a", "axe|b"], { "axe|a": "C3a" })).toEqual({ added: ["axe|b"], stale: [] });
@@ -175,7 +257,11 @@ test.describe("E2 check itself", () => {
       expect(routes, key).toContain(route);
       expect(Object.keys(findings), key).toEqual(Object.keys(findings).sort());
       for (const [finding, owner] of Object.entries(findings)) {
-        expect(finding, key).toMatch(/^(axe\|[a-z0-9-]+\|.+|contrast\|(text|ui|unmeasurable)\|.+)$/);
+        expect(finding, key).toMatch(
+          /^(axe\|[a-z0-9-]+\|.+|contrast\|(text|ui|unmeasurable)\|.+|(target|hint)\|.+)$/,
+        );
+        // Geometry is checked in the light theme only (targets.ts).
+        if (/^(target|hint)\|/.test(finding)) expect(theme, `${key} ${finding}`).toBe("light");
         expect(owner, `${key} ${finding}`).toMatch(OWNER);
       }
     }
