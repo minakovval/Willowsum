@@ -79,8 +79,6 @@ interface Given {
   readonly answers?: EngineAnswers;
   readonly flag?: boolean;
   readonly previous?: StatementBounds;
-  /** The kind of the account the file is bound to; a current one unless told. */
-  readonly kind?: "current" | "credit-card";
   /** Decisions already stored for the batch when the file is read. */
   readonly stored?: readonly Decided[];
 }
@@ -142,7 +140,7 @@ async function read(given: Given) {
     original: async () => bytes,
     recipe: async () => null,
     recipeForFormat: async () => null,
-    account: async () => ({ currencies: ["EUR"], kind: given.kind ?? "current" }),
+    account: async () => ({ currencies: ["EUR"], kind: "current" }),
     parse: (_household, from, options, statement) =>
       once(["parse", [...from], options, statement], () => parser.parse(from, options, statement)),
     seal: async (_household, _purpose, plain) => plain,
@@ -400,170 +398,5 @@ describe("IMP-17@engine FR 2: a closing balance that does not agree", () => {
     expect(suggestedBalanceOf({ ...got.review, checks }, [])).toBeNull();
     const agreeing = { ...checks, flags: [] };
     expect(suggestedBalanceOf({ ...got.review, checks: agreeing }, [])).toMatchObject({ amount: "649.99" });
-  });
-});
-
-describe("IMP-08@main-flows FR 8: the balance of a new account from the balances beside the rows", () => {
-  const HEAD = ["Date", "Description", "Amount", "Currency", "Balance"];
-  const lines = rows.map(([date, text, amount, balance]) => [date!, text!, amount!, "EUR", balance!]);
-  const OLDEST = table([HEAD, ...lines]);
-  const NEWEST = table([HEAD, ...[...lines].reverse()]);
-  const offerOf = async (given: Given) => {
-    const got = await read(given);
-    return { got, offer: suggestedBalanceOf(got.review, []) };
-  };
-
-  it.each([
-    ["oldest first", OLDEST],
-    ["newest first", NEWEST],
-  ])(
-    "IMP-08@main-flows FR 8: %s — the last balance is offered, at the statement's end",
-    async (_name, text) => {
-      const { got, offer } = await offerOf({ text });
-      expect(offer).toEqual({ amount: "1062", currency: "EUR", source: "statement", date: "2026-05-20" });
-      // ENG-07@engine FR 13: nothing else changes — the file stays unverified, looked at, and proves no closing balance.
-      expect(got.engine?.review).toMatchObject({ reason: "not-covered" });
-      expect(got.review.checks.bounds.closing).toBeNull();
-      expect(got.review.checks.flags.map(({ code }) => code)).toContain("balance-not-checked");
-      expect(offered(got.review, { kind: "balance", fileId: FILE, choice: "update" })).toThrow();
-      const review = { ...got.review, accountId: ACCOUNT, accountCurrency: "EUR" };
-      const ready = readiness([review], [looked]);
-      expect(statementBalances([{ review, plan: ready.files[0]! } as never])).toEqual([]);
-    },
-  );
-
-  it("IMP-08@main-flows FR 8: a row the person leaves out does not change the offered figure", async () => {
-    const got = await read({ text: OLDEST });
-    const skipped = decided({ kind: "row", fileId: FILE, row: 3, action: "exclude" });
-    expect(suggestedBalanceOf(got.review, [skipped])).toMatchObject({ amount: "1062" });
-  });
-
-  const answered = (roles: object) =>
-    ({ tables: { "1": { roles, direction: [{ field: "table", value: "as-marked" }] } } }) as EngineAnswers;
-  const PLAIN = answered({ amount: 2, balance: 4 });
-  const SPLIT = answered({ amount: 3, balance: 5 });
-
-  const MAIN = lines.map(([date, ...rest]) => [date!, "Main", ...rest]);
-  const SPARE = lines.map(([date, ...rest]) => [date!, "Spare", ...rest]);
-
-  it.each([
-    ["a debt", { text: OLDEST, kind: "credit-card", answers: PLAIN }],
-    [
-      "an order nothing tells",
-      {
-        text: table([
-          HEAD,
-          ["13.05.2026", "A", "10.00", "EUR", "500.00"],
-          ["13.05.2026", "B", "-10.00", "EUR", "490.00"],
-        ]),
-        answers: PLAIN,
-      },
-    ],
-    [
-      "a row nobody read in the middle",
-      {
-        text: table([HEAD, ...lines.slice(0, 4), ["17.05.2026", "?", "abc", "EUR", ""], ...lines.slice(4)]),
-        answers: PLAIN,
-      },
-    ],
-    [
-      "several accounts",
-      {
-        text: table([["Date", "Account", "Description", "Amount", "Currency", "Balance"], ...MAIN, ...SPARE]),
-        answers: SPLIT,
-      },
-    ],
-    [
-      "the last row without a balance",
-      { text: table([HEAD, ...lines.slice(0, 7), [...lines[7]!.slice(0, 4), ""]]), answers: PLAIN },
-    ],
-    ["a chain that breaks", { text: table([HEAD, ...lines.slice(0, 3), ...lines.slice(4)]), answers: PLAIN }],
-  ] as [string, Given][])("IMP-08@main-flows FR 8: %s — nothing is offered", async (_name, given) => {
-    const { got, offer } = await offerOf(given);
-    // The columns are settled: the refusal is of the balance, not of an unread file.
-    expect(got.engine!.open.map(({ field }) => field)).not.toContain("amount");
-    expect(offer).toBeNull();
-  });
-
-  // Security review of #2821. FR 8 offers a balance only if the file shows that it means money (IMP-17@poc FR 3).
-  const beside = (amounts: readonly number[], opening: number, head = HEAD, mark = "") => {
-    let balance = opening;
-    return table([
-      head,
-      ...amounts.map((amount, i) => {
-        balance += amount;
-        return [`${13 + i}.05.2026`, `Shop ${i}`, `${amount}.00${mark}`, "EUR", `${balance}.00`];
-      }),
-    ]);
-  };
-  const MOSTLY_IN = [1000, 50, -20, 7, 15, -3, 8, 11];
-  const ALL_POSITIVE = [10, 5, 101, 20, 7, 15, 3, 8];
-  const firstRowIs = (value: string) =>
-    ({ tables: { "1": { recordClasses: [{ record: 1, value }] } } }) as EngineAnswers;
-  const everyRow = (value: "in" | "out") =>
-    ({
-      tables: {
-        "1": {
-          roles: { amount: 2, balance: 4 },
-          direction: [
-            { field: "row", row: 1, value },
-            { field: "row", row: 2, value },
-          ],
-        },
-      },
-    }) as EngineAnswers;
-
-  const BILLED = table([
-    ["Date", "Description", "Amount", "Billed amount", "Currency", "Balance"],
-    ...ALL_POSITIVE.map((amount, i) => {
-      const balance = ALL_POSITIVE.slice(0, i + 1).reduce((sum, one) => sum + one, 1000);
-      const other = `${i % 2 ? "-" : ""}${amount + 1}.00`;
-      return [`${13 + i}.05.2026`, `Shop ${i}`, other, `${amount}.00`, "EUR", `${balance}.00`];
-    }),
-  ]);
-  const directionOf = (value: "in" | "out") =>
-    ({
-      tables: {
-        "1": {
-          direction: [
-            { field: "row", row: 1, value },
-            { field: "row", row: 2, value },
-          ],
-        },
-      },
-    }) as EngineAnswers;
-
-  it.each([
-    ["a running total from zero, the question answered", beside(MOSTLY_IN, 0), firstRowIs("operation")],
-    [
-      "purchases printed positive beside a balance that grows with them",
-      beside(ALL_POSITIVE, 1000),
-      everyRow("out"),
-    ],
-    ["positive amounts only", beside(ALL_POSITIVE, 1000), everyRow("in")],
-    // The old reading, which alone tells the meaning, did not read the balances or the amounts: no doubt is no proof.
-    [
-      "a running total under a heading the old reading does not know",
-      beside(MOSTLY_IN, 0, ["Kuupäev", "Selgitus", "Summa", "Valuuta", "Jääk"]),
-      firstRowIs("operation"),
-    ],
-    ["purchases the old reading cannot read", beside(ALL_POSITIVE, 1000, HEAD, "+"), everyRow("out")],
-    // The old reading took the other column of sums: its signs say nothing of the sums that move the balance.
-    ["purchases beside a column of other sums, the direction answered", BILLED, directionOf("out")],
-    ["money in beside a column of other sums, the direction answered", BILLED, directionOf("in")],
-  ] as const)(
-    "IMP-08@main-flows FR 8: %s — the balance may not be money, nothing is offered",
-    async (_name, text, answers) => {
-      const { got, offer } = await offerOf({ text, answers });
-      expect.soft(got.engine!.open).toEqual([]);
-      expect(offer).toBeNull();
-    },
-  );
-
-  it("IMP-08@main-flows FR 8: a question of the file is open — nothing is offered yet", async () => {
-    const text = table([["Card 1111"], ["Card 2222"], HEAD, ...lines]);
-    const { got, offer } = await offerOf({ text });
-    expect.soft(got.engine!.open.map(({ field }) => field)).toContain("accounts-split");
-    expect(offer).toBeNull();
   });
 });

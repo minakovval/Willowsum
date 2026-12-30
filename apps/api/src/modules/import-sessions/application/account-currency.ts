@@ -136,22 +136,20 @@ export function balanceCurrency(review: FileReview, decisions: readonly Decided[
 }
 
 /**
- * IMP-08@main-flows FR 8: the balance a statement file offers for its one account — its closing one, at its end, else
- * the one after its last row (`closingOfRows`: for a new account only, never a proven closing). One of
+ * IMP-08@main-flows FR 8: the balance a statement file offers for its one account — its closing one, at its end. One of
  * unknown meaning is not offered (IMP-17@poc FR 3, #2492): the person types it.
  */
 export function suggestedBalanceOf(review: FileReview, decisions: readonly Decided[]) {
   const { bounds, currency, engine, flags } = review.checks;
   // IMP-17@engine FR 2: of a file the new engine read, a closing balance that does not agree is set only by «оновити».
   if (engine && flags.some(({ code }) => code === "checksum-mismatch")) return null;
-  const closing = bounds.closing ?? bounds.closingOfRows ?? null;
   return bounds.end &&
-    closing !== null &&
+    bounds.closing !== null &&
     !bounds.balanceUnclear &&
     currency &&
     balanceCurrency(review, decisions) !== null
     ? {
-        amount: closing,
+        amount: bounds.closing,
         currency: bounds.currency ?? currency,
         source: "statement" as const,
         date: bounds.end,

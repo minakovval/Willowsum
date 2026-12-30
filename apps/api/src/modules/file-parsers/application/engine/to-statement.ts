@@ -1,8 +1,6 @@
 // ENG-08@engine FR 16: the new engine's reading in the shape the import takes. Every fact about money — sum, date,
 // currency, fee, balance, original sum, «pending» — comes from the new reading alone. The words about a row come from
 // the old reading of the same row, told by its number and by its own cells: a wrong text beside a sum is an error.
-import { Decimal } from "@willowsum/domain-kernel";
-
 import { isReadRow, type StatementEvent } from "../../domain/events.ts";
 import { wideSourceRow } from "../../domain/file-accounts.ts";
 import type { BatchFlag } from "../../domain/review.ts";
@@ -171,46 +169,6 @@ function closingOf(
   return entered?.closing ?? group.closing;
 }
 
-/**
- * IMP-08@main-flows FR 8: the balance after the last row, of an export that prints one beside every row and no figure of
- * the whole. ENG-07@engine FR 13 leaves it «unverified» only for the end row of the chain, so it proves nothing about the
- * file (no closing balance), yet it is what a new account holds. Money of the one account of a file read in full.
- */
-function closingOfRows(
-  { tables, status, entered, report, unplaced }: EngineReading,
-  holds: EngineAccount["holds"] | null,
-): string | null {
-  if (holds === "debt" || tables.length !== 1 || status.groups.length !== 1 || entered?.closing) return null;
-  // A row nobody read may stand after the last balance.
-  if (unplaced.length > 0 || report.some((line) => line.class === "unrecognised")) return null;
-  const [group] = status.groups as [EngineReading["status"]["groups"][number]];
-  if (group.status !== "unverified" || group.reason !== "not-covered") return null;
-  const chain = group.checks.find(({ kind }) => kind === "balance-chain");
-  // Every row outside the chain is an end row.
-  const ends = new Set(group.unreconciled);
-  return chain?.state === "passed" && chain.unlinked.every((record) => ends.has(record))
-    ? group.closing
-    : null;
-}
-
-/**
- * IMP-17@poc FR 3: whether a balance is money, a debt or a running total is told by the old reading alone, and it says
- * so only of columns it read: without the amounts or the balance it has no doubt to tell, which proves nothing.
- */
-function meaningRead(old: StatementParse, operations: readonly EngineOperation[]): boolean {
-  if (old.checks.bounds.balanceUnclear) return false;
-  // Its amounts must be those that move the balance: of two columns of sums it may have read the other one.
-  const chains = old.checks.controls.filter(({ kind }) => kind === "balance-chain");
-  if (chains.length === 0 || chains.some(({ status }) => status !== "verified")) return false;
-  const fileRow = fileRowOf(old);
-  const read = new Map(old.events.events.map((event) => [fileRow(event.row), event] as const));
-  return operations.every(({ row, balance }) => {
-    const event = read.get(row);
-    if (event === undefined || event.legs.length === 0) return false;
-    return balance === null || (event.balance !== null && new Decimal(event.balance).equals(balance));
-  });
-}
-
 /** The file's row of an old event: a table with a column per account numbers its events by row and column. */
 function fileRowOf({ checks }: StatementParse): (row: number) => number {
   const found = checks.accounts;
@@ -286,10 +244,6 @@ export function statementOfEngine(
   const days = events.flatMap((event) => (event.bankStatus ? [] : (event.date ?? []))).sort();
   // One printed figure is not the balance of several accounts.
   const closing = several ? null : closingOf(kept, holds);
-  const asking = reading.open.some(({ blocks }) => blocks);
-  const afterRows = several || asking || closing !== null ? null : closingOfRows(kept, holds);
-  // IMP-17@poc FR 3: a balance which may be a debt or a running total is not offered.
-  const offered = afterRows !== null && meaningRead(old, operations) ? afterRows : null;
   const asked = engineChecksOf(kept, answered, several);
   // Rows of a table no account was told of yet are not the skipped account's: the file still asks about them.
   const unreadSheet = (reading.skippedSheets ?? []).some(({ reason }) => reason === "rows-unread");
@@ -346,7 +300,6 @@ export function statementOfEngine(
           opening: null,
           closing,
           currency,
-          ...(offered !== null && { closingOfRows: offered }),
           // A person's figure is no evidence for another file.
           ...(reading.entered && closing !== null && { closingEntered: true as const }),
         },
