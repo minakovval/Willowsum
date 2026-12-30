@@ -180,6 +180,12 @@ describe('pnpm evaluator', () => {
     assert.equal(runningOrigin('Applied 12 migrations.'), undefined);
   });
 
+  it('reads the app address under any product name: the prompt carries the name of brand/brand.json', () => {
+    const { name } = JSON.parse(fs.readFileSync(new URL('../../../brand/brand.json', import.meta.url), 'utf8'));
+    for (const product of [name, 'Two Words'])
+      assert.equal(runningOrigin(`\n${product} is running: http://localhost:5174/#/signup  (open it in Chrome)`), 'http://localhost:5174');
+  });
+
   it('the no-scenarios message names the folder and who writes scenarios', () => {
     assert.match(noScenariosMessage('evaluator/'), /evaluator\/ has no \*\.spec\.ts files/);
     assert.match(noScenariosMessage('evaluator/'), /AGENTS\.md, «Evaluator»/);
