@@ -8,6 +8,7 @@ import {
   type StatementBounds,
   type StatementChecks,
 } from "../../file-parsers/index.ts";
+import { balanceCurrency } from "./account-currency.ts";
 import { isCurrencyAcceptedOn, isCurrencyCode } from "@willowsum/domain-kernel";
 import type { FileChecks } from "./account-balances.ts";
 import { filledAfterGroup, keptHeader, withFilledSigns } from "./fill-amount.ts";
@@ -399,6 +400,50 @@ const balanceChoicesOf = ({ checks }: FileReview): readonly BalanceChoice[] =>
     ? BALANCE_CHOICES
     : ["keep"];
 
+/**
+ * IMP-17@engine: every place the file's balances do not add up looks like operations missing from it. Such a mismatch
+ * asks nothing: the server takes the choice itself. A balance of unknown meaning or typed by a person is not one.
+ */
+const missingOnly = ({ checks }: FileReview): boolean => {
+  const mismatches = checks.engine?.mismatches ?? [];
+  return (
+    checks.flags.some((flag) => flag.code === "checksum-mismatch") &&
+    !checks.bounds.balanceUnclear &&
+    !checks.bounds.closingEntered &&
+    mismatches.length > 0 &&
+    mismatches.every((m) => m.looks === "missing")
+  );
+};
+
+/** What the server does with the balance of a file whose mismatch asks nothing. */
+export type BalanceAuto = "update" | "keep" | "keep-newer";
+
+/** A balance of an account of the space, as far as a file's closing balance may replace it. */
+export interface AccountBalanceState {
+  /** The date of its latest operation or balance; null — none. */
+  readonly latest: string | null;
+  /** A statement cannot change it (a manual account's permanent adjustment). */
+  readonly locked: boolean;
+  /** A file that ends before the account was opened changes nothing. */
+  readonly openedOn?: string;
+}
+
+/** Keyed `accountId:currency`; an account with no entry (one this batch makes) takes the file's balance. */
+export type AccountBalanceStates = ReadonlyMap<string, AccountBalanceState>;
+
+/** The states {@link readiness} needs for the files that ask nothing about their balance (read by the accounts module). */
+export async function balanceStates(
+  files: readonly Pick<FilePlan, "balanceTarget">[],
+  read: ((accountId: string, currency: string) => Promise<AccountBalanceState | null>) | undefined,
+): Promise<AccountBalanceStates> {
+  const states = new Map<string, AccountBalanceState>();
+  for (const { balanceTarget: target } of files) {
+    const state = target && (await read?.(target.accountId, target.currency));
+    if (target && state) states.set(`${target.accountId}:${target.currency}`, state);
+  }
+  return states;
+}
+
 /** Flags with a decision of their own: the account (FR 4) and the balance choice (FR 2). */
 const OWN_DECISION: ReadonlySet<BatchFlagCode> = new Set(["foreign-account", "checksum-mismatch"]);
 
@@ -769,6 +814,10 @@ export interface FilePlan {
   readonly balance: BalanceChoice | null;
   /** IMP-17 FR 2: of a file whose balance differs, the choices it takes. */
   readonly balanceChoices?: readonly BalanceChoice[];
+  /** IMP-17@engine: the server took `balance` itself, nothing was asked. */
+  readonly balanceAuto?: BalanceAuto;
+  /** The account and currency `balanceAuto` speaks of; absent — not one account. */
+  readonly balanceTarget?: { readonly accountId: string; readonly currency: string };
   readonly excluded: readonly number[];
   readonly flipped: readonly number[];
   /** «Імпортувати все одно» (FR 10): rows imported although a later rule would hold them back. */
@@ -1018,6 +1067,7 @@ export function readiness(
   files: readonly FileReview[],
   decisions: readonly Decided[],
   unanswered: ReadonlySet<string> = new Set(),
+  states: AccountBalanceStates = new Map(),
 ): Readiness {
   const at = slotsOf(decisions);
   const accounts: Extract<Refusal, { code: "confirm-account" }>["files"][number][] = [];
@@ -1026,6 +1076,15 @@ export function readiness(
   const plans: FilePlan[] = [];
   const unconfirmed: Extract<Refusal, { code: "engine-fields" }>["files"][number][] = [];
   const unlooked: Extract<Refusal, { code: "review-rows" }>["files"][number][] = [];
+
+  // The account each file of one account goes to, with the end of its period: an older file sets no balance.
+  const goes = files.flatMap((file) => {
+    const accountId = file.accountId ?? ownAccountOf(file, at);
+    const end = file.checks.bounds?.end;
+    return accountId === null || !end || file.checks.accounts || ownSkipped(file, at)
+      ? []
+      : [{ fileId: file.batchFileId, accountId, end }];
+  });
 
   for (const file of files) {
     const f = withFilledSigns(file, decisions);
@@ -1104,7 +1163,32 @@ export function readiness(
 
     // FR 2, FR 6, FR 9: every flag but the account's is confirmed; a control-sum mismatch by its balance choice.
     const balanceDecision = at.get(`balance:${id}`);
-    const balance = balanceDecision?.kind === "balance" ? balanceDecision.choice : null;
+    const chosen = balanceDecision?.kind === "balance" ? balanceDecision.choice : null;
+    const choices = balanceChoicesOf(f);
+    let balance = chosen;
+    let auto: BalanceAuto | null = null;
+    let target: FilePlan["balanceTarget"];
+    if (missingOnly(f)) {
+      const accountId = several ? null : (f.accountId ?? own);
+      const currency = balanceCurrency(f, decisions);
+      const { end } = checks.bounds;
+      if (accountId !== null && currency !== null) target = { accountId, currency };
+      const state = target && states.get(`${target.accountId}:${target.currency}`);
+      const newer =
+        !!end &&
+        (goes.some((o) => o.fileId !== id && o.accountId === accountId && o.end > end) ||
+          (state?.latest ?? "") > end);
+      const settable =
+        !several &&
+        !!end &&
+        currency !== null &&
+        choices.includes("update") &&
+        !state?.locked &&
+        !((state?.openedOn ?? "") > end);
+      // An older statement never overwrites a newer balance, whoever chose.
+      balance = newer || !settable ? "keep" : (chosen ?? "update");
+      auto = balance === "update" ? "update" : newer ? "keep-newer" : "keep";
+    }
     const open = checks.flags.filter((flag) => {
       if (flag.code === "foreign-account") return false;
       if (flag.code === "checksum-mismatch") return balance === null;
@@ -1114,7 +1198,6 @@ export function readiness(
       // FR 6: «знак картки» is confirmed, or the sign is flipped for the file.
       return !(confirmed || (flag.code === "card-sign" && group("review") === "flip-sign"));
     });
-    const choices = balanceChoicesOf(f);
     const openFlags = open.map((flag) => (flag.code === "checksum-mismatch" ? { ...flag, choices } : flag));
 
     // ENG-07@engine FR 14, ENG-08@engine FR 8: the fields first; the look at the rows is asked of a settled reading.
@@ -1150,6 +1233,8 @@ export function readiness(
     plans.push({
       fileId: id,
       balance,
+      ...(auto && { balanceAuto: auto }),
+      ...(auto && target && { balanceTarget: target }),
       // Told also once answered, when no refusal carries them: the screen offers nothing the server refuses.
       ...(checks.flags.some((flag) => flag.code === "checksum-mismatch") ? { balanceChoices: choices } : {}),
       excluded: by("exclude"),

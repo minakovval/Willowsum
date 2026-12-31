@@ -864,6 +864,38 @@ export async function statementAdjustment(
   return { kind: "found", adjustment: live && { amount: live.amount.toDecimalString(), date: live.date } };
 }
 
+/** What a file's closing balance is compared with before an import sets it by itself (IMP-17@engine). */
+export interface StatementState {
+  /** The date of the currency's latest operation or bank balance; null — none. */
+  readonly latest: string | null;
+  readonly openedOn: string;
+  /** A manual account's adjustment is permanent: a statement does not change it. */
+  readonly locked: boolean;
+}
+
+/** Null — the account or its currency is not in the space. Read only. */
+export async function statementState(
+  deps: Pick<AccountsDeps, "ledger">,
+  tx: AccountsTx,
+  householdId: string,
+  accountId: string,
+  currency: string,
+): Promise<StatementState | null> {
+  const account = await tx.account(householdId, accountId);
+  if (!account) return null;
+  const subaccount = (await tx.subaccounts(householdId, account.id)).find((s) => s.currency === currency);
+  if (!subaccount) return null;
+  const dates = [
+    await deps.ledger.latestOperationDate(householdId, subaccount.ledgerAccountId),
+    subaccount.statementBalanceOn ?? null,
+  ].flatMap((date) => (date === null ? [] : [date]));
+  return {
+    latest: dates.sort().at(-1) ?? null,
+    openedOn: account.openedOn,
+    locked: permanent(account) && (await liveAdjustment(deps, householdId, subaccount)) !== null,
+  };
+}
+
 /** A batch's rollback of its statement step (IMP-17@PoC FR 3). */
 export interface StatementRollbackInput {
   readonly accountId: string;

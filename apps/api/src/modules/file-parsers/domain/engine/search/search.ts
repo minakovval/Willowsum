@@ -24,6 +24,7 @@ import {
 import { parseDate, type DateOrder } from "../dates/parse.ts";
 import { rowOrder, type DateColumn, type RowOrder } from "../direction/chain.ts";
 import type { FormatSigns } from "../excel/shown.ts";
+import { timeOrder } from "../facts/ties.ts";
 import {
   answerDirection,
   askAgainstMarks,
@@ -86,6 +87,7 @@ import {
   type FigureLine,
 } from "../status/figures.ts";
 import { breakPairs, NO_BREAKS } from "../status/breaks.ts";
+import { looksOf } from "../status/looks.ts";
 import { brokenStatus, markOf, placeOfBreak, statusOf, type ReadingStatusInput } from "../status/reading.ts";
 import { fileStatusOf, type FileStatus, type PreviousStatement } from "../status/decide.ts";
 import { reportOf, type ReportRow } from "./report.ts";
@@ -1824,7 +1826,11 @@ function withBreaks(
   if (!seen || !group || others.length > 0 || group.status !== "mismatch") return status;
   if (group.difference?.kind.startsWith("count-")) return status;
   const { of, table, cells, column, order, rated } = seen;
-  const { operations, ledger } = of.reading;
+  const { ledger } = of.reading;
+  // ENG-06@engine FR 9: a sum calculated at a rate breaks nothing.
+  const operations = of.reading.operations.map((row) =>
+    rated.has(row.record) ? { ...row, amount: null } : row,
+  );
   // Not `chronological`: a chosen balance whose chain is broken leaves that one unknown, and here it is broken.
   const inTime = order === "newest-first" ? [...operations].reverse() : operations;
   const moments = new Map(ledger.records.map((record) => [record.index, record.moment]));
@@ -1832,15 +1838,15 @@ function withBreaks(
   const values = column === undefined ? undefined : table.figures.get(column)!.values;
   const rowOf = new Map(table.data.map((record, row) => [record, row]));
   const oneCurrency = new Set(operations.map((operation) => operation.currency)).size === 1;
+  const balanceOf = (record: number) => values?.[rowOf.get(record) ?? -1] ?? null;
   // Balances printed below zero without a sign are not the figures of the column as they stand.
   const breaks =
     values && order && oneCurrency && !of.below
       ? breakPairs({
-          // ENG-06@engine FR 9: a sum calculated at a rate breaks nothing.
-          operations: inTime.map((row) => (rated.has(row.record) ? { ...row, amount: null } : row)),
+          operations: inTime,
           momentOf: (record) => moments.get(record),
           leftOut: ledger.records.flatMap((row) => (counted.has(row.index) ? [] : (row.moment ?? []))),
-          balanceOf: (record) => values[rowOf.get(record) ?? -1] ?? null,
+          balanceOf,
           textOf: (record) =>
             table.texts
               .map((text) => (cells[record]![text] ?? "").trim())
@@ -1850,7 +1856,34 @@ function withBreaks(
           means: of.balanceMeans,
         })
       : NO_BREAKS;
-  return { ...status!, groups: [{ ...group, breaks }] };
+  const told = { ...status!, groups: [{ ...group, breaks }] };
+  // A break the search told comes without checks, so what it looks like is read off the rows here (IMP-17@engine).
+  // Only where the pairs are certain: without them the order of the rows or the place of the balances is in doubt.
+  const means = of.balanceMeans;
+  if (breaks.count === 0 || means === null) return told;
+  if (group.checks.length > 0 || group.difference?.kind !== "balance-chain") return told;
+  const rows = inTime.map(({ record, amount }) => ({
+    amount,
+    balance: balanceOf(record),
+    moment: moments.get(record),
+  }));
+  const { sequence } = timeOrder(rows, [...rows.keys()], "after", means);
+  const ordered = sequence.map((i) => rows[i]!);
+  const looks = looksOf({
+    operations: ordered,
+    place: "after",
+    means,
+    orderUnknown: false,
+    opening: null,
+    closing: null,
+    difference: new Decimal(group.difference.value),
+  });
+  // The balance after the last row is the closing one, unless another row of its moment may be the last.
+  const last = ordered.at(-1)!;
+  const sameMoment =
+    last.moment !== undefined && ledger.records.filter((row) => row.moment === last.moment).length > 1;
+  const closing = means === "money" && !sameMoment ? last.balance?.toFixed() : undefined;
+  return { ...told, groups: [{ ...group, breaks, looks, ...(closing !== undefined && { closing }) }] };
 }
 
 /** The reading without the rows that moved no money: what the status counts. */

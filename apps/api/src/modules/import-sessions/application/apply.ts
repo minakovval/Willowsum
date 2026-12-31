@@ -83,8 +83,11 @@ import {
 } from "./opening-balances.ts";
 import {
   ADD_CURRENCIES_MAX,
+  balanceStates,
   readiness,
   SYSTEM_ANSWER_KINDS,
+  type AccountBalanceState,
+  type AccountBalanceStates,
   type FilePlan,
   type Decided,
   type FileReview,
@@ -329,6 +332,11 @@ export interface ApplyPorts {
     accountId: string,
     currency: string,
   ) => Promise<{ readonly kind: "read"; readonly amount: string | null } | { readonly kind: "not-found" }>;
+  /**
+   * IMP-17@engine: module accounts' `statementState` for the caller's space — what an account holds, before a file's
+   * closing balance is set on it without a question. Absent — the file alone decides.
+   */
+  readonly statementState?: (accountId: string, currency: string) => Promise<AccountBalanceState | null>;
   /**
    * IMP-08@main-flows FR 9, FR 10 (G3 part 3): module categories' `FileCategoryCreation.create` for the caller's space —
    * «Створити категорію». Absent — a batch with such a decision cannot be applied (the route answers 500).
@@ -910,6 +918,8 @@ interface Checked {
   readonly balances: readonly BalanceToSet[];
   /** IMP-02@main-flows FR 3, AC3 (G14 part 2): the currencies «+ додати ще валюту» adds to each existing account. */
   readonly addCurrencies: Readonly<Record<string, readonly string[]>>;
+  /** IMP-17@engine: the files' plans, knowing what the accounts hold. */
+  readonly knowing: (states: AccountBalanceStates) => readonly FilePlan[];
   /** The batch's decisions: the rows are read in their accounts' currencies under them. */
   readonly decisions: readonly Decided[];
 }
@@ -1062,6 +1072,7 @@ async function check(
   return {
     batch,
     started: stored,
+    knowing: (states: AccountBalanceStates) => readiness(reviews, decisions, unanswered, states).files,
     files,
     idle,
     creates,
@@ -1195,6 +1206,7 @@ async function finish(
   actorId: string,
   statements: readonly StatementBalance[],
   system: string = "",
+  chosen: readonly { readonly fileId: string; readonly choice: "update" | "keep" }[] = [],
 ): Promise<Handed<Applied>> {
   return run(async (tx) => {
     const batch = await tx.lockBatch(batchId);
@@ -1244,6 +1256,15 @@ async function finish(
     }
     // IMP-17 FR 3, FR 4: the balance steps, once, in this transaction.
     if (statements.length > 0) await tx.recordStatements(batchId, actorId, statements);
+    // IMP-17@engine: what the server chose where nothing was asked stands in the history as a person's choice does.
+    for (const { fileId, choice } of chosen)
+      await tx.upsertDecision(batchId, {
+        slot: `balance:${fileId}`,
+        fileId,
+        decision: { kind: "balance", fileId, choice },
+        decidedBy: actorId,
+        decidedAt: deps.now(),
+      });
     return { result: { application, first: true }, handOffs };
   });
 }
@@ -1281,8 +1302,9 @@ export async function applyBatch(
   actorId: string,
   batchId: string,
 ): Promise<Handed<Applied>> {
-  const checked = await ports.run((tx) => check(tx, batchId, ports.engineOn));
-  if (!("files" in checked)) return { result: { application: checked, first: false }, handOffs: [] };
+  const found = await ports.run((tx) => check(tx, batchId, ports.engineOn));
+  if (!("files" in found)) return { result: { application: found, first: false }, handOffs: [] };
+  const checked = await withAccountStates(found, ports.statementState);
   const clockAhead = await ports.run((tx) => tx.databaseClockAhead(deps.now()));
 
   // The rows of each file, opened from the parse's seal (never stored in the clear).
@@ -1743,27 +1765,33 @@ export async function applyBatch(
     counts = settled;
   }
 
-  // G3 part 2: the balances for today, now that the rows are in the journal's way — each account dates its «Початковий
-  // залишок» at its first transaction. Idempotent, so a retried or joined apply sets the same figure again.
-  if (checked.balances.length > 0)
-    counts = { ...counts, ...(await setBatchBalances(deps, ports, batchId, checked.balances)) };
-  const without = withoutBalance(checked.creates, checked.balances);
-  if (without > 0) counts = { ...counts, "accounts-without-balance": without };
-
-  // C: the counts, once; the audit entry (IMP-04 FR 10).
-  // IMP-17 FR 3, FR 4: each file's closing balance and the user's choice are kept with the batch and queued in this same
-  // transaction (statements.ts), so a rollback of the apply leaves no job and a crash after the commit loses none.
+  // IMP-17 FR 3, FR 4: each file's closing balance and the user's choice are kept with the batch and queued in the
+  // transaction that ends the apply (statements.ts), so a rollback of the apply leaves no job and a crash after the
+  // commit loses none.
   const printed = statementBalances(
     prepared.map((p) => p.file),
     checked.decisions,
   );
-  let statements = printed;
+  let statements: readonly StatementBalance[] = printed;
   if (pendingOutsideBalance) {
     // What an earlier try of this apply planned and wrote, when this one did not plan.
     const kept = await ports.run((tx) => tx.application(batchId));
     for (const key of kept?.result.inBalance ?? []) inBalance.add(key);
     statements = withoutPending(printed, prepared, inBalance);
   }
+  // IMP-17@engine: an account the batch makes takes such a closing balance as its own, the opening one computed back.
+  const made = autoBalances(checked, statements);
+  const balances = [...checked.balances, ...made.balances];
+  statements = made.statements;
+
+  // G3 part 2: the balances for today, now that the rows are in the journal's way — each account dates its «Початковий
+  // залишок» at its first transaction. Idempotent, so a retried or joined apply sets the same figure again.
+  if (balances.length > 0)
+    counts = { ...counts, ...(await setBatchBalances(deps, ports, batchId, balances)) };
+  const without = withoutBalance(checked.creates, balances);
+  if (without > 0) counts = { ...counts, "accounts-without-balance": without };
+
+  // C: the counts, once; the audit entry (IMP-04 FR 10).
   const finished = await finish(
     deps,
     ports.run,
@@ -1773,6 +1801,9 @@ export async function applyBatch(
     actorId,
     statements,
     systemAnswers(prepared.map((p) => p.file.plan)),
+    checked.files.flatMap(({ plan }) =>
+      plan.balanceAuto && plan.balance ? [{ fileId: plan.fileId, choice: plan.balance }] : [],
+    ),
   );
   // ENG-09@engine FR 1: only the apply that wrote the batch tells memory; the rows are written whatever becomes of it.
   if (memory && finished.result.first)
@@ -2032,6 +2063,50 @@ export function withRowCurrencies(
     const currency = c.several && found.length > 0 && !found.includes(c.currency) ? found[0]! : c.currency;
     return { ...c, currency, otherCurrencies: found.filter((x) => x !== currency) };
   });
+}
+
+/** The files' plans again, now with what their accounts hold: an older file sets no balance. */
+async function withAccountStates(checked: Checked, read: ApplyPorts["statementState"]): Promise<Checked> {
+  const states = await balanceStates(
+    checked.files.map((f) => f.plan),
+    read,
+  );
+  if (states.size === 0) return checked;
+  const settled = new Map(checked.knowing(states).map((plan) => [plan.fileId, plan]));
+  return {
+    ...checked,
+    files: checked.files.map((file) => {
+      const plan = settled.get(file.plan.fileId);
+      return file.plan.balanceAuto && plan
+        ? { ...file, plan: { ...file.plan, balance: plan.balance, balanceAuto: plan.balanceAuto! } }
+        : file;
+    }),
+  };
+}
+
+/**
+ * IMP-17@engine: the balances the server gives by itself. A file older than what its account holds leaves no statement at
+ * all. An account the batch makes takes the file's closing balance as its opening one computed back (unless the person
+ * typed one), so no adjustment is made of it.
+ */
+function autoBalances(
+  checked: Pick<Checked, "files" | "creates" | "balances">,
+  statements: readonly StatementBalance[],
+): { balances: readonly BalanceToSet[]; statements: readonly StatementBalance[] } {
+  const auto = new Map(checked.files.map((f) => [f.plan.fileId, f.plan.balanceAuto]));
+  const made = new Set(checked.creates.map((c) => c.accountId.toLowerCase()));
+  const typed = new Set(checked.balances.map((b) => `${b.accountId.toLowerCase()}:${b.currency}`));
+  const balances: BalanceToSet[] = [];
+  const left = statements.flatMap((statement) => {
+    const how = auto.get(statement.batchFileId);
+    if (how === "keep-newer") return [];
+    if (how !== "update" || !made.has(statement.accountId.toLowerCase())) return [statement];
+    const { accountId, currency, closing } = statement;
+    if (!typed.has(`${accountId.toLowerCase()}:${currency}`))
+      balances.push({ accountId, currency, amount: closing });
+    return [{ ...statement, choice: null }];
+  });
+  return { balances, statements: left };
 }
 
 /** The accounts the batch makes that no balance was given for (a count of the result, FR 8: the balance is incomplete). */

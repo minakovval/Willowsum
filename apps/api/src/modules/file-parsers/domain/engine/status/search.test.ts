@@ -280,6 +280,37 @@ describe("status of what the search shows", () => {
     expect(only(search(rows)).review).toEqual([3, 4]);
   });
 
+  /** The person's columns with the balance among them. */
+  const toldBalance = {
+    answers: {
+      table: 0,
+      roles: { amount: 2, balance: 3 },
+      direction: [{ field: "table", value: "as-marked" }],
+    },
+  } as const;
+
+  it.each([
+    ["oldest first", false],
+    ["newest first", true],
+  ])("IMP-17@engine AC7: a row missing, %s — looks «missing», the last balance closes", (_, reversed) => {
+    const rows = statement(CENTS);
+    rows.splice(3, 1);
+    if (reversed) rows.reverse();
+    const group = only(search(rows, toldBalance));
+    expect(group.status).toBe("mismatch");
+    expect(group.looks).toBe("missing");
+    expect(group.breaks!.count).toBe(1);
+    expect(group.closing).toBe(new Decimal(END.replace(",", ".")).toFixed());
+  });
+
+  it("IMP-17@engine AC7: a break of one day's rows alone tells no order, so no look and no closing", () => {
+    const rows = statement(CENTS, () => 0);
+    rows.splice(3, 1);
+    const group = only(search(rows, toldBalance));
+    expect(group.looks).toBeUndefined();
+    expect(group.closing).toBeNull();
+  });
+
   it("IMP-17@engine AC5: of a file written newest first the pair runs from the earlier operation to the later", () => {
     const rows = statement(CENTS);
     rows[4]![2] = "-1,99";

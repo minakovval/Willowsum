@@ -317,9 +317,18 @@ export function statementOfEngine(
   const review = engine.review !== null || engine.open.length > 0;
   const mismatch = reading.status.status === "mismatch";
   const difference = reading.status.groups.find(({ status }) => status === "mismatch")?.difference?.value;
-  const mismatches = reading.status.groups.flatMap(({ status, currency, difference }, group) =>
+  const mismatches = reading.status.groups.flatMap(({ status, currency, difference, looks }, group) =>
     status === "mismatch" && difference
-      ? [{ group, currency, kind: difference.kind, value: difference.value }]
+      ? [
+          {
+            group,
+            currency,
+            kind: difference.kind,
+            value: difference.value,
+            // A figure the person typed is theirs to answer for.
+            ...(looks && !reading.entered && { looks }),
+          },
+        ]
       : [],
   );
   const flags: BatchFlag[] = [
