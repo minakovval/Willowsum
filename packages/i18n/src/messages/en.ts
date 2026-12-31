@@ -1675,7 +1675,8 @@ export const en: Messages = {
   "planning.goals.close.confirm": "Close without spending",
   "planning.goals.close.busy": "Closing…",
   "planning.goals.delete.title": "Delete the goal “{name}”?",
-  "planning.goals.delete.text": "The envelope is freed. The history stays in the audit log.",
+  "planning.goals.delete.text":
+    "The money stays in your accounts and no longer counts as set aside for this goal. This cannot be undone.",
   "planning.goals.delete.confirm": "Delete goal",
   "planning.goals.delete.busy": "Deleting…",
   "planning.goals.dialog.cancel": "Cancel",
@@ -2028,7 +2029,8 @@ export const en: Messages = {
   "clearData.open": "Clear all data",
   "clearData.word": "DELETE",
   "clearData.dialog.title": "Clear all data?",
-  "clearData.dialog.text": "To confirm, type the word {word}. Then we will ask for your current password.",
+  "clearData.dialog.text":
+    "Accounts, transactions, imports, files, categories and rules will be gone for good. Your Willowsum account and sign-in stay. To confirm, type the word {word}. Then we will ask for your current password.",
   "clearData.dialog.label": "Confirmation word",
   "clearData.dialog.hint": "Type exactly {word}",
   "clearData.dialog.cancel": "Cancel",
@@ -3695,6 +3697,7 @@ export const en: Messages = {
   "categories.merge.kindsDiffer": "Categories of different types cannot be merged",
   "categories.delete.title": "Delete the category “{name}”?",
   "categories.delete.text": "The category leaves the tree and its name is free again.",
+  "categories.delete.irreversible": "This cannot be undone.",
   "categories.delete.confirm": "Delete category",
   "categories.delete.busy": "Deleting…",
   "categories.action.why": "Why it cannot be deleted",
@@ -4100,7 +4103,7 @@ export const en: Messages = {
   "rules.run.dismiss": "Dismiss",
   "rules.deleteTitle": "Delete the rule “{rule}”?",
   "rules.deleteText":
-    "It will stop applying to new transactions. Transactions it has already categorised stay as they are.",
+    "It will stop applying to new transactions. Transactions it has already categorised stay as they are. This cannot be undone.",
   "rules.deleting": "Deleting…",
   "rules.merge.line.one": "Can be merged: {count} group of rules",
   "rules.merge.line.few": "Can be merged: {count} groups of rules",
@@ -6338,7 +6341,8 @@ export const en: Messages = {
   "datalist.views.delete": "Delete",
   "datalist.views.deleteConfirm": "Delete view",
   "datalist.views.deleteTitle": "Delete the view “{name}”?",
-  "datalist.views.deleteText": "The view disappears from the list. Records and data do not change.",
+  "datalist.views.deleteText":
+    "The view disappears from the list. Records and data do not change. This cannot be undone.",
   "datalist.views.saved": "View “{name}” saved",
   "datalist.views.renamed": "View renamed to “{name}”",
   "datalist.views.nowDefault": "View “{name}” is now the default",

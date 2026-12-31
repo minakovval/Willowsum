@@ -82,3 +82,32 @@ describe("UX-09 ux-guide 7.x: header buttons stand on the title's line", () => {
       if (head!.trim().endsWith(selector)) expect(body).not.toMatch(/align-items: flex-end/);
   });
 });
+
+describe("UX-09 ux-guide 7.4: a deletion says what goes, what stays and that it cannot be undone", () => {
+  it.each<MessageKey>([
+    "rules.deleteText",
+    "datalist.views.deleteText",
+    "planning.goals.delete.text",
+    "categories.delete.irreversible",
+  ])("%s ends with the warning", (key) => {
+    expect(translate("uk", key)).toMatch(/Відмінити це не можна\.$/);
+    expect(translate("en", key)).toMatch(/This cannot be undone\.$/);
+  });
+
+  it("the goal deletion says what happens to the money, not to the envelope or the audit log", () => {
+    expect(translate("uk", "planning.goals.delete.text")).toMatch(/Гроші лишаться на своїх рахунках/);
+    expect(translate("en", "planning.goals.delete.text")).toMatch(/money stays in your accounts/i);
+    expect(translate("uk", "planning.goals.delete.text")).not.toMatch(/Конверт|аудит/);
+  });
+
+  it("the deletion of all data repeats what goes and what stays before asking for the word", () => {
+    const uk = translate("uk", "clearData.dialog.text", { word: "W" });
+    expect(uk).toMatch(/^Рахунки, транзакції, імпорти, файли, категорії й правила зникнуть назавжди\./);
+    expect(uk).toMatch(/Акаунт і вхід лишаться\. Щоб підтвердити, введіть слово W\./);
+    const en = translate("en", "clearData.dialog.text", { word: "W" });
+    expect(en).toMatch(
+      /^Accounts, transactions, imports, files, categories and rules will be gone for good\./,
+    );
+    expect(en).toMatch(/sign-in stay\. To confirm, type the word W\./);
+  });
+});

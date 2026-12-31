@@ -1120,7 +1120,9 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     });
     await screen.findByRole("table");
     const dialog = await askDelete("Продукти");
-    await waitFor(() => expect(plain(dialog.textContent)).toContain("Ліміт 400,00 € теж буде видалено."));
+    await waitFor(() =>
+      expect(plain(dialog.textContent)).toContain("Ліміт 400,00 € теж буде видалено. Відмінити це не можна."),
+    );
     expect(within(dialog).queryByRole("button", { name: "Приховати" })).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: "Видалити категорію" }));
     await waitFor(() => expect(seen).toEqual(["?confirmLimit=true"]));
@@ -1170,11 +1172,13 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     const dialog = await askDelete("Продукти");
     await waitFor(() =>
       expect(plain(dialog.textContent)).toContain(
-        "Категорія зникне з дерева, а її назва знову стане вільною.",
+        "Категорія зникне з дерева, а її назва знову стане вільною. Відмінити це не можна.",
       ),
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Видалити категорію" }));
-    await waitFor(() => expect(plain(dialog.textContent)).toContain("Ліміт 400,00 € теж буде видалено."));
+    await waitFor(() =>
+      expect(plain(dialog.textContent)).toContain("Ліміт 400,00 € теж буде видалено. Відмінити це не можна."),
+    );
     expect(within(dialog).queryByText(/Помилка/)).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: "Видалити категорію" }));
     await waitFor(() => expect(seen).toEqual(["", "?confirmLimit=true"]));
