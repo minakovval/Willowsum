@@ -79,22 +79,22 @@ afterEach(() => {
 });
 
 describe("CMP-02@poc Field", () => {
-  it("CMP-02@poc AC1: the 41st character of «Назва цілі» is not added and the counter shows «40 / 40»", () => {
+  it("CMP-02@poc AC1: the 41st character of «Назва цілі» stays and the counter shows «41 / 40» with the error", () => {
     render(wrap(<Controlled label="Назва цілі" maxLength={40} counter initial={"а".repeat(32)} />));
     const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Назва цілі" });
     const counter = () => norm(fieldOf(input).querySelector(".ws-field-counter")!.textContent);
     expect(counter()).toBe("32 / 40");
-    // No `maxlength` attribute: the limit counts grapheme clusters, not UTF-16 units (DS-03@poc FR 13).
+    // No `maxlength` attribute: it would cut a paste (and count UTF-16 units, DS-03@poc FR 13).
     expect(input.hasAttribute("maxlength")).toBe(false);
     fireEvent.change(input, { target: { value: "б".repeat(40) } });
     expect(counter()).toBe("40 / 40");
-    // A paste or a browser that ignores `maxlength`: the field still keeps 40.
     fireEvent.change(input, { target: { value: "б".repeat(41) } });
-    expect(input.value).toHaveLength(40);
-    expect(counter()).toBe("40 / 40");
-    // The counter sits inside the field and is read with it.
+    expect(input.value).toHaveLength(41);
+    expect(counter()).toBe("41 / 40");
+    // The counter sits inside the field and is read with it, and so is the error.
     expect(fieldOf(input).querySelector(".ws-field-box .ws-field-counter")).not.toBeNull();
-    expect(description(input)).toContain("40 / 40");
+    expect(description(input)).toContain("41 / 40");
+    expect(description(input)).toContain("Приберіть зайві символи: 1.");
   });
 
   it("CMP-02@poc AC2: «12,345» in a euro field shows on leaving an error that starts with «Помилка» and asks for up to 2 decimals, with the loss border and aria-invalid", () => {
