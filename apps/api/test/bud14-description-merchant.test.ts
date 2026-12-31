@@ -20,7 +20,10 @@ const row = (n: number, description: string | null, counterparty: string | null 
 
 async function run(rows: ApplyRow[], renamed: Record<string, string> = {}) {
   const merchants = createImportMerchants(directory(renamed));
-  const out = await withDescriptionMerchants({ rows }, { merchantsOf: (d) => merchants.merchantsOf("h", d) });
+  const out = await withDescriptionMerchants(
+    { rows },
+    { merchantsOf: (d, c) => merchants.merchantsOf("h", d, c) },
+  );
   return out.rows;
 }
 
@@ -57,5 +60,13 @@ describe("BUD-14@poc FR 19: the merchant from the description (unit)", () => {
     const input = [row(1, "D 0012345678 ACME ENERGY", "Власний")];
     const rows = await run(input);
     expect(rows).toBe(input);
+  });
+
+  it("BUD-14@poc FR 19: a bank's general phrase beside many recipients gives an empty cell no merchant, as in the history", async () => {
+    const filled = Array.from({ length: 10 }, (_, i) =>
+      row(i, "Оплата карткою", `Крамниця ${"АБВГДЕЖЗИК"[i]}`),
+    );
+    const rows = await run([...filled, row(11, "Оплата карткою")]);
+    expect(rows[10]!.counterparty).toBeNull();
   });
 });

@@ -300,7 +300,10 @@ export interface ApplyPorts {
    * BUD-14@PoC FR 19: the merchant of each description (module categorization's `ImportMerchants`, the history's rule)
    * for the caller's space; absent — none. Used only for a row without a counterparty.
    */
-  readonly merchantsOf?: (descriptions: readonly (string | null)[]) => Promise<(string | null)[]>;
+  readonly merchantsOf?: (
+    descriptions: readonly (string | null)[],
+    counterparties?: readonly (string | null)[],
+  ) => Promise<(string | null)[]>;
   /**
    * IMP-08@main-flows FR 8 (G3): module accounts' `FileAccountCreation.create` for the caller's space — «Створити
    * рахунок». Absent — a batch with such a decision cannot be applied (the route answers 500).
@@ -1256,19 +1259,18 @@ export async function withDescriptionMerchants<T extends { readonly rows: readon
   ports: Pick<ApplyPorts, "merchantsOf">,
 ): Promise<T> {
   if (!ports.merchantsOf) return out;
-  const empty = out.rows.filter((r) => r.counterparty === null);
-  if (empty.length === 0) return out;
-  const merchants = await ports.merchantsOf(empty.map((r) => r.description));
-  const found = new Map<ApplyRow, string>();
-  empty.forEach((r, i) => {
-    const counterparty = importedText(merchants[i] ?? null, "counterparty");
-    if (counterparty) found.set(r, counterparty);
-  });
+  if (out.rows.every((r) => r.counterparty !== null)) return out;
+  // Every row, with its own counterparty: a general phrase of the bank is told by the recipients beside it (BUD-21 FR 9).
+  const merchants = await ports.merchantsOf(
+    out.rows.map((r) => r.description),
+    out.rows.map((r) => r.counterparty),
+  );
   return {
     ...out,
-    rows: out.rows.map((r) => {
-      const counterparty = found.get(r);
-      return counterparty === undefined ? r : { ...r, counterparty };
+    rows: out.rows.map((r, i) => {
+      if (r.counterparty !== null) return r;
+      const counterparty = importedText(merchants[i] ?? null, "counterparty");
+      return counterparty ? { ...r, counterparty } : r;
     }),
   };
 }

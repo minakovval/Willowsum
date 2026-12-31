@@ -268,6 +268,25 @@ describe("BUD-14@poc FR 19: the merchant from the description when a row has no 
     expect(rows[0]!.counterparty).toBe("Північна Крамниця");
   });
 
+  it("BUD-14@poc FR 19: in a file with the column, a bank's general phrase gives an empty cell no merchant", async () => {
+    const space = await newSpace();
+    const bytes = text([
+      "Дата;Сума;Контрагент;Опис",
+      ...Array.from(
+        { length: 10 },
+        (_, i) => `15.03.2026;-${i + 1}.00;Крамниця ${"АБВГДЕЖЗИК"[i]};Оплата карткою`,
+      ),
+      "16.03.2026;-200.00;;Оплата карткою",
+      "17.03.2026;200.00;;Оплата карткою",
+    ]);
+    const batch = await parsedBatch(space, [{ name: "zahalna.csv", bytes }]);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    const rows = await stored(space.householdId);
+    expect(rows).toHaveLength(12);
+    expect(rows.slice(10).map((r) => r.counterparty)).toEqual([null, null]);
+  });
+
   const EMPTY_CELLS = text([
     "Вхідний залишок:;1000.00 EUR",
     "Дата;Сума;Контрагент;Опис",
@@ -284,6 +303,9 @@ describe("BUD-14@poc FR 19: the merchant from the description when a row has no 
       "Північна Крамниця",
       "Acme Energy",
     ]);
+    expect((await stored(space.householdId)).map((r) => [r.description, r.bank_description])).toEqual(
+      Array.from({ length: 2 }, () => Array.from({ length: 2 }, () => "D 0012345678 ACME ENERGY")),
+    );
     // As the rows stood before this rule: saved with an empty counterparty. The duplicate key does not read it.
     await db.owner.query("UPDATE transactions.transactions SET counterparty = NULL WHERE household_id = $1", [
       space.householdId,
@@ -292,5 +314,46 @@ describe("BUD-14@poc FR 19: the merchant from the description when a row has no 
     const res = await apply(space, again.batchId);
     expect(res.statusCode, res.body).toBe(200);
     expect(await stored(space.householdId)).toHaveLength(2);
+  });
+
+  it("BUD-14@poc AC21 (security): a card or IBAN in the description leaves only its last 4 in the counterparty", async () => {
+    const card = ["4111", "1111", "1111", "1234"];
+    const space = await newSpace();
+    const bytes = text([
+      "Дата;Сума;Контрагент;Опис",
+      "13.03.2026;-1.00;Крамниця;Чай",
+      `14.03.2026;-2.00;;${card.join(" ")}`,
+      `15.03.2026;-3.00;;${card.join("")} SHOP`,
+      `16.03.2026;-4.00;;${OTHER_IBAN}`,
+    ]);
+    const batch = await parsedBatch(space, [{ name: "maska.csv", bytes }]);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await stored(space.householdId)).map((r) => r.counterparty)).toEqual([
+      "Крамниця",
+      "1234",
+      "1234 Shop",
+      "4821",
+    ]);
+  });
+
+  it("BUD-14@poc AC21 (security): the merchant's name is the one of the caller's space, never another space's", async () => {
+    const [own, other, none] = [await newSpace(), await newSpace(), await newSpace()];
+    await db.owner.query(
+      `INSERT INTO merchants.merchants (household_id, match_key, name, intermediary)
+       VALUES ($1, 'acme energy', 'Моя назва', false), ($2, 'acme energy', 'Чужа назва', false)`,
+      [own.householdId, other.householdId],
+    );
+    for (const [space, name] of [
+      [own, "Моя назва"],
+      [none, "Acme Energy"],
+    ] as const) {
+      const batch = await parsedBatch(space, [{ name: "nazva.csv", bytes: EMPTY_CELLS }]);
+      expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+      expect((await stored(space.householdId)).map((r) => r.counterparty)).toEqual([
+        "Північна Крамниця",
+        name,
+      ]);
+    }
   });
 });
