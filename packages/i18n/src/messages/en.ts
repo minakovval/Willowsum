@@ -144,6 +144,7 @@ export const en: Messages = {
   "transactionRow.ownCurrency": "in the account currency {amount}",
   "transactionRow.type.expense": "expense",
   "transactionRow.type.income": "income",
+  "transactionRow.type.refund": "refund",
   "transactionRow.type.transfer": "transfer",
   "transactionRow.tags": "Tags: {tags}",
   "transactionRow.note": "has a note",
@@ -572,7 +573,7 @@ export const en: Messages = {
     "This section is closed to you in the space settings. If you need it, ask the space owner.",
   "noAccess.widget.body":
     "This widget is closed to you in the space settings. If you need it, ask the space owner.",
-  "noAccess.home": "To Home",
+  "noAccess.home": "Go to Budget",
   "gallery.states.title": "Screen states",
   "gallery.states.intro":
     "DAT-05: empty, loading, error, partial data and «No access». One card's error does not break its neighbour.",
@@ -823,6 +824,7 @@ export const en: Messages = {
   "txDetail.edit.type": "Type",
   "txDetail.edit.type.expense": "Expense",
   "txDetail.edit.type.income": "Income",
+  "txDetail.edit.type.refund": "Refund",
   "txDetail.edit.type.transfer": "Transfer",
   "txDetail.edit.descriptionLong": "The description is up to 1000 characters.",
   "txDetail.unsplit": "Merge back",

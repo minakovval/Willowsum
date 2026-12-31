@@ -548,10 +548,13 @@ const TYPE_KEY = {
  */
 export function TypeDialog({
   transaction,
+  refund,
   onClose,
   onSaved,
 }: {
   transaction: Transaction;
+  /** The inflow is a refund: its choice reads «Повернення», not «Дохід». */
+  refund: boolean;
   onClose: () => void;
   onSaved: (t: Transaction) => void;
 }) {
@@ -630,7 +633,10 @@ export function TypeDialog({
     >
       <Segmented
         legend={t("txDetail.edit.type")}
-        options={choices.map((c) => ({ value: c, label: t(TYPE_KEY[c]) }))}
+        options={choices.map((c) => ({
+          value: c,
+          label: t(c === "income" && refund ? "txDetail.edit.type.refund" : TYPE_KEY[c]),
+        }))}
         value={type}
         onChange={(v) => setType(v as EditType)}
       />

@@ -302,6 +302,19 @@ describe("BUD-02@poc FR 15 surplus", () => {
     });
   });
 
+  it("BUD-02@poc FR 15: the name of a group and its note are two texts — a heading and a paragraph under it, not one run-together line", async () => {
+    await toLimits();
+    await toStep("Розподіл профіциту");
+    for (const [title, note] of [
+      ["Цілі", "внесок місяця — у плані цілі"],
+      ["Погашення боргів", "понад мінімальні платежі"],
+      ["Заощадження без цілі", "заплановані заощадження місяця"],
+    ] as const) {
+      expect(screen.getByRole("heading", { level: 3, name: title }).textContent).toBe(title);
+      expect(screen.getByText(note).tagName).toBe("P");
+    }
+  });
+
   it("BUD-02@poc FR 15: a chosen goal amount goes to the server as a typed `goal` row with a decimal string and the server's allocated sum and rest are shown", async () => {
     const api = await toLimits(
       mount((b) => ({

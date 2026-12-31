@@ -219,7 +219,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
   return (
     <>
       <div className="rules-head">
-        <p className="ws-muted rules-head-text">{t("rules.subtitle")}</p>
+        <p className="ws-muted rules-head-text ws-measure">{t("rules.subtitle")}</p>
         {rules.kind === "off" ? null : (
           <div className="rules-head-actions" role="group" aria-label={title}>
             <a className="ws-button rules-suggestions" href={hrefFor(childPath("ruleSuggestions"))}>

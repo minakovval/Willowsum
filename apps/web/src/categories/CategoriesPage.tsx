@@ -42,7 +42,7 @@ export function CategoriesPage() {
   const { state, reload } = useCategoryTree();
   return (
     <SettingsLayout current={CATEGORIES_SETTINGS_PATH} title={title}>
-      <p className="ws-muted">{t("categories.subtitle")}</p>
+      <p className="ws-muted ws-measure">{t("categories.subtitle")}</p>
       {state.kind === "loading" ? (
         // BUD-01@PoC «Стани»: the skeleton of the tree.
         <div className="ws-card cat-tree" aria-busy="true">

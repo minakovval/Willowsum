@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { zlibUnzip } from "../../adapters/excel/unzip.ts";
 import { mentionOf } from "../../domain/engine/currency/mention.ts";
 import { cellShape } from "../../domain/engine/table/shape.ts";
+import { headerCurrencyHints } from "./header-currencies.ts";
 import { readEngineFile } from "./read-engine-file.ts";
 import type { EngineReading } from "./types.ts";
 
@@ -227,5 +228,43 @@ describe("a sign the list does not know", () => {
     const [head, ...rows] = file(after(sign));
     const reading = read([`${head};Currency`, ...rows.map((row) => `${row};${code}`)], code);
     expect(currencies(reading)).toEqual([code]);
+  });
+});
+
+describe("ENG-05@engine FR 2, FR 3: a code in the name of a sum column is a hint, never a proof", () => {
+  /** No balance, so no sum is proven to be the account's. */
+  const foreign = (account: string, purchase: string) => [
+    `Date;Description;MCC;${account};${purchase};Operation currency;Commission (PLN);Balance (CHF)`,
+    ...AMOUNTS.map((amount, at) => {
+      const code = at % 3 === 2 ? "EUR" : "UAH";
+      const bought = code === "EUR" ? `${at + 2},00` : amount;
+      return `${13 + at}.05.2026;${NAMES[at]};5411;${amount};${bought};${code};—;—`;
+    }),
+  ];
+  const hints = (rows: readonly string[]) => headerCurrencyHints(read(rows, null));
+
+  it("ENG-05@engine FR 3: the code of the account's sum column is hinted and no row takes it", () => {
+    const rows = foreign('"Card currency amount, (UAH)"', "Operation amount");
+    const reading = read(rows, null);
+    expect(open(reading).map((o) => o.field)).toContain("amount");
+    expect(headerCurrencyHints(reading)).toEqual(["UAH"]);
+    expect(reading.unreadCurrency).toBeUndefined();
+    expect(currencies(reading)).toEqual([]);
+    expect(reading.blocks.map((b) => b.currency)).not.toContain("UAH");
+  });
+
+  it("ENG-05@engine FR 3: an unambiguous name of a currency hints as its code does", () => {
+    expect(hints(foreign('"Card currency amount, hryvnia"', "Operation amount"))).toEqual(["UAH"]);
+  });
+
+  it("ENG-05@engine FR 2: several codes are all hinted, the account's column first and the purchase's last", () => {
+    expect(hints(foreign("Card currency amount (UAH)", "Transaction amount (EUR)"))).toEqual(["UAH", "EUR"]);
+    expect(hints(foreign("Transaction amount (EUR)", "Card currency amount (UAH)"))).toEqual(["UAH", "EUR"]);
+    expect(hints(foreign("Amount (USD)", "Transaction amount (EUR)"))).toEqual(["USD", "EUR"]);
+  });
+
+  it("ENG-05@engine FR 3: no code, a sign or the name of a column that is no sum hints nothing", () => {
+    expect(hints(foreign("Card currency amount", "Operation amount"))).toEqual([]);
+    expect(hints(foreign("Card currency amount ($)", "Operation amount"))).toEqual([]);
   });
 });
