@@ -1,24 +1,14 @@
 import { formatLocaleOf, type Locale, type MessageKey, type Translate } from "@willowsum/i18n";
 
 type PluralBase =
-  | "tx.split.parts"
-  | "tx.split.moreParts"
-  | "txDetail.category.past.more"
-  | "newTx.similarMore"
-  | "txDetail.category.reviewed";
+  "tx.split.parts" | "tx.split.moreParts" | "txDetail.category.past.more" | "newTx.similarMore";
 const FORMS = ["one", "few", "many", "other"] as const;
 
 /** A counted noun in the interface language: «36 частин», «3 частини», «1 part». */
-export function counted(
-  t: Translate,
-  locale: Locale,
-  base: PluralBase,
-  count: number,
-  params: Record<string, string> = {},
-): string {
+export function counted(t: Translate, locale: Locale, base: PluralBase, count: number): string {
   const rule = new Intl.PluralRules(formatLocaleOf(locale)).select(count);
   const form = (FORMS as readonly string[]).includes(rule) ? rule : "other";
-  return t(`${base}.${form}` as MessageKey, { ...params, count });
+  return t(`${base}.${form}` as MessageKey, { count });
 }
 
 /** A month «YYYY-MM»: «листопад 2026» (uk), «November 2026» (en); `capital` starts a line with a capital. */

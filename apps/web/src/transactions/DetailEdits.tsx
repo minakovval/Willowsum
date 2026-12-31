@@ -16,7 +16,6 @@ import { outcome, useAuthApi } from "../auth/api.ts";
 import { changeFailure, type Transaction } from "./api.ts";
 import { CategoryPast, type PastMatches } from "./CategoryPast.tsx";
 import type { CategorySource } from "./detail.ts";
-import { counted } from "./format.ts";
 import { editBody, EDIT_DESCRIPTION_MAX, typeChoices, type EditType } from "./edit.ts";
 import { Candidate, Difference } from "./ManualPairDialog.tsx";
 import { markPair, useCounterparts } from "./pairs.ts";
@@ -280,7 +279,7 @@ export function CategoryChangeDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { t, locale } = useI18n();
+  const t = useT();
   const api = useAuthApi();
   const [categories, setCategories] = useState<Categories | "loading" | "error">("loading");
   const [frequent, setFrequent] = useState<string[]>([]);
@@ -500,11 +499,7 @@ export function CategoryChangeDialog({
             }}
           />
           <Checkbox
-            label={
-              others === null
-                ? t("txDetail.category.reviewed.other", { count: "…", merchant })
-                : counted(t, locale, "txDetail.category.reviewed", others, { merchant })
-            }
+            label={t("txDetail.category.reviewed", { count: String(others ?? "…"), merchant })}
             hint={t("txDetail.category.reviewedHint")}
             checked={past}
             disabled={busy || chosen === null || !remember || !others}

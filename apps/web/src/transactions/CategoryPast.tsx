@@ -45,12 +45,10 @@ export function CategoryPast({
     .map((c) => ({ ...c, name: nameOf(c.categoryId) }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, locale));
   const folded = groups.length > FOLD_OVER;
-  // Exactly one, not the plural form «one»: 21 transactions are «у них».
-  const nowText = t(count === 1 ? "txDetail.category.past.now.one" : "txDetail.category.past.now.other");
   return (
     <div className="txd-past">
-      <p className="ws-muted">{nowText}</p>
-      <ul className="txd-past-summary" aria-label={nowText}>
+      <p className="ws-muted">{t("txDetail.category.past.now")}</p>
+      <ul className="txd-past-summary" aria-label={t("txDetail.category.past.now")}>
         {(folded && !all ? groups.slice(0, SHOWN) : groups).map((g) => (
           <li key={g.categoryId ?? ""}>
             {g.name} · <span className="ws-tabular">{g.count}</span>
