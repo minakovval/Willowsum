@@ -9,6 +9,7 @@ import { makeRule, type Because, type Rule } from "../facts/rule.ts";
 import type { LedgerRecord } from "../ledger.ts";
 import type { ParsedNumber } from "../numbers/parse.ts";
 import { chainDoubts, rowOrder, type DateColumn } from "./chain.ts";
+import { sideOfType } from "./type-words.ts";
 import { sideOfHeader, sideOfWord, type Side, type WordSide } from "./words.ts";
 
 /** A column with more distinct values than this is not read as operation types: the table is read by its signs. */
@@ -957,7 +958,8 @@ export function decideDirection(input: DirectionInput): Direction {
       const byEnds = ends?.proven.get(name);
       const side = byChain ?? byEnds;
       const suggested = ends?.suggested.get(name);
-      const likely = side ?? chain.likely.get(name) ?? suggested ?? "out";
+      const hinted = sideOfType(name);
+      const likely = side ?? chain.likely.get(name) ?? suggested ?? hinted ?? "out";
       // Balances that nothing adds up to, or that give the other side, stop the chain's proof.
       const agreed =
         side !== undefined && ends?.fits !== 0 && (suggested ?? side) === side && chain.allows(name, side);

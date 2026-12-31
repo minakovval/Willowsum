@@ -314,6 +314,20 @@ describe("ENG-08@engine: the words of a card", () => {
     expect(line("out")).toContainEqual({ text: "Продаж", bdi: true });
   });
 
+  it("ENG-03@engine FR 5: a type word named by its row is said without the row's number", () => {
+    const [line] = fieldOf(
+      readingOf(
+        dates,
+        memoryOf({
+          field: "date-order",
+          mark: "as-previous",
+          answers: { tables: { "0": { direction: [{ field: "type", type: "#3", value: "out" }] } } },
+        }),
+      ),
+    ).remembered!.lines;
+    expect(line!.map((s) => s.text).join("")).toBe("Тип у рядку-прикладі — витрата");
+  });
+
   it("ENG-08@engine FR8: a row two fields share is filled only when both are remembered, and one conflict marks it", () => {
     const shared = variantsOf(["dmy", "mdy"], ["as-marked", "reversed"]);
     const fields = [

@@ -756,7 +756,8 @@ interface DirectionAsked {
  */
 function directionAsked(result: SearchResult): readonly DirectionAsked[] {
   const { direction, directionRecords, money } = result;
-  if (!direction || result.balance !== null) return [];
+  // Beside a balance only a type is asked here: a column of types has no other question.
+  if (!direction || (result.balance !== null && direction.kind !== "type")) return [];
   const sidesOf = (alive: readonly string[]) => {
     const sides = alive.filter((side) => side === "in" || side === "out");
     return sides.length > 0 ? sides : (["out", "in"] as const);
