@@ -3550,6 +3550,10 @@ export const en: Messages = {
   "newAccount.error.date": "Enter the date of the balance.",
   "newAccount.error.date.early": "The date cannot be earlier than 01.01.1900.",
   "newAccount.error.number": "Enter the last 4 characters, an IBAN or an account number (5–34 characters).",
+  "newAccount.number.pasted.card":
+    "Taken from the pasted text: the last 4 digits of the card, {last4}. The full number is not kept.",
+  "newAccount.error.number.pasted":
+    "No single number found. Enter the IBAN or only the last 4 digits of the card.",
   "newAccount.error.number.card": "We do not keep the full card number — enter only the last 4 digits.",
   "newAccount.error.rate": "Enter a rate from 0 to 100, with up to two decimal places.",
   "newAccount.error.monthly": "The payment must be greater than 0.",
@@ -4053,6 +4057,8 @@ export const en: Messages = {
   "gallery.status.stepsPage": "Page size (wizard page header)",
   "rules.title": "Category rules",
   "rules.subtitle": "Automatically set the category of new transactions. The first rule that matches wins.",
+  "rules.applyUncategorized.hint":
+    "The button below sets a category for existing transactions without one: by the rules and, for imported ones, also the way an import does. You can undo it within 7 days.",
   "rules.crumb": "Rules",
   "rules.new": "New rule",
   "rules.search": "Search by merchant or category",
@@ -4089,7 +4095,7 @@ export const en: Messages = {
   "rules.attention.category": "The rule needs attention: the category was deleted",
   "rules.attention.account": "The rule needs attention: the account was deleted",
   "rules.note":
-    "Rules you create from a transaction’s details or from “To review” (“Remember: Silpo → Groceries”) appear here. A changed rule applies to new transactions; to existing ones only if you confirm.",
+    "Rules you create from a transaction’s details or from “To review” (“Remember: Silpo → Groceries”) appear here. A changed rule applies to new transactions; to existing ones only when you apply it yourself.",
   "rules.empty": "There are no rules yet",
   "rules.emptyBody": "Rules assign a category to new transactions on their own.",
   "rules.noResults": "No rules match this search",
@@ -4167,10 +4173,14 @@ export const en: Messages = {
   "rules.run.running": "Another run is still in progress. Wait for it to finish.",
   "rules.run.needsAttention": "The rule needs attention: it was not applied to existing transactions",
   "rules.run.error": "Could not apply the rule to existing transactions",
-  "rules.applyUncategorized": "Apply rules to transactions without a category",
-  "rules.run.doneAll": "Rules applied: {changed} of {count} changed",
-  "rules.run.noneAll": "No transactions without a category fit the rules",
-  "rules.run.errorAll": "Could not apply the rules to transactions without a category",
+  "rules.run.undoError": "Could not undo the run",
+  "rules.applyUncategorized": "Set categories for transactions without one",
+  "rules.run.doneAll": "Transactions given a category: {changed} of {count}",
+  "rules.run.progressAll": "Transactions processed: {done} of {total}",
+  "rules.run.undoneAll": "Run undone. Transactions restored: {restored}, not restored: {notRestored}",
+  "rules.run.noneAll":
+    "Nothing was changed: there are no transactions without a category that one could be found for.",
+  "rules.run.errorAll": "Could not set categories for transactions without one. Try again.",
   "rules.run.dismiss": "Dismiss",
   "rules.deleteTitle": "Delete the rule “{rule}”?",
   "rules.deleteText":

@@ -16,6 +16,7 @@ export {
   categorizationAudit,
   derivationFailed,
   createCategorizationServices,
+  systemCategoriesOf,
   transferCategoryOf,
   type CategorizationServices,
   type HistoryPorts,

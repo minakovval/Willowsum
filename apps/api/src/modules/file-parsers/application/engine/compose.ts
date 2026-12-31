@@ -205,7 +205,8 @@ export function compose(
   const confirmed = years.filter((year) => given.includes(year));
   const yearOf = (at: number) => confirmed.find((year) => year === asked[at]?.year);
   reads = reads.map((read, at) => (yearOf(at) === undefined ? read : readAt(at, previous, yearOf(at))));
-  if (given.some((year) => !years.includes(year))) {
+  // Where nothing is asked, a stored «the year is right» has no question left to miss and is not refused.
+  if (confirmed.length < years.length && given.some((year) => !years.includes(year))) {
     rejected.push({ code: "ANSWER_NOT_APPLIED", table: null, field: "oldYear" });
   }
   for (const key of Object.keys(answers.tables ?? {})) {
