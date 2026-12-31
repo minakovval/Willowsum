@@ -5298,7 +5298,9 @@ export const uk = {
   "importResult.rolledBack.title": "Імпорт скасовано",
   "importResult.rolledBack.text":
     "Скасовані транзакції зникли зі списків, бюджету й звітів, залишки рахунків перераховано без них. Вони не видалені й лишаються в історії імпорту.",
-  "importResult.rolledBack.done": "Відкочено транзакцій: {count}",
+  "importResult.rolledBack.partial":
+    "Скасовано не все: частина транзакцій лишилася (кількості нижче). Скасовані зникли зі списків, бюджету й звітів, залишки рахунків перераховано без них. Вони не видалені й лишаються в історії імпорту.",
+  "importResult.rolledBack.done": "Скасовано транзакцій: {count}",
   "importResult.rolledBack.kept": "Залишено змінених: {count}",
   "importResult.rolledBack.transfers": "Залишено як сторони переказів: {count}",
   "importResult.rolledBack.restored": "Повернуто злитих транзакцій: {count}",
@@ -5318,7 +5320,7 @@ export const uk = {
   "importResult.ready.title": "Застосувати імпорт?",
   "importResult.ready.text":
     "Імпорт перевірено, але ще не застосовано. Поки ви його не застосуєте, до обліку нічого не записується.",
-  "importResult.rollingBack.title": "Імпорт відкочується",
+  "importResult.rollingBack.title": "Імпорт скасовується",
   "importResult.rollingBack.text":
     "Ще скасовуємо транзакції: {count}. Сторінка оновиться сама; доки скасування не завершено, залишки можуть змінюватися.",
   "importResult.rollingBack.refresh": "Оновити",

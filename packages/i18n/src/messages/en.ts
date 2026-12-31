@@ -5345,7 +5345,9 @@ export const en: Messages = {
   "importResult.rolledBack.title": "Import cancelled",
   "importResult.rolledBack.text":
     "The cancelled transactions are gone from lists, the budget and reports, and account balances are counted without them. They are not deleted and stay in the import history.",
-  "importResult.rolledBack.done": "Transactions rolled back: {count}",
+  "importResult.rolledBack.partial":
+    "Not everything was cancelled: some transactions stay (counts below). The cancelled ones are gone from lists, the budget and reports, and account balances are counted without them. They are not deleted and stay in the import history.",
+  "importResult.rolledBack.done": "Transactions cancelled: {count}",
   "importResult.rolledBack.kept": "Changed ones kept: {count}",
   "importResult.rolledBack.transfers": "Kept as sides of transfers: {count}",
   "importResult.rolledBack.restored": "Merged transactions restored: {count}",
@@ -5365,7 +5367,7 @@ export const en: Messages = {
   "importResult.ready.title": "Apply the import?",
   "importResult.ready.text":
     "The import is reviewed but not applied yet. Nothing is written to your accounts until you apply it.",
-  "importResult.rollingBack.title": "The import is being rolled back",
+  "importResult.rollingBack.title": "The import is being cancelled",
   "importResult.rollingBack.text":
     "Transactions still being cancelled: {count}. The page refreshes by itself; balances may change until it finishes.",
   "importResult.rollingBack.refresh": "Refresh",

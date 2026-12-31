@@ -953,10 +953,17 @@ describe("IMP-04@poc FR 8, AC7, AC8 — «Відкотити»", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати імпорт" }));
     expect(await screen.findByRole("heading", { name: "Імпорт скасовано" })).toBeTruthy();
     expect(posts(calls, "/rollback").map((c) => c.body)).toEqual([{ mode: "keep-changed" }]);
-    expect(screen.getByText("Відкочено транзакцій: 175")).toBeTruthy();
+    expect(screen.getByText("Скасовано транзакцій: 175")).toBeTruthy();
     expect(screen.getByText("Залишено змінених: 1")).toBeTruthy();
     expect(screen.getByText("Залишено як сторони переказів: 2")).toBeTruthy();
     expect(screen.getByText("Повернуто злитих транзакцій: 3")).toBeTruthy();
+    // Some transactions stay (changed ones, sides of transfers): the first line says so.
+    expect(
+      screen.getByText(
+        "Скасовано не все: частина транзакцій лишилася (кількості нижче). Скасовані зникли зі списків, бюджету й звітів, залишки рахунків перераховано без них. Вони не видалені й лишаються в історії імпорту.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/^Скасовані транзакції зникли/)).toBeNull();
     // A rolled-back batch has nothing left to do: no tiles of old counts, no pairs, no second rollback.
     expect(screen.queryByText("Створено")).toBeNull();
     expect(screen.queryByRole("button", { name: "Скасувати імпорт" })).toBeNull();
@@ -1216,7 +1223,7 @@ describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, a
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
     try {
       renderAt(at, client);
-      expect(await screen.findByRole("heading", { name: "Імпорт відкочується" })).toBeTruthy();
+      expect(await screen.findByRole("heading", { name: "Імпорт скасовується" })).toBeTruthy();
       expect(screen.getByText(/Ще скасовуємо транзакції: 4\./)).toBeTruthy();
       expect(screen.queryByText(/Вони не видалені/)).toBeNull();
       expect(results(calls)).toHaveLength(1);
@@ -1253,7 +1260,7 @@ describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, a
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
     try {
       renderAt(at, client);
-      await screen.findByRole("heading", { name: "Імпорт відкочується" });
+      await screen.findByRole("heading", { name: "Імпорт скасовується" });
       for (let i = 0; i < 25; i++) await act(() => vi.advanceTimersByTimeAsync(3_000));
       expect(results(calls)).toHaveLength(21);
       fireEvent.click(screen.getByRole("button", { name: "Оновити" }));
@@ -1285,13 +1292,13 @@ describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, a
       "rolled-back",
     );
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Імпорт відкочується" });
+    await screen.findByRole("heading", { name: "Імпорт скасовується" });
     fail = true;
     fireEvent.click(screen.getByRole("button", { name: "Оновити" }));
     expect(await screen.findByText(/не вдалося завантажити його результат/)).toBeTruthy();
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
-    expect(await screen.findByRole("heading", { name: "Імпорт відкочується" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Імпорт скасовується" })).toBeTruthy();
   });
 
   it("IMP-16@poc FR 3 (#674): «Партія відкочується» reads in English too", async () => {
@@ -1317,7 +1324,7 @@ describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, a
         </AuthApiProvider>
       </I18nProvider>,
     );
-    expect(await screen.findByRole("heading", { name: "The import is being rolled back" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "The import is being cancelled" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Refresh" })).toBeTruthy();
     expect(screen.getByText(/Transactions still being cancelled: 2\./)).toBeTruthy();
   });

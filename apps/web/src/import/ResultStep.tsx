@@ -749,6 +749,8 @@ function RolledBackNote({
         ["importResult.rolledBack.restored", rolledBack.counts["restored"] ?? 0],
       ]
     : [];
+  // Changed transactions and sides of transfers stay: the first line says not everything was cancelled.
+  const stayed = (rolledBack?.counts["kept"] ?? 0) + (rolledBack?.counts["transfers"] ?? 0);
   return (
     <section className="imp-result-follow" role="status">
       {pending > 0 ? (
@@ -762,7 +764,9 @@ function RolledBackNote({
       ) : (
         <div className="imp-result-line">
           <Icon name="check" size={20} />
-          <span className="imp-result-text">{t("importResult.rolledBack.text")}</span>
+          <span className="imp-result-text">
+            {t(stayed > 0 ? "importResult.rolledBack.partial" : "importResult.rolledBack.text")}
+          </span>
         </div>
       )}
       {lines
