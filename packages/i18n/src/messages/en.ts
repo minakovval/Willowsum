@@ -3550,6 +3550,10 @@ export const en: Messages = {
   "newAccount.error.date": "Enter the date of the balance.",
   "newAccount.error.date.early": "The date cannot be earlier than 01.01.1900.",
   "newAccount.error.number": "Enter the last 4 characters, an IBAN or an account number (5–34 characters).",
+  "newAccount.number.pasted.card":
+    "Taken from the pasted text: the last 4 digits of the card, {last4}. The full number is not kept.",
+  "newAccount.error.number.pasted":
+    "No single number found. Enter the IBAN or only the last 4 digits of the card.",
   "newAccount.error.number.card": "We do not keep the full card number — enter only the last 4 digits.",
   "newAccount.error.rate": "Enter a rate from 0 to 100, with up to two decimal places.",
   "newAccount.error.monthly": "The payment must be greater than 0.",
