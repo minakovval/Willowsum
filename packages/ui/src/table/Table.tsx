@@ -79,6 +79,8 @@ export interface TableProps {
   summary?: { count: number; total?: ReactNode } | undefined;
   /** Widget variant: 44 px rows, 12 px padding; rows stay rows in a narrow container. */
   flat?: boolean;
+  /** `false`: the columns never turn the rows into cards in a container from 520 px up (a table that scrolls in its own box). */
+  cards?: boolean;
   /** Bulk-action mode: the first column holds a checkbox per row. */
   selection?:
     | {
@@ -188,6 +190,7 @@ export function Table({
   sides,
   summary,
   flat = false,
+  cards = true,
   selection,
   selectPageRef,
   onOpen,
@@ -212,7 +215,7 @@ export function Table({
   const shown = columns.filter((c) => !c.hidden);
   const wrap = useRef<HTMLDivElement | null>(null);
   // A `flat` widget keeps its rows as rows at every width.
-  useColumnFit(wrap, !flat);
+  useColumnFit(wrap, !flat && cards);
 
   const rowKeys = (e: KeyboardEvent<HTMLTableRowElement>, row: TableRow) => {
     // Enter on the row itself opens it; Enter on a checkbox or a link inside keeps its own meaning.

@@ -79,7 +79,7 @@
 	}
 }
 
-willowsum.mina.yachts {
+app.mirasum.com {
 	tls {
 		protocols tls1.2 tls1.3
 	}

@@ -719,7 +719,14 @@ export const en: Messages = {
   "newTx.partial":
     "The transaction was added, but its category or tags were not saved. Change them in the transaction details.",
   "newTx.similar": "A similar expense already exists",
-  "newTx.similarSaved": "The transaction is added. Check that it is not a repeat.",
+  "newTx.similarSaved": "The expense is added. Check that it is not a repeat.",
+  "newTx.similarAdded": "Just added",
+  "newTx.similarEarlier": "Already there",
+  "newTx.similarOpenAdded": "Open the added one",
+  "newTx.similarMore.one": "and {count} more like it",
+  "newTx.similarMore.few": "and {count} more like it",
+  "newTx.similarMore.many": "and {count} more like it",
+  "newTx.similarMore.other": "and {count} more like it",
   "newTx.done": "Done",
   "newTx.newAccount.title": "New account",
   "newTx.newAccount.kind": "Account type",
@@ -1793,7 +1800,12 @@ export const en: Messages = {
   "planning.goals.shortfall.option": "starting amount",
   "planning.goals.shortfall.next": "Next",
   "planning.goals.shortfall.reduced":
-    "starting amount reduced by {amount} so the envelopes do not exceed the balance",
+    "The starting amount is reduced by {amount} so the envelopes do not exceed the balance.",
+  "planning.goals.shortfall.left":
+    "{amount} will still be missing: top up the account or reduce another envelope on it.",
+  "planning.goals.shortfall.leftTopUp": "{amount} will still be missing: top up the account.",
+  "planning.goals.shortfall.progress": "Progress {percent} %.",
+  "planning.goals.shortfall.leftOther": "{amount} will still be missing: take it from another goal",
   "planning.goals.new.error.taken":
     "This account is taken: it holds another goal’s separate account or envelopes",
   "planning.goals.new.error.save": "Could not save the goal. Try again",

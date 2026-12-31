@@ -43,12 +43,13 @@ afterEach(() => {
   delete (Range.prototype as Partial<Range>).getClientRects;
 });
 
-const table = (flat = false) =>
+const table = (flat = false, fit = true) =>
   render(
     <I18nProvider initialLocale="uk">
       <Table
         caption="Пари"
         flat={flat}
+        cards={fit}
         sides={[
           { id: "bank", label: "З банку" },
           { id: "mine", label: "Ваша таблиця" },
@@ -66,6 +67,11 @@ const cards = (c: HTMLElement) => c.querySelector(".ws-dtable-frame")?.getAttrib
 describe("CMP-26@poc AC10: cards when the columns do not fit", () => {
   it("CMP-26@poc AC10: a table whose columns fit stays a table", () => {
     expect(cards(table())).toBe(false);
+  });
+
+  it("BUD-06@poc FR 11: a table with `cards={false}` scrolls in its box and never turns into cards", () => {
+    sizes.amount = 120;
+    expect(cards(table(false, false))).toBe(false);
   });
 
   it("CMP-26@poc AC10: a cut amount turns the rows into cards, and each value is named with its side", () => {

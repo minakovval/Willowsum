@@ -18,44 +18,55 @@ const directory = (renamed: Record<string, string> = {}) => ({
 const row = (n: number, description: string | null, counterparty: string | null = null): ApplyRow =>
   ({ row: n, description, counterparty }) as unknown as ApplyRow;
 
-const analysis = (roles: string[]) =>
-  ({ columns: roles.map((r) => ({ role: { chosen: { value: r } } })) }) as never;
-
-async function run(rows: ApplyRow[], roles: string[], renamed: Record<string, string> = {}) {
+async function run(rows: ApplyRow[], renamed: Record<string, string> = {}) {
   const merchants = createImportMerchants(directory(renamed));
-  const out = await withDescriptionMerchants({ rows }, analysis(roles), {
-    merchantsOf: (d) => merchants.merchantsOf("h", d),
-  });
+  const out = await withDescriptionMerchants(
+    { rows },
+    { merchantsOf: (d, c) => merchants.merchantsOf("h", d, c) },
+  );
   return out.rows;
 }
 
 describe("BUD-14@poc FR 19: the merchant from the description (unit)", () => {
   it("BUD-14@poc FR 19 / AC20: without a counterparty column the counterparty is the history's merchant of the description", async () => {
-    const rows = await run([row(1, "D 0012345678 ACME ENERGY")], ["date", "amount", "description"]);
+    const rows = await run([row(1, "D 0012345678 ACME ENERGY")]);
     expect(rows[0]!.counterparty).toBe("Acme Energy");
     expect(rows[0]!.description).toBe("D 0012345678 ACME ENERGY");
   });
 
   it("BUD-14@poc FR 19: the name is the one the space shows the merchant by, as in the history", async () => {
-    const rows = await run([row(1, "D 0012345678 ACME ENERGY")], ["description"], {
+    const rows = await run([row(1, "D 0012345678 ACME ENERGY")], {
       "Acme Energy": "Світло",
     });
     expect(rows[0]!.counterparty).toBe("Світло");
   });
 
   it("BUD-14@poc FR 19: an empty text or one with nothing left once cleaned gives no merchant", async () => {
-    const rows = await run([row(1, null), row(2, "****"), row(3, "  ")], ["description"]);
+    const rows = await run([row(1, null), row(2, "****"), row(3, "  ")]);
     expect(rows.map((r) => r.counterparty)).toEqual([null, null, null]);
   });
 
-  it("BUD-14@poc FR 19: a file WITH a counterparty column is unchanged", async () => {
-    const input = [row(1, "D 0012345678 ACME ENERGY", null)];
-    const rows = await run(input, ["description", "counterparty"]);
-    expect(rows).toBe(input);
+  it("BUD-14@poc FR 19 / AC21: an empty cell of a counterparty column takes the description's merchant; a filled one stays", async () => {
+    const rows = await run([
+      row(1, "D 0012345678 ACME ENERGY", "Північна Крамниця"),
+      row(2, "D 0012345678 ACME ENERGY"),
+      row(3, null),
+    ]);
+    expect(rows.map((r) => r.counterparty)).toEqual(["Північна Крамниця", "Acme Energy", null]);
+    expect(rows[1]!.description).toBe("D 0012345678 ACME ENERGY");
   });
 
   it("BUD-14@poc FR 19: a counterparty the row already has (the recipe's extraction) is kept", async () => {
-    const rows = await run([row(1, "D 0012345678 ACME ENERGY", "Власний")], ["description"]);
-    expect(rows[0]!.counterparty).toBe("Власний");
+    const input = [row(1, "D 0012345678 ACME ENERGY", "Власний")];
+    const rows = await run(input);
+    expect(rows).toBe(input);
+  });
+
+  it("BUD-14@poc FR 19: a bank's general phrase beside many recipients gives an empty cell no merchant, as in the history", async () => {
+    const filled = Array.from({ length: 10 }, (_, i) =>
+      row(i, "Оплата карткою", `Крамниця ${"АБВГДЕЖЗИК"[i]}`),
+    );
+    const rows = await run([...filled, row(11, "Оплата карткою")]);
+    expect(rows[10]!.counterparty).toBeNull();
   });
 });

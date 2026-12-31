@@ -243,7 +243,11 @@ export function createImportSessionsWorkerQueue(
     };
     /** BUD-14@PoC FR 19: module categorization's `ImportMerchants`, as the apply's (`ApplyServices.merchants`). */
     readonly merchants?: {
-      merchantsOf(householdId: string, descriptions: readonly (string | null)[]): Promise<(string | null)[]>;
+      merchantsOf(
+        householdId: string,
+        descriptions: readonly (string | null)[],
+        counterparties?: readonly (string | null)[],
+      ): Promise<(string | null)[]>;
     };
     /** #1724: module categories' `match`, to check the categories the file's labels name before the rows get them. */
     readonly categories?: Pick<FileCategoryCreation, "match">;
@@ -290,8 +294,10 @@ export function createImportSessionsWorkerQueue(
               : {}),
             ...(restore.merchants
               ? {
-                  merchantsOf: (descriptions: readonly (string | null)[]) =>
-                    restore.merchants!.merchantsOf(householdId, descriptions),
+                  merchantsOf: (
+                    descriptions: readonly (string | null)[],
+                    counterparties?: readonly (string | null)[],
+                  ) => restore.merchants!.merchantsOf(householdId, descriptions, counterparties),
                 }
               : {}),
             ...(restore.categories
