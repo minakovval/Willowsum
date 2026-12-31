@@ -124,13 +124,18 @@ const confirmDelete = () =>
   );
 
 beforeEach(() => {
+  // The year is written only for a date of another year, so the tests run on a fixed day of 2026.
+  vi.setSystemTime(new Date("2026-12-04T10:00:00Z"));
   installMatchMedia({ width: 1280 });
   resetAuthState();
   resetNavigationSession();
   clearDeleted();
   vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 async function deletedWithFocusOn() {
   open(handlers());
