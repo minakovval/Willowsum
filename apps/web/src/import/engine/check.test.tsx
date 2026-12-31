@@ -117,7 +117,15 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply> = {}) {
         })),
       }),
     [`GET /v1/import/batches/${BATCH}/readiness`]: () =>
-      ok({ ready: refusals().length === 0, refusals: refusals(), codes: [], files: [] }),
+      ok({
+        ready: refusals().length === 0,
+        refusals: refusals(),
+        codes: [],
+        // As the server does: the choices of a balance that differs are told also once answered.
+        files: m.mismatch
+          ? [{ fileId: F1, balance: null, balanceChoices: ["update", "keep"], openFlags: [], system: {} }]
+          : [],
+      }),
     [`GET /v1/import/batches/${BATCH}/decisions`]: () =>
       ok({ decisions: decided.map((decision) => ({ decision })), nextCursor: null }),
     [`POST /v1/import/batches/${BATCH}/decisions`]: (c) => {

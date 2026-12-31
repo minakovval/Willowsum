@@ -236,7 +236,11 @@ describe("IMP-05@poc FR 2: the control-sum mismatch", () => {
     ]);
     expect(chosen.statusCode, chosen.body).toBe(200);
     const ready = (await readiness(space, batch.batchId)).json();
-    expect(ready).toMatchObject({ ready: true, refusals: [], files: [{ balance: "keep" }] });
+    expect(ready).toMatchObject({
+      ready: true,
+      refusals: [],
+      files: [{ balance: "keep", balanceChoices: ["update", "keep"] }],
+    });
   });
 });
 

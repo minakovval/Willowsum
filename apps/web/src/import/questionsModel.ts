@@ -290,7 +290,8 @@ export function questionsOf(
         blocking: waiting !== undefined,
         selected: answered?.kind === "balance" ? answered.choice : (plan?.balance ?? null),
         difference: sum.difference ?? null,
-        choices: waiting?.choices ?? ["update", "keep"],
+        // «keep» is the one choice every mismatch takes.
+        choices: plan?.balanceChoices ?? waiting?.choices ?? ["keep"],
       });
     }
     // ENG-07@engine FR 14: the rows of a settled reading wait to be looked at; with a sum that does not add up the
