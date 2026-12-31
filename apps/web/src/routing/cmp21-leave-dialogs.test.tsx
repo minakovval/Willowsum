@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { I18nProvider } from "@willowsum/i18n";
+import { colors } from "@willowsum/ui";
 import { SetOpeningBalanceDialog } from "../accounts/SetOpeningBalanceDialog.tsx";
 import { UpdateBalanceDialog } from "../accounts/UpdateBalanceDialog.tsx";
 import type { AccountDetail } from "../accounts/card.ts";
@@ -309,8 +310,14 @@ describe("CMP-21@ds FR 6: planning and categories", () => {
 
   it("CMP-21@ds FR 6: «Іконка і колір» asks once another colour is chosen", () => {
     const onClose = vi.fn();
-    const category = { id: "c1", name: "Ремонт", icon: "shapes", color: "#111111", iconTone: "white" };
-    const other = { ...category, id: "c2", name: "Сад", color: "#222222" };
+    const category = {
+      id: "c1",
+      name: "Ремонт",
+      icon: "shapes",
+      color: colors["chart-cat-1"].light,
+      iconTone: "white",
+    };
+    const other = { ...category, id: "c2", name: "Сад", color: colors["chart-cat-2"].light };
     const tree = {
       groups: [{ id: "g1", name: "Дім", kind: "expense", categories: [category, other] }],
     } as unknown as Tree;
