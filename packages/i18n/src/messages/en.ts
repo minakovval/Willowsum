@@ -714,7 +714,10 @@ export const en: Messages = {
   "newTx.partial":
     "The transaction was added, but its category or tags were not saved. Change them in the transaction details.",
   "newTx.similar": "A similar expense already exists",
-  "newTx.similarSaved": "The transaction is added. Check that it is not a repeat.",
+  "newTx.similarSaved": "The expense is added. Check that it is not a repeat.",
+  "newTx.similarAdded": "Just added",
+  "newTx.similarEarlier": "Already there",
+  "newTx.similarOpenAdded": "Open the added one",
   "newTx.similarMore.one": "and {count} more like it",
   "newTx.similarMore.few": "and {count} more like it",
   "newTx.similarMore.many": "and {count} more like it",

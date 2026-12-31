@@ -96,7 +96,12 @@
   line-height: var(--ws-text-tooltip-line);
 }
 
-/* Guide 9.5: the earlier expense under «Схожа витрата вже є»; long names wrap. */
+/* Guide 9.5: the new and the earlier expense under «Схожа витрата вже є»; long names wrap. */
+.newtx-similar-pair {
+  display: grid;
+  gap: var(--ws-space-2);
+}
+
 .newtx-similar {
   display: grid;
   gap: var(--ws-space-1);

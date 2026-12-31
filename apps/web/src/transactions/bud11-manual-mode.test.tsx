@@ -189,7 +189,7 @@ describe("BUD-11@poc FR 3: «Схожа витрата вже є» on save", () 
     const { calls, onClose } = open({ status: 200, body: { similar: true } });
     await addCafe();
     const hint = await screen.findByRole("dialog", { name: "Схожа витрата вже є" });
-    expect(hint.textContent).toContain("Транзакцію додано. Перевірте, чи це не повтор.");
+    expect(hint.textContent).toContain("Витрату додано. Перевірте, чи це не повтор.");
     // Asked before the save, with the date, the signed amount and the category; the save went on.
     const asked = calls.findIndex((c) => c.method === "GET" && c.path === "/v1/transactions/similar");
     const posted = calls.findIndex((c) => c.method === "POST" && c.path === "/v1/transactions");
@@ -228,9 +228,15 @@ describe("BUD-11@poc FR 3: «Схожа витрата вже є» on save", () 
 
   it("BUD-11@poc FR 3: the hint names the earlier expense — name linking to it, amount, date, account — read before the save", async () => {
     const { hint, calls, text } = await hintWith(listed([earlier("earlier-1")]));
-    const link = within(hint).getByRole("link", { name: "Кав’ярня «Синтетична»" });
+    const earlierBlock = within(hint).getByRole("group", { name: "Вже була" });
+    const link = within(earlierBlock).getByRole("link", { name: "Кав’ярня «Синтетична»" });
     expect(link.getAttribute("href")).toBe("#/money/transactions/earlier-1");
-    expect(text).toContain("-25,00 € · 2 лист. 2026 р. · Гаманець".replace("-", "−"));
+    // Both expenses, with the same fields, to compare.
+    const addedBlock = within(hint).getByRole("group", { name: "Щойно додана" });
+    expect(within(addedBlock).getByRole("link").getAttribute("href")).toBe(`#/money/transactions/${TX}`);
+    for (const block of [addedBlock, earlierBlock])
+      expect(block.textContent!.replace(/\s/g, " ")).toContain("−25,00 € · 2 лист. 2026 р. · Гаманець");
+    expect(within(hint).getByRole("button", { name: "Відкрити додану" })).toBeTruthy();
     expect(text).not.toContain("і ще");
     const read = calls.findIndex((c) => c.method === "GET" && c.path === "/v1/transactions");
     expect(read).toBeGreaterThanOrEqual(0);
@@ -247,7 +253,8 @@ describe("BUD-11@poc FR 3: «Схожа витрата вже є» on save", () 
         earlier("earlier-3"),
       ]),
     );
-    expect(within(hint).getByRole("link", { name: "Кафе і ресторани" }).getAttribute("href")).toBe(
+    const earlierBlock = within(hint).getByRole("group", { name: "Вже була" });
+    expect(within(earlierBlock).getByRole("link", { name: "Кафе і ресторани" }).getAttribute("href")).toBe(
       "#/money/transactions/earlier-1",
     );
     expect(text).toContain("і ще 2 такі витрати");
@@ -255,9 +262,9 @@ describe("BUD-11@poc FR 3: «Схожа витрата вже є» on save", () 
 
   it("BUD-11@poc FR 3: when the list cannot be read or does not find it, the hint is as before", async () => {
     const { hint, text } = await hintWith({ status: 503, body: { code: "MODULE_UNAVAILABLE" } });
-    expect(text).toContain("Транзакцію додано. Перевірте, чи це не повтор.");
+    expect(text).toContain("Витрату додано. Перевірте, чи це не повтор.");
     expect(within(hint).queryByRole("link")).toBeNull();
-    expect(within(hint).getByRole("button", { name: "Відкрити транзакцію" })).toBeTruthy();
+    expect(within(hint).getByRole("button", { name: "Відкрити додану" })).toBeTruthy();
   });
 
   it("BUD-11@poc EC1: the query carries the same date, amount and category the expense is saved with; no hint when the check fails — the save is never blocked", async () => {

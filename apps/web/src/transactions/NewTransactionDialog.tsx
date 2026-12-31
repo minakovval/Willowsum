@@ -409,13 +409,15 @@ function NewTransactionForm({
         text={t("newTx.similarSaved")}
         actions={[
           {
-            label: t("newTx.openTransaction"),
+            label: t("newTx.similarOpenAdded"),
             onClick: () => window.location.assign(hrefFor(transactionPath(similar.id))),
           },
           { label: t("newTx.done"), onClick: onClose, variant: "primary" },
         ]}
       >
-        {match ? <SimilarDetail match={match} accounts={accounts} groups={choices.groups} /> : null}
+        {match ? (
+          <SimilarDetail added={similar} match={match} accounts={accounts} groups={choices.groups} />
+        ) : null}
       </Dialog>
     );
   }
@@ -1185,38 +1187,56 @@ function TransferReceived({
   );
 }
 
-/** Guide 9.5: which expense the hint speaks of — its name (a link to it), amount, date and account. */
+/** Guide 9.5, 10.3: the expense just added and the earlier one like it, with the same fields, to compare. */
 function SimilarDetail({
+  added,
   match: { item, more },
   accounts,
   groups,
 }: {
+  added: Transaction;
   match: SimilarExpense;
   accounts: readonly Account[];
   groups: readonly CategoryGroup[];
 }) {
   const { t, locale } = useI18n();
+  // The check matches by category, so both have the earlier one's; the saved answer may not carry it yet.
   const category = groups.flatMap((g) => g.categories).find((c) => c.id === item.categoryId);
-  const name =
-    [item.merchantName, item.counterparty, item.description].find((text) => text?.trim()) ??
-    category?.name ??
-    t("accountCard.tx.noCounterparty");
-  const account = accounts.find((a) => a.id === item.accountId);
+  const block = (tx: Transaction | SimilarExpense["item"], label: string, extra?: ReactNode) => {
+    const name =
+      ["merchantName" in tx ? tx.merchantName : null, tx.counterparty, tx.description].find((text) =>
+        text?.trim(),
+      ) ??
+      category?.name ??
+      t("accountCard.tx.noCounterparty");
+    const account = accounts.find((a) => a.id === tx.accountId);
+    return (
+      <div className="newtx-similar" role="group" aria-label={label}>
+        <small className="ws-muted">{label}</small>
+        <Link href={hrefFor(transactionPath(tx.id))}>{name}</Link>
+        <span>
+          {[
+            formatMoney(locale, tx.amount.amount, tx.amount.currency),
+            formatDate(locale, tx.date),
+            account?.number
+              ? t("select.account.masked", { name: account.name, last4: account.number.last4 })
+              : account?.name,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+        {extra}
+      </div>
+    );
+  };
   return (
-    <div className="newtx-similar">
-      <Link href={hrefFor(transactionPath(item.id))}>{name}</Link>
-      <span>
-        {[
-          formatMoney(locale, item.amount.amount, item.amount.currency),
-          formatDate(locale, item.date),
-          account?.number
-            ? t("select.account.masked", { name: account.name, last4: account.number.last4 })
-            : account?.name,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </span>
-      {more > 0 ? <span className="ws-muted">{counted(t, locale, "newTx.similarMore", more)}</span> : null}
+    <div className="newtx-similar-pair">
+      {block(added, t("newTx.similarAdded"))}
+      {block(
+        item,
+        t("newTx.similarEarlier"),
+        more > 0 ? <span className="ws-muted">{counted(t, locale, "newTx.similarMore", more)}</span> : null,
+      )}
     </div>
   );
 }

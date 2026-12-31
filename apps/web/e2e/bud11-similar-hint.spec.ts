@@ -4,7 +4,7 @@ import { expect, test } from "./fixtures.ts";
 /**
  * BUD-11@poc AC4 in a real browser at 1280 × 720 px: a manual expense with a long account name and a long category
  * saved through «Нова транзакція» while one of the same date, amount and category exists — the save goes through and
- * the dialog then says «Схожа витрата вже є» with «Відкрити транзакцію» and «Готово». Synthetic data, answered in the
+ * the dialog then says «Схожа витрата вже є» with «Відкрити додану» and «Готово». Synthetic data, answered in the
  * browser; the screenshot goes to `WS_SHOT`.
  */
 test.use({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 });
@@ -153,7 +153,7 @@ test("BUD-11@poc AC4: another 25 € in the same category today is saved, then �
   await dialog.getByRole("option", { name: LONG_CATEGORY }).click();
   await dialog.getByRole("button", { name: "Додати транзакцію" }).click();
   const hint = page.getByRole("dialog", { name: "Схожа витрата вже є" });
-  await expect(hint.getByText("Транзакцію додано. Перевірте, чи це не повтор.")).toBeVisible();
+  await expect(hint.getByText("Витрату додано. Перевірте, чи це не повтор.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Готово", exact: true })).toBeVisible();
   expect(posted).toHaveLength(1);
   await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/bud11-similar-1280.png" });
@@ -204,8 +204,10 @@ for (const count of [1, 3]) {
     await dialog.getByRole("option", { name: LONG_CATEGORY }).click();
     await dialog.getByRole("button", { name: "Додати транзакцію" }).click();
     const hint = page.getByRole("dialog", { name: "Схожа витрата вже є" });
-    const link = hint.getByRole("link", { name: LONG_NAME });
+    const link = hint.getByRole("group", { name: "Вже була" }).getByRole("link", { name: LONG_NAME });
     await expect(link).toBeVisible();
+    await expect(hint.getByRole("group", { name: "Щойно додана" }).getByRole("link")).toBeVisible();
+    await expect(hint.getByRole("button", { name: "Відкрити додану" })).toBeVisible();
     await expect(hint).toContainText(/1\s234\s567,89\s€ · 2 лист\. 2026\sр\. · Гаманець.*4417/);
     if (count > 1) await expect(hint).toContainText("і ще 2 такі витрати");
     else await expect(hint).not.toContainText("і ще");
