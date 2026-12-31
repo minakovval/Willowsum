@@ -1639,6 +1639,14 @@ export const en: Messages = {
   "planning.goals.projection.plan": "Plan",
   "planning.goals.projection.forecast": "Forecast at the pace",
   "planning.goals.projection.label": "Projection of the goal “{name}”",
+  "planning.goals.projection.answer.onTime":
+    "On track: at the current pace {target} will be collected on {forecast}, in time for the goal date of {date}.",
+  "planning.goals.projection.answer.late":
+    "Behind: at the current pace {target} will be collected on {forecast}, later than the planned {date}.",
+  "planning.goals.projection.answer.none":
+    "No forecast at the pace yet: {collected} of {target} collected, and the full amount is needed by {date}.",
+  "planning.goals.projection.answer.nonePassed":
+    "No forecast at the pace yet: {collected} of {target} collected, and the full amount was needed by {date}.",
   "planning.goals.pace": "Pace",
   "planning.goals.none": "—",
   "planning.goals.contribute": "Contribute",
