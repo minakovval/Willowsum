@@ -821,3 +821,91 @@ describe("BUD-01@main-flows AC5 (main-flows PR 2): a later manual change of the 
     });
   });
 });
+
+describe("BUD-14@main-flows: the directory of known shops at import", () => {
+  const day = (n: number) => `${String(n).padStart(2, "0")}.04.2026 10:00:00`;
+
+  it("BUD-14@main-flows AC14, AC15, AC16, AC17, AC18: rows without the bank's category and MCC get the category of a known shop «за словником»; banks, marketplaces, people and income get none; the MCC and the bank's category win", async () => {
+    const space = await newSpace("UAH");
+    const known = [
+      ["Mercadona", "Продукти"],
+      ["LIDL 123", "Продукти"],
+      ["OKKO", "Пальне"],
+      ["Аптека 911", "Аптека"],
+      ["UBER *EATS", "Доставка їжі"],
+      ["Восторг", "Продукти"],
+      // Only the directory knows these (no keyword).
+      ["Biedronka 4471", "Продукти"],
+      ["Petroprix", "Пальне"],
+    ] as const;
+    const none = ["ПриватБанк", "Rozetka", "Eva Kovalenko", "Amazon Coffee"] as const;
+    await importedMore(space, [
+      ...known.map(([name], i) => [day(i + 1), name, "", "", "-50,00"] as const),
+      ...none.map((name, i) => [day(i + 11), name, "", "", "-50,00"] as const),
+      [day(20), "Biedronka", "", "", "75,00"],
+      [day(21), "Mercadona Centro", "5814", "", "-50,00"],
+      [day(22), "OKKO Market", "", "Супермаркети", "-50,00"],
+    ]);
+    for (const [i, [name, category]] of known.entries())
+      expect(await categorized(space, name, `2026-04-${String(i + 1).padStart(2, "0")}`), name).toMatchObject(
+        {
+          categoryId: await categoryId(space, category),
+          source: "dictionary",
+        },
+      );
+    for (const [i, name] of none.entries())
+      expect(await categorized(space, name, `2026-04-${i + 11}`), name).toMatchObject({
+        categoryId: null,
+        source: "none",
+      });
+    expect(await categorized(space, "Biedronka", "2026-04-20")).toMatchObject({ source: "none" });
+    expect(await categorized(space, "Mercadona Centro", "2026-04-21")).toMatchObject({
+      categoryId: await categoryId(space, "Кафе і ресторани"),
+      source: "dictionary",
+    });
+    expect(await categorized(space, "OKKO Market", "2026-04-22")).toMatchObject({
+      categoryId: await categoryId(space, "Продукти"),
+      source: "bank",
+    });
+  });
+
+  it("BUD-14@main-flows AC18: a user's rule, the merchant's manual category and a category «з файлу» win over the directory", async () => {
+    const space = await newSpace("UAH");
+    // Only the directory knows these three (no keyword).
+    const names = ["Biedronka 4471", "Petroprix", "Plenoil"] as const;
+    await importedMore(
+      space,
+      names.map((name, i) => [day(i + 1), name, "", "", "-50,00"] as const),
+    );
+    const first = [];
+    for (const [i, name] of names.entries()) {
+      first.push(await categorized(space, name, `2026-04-0${i + 1}`));
+      expect(first[i], name).toMatchObject({ source: "dictionary" });
+    }
+    const gifts = await categoryId(space, "Подарунки");
+    const rule = await call(space, "POST", "/v1/category-rules", {
+      conditions: [{ field: "merchant", operator: "contains", value: "Biedronka" }],
+      categoryId: gifts,
+    });
+    expect(rule.statusCode, rule.body).toBe(201);
+    expect(
+      (await call(space, "PUT", `/v1/transactions/${first[1]!.id}/category`, { categoryId: gifts }))
+        .statusCode,
+    ).toBe(200);
+    // As the import of a table with a category column writes it.
+    await db.owner.query(
+      `UPDATE categorization.transaction_categories SET category_id = $3, source = 'file', version = version + 1
+       WHERE household_id = $1 AND transaction_id = $2`,
+      [space.householdId, first[2]!.id, gifts],
+    );
+    await importedMore(
+      space,
+      names.map((name, i) => [day(i + 11), name, "", "", "-70,00"] as const),
+    );
+    for (const [i, source] of (["rule", "merchant", "merchant"] as const).entries())
+      expect(await categorized(space, names[i]!, `2026-04-${i + 11}`), names[i]).toMatchObject({
+        categoryId: gifts,
+        source,
+      });
+  });
+});
