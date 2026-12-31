@@ -6157,6 +6157,9 @@ export const uk = {
   "importRules.live.title": "Результат · попередній перегляд",
   "importRules.live.empty": "Ролей колонок ще немає",
   "importRules.live.empty.text": "Оберіть роль хоча б для колонок дати й суми — тут з’явиться результат.",
+  "importRules.live.system": "Ролі визначила система",
+  "importRules.live.system.text":
+    "Щоб побачити тут результат, оберіть роль хоча б однієї колонки в таблиці вище.",
   "importRules.live.loading": "Рахуємо результат…",
   "importRules.live.error": "Не вдалося показати результат.",
   "importRules.live.invalid": "Результат з’явиться, коли виправите помилки правил.",

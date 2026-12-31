@@ -6216,6 +6216,9 @@ export const en: Messages = {
   "importRules.live.empty": "No column roles yet",
   "importRules.live.empty.text":
     "Choose a role for at least the date and amount columns and the result appears here.",
+  "importRules.live.system": "The system set the roles",
+  "importRules.live.system.text":
+    "To see the result here, choose the role of at least one column in the table above.",
   "importRules.live.loading": "Working out the result…",
   "importRules.live.error": "Could not show the result.",
   "importRules.live.invalid": "The result appears when you fix the errors in the rules.",

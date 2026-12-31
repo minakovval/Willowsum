@@ -28,7 +28,16 @@ function day(locale: Parameters<typeof formatDate>[0], date: string | null) {
  * shows how the rows are read — the state (a word, not only a mark), the date, the amount, the currency and the
  * description. The numbers (rows read, errors) are the server's. A refused recipe has its own state: the errors with the field.
  */
-export function LivePreview({ state, onRetry }: { state: Live; onRetry: () => void }) {
+export function LivePreview({
+  state,
+  systemRoles,
+  onRetry,
+}: {
+  state: Live;
+  /** The reading already shows roles the system gave: the preview waits for a role of the person's. */
+  systemRoles: boolean;
+  onRetry: () => void;
+}) {
   const { t, locale } = useI18n();
   const titleId = useId();
   const number = (n: number) => new Intl.NumberFormat(locale).format(n);
@@ -39,8 +48,8 @@ export function LivePreview({ state, onRetry }: { state: Live; onRetry: () => vo
           <EmptyState
             placement="area"
             icon="documents"
-            title={t("importRules.live.empty")}
-            text={t("importRules.live.empty.text")}
+            title={t(systemRoles ? "importRules.live.system" : "importRules.live.empty")}
+            text={t(systemRoles ? "importRules.live.system.text" : "importRules.live.empty.text")}
           />
         );
       case "loading":

@@ -265,5 +265,8 @@
 }
 
 .imr-grid .imr-role {
+  /* As wide as the chosen role: «Частина дати: місяць» is not cut. */
+  width: auto;
+  field-sizing: content;
   scroll-margin-inline-start: var(--ws-space-8);
 }

@@ -482,6 +482,16 @@ describe("IMP-09@poc FR 5, AC3 — the panels", () => {
 });
 
 describe("IMP-09@poc FR 6, FR 10 — the live preview and the errors", () => {
+  it("IMP-09@poc FR 6: with roles given by the system only, the empty preview does not say there are no roles", async () => {
+    const { client } = api({ rows: { status: 200, body: liveBody({ columns: READ }) } });
+    await open(client);
+    expect(await screen.findByText("Ролі визначила система")).toBeTruthy();
+    expect(
+      screen.getByText("Щоб побачити тут результат, оберіть роль хоча б однієї колонки в таблиці вище."),
+    ).toBeTruthy();
+    expect(screen.queryByText("Ролей колонок ще немає")).toBeNull();
+  });
+
   it("IMP-09@poc FR 6: every change of a rule shows how the rows are read — state, date, amount, currency and description", async () => {
     const { client, calls } = api();
     await open(client);
