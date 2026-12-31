@@ -66,7 +66,8 @@ capability), [requirement format](.claude/references/requirements-format.md) (re
      Agents never write «Схвалюю» or «Approved».
    - What acts on the cloud or production automatically on merge or push needs the owner's approval on the PR. What
      the owner starts by hand needs none: the owner's own manual start is the approval. So agents never start a workflow that acts on the cloud
-     or production (run, dispatch, re-run) and never run `tofu apply`.
+     or production (run, dispatch, re-run) and never run `tofu apply`. One exception: the
+     [first-launch agent](.claude/references/first-launch-agent.md) on the owner's own computer.
 
 **Parallel branches**: 2–3 threads work at once (`automerge.mjs` stops at 5 branches per release, 15 in the repository),
 each branch in its own worktree with its own test database: `pnpm db:test`, integration tests
