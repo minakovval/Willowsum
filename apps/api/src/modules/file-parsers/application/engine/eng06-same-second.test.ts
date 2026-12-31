@@ -460,3 +460,19 @@ describe("ENG-06@engine FR 3: random statements with shuffled runs of one second
     },
   );
 });
+
+describe("ENG-06@engine FR 3: a fee on the row right after one second", () => {
+  it("ENG-06@engine FR 3: the fee of the row after the run counts in its link", () => {
+    const amounts = [-1010, -520, 10030, -2040, -750, 1560, -370, -880, -1290, 4400, -2300, -1700, 900];
+    for (const newestFirst of [false, true])
+      for (let after = 1; after < 12; after++) {
+        const fees = amounts.map((_, at) => (at === after + 1 ? 35 : at === 1 ? 15 : 0));
+        const ops = account(amounts, [after], fees);
+        const order = [...amounts.keys()];
+        [order[after - 1], order[after]] = [after, after - 1];
+        const reading = read(printed(ops, { fees: true, newestFirst, order }));
+        expect(chainOf(reading), `${after} ${newestFirst}`).toEqual(["passed"]);
+        expect(operationsOf(reading)).toEqual(operationsOf(read(printed(ops, { fees: true, newestFirst }))));
+      }
+  });
+});
