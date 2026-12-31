@@ -343,8 +343,8 @@ describe("CMP-42@poc: the dates of the time axis", () => {
         expect(b.x - a.x).toBeGreaterThanOrEqual(((a.text.length + b.text.length) / 2) * 5.5);
       }
       const texts = labels.map((l) => l.text);
-      expect(texts[0]).toBe("5 вер.");
-      expect(texts.at(-1)).toBe("30 черв.");
+      expect(texts[0]).toBe("5 вер. 2026");
+      expect(texts.at(-1)).toBe(width === 640 ? "30 черв." : "30 черв. 2027");
       expect(texts).not.toContain("22 груд.");
       expect(texts).toContain("30 груд.");
       cleanup();
