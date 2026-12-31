@@ -4747,7 +4747,7 @@ export const en: Messages = {
   "importCat.filter.existing": "Existing",
   "importCat.filter.new": "New",
   "importCat.filter.transfer": "Transfers",
-  "importCat.filter.without": "No category",
+  "importCat.filter.without": "Not carried over",
   "importCat.table": "Categories of file {file}",
   "importCat.table.empty": "No categories in this state.",
   "importCat.col.label": "Category from file",
@@ -5196,6 +5196,8 @@ export const en: Messages = {
   "importReview.history.overlap":
     "This file overlaps the previous statement: repeated rows are skipped as duplicates.",
   "importReview.history.range": "Period with no data: {from} — {to}",
+  "importReview.history.overlapTitle": "The statement periods overlap.",
+  "importReview.history.overlapRange": "Shared period: {from} — {to}",
   "importReview.history.balances":
     "The previous statement closes at {previous}; this file opens at {opening}.",
   "importReview.history.difference": "The difference is {difference}.",
@@ -5246,6 +5248,7 @@ export const en: Messages = {
   "importDone.tile.pairs.more": "Pairs to confirm: over {count}",
   "importDone.over": "over {count}",
   "importDone.tile.error": "Could not be read",
+  "importDone.tile.transactions.error": "Could not read the list and period",
   "importDone.col.count": "Transactions",
   "importDone.col.date": "Date",
   "importDone.col.amount": "Amount",
@@ -5297,7 +5300,8 @@ export const en: Messages = {
   "importDone.item.balances.hint": "Set the balance: without it the account's total may not match the bank.",
   "importDone.item.errors": "Rows not imported",
   "importDone.item.errors.action": "Download the file",
-  "importDone.item.errors.why": "You skipped them on the “Check” step, so they are not in your books.",
+  "importDone.item.errors.why":
+    "These rows have errors, so they were not written. You can download them as a separate file.",
   "importDone.errorRows.one": "{count} row",
   "importDone.errorRows.few": "{count} rows",
   "importDone.errorRows.many": "{count} rows",
@@ -5374,7 +5378,7 @@ export const en: Messages = {
   "importResult.rollback.expired": "The time to cancel the import has passed.",
   "importResult.rollback.dialog.title": "Roll back the import?",
   "importResult.rollback.dialog.text":
-    "The transactions of the import will be rolled back: a reversal is written to the journal for each, nothing is deleted. Transactions you changed after the apply can be kept.",
+    "The transactions of the import will be cancelled: they disappear from lists, the budget and reports, and account balances are counted without them. Transactions you changed after the apply can be kept.",
   "importResult.rollback.keepManual": "Keep manually changed",
   "importResult.rollback.cancel": "Cancel",
   "importResult.rollback.confirm": "Roll back",
@@ -5400,8 +5404,10 @@ export const en: Messages = {
   "importResult.rollback.counts.error": "Error. Could not count the transactions to roll back.",
   "importResult.rolledBack.title": "Import cancelled",
   "importResult.rolledBack.text":
-    "The transactions of the import were rolled back by reversals in the journal; nothing was deleted.",
-  "importResult.rolledBack.done": "Transactions rolled back: {count}",
+    "The cancelled transactions are gone from lists, the budget and reports, and account balances are counted without them. They are not deleted and stay in the import history.",
+  "importResult.rolledBack.partial":
+    "Not everything was cancelled: some transactions stay (counts below). The cancelled ones are gone from lists, the budget and reports, and account balances are counted without them. They are not deleted and stay in the import history.",
+  "importResult.rolledBack.done": "Transactions cancelled: {count}",
   "importResult.rolledBack.kept": "Changed ones kept: {count}",
   "importResult.rolledBack.transfers": "Kept as sides of transfers: {count}",
   "importResult.rolledBack.restored": "Merged transactions restored: {count}",
@@ -5421,9 +5427,9 @@ export const en: Messages = {
   "importResult.ready.title": "Apply the import?",
   "importResult.ready.text":
     "The import is reviewed but not applied yet. Nothing is written to your accounts until you apply it.",
-  "importResult.rollingBack.title": "The import is being rolled back",
+  "importResult.rollingBack.title": "The import is being cancelled",
   "importResult.rollingBack.text":
-    "Transactions whose journal reversals are still being written: {count}. The page refreshes by itself; balances may change until it finishes.",
+    "Transactions still being cancelled: {count}. The page refreshes by itself; balances may change until it finishes.",
   "importResult.rollingBack.refresh": "Refresh",
   "importResult.kept.more": "and {count} more",
   "importResult.kept.title": "Kept changed transactions",
@@ -5431,6 +5437,8 @@ export const en: Messages = {
   "importResult.retry": "Try again",
   "importResult.errorFile": "Download the error file",
   "importResult.errorFile.for": "Download the error file: {name}",
+  "importResult.errorFile.total": "Rows not taken because of errors: {rows}. Files with such rows: {files}.",
+  "importResult.errorFile.download": "Download",
   "importResult.errorFile.label": "Error files",
   "importResult.error.apply": "The import could not be applied.",
   "importResult.error.applyNetwork": "The import could not be applied. Check your connection.",
@@ -5648,7 +5656,7 @@ export const en: Messages = {
   "history.role.counterparty": "Counterparty",
   "history.role.other": "Other role: {role}",
   "history.role.column": "Column {n}",
-  "history.role.evidence": "{matched} of {total} values look like {role}",
+  "history.role.evidence": "{matched} of {total} values look like “{role}”",
   "history.role.value-date": "Value date",
   "history.role.debit": "Money out",
   "history.role.credit": "Money in",
@@ -5801,7 +5809,8 @@ export const en: Messages = {
   "history.error.stale":
     "The file was read again while you were answering. Check the recognition once more and confirm.",
   "history.error.delete": "Could not delete the file. Try again.",
-  "history.error.refused": "The file could not be read: {reason}",
+  "history.error.refused": "The file “{name}” could not be read: {reason}",
+  "history.refused.upload": "Upload another file",
   "history.loading.reread": "Reading the rows again with the new format",
   "history.loading.derive": "Deriving rules · {done} of {total} rows processed",
   "history.loading.deriveName": "Deriving rules",
@@ -5813,6 +5822,7 @@ export const en: Messages = {
   "history.upload.failed":
     "The file could not be uploaded because of an internal error. It was not saved — upload it again.",
   "history.upload.retry": "Upload again",
+  "history.failed.file": "The file “{name}” was not read",
   "history.failed.status": "Failed",
   "history.failed.READ_FAILED":
     "An internal error stopped reading the file. Read the file again or delete it.",
@@ -6279,6 +6289,9 @@ export const en: Messages = {
   "importRules.live.empty": "No column roles yet",
   "importRules.live.empty.text":
     "Choose a role for at least the date and amount columns and the result appears here.",
+  "importRules.live.system": "The system set the roles",
+  "importRules.live.system.text":
+    "To see the result here, choose the role of at least one column in the table above.",
   "importRules.live.loading": "Working out the result…",
   "importRules.live.error": "Could not show the result.",
   "importRules.live.invalid": "The result appears when you fix the errors in the rules.",
@@ -6672,6 +6685,7 @@ export const en: Messages = {
   "importCard.answer.oneCurrency": "all amounts in {code}",
   "importCard.answer.byRow": "each row’s own currency, the rest in {rest}",
   "importCard.answer.typeWord": "“{word}” — {flow}",
+  "importCard.answer.typeUnnamed": "The type in the example row — {flow}",
   "importCard.answer.money": "this is money on the account",
   "importCard.answer.debt": "this is debt",
   "importCard.answer.state.passed": "the operation went through",
@@ -6793,6 +6807,7 @@ export const en: Messages = {
   "importQ.typed.change": "Change",
   "importQ.counts.chosen": "Each question already has the system's variant chosen: you can apply as it is.",
   "importQ.counts.canApply": "You can apply.",
+  "importQ.counts.held": "Already in the account, so not added: {rows}.",
   "importQ.counts.typedOnly": "Typed by you: {typed}.",
   "importQ.counts.typed": "{rows} read without doubt, {typed} typed by you.",
   "importQ.apply.errorsSkip": "Some rows have an error: skip them in the question above.",
@@ -6812,9 +6827,12 @@ export const en: Messages = {
   "importQ.number.dot": "Dot is the decimal",
   "importQ.sign.title": "Sign of the amounts in file «{file}»",
   "importQ.sign.text": "The sign of {rows} is not confirmed: the system kept it as in the file.",
+  "importQ.sign.list": "Rows with an unconfirmed sign",
+  "importQ.sign.more": "More rows: {count}.",
+  "importQ.sign.failed": "These rows could not be shown.",
   "importQ.sign.accept": "Keep as in the file",
   "importQ.sign.flip": "Flip the sign",
-  "importQ.dups.title": "{count} duplicates",
+  "importQ.dups.title": "Duplicates: {count}",
   "importQ.dups.text": "Rows that match existing transactions. Doubtful: {doubtful}.",
   "importQ.dups.textRepeats":
     "Rows that match existing transactions, and repeats in the file: {repeats}. Doubtful: {doubtful}.",

@@ -49,6 +49,7 @@ import { ErrorRows } from "./errorRows.tsx";
 import { FilledRows, FillDialog, FillOffer } from "./FillAmount.tsx";
 import { fillChoiceOf } from "./fillAmount.ts";
 import { LeaveOutErrors, type LeaveOutHandle } from "./leaveOut.tsx";
+import { SignRows } from "./SignRows.tsx";
 import { TypedRowDialog, type TypingRow } from "./TypedRowDialog.tsx";
 import type { TypedRow } from "./typedFields.ts";
 import { TypedRows } from "./TypedRows.tsx";
@@ -570,15 +571,18 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         return frame(
           isolating(t, "importQ.sign.title", { file }, ["file"]),
           t("importQ.sign.text", { rows: rowsText(t, locale, q.rows) }),
-          group(
-            t("importQ.sign.title", { file }),
-            q.selected,
-            [
-              { value: "accept", label: t("importQ.sign.accept"), system: true },
-              { value: "flip-sign", label: t("importQ.sign.flip") },
-            ],
-            (v) => answer([decisionOf.sign(q.fileId, v as SignAction)]),
-          ),
+          <>
+            <SignRows batchId={batchId} fileId={q.fileId} sample={q.sample} asked={q.rows} />
+            {group(
+              t("importQ.sign.title", { file }),
+              q.selected,
+              [
+                { value: "accept", label: t("importQ.sign.accept"), system: true },
+                { value: "flip-sign", label: t("importQ.sign.flip") },
+              ],
+              (v) => answer([decisionOf.sign(q.fileId, v as SignAction)]),
+            )}
+          </>,
         );
       case "duplicates":
         return frame(
@@ -724,11 +728,11 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
       case "history": {
         const h = q.history;
         return frame(
-          t("importReview.history.title"),
+          t(h.status === "gap" ? "importReview.history.title" : "importReview.history.overlapTitle"),
           [
             h.status === "gap" ? t("importReview.history.gap") : t("importReview.history.overlap"),
             h.range
-              ? t("importReview.history.range", {
+              ? t(h.status === "gap" ? "importReview.history.range" : "importReview.history.overlapRange", {
                   from: formatDate(locale, h.range.from),
                   to: formatDate(locale, h.range.to),
                 })
@@ -840,6 +844,13 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
                 })}
         </p>
       )}
+      {step.held > 0 &&
+      !doubt &&
+      !noAccounts &&
+      step.clear > 0 &&
+      (count > 0 || (!questions.length && !blocked)) ? (
+        <p className="imp-note">{t("importQ.counts.held", { rows: rowsText(t, locale, step.held) })}</p>
+      ) : null}
       {noAccounts ? (
         <Banner
           tone="warning"

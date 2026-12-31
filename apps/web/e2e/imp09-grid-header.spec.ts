@@ -204,6 +204,50 @@ for (const width of [1280, 768]) {
   });
 }
 
+test("IMP-06@main-flows FR 1: the role list shows the chosen part of the date whole", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await answer(page);
+  await page.route(`**${BASE}/files/${F1}/reparse/rows`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        from: 1,
+        more: false,
+        rowCount: 119,
+        rows: [],
+        states: { ok: 119, "needs-review": 0, "needs-clarification": 0, error: 0, excluded: 0 },
+        columns: ["day", "month", "year"].map((part, i) => ({
+          column: i + 1,
+          header: NAMES[i],
+          role: "ignore",
+          part,
+        })),
+        unread: { count: 0, examples: [] },
+      }),
+    }),
+  );
+  await page.goto(`/#/import/${BATCH}/rules/${F1}`);
+  const select = page.getByRole("combobox", { name: "Роль колонки B" });
+  await expect(select).toHaveValue("part-month");
+  const cut = await select.evaluate((e) => {
+    const s = e as HTMLSelectElement;
+    const whole = s.cloneNode(false) as HTMLSelectElement;
+    whole.append(s.options[s.selectedIndex]!.cloneNode(true));
+    whole.style.cssText = "position:absolute;width:auto";
+    s.parentElement!.append(whole);
+    const short = whole.offsetWidth - s.offsetWidth;
+    whole.remove();
+    return short;
+  });
+  expect(cut, "pixels of the selected role that do not fit").toBeLessThanOrEqual(1);
+  const over = await select.evaluate(
+    (e) => e.getBoundingClientRect().right - e.closest("th, td")!.getBoundingClientRect().right,
+  );
+  expect(over, "pixels the role list runs out of its column").toBeLessThanOrEqual(0);
+  await page.screenshot({ path: shot("part-1280") });
+});
+
 /**
  * DS-14@accounts FR 12, SCR-02 «Майстер»: the buttons of «Правила розбору» stand in the pinned action bar on a long
  * page (the table of this file, the panels and the preview), at 1280 × 800.

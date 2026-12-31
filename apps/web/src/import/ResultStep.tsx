@@ -610,27 +610,43 @@ function Done({
 
 /**
  * FLW-10@PoC AC2, IMP-14@PoC FR 3: after «Застосувати» the result offers «Завантажити файл помилок» for each file with
- * error rows (the board S-174: «Завантажити файл помилок»; several files — one button each, named by its file).
+ * error rows (the board S-174: «Завантажити файл помилок»; several files — the total of rows not taken and one list, a short button per file, named by it for screen readers).
  */
 function ErrorFiles({ errors }: { errors: ErrorFilesState }) {
   const { t, locale } = useI18n();
   if (errors.files.length === 0) return null;
   const many = errors.files.length > 1;
+  // Row counts, not money. With the history unreadable the counts are unknown: no total then.
+  const total = errors.files.reduce<number | null>(
+    (sum, f) => (sum === null || f.rows === null ? null : sum + f.rows),
+    0,
+  );
   return (
     <section className="imp-result-errors" aria-label={t("importResult.errorFile.label")}>
+      {many && total !== null ? (
+        <p>
+          {t("importResult.errorFile.total", {
+            rows: formatNumber(locale, String(total)),
+            files: formatNumber(locale, String(errors.files.length)),
+          })}
+        </p>
+      ) : null}
       <ul>
         {errors.files.map((f) => (
           <li key={f.fileId} className="imp-result-error-file">
-            {f.rows !== null ? (
+            {many || f.rows !== null ? (
               <span>
                 {many ? <b>{f.name}</b> : null}{" "}
-                {t("importHistory.errorFile.rows", { count: formatNumber(locale, String(f.rows)) })}
+                {f.rows !== null
+                  ? t("importHistory.errorFile.rows", { count: formatNumber(locale, String(f.rows)) })
+                  : null}
               </span>
             ) : null}
             <Button
               size="sm"
               icon="download"
-              label={many ? t("importResult.errorFile.for", { name: f.name }) : t("importResult.errorFile")}
+              label={many ? t("importResult.errorFile.download") : t("importResult.errorFile")}
+              ariaLabel={many ? t("importResult.errorFile.for", { name: f.name }) : undefined}
               loading={errors.opening === f.fileId}
               onClick={() => void errors.open(f)}
             />
@@ -733,6 +749,8 @@ function RolledBackNote({
         ["importResult.rolledBack.restored", rolledBack.counts["restored"] ?? 0],
       ]
     : [];
+  // Changed transactions and sides of transfers stay: the first line says not everything was cancelled.
+  const stayed = (rolledBack?.counts["kept"] ?? 0) + (rolledBack?.counts["transfers"] ?? 0);
   return (
     <section className="imp-result-follow" role="status">
       {pending > 0 ? (
@@ -746,7 +764,9 @@ function RolledBackNote({
       ) : (
         <div className="imp-result-line">
           <Icon name="check" size={20} />
-          <span className="imp-result-text">{t("importResult.rolledBack.text")}</span>
+          <span className="imp-result-text">
+            {t(stayed > 0 ? "importResult.rolledBack.partial" : "importResult.rolledBack.text")}
+          </span>
         </div>
       )}
       {lines
