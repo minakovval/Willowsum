@@ -1433,6 +1433,14 @@ async function walletsOfTargets(
   return walletsOf(ctx, ids);
 }
 
+const mutableHints = <T extends { readonly currencyHints?: readonly string[] }>({
+  currencyHints,
+  ...rest
+}: T) => ({
+  ...rest,
+  ...(currencyHints && { currencyHints: [...currencyHints] }),
+});
+
 /** Exported for the tests that check the step's rows against the route (IMP-02@main-flows FR 3). */
 export const accountRowSchema = z.object({
   parts: z.array(z.object({ fileId: z.uuid(), key: z.string().nullable() })),
@@ -1510,6 +1518,11 @@ export const accountRowSchema = z.object({
   multiCurrency: z.boolean().optional(),
   currencyBasis: z.enum(CURRENCY_BASES).meta({ "x-extensible-enum": true }).optional(),
   currencyBasisColumn: z.string().nullable().optional(),
+  /**
+   * ENG-05@engine FR 2, FR 3: with «unknown», the codes the names of the sum columns print, the likelier first. An order
+   * of the choices only: none is proven or selected. Absent — the names print none.
+   */
+  currencyHints: z.array(z.string()).optional(),
   /**
    * IMP-08@main-flows FR 21: set on one row of several files of one account (`parts`): «proven» — the balances agree at
    * every border; «offered» — the person joined them though something is not proven (`reasons`). `gaps`: days between
@@ -1612,7 +1625,7 @@ export const listImportAccountsRoute = defineRoute({
     return {
       accounts: r.map((a) => ({
         ...a,
-        ...currencyFieldsOf(a, readings, wallets),
+        ...mutableHints(currencyFieldsOf(a, readings, wallets)),
         parts: a.parts.map((p) => ({ ...p })),
         currencies: [...a.currencies],
         balances: a.balances.map((b) => ({ ...b })),

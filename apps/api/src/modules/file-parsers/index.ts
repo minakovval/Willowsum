@@ -35,6 +35,7 @@ export {
   READ_LIMITS,
   TABLE_WINDOW_LIMITS,
   statementOfEngine,
+  headerCurrencyHints,
   ANSWER_CODES,
   ANSWER_LIST_MAX,
   shapedAnswers,
