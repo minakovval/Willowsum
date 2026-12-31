@@ -160,8 +160,12 @@
     "div.ws-focus.ws-shell > main.ws-main > div.ws-focus-inner|padding-*"
   ],
   "/planning/budget/plan": [],
-  "/planning/budget/settings/accounts": [],
-  "/planning/budget/settings/general": [],
+  "/planning/budget/settings/accounts": [
+    "div.ws-main-inner > div.ws-page-tabpanel > section.rec-card.rec-error.ws-card|padding-*"
+  ],
+  "/planning/budget/settings/general": [
+    "div.ws-main-inner > div.ws-page-tabpanel > section.rec-card.rec-error.ws-card|padding-*"
+  ],
   "/planning/budget/trend": [],
   "/planning/debts": [
     "div.plan-grid > div.plan-region.plan-span-12 > section.debts-error.ws-card|padding-*",
