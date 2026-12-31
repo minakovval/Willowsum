@@ -52,9 +52,15 @@ export function namesForPlaces(
   if (keyOfBankCategory(bankCategory ?? null) !== null) return [];
   if (lookUpShop([cleaned, counterparty], amount) === null) return [];
   if (keyOfMerchant(cleaned, counterparty, amount, loanAccount) !== null) return [];
-  const names = [...new Set([cleaned ?? "", counterparty])].filter((name) => shopKey(name) !== "");
+  const names = byShopKey([cleaned ?? "", counterparty]);
   return names.some((name) => GENERIC.has(shopKey(name))) ? [] : names;
 }
+
+/** The names the base tells apart: the first of those with an equal key («KOSZYK», «Koszyk»), none with an empty one. */
+export const byShopKey = (names: readonly string[]): readonly string[] => {
+  const keys = names.map(shopKey);
+  return names.filter((_, i) => keys[i] !== "" && keys.indexOf(keys[i]!) === i);
+};
 
 /** The category every place of the name has, or null: several categories, or one not named, decide nothing. */
 export function keyOfPlaces(categories: readonly string[]): string | null {

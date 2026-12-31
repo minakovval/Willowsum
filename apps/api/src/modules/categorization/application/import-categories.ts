@@ -2,6 +2,7 @@ import { normalizeDescription } from "../../merchants/index.ts";
 import {
   UNCATEGORIZED,
   USUAL_DAYS,
+  byShopKey,
   categoryAllowed,
   cellsAround,
   cityOfRow,
@@ -15,6 +16,7 @@ import {
   pickCategory,
   placeOfPurchase,
   proposalApplies,
+  shopKey,
   type Gazetteer,
   type City,
   type PlaceRow,
@@ -224,8 +226,8 @@ export async function placeKeys(
       const where = whereBought(row, own, around?.get(row.id) ?? [], gazetteer, loan, cityNamed);
       if (where.countries.length === 0) continue;
       const cells = where.cells ? [...where.cells].sort((a, b) => a - b) : null;
-      for (const name of new Set([...names, ...where.names])) {
-        const at = JSON.stringify([name, where.countries, cells]);
+      for (const name of byShopKey([...names, ...where.names])) {
+        const at = JSON.stringify([shopKey(name), where.countries, cells]);
         let answer = asked.get(at);
         if (!answer) asked.set(at, (answer = places.find(name, where.countries, where.cells)));
         const found = await answer;

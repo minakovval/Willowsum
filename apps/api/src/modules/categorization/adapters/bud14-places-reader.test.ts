@@ -120,6 +120,25 @@ describe("BUD-14@main-flows AC23: a base that cannot answer is «not known», ne
     expect(await reader.find("Koszyk", ["PL"])).toBeNull();
   });
 
+  it("a file longer than index.json says, or outside the directory", async () => {
+    const base = path.join(dir, "base");
+    mkdirSync(base);
+    const inner = placesReader(base);
+    try {
+      await writePlacesBase(base, { PL: { Koszyk: ["cafes"] }, CZ: { Koszyk: ["cafes"] } });
+      writeFileSync(path.join(base, "PL.places"), "x", { flag: "a" });
+      expect(await inner.find("Koszyk", ["PL"])).toBeNull();
+      // An index that names a path as a country.
+      renameSync(path.join(base, "CZ.places"), path.join(dir, "CZ.places"));
+      const index = JSON.parse(readFileSync(path.join(base, "index.json"), "utf8"));
+      index.countries["../CZ"] = index.countries.CZ;
+      writeFileSync(path.join(base, "index.json"), JSON.stringify(index));
+      expect(await inner.find("Koszyk", ["../CZ"])).toEqual([]);
+    } finally {
+      await inner.close();
+    }
+  });
+
   it("reads the new release once index.json changes", async () => {
     await writePlacesBase(dir, base, { label: "one" });
     expect(await reader.find("Koszyk", ["PL"])).toEqual(["cafes"]);
