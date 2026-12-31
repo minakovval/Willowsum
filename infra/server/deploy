@@ -239,7 +239,7 @@ start_slot() { # start_slot <a|b>
 # read-only. The image is never run: a stopped container is made from it and `docker cp` streams the folder out. The tree
 # is not trusted: the stream is cut at $site_cap bytes and only plain files and folders are unpacked, at most
 # $site_files of them. 0: in place; 2: the image holds no web app; 1: refused, the reason in $site_why.
-domain=willowsum.mina.yachts # the proxy's site (Caddyfile), checked through this server itself
+domain=app.mirasum.com # the proxy's site (Caddyfile), checked through this server itself
 site_cap=$((100 * 1024 * 1024))
 site_files=5000
 site_why=""

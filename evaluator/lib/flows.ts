@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { confirmationLinkFor } from "./confirm-email.ts";
 
 /**
@@ -107,6 +107,24 @@ export async function addAccount(page: Page, account: NewAccount): Promise<void>
   await page.getByRole("button", { name: "Додати рахунок" }).last().click();
 }
 
+/** FIN-03@PoC FR 31: the payee field of an expense. Temporary: «Контрагент» goes once «Отримувач» is in main. */
+export const EXPENSE_PAYEE_FIELD = /^(Отримувач|Контрагент)/;
+
+/**
+ * Chooses an option of a drop-down by its visible name, whichever of the two controls of CMP-03@poc it is: the list
+ * that opens from a button (the searchable variant of long lists) or the native select. Anything else fails the step.
+ * Temporary for categories: their native select goes once the searchable list is in main.
+ */
+export async function chooseOption(page: Page, control: Locator, name: string): Promise<void> {
+  if ((await control.evaluate((element) => element.tagName)) === "SELECT") {
+    await control.selectOption({ label: name });
+    return;
+  }
+  await expect(control).toHaveAttribute("aria-haspopup", "listbox");
+  await control.click();
+  await page.getByRole("option", { name, exact: true }).click();
+}
+
 export interface NewExpense {
   amount: string;
   counterparty: string;
@@ -120,7 +138,7 @@ export async function addExpense(page: Page, expense: NewExpense): Promise<void>
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/Сума/).fill(expense.amount);
   await dialog.getByRole("button", { name: "Далі" }).click();
-  await dialog.getByRole("button", { name: /^Контрагент/ }).click();
+  await dialog.getByRole("button", { name: EXPENSE_PAYEE_FIELD }).click();
   await page.keyboard.type(expense.counterparty);
   await page.getByText(`Додати «${expense.counterparty}»`).click();
   await dialog.getByRole("button", { name: /^Категорія/ }).click();

@@ -3147,6 +3147,13 @@ stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must 
   max-block-size: min(calc(var(--ws-space-8) * 5), var(--ws-panel-room, 100vh));
 }
 
+/* An opened menu its card would cut is a layer the same way (MenuButton); it holds the focus itself. */
+.ws-menu[data-layer] {
+  position: fixed;
+  margin-block: var(--ws-space-1);
+  max-block-size: var(--ws-panel-room, 100vh);
+}
+
 /* The search field of the panel: 36 px with a 16 px magnifier. */
 .ws-select-search {
   display: flex;
