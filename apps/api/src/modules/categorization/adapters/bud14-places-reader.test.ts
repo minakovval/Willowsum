@@ -78,6 +78,15 @@ describe("BUD-14@main-flows AC26: the cities built into the product", () => {
     expect(cities("valencia").length).toBeGreaterThan(1);
     expect(cities("zielony koszyk")).toEqual([]);
   });
+
+  it("every name in the file is folded as shopKey folds a bank's text now, so the look-up can find it", () => {
+    const { countries } = JSON.parse(readFileSync(new URL("./cities.json", import.meta.url), "utf8")) as {
+      countries: Record<string, [string, number, number][]>;
+    };
+    const names = Object.values(countries).flatMap((cities) => cities.flatMap(([list]) => list.split("|")));
+    expect(names.length).toBeGreaterThan(30_000);
+    expect(names.filter((name) => shopKey(name) !== name)).toEqual([]);
+  });
 });
 
 describe("BUD-14@main-flows AC23: a base that cannot answer is «not known», never a failure", () => {
