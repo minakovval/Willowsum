@@ -1,6 +1,6 @@
 import { useT } from "@willowsum/i18n";
 import { NoAccessState } from "@willowsum/ui";
-import { START_PATH } from "../routing/routes.ts";
+import { HOME_PATH } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { AppLayout } from "./AppLayout.tsx";
@@ -19,7 +19,7 @@ export function NoAccessPage() {
         <NoAccessState
           title={t("noAccess.title")}
           text={t("noAccess.body")}
-          action={{ label: t("noAccess.home"), href: hrefFor(START_PATH) }}
+          action={{ label: t("noAccess.home"), href: hrefFor(HOME_PATH) }}
         />
       </div>
     </AppLayout>

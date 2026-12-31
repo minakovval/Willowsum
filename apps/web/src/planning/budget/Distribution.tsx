@@ -242,10 +242,8 @@ export function DistributionStep({
   const group = (title: string, hint: string | null, rows: readonly ReactNode[], action?: ReactNode) =>
     rows.length === 0 && !action ? null : (
       <div className="bud-wiz-group">
-        <h3 className="ws-text-eyebrow">
-          {title}
-          {hint ? <span className="ws-muted"> {hint}</span> : null}
-        </h3>
+        <h3 className="ws-text-eyebrow">{title}</h3>
+        {hint ? <p className="ws-muted ws-measure">{hint}</p> : null}
         {rows}
         {action}
       </div>
@@ -254,7 +252,7 @@ export function DistributionStep({
     r === null ? null : t("planning.budget.wizard.dist.debt.rate", { rate: `${formatNumber(locale, r)} %` });
   // The uncovered part is the plan's deficit (FR 15, AC17): the banner of «Бюджет» names it.
   const planText = (kind: "surplus" | "deficit") => (
-    <p className="ws-muted">
+    <p className="ws-muted ws-measure">
       {t(`planning.budget.wizard.dist.${d.planOn ? "planOnly" : "planOff"}.${kind}` as MessageKey, {
         amount: money(a.choice?.rest ?? b?.amount ?? a.limits),
       })}
@@ -330,7 +328,7 @@ export function DistributionStep({
         <h2 id="bud-wiz-h" className="ws-text-heading-2">
           {t("planning.budget.wizard.dist.surplus.title")}
         </h2>
-        <p className="ws-muted">
+        <p className="ws-muted ws-measure">
           {t("planning.budget.wizard.dist.surplus.lead", { amount: money(b.amount) })}
         </p>
         <dl className="bud-wiz-tiles">
@@ -386,7 +384,7 @@ export function DistributionStep({
       <h2 id="bud-wiz-h" className="ws-text-heading-2">
         {t("planning.budget.wizard.dist.deficit.title", { amount: money(b.amount) })}
       </h2>
-      <p className="ws-muted">{t("planning.budget.wizard.dist.deficit.lead")}</p>
+      <p className="ws-muted ws-measure">{t("planning.budget.wizard.dist.deficit.lead")}</p>
       <dl className="bud-wiz-tiles">
         {tile(t("planning.budget.wizard.dist.income"), money(a.incomePlan))}
         {tile(t("planning.budget.wizard.dist.limits"), money(a.limits))}

@@ -11,7 +11,7 @@ describe("S-029 «Немає доступу»", () => {
     window.location.hash = `#${NO_ACCESS_PATH}`;
   });
 
-  it("DS-01@poc FR 9, DAT-05@poc FR 6: the route shows one h1, the board's text and «На Головну» to the start page", async () => {
+  it("DS-01@poc FR 9, DAT-05@poc FR 6: the route shows one h1, the board's text and «На Головну» to «Головна»", async () => {
     render(<App />);
     expect(resolveRoute(NO_ACCESS_PATH).kind).toBe("noAccess");
     expect((await screen.findAllByRole("heading", { level: 1 })).map((h) => h.textContent)).toEqual([
@@ -23,7 +23,7 @@ describe("S-029 «Немає доступу»", () => {
       ),
     ).toBeTruthy();
     const home = screen.getByRole("link", { name: "На Головну" });
-    expect(home.getAttribute("href")).toMatch(/^#\//);
+    expect(home.getAttribute("href")).toBe("#/home/overview");
     expect(document.title).toContain("Немає доступу");
   });
 

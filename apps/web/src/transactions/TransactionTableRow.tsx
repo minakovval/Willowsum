@@ -37,7 +37,7 @@ export function transactionTableRow(t: Translate, locale: Locale, row: ListRow, 
       fromGoal: item.fromGoal,
       // The type column says «переказ»: no mark beside the name (canvas ScreenTransactions, rule 3).
       transfer: false,
-      type: isTransfer ? "transfer" : item.type,
+      type: isTransfer ? "transfer" : row.refund ? "refund" : item.type,
       split: item.split ? (item.split.mode === "months" ? item.split.parts.length : true) : undefined,
       tags: item.tags.map((tag) => tag.name),
       note: item.note !== null && item.note !== "",
