@@ -367,8 +367,10 @@ describe("the checker of the questions, on fake engines", () => {
       notRead: true,
       rows: "№18",
     };
-    expect(pack(good)).toEqual({ questions: 0 });
+    expect(pack(good)).toBe(0);
     expect(unpack(pack(good))).toEqual(good);
+    expect(unpack(2)).toEqual({ ...good, questions: 2 });
+    expect(unpack({ questions: 2 })).toEqual({ ...good, questions: 2 });
     expect(pack(full)).toEqual(full);
     expect(unpack(pack(full))).toEqual(full);
     expect(() => unpack({ questions: 0, wrnog: ["date"] } as StoredEntry)).toThrow("no key «wrnog»");

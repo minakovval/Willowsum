@@ -1,24 +1,14 @@
 {
   "open": {
-    "ae-dirham.csv": {
-      "questions": 0
-    },
-    "au-no-header.csv": {
-      "questions": 0
-    },
+    "ae-dirham.csv": 0,
+    "au-no-header.csv": 0,
     "bd-bengali-digits.csv": {
       "questions": 0,
       "notRead": true
     },
-    "be-nl-semicolon.csv": {
-      "questions": 2
-    },
-    "bh-three-decimals.csv": {
-      "questions": 0
-    },
-    "bo-comma-in-quotes.csv": {
-      "questions": 1
-    },
+    "be-nl-semicolon.csv": 2,
+    "bh-three-decimals.csv": 0,
+    "bo-comma-in-quotes.csv": 1,
     "br-card-sign.csv": {
       "questions": 1,
       "contradicted": ["amount"],
@@ -38,15 +28,9 @@
       "contradicted": ["amount", "direction", "direction", "direction"],
       "rows": "№19"
     },
-    "ca-fr.csv": {
-      "questions": 1
-    },
-    "ch-apostrophe.csv": {
-      "questions": 1
-    },
-    "cl-no-decimals.csv": {
-      "questions": 1
-    },
+    "ca-fr.csv": 1,
+    "ch-apostrophe.csv": 1,
+    "cl-no-decimals.csv": 1,
     "cn-gbk-alipay.csv": {
       "questions": 1,
       "contradicted": ["amount"],
@@ -58,44 +42,26 @@
       "currency": "unnoticed",
       "rows": "№13, №15"
     },
-    "co-pesos.csv": {
-      "questions": 1
-    },
+    "co-pesos.csv": 1,
     "cr-colones.csv": {
       "questions": 1,
       "currency": "unnoticed",
       "rows": "№15"
     },
-    "cz-kc-cp1250.csv": {
-      "questions": 1
-    },
-    "de-sparkasse-camtcsv.csv": {
-      "questions": 1
-    },
-    "de-trailing-minus.csv": {
-      "questions": 1
-    },
-    "dk-dash-date.csv": {
-      "questions": 1
-    },
+    "cz-kc-cp1250.csv": 1,
+    "de-sparkasse-camtcsv.csv": 1,
+    "de-trailing-minus.csv": 1,
+    "dk-dash-date.csv": 1,
     "do-pesos.csv": {
       "questions": 1,
       "currency": "unnoticed",
       "noAnswer": ["amount"],
       "rows": "№15, №18"
     },
-    "dz-french-arabic.csv": {
-      "questions": 0
-    },
-    "ec-dollars-dc.csv": {
-      "questions": 0
-    },
-    "es-importe-saldo.csv": {
-      "questions": 1
-    },
-    "et-birr.csv": {
-      "questions": 1
-    },
+    "dz-french-arabic.csv": 0,
+    "ec-dollars-dc.csv": 0,
+    "es-importe-saldo.csv": 1,
+    "et-birr.csv": 1,
     "et-ethiopic.csv": {
       "questions": 2,
       "contradicted": ["old-year"],
@@ -111,23 +77,15 @@
       "currency": "unnoticed",
       "rows": "№15"
     },
-    "gb-card-debt.csv": {
-      "questions": 1
-    },
+    "gb-card-debt.csv": 1,
     "gb-nationwide-pound.csv": {
       "questions": 2,
       "currency": "unnoticed",
       "rows": "№15"
     },
-    "ge-lari.csv": {
-      "questions": 1
-    },
-    "gh-cedi.csv": {
-      "questions": 1
-    },
-    "global-app-datetime.csv": {
-      "questions": 1
-    },
+    "ge-lari.csv": 1,
+    "gh-cedi.csv": 1,
+    "global-app-datetime.csv": 1,
     "global-camt053.xml": {
       "questions": 0,
       "notRead": true
@@ -136,18 +94,10 @@
       "questions": 0,
       "notRead": true
     },
-    "global-multicurrency.csv": {
-      "questions": 0
-    },
-    "gr-cp1253.csv": {
-      "questions": 0
-    },
-    "gt-quetzales.csv": {
-      "questions": 0
-    },
-    "hk-en.csv": {
-      "questions": 1
-    },
+    "global-multicurrency.csv": 0,
+    "gr-cp1253.csv": 0,
+    "gt-quetzales.csv": 0,
+    "hk-en.csv": 1,
     "hu-huf-integer.csv": {
       "questions": 1,
       "contradicted": ["amount"],
@@ -161,77 +111,53 @@
       "noAnswer": ["year"],
       "rows": "№15, №17"
     },
-    "id-debit-kredit.csv": {
-      "questions": 0
-    },
-    "ie-debit-credit.csv": {
-      "questions": 1
-    },
+    "id-debit-kredit.csv": 0,
+    "ie-debit-credit.csv": 1,
     "il-cp1255.csv": {
       "questions": 2,
       "currency": "unnoticed",
       "noAnswer": ["amount"],
       "rows": "№15, №18"
     },
-    "in-hdfc-like.csv": {
-      "questions": 2
-    },
+    "in-hdfc-like.csv": 2,
     "in-lakh-tsv.csv": {
       "questions": 2,
       "noAnswer": ["amount"],
       "rows": "№18"
     },
-    "iq-1256.csv": {
-      "questions": 2
-    },
+    "iq-1256.csv": 2,
     "ir-solar-utf16.csv": {
       "questions": 0,
       "notRead": true
     },
-    "is-zero-decimals.csv": {
-      "questions": 1
-    },
+    "is-zero-decimals.csv": 1,
     "it-two-sections.csv": {
       "questions": 6,
       "currency": "unnoticed",
       "noAnswer": ["amount"],
       "rows": "№15, №18"
     },
-    "jo-three-decimals.csv": {
-      "questions": 1
-    },
+    "jo-three-decimals.csv": 1,
     "jp-fullwidth.csv": {
       "questions": 0,
       "notRead": true
     },
-    "jp-sjis-yen.csv": {
-      "questions": 2
-    },
+    "jp-sjis-yen.csv": 2,
     "jp-wareki.csv": {
       "questions": 2,
       "noAnswer": ["amount"],
       "rows": "№18"
     },
-    "ke-mobile-money.csv": {
-      "questions": 0
-    },
-    "kr-euckr-won.csv": {
-      "questions": 1
-    },
+    "ke-mobile-money.csv": 0,
+    "kr-euckr-won.csv": 1,
     "kw-three-decimals.csv": {
       "questions": 3,
       "contradicted": ["amount", "number"],
       "rows": "нова"
     },
-    "lb-iso-8859-6.csv": {
-      "questions": 1
-    },
-    "lk-rupee.csv": {
-      "questions": 1
-    },
-    "ly-three-decimals-comma.csv": {
-      "questions": 1
-    },
+    "lb-iso-8859-6.csv": 1,
+    "lk-rupee.csv": 1,
+    "ly-three-decimals-comma.csv": 1,
     "ma-dirham-fr.csv": {
       "questions": 1,
       "noAnswer": ["amount"],
@@ -252,12 +178,8 @@
       "currency": "unnoticed",
       "rows": "№15"
     },
-    "nl-af-bij.csv": {
-      "questions": 1
-    },
-    "no-ut-inn.csv": {
-      "questions": 2
-    },
+    "nl-af-bij.csv": 1,
+    "no-ut-inn.csv": 2,
     "pe-soles.csv": {
       "questions": 1,
       "noAnswer": ["amount"],
@@ -268,32 +190,18 @@
       "currency": "unnoticed",
       "rows": "№15"
     },
-    "pk-mmm.csv": {
-      "questions": 1
-    },
-    "pl-cp1250-english.csv": {
-      "questions": 1
-    },
-    "pl-mbank-cp1250.csv": {
-      "questions": 1
-    },
+    "pk-mmm.csv": 1,
+    "pl-cp1250-english.csv": 1,
+    "pl-mbank-cp1250.csv": 1,
     "py-guaranies.csv": {
       "questions": 1,
       "noAnswer": ["amount"],
       "rows": "№18"
     },
-    "qa-bilingual.csv": {
-      "questions": 0
-    },
-    "ro-debit-credit.csv": {
-      "questions": 2
-    },
-    "ru-cp1251.csv": {
-      "questions": 1
-    },
-    "ru-dos-cp866.csv": {
-      "questions": 3
-    },
+    "qa-bilingual.csv": 0,
+    "ro-debit-credit.csv": 2,
+    "ru-cp1251.csv": 1,
+    "ru-dos-cp866.csv": 3,
     "ru-failed-row.csv": {
       "questions": 4,
       "contradicted": ["amount", "state", "state"],
@@ -305,24 +213,16 @@
       "questions": 0,
       "notRead": true
     },
-    "se-unicode-minus.csv": {
-      "questions": 1
-    },
-    "th-buddhist-874.csv": {
-      "questions": 0
-    },
-    "tr-cp1254-tl.csv": {
-      "questions": 1
-    },
+    "se-unicode-minus.csv": 1,
+    "th-buddhist-874.csv": 0,
+    "tr-cp1254-tl.csv": 1,
     "ua-1c-koi8u.csv": {
       "questions": 4,
       "contradicted": ["amount", "encoding"],
       "wrong": ["extra"],
       "rows": "нова"
     },
-    "ua-card-cp1251.csv": {
-      "questions": 0
-    },
+    "ua-card-cp1251.csv": 0,
     "ua-cards-xlsx.xlsx": {
       "questions": 3,
       "contradicted": ["accounts-split"],
@@ -333,9 +233,7 @@
       "noAnswer": ["direction"],
       "rows": "№18"
     },
-    "us-chase-like.csv": {
-      "questions": 1
-    },
+    "us-chase-like.csv": 1,
     "us-paren-summary.csv": {
       "questions": 0,
       "currency": "unnoticed",
@@ -345,52 +243,26 @@
       "questions": 0,
       "notRead": true
     },
-    "us-whole-units.csv": {
-      "questions": 1
-    },
-    "uy-pesos.csv": {
-      "questions": 1
-    },
-    "vn-dong.csv": {
-      "questions": 1
-    },
-    "za-space-dot.csv": {
-      "questions": 0
-    }
+    "us-whole-units.csv": 1,
+    "uy-pesos.csv": 1,
+    "vn-dong.csv": 1,
+    "za-space-dot.csv": 0
   },
   "synthetic": {
-    "uk-type-words.csv": {
-      "questions": 3
-    },
-    "en-type-words.csv": {
-      "questions": 3
-    },
-    "en-sale-return.csv": {
-      "questions": 3
-    },
-    "uk-type-unknown.csv": {
-      "questions": 3
-    },
-    "en-plus-only-income.csv": {
-      "questions": 1
-    },
-    "uk-mixed-signs.csv": {
-      "questions": 1
-    },
+    "uk-type-words.csv": 3,
+    "en-type-words.csv": 3,
+    "en-sale-return.csv": 3,
+    "uk-type-unknown.csv": 3,
+    "en-plus-only-income.csv": 1,
+    "uk-mixed-signs.csv": 1,
     "en-no-signs.csv": {
       "questions": 1,
       "contradicted": ["amount"],
       "rows": "№19"
     },
-    "uk-debit-credit.csv": {
-      "questions": 2
-    },
-    "en-debit-credit.csv": {
-      "questions": 2
-    },
-    "uk-expenses-income.csv": {
-      "questions": 2
-    },
+    "uk-debit-credit.csv": 2,
+    "en-debit-credit.csv": 2,
+    "uk-expenses-income.csv": 2,
     "uk-header-sign.csv": {
       "questions": 2,
       "contradicted": ["delimiter"],
@@ -402,45 +274,25 @@
       "currency": "unnoticed",
       "rows": "№15"
     },
-    "en-header-code.csv": {
-      "questions": 1
-    },
-    "uk-header-word.csv": {
-      "questions": 2
-    },
+    "en-header-code.csv": 1,
+    "uk-header-word.csv": 2,
     "en-sign-in-cells.csv": {
       "questions": 1,
       "currency": "unnoticed",
       "rows": "№15"
     },
-    "uk-currency-above.csv": {
-      "questions": 2
-    },
-    "en-currency-column.csv": {
-      "questions": 1
-    },
+    "uk-currency-above.csv": 2,
+    "en-currency-column.csv": 1,
     "uk-no-year.csv": {
       "questions": 2,
       "contradicted": ["amount", "delimiter"],
       "rows": "№17, №18"
     },
-    "en-no-year-period.csv": {
-      "questions": 1
-    },
-    "en-order-open.csv": {
-      "questions": 1
-    },
-    "uk-two-dates.csv": {
-      "questions": 1
-    },
-    "en-two-amounts.csv": {
-      "questions": 1
-    },
-    "uk-amount-balance.csv": {
-      "questions": 1
-    },
-    "en-pipe.txt": {
-      "questions": 1
-    }
+    "en-no-year-period.csv": 1,
+    "en-order-open.csv": 1,
+    "uk-two-dates.csv": 1,
+    "en-two-amounts.csv": 1,
+    "uk-amount-balance.csv": 1,
+    "en-pipe.txt": 1
   }
 }

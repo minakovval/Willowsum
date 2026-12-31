@@ -213,8 +213,11 @@ export interface Entry extends FileQuestions {
 
 export type QuestionsBaseline = Readonly<Record<string, Entry>>;
 
-/** An entry as the baseline file holds it: the count, and only what differs from a file with nothing to tell. */
-export type StoredEntry = Pick<Entry, "questions"> & Partial<Omit<Entry, "questions">>;
+/**
+ * An entry as the baseline file holds it: the count, and only what differs from a file with nothing to tell. With
+ * nothing else to hold, it is the count alone, a plain number.
+ */
+export type StoredEntry = number | (Pick<Entry, "questions"> & Partial<Omit<Entry, "questions">>);
 
 const EMPTY: Omit<Entry, "questions" | "rows"> = {
   contradicted: [],
@@ -229,11 +232,12 @@ export function pack(entry: Entry): StoredEntry {
     ([key, value]) =>
       key === "questions" || JSON.stringify(value) !== JSON.stringify(EMPTY[key as keyof typeof EMPTY]),
   );
-  return Object.fromEntries(told) as unknown as StoredEntry;
+  return told.length === 1 ? entry.questions : (Object.fromEntries(told) as unknown as StoredEntry);
 }
 
 /** The defaults filled back in. A key the entry does not have throws: a typo must not read as «no defect». */
 export function unpack(stored: StoredEntry): Entry {
+  if (typeof stored === "number") return { ...EMPTY, questions: stored };
   for (const key of Object.keys(stored))
     if (key !== "questions" && key !== "rows" && !Object.hasOwn(EMPTY, key))
       throw new Error(`the baseline knows no key «${key}»`);
