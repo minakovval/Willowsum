@@ -35,3 +35,38 @@ describe("CMP-02@ds FR 17: a dash with spaces does not hide a card", () => {
     expect(findAccountNumberInPaste(text)).toEqual({ kind: "card", last4: "1111" });
   });
 });
+
+describe("CMP-02@ds FR 17: an account number is not cut to four digits of a card", () => {
+  const digits = (n: number, length: number) =>
+    String((n * 7919 * 104729) % 10 ** length).padStart(length, "0");
+  const fours = (text: string) => text.match(/.{1,4}/g) ?? [];
+  const ukrainian = (n: number) => {
+    const rest = `322313${digits(n, 12)}${digits(n + 7, 7)}`;
+    const check = [...Array(100).keys()].map((c) => String(c).padStart(2, "0"));
+    return `UA${check.find((c) => ibanValid(`UA${c}${rest}`)) ?? ""}${rest}`;
+  };
+
+  it.each<[string, (n: number) => string]>([
+    ["Hungarian 8-8-8", (n) => `${digits(n, 8)}-${digits(n + 1, 8)}-${digits(n + 2, 8)}`],
+    [
+      "Spanish 4 4 2 10",
+      (n) => `${digits(n, 4)} ${digits(n + 1, 4)} ${digits(n + 2, 2)} ${digits(n + 3, 10)}`,
+    ],
+    ["Polish with a typing error", (n) => `61 ${fours(digits(n, 12) + digits(n + 1, 12)).join(" ")}`],
+    ["bank code and account", (n) => `МФО 305299. ${digits(n, 10)}`],
+    ["Ukrainian IBAN with spaced dashes", (n) => fours(ukrainian(n)).join(" - ")],
+  ])("%s", (_, numberOf) => {
+    for (let n = 1; n <= 200; n++) expect(findAccountNumberInPaste(numberOf(n)), numberOf(n)).toBeNull();
+  });
+
+  it.each([
+    "4111 1111 1111 1111 1227 123",
+    "4111111111111111 1227",
+    "4111 - 1111 - 1111 - 1111 12/27",
+    "№ 48 4111 - 1111 - 1111 - 1111",
+    "3782 - 822463 - 10005",
+    "41111111 11111111",
+  ])("but the card «%s» is", (text) => {
+    expect(findAccountNumberInPaste(text)).toMatchObject({ kind: "card" });
+  });
+});
