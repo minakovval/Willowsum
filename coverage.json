@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-31T08:28:49.946Z",
-  "sha": "2cfd760b322c2f93fc5b425e9c46443904da6aa8",
+  "generatedAt": "2026-12-31T09:20:42.727Z",
+  "sha": "70c57c2baec25c3b0b0043000da41eec81cdc2b8",
   "releases": [
     {
       "release": "PoC",
@@ -109,11 +109,11 @@
       "slices": 69,
       "FR": {
         "covered": 603,
-        "total": 706
+        "total": 707
       },
       "AC": {
         "covered": 468,
-        "total": 570
+        "total": 571
       },
       "EC": {
         "covered": 71,
@@ -121,7 +121,7 @@
       },
       "items": {
         "covered": 1142,
-        "total": 1359
+        "total": 1361
       }
     },
     {
@@ -173,7 +173,7 @@
       },
       "AC": {
         "covered": 352,
-        "total": 414
+        "total": 415
       },
       "EC": {
         "covered": 29,
@@ -181,7 +181,7 @@
       },
       "items": {
         "covered": 709,
-        "total": 848
+        "total": 849
       }
     },
     {
@@ -8751,11 +8751,11 @@
     "slices": 69,
     "FR": {
       "covered": 603,
-      "total": 706
+      "total": 707
     },
     "AC": {
       "covered": 468,
-      "total": 570
+      "total": 571
     },
     "EC": {
       "covered": 71,
@@ -8763,7 +8763,7 @@
     },
     "items": {
       "covered": 1142,
-      "total": 1359
+      "total": 1361
     },
     "features": [
       {
@@ -9478,7 +9478,7 @@
         },
         "AC": {
           "covered": 7,
-          "total": 7
+          "total": 8
         },
         "EC": {
           "covered": 0,
@@ -9486,10 +9486,10 @@
         },
         "items": {
           "covered": 14,
-          "total": 14
+          "total": 15
         },
         "fingerprintErrors": 0,
-        "status": "готово"
+        "status": "у роботі"
       },
       {
         "id": "CMP-71",
@@ -10124,7 +10124,7 @@
         "block": "screens",
         "FR": {
           "covered": 2,
-          "total": 4
+          "total": 5
         },
         "AC": {
           "covered": 0,
@@ -10136,7 +10136,7 @@
         },
         "items": {
           "covered": 2,
-          "total": 6
+          "total": 7
         },
         "fingerprintErrors": 0,
         "status": "у роботі"
