@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode, type ClipboardEvent } from "react";
-import { type operations, newIdempotencyKey } from "@willowsum/api-contract";
+import { newIdempotencyKey, type operations } from "@willowsum/api-contract";
 import { useI18n, type Locale, type MessageKey } from "@willowsum/i18n";
 import {
   amountErrorText,
@@ -20,91 +20,27 @@ import {
   useAmountPaste,
   useRefusedDates,
 } from "@willowsum/ui";
-import { type Outcome, outcome, useAuthApi } from "../auth/api.ts";
+import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { failureOf } from "../auth/failure.ts";
+import { AppLayout } from "../pages/AppLayout.tsx";
+import { ChildHeader } from "../pages/SectionPage.tsx";
 import { RECURRING, type ChildDef } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useUnsavedGuard } from "../routing/useUnsavedGuard.ts";
-import { FREQUENCIES, type FormChoices, type Frequency, loadFormChoices, useLoad } from "./data.ts";
-import { FREQUENCY_KEYS } from "./format.ts";
-import { AppLayout } from "../pages/AppLayout.tsx";
-import { ChildHeader } from "../pages/SectionPage.tsx";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
+import { FIELD_LABELS, SavedField, savedText, type SavedKey } from "./conflict.tsx";
+import { FREQUENCIES, loadFormChoices, useLoad, type FormChoices, type Frequency } from "./data.ts";
+import { FREQUENCY_KEYS } from "./format.ts";
 import { LoadError } from "./LoadError.tsx";
 import { WithSpaceToday } from "../space/today.tsx";
 
 /**
  * BUD-07@PoC FR 6, S-141 «Додати вручну»: name, amount, frequency, anchor date, category, account, end date, type,
- * «Підписка» and «Змінна сума».
+ * «Підписка» and «Змінна сума». The canvas has no board for this form (PR body, owner question): it follows the
+ * fields of the payment details (PocPlanRecurringPayment) and the minimal fields of the sign-in cards (CMP-02).
+ * «Змінити платіж» (FR 23) is the same form.
  */
-export function NewRecurringPaymentPage({ child, today }: { child: ChildDef; today?: string }) {
-  const { t } = useI18n();
-  const title = t(child.title);
-  useDocumentTitle(title);
-  const { result, reload } = useLoad(loadFormChoices);
-  return (
-    <AppLayout sectionId={RECURRING.sectionId} pageId={RECURRING.id}>
-      <ChildHeader child={child} title={title} />
-      <section className="ws-card rec-card rec-form-card">
-        {result.state === "ready" ? (
-          // ARC-03@PoC FR 7: the anchor date starts on the space's «сьогодні».
-          <WithSpaceToday today={today}>
-            {(day) => <NewPaymentForm today={day} choices={result.data} />}
-          </WithSpaceToday>
-        ) : result.state === "error" ? (
-          <LoadError failure={result.failure} onRetry={reload} />
-        ) : (
-          <Skeleton variant="text" lines={6} />
-        )}
-      </section>
-    </AppLayout>
-  );
-}
-
-function NewPaymentForm({ today, choices }: { today: string; choices: FormChoices }) {
-  const api = useAuthApi();
-  // The same request keeps its key on a retry (ARC-07 FR 4); a changed request takes a new one.
-  const sent = useRef<{ body: string; key: string } | null>(null);
-  const start = (): Values => ({
-    name: "",
-    amount: "",
-    currency: "EUR",
-    frequency: "month",
-    anchorDate: today,
-    type: "expense",
-    categoryId: "",
-    accountId: "",
-    endDate: "",
-    subscription: false,
-    variable: false,
-  });
-  const send = (body: Changes) => {
-    const text = JSON.stringify(body);
-    if (sent.current?.body !== text) sent.current = { body: text, key: newIdempotencyKey() };
-    return outcome(
-      api.POST("/v1/recurring/payments", {
-        params: { header: { "Idempotency-Key": sent.current.key } },
-        body: body as Body,
-      }),
-    );
-  };
-  return (
-    <PaymentForm
-      today={today}
-      choices={choices}
-      start={start}
-      send={send}
-      onSaved={() => window.location.assign(hrefFor(RECURRING.path))}
-    />
-  );
-}
-
-/**
- * The form of a regular payment: «Додати вручну» (BUD-07@PoC FR 6) and «Змінити платіж» (FR 23). The canvas has no
- * board for it: it follows the fields of the payment details (PocPlanRecurringPayment) and the minimal fields of the
- * sign-in cards (CMP-02).
- */
-export type Body = operations["createRecurringPayment"]["requestBody"]["content"]["application/json"];
+type Body = operations["createRecurringPayment"]["requestBody"]["content"]["application/json"];
 /** The fields of a `PATCH`; `version` is added by the page that read the payment. */
 export type Changes = Partial<Body>;
 type Field = "name" | "amount" | "currency" | "anchorDate" | "endDate" | "categoryId" | "accountId";
@@ -166,7 +102,7 @@ function check(v: Values, locale: Locale): Errors {
 }
 
 /** «Додати вручну» sends the whole payment. */
-export function bodyOf(v: Values, locale: Locale): Required<Body> {
+function bodyOf(v: Values, locale: Locale): Required<Body> {
   return {
     name: v.name.trim(),
     amount: { amount: amountOf(v, locale) ?? "", currency: v.currency },
@@ -179,6 +115,68 @@ export function bodyOf(v: Values, locale: Locale): Required<Body> {
     subscription: v.subscription,
     variable: v.variable,
   };
+}
+
+export function NewRecurringPaymentPage({ child, today }: { child: ChildDef; today?: string }) {
+  const { t } = useI18n();
+  const title = t(child.title);
+  useDocumentTitle(title);
+  const { result, reload } = useLoad(loadFormChoices);
+  return (
+    <AppLayout sectionId={RECURRING.sectionId} pageId={RECURRING.id}>
+      <ChildHeader child={child} title={title} />
+      <section className="ws-card rec-card rec-form-card">
+        {result.state === "ready" ? (
+          // ARC-03@PoC FR 7: the anchor date starts on the space's «сьогодні».
+          <WithSpaceToday today={today}>
+            {(day) => <NewPaymentForm today={day} choices={result.data} />}
+          </WithSpaceToday>
+        ) : result.state === "error" ? (
+          <LoadError failure={result.failure} onRetry={reload} />
+        ) : (
+          <Skeleton variant="text" lines={6} />
+        )}
+      </section>
+    </AppLayout>
+  );
+}
+
+function NewPaymentForm({ today, choices }: { today: string; choices: FormChoices }) {
+  const api = useAuthApi();
+  // The same request keeps its key on a retry (ARC-07 FR 4); a changed request takes a new one.
+  const sent = useRef<{ body: string; key: string } | null>(null);
+  const start = (): Values => ({
+    name: "",
+    amount: "",
+    currency: "EUR",
+    frequency: "month",
+    anchorDate: today,
+    type: "expense",
+    categoryId: "",
+    accountId: "",
+    endDate: "",
+    subscription: false,
+    variable: false,
+  });
+  const send = (body: Changes) => {
+    const text = JSON.stringify(body);
+    if (sent.current?.body !== text) sent.current = { body: text, key: newIdempotencyKey() };
+    return outcome(
+      api.POST("/v1/recurring/payments", {
+        params: { header: { "Idempotency-Key": sent.current.key } },
+        body: body as Body,
+      }),
+    );
+  };
+  return (
+    <PaymentForm
+      today={today}
+      choices={choices}
+      start={start}
+      send={send}
+      onSaved={() => window.location.assign(hrefFor(RECURRING.path))}
+    />
+  );
 }
 
 /** A decimal string without the zeros that change nothing: «042.50» and «42.5» are one amount. */
@@ -283,6 +281,9 @@ export function PaymentForm({
   const [reading, setReading] = useState(false);
   const [readFailed, setReadFailed] = useState<MessageKey | null>(null);
   const [refreshed, setRefreshed] = useState(false);
+  // After a conflict: the fields changed both here and elsewhere, and those changed only elsewhere.
+  const [both, setBoth] = useState<readonly SavedKey[]>([]);
+  const [elsewhere, setElsewhere] = useState<readonly SavedKey[]>([]);
   const refreshedRef = useRef<HTMLParagraphElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const hintId = useId();
@@ -404,6 +405,13 @@ export function PaymentForm({
     const next = await edit.reread();
     setReading(false);
     if ("ok" in next) return setReadFailed(failureOf(next).key);
+    const keysOf = (from: Values, to: Values) => Object.keys(changesOf(from, to, locale)) as SavedKey[];
+    const mine = keysOf(initial, v);
+    const theirs = keysOf(initial, next);
+    const differ = keysOf(next, v);
+    // A choice left open by an earlier conflict stays open.
+    setBoth(mine.filter((k) => differ.includes(k) && (theirs.includes(k) || both.includes(k))));
+    setElsewhere(theirs.filter((k) => !mine.includes(k)));
     setV(keepChanges(initial, v, next, locale));
     setInitial(next);
     setRefused({});
@@ -411,6 +419,33 @@ export function PaymentForm({
     setRefreshed(true);
     // The button that had the focus is gone.
     queueMicrotask(() => refreshedRef.current?.focus());
+  };
+
+  /** The saved value of a field to choose over the typed one, as words; null when there is nothing to choose. */
+  const savedOf = (k: SavedKey): string | null =>
+    changes && both.includes(k) && k in changes
+      ? savedText(t, locale, k, initial, amountOf(initial, locale), choices)
+      : null;
+  const take = (k: SavedKey) => {
+    if (k === "amount") amountPaste.clear();
+    setV((old) => ({
+      ...old,
+      // «Сума» with «Валюта»; a category goes with its type.
+      ...(k === "amount"
+        ? { amount: initial.amount, currency: initial.currency }
+        : k === "type"
+          ? { type: initial.type, categoryId: initial.categoryId }
+          : { [k]: initial[k] }),
+    }));
+    setRefused({});
+    // The button that had the focus is gone.
+    const box = formRef.current?.querySelector(`[data-field="${k}"]`);
+    queueMicrotask(() =>
+      (
+        box?.querySelector<HTMLElement>("input:checked") ??
+        box?.querySelector<HTMLElement>("input, select, button")
+      )?.focus(),
+    );
   };
 
   return (
@@ -422,145 +457,165 @@ export function PaymentForm({
       onSubmit={(e) => void submit(e)}
     >
       <RequiredHint />
-      <Text
-        label={t("recurring.form.name")}
-        required
-        value={v.name}
-        onChange={(x) => set("name", x)}
-        onBlur={leave("name")}
-        error={errorOf("name")}
-        maxLength={NAME_MAX}
-      />
-      <div className="rec-form-row">
+      <SavedField field="name" saved={savedOf("name")} onTake={take}>
         <Text
-          label={t("recurring.form.amount")}
+          label={t("recurring.form.name")}
           required
-          inputMode="decimal"
-          value={v.amount}
-          onChange={(x) => {
-            amountPaste.clear();
-            set("amount", x);
-          }}
-          onBlur={leave("amount")}
-          onPaste={currencyKnown ? amountPaste.onPaste : pasteUnread}
-          note={amountPaste.note}
-          error={errorOf("amount")}
-          errorText={amountPaste.error ?? (errorOf("amount") ? amountProblem() : undefined)}
+          value={v.name}
+          onChange={(x) => set("name", x)}
+          onBlur={leave("name")}
+          error={errorOf("name")}
+          maxLength={NAME_MAX}
         />
-        <Text
-          label={t("recurring.form.currency")}
-          required
-          value={v.currency}
-          onChange={(x) => {
-            amountPaste.clear();
-            set("currency", x.toUpperCase());
-          }}
-          onBlur={leave("currency")}
-          error={errorOf("currency")}
-          maxLength={3}
-        />
-      </div>
-      <fieldset className="rec-fieldset">
-        <legend className="auth-label">{t("recurring.form.type")}</legend>
-        <div className="rec-choice-row">
-          {(["expense", "income"] as const).map((type) => (
-            <label key={type} className="rec-choice">
-              <input
-                type="radio"
-                name="rec-type"
-                checked={v.type === type}
-                onChange={() =>
-                  setV((old) => ({
-                    ...old,
-                    type,
-                    categoryId: type === initial.type ? initial.categoryId : "",
-                  }))
-                }
-              />
-              <span>
-                {t(type === "expense" ? "recurring.form.type.expense" : "recurring.form.type.income")}
-              </span>
-            </label>
-          ))}
+      </SavedField>
+      <SavedField field="amount" saved={savedOf("amount")} onTake={take}>
+        <div className="rec-form-row">
+          <Text
+            label={t("recurring.form.amount")}
+            required
+            inputMode="decimal"
+            value={v.amount}
+            onChange={(x) => {
+              amountPaste.clear();
+              set("amount", x);
+            }}
+            onBlur={leave("amount")}
+            onPaste={currencyKnown ? amountPaste.onPaste : pasteUnread}
+            note={amountPaste.note}
+            error={errorOf("amount")}
+            errorText={amountPaste.error ?? (errorOf("amount") ? amountProblem() : undefined)}
+          />
+          <Text
+            label={t("recurring.form.currency")}
+            required
+            value={v.currency}
+            onChange={(x) => {
+              amountPaste.clear();
+              set("currency", x.toUpperCase());
+            }}
+            onBlur={leave("currency")}
+            error={errorOf("currency")}
+            maxLength={3}
+          />
         </div>
-      </fieldset>
+      </SavedField>
+      <SavedField field="type" saved={savedOf("type")} onTake={take}>
+        <fieldset className="rec-fieldset">
+          <legend className="auth-label">{t("recurring.form.type")}</legend>
+          <div className="rec-choice-row">
+            {(["expense", "income"] as const).map((type) => (
+              <label key={type} className="rec-choice">
+                <input
+                  type="radio"
+                  name="rec-type"
+                  checked={v.type === type}
+                  onChange={() =>
+                    setV((old) => ({
+                      ...old,
+                      type,
+                      categoryId: type === initial.type ? initial.categoryId : "",
+                    }))
+                  }
+                />
+                <span>
+                  {t(type === "expense" ? "recurring.form.type.expense" : "recurring.form.type.income")}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </SavedField>
       <div className="rec-form-row">
+        <SavedField field="frequency" saved={savedOf("frequency")} onTake={take}>
+          <Choice
+            label={t("recurring.form.frequency")}
+            required
+            value={v.frequency}
+            onChange={(x) => set("frequency", x as Frequency)}
+            options={FREQUENCIES.map((f) => ({ value: f, label: t(FREQUENCY_KEYS[f]) }))}
+          />
+        </SavedField>
+        <SavedField field="anchorDate" saved={savedOf("anchorDate")} onTake={take}>
+          <RefusedDates.Provider value={dates.report}>
+            <DateField
+              label={t("recurring.form.anchorDate")}
+              required
+              today={today}
+              value={v.anchorDate}
+              onChange={(x) => set("anchorDate", x)}
+              error={refused.anchorDate ? t(refused.anchorDate) : undefined}
+              hint={t("recurring.form.anchorHint")}
+            />
+          </RefusedDates.Provider>
+        </SavedField>
+      </div>
+      <SavedField field="categoryId" saved={savedOf("categoryId")} onTake={take}>
         <Choice
-          label={t("recurring.form.frequency")}
-          required
-          value={v.frequency}
-          onChange={(x) => set("frequency", x as Frequency)}
-          options={FREQUENCIES.map((f) => ({ value: f, label: t(FREQUENCY_KEYS[f]) }))}
+          label={t("recurring.form.category")}
+          value={v.categoryId}
+          onChange={(x) => set("categoryId", x)}
+          error={refused.categoryId}
+          none={t("recurring.noCategory")}
+          options={[
+            ...(unknownCategory
+              ? [{ value: initial.categoryId, label: t("recurring.edit.category.current") }]
+              : []),
+            ...categories.map((c) => ({ value: c.id, label: c.name })),
+          ]}
         />
+      </SavedField>
+      <SavedField field="accountId" saved={savedOf("accountId")} onTake={take}>
+        <Choice
+          label={t("recurring.form.account")}
+          value={v.accountId}
+          onChange={(x) => {
+            // Back to the payment's own account: its own currency, not the account's.
+            const currency =
+              x !== "" && x === initial.accountId ? initial.currency : choices.accounts.get(x)?.currency;
+            if (currency) amountPaste.clear();
+            setV((old) => ({ ...old, accountId: x, ...(currency ? { currency } : {}) }));
+            setRefused((old) => ({ ...old, accountId: undefined }));
+          }}
+          error={refused.accountId}
+          none={t("recurring.noAccount")}
+          options={[
+            ...(unknownAccount
+              ? [{ value: initial.accountId, label: t("recurring.edit.account.current") }]
+              : []),
+            ...accounts.map((a) => ({ value: a.id, label: a.label })),
+          ]}
+        />
+      </SavedField>
+      <SavedField field="endDate" saved={savedOf("endDate")} onTake={take}>
         <RefusedDates.Provider value={dates.report}>
           <DateField
-            label={t("recurring.form.anchorDate")}
-            required
+            label={t("recurring.form.endDate")}
             today={today}
-            value={v.anchorDate}
-            onChange={(x) => set("anchorDate", x)}
-            error={refused.anchorDate ? t(refused.anchorDate) : undefined}
-            hint={t("recurring.form.anchorHint")}
+            value={v.endDate}
+            onChange={(x) => set("endDate", x)}
+            // A date is committed on leaving the field or picking a day, so a wrong one is said then.
+            error={v.endDate && found.endDate ? t(found.endDate) : refused.endDate && t(refused.endDate)}
+            hint={t("recurring.form.endHint")}
           />
         </RefusedDates.Provider>
-      </div>
-      <Choice
-        label={t("recurring.form.category")}
-        value={v.categoryId}
-        onChange={(x) => set("categoryId", x)}
-        error={refused.categoryId}
-        none={t("recurring.noCategory")}
-        options={[
-          ...(unknownCategory
-            ? [{ value: initial.categoryId, label: t("recurring.edit.category.current") }]
-            : []),
-          ...categories.map((c) => ({ value: c.id, label: c.name })),
-        ]}
-      />
-      <Choice
-        label={t("recurring.form.account")}
-        value={v.accountId}
-        onChange={(x) => {
-          // Back to the payment's own account: its own currency, not the account's.
-          const currency =
-            x !== "" && x === initial.accountId ? initial.currency : choices.accounts.get(x)?.currency;
-          if (currency) amountPaste.clear();
-          setV((old) => ({ ...old, accountId: x, ...(currency ? { currency } : {}) }));
-          setRefused((old) => ({ ...old, accountId: undefined }));
-        }}
-        error={refused.accountId}
-        none={t("recurring.noAccount")}
-        options={[
-          ...(unknownAccount
-            ? [{ value: initial.accountId, label: t("recurring.edit.account.current") }]
-            : []),
-          ...accounts.map((a) => ({ value: a.id, label: a.label })),
-        ]}
-      />
-      <RefusedDates.Provider value={dates.report}>
-        <DateField
-          label={t("recurring.form.endDate")}
-          today={today}
-          value={v.endDate}
-          onChange={(x) => set("endDate", x)}
-          // A date is committed on leaving the field or picking a day, so a wrong one is said then.
-          error={v.endDate && found.endDate ? t(found.endDate) : refused.endDate && t(refused.endDate)}
-          hint={t("recurring.form.endHint")}
-        />
-      </RefusedDates.Provider>
+      </SavedField>
       <div className="rec-choice-row">
-        <label className="rec-choice">
-          <input
-            type="checkbox"
-            checked={v.subscription}
-            onChange={(e) => set("subscription", e.target.checked)}
-          />
-          <span>{t("recurring.form.subscription")}</span>
-        </label>
-        <label className="rec-choice">
-          <input type="checkbox" checked={v.variable} onChange={(e) => set("variable", e.target.checked)} />
-          <span>{t("recurring.form.variable")}</span>
-        </label>
+        <SavedField field="subscription" saved={savedOf("subscription")} onTake={take}>
+          <label className="rec-choice">
+            <input
+              type="checkbox"
+              checked={v.subscription}
+              onChange={(e) => set("subscription", e.target.checked)}
+            />
+            <span>{t("recurring.form.subscription")}</span>
+          </label>
+        </SavedField>
+        <SavedField field="variable" saved={savedOf("variable")} onTake={take}>
+          <label className="rec-choice">
+            <input type="checkbox" checked={v.variable} onChange={(e) => set("variable", e.target.checked)} />
+            <span>{t("recurring.form.variable")}</span>
+          </label>
+        </SavedField>
       </div>
       {loanHint ? (
         <p className="rec-loan-hint" id={hintId} role="note">
@@ -572,7 +627,18 @@ export function PaymentForm({
         <>
           <p className="ws-muted rec-form-note">{t("recurring.edit.note")}</p>
           <p className="rec-form-note rec-form-refreshed" role="status" ref={refreshedRef} tabIndex={-1}>
-            {refreshed ? t("recurring.edit.refreshed") : null}
+            {refreshed
+              ? [
+                  t("recurring.edit.refreshed"),
+                  ...(elsewhere.length > 0
+                    ? [
+                        t("recurring.edit.refreshed.elsewhere", {
+                          fields: elsewhere.map((k) => t(FIELD_LABELS[k])).join(", "),
+                        }),
+                      ]
+                    : []),
+                ].join(" ")
+              : null}
           </p>
         </>
       ) : null}

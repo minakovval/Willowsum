@@ -82,7 +82,7 @@ function EditPage({
       <ChildHeader child={child} title={title} />
       <section className="ws-card rec-card rec-form-card">
         {result.state === "error" ? (
-          <LoadError failure={result.failure} onRetry={reload} />
+          <LoadError failure={result.failure} onRetry={reload} titleKey="recurring.edit.error.title" />
         ) : result.state === "loading" ? (
           <Skeleton variant="text" lines={6} />
         ) : result.data.payment === null ? (

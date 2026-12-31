@@ -527,6 +527,14 @@ function PaymentActions({
     const o = await call;
     onDecided(o.ok ? done : `${t("recurring.action.error")} ${t(failureOf(o).key)}`);
   };
+  // FR 23: offered on every payment, a paused or cancelled one too, and first.
+  items.push({
+    id: "edit",
+    label: t("recurring.action.edit"),
+    ariaLabel: t("recurring.action.edit.named", { name: p.name }),
+    icon: "edit",
+    onSelect: () => window.location.assign(hrefFor(recurringEditPath(p.id))),
+  });
   for (const charge of overdue)
     items.push({
       id: `skip-${charge.dueOn}`,
@@ -568,14 +576,6 @@ function PaymentActions({
           t("recurring.notice.kept", { name: p.name }),
         ),
     });
-  // FR 23: offered on every payment, a paused or cancelled one too.
-  items.push({
-    id: "edit",
-    label: t("recurring.action.edit"),
-    ariaLabel: t("recurring.action.edit.named", { name: p.name }),
-    icon: "edit",
-    onSelect: () => window.location.assign(hrefFor(recurringEditPath(p.id))),
-  });
   const markCancelled = async () => {
     setCancelBusy(true);
     setCancelFailed(false);

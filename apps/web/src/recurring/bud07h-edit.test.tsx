@@ -294,21 +294,154 @@ describe("BUD-07@poc FR 23: «Змінити платіж»", () => {
     version = 5;
     save();
     const alert = await screen.findByRole("alert");
-    expect(plain(alert.textContent)).toContain("Платіж змінено в іншому вікні, оновіть дані");
+    expect(plain(alert.textContent)).toContain(
+      "Платіж змінено в іншому вікні. Оновіть дані: введене вами лишиться.",
+    );
     expect(field(/^Сума/).value).toBe("45,00");
     fireEvent.click(within(alert).getByRole("button", { name: "Оновити" }));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
     expect(field(/^Сума/).value).toBe("45,00");
     expect(select(/^Частота/).value).toBe("quarter");
     expect(
-      screen.getByText("Дані оновлено. Ваші незбережені зміни лишилися — перевірте й збережіть."),
+      screen.getByText(
+        "Дані оновлено. Ваші незбережені зміни лишилися, перевірте й збережіть. Змінено в іншому вікні: Частота.",
+      ),
     ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Взяти збережене/ })).toBeNull();
     save();
     await back();
     expect(patches(calls).at(-1)!.body).toEqual({
       amount: { amount: "45.00", currency: "EUR" },
       version: 5,
     });
+  });
+
+  /** Another window saves `other` while the person edits; «Зберегти» meets the conflict, then «Оновити». */
+  const conflictWith = async (other: Record<string, unknown>, edit: () => void) => {
+    let saved: Record<string, unknown> = {};
+    const made = api(
+      {},
+      {
+        [`GET /v1/recurring/payments/${ID}`]: () => ({ status: 200, body: payment(saved) }),
+        [`PATCH /v1/recurring/payments/${ID}`]: (call) =>
+          (call.body as { version: number }).version === 5
+            ? { status: 200, body: payment({ version: 6 }) }
+            : problem(409, "VERSION_CONFLICT"),
+      },
+    );
+    await open(made.client);
+    edit();
+    saved = { version: 5, ...other };
+    save();
+    fireEvent.click(within(await screen.findByRole("alert")).getByRole("button", { name: "Оновити" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    return made;
+  };
+  const savedLine = () => plain(document.querySelector(".rec-form-saved")?.textContent ?? "");
+  const take = (name: string) =>
+    fireEvent.click(screen.getByRole("button", { name: `Взяти збережене: ${name}` }));
+
+  it("BUD-07@poc FR 23: a field changed here and elsewhere shows the saved value and takes it on request", async () => {
+    const { calls } = await conflictWith(
+      { name: "Басейн", expectedAmount: { amount: "47", currency: "EUR" } },
+      () => {
+        type(/^Сума/, "45,00");
+        type(/^Назва/, "Йога");
+      },
+    );
+    expect(field(/^Сума/).value).toBe("45,00");
+    expect(field(/^Назва/).value).toBe("Йога");
+    const lines = [...document.querySelectorAll(".rec-form-saved")].map((e) => plain(e.textContent));
+    expect(lines).toEqual(["Збережено: БасейнВзяти збережене", "Збережено: 47,00 €Взяти збережене"]);
+    expect(
+      screen.getByText("Дані оновлено. Ваші незбережені зміни лишилися, перевірте й збережіть."),
+    ).toBeTruthy();
+    take("Сума");
+    expect(field(/^Сума/).value).toBe("47,00");
+    expect(screen.queryByRole("button", { name: "Взяти збережене: Сума" })).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(field(/^Сума/)));
+    expect(field(/^Назва/).value).toBe("Йога");
+    save();
+    await back();
+    expect(patches(calls).at(-1)!.body).toEqual({ name: "Йога", version: 5 });
+  });
+
+  it("BUD-07@poc FR 23: the amount and the currency are one value: both are taken together", async () => {
+    await conflictWith({ expectedAmount: { amount: "42", currency: "USD" } }, () => type(/^Сума/, "45,00"));
+    expect(savedLine()).toContain("42,00 $");
+    expect(field(/^Валюта/).value).toBe("EUR");
+    take("Сума");
+    expect(field(/^Сума/).value).toBe("42,00");
+    expect(field(/^Валюта/).value).toBe("USD");
+  });
+
+  it("BUD-07@poc FR 23: a choice changed in both windows is named by its words", async () => {
+    await conflictWith({ frequency: "quarter", accountId: null }, () => {
+      fireEvent.change(select(/^Частота/), { target: { value: "year" } });
+      fireEvent.change(select(/^Рахунок/), { target: { value: ACC_CARD } });
+    });
+    const lines = [...document.querySelectorAll(".rec-form-saved")].map((e) => plain(e.textContent));
+    expect(lines).toEqual([
+      "Збережено: щокварталуВзяти збережене",
+      "Збережено: Рахунок не вказаноВзяти збережене",
+    ]);
+    take("Частота");
+    expect(select(/^Частота/).value).toBe("quarter");
+    expect(select(/^Рахунок/).value).toBe(ACC_CARD);
+  });
+
+  it("BUD-07@poc FR 23: the same change made in both windows asks nothing", async () => {
+    await conflictWith({ expectedAmount: { amount: "45", currency: "EUR" } }, () => {
+      type(/^Сума/, "45,00");
+      type(/^Назва/, "Йога");
+    });
+    expect(document.querySelector(".rec-form-saved")).toBeNull();
+    expect(
+      screen.getByText("Дані оновлено. Ваші незбережені зміни лишилися, перевірте й збережіть."),
+    ).toBeTruthy();
+  });
+
+  it("BUD-07@poc FR 23: the form says which fields are required", async () => {
+    await open(api().client);
+    expect(plain(document.querySelector(".rec-form .ws-form-hint")?.textContent ?? "")).toBe(
+      "Поля з * обов’язкові.",
+    );
+  });
+
+  it("BUD-07@poc FR 23: «Змінити» is the first action of the row menu", async () => {
+    renderAt(
+      LIST,
+      api(
+        {},
+        {
+          "GET /v1/recurring/statuses": {
+            status: 200,
+            body: {
+              items: [
+                {
+                  paymentId: ID,
+                  state: "possibly-cancelled",
+                  hold: null,
+                  expectedAmount: { amount: "42", currency: "EUR" },
+                  amountChange: null,
+                  missesInRow: 2,
+                  approximate: false,
+                  lastCharge: null,
+                  nextCharge: null,
+                },
+              ],
+            },
+          },
+        },
+      ).client,
+    );
+    const row = (await screen.findByRole("rowheader", { name: /Спортзал/ })).closest("tr")!;
+    fireEvent.click(within(row).getByRole("button", { name: "Ще дії" }));
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+      "Змінити",
+      "Позначити скасованим",
+      "Залишити",
+    ]);
   });
 
   it("BUD-07@poc FR 23: a failed «Оновити» says so and keeps the input", async () => {
@@ -362,6 +495,7 @@ describe("BUD-07@poc FR 23: «Змінити платіж»", () => {
       ).client,
     );
     const retry = await screen.findByRole("button", { name: "Спробувати ще раз" });
+    expect(screen.getByRole("heading", { name: "Помилка. Не вдалося завантажити платіж" })).toBeTruthy();
     fail = false;
     fireEvent.click(retry);
     expect(await screen.findByRole("button", { name: "Зберегти" })).toBeTruthy();
