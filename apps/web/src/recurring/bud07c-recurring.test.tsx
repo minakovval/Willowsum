@@ -624,7 +624,7 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     const name = screen.getByRole("textbox", { name: /^Назва/ });
     expect(name.getAttribute("aria-invalid")).toBe("true");
     expect(plain(document.getElementById(name.getAttribute("aria-describedby")!)!.textContent)).toBe(
-      "Помилка Вкажіть назву до 60 символів.",
+      "Помилка. Вкажіть назву до 60 символів.",
     );
     expect(screen.getByRole("textbox", { name: /^Сума/ }).getAttribute("aria-invalid")).toBe("true");
     expect(dateTrigger(/^Дата завершення/).getAttribute("aria-invalid")).toBe("true");

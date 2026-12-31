@@ -150,6 +150,7 @@ export type { DecisionItem, DecisionListProps } from "./decisions/DecisionList.t
 export { AmountField, Field } from "./field/Field.tsx";
 export { currencyPlaces } from "./field/amount.ts";
 export { readAmountText } from "./field/amountText.ts";
+export { overLimit } from "./field/graphemes.ts";
 export { FieldError } from "./field/FieldError.tsx";
 export { parsePercent } from "./field/percent.ts";
 export { DateField } from "./field/DateField.tsx";
