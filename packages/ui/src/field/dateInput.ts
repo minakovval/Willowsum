@@ -49,9 +49,21 @@ function monthNames(): Map<string, number> {
 
 export type PastedDate = { kind: "taken"; iso: string } | { kind: "none" } | { kind: "impossible" };
 
+/** A day of a month as a person writes it, also with an ending: «15», «15-го», «15th». */
+const DAY = "(?:0?[1-9]|[12]\\d|3[01])";
+const ORDINAL = "-?(?:го|ге|те|ше|му|е|st|nd|rd|th)(?!\\p{L})";
+/** Not the number of a document («№ 12»), nor a piece of a longer number or a time. */
+const ALONE = "(?<![№#]\\s*|[\\d.,:])";
+const DASH = "[-\\u2010-\\u2015\\u2212]";
+/** What joins two days: a dash, a comma, a slash, «по», «та», «and»… */
+const JOIN = `(?:${DASH}|[,/&+…]|\\.\\.|(?:по|до|та|і|й|и|або|чи|to|till|until|and|or)(?!\\p{L}))`;
+/** Money or a rate, not a day: «12.10 €», «1.10 %». */
+const MONEY = "\\s?(?:%|€|\\$|₴|грн|EUR|UAH|USD)";
+
 /**
- * Whether the text around the full dates («¤» stands for each) holds another one: «dd.mm», «dd.mm.yy», a day with a
- * month and no year, or the first day of a span («1-15 грудня», «з 1 по 15»). The same day again is not another one.
+ * Whether the text around the full dates («¤» stands for each) may hold another one, in any notation: «dd.mm», «20th
+ * of December», «20-12-2026», a list («1 та 15 грудня») or a span («з 1 по 15», «10.12.2026 по 15»). The same day
+ * again is not another one. In doubt it is: the person then types the date.
  */
 function hasAnotherDate(
   rest: string,
@@ -59,24 +71,49 @@ function hasAnotherDate(
   months: Map<string, number>,
   iso: string | undefined,
 ): boolean {
-  const other = (day: string, month: number | undefined, year?: string) =>
-    Number(day) >= 1 &&
-    Number(day) <= 31 &&
-    (`${String(month).padStart(2, "0")}-${day.padStart(2, "0")}` !== iso?.slice(5) ||
+  const all = (pattern: string) => [...rest.matchAll(new RegExp(pattern, "giu"))];
+  const isDay = (n: string | undefined) => Number(n) >= 1 && Number(n) <= 31;
+  const isMonth = (n: string | undefined) => Number(n) >= 1 && Number(n) <= 12;
+  const other = (day: string | undefined, month: number | undefined, year?: string) =>
+    isDay(day) &&
+    (Number(day) !== Number(iso?.slice(8)) ||
+      month !== Number(iso?.slice(5, 7)) ||
       (year !== undefined && year !== iso?.slice(2, 4)));
-  // Not «12.10 €» or «1.10 %»: that is money or a rate.
-  const short =
-    /(?<![\d.,/])(\d{1,2})([./])(0[1-9]|1[0-2])(?:\2(\d{2}))?(?![./]?\d)(?!\s?(?:%|€|\$|₴|грн|EUR|UAH|USD))/gi;
-  const dayFirst = new RegExp(`(?<!\\d)(\\d{1,2}) ${word}`, "giu");
-  const monthFirst = new RegExp(`(?<!\\p{L})${word} (\\d{1,2})(?!\\d)`, "giu");
-  const span =
-    /(?<![№#\d.,]\s*)(?<!\d)\d{1,2}(?:-?(?:го|st|nd|rd|th))?\s*(?:[-\u2012-\u2015\u2212…]|\.\.|по(?!\p{L})|to(?!\p{L}))\s*¤/iu;
+  const otherDay = (day: string | undefined) => isDay(day) && Number(day) !== Number(iso?.slice(8));
   const monthOf = (name = "") => months.get(name.toLowerCase());
+  const gap = "[\\s.\\-\"'«»“”’]{0,3}";
+  const sep = `\\s?(?:${DASH}|[./\\s])\\s?`;
+  const year = "(?:\\s*(?:р|року|г|года)(?!\\p{L})\\.?)?";
   return (
-    span.test(rest) ||
-    [...rest.matchAll(short)].some((m) => other(m[1] ?? "", Number(m[3]), m[4])) ||
-    [...rest.matchAll(dayFirst)].some((m) => other(m[1] ?? "", monthOf(m[2]))) ||
-    [...rest.matchAll(monthFirst)].some((m) => other(m[2] ?? "", monthOf(m[1])))
+    // A whole date in a way the field does not read, also with the month in another language or in Roman digits.
+    all(
+      `(?<!\\d)(?:\\d{1,2}${sep}\\d{1,2}${sep}(?:19|20)\\d{2}|(?:19|20)\\d{2}${sep}\\d{1,2}${sep}\\d{1,2})(?!\\d)`,
+    ).length > 0 ||
+    all(`${ALONE}${DAY}(?:${ORDINAL})?[\\s./-]{1,3}\\p{L}+[\\s./,-]{1,3}(?:19|20)\\d{2}(?!\\d)`).length > 0 ||
+    all(`${ALONE}(\\d{2})(\\d{2})(?:19|20)\\d{2}(?!\\d)`).some((m) => isDay(m[1]) && isMonth(m[2])) ||
+    all(`${ALONE}(?:19|20)\\d{2}(\\d{2})(\\d{2})(?!\\d)`).some((m) => isMonth(m[1]) && isDay(m[2])) ||
+    all(`(?<![№#]\\s*|[\\d.,:/-])(\\d{1,2})-(\\d{1,2})-(\\d{2})(?![\\d-])`).some(
+      (m) => isDay(m[1]) && isDay(m[2]) && (isMonth(m[1]) || isMonth(m[2])),
+    ) ||
+    // The day and the month in digits: «20.12», «20/12/26», «12/20», «20-12».
+    all(`(?<![№#]\\s*|[\\d.,:/])(\\d{1,2})([./])(\\d{1,2})(?:\\2(\\d{2}))?(?![./]?\\d)(?!${MONEY})`).some(
+      (m) =>
+        (isMonth(m[3]) && other(m[1], Number(m[3]), m[4])) ||
+        (m[2] === "/" && isMonth(m[1]) && !isMonth(m[3]) && isDay(m[3])),
+    ) ||
+    all(`(?<![№#]\\s*|[\\d.,:/-])(\\d{1,2})-(0[1-9]|1[0-2])(?![\\d-])(?!${MONEY})`).some((m) =>
+      other(m[1], Number(m[2])),
+    ) ||
+    // The day with the name of its month, before or after it.
+    all(`(?<!\\d)(\\d{1,2})(?:${ORDINAL})?(?: of)?${gap}${word}`).some((m) => other(m[1], monthOf(m[2]))) ||
+    all(`(?<!\\p{L})${word}${gap}(\\d{1,2})(?!\\d)`).some((m) => other(m[2], monthOf(m[1]))) ||
+    // The day alone: «до 20-го», «the 20th», «до 20 числа».
+    all(`${ALONE}(\\d{1,2})(?:${ORDINAL}|\\s?числа)`).some((m) => otherDay(m[1])) ||
+    // A day joined to the date, before or after it; after it not a time, a sum or a rate.
+    all(`${ALONE}${DAY}(?:${ORDINAL})?(?:\\.?\\s*${JOIN}\\s*|\\.)¤`).length > 0 ||
+    all(`¤${year}\\s*(?!,)${JOIN}\\s*(?:${DAY}|(?:19|20)\\d{2})(?![\\d:]|[.,]\\d|\\s?год(?!\\p{L})|${MONEY})`)
+      .length > 0 ||
+    all(`¤${year}\\s*,\\s*${DAY}\\s*(?:$|[,;])`).length > 0
   );
 }
 

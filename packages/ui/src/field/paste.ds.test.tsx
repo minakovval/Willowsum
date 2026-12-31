@@ -169,8 +169,8 @@ describe("CMP-02@ds: amounts typed and pasted", () => {
   });
 });
 
-function Dated({ spy, max }: { spy: (v: string) => void; max?: string }) {
-  const [value, setValue] = useState("2026-11-02");
+function Dated({ spy, max, from = "2026-11-02" }: { spy: (v: string) => void; max?: string; from?: string }) {
+  const [value, setValue] = useState(from);
   return (
     <DateField
       label="Дата"
@@ -185,9 +185,9 @@ function Dated({ spy, max }: { spy: (v: string) => void; max?: string }) {
   );
 }
 
-function setupDate(max?: string) {
+function setupDate(max?: string, from?: string) {
   const spy = vi.fn();
-  render(wrap(<Dated spy={spy} {...(max ? { max } : {})} />));
+  render(wrap(<Dated spy={spy} {...(max ? { max } : {})} {...(from === undefined ? {} : { from })} />));
   const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Дата" });
   fireEvent.focus(input);
   const box = () => input.closest<HTMLElement>(".ws-select")!;
@@ -221,6 +221,19 @@ describe("CMP-02@ds: dates pasted", () => {
     expect(describedBy()).toBe(
       "Помилка. Не вдалося взяти одну дату зі вставленого. Введіть дату у форматі 02.11.2026.",
     );
+  });
+
+  it("CMP-02@ds AC29: two dates in different notations: the value stays", () => {
+    const { input, spy } = setupDate();
+    paste(input, "Рахунок від 10.12.2026, сплатити до 20-12-2026");
+    expect(spy).not.toHaveBeenCalled();
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("CMP-02@ds AC27: an empty field takes the date too", () => {
+    const { input, spy } = setupDate("2027-12-31", "");
+    paste(input, "Оплата до 10 грудня 2026, дякуємо");
+    expect(spy).toHaveBeenLastCalledWith("2026-12-10");
   });
 
   it("CMP-02@ds AC30: «31.02.2026» is refused", () => {

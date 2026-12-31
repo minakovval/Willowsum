@@ -6,6 +6,7 @@ import {
   Button,
   DateField,
   Icon,
+  oneLine,
   readAmountText,
   Skeleton,
   UnsavedDialog,
@@ -158,9 +159,18 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
   const loanHint = [...choices.accounts.values()].some((a) => a.loanPayment);
 
   const set = <K extends keyof Values>(k: K, value: Values[K]) => setV((old) => ({ ...old, [k]: value }));
-  const amountPaste = useAmountPaste(CURRENCY.test(v.currency) ? v.currency : null, 2, (x) =>
-    set("amount", x),
+  const currencyKnown = CURRENCY.test(v.currency);
+  // The amount as the form itself reads it, never grouped: «1250.00» in English, «1250,00» in Ukrainian.
+  const amountPaste = useAmountPaste(currencyKnown ? v.currency : null, 2, (x, value) =>
+    set("amount", value === null ? x : locale === "uk" ? value.replace(".", ",") : value),
   );
+  // Without a currency nothing is taken: hryvnias would be saved as the euros chosen later. Two cells stay apart.
+  const pasteUnread = (e: ClipboardEvent<HTMLInputElement>) => {
+    const pasted = e.clipboardData.getData("text");
+    if (oneLine(pasted) === pasted.trim()) return;
+    e.preventDefault();
+    set("amount", oneLine(pasted));
+  };
   // What is not a number is said as `AmountField` says it; an empty or zero amount keeps the form's own words.
   const amountProblem = () => {
     const currency = CURRENCY.test(v.currency) ? v.currency : null;
@@ -243,7 +253,7 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
             amountPaste.clear();
             set("amount", x);
           }}
-          onPaste={amountPaste.onPaste}
+          onPaste={currencyKnown ? amountPaste.onPaste : pasteUnread}
           note={amountPaste.note}
           error={errors.amount}
           errorText={amountPaste.error ?? (errors.amount ? amountProblem() : undefined)}
@@ -252,7 +262,10 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
           label={t("recurring.form.currency")}
           required
           value={v.currency}
-          onChange={(x) => set("currency", x.toUpperCase())}
+          onChange={(x) => {
+            amountPaste.clear();
+            set("currency", x.toUpperCase());
+          }}
           error={errors.currency}
           maxLength={3}
         />
@@ -413,6 +426,7 @@ function Frame({ label, required, error, errorText, pasted, hint, children }: Fr
   const { t } = useI18n();
   const id = useId();
   const noteId = `${id}-note`;
+  const pastedId = `${id}-pasted`;
   const shown = errorText ?? (error ? t(error) : undefined);
   const note = shown ? (
     <span className="auth-field-error" id={noteId}>
@@ -439,10 +453,14 @@ function Frame({ label, required, error, errorText, pasted, hint, children }: Fr
           </>
         ) : null}
       </label>
-      {children({ id, describedBy: note ? noteId : undefined, invalid: Boolean(shown) })}
+      {children({
+        id,
+        describedBy: [note && noteId, pasted && pastedId].filter(Boolean).join(" ") || undefined,
+        invalid: Boolean(shown),
+      })}
       {note}
       {pasted === undefined ? null : (
-        <span className="auth-hint" aria-live="polite">
+        <span className="auth-hint" id={pastedId} aria-live="polite">
           {pasted}
         </span>
       )}

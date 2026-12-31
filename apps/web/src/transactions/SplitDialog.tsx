@@ -231,6 +231,8 @@ export function SplitDialog({
     // The field is a calculator: a pasted expression («12,50*2») stays one. Two pasted cells are not one number.
     const line = oneLine(pasted, "; ");
     if (evaluate(line, comma) !== null) return;
+    // A piece of an expression («*2») goes where the cursor is, as typed; two cells never do.
+    if (line === pasted.trim() && /^[\d\s.,]*[-+*/×÷−()][-\d\s.,+*/×÷−()]*$/.test(line)) return;
     const places = currencyPlaces(currency);
     const found = findAmountInPaste(pasted, locale, places, currency);
     if (!found) {

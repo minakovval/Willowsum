@@ -523,6 +523,10 @@ describe("BUD-13@poc b): S-049 accessibility", () => {
     expect(under()).toBe("");
     // An expression is left to the browser: the field is a calculator.
     expect(paste("12,50*2")).toBe(true);
+    expect(paste("*2")).toBe(true);
+    // One expression broken over two lines is still one; two pasted cells with a sign are not.
+    expect(paste("48\n*2")).toBe(true);
+    expect(paste("48\t+250,00")).toBe(false);
     // Two pasted cells are neither one number (48 250,00) nor a division.
     expect(paste("48\t250,00")).toBe(false);
     expect(value(amountField(1))).toBe("48; 250,00");

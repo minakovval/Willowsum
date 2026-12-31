@@ -311,4 +311,9 @@ describe("CMP-02@ds FR 12: line breaks between cells", () => {
   ])("CMP-02@ds AC23: «%j» keeps two cells apart", (text, line) => {
     expect(oneLine(text)).toBe(line);
   });
+
+  it("CMP-02@ds AC31: with any currency «all» and «top» are words, not lek and paʻanga (FR 17)", () => {
+    for (const text of ["Order 48 all items 12.50", "Total 48 top 12.50"])
+      expect(findAmountInPaste(text, "en", 2, null), text).toEqual({ kind: "taken", value: "12.50" });
+  });
 });

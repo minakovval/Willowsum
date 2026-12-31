@@ -63,6 +63,8 @@ interface Marks {
   /** Matches any way of writing any currency we know, the longest first. */
   any: string;
   own: (mark: string) => boolean;
+  /** The field has a currency of its own. */
+  one: boolean;
 }
 
 /** A field with no currency of its own (a «from–to» filter) takes a number written with any. */
@@ -76,6 +78,7 @@ function marksOf(currency: string | null): Marks {
     // A currency sign we do not list («₾», «฿») is still a sign of another currency.
     any: `(?:${words.join("|")}|\\p{Sc})`,
     own: (mark) => currency === null || lower.has(mark.toLowerCase()),
+    one: currency !== null,
   };
 }
 
@@ -101,7 +104,7 @@ function markBeside(before: string, after: string, marks: Marks): string | undef
     (code) =>
       code !== undefined &&
       isCurrencyCode(code.toUpperCase()) &&
-      (code === code.toUpperCase() || (!own && code === code.toLowerCase())),
+      (code === code.toUpperCase() || (marks.one && !own && code === code.toLowerCase())),
   );
   const prefix = prev?.[1]?.startsWith("$") ? /(?<!\p{L})[A-Z]{1,3}$/u.exec(restBefore)?.[0] : undefined;
   const found = [...beside, ...codes, ...(prefix === undefined ? [] : [`${prefix}$`])];
@@ -163,7 +166,7 @@ const NUMBER =
  * A digit, the space after it and a number; with a line or column break in that space these are two cells, never one
  * grouped number. The space is one run, so the search stays linear.
  */
-const CELLS = /(\d[.,]?)(\s+)(?=[-\u2212]?[.,]?\d)/g;
+const CELLS = /(\d[.,]?)(\s+)(?=[-+\u2212]?[.,]?\d)/g;
 const BREAKS = /[\r\n\t\v\f\u2028\u2029]+/;
 
 const hasCells = (text: string) => [...text.matchAll(CELLS)].some((m) => BREAKS.test(m[2] ?? ""));
