@@ -10,7 +10,7 @@
 - Спільні правила: П-9
 - Сценарії: —
 - Модуль: file-parsers
-- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/reference/tables.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/words/words.test.ts`
+- Перевіряється: `apps/api/src/modules/file-parsers/domain/engine/reference/tables.test.ts`, `apps/api/src/modules/file-parsers/domain/engine/words/words.test.ts`, `apps/api/scripts/lib/measure/questions.test.ts`
 
 **Мета.** Як розробник рушія, я хочу бачити точність кожної зміни однією таблицею, щоб покращення одного банку не псувало читання іншого.
 

@@ -1,5 +1,6 @@
 import { Money } from "@willowsum/domain-kernel";
 import type { z } from "zod";
+import { DatabaseBusyError } from "../../../../platform/db/connection-budget.ts";
 import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
 import { enqueueJob } from "../../../../platform/queue/index.ts";
 import type { AuditHandOff, RulesTx, StoredRule } from "../../application/index.ts";
@@ -102,6 +103,26 @@ export async function shareRules(q: HouseholdQueryRunner): Promise<void> {
   await q.query(`SELECT pg_advisory_xact_lock_shared(hashtextextended('categorization.rules:' || $1, 0))`, [
     q.householdId,
   ]);
+}
+
+/** How long a change that holds a transaction's row waits for the space's rules lock (`lockRulesWithin`). */
+const RULES_LOCK_WAIT = "5s";
+
+/**
+ * `lockRules` for a caller that already holds a row of module transactions: a run holds the rules lock and waits for
+ * that row to add its tags, a wait no database sees. After `RULES_LOCK_WAIT` the caller gives up: its transaction rolls
+ * back, nothing is written, the request answers 503 (try again) and the run goes on.
+ */
+export async function lockRulesWithin(q: HouseholdQueryRunner): Promise<void> {
+  const { rows } = await q.query<{ before: string }>(`SELECT current_setting('lock_timeout') AS before`);
+  await q.query(`SELECT set_config('lock_timeout', $1, true)`, [RULES_LOCK_WAIT]);
+  try {
+    await rulesTx(q).lockRules(q.householdId);
+  } catch (error) {
+    if ((error as { code?: unknown }).code === "55P03") throw new DatabaseBusyError();
+    throw error;
+  }
+  await q.query(`SELECT set_config('lock_timeout', $1, true)`, [rows[0]!.before]);
 }
 
 export function rulesTx(q: HouseholdQueryRunner): RulesTx {

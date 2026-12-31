@@ -287,7 +287,7 @@ export function merged(before: EngineAnswers, more: EngineAnswers): EngineAnswer
   return { ...before, ...more, accounts, tables };
 }
 
-type Attempt =
+export type Attempt =
   | { readonly reading: Reading; readonly engine?: EngineReading; readonly statement?: Statement }
   | { readonly reading: typeof NOT_READ; readonly engine?: undefined; readonly statement?: undefined };
 
@@ -354,7 +354,14 @@ export function followed(start: Attempt, read: (answers: EngineAnswers) => Attem
 
 const DEBT_KINDS: ReadonlySet<string> = new Set(["credit-card", "loan"]);
 
-export function nextEngine(inspector = inProcessInspector()): Engine {
+/** The new engine opened on one file: its reading with no answer, and again with the answers given. */
+export interface Session {
+  readonly first: Attempt;
+  read(answers: EngineAnswers): Attempt;
+}
+
+/** A file as the product calls the engine on it; null — the product refuses it before any reading. */
+export function nextSession(inspector = inProcessInspector()) {
   const oldOf = async (bytes: Uint8Array, input: EngineInput): Promise<Old | null> => {
     try {
       const { format } = await inspector.inspect(bytes);
@@ -408,17 +415,26 @@ export function nextEngine(inspector = inProcessInspector()): Engine {
     };
   };
 
+  return async (bytes: Uint8Array, input: EngineInput): Promise<Session | null> => {
+    const old = await oldOf(bytes, input);
+    if (old === null) return null;
+    const asked = inputOf(input, old, await previousOf(input));
+    const read = (answers: EngineAnswers) => attempt(bytes, asked, old, answers);
+    return { first: read({}), read };
+  };
+}
+
+export function nextEngine(inspector = inProcessInspector()): Engine {
+  const open = nextSession(inspector);
   return {
     name: "next",
     async read(bytes, input) {
-      const old = await oldOf(bytes, input);
-      if (old === null) return REFUSED;
-      const asked = inputOf(input, old, await previousOf(input));
-      const first = attempt(bytes, asked, old, {});
-      if (!first.reading.read) return REFUSED;
+      const session = await open(bytes, input);
+      if (session === null || !session.first.reading.read) return REFUSED;
+      const { first } = session;
       // Read only where the measure asks, as each step reads the file again.
       let walk: Followed | undefined;
-      const walked = () => (walk ??= followed(first, (answers) => attempt(bytes, asked, old, answers)));
+      const walked = () => (walk ??= followed(first, session.read));
       return {
         ...first.reading,
         get outcome() {
