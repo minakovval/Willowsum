@@ -108,9 +108,9 @@ test('full template as before: unknown, truncated or empty file list, or any oth
   }
 });
 
-test('documents-only PR: the process change log is asked only for agent rules', () => {
+test('documents-only PR: no process change event is asked, the log lines are still checked', () => {
   assert.deepEqual(check(['docs/process/sp.md']), []);
-  for (const n of ['AGENTS.md', '.claude/skills/x/SKILL.md']) assert.match(check([n], OWNER).join('\n'), /change-log\.jsonl/, n);
+  for (const n of ['AGENTS.md', '.claude/skills/x/SKILL.md']) assert.deepEqual(check([n], OWNER), [], n);
   const log = { filename: 'docs/process/change-log.jsonl', status: 'modified', patch: '+not json' };
   assert.match(check([], 'x', { files: [log] }).join('\n'), /not valid JSON/);
 });
