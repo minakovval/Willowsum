@@ -102,15 +102,16 @@ describe("CMP-02@ds: the date of a pasted text", () => {
     expect(findDateInPaste(text)).toEqual(taken("2026-12-10"));
   });
 
-  it.each(["31.02.2026", "до 31 лютого 2026", "2026-13-01"])(
-    "CMP-02@ds AC30: «%s» is a date that does not exist",
-    (text) => {
-      expect(findDateInPaste(text)).toEqual({ kind: "impossible" });
-    },
-  );
+  it.each([
+    ["31.02.2026", "31.02.2026"],
+    ["до 31 лютого 2026", "31.02.2026"],
+    ["2026-13-01", "01.13.2026"],
+  ])("CMP-02@ds AC30: «%s» is a date that does not exist", (text, date) => {
+    expect(findDateInPaste(text)).toEqual({ kind: "impossible", date });
+  });
 
   it("CMP-02@ds AC30: «05.05.0019» is a year too old for the field, not a missing day", () => {
-    expect(findDateInPaste("05.05.0019")).toEqual({ kind: "early" });
+    expect(findDateInPaste("05.05.0019")).toEqual({ kind: "early", date: "05.05.0019" });
   });
 
   it("CMP-02@ds AC27: plain digits are left to the field's own mask", () => {

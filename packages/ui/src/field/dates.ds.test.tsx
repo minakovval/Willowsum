@@ -65,37 +65,84 @@ describe("CMP-02@ds: a date typed by hand", () => {
     expect(describedBy).toContain("Формат: ДД.ММ.РРРР");
   });
 
-  it("CMP-02@ds AC38: a date that has not come yet is refused with that reason", () => {
-    const { input, spy } = setup("2026-11-02");
+  it("CMP-02@ds AC38: the refusal names the date, says the earlier one is kept and drops «· сьогодні»", () => {
+    const { input, spy } = setup("2026-11-02", "2026-11-02");
+    expect(screen.queryByText("· сьогодні")).not.toBeNull();
     typeChars(input, "10.12.2026");
     leave(input);
     expect(spy).not.toHaveBeenCalled();
-    expect(errorOf()).toBe("Помилка. Дата ще не настала. Введіть сьогоднішню або ранішу.");
+    expect(errorOf()).toBe(
+      "Помилка. 10.12.2026 ще не настала. Лишили попередню дату. Введіть сьогоднішню або ранішу.",
+    );
+    expect(screen.queryByText("· сьогодні")).toBeNull();
   });
 
-  it("CMP-02@ds AC39: a date after a last date other than today names that date", () => {
-    const { input } = setup("2026-11-03");
+  it("CMP-02@ds AC39: with no date before, the refusal does not speak of an earlier one", () => {
+    const { input, spy } = setup("2026-11-02", "");
     typeChars(input, "10.12.2026");
     leave(input);
-    expect(errorOf()).toBe("Помилка. Дата пізніша за дозволену. Введіть 03.11.2026 або ранішу.");
+    expect(spy).not.toHaveBeenCalled();
+    expect(errorOf()).toBe("Помилка. 10.12.2026 ще не настала. Введіть сьогоднішню або ранішу.");
   });
 
-  it("CMP-02@ds AC13: «31.02.2026» is said to be a day that does not exist", () => {
-    const { input } = setup();
-    typeChars(input, "31.02.2026");
-    leave(input);
-    expect(errorOf()).toBe("Помилка. Такої дати немає. Введіть дату у форматі 02.11.2026.");
+  it("CMP-02@ds AC40: a date after a last date other than today names both dates", () => {
+    const kept = setup("2026-11-03");
+    typeChars(kept.input, "10.12.2026");
+    leave(kept.input);
+    expect(errorOf()).toBe(
+      "Помилка. 10.12.2026 пізніша за дозволену. Лишили попередню дату. Введіть 03.11.2026 або ранішу.",
+    );
+    cleanup();
+    const empty = setup("2026-11-03", "");
+    typeChars(empty.input, "10.12.2026");
+    leave(empty.input);
+    expect(errorOf()).toBe("Помилка. 10.12.2026 пізніша за дозволену. Введіть 03.11.2026 або ранішу.");
   });
 
-  it("CMP-02@ds AC40: a year before 1900 is refused as too old, typed or pasted", () => {
+  it("CMP-02@ds AC13: «31.2.2026» is said to be a day that does not exist", () => {
+    const kept = setup();
+    typeChars(kept.input, "31.2.2026");
+    leave(kept.input);
+    expect(errorOf()).toBe(
+      "Помилка. Дати 31.02.2026 немає. Лишили попередню дату. Введіть дату у форматі 02.11.2026.",
+    );
+    cleanup();
+    const empty = setup(undefined, "");
+    typeChars(empty.input, "31.02.2026");
+    leave(empty.input);
+    expect(errorOf()).toBe("Помилка. Дати 31.02.2026 немає. Введіть дату у форматі 02.11.2026.");
+  });
+
+  it("CMP-02@ds AC41: a year before 1900 is refused as too old, typed or pasted", () => {
+    const keptText =
+      "Помилка. 01.02.1899 занадто давня. Лишили попередню дату. Введіть 01.01.1900 або пізнішу.";
     const typed = setup();
     typeChars(typed.input, "01.02.1899");
     leave(typed.input);
-    expect(errorOf()).toBe("Помилка. Дата занадто давня. Введіть 01.01.1900 або пізнішу.");
+    expect(errorOf()).toBe(keptText);
     cleanup();
     const pasted = setup();
-    fireEvent.paste(pasted.input, { clipboardData: { getData: () => "01.02.1899" } });
-    expect(errorOf()).toBe("Помилка. Дата занадто давня. Введіть 01.01.1900 або пізнішу.");
+    fireEvent.paste(pasted.input, { clipboardData: { getData: () => "1.2.1899" } });
+    expect(errorOf()).toBe(keptText);
     expect(pasted.spy).not.toHaveBeenCalled();
+    cleanup();
+    const empty = setup(undefined, "");
+    typeChars(empty.input, "01.02.1899");
+    leave(empty.input);
+    expect(errorOf()).toBe("Помилка. 01.02.1899 занадто давня. Введіть 01.01.1900 або пізнішу.");
+  });
+
+  it("CMP-02@ds AC38: the English texts name the date too", () => {
+    render(
+      <I18nProvider initialLocale="en">
+        <DateField label="Date" today="2026-11-02" max="2026-11-02" value="2026-11-01" onChange={() => {}} />
+      </I18nProvider>,
+    );
+    const input = screen.getByRole<HTMLInputElement>("textbox");
+    typeChars(input, "10.12.2026");
+    leave(input);
+    expect(errorOf()).toBe(
+      "Error. 10.12.2026 has not come yet. The previous date is kept. Enter today’s date or an earlier one.",
+    );
   });
 });

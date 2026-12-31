@@ -28,15 +28,18 @@ export function maskDate(raw: string, growing: boolean): string {
 /** Why a typed text gives no date. */
 export type DateProblem = "incomplete" | "impossible" | "early";
 
-/** A complete «Д.М.РРРР» read as `YYYY-MM-DD`, or what is wrong with it. */
-export function readTypedDate(text: string): { iso: string } | { problem: DateProblem } {
+/** A complete «Д.М.РРРР» read as `YYYY-MM-DD`, or what is wrong with it; `date` is the refused one, «ДД.ММ.РРРР». */
+export function readTypedDate(
+  text: string,
+): { iso: string } | { problem: "incomplete" } | { problem: "impossible" | "early"; date: string } {
   const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(text);
   if (!m) return { problem: "incomplete" };
   const [day, month, year] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  if (year < DATE_MIN_YEAR) return { problem: "early" };
+  const date = `${m[1]!.padStart(2, "0")}.${m[2]!.padStart(2, "0")}.${m[3]}`;
+  if (year < DATE_MIN_YEAR) return { problem: "early", date };
   const at = new Date(Date.UTC(year, month - 1, day));
   if (at.getUTCFullYear() !== year || at.getUTCMonth() !== month - 1 || at.getUTCDate() !== day)
-    return { problem: "impossible" };
+    return { problem: "impossible", date };
   return { iso: `${m[3]}-${m[2]!.padStart(2, "0")}-${m[1]!.padStart(2, "0")}` };
 }
 
@@ -70,7 +73,7 @@ function monthNames(): Map<string, number> {
 }
 
 export type PastedDate =
-  { kind: "taken"; iso: string } | { kind: "none" } | { kind: "impossible" } | { kind: "early" };
+  { kind: "taken"; iso: string } | { kind: "none" } | { kind: "impossible" | "early"; date: string };
 
 /** A day of a month as a person writes it, also with an ending: «15», «15-го», «15th». */
 const DAY = "(?:0?[1-9]|[12]\\d|3[01])";
@@ -150,11 +153,13 @@ export function findDateInPaste(pasted: string): PastedDate | null {
   if (/^[\d.]*$/.test(text) && !/^\d{1,2}\.\d{1,2}\.\d{4}$/.test(text)) return null;
   const months = monthNames();
   const word = `(${[...months.keys()].sort((a, b) => b.length - a.length).join("|")})(?!\\p{L})\\.?`;
-  const found = new Set<string>();
+  // A real date by `YYYY-MM-DD`, a refused one by its «ДД.ММ.РРРР».
+  const found = new Map<string, PastedDate>();
   const add = (year = "", month: number | string | undefined, day = "") => {
     const typed = `${day.padStart(2, "0")}.${String(month).padStart(2, "0")}.${year}`;
     const read = readTypedDate(typed);
-    found.add("iso" in read ? read.iso : read.problem === "early" ? "early" : "?");
+    if ("iso" in read) found.set(read.iso, { kind: "taken", iso: read.iso });
+    else if (read.problem !== "incomplete") found.set(read.date, { kind: read.problem, date: read.date });
   };
   let rest = text;
   /** Reads every match of one way to write a date and takes it out of the rest. */
@@ -170,9 +175,8 @@ export function findDateInPaste(pasted: string): PastedDate | null {
   read(new RegExp(`(?<!\\p{L})${word} (\\d{1,2}),? (\\d{4})(?!\\d)`, "giu"), (m) =>
     add(m[3], months.get((m[1] ?? "").toLowerCase()), m[2]),
   );
-  const [iso] = found;
-  if (found.size !== 1 || iso === undefined || hasAnotherDate(rest, word, months, iso))
-    return { kind: "none" };
-  if (iso === "early") return { kind: "early" };
-  return iso === "?" ? { kind: "impossible" } : { kind: "taken", iso };
+  const [one] = found.values();
+  const iso = one?.kind === "taken" ? one.iso : undefined;
+  if (found.size !== 1 || !one || hasAnotherDate(rest, word, months, iso)) return { kind: "none" };
+  return one;
 }

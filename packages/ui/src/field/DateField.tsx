@@ -20,7 +20,6 @@ import {
   parseTypedDate,
   readTypedDate,
   toTypedDate,
-  type DateProblem,
   type PastedDate,
 } from "./dateInput.ts";
 import { pressHitArea, SelectFrame, useOutsidePress, type FieldStateProps } from "../select/listbox.tsx";
@@ -84,6 +83,9 @@ function weeksOf(month: string): (string | null)[][] {
   return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
 }
 
+/** Why a date was not taken, and which one: an incomplete text names none. */
+type Refusal = { problem: "incomplete" } | { problem: "impossible" | "early" | "late"; date: string };
+
 /**
  * CMP-02@PoC «Тип «дата»» (П-6): the 40 px frame with a calendar icon on the left and a chevron on the right. The value
  * is the date in the locale's format, the grey «· сьогодні» for today; in focus the field takes digits «ДД.ММ.РРРР»
@@ -117,7 +119,7 @@ export function DateField(props: DateFieldProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   /** Why the typed date was not taken, said after leaving the field. */
-  const [refused, setRefused] = useState<DateProblem | "late" | null>(null);
+  const [refused, setRefused] = useState<Refusal | null>(null);
   /** What the last paste gave, and the value it left: a later value drops it. */
   const [pasted, setPasted] = useState<{ found: PastedDate; at: string } | null>(null);
   const month = monthOf(focusDay);
@@ -133,8 +135,8 @@ export function DateField(props: DateFieldProps) {
       return;
     }
     const read = readTypedDate(draft);
-    if ("problem" in read) setRefused(read.problem);
-    else if (!allowed(read.iso)) setRefused("late");
+    if ("problem" in read) setRefused(read);
+    else if (!allowed(read.iso)) setRefused({ problem: "late", date: toTypedDate(read.iso) });
     else {
       setRefused(null);
       if (read.iso !== value) onChange(read.iso);
@@ -337,14 +339,16 @@ export function DateField(props: DateFieldProps) {
   };
   const said = pasted && pasted.at === value ? pasted.found : null;
   const example = toTypedDate(today);
-  const early = t("date.early", { min: toTypedDate(`${DATE_MIN_YEAR}-01-01`) });
-  const impossible = t("date.paste.impossible", { example });
-  // UX guide 19.4: the refusal names what is wrong.
-  const refusal = {
-    incomplete: t("date.incomplete"),
-    impossible,
-    early,
-    late: max === today ? t("date.future") : t("date.late", { max: toTypedDate(max ?? today) }),
+  // UX guide 19.4: the refusal names the date and what is wrong with it, and whether the earlier date is still there.
+  const refusalText = (found: Refusal): string => {
+    if (found.problem === "incomplete") return t("date.incomplete");
+    const kept = value === "" ? "" : ".kept";
+    const { date } = found;
+    if (found.problem === "impossible") return t(`date.impossible${kept}`, { date, example });
+    if (found.problem === "early")
+      return t(`date.early${kept}`, { date, min: toTypedDate(`${DATE_MIN_YEAR}-01-01`) });
+    if (max === today) return t(`date.future${kept}`, { date });
+    return t(`date.late${kept}`, { date, max: toTypedDate(max ?? today) });
   };
   const note =
     said?.kind === "taken" && allowed(said.iso)
@@ -353,13 +357,12 @@ export function DateField(props: DateFieldProps) {
   const pasteError =
     said?.kind === "none"
       ? t("date.paste.none", { example })
-      : said?.kind === "impossible"
-        ? impossible
-        : said?.kind === "early"
-          ? early
-          : said?.kind === "taken" && !allowed(said.iso)
-            ? t("date.paste.late", { value: toTypedDate(said.iso), max: toTypedDate(max ?? today) })
-            : undefined;
+      : said?.kind === "impossible" || said?.kind === "early"
+        ? refusalText({ problem: said.kind, date: said.date })
+        : said?.kind === "taken" && !allowed(said.iso)
+          ? refusalText({ problem: "late", date: toTypedDate(said.iso) })
+          : undefined;
+  const refusalError = pasteError ?? (refused ? refusalText(refused) : undefined);
 
   const typing = editing && draft !== "";
   const shown = monthMode
@@ -388,10 +391,11 @@ export function DateField(props: DateFieldProps) {
     ) : (
       props.hint
     );
-  const showToday = !monthMode && !editing && value !== "" && value === today;
+  // Beside a refusal «· сьогодні» would read as an answer about the refused date.
+  const showToday = !monthMode && !editing && value !== "" && value === today && !refusalError;
   const frameProps: Omit<DateFieldProps, "value" | "onChange" | "today" | "hint"> & { hint?: ReactNode } = {
     ...props,
-    error: pasteError ?? props.error ?? (refused ? refusal[refused] : undefined),
+    error: pasteError ?? props.error ?? refusalError,
     hint: note ?? hint,
   };
 

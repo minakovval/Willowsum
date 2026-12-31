@@ -240,7 +240,9 @@ describe("CMP-02@ds: dates pasted", () => {
     const { input, spy, describedBy } = setupDate();
     paste(input, "31.02.2026");
     expect(spy).not.toHaveBeenCalled();
-    expect(describedBy()).toBe("Помилка. Такої дати немає. Введіть дату у форматі 02.11.2026.");
+    expect(describedBy()).toBe(
+      "Помилка. Дати 31.02.2026 немає. Лишили попередню дату. Введіть дату у форматі 02.11.2026.",
+    );
   });
 
   it("CMP-02@ds AC30: a date after the field's last one is not taken", () => {
@@ -248,7 +250,7 @@ describe("CMP-02@ds: dates pasted", () => {
     paste(input, "10.12.2026");
     expect(spy).not.toHaveBeenCalled();
     expect(describedBy()).toBe(
-      "Помилка. Дату 10.12.2026 вибрати не можна. Введіть дату не пізніше 02.11.2026.",
+      "Помилка. 10.12.2026 ще не настала. Лишили попередню дату. Введіть сьогоднішню або ранішу.",
     );
   });
 });
