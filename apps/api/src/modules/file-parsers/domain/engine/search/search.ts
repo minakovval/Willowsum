@@ -965,8 +965,9 @@ function choose(context: Context, found: Enumeration): Chosen {
   const other = found.survivors.some((set) => {
     if (set.amount === proof.amount) return false;
     const read = judgeFee(context, set);
-    // As in `chooseByProof`: a record left unread may be what breaks the chain.
-    return !read || read.chain.state === "holds" || (read.set.balance !== null && !read.clean);
+    // As in `chooseByProof`: a record left unread may be what breaks the chain. A chain whose order within one printed
+    // second is open (ENG-06 FR 3) is not ruled out either.
+    return !read || (read.set.balance !== null && (read.chain.state !== "broken" || !read.clean));
   });
   if (other) return own;
   // A balance that does not add up with the column proves nothing either way: the column is read without it.

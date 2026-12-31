@@ -38,6 +38,20 @@ describe("ENG-05 the sum proven by the rate, from bytes", () => {
     ]);
   });
 
+  it("ENG-05@engine FR 4: balances that fit the other column ask, also where one second leaves their order open", () => {
+    // Shops 0 and 1 share a second: the balances follow the operation amount, listed so or the other way round.
+    const reading = read([
+      "Date and time;Description;Card currency amount (UAH);Operation amount;Operation currency;Exchange rate;Balance",
+      "13.11.2026 10:01:01;Shop 0;1237.50;30.00;EUR;41.2500;10030.00",
+      "13.11.2026 10:01:01;Shop 1;1237.50;30.00;EUR;41.2500;10060.00",
+      "14.11.2026 10:02:02;Shop 2;2475.00;60.00;EUR;41.2500;10000.00",
+      "15.11.2026 10:03:03;Shop 3;120.00;60.00;EUR;2.0000;9940.00",
+      "16.11.2026 10:04:04;Shop 4;412.50;10.00;EUR;41.2500;9950.00",
+      "16.11.2026 10:05:04;Shop 5;60.00;60.00;UAH;—;9890.00",
+    ]);
+    expect(reading.open.map((field) => field.field)).toContain("amount");
+  });
+
   it.each(["", "-2.675.00"])(
     "ENG-05@engine FR 4: a sum «%s» unreadable beside equal columns asks for a look, not an error",
     (first) => {
