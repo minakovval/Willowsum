@@ -106,7 +106,7 @@ function RowTable(props: {
     <div className="imp-filerow">
       <div
         ref={scroll}
-        className="imp-filerow-scroll"
+        className="ws-dtable-frame imp-filerow-scroll"
         {...(wide && { tabIndex: 0, role: "region", "aria-labelledby": captionId })}
       >
         <table>

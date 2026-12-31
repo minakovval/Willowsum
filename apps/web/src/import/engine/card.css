@@ -76,10 +76,8 @@
   gap: var(--ws-space-1);
   min-width: 0;
 }
-.imp-filerow-scroll {
+.imp-filerow .imp-filerow-scroll {
   overflow-x: auto;
-  border: 1px solid var(--ws-line);
-  border-radius: var(--ws-radius-md);
 }
 .imp-filerow table {
   inline-size: 100%;
@@ -94,7 +92,6 @@
   vertical-align: top;
 }
 .imp-filerow th {
-  border-block-end: 1px solid var(--ws-line);
   background: var(--ws-surface-300);
   color: var(--ws-ink-muted);
   font-size: var(--ws-text-caption-size);
