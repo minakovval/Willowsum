@@ -50,7 +50,12 @@ export function Gaps({ breaks, currency }: { breaks: Breaks; currency: string | 
         );
         return (
           <div key={after.record} className="imp-filerow">
-            <div className="imp-filerow-scroll" tabIndex={0} role="region" aria-labelledby={caption}>
+            <div
+              className="ws-dtable-frame imp-filerow-scroll"
+              tabIndex={0}
+              role="region"
+              aria-labelledby={caption}
+            >
               <table>
                 <caption id={caption} className="ws-visually-hidden">
                   {t("importCheck.pairs.caption", { n: num(i + 1), total: num(breaks.count) })}
