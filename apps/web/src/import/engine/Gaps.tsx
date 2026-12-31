@@ -8,7 +8,7 @@ import type { Reading } from "./readingApi.ts";
 export type Breaks = NonNullable<Reading["status"]["groups"][number]["breaks"]>;
 
 /** The places shown before «Показати ще». */
-const FIRST = 3;
+const FIRST = 1;
 
 export const pluralForm = (locale: string, count: number) => {
   const rule = new Intl.PluralRules(locale === "uk" ? "uk-UA" : "en-GB").select(count);

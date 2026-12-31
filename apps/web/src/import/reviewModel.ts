@@ -16,7 +16,9 @@ export interface ReviewFile {
   readonly currency: string | null;
   /** The statement's closing balance and its end date (the parse's checks), for the choice about the balance. */
   readonly bounds?: {
+    readonly start?: string | null;
     readonly end: string | null;
+    readonly opening?: string | null;
     readonly closing: string | null;
     readonly currency: string | null;
   };

@@ -6507,6 +6507,13 @@ export const uk = {
   "importCheck.sum.ends":
     "Кінцевий залишок у файлі не дорівнює початковому залишку плюс операції. Різниця {difference}.",
   "importCheck.sum.rows": "Залишки в рядках файлу не відповідають сумам операцій. Різниця {difference}.",
+  "importCheck.unmatched.title": "Залишок у файлі не збігається з операціями",
+  "importCheck.unmatched.typed": "Введений залишок не збігається з операціями",
+  "importCheck.file.opening": "Початковий залишок у файлі: {amount} на {date}",
+  "importCheck.file.opening.undated": "Початковий залишок у файлі: {amount}",
+  "importCheck.file.closing": "Кінцевий залишок у файлі: {amount} на {date}",
+  "importCheck.file.closing.undated": "Кінцевий залишок у файлі: {amount}",
+  "importCheck.rows.failed": "Не вдалося завантажити рядки, які варто переглянути.",
   "importCheck.balance": "Який залишок поставити рахунку?",
   "importCheck.card.file": "{amount}, як у файлі",
   "importCheck.card.typed": "{amount}, як ви ввели",

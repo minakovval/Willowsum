@@ -89,14 +89,19 @@ export function CheckCard(props: CheckCardProps) {
   const atBalance = shown?.status.groups.every((g) => g.status !== "mismatch" || ofBalance(g.difference));
   // Until the reading says what kind of check failed, the figure is not shown: it may be a count.
   const places = bad?.breaks?.count ?? 0;
+  // A balance out with no place to show: said in plain words, the difference stands in the sentence under it.
+  const unplaced =
+    places === 0 && shown?.status.groups.length === 1 && atBalance === true && !!bad?.difference;
   const heading =
     places > 0
       ? t(`importCheck.pairs.title.${pluralForm(locale, places)}` as MessageKey, {
           count: formatNumber(locale, String(places)),
         })
-      : bad?.difference
-        ? (countOut(t, locale, bad.difference) ?? t("importCheck.title", { difference: sum }))
-        : t("importRead.status.mismatch.short");
+      : unplaced
+        ? t(shown.answers.balance ? "importCheck.unmatched.typed" : "importCheck.unmatched.title")
+        : bad?.difference
+          ? (countOut(t, locale, bad.difference) ?? t("importCheck.title", { difference: sum }))
+          : t("importRead.status.mismatch.short");
   // Only counts are off: no check of a balance failed, so the choice about it needs a reason said.
   const failedGroups = shown?.status.groups.filter((g) => g.status === "mismatch") ?? [];
   const countOnly =
@@ -107,7 +112,7 @@ export function CheckCard(props: CheckCardProps) {
   const why = waits
     ? "importCheck.choose"
     : props.seen === "error"
-      ? "importRead.error"
+      ? "importCheck.rows.failed"
       : "importQ.engine.loading";
   const bounds = props.bounds;
   const closing = bounds?.closing ?? null;
@@ -374,12 +379,14 @@ function Read(props: CheckCardProps & ReadProps) {
       ) : (
         <FileStatus reading={reading} short={mismatch} />
       )}
-      {difference ? <Unmatched reading={reading} closing={props.closing} difference={difference} /> : null}
+      {difference ? (
+        <Unmatched reading={reading} bounds={props.bounds ?? null} difference={difference} />
+      ) : null}
       {found === "loading" ? <Skeleton variant="row" /> : null}
       {found === "error" ? (
         <ErrorState
           role="alert"
-          text={t("importRead.error")}
+          text={t("importCheck.rows.failed")}
           onRetry={() => {
             setFound("loading");
             setTries((n) => n + 1);
@@ -421,29 +428,49 @@ interface Around {
 /** IMP-17@engine FR 4: with no pair to show, what does not match is said in words. */
 function Unmatched({
   reading,
-  closing,
+  bounds,
   difference,
 }: {
   reading: Reading;
-  closing: string | null;
+  bounds: ReviewFile["bounds"] | null;
   difference: NonNullable<Reading["status"]["groups"][number]["difference"]>;
 }) {
   const { t, locale } = useI18n();
   const currency = reading.status.groups[0]!.currency;
   const money = (value: string) => sumText(locale, value, currency);
+  const closing = bounds?.closing ?? null;
   const off = money(magnitude(difference.value));
   const ends = difference.kind === "closing-balance";
   const sums = [closing, difference.value].every((v) => v !== null && isDecimalText(v));
+  // The file's own figures, where the reading has them; a typed one is not the file's.
+  const printed = reading.answers.balance
+    ? []
+    : ([
+        ["opening", bounds?.opening, bounds?.start],
+        ["closing", closing, bounds?.end],
+      ] as const);
   return (
-    <p className="imp-q-text">
-      {ends && sums
-        ? t(reading.answers.balance ? "importCheck.sum.typed" : "importCheck.sum.closing", {
-            computed: money(new Decimal(closing!).minus(difference.value).toFixed()),
-            closing: money(closing!),
-            difference: off,
-          })
-        : t(ends ? "importCheck.sum.ends" : "importCheck.sum.rows", { difference: off })}
-    </p>
+    <>
+      <p className="imp-q-text">
+        {ends && sums
+          ? t(reading.answers.balance ? "importCheck.sum.typed" : "importCheck.sum.closing", {
+              computed: money(new Decimal(closing!).minus(difference.value).toFixed()),
+              closing: money(closing!),
+              difference: off,
+            })
+          : t(ends ? "importCheck.sum.ends" : "importCheck.sum.rows", { difference: off })}
+      </p>
+      {printed.map(([end, value, date]) =>
+        value ? (
+          <p key={end} className="imp-q-text">
+            {t(`importCheck.file.${end}${date ? "" : ".undated"}` as MessageKey, {
+              amount: sumText(locale, value, bounds!.currency),
+              ...(date && { date: formatDate(locale, date) }),
+            })}
+          </p>
+        ) : null,
+      )}
+    </>
   );
 }
 
