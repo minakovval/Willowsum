@@ -82,6 +82,8 @@ describe('pnpm evaluator', () => {
       WS_LOCAL_DEV_STATE_DIR: '/tmp/run/dev',
       WS_LOCAL_DEV_WEB_PORT: '5174',
       WS_LOCAL_DEV_KMS_KEY_FILE: '/tmp/run/dev/kms/local-kms-key.json',
+      // BUD-14: a run downloads no base of places.
+      WS_PLACES_DOWNLOAD: 'off',
     });
   });
 

@@ -311,6 +311,7 @@
 
 .bud-wiz-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--ws-space-3);
   align-items: center;
   padding-block-start: var(--ws-space-4);
@@ -319,6 +320,52 @@
 
 .bud-wiz-grow {
   flex: 1;
+}
+
+/* The limits step: the totals on the left of the pinned bar, the buttons on the right. */
+.bud-wiz-bar:not(.bud-wiz-bar-flow) .bud-wiz-actions {
+  padding-block: var(--ws-space-3);
+  border-block-start: 0;
+}
+
+/* The other steps: the buttons stay in the flow, as they were. */
+.ws-action-bar.bud-wiz-bar-flow {
+  position: static;
+  border-block-start: 0;
+  background: transparent;
+}
+
+.bud-wiz-bar .bud-wiz-strip {
+  display: flex;
+  flex: 1 1 calc(var(--ws-space-8) * 4);
+  flex-wrap: wrap;
+  column-gap: var(--ws-space-6);
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* ux-guide 7.7: what is left to fix is a line above the buttons, so they keep their places. */
+.bud-wiz-bar:not(.bud-wiz-bar-flow) .ws-button-reason {
+  flex: 1 0 100%;
+  order: -1;
+  max-inline-size: none;
+  text-align: end;
+}
+
+.bud-wiz-bar .bud-wiz-strip-diff + .bud-wiz-spend {
+  margin-top: 0;
+}
+
+.bud-wiz-formulas {
+  display: grid;
+  gap: var(--ws-space-1);
+  overflow-wrap: anywhere;
+}
+
+.bud-wiz-formulas p {
+  margin: 0;
 }
 
 .bud-wiz-error {

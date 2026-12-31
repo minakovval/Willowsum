@@ -225,7 +225,7 @@ test("ACC-POC-09: the 2024 statements of monobank, BBVA and Raiffeisen give each
     const again = PLAN[0]!;
     await uploadKnown(page, again.file.split("/").pop()!, data.read(again.file));
     await expect(
-      page.getByRole("heading", { name: `${data.transactions(again.file)} дублів` }),
+      page.getByRole("heading", { name: `Дублів: ${data.transactions(again.file)}` }),
     ).toBeVisible();
     await apply(page);
     expect((await world.api<{ count: number }>("GET", "/v1/transactions")).count).toBe(imported);

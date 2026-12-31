@@ -51,6 +51,8 @@ export interface SignQuestion extends Base {
   readonly kind: "sign";
   readonly selected: SignAction;
   readonly rows: number;
+  /** The first rows asked about. */
+  readonly sample: FileData["signRows"];
 }
 export interface DuplicatesQuestion extends Base {
   readonly kind: "duplicates";
@@ -180,6 +182,8 @@ export interface FileData {
   /** The file's row the date question's example stands in, if found. */
   readonly dateRow: number | null;
   readonly firstSign: number | null;
+  /** The rows with an unconfirmed sign (a page), shown in the question. */
+  readonly signRows: readonly Pick<ReviewRow, "row" | "fileRow">[];
   readonly decisions: readonly DecisionInput[];
 }
 
@@ -344,6 +348,7 @@ export function questionsOf(
         blocking: false,
         selected: review.signGroup.action === "flip-sign" ? "flip-sign" : "accept",
         rows: review.signGroup.rows,
+        sample: d.signRows,
       });
     const kept = d.duplicates.filter((x) => x.kind !== "repeat");
     if (kept.length > 0) {
@@ -420,6 +425,16 @@ export function clearRows(files: readonly ReviewFile[], data: ReadonlyMap<string
     const c = data.get(f.fileId)?.review.counts;
     if (c) rows += c.states.ok;
   }
+  return rows;
+}
+
+/** Rows the account already has, which «Застосувати» will not add (the API's «held»: a merge and a repeat inside the file are written). */
+export function heldRows(data: ReadonlyMap<string, FileData>): number {
+  let rows = 0;
+  for (const d of data.values())
+    rows += d.duplicates.filter(
+      (x) => x.kind === "already-imported" || (x.kind === "duplicate" && !x.merge),
+    ).length;
   return rows;
 }
 

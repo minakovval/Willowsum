@@ -33,6 +33,11 @@ describe("NFR-09@poc FR 3: numbers", () => {
     expect(formatNumber("en", "1234567.891")).toBe("1,234,567.891");
   });
 
+  it("BUD-21@poc FR 4: with keepZeros the trailing zeros of an amount stay", () => {
+    expect(plain(formatNumber("en", "1990.40", { keepZeros: true }))).toBe("1,990.40");
+    expect(plain(formatNumber("en", "1990.40"))).toBe("1,990.4");
+  });
+
   it("NFR-09@poc FR 3: a negative number has the true minus U+2212 in both languages", () => {
     expect(formatNumber("uk", "-42.5")).toBe(`${MINUS}42,5`);
     expect(formatNumber("en", "-42.5")).toBe(`${MINUS}42.5`);

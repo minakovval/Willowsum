@@ -71,6 +71,8 @@ export function localDevEnv(env, { database, stateDir, webPort, mailSink }) {
     WS_LOCAL_DEV_WEB_PORT: String(webPort),
     // NFR-01@PoC FR 3: the run's own installation key file, never the person's one in ~/.config.
     WS_LOCAL_DEV_KMS_KEY_FILE: path.join(stateDir, 'kms', 'local-kms-key.json'),
+    // BUD-14: a run downloads no base of places (1.9 GB).
+    WS_PLACES_DOWNLOAD: 'off',
   };
 }
 
