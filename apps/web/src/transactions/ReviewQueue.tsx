@@ -33,7 +33,7 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import type { Loaded, TransactionItem } from "./list.ts";
 import { QuickCategory } from "./NewTransactionDialog.tsx";
 import { loadRuleQuestion, RuleQuestion, type Question } from "./RuleQuestion.tsx";
-import { refreshReviewCount, useReviewCount, useReviewSum } from "./reviewCount.ts";
+import { refreshReviewCount, useDoubtfulCount, useReviewCount, useReviewSum } from "./reviewCount.ts";
 import {
   confirmCard,
   frequentFor,
@@ -106,6 +106,7 @@ export function ReviewQueue() {
   const { t, locale } = useI18n();
   const api = useAuthApi();
   const count = useReviewCount(false);
+  const doubtful = useDoubtfulCount();
   const sum = useReviewSum();
   const [attempt, setAttempt] = useState(0);
   const [base, setBase] = useState<Loaded<Base>>({ kind: "loading" });
@@ -234,6 +235,15 @@ export function ReviewQueue() {
       onClose={() => setDecided(null)}
     />
   ) : null;
+
+  // BUD-12@PoC FR 13: nothing is «розібрано» while a doubtful pair still waits above.
+  if (left === 0 && doubtful > 0)
+    return (
+      <div className="review">
+        {questionView}
+        {toastView}
+      </div>
+    );
 
   if (left === 0)
     return (

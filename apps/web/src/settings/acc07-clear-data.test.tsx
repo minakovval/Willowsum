@@ -132,6 +132,18 @@ describe("ACC-07@accounts AC2, FR 5: a wrong word keeps the button disabled; a s
     },
   );
 
+  it("ACC-07@poc FR 3, guide 7.4: the dialog repeats what goes and what stays, as the page's lists do", async () => {
+    await open({});
+    fireEvent.click(await openDialogButton());
+    const described = dialog().getAttribute("aria-describedby")!;
+    const text = document.getElementById(described)!.textContent ?? "";
+    expect(text).toContain(
+      "Буде видалено назавжди: рахунки, транзакції, імпорти, файли, категорії, правила.",
+    );
+    expect(text).toContain("Лишиться: обліковий запис, вхід і наявні сесії, профіль і мова.");
+    expect(text).toContain("Щоб підтвердити, введіть слово ВИДАЛИТИ.");
+  });
+
   it("the exact word enables the button and removes the hint", async () => {
     await open({});
     await openAndType();

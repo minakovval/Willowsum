@@ -19,6 +19,7 @@ import { usePendingSuggestions } from "./suggestions/api.ts";
 import { MergeOffer } from "./merge/MergeOffer.tsx";
 import { RuleDialog, type Saved } from "./RuleDialog.tsx";
 import { RunNotice } from "./RunNotice.tsx";
+import { RULES_CHANGED, useAcceptedNotice } from "./suggestions/acceptedNotice.ts";
 import "./rules.css";
 import { AppToast } from "../toast/AppToast.tsx";
 
@@ -101,6 +102,10 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
   // the focus to the page; the same button of the same rule gets it back (the other one at the first or last place).
   const refocus = useRef<{ id: string; dir: "up" | "down" } | null>(null);
 
+  // BUD-21@main-flows FR 11: while the acceptance's toast tells its run, the bar does not say it a second time.
+  const accepted = useAcceptedNotice();
+  const told = run !== null && accepted?.notice.run?.id === run.id;
+
   const list = rules.kind === "ready" ? rules.data : [];
   const say = (text: string) => setToast((prev) => ({ key: (prev?.key ?? 0) + 1, text }));
 
@@ -149,20 +154,26 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
   // read when the page opens (the server's 20 newest), not only the run this page started.
   useEffect(() => {
     let live = true;
-    void outcome(api.GET("/v1/category-rule-runs")).then((o) => {
-      if (!live || !o.ok) return;
-      const latest = [...o.data.items]
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .find(
-          (r) =>
-            r.status === "running" ||
-            r.status === "undoing" ||
-            (r.status === "completed" && r.undo.available),
-        );
-      if (latest) setRun((current) => current ?? latest);
-    });
+    const read = (take: (latest: Run | null) => void) =>
+      void outcome(api.GET("/v1/category-rule-runs")).then((o) => {
+        if (!live || !o.ok) return;
+        const latest = [...o.data.items]
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .find(
+            (r) =>
+              r.status === "running" ||
+              r.status === "undoing" ||
+              (r.status === "completed" && r.undo.available),
+          );
+        take(latest ?? null);
+      });
+    read((latest) => latest && setRun((current) => current ?? latest));
+    // The toast's «Відмінити» may have undone the run the bar holds: read it again.
+    const changed = () => read(setRun);
+    window.addEventListener(RULES_CHANGED, changed);
     return () => {
       live = false;
+      window.removeEventListener(RULES_CHANGED, changed);
     };
   }, [api]);
 
@@ -242,7 +253,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
           </Link>
         </p>
       ) : null}
-      {run ? (
+      {run && !told ? (
         <RunNotice run={run} onChange={setRun} onReload={reload} onDismiss={() => setRun(null)} />
       ) : null}
     </div>
