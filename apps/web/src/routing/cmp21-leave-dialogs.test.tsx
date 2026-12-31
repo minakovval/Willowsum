@@ -79,8 +79,15 @@ const transaction = {
   split: null,
 } as unknown as Transaction;
 
+/** A press that starts and ends on the backdrop of the open dialog. */
+const backdrop = () => {
+  const dialog = document.querySelector("dialog")!;
+  fireEvent.mouseDown(dialog);
+  fireEvent.click(dialog);
+};
+
 describe("CMP-21@ds FR 6: balance dialogs", () => {
-  it.each([
+  const BALANCE = [
     [
       "«Оновити залишок»",
       (onCancel: () => void) => (
@@ -106,18 +113,45 @@ describe("CMP-21@ds FR 6: balance dialogs", () => {
         />
       ),
     ],
-  ])("CMP-21@ds FR 6: %s asks after a typed amount and closes at once without one", (_, dialog) => {
-    const empty = vi.fn();
-    mount(dialog(empty));
-    press("Скасувати");
-    expect(empty).toHaveBeenCalledTimes(1);
-    cleanup();
-    const onCancel = vi.fn();
-    mount(dialog(onCancel));
-    type(/залишок/i, "150");
-    press("Скасувати");
-    asksThenDiscards("Залишок не збережено.", THREE, onCancel);
-  });
+  ] as const;
+
+  it.each(BALANCE)(
+    "CMP-21@poc: %s has «✕»; it and a press on the backdrop close an empty form and ask after a typed amount",
+    (_, dialog) => {
+      const empty = vi.fn();
+      mount(dialog(empty));
+      press("Закрити");
+      backdrop();
+      expect(empty).toHaveBeenCalledTimes(2);
+      cleanup();
+      const onCancel = vi.fn();
+      mount(dialog(onCancel));
+      type(/залишок/i, "150");
+      for (const leave of [() => press("Закрити"), backdrop]) {
+        leave();
+        expect(question().textContent).toContain("Залишок не збережено.");
+        expect(within(question()).queryByRole("button", { name: "Закрити" })).toBeNull();
+        press("Редагувати далі");
+      }
+      expect(onCancel).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(BALANCE)(
+    "CMP-21@ds FR 6: %s asks after a typed amount and closes at once without one",
+    (_, dialog) => {
+      const empty = vi.fn();
+      mount(dialog(empty));
+      press("Скасувати");
+      expect(empty).toHaveBeenCalledTimes(1);
+      cleanup();
+      const onCancel = vi.fn();
+      mount(dialog(onCancel));
+      type(/залишок/i, "150");
+      press("Скасувати");
+      asksThenDiscards("Залишок не збережено.", THREE, onCancel);
+    },
+  );
 
   it("CMP-21@ds FR 6: «Зберегти» of the question sends the balance; a refused amount is told there", async () => {
     const api = mount(
