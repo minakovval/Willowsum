@@ -5314,7 +5314,7 @@ export const en: Messages = {
   "importResult.rollback.expired": "The time to cancel the import has passed.",
   "importResult.rollback.dialog.title": "Roll back the import?",
   "importResult.rollback.dialog.text":
-    "The transactions of the import will be rolled back: a reversal is written to the journal for each, nothing is deleted. Transactions you changed after the apply can be kept.",
+    "The transactions of the import will be cancelled: they disappear from lists, the budget and reports, and account balances are counted without them. Transactions you changed after the apply can be kept.",
   "importResult.rollback.keepManual": "Keep manually changed",
   "importResult.rollback.cancel": "Cancel",
   "importResult.rollback.confirm": "Roll back",
@@ -5340,7 +5340,7 @@ export const en: Messages = {
   "importResult.rollback.counts.error": "Error. Could not count the transactions to roll back.",
   "importResult.rolledBack.title": "Import cancelled",
   "importResult.rolledBack.text":
-    "The transactions of the import were rolled back by reversals in the journal; nothing was deleted.",
+    "The cancelled transactions are gone from lists, the budget and reports, and account balances are counted without them. They are not deleted and stay in the import history.",
   "importResult.rolledBack.done": "Transactions rolled back: {count}",
   "importResult.rolledBack.kept": "Changed ones kept: {count}",
   "importResult.rolledBack.transfers": "Kept as sides of transfers: {count}",

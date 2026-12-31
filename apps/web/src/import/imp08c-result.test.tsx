@@ -22,6 +22,7 @@ import { uk } from "../../../../packages/i18n/src/messages/uk.ts";
 import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
 import { ResultStep } from "./ResultStep.tsx";
+import { RollbackDialog } from "./RollbackDialog.tsx";
 import { armApply, takeApplyIntent } from "./applyIntent.ts";
 import { peekNewPairs, resetNewPairs } from "./newPairs.ts";
 import { holdPicks } from "./reimport/sheetDecisions.ts";
@@ -796,6 +797,29 @@ describe("IMP-16@poc FR 4, IMP-04@poc FR 8 — the counts in the rollback dialog
   };
   const confirm = (d: HTMLElement) => within(d).getByRole("button", { name: "Скасувати імпорт" });
 
+  it("IMP-16@poc FR 2: «Відкотити імпорт?» of the history tab says in plain words what happens to the transactions and the balances", async () => {
+    const { client } = api();
+    render(
+      <I18nProvider initialLocale="uk">
+        <AuthApiProvider value={client}>
+          <RollbackDialog
+            batchId={BATCH}
+            open
+            rolling={false}
+            failure={null}
+            onClose={() => undefined}
+            onRollback={() => Promise.resolve(true)}
+          />
+        </AuthApiProvider>
+      </I18nProvider>,
+    );
+    const text = plain((await screen.findByRole("dialog", { name: "Відкотити імпорт?" })).textContent);
+    expect(text).toContain(
+      "Транзакції імпорту буде скасовано: вони зникнуть зі списків, бюджету й звітів, а залишки рахунків перерахуються без них.",
+    );
+    expect(text).not.toMatch(/сторн|проводок/);
+  });
+
   it("IMP-16@poc FR 4: while the counts load the dialog says so and «Відкотити» is inactive; then it shows N to roll back and M kept (changed by hand), read from GET …/rollback (FLW-10@poc AC7)", async () => {
     let release!: (r: Reply) => void;
     const pending = new Promise<Reply>((r) => (release = r));
@@ -1194,11 +1218,17 @@ describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, a
       renderAt(at, client);
       expect(await screen.findByRole("heading", { name: "Імпорт відкочується" })).toBeTruthy();
       expect(screen.getByText(/Сторнування в журналі ще записуються для транзакцій: 4\./)).toBeTruthy();
-      expect(screen.queryByText(/нічого не видалено/)).toBeNull();
+      expect(screen.queryByText(/Вони не видалені/)).toBeNull();
       expect(results(calls)).toHaveLength(1);
       pending = 0;
       await act(() => vi.advanceTimersByTimeAsync(3_000));
       expect(await screen.findByRole("heading", { name: "Імпорт скасовано" })).toBeTruthy();
+      // IMP-16@poc FR 2: once done, plain words about the transactions and the balances.
+      expect(
+        screen.getByText(
+          "Скасовані транзакції зникли зі списків, бюджету й звітів, залишки рахунків перераховано без них. Вони не видалені й лишаються в історії імпорту.",
+        ),
+      ).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }
