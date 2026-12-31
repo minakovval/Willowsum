@@ -148,7 +148,7 @@ function useBoxSize(
 const dateFormat = (locale: Locale, date: string, options: Intl.DateTimeFormatOptions): string =>
   new Intl.DateTimeFormat(formatLocaleOf(locale), { ...options, timeZone: "UTC" })
     .format(new Date(`${date}T00:00:00Z`))
-    .replace(/\s*р\.$/, "");
+    .replace(/\s+р\.$/, "");
 /** «1 лист.» (uk), «1 Nov» (en). */
 const shortDay = (locale: Locale, date: string) =>
   dateFormat(locale, date, { day: "numeric", month: "short" });

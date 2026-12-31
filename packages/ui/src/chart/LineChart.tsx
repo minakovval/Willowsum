@@ -154,7 +154,7 @@ function stepTitle(locale: Locale, step: TimeStep, end: string, t: (k: never, p?
   const fmt = (options: Intl.DateTimeFormatOptions, date: string) =>
     new Intl.DateTimeFormat(formatLocaleOf(locale), { ...options, timeZone: "UTC" })
       .format(new Date(`${date}T00:00:00Z`))
-      .replace(/\s*р\.$/, "");
+      .replace(/\s+р\.$/, "");
   const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
   const tr = t as unknown as (k: string, p?: Record<string, string>) => string;
   switch (step) {
@@ -193,7 +193,7 @@ function longDate(locale: Locale, date: string): string {
     timeZone: "UTC",
   })
     .format(new Date(`${date}T00:00:00Z`))
-    .replace(/\s*р\.$/, "");
+    .replace(/\s+р\.$/, "");
 }
 
 /** «16 серпня» (uk), «16 August» (en): the date of the end of a step in the tooltip head. */
@@ -209,7 +209,7 @@ function axisLabel(locale: Locale, step: TimeStep, end: string, withYear = false
   const fmt = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(formatLocaleOf(locale), { ...options, timeZone: "UTC" })
       .format(new Date(`${end}T00:00:00Z`))
-      .replace(/\s*р\.$/, "");
+      .replace(/\s+р\.$/, "");
   if (step === "year") return end.slice(0, 4);
   const year: Intl.DateTimeFormatOptions = withYear ? { year: "numeric" } : {};
   if (step === "quarter" || step === "month") {

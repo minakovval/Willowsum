@@ -300,7 +300,11 @@ describe("BUD-02@poc the bar of the limits step (SCR-02 «Панель дій»,
   it("BUD-02@poc AC6: the formulas of the two totals stay, after the list and outside the bar", async () => {
     await toLimits();
     await waitFor(() => expect(plain(document.body.textContent)).toContain("Не розподілено 2 740 €"));
-    for (const line of [/план доходу .* − ліміти/, /дохід − уже витрачено/]) {
+    // Each formula starts with the name of its result, as in the bar; the income is named as the «План доходу» block (guide 10.6).
+    for (const line of [
+      /^Не розподілено: план доходу .* − ліміти .* = 2\s740\s€$/,
+      /^Можна витратити: план доходу \(або очікуваний дохід, якщо він більший\) − уже витрачено .* ≈ /,
+    ]) {
       const found = screen.getByText(line);
       expect(bar().contains(found)).toBe(false);
     }

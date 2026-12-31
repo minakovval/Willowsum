@@ -1311,7 +1311,7 @@ export const uk = {
   "planning.budget.wizard.income.remove": "Прибрати",
   "planning.budget.wizard.income.removeOf": "Прибрати: {name}",
   "planning.budget.wizard.income.add": "Додати категорію доходу",
-  "planning.budget.wizard.income.add.hint": "категорія доходу без плану або «Нова категорія доходу»",
+  "planning.budget.wizard.income.add.hint": "Оберіть категорію без плану або створіть нову.",
   "planning.budget.wizard.income.new": "Нова категорія доходу",
   "planning.budget.wizard.income.category": "Категорія доходу",
   "planning.budget.wizard.income.confirm": "Додати",
@@ -1354,7 +1354,7 @@ export const uk = {
   "planning.budget.wizard.step.distribute": "Розподіл",
   "planning.budget.wizard.strip.unallocated": "Не розподілено {amount}",
   "planning.budget.wizard.strip.formula":
-    "план доходу {income} − ліміти {limits} − регулярні платежі поза лімітами {recurring}",
+    "Не розподілено: план доходу {income} − ліміти {limits} − регулярні платежі поза лімітами {recurring}",
   "planning.budget.wizard.dist.surplus.title": "Розподіл профіциту",
   "planning.budget.wizard.dist.surplus.lead":
     "План доходу більший за ліміти на {amount}. Вирішіть, на що піде різниця.",
@@ -1442,7 +1442,8 @@ export const uk = {
   "planning.budget.wizard.spendable.unknown": "Можна витратити {month}: сума поки невідома",
   "planning.budget.wizard.spendable.rates": "немає курсу для однієї із сум",
   "planning.budget.wizard.spendable.obligations": "ще не відомі платежі місяця",
-  "planning.budget.wizard.spendable.hint.limits": "дохід − уже витрачено − регулярні − обов’язкові",
+  "planning.budget.wizard.spendable.hint.limits":
+    "Можна витратити: план доходу (або очікуваний дохід, якщо він більший) − уже витрачено − регулярні − обов’язкові",
   "planning.budget.wizard.spendable.hint.distribute":
     "внески в цілі, борги й заощадження зменшують суму наперед",
   "planning.budget.wizard.spendable.info": "Що таке «Можна витратити»",

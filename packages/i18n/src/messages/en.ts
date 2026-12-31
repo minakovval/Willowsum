@@ -1319,7 +1319,7 @@ export const en: Messages = {
   "planning.budget.wizard.income.remove": "Remove",
   "planning.budget.wizard.income.removeOf": "Remove: {name}",
   "planning.budget.wizard.income.add": "Add an income category",
-  "planning.budget.wizard.income.add.hint": "an income category without a plan or «New income category»",
+  "planning.budget.wizard.income.add.hint": "Choose a category without a plan or create a new one.",
   "planning.budget.wizard.income.new": "New income category",
   "planning.budget.wizard.income.category": "Income category",
   "planning.budget.wizard.income.confirm": "Add",
@@ -1363,7 +1363,7 @@ export const en: Messages = {
   "planning.budget.wizard.step.distribute": "Allocation",
   "planning.budget.wizard.strip.unallocated": "Unallocated {amount}",
   "planning.budget.wizard.strip.formula":
-    "income plan {income} − limits {limits} − regular payments outside limits {recurring}",
+    "Unallocated: income plan {income} − limits {limits} − regular payments outside limits {recurring}",
   "planning.budget.wizard.dist.surplus.title": "Allocate the surplus",
   "planning.budget.wizard.dist.surplus.lead":
     "The income plan exceeds the limits by {amount}. Decide where the difference goes.",
@@ -1451,7 +1451,8 @@ export const en: Messages = {
   "planning.budget.wizard.spendable.unknown": "Safe to spend in {month}: the amount is not known yet",
   "planning.budget.wizard.spendable.rates": "no exchange rate for one of the amounts",
   "planning.budget.wizard.spendable.obligations": "the month's payments are not known yet",
-  "planning.budget.wizard.spendable.hint.limits": "income − already spent − regular − mandatory",
+  "planning.budget.wizard.spendable.hint.limits":
+    "Safe to spend: income plan (or expected income, if higher) − already spent − regular − mandatory",
   "planning.budget.wizard.spendable.hint.distribute":
     "contributions to goals, debts and savings reduce the amount in advance",
   "planning.budget.wizard.spendable.info": "What «Safe to spend» means",
