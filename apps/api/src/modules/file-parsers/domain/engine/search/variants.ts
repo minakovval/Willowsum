@@ -51,6 +51,8 @@ export interface Variant {
   readonly doubts: readonly FieldName[];
   /** What is still to type or ask under this variant. */
   readonly left: readonly OpenField[];
+  /** `SearchResult.unreadMarks` of the reading. */
+  readonly unreadMarks?: true;
 }
 
 export interface FieldShown {
@@ -396,6 +398,7 @@ function variantOf(
     reads: examples.map((record) => first.rows.get(record) ?? null),
     doubts: [...doubts],
     left: first.result.open.filter((field) => field.field !== "balance"),
+    ...(first.result.unreadMarks && { unreadMarks: first.result.unreadMarks }),
   };
   evidence.set(variant, evidenceOf(first.result));
   return variant;

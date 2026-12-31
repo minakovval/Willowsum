@@ -299,6 +299,8 @@ export interface SearchResult {
   readonly mainDates: MainDates | null;
   /** Null while nothing may be shown. */
   readonly reading: SearchReading | null;
+  /** The sides turned on printed balances come from words nobody reads (`overdrawn.ts`). */
+  readonly unreadMarks?: true;
   /** «Не сходиться»: where the balance chain breaks. */
   readonly breaks: Broken | null;
   /** ENG-07 FR 2: by currency of the shown operations; null while nothing is shown and nothing breaks. */
@@ -475,6 +477,8 @@ interface Read {
   readonly sides?: NonNullable<ReturnType<typeof markedSides>>;
   /** The marks say the opposite of what the unsigned balances prove: one question for the table, on these rows. */
   readonly overdrawn?: DirectionInput;
+  /** The marks that `overdrawn` turns are words nobody reads. */
+  readonly unreadMarks?: true;
   /** The person has taken those marks: the balances are below zero. The rows as printed, for money or debt. */
   readonly below?: DirectionInput;
   /** The fee is taken off beside the amount. */
@@ -672,7 +676,9 @@ function byMarks({ input, table }: Context, read: Read): Read {
     beside: beside.includes(column),
   }));
   const found = marksAgainstBalance(direction, columns, !read.unsure);
-  if (found?.says === "against") return { ...read, overdrawn: found.input };
+  if (found?.says === "against") {
+    return { ...read, overdrawn: found.input, ...(found.unread && { unreadMarks: found.unread }) };
+  }
   const sides = markedSides(direction, columns);
   const own = sides ? { ...read, sides } : read;
   return found ? { ...own, direction: found.input, chain: found.chain } : own;
@@ -2594,6 +2600,7 @@ function searchWith(
       : read && hasFee(table, read.set.amount) && !fees.open
         ? !fees.separate
         : null,
+    ...(read?.unreadMarks && { unreadMarks: read.unreadMarks }),
     breaks,
     status: withBreaks(
       told && reading && asked.length > 0

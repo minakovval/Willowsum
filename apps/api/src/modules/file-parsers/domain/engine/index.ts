@@ -208,6 +208,7 @@ export type {
   TableAnswers,
 } from "./search/search.ts";
 export type { AmountColumns, Broken, RoleSet } from "./search/enumerate.ts";
+export { printedSignFirst } from "./search/printed-sign.ts";
 export type { StateMeaning } from "./search/state.ts";
 export type { ReportReason, ReportRow } from "./search/report.ts";
 export {

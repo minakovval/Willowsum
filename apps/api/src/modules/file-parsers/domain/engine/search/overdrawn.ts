@@ -23,6 +23,8 @@ export interface Marked {
    * marks.
    */
   readonly says: "against" | "with";
+  /** The marks are two texts of which neither is a word of a side: which of them is money out is unknown. */
+  readonly unread?: true;
 }
 
 const moving = ({ cells }: DirectionRow): boolean => !!cells[0] && !cells[0].value.isZero();
@@ -215,7 +217,7 @@ function unreadMarks(direction: DirectionInput, columns: readonly MarkColumn[]):
       if (chain.state !== "holds" || !chain.holding.every((way) => way.choice === "as-marked")) continue;
       if (out === named) return null;
       const input = taken(opposite);
-      return { input, chain: chainOf(input), says: "against" };
+      return { input, chain: chainOf(input), says: "against", ...(!word && { unread: true as const }) };
     }
   }
   return null;
