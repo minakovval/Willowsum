@@ -24,18 +24,26 @@ export function PlanRegion({
   name,
   span,
   card = false,
+  stack = false,
   children,
 }: {
   name: string;
   span: PlanSpan;
   /** Draws the region as a card (`ws-card`): the slot of a screen block, not a bare column. */
   card?: boolean;
+  /** A column of regions, one under another, each as tall as its content (`plan-stack`). */
+  stack?: boolean;
   children?: ReactNode;
 }) {
   const empty = children === undefined || children === null;
   return (
     <div
-      className={["plan-region", `plan-span-${span}`, card || empty ? "ws-card plan-slot" : ""]
+      className={[
+        "plan-region",
+        `plan-span-${span}`,
+        card || empty ? "ws-card plan-slot" : "",
+        stack ? "plan-stack" : "",
+      ]
         .filter(Boolean)
         .join(" ")}
       data-plan-region={name}

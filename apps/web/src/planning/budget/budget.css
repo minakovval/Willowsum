@@ -857,30 +857,6 @@
   font-weight: 600;
 }
 
-/* The card fills its region by flex, not by a percentage: the region's height may come from `min-block-size` alone. */
-[data-design="v2"] .plan-region.ws-card:has(> .bud-card > .bud-card-total) {
-  display: flex;
-  flex-direction: column;
-}
-
-[data-design="v2"] .plan-region.ws-card > .bud-card:has(> .bud-card-total) {
-  display: flex;
-  flex: 1 0 auto;
-  flex-direction: column;
-}
-
-[data-design="v2"] .bud-card > .bud-card-total {
-  margin-block-start: auto;
-}
-
-/* While «Регулярні платежі» is expanded, the cards beside it keep the height of the closed row. */
-@media (min-width: 64rem) {
-  .plan-grid[data-bud-cards="expanded"] > :is([data-plan-region="spendable"], [data-plan-region="income"]) {
-    align-self: start;
-    min-block-size: var(--bud-cards-height);
-  }
-}
-
 /* UX-09@PoC item 3: the control row of a tab of «Бюджет» sits under the tab row (layout only). */
 .bud-controls {
   display: flex;
