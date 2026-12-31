@@ -120,7 +120,7 @@ export function formatCompactAmount({
 }
 
 /**
- * DS-04 item 11: the abbreviated form of a number without a currency — chart labels and axis ticks:
+ * DS-04 item 11: the abbreviated form of a number without a currency — labels and ticks that are not money:
  * «128,4 тис.» (uk), «128.4k» (en); `axis: true` drops trailing zeros («120 тис.»). Null below 1 000:
  * such a number is never abbreviated and is shown in full (`formatNumber` of `@willowsum/i18n`).
  */

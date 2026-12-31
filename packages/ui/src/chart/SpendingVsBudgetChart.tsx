@@ -8,12 +8,14 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { formatLocaleOf, formatNumber, useI18n, type Locale } from "@willowsum/i18n";
-import { formatCompactNumber } from "../amount/compact.ts";
+import { formatLocaleOf, useI18n, type Locale } from "@willowsum/i18n";
 import { compareDecimal, niceScale, signOf, subDecimal, toNumber } from "./math.ts";
 import {
   ChartAlternative,
   ChartShell,
+  AXIS_LABEL_OFFSET,
+  valueTick,
+  axisRoom,
   InvalidChart,
   MarkerShapeSvg,
   Swatch,
@@ -199,7 +201,6 @@ function SpendingVsBudgetView({
   const [dismissed, setDismissed] = useState(false);
 
   const n = days.length;
-  const plotW = Math.max(0, width - PAD.left - PAD.right);
   const top = PAD.top;
   const bottom = height - PAD.bottom;
 
@@ -242,10 +243,8 @@ function SpendingVsBudgetView({
   const y = (value: string | number) =>
     bottom - ((typeof value === "number" ? value : toNumber(value)) / yMax) * (bottom - top);
   const ticks = niceScale([0, yMax], true, 5).ticks.filter((v) => v <= yMax + 1e-9);
-  const tickLabel = (v: number): string => {
-    const text = String(Math.round(v * 100) / 100);
-    return formatCompactNumber({ value: text, locale, axis: true }) ?? formatNumber(locale, text);
-  };
+  const tickLabel = (v: number): string => valueTick(locale, v, currency);
+  const plotW = Math.max(0, width - PAD.left - axisRoom(PAD.right, ticks.map(tickLabel)));
 
   /** FR 2, AC6, EC1: a cumulative curve as day steps, from 0 on its first day. */
   const stepPath = (
@@ -427,7 +426,11 @@ function SpendingVsBudgetView({
                     y2={y(tick)}
                     className="ws-chart-grid"
                   />
-                  <text x={PAD.left + plotW + 8} y={y(tick) + 4} className="ws-chart-axis ws-tabular">
+                  <text
+                    x={PAD.left + plotW + AXIS_LABEL_OFFSET}
+                    y={y(tick) + 4}
+                    className="ws-chart-axis ws-tabular"
+                  >
                     {tickLabel(tick)}
                   </text>
                 </g>
