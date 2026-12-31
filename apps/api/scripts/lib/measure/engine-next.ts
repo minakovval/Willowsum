@@ -98,6 +98,7 @@ export const MARK_COVERS_NEXT: Readonly<Record<OperationMark, readonly Property[
   "before-1970": ["date"],
   "after-upload": ["date"],
   "not-yet-posted": ["date"],
+  "year-doubtful": ["date"],
   "month-doubtful": ["date"],
   "year-place-doubtful": ["date"],
   "calendar-inferred": ["date"],

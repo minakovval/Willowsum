@@ -129,6 +129,7 @@ export {
   mainDates,
   operationDates,
   readDateCell,
+  yearOffers,
   yearQuestion,
 } from "./dates/column.ts";
 export type {
