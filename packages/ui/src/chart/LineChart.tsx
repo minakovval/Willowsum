@@ -351,11 +351,16 @@ function LineChartView({
       // series' next forecast point, or the line ends at today when the series has no forecast.
       const todayEnd = forecast && !s.plan ? stepEnd(forecast.today, step) : null;
       const hasForecast = forecast !== undefined && !s.plan && sorted.some((p) => p.date > forecast.today);
+      // A `legendEnd` line stops on its own last date: its end marker stands there, not at the end of the axis.
+      const last = s.legendEnd ? sorted.at(-1) : undefined;
+      const ownEnd = last ? stepEnd(last.date, step) : null;
       const row = ends.map((end) => {
         const hit = own.get(end);
         if (hit) {
           carried = hit.value;
           late = hit.ahead;
+        } else if (ownEnd !== null && end > ownEnd) {
+          carried = null;
         } else if (todayEnd !== null && carried !== null && !late && end > todayEnd) {
           if (hasForecast) late = true;
           else carried = null;
