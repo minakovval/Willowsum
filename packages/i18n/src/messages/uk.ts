@@ -2005,6 +2005,8 @@ export const uk = {
   "settings.row.version": "Версія",
   "settings.row.build": "Номер збірки",
   "settings.row.buildValue": "{commit}",
+  "settings.row.placesData": "Дані про заклади й міста",
+  "settings.row.placesDataValue": "Overture Maps Foundation, Foursquare OS Places, GeoNames (CC BY 4.0)",
   "settings.about.copy": "Копіювати",
   "settings.about.copied": "Скопійовано",
   "settings.about.copyFailed": "Не вдалося скопіювати",

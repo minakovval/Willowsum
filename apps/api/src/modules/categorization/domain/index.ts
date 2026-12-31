@@ -9,6 +9,15 @@ export {
 } from "./dictionary.ts";
 export { keyOfKnownShop, keyOfMerchant } from "./known-shops.ts";
 export { countriesOfCurrency, keyOfPlaces, namesForPlaces } from "./places.ts";
+export {
+  cellsAround,
+  cityOfRow,
+  placeOfPurchase,
+  USUAL_DAYS,
+  type City,
+  type Gazetteer,
+  type PlaceRow,
+} from "./purchase-place.ts";
 export { carriedBack, carryTakes, staleMergeEvent, type CarriedCategory, type CarryRecord } from "./carry.ts";
 export {
   CATEGORY_SOURCES,

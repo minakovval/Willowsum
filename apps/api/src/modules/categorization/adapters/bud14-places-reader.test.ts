@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { writePlacesBase } from "../../../../test/places-base.ts";
+import { shopKey } from "../domain/known-shop-key.ts";
 import { placesReader } from "./places.ts";
 
 /** BUD-14@main-flows FR 11: the reader of the base of places over files written by `tools/places`. Synthetic data. */
@@ -58,6 +59,23 @@ describe("BUD-14@main-flows AC19: every place of exactly this name in the countr
     );
     expect(await reader.find("Zielony Koszyk", ["PL"], new Set([101]))).toEqual(["groceries"]);
     expect(await reader.find("Zielony Koszyk", ["PL"], new Set([7]))).toEqual([]);
+  });
+});
+
+describe("BUD-14@main-flows AC26: the cities built into the product", () => {
+  it("are read once, folded as the base's names, with the country, the cell and the people of each", async () => {
+    const cities = await reader.cities();
+    expect(await reader.cities()).toBe(cities);
+    expect(cities("madrid").find((city) => city.country === "ES")).toMatchObject({
+      cell: 1304 * 3600 + 1762,
+    });
+    for (const name of ["Київ", "Киев", "Kyiv", "Львів", "Умань"])
+      expect(
+        cities(shopKey(name)).map((city) => city.country),
+        name,
+      ).toContain("UA");
+    expect(cities("valencia").length).toBeGreaterThan(1);
+    expect(cities("zielony koszyk")).toEqual([]);
   });
 });
 

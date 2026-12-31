@@ -398,7 +398,7 @@ ids)` — контрагент кожної наявної транзакції 
   `0023_merchant.sql`); рядок без нього (до міграції, введений вручну, зі зміненим контрагентом) дозаповнюється під час
   першого читання черги простору (`backfillMerchants`, ідемпотентно).
 - `createTransactionRuleInputs(db)` → `TransactionRuleInputs` для правил категорій `categorization` (BUD-14 b1), лише
-  читання: `inputs(householdId, ids)` — рахунок, сума зі знаком і валюта, дата, контрагент, текст виписки `bankDescription` (імпортованої; «Опис» правила читає його разом із контрагентом, BUD-21 п. 9) `tableTransfer` і `tags` (назви тегів за порядком; BUD-21@main-flows п. 5) і `eligible` (показана, не
+  читання: `around(householdId, rows, days, limit)` — для кожного з рядків (одним запитом на всі) імпортовані витрати того самого рахунку поруч із його датою (без прихованих, переказів і злитих; BUD-14@main-flows FR 11); `inputs(householdId, ids)` — рахунок, сума зі знаком і валюта, дата, контрагент, текст виписки `bankDescription` (імпортованої; «Опис» правила читає його разом із контрагентом, BUD-21 п. 9) `tableTransfer` і `tags` (назви тегів за порядком; BUD-21@main-flows п. 5) і `eligible` (показана, не
   сторона переказу, не розділена, не злита) кожної наявної транзакції; `tableTransfers(householdId, after, limit)` — ідентифікатори рядків, позначених переказом таблиці (показані, не розділені, не злиті), сторінками за ідентифікатором; `candidates(householdId, limit)` — такі
   транзакції від новішої (дата, потім ідентифікатор), не більше `limit`, і `more`. `transactionCreated` — подія.
 - `createTransactionRuleTags({ db, accounts, newId, flags? })` → `TransactionRuleTags` для правил категорій

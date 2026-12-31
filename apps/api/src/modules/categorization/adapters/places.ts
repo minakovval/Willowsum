@@ -3,6 +3,7 @@ import { open, readFile, stat, type FileHandle } from "node:fs/promises";
 import path from "node:path";
 import type { PlacesPort } from "../application/places.ts";
 import { shopKey } from "../domain/known-shop-key.ts";
+import type { City, Gazetteer } from "../domain/purchase-place.ts";
 
 /**
  * BUD-14@main-flows FR 11: the reader of the base of places (format: tools/places/README.md): per country a file of
@@ -76,6 +77,27 @@ async function search(
   return found;
 }
 
+/** cities.json (tools/places/cities.mjs): per country, [folded names joined by «|», cell, population in thousands]. */
+type Cities = { countries: Record<string, readonly (readonly [string, number, number])[]> };
+
+let gazetteer: Promise<Gazetteer> | undefined;
+
+/** Read at the first look-up, once for the process. */
+async function readCities(): Promise<Gazetteer> {
+  const file = await readFile(new URL("./cities.json", import.meta.url), "utf8");
+  const byName = new Map<string, City[]>();
+  for (const [country, cities] of Object.entries((JSON.parse(file) as Cities).countries))
+    for (const [names, cell, population] of cities) {
+      const city = { country, cell, population };
+      for (const name of names.split("|")) {
+        const same = byName.get(name);
+        if (same) same.push(city);
+        else byName.set(name, [city]);
+      }
+    }
+  return (name) => byName.get(name) ?? [];
+}
+
 /** `dir`: where `tools/places download` puts the files (`WS_PLACES_DIR`); it may be empty or half full. */
 export function placesReader(dir: string): PlacesPort & { close(): Promise<void> } {
   let base: Base | undefined;
@@ -127,6 +149,7 @@ export function placesReader(dir: string): PlacesPort & { close(): Promise<void>
     return found;
   }
   return {
+    cities: () => (gazetteer ??= readCities()),
     async find(name, countries, cells) {
       // Twice: a new release closes the files of the old base under the look-ups that still read them.
       for (let attempt = 0; attempt < 2; attempt++) {
