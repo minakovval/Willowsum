@@ -300,7 +300,7 @@ function Proposals({
       {current.length > 0 ? (
         <>
           <div className="rec-section-head">
-            <h2 id="rec-proposals-title" className="rec-label">
+            <h2 id="rec-proposals-title" className="ws-text-heading-3">
               {t("recurring.proposals.title")}
             </h2>
             <p className="ws-muted rec-hint">
@@ -317,7 +317,7 @@ function Proposals({
       {history.length > 0 ? (
         <>
           <div className="rec-section-head">
-            <h2 id="rec-history-title" className="rec-label">
+            <h2 id="rec-history-title" className="ws-text-heading-3">
               {t("recurring.history.title")}
             </h2>
             {ends ? (
@@ -388,7 +388,7 @@ function PaymentsTable({ data, onDecided }: { data: RecurringData; onDecided: (m
   return (
     <section className="ws-card rec-card rec-all" aria-labelledby="rec-all-title">
       <div className="rec-section-head">
-        <h2 id="rec-all-title" className="rec-label">
+        <h2 id="rec-all-title" className="ws-text-heading-3">
           {t("recurring.all.title")}
         </h2>
         <p className="ws-muted rec-hint">{t("recurring.all.hint")}</p>
@@ -518,7 +518,7 @@ function PaymentActions({
         overdue.length > 1
           ? t("recurring.action.skip.dated", { date: shortDate(locale, charge.dueOn) })
           : t("recurring.action.skip"),
-      icon: "check",
+      icon: "minus",
       onSelect: () =>
         void run(
           outcome(
@@ -543,7 +543,7 @@ function PaymentActions({
     items.push({
       id: "keep",
       label: t("recurring.action.keep"),
-      icon: "check",
+      icon: "recurring",
       onSelect: () =>
         void run(
           outcome(

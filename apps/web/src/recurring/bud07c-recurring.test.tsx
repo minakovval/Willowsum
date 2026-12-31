@@ -784,6 +784,20 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     expect(screen.getAllByRole("menuitem").length).toBeGreaterThanOrEqual(3);
   });
 
+  it("BUD-07@poc FR 10, FR 21: «Залишити» and «Позначити пропущеним» have different icons", async () => {
+    renderAt(PAGE, statusApi().client);
+    await screen.findByRole("table");
+    fireEvent.click(within(rowOf("^Квартплата")).getByRole("button", { name: "Ще дії" }));
+    const icon = async (name: string) =>
+      (await screen.findByRole("menuitem", { name })).querySelector("svg")!.innerHTML;
+    const icons = [
+      await icon("Залишити"),
+      await icon("Позначити пропущеним"),
+      await icon("Позначити скасованим"),
+    ];
+    expect(new Set(icons).size).toBe(3);
+  });
+
   it("BUD-07@poc FR 10: «Залишити» keeps the payment and the list is read again", async () => {
     const keep = vi.fn(() => ({ status: 200, body: PAYMENTS[2] }));
     const { client, calls } = statusApi({ "POST /v1/recurring/payments/p3/keep": keep });

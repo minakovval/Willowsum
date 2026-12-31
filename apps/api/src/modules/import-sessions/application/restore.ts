@@ -159,7 +159,7 @@ export async function restoreSkippedRows(
         const read = fileRows(events, part.plan, reviewUnderChoice(part.review, decisions));
         // #1724: the category the file names for each row, as the apply gave it before the rollback.
         // BUD-14@PoC FR 19: the same merchant of the description as the apply writes, over the part's rows as there.
-        const merged = await withDescriptionMerchants(read, sealed.analysis, ports);
+        const merged = await withDescriptionMerchants(read, ports);
         const written = await withFileCategories(ports, fileId, merged, events, toCreate, choices, true);
         // IMP-01@engine FR 3: the «Невдала» rows of another batch's reversal that is rolled back now.
         const failed = pendingOutsideBalance ? read.failedRows.filter((r) => want.has(r.row)) : [];

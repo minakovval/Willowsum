@@ -205,7 +205,7 @@ function BudgetPlanPageBody({ today }: { today: string }) {
           <section className="ws-card plan-card" aria-labelledby="plan-card-title">
             <header className="plan-card-head">
               <span className="ws-with-info">
-                <h2 id="plan-card-title" className="ws-text-label">
+                <h2 id="plan-card-title" className="ws-text-heading-3">
                   {t("planning.plan.card.title")}
                 </h2>
                 <IconButton

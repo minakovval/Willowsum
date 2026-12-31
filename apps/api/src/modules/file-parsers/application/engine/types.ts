@@ -196,6 +196,11 @@ export interface EngineTable {
     readonly look?: EngineLook;
   }[];
   readonly facts?: EngineFacts;
+  /**
+   * Only what comes in is signed, by a plus. `as-marked` then says «unsigned is an expense», in a file without signs the
+   * opposite: memory carries no answer about the table's sign from or to such a file (ENG-09@engine FR 2, FR 4).
+   */
+  readonly plusOnly?: true;
   readonly roles: {
     readonly amount: RoleSet["amount"] | null;
     readonly balance: RoleSet["balance"];

@@ -1,3 +1,4 @@
+import { Decimal } from "@willowsum/domain-kernel";
 import { useEffect, useRef, useState } from "react";
 import { newIdempotencyKey } from "@willowsum/api-contract";
 import { formatMoney, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
@@ -16,7 +17,7 @@ import {
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { shiftMonth } from "../budget/model.ts";
 import type { Goal } from "./model.ts";
-import type { ReduceOption } from "./shortfall.ts";
+import { isEnvelopeOn, type ReduceOption } from "./shortfall.ts";
 import {
   createBody,
   cushionTarget,
@@ -302,12 +303,25 @@ function GoalForm({
   };
 
   const free = !goal && v.kind === "envelope" && account ? freeOn(account, goals) : null;
-  // BUD-05@PoC EC1: what «Зменшити конверт» did to the start amount, while the part is still that envelope.
+  // BUD-05@PoC EC1: what «Зменшити конверт» did to the start amount, while the part is still that envelope. Sentences,
+  // and what to do about the rest: another envelope can give only if the account has one.
   const reducedLine =
     reduce && goal && v.kind === "envelope" && v.accountId === (goal.part.accountId ?? "")
-      ? t("planning.goals.shortfall.reduced", {
-          amount: formatMoney(locale, reduce.by.amount, reduce.by.currency),
-        })
+      ? [
+          t("planning.goals.shortfall.reduced", {
+            amount: formatMoney(locale, reduce.by.amount, reduce.by.currency),
+          }),
+          new Decimal(reduce.left.amount).isZero()
+            ? ""
+            : t(
+                goals.some((g) => g.id !== goal.id && isEnvelopeOn(g, v.accountId, reduce.left.currency))
+                  ? "planning.goals.shortfall.left"
+                  : "planning.goals.shortfall.leftTopUp",
+                { amount: formatMoney(locale, reduce.left.amount, reduce.left.currency) },
+              ),
+        ]
+          .filter(Boolean)
+          .join(" ")
       : "";
   const startHint = (() => {
     if (v.kind === "account" && account)
@@ -318,8 +332,12 @@ function GoalForm({
     if (v.kind === "marks" || account) {
       const start = v.start ?? "0";
       const percent = progressOf(start, target);
+      // After a reduce the field already shows the new start amount: only the progress is added.
+      if (reducedLine)
+        return percent === null
+          ? reducedLine
+          : `${reducedLine} ${t("planning.goals.shortfall.progress", { percent: shownPercent(percent) })}`;
       return [
-        reducedLine,
         free && !overBy
           ? t("planning.goals.new.freeAfter", {
               free: formatMoney(locale, minus(free, start).amount, currency),
