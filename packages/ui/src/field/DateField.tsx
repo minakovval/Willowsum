@@ -426,9 +426,7 @@ export function DateField(props: DateFieldProps) {
   const hint =
     sample && !editing && props.hint ? (
       <>
-        {props.hint}
-        <br />
-        {t("date.formatHint")}
+        {props.hint} · {t("date.formatHint")}
       </>
     ) : sample ? (
       t("date.formatHint")
