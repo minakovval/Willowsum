@@ -43,7 +43,9 @@
 2. Перевір, що `mina.yachts` має статус **Verified** і регіон **eu-west-1 (Ireland)**.
    - Якщо статус не Verified — натисни **Verify DNS Records**; перевіряй раз на 10 хв, до 6 разів.
      Якщо так і не підтвердилось — ЗУПИНКА з описом.
-3. **API Keys → Create API Key**:
+3. Запитай власника, чи є вже в менеджері паролів запис «Willowsum — Resend API key (production)». Якщо є —
+   новий ключ не створюй: пропусти решту цього кроку (пункти 3–4) і перейди до кроку 2. Якщо немає —
+   **API Keys → Create API Key**:
    - Name: `willowsum-production`
    - Permission: **Sending access** (не Full access)
    - Domain: лише `mina.yachts`
@@ -53,8 +55,9 @@
 ## Крок 2. Cloudflare Turnstile: окремий віджет
 
 1. Відкрий https://dash.cloudflare.com/ → **Turnstile**. Якщо власник не увійшов — ЗУПИНКА.
-2. Якщо віджет «Willowsum» уже є — відкрий його налаштування і додай `<ХОСТ>` до списку **Hostnames**
-   (інші значення лиши, ключі не перевипускай), збережи й перейди до звіту. Якщо віджета немає — **Add widget**:
+2. Якщо віджет «Willowsum» уже є — відкрий його налаштування, додай `<ХОСТ>` до списку **Hostnames**
+   і прибери з нього стару адресу `willowsum.mina.yachts`, якщо вона там є (інші значення лиши, ключі не
+   перевипускай), збережи й перейди до звіту. Якщо віджета немає — **Add widget**:
    - Widget name: `Willowsum`
    - Hostnames: `<ХОСТ>` (і `localhost`, якщо інтерфейс дозволяє)
    - Widget mode: **Managed**
@@ -77,7 +80,8 @@
 - Хост застосунку: <ХОСТ>; відправник: Mirasum <no-reply@mina.yachts>
 - Resend: домен mina.yachts — <Verified / проблема>, регіон eu-west-1;
   ключ «willowsum-production» (Sending access, лише mina.yachts) збережено в менеджері паролів.
-- Cloudflare Turnstile: віджет «Willowsum» (Managed) має <ХОСТ> у списку Hostnames; ключі в менеджері паролів.
+- Cloudflare Turnstile: віджет «Willowsum» (Managed) має <ХОСТ> у списку Hostnames, старої адреси там немає;
+  ключі в менеджері паролів.
 - Що лишилося: <якщо щось не вдалося>
 ```
 

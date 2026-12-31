@@ -45,3 +45,13 @@ test('CICD-12@cloud FR 1: no OCID, IP address, e-mail or secret in the guide or 
     assert.doesNotMatch(t, /(password|token|secret|api[_-]?key)\s*[:=]\s*\S{8,}/i, `${f}: secret-shaped value`);
   }
 });
+
+test('CICD-05: the server guide trusts only the app address, and the CAPTCHA task drops the old one', () => {
+  const { appHost } = JSON.parse(read('brand/brand.json'));
+  for (const name of ['WS_WEB_ORIGIN', 'WS_ALLOWED_ORIGINS'])
+    assert.deepEqual([...guide.matchAll(new RegExp(`${name}=(https?:[^\\s\`]*)`, 'g'))].map((m) => m[1]), [`https://${appHost}`], name);
+  assert.doesNotMatch(guide, /willowsum\.mina\.yachts/);
+  const captcha = read('docs/ops/browser-tasks/01-mail-captcha.md');
+  assert.ok(captcha.includes(`\`<ХОСТ>\` = **\`${appHost}\`**`));
+  assert.match(captcha, /прибери з нього стару адресу `willowsum\.mina\.yachts`/);
+});

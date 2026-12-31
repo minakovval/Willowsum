@@ -13,7 +13,7 @@
 ## Що вже є
 
 - Обліковий запис Cloudflare власника з віджетами Turnstile «Willowsum» і «Wealth staging» ([browser-task-01](01-mail-captcha.md)). **Їх не чіпай.**
-- Домен застосунку — `mirasum.com`; де керується його DNS, ще не з'ясовано (крок 1 [browser-task-09](09-dns-app-mirasum-com.md)); запис `A app` веде на сервер. Старий запис `willowsum` у зоні `mina.yachts` більше не потрібен, ми його не видаляємо.
+- Домен застосунку — `mirasum.com`; де керується його DNS, ще не з'ясовано (крок 1 [browser-task-09](09-dns-app-mirasum-com.md)); запис `A app` веде на сервер. Якщо в зоні `mina.yachts` є старий запис `willowsum`, це завдання його не чіпає: власник прибирає його окремо, перш ніж адресу сервера буде звільнено.
 - Адреса застосунку: `app.mirasum.com`. Перелік інтеграцій: [docs/ops/integrations.md](../integrations.md). Вимоги: [ACC-01](../../requirements/acc/ACC-01.md), [NFR-01](../../requirements/nfr/NFR-01.md).
 - Access діє лише для імені, трафік якого йде через проксі Cloudflare (зона в Cloudflare). Чи зона `mirasum.com` у Cloudflare, невідомо, тож це питання сумісності треба з'ясувати (крок 2).
 
