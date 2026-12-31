@@ -374,6 +374,7 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
         value={v.accountId}
         onChange={(x) => {
           const currency = choices.accounts.get(x)?.currency;
+          if (currency) amountPaste.clear();
           setV((old) => ({ ...old, accountId: x, ...(currency ? { currency } : {}) }));
           setRefused((old) => ({ ...old, accountId: undefined }));
         }}

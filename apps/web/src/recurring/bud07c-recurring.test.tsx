@@ -511,6 +511,12 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     // Two pasted cells stay apart: never 48 250,00.
     paste("48\t250,00");
     expect(amount.value).toBe("48 / 250,00");
+    // An account brings its own currency: the word about another currency goes with the old one.
+    fireEvent.change(screen.getByRole("textbox", { name: /^Валюта/ }), { target: { value: "USD" } });
+    paste("100,00 €");
+    expect(amount.getAttribute("aria-invalid")).toBe("true");
+    fireEvent.change(screen.getByRole("combobox", { name: "Рахунок" }), { target: { value: ACC_CURRENT } });
+    expect(amount.getAttribute("aria-invalid")).toBeNull();
     // Typed words are said the same way on leaving the field.
     fireEvent.change(amount, { target: { value: "сто" } });
     fireEvent.blur(amount);
@@ -532,6 +538,7 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     if (fireEvent.paste(amount, { clipboardData: { getData: () => text } }))
       fireEvent.change(amount, { target: { value: text } });
     fireEvent.change(currency, { target: { value: "EUR" } });
+    fireEvent.blur(amount);
     fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
     await waitFor(() => expect(amount.getAttribute("aria-invalid")).toBe("true"));
     expect(amount.value).toBe(text);
