@@ -1259,6 +1259,7 @@ export const uk = {
   "planning.budget.wizard.start.next": "З наступного місяця ({next})",
   "planning.budget.wizard.start.next.body": "{month} не рахується.",
   "planning.budget.wizard.start.proportional": "Пропорційно на {from}–{to} {month} ({left}/{all})",
+  "planning.budget.wizard.start.proportionalDay": "Пропорційно на {to} {month} ({left}/{all})",
   "planning.budget.wizard.start.proportional.body":
     "Ліміти, план доходу і заощадження × {left}/{all}. З наступного місяця — повні суми.",
   "planning.budget.wizard.limits.title": "Ліміти категорій",
