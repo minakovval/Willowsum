@@ -107,7 +107,7 @@ const autoRuleSchema = z.object({
   result: z.enum(["created", "updated", "none", "limit"]),
   /** The merchant's rule; null — there is none («limit», no merchant, another rule of the user decides). */
   ruleId: z.uuid().nullable(),
-  /** «created», «updated»: the message and its «Скасувати». */
+  /** «created», «updated»: the message and its «Відмінити». */
   change: z
     .object({
       version: z.number().int(),
