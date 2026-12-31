@@ -1,27 +1,49 @@
 /** The earliest year the date field takes from the keyboard (the 1900 floor of the product); «0019» never gets in. */
 export const DATE_MIN_YEAR = 1900;
 
+/** How many digits each part of «ДД.ММ.РРРР» takes. */
+const PART = [2, 2, 4] as const;
+
 /**
- * CMP-02@PoC «Тип «дата»»: the keyboard text «ДД.ММ.РРРР». Only digits count, the dots are put by the field. The dot
- * after a full day or month is added while typing forward (`growing`) and not when the user deletes backwards.
+ * CMP-02@PoC «Тип «дата»»: the keyboard text «ДД.ММ.РРРР». The dots are put by the field: after a full day or month
+ * while typing forward (`growing`), not when the user deletes backwards. A dot, hyphen, slash or space typed after one
+ * digit closes the day or the month, so «4.3.2026» needs no zero (UX guide 19.1).
  */
 export function maskDate(raw: string, growing: boolean): string {
-  const d = raw.replace(/\D/g, "").slice(0, 8);
-  const parts = [d.slice(0, 2), d.slice(2, 4), d.slice(4, 8)].filter(Boolean);
-  let text = parts.join(".");
-  if (growing && (d.length === 2 || d.length === 4)) text += ".";
-  return text;
+  const parts = [""];
+  for (const ch of raw) {
+    let last = parts.length - 1;
+    if (/\d/.test(ch)) {
+      if (parts[last]!.length === PART[last]) {
+        if (last === 2) continue;
+        last = parts.push("") - 1;
+      }
+      parts[last] += ch;
+    } else if (/[./\- ]/.test(ch) && last < 2 && parts[last] !== "") parts.push("");
+  }
+  const text = parts.join(".");
+  return growing && parts.length < 3 && parts.at(-1)!.length === 2 ? `${text}.` : text;
+}
+
+/** Why a typed text gives no date. */
+export type DateProblem = "incomplete" | "impossible" | "early";
+
+/** A complete «Д.М.РРРР» read as `YYYY-MM-DD`, or what is wrong with it. */
+export function readTypedDate(text: string): { iso: string } | { problem: DateProblem } {
+  const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(text);
+  if (!m) return { problem: "incomplete" };
+  const [day, month, year] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (year < DATE_MIN_YEAR) return { problem: "early" };
+  const at = new Date(Date.UTC(year, month - 1, day));
+  if (at.getUTCFullYear() !== year || at.getUTCMonth() !== month - 1 || at.getUTCDate() !== day)
+    return { problem: "impossible" };
+  return { iso: `${m[3]}-${m[2]!.padStart(2, "0")}-${m[1]!.padStart(2, "0")}` };
 }
 
 /** `YYYY-MM-DD` of a complete, real date «ДД.ММ.РРРР»; `null` while it is incomplete or does not exist. */
 export function parseTypedDate(text: string): string | null {
-  const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(text);
-  if (!m) return null;
-  const [day, month, year] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  if (year < DATE_MIN_YEAR) return null;
-  const at = new Date(Date.UTC(year, month - 1, day));
-  if (at.getUTCFullYear() !== year || at.getUTCMonth() !== month - 1 || at.getUTCDate() !== day) return null;
-  return `${m[3]}-${m[2]}-${m[1]}`;
+  const read = readTypedDate(text);
+  return "iso" in read ? read.iso : null;
 }
 
 /** «ДД.ММ.РРРР» of `YYYY-MM-DD`. */
@@ -47,7 +69,8 @@ function monthNames(): Map<string, number> {
   return names;
 }
 
-export type PastedDate = { kind: "taken"; iso: string } | { kind: "none" } | { kind: "impossible" };
+export type PastedDate =
+  { kind: "taken"; iso: string } | { kind: "none" } | { kind: "impossible" } | { kind: "early" };
 
 /** A day of a month as a person writes it, also with an ending: «15», «15-го», «15th». */
 const DAY = "(?:0?[1-9]|[12]\\d|3[01])";
@@ -130,7 +153,8 @@ export function findDateInPaste(pasted: string): PastedDate | null {
   const found = new Set<string>();
   const add = (year = "", month: number | string | undefined, day = "") => {
     const typed = `${day.padStart(2, "0")}.${String(month).padStart(2, "0")}.${year}`;
-    found.add(parseTypedDate(typed) ?? "?");
+    const read = readTypedDate(typed);
+    found.add("iso" in read ? read.iso : read.problem === "early" ? "early" : "?");
   };
   let rest = text;
   /** Reads every match of one way to write a date and takes it out of the rest. */
@@ -149,5 +173,6 @@ export function findDateInPaste(pasted: string): PastedDate | null {
   const [iso] = found;
   if (found.size !== 1 || iso === undefined || hasAnotherDate(rest, word, months, iso))
     return { kind: "none" };
+  if (iso === "early") return { kind: "early" };
   return iso === "?" ? { kind: "impossible" } : { kind: "taken", iso };
 }

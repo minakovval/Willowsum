@@ -9,10 +9,20 @@ import {
   type ChangeEvent,
   type ClipboardEvent,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import { formatDate, formatLocaleOf, useI18n } from "@willowsum/i18n";
 import { Icon } from "../icons/Icon.tsx";
-import { findDateInPaste, maskDate, parseTypedDate, toTypedDate, type PastedDate } from "./dateInput.ts";
+import {
+  DATE_MIN_YEAR,
+  findDateInPaste,
+  maskDate,
+  parseTypedDate,
+  readTypedDate,
+  toTypedDate,
+  type DateProblem,
+  type PastedDate,
+} from "./dateInput.ts";
 import { pressHitArea, SelectFrame, useOutsidePress, type FieldStateProps } from "../select/listbox.tsx";
 
 /** A quick choice under the calendar that the form sets («Сьогодні», «Учора»). */
@@ -77,7 +87,7 @@ function weeksOf(month: string): (string | null)[][] {
 /**
  * CMP-02@PoC «Тип «дата»» (П-6): the 40 px frame with a calendar icon on the left and a chevron on the right. The value
  * is the date in the locale's format, the grey «· сьогодні» for today; in focus the field takes digits «ДД.ММ.РРРР»
- * (dots are put by the field, an incomplete date never changes the value, after leaving it the message says so). A
+ * (dots are put by the field, an incomplete or refused date never changes the value, after leaving it the message says why). A
  * press, the chevron or Alt+↓ opens the month calendar: a 300 px `role="dialog"` layer over the page or the dialog (fixed,
  * never in a scroll body), «Листопад 2026 ▾» opens the 12 months of the year where «‹ ›» turn the years, the weeks are as
  * many as the month has, the arrows stay still (above the field the top is reckoned for 6 weeks), the form's chips and
@@ -106,7 +116,8 @@ export function DateField(props: DateFieldProps) {
   const [focusDay, setFocusDay] = useState(anchor(value) || today);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
-  const [incomplete, setIncomplete] = useState(false);
+  /** Why the typed date was not taken, said after leaving the field. */
+  const [refused, setRefused] = useState<DateProblem | "late" | null>(null);
   /** What the last paste gave, and the value it left: a later value drops it. */
   const [pasted, setPasted] = useState<{ found: PastedDate; at: string } | null>(null);
   const month = monthOf(focusDay);
@@ -117,15 +128,17 @@ export function DateField(props: DateFieldProps) {
     if (!editing) return;
     setEditing(false);
     if (draft.replace(/\D/g, "") === "") {
-      setIncomplete(false);
+      setRefused(null);
       if (!props.required && value !== "") onChange("");
       return;
     }
-    const iso = parseTypedDate(draft);
-    if (iso && allowed(iso)) {
-      setIncomplete(false);
-      if (iso !== value) onChange(iso);
-    } else setIncomplete(true);
+    const read = readTypedDate(draft);
+    if ("problem" in read) setRefused(read.problem);
+    else if (!allowed(read.iso)) setRefused("late");
+    else {
+      setRefused(null);
+      if (read.iso !== value) onChange(read.iso);
+    }
   }, [editing, draft, props.required, value, onChange, allowed]);
 
   const close = useCallback((refocus: boolean) => {
@@ -219,7 +232,7 @@ export function DateField(props: DateFieldProps) {
 
   const choose = (iso: string) => {
     if (!allowed(iso)) return;
-    setIncomplete(false);
+    setRefused(null);
     setPasted(null);
     setEditing(false);
     setDraft(toTypedDate(iso));
@@ -276,7 +289,7 @@ export function DateField(props: DateFieldProps) {
   // An optional date once chosen can go back to «Без дати».
   const clearable = !monthMode && !props.required && value !== "";
   const clear = () => {
-    setIncomplete(false);
+    setRefused(null);
     setEditing(false);
     onChange("");
     close(true);
@@ -295,7 +308,7 @@ export function DateField(props: DateFieldProps) {
     setEditing(true);
     setGridFocus(false);
     setDraft(text);
-    setIncomplete(false);
+    setRefused(null);
     setPasted(null);
     const iso = parseTypedDate(text);
     if (iso && allowed(iso)) {
@@ -314,7 +327,7 @@ export function DateField(props: DateFieldProps) {
     if (!found) return;
     e.preventDefault();
     setEditing(false);
-    setIncomplete(false);
+    setRefused(null);
     const take = found.kind === "taken" && allowed(found.iso);
     setPasted({ found, at: take ? found.iso : value });
     if (take && found.iso !== value) {
@@ -324,6 +337,15 @@ export function DateField(props: DateFieldProps) {
   };
   const said = pasted && pasted.at === value ? pasted.found : null;
   const example = toTypedDate(today);
+  const early = t("date.early", { min: toTypedDate(`${DATE_MIN_YEAR}-01-01`) });
+  const impossible = t("date.paste.impossible", { example });
+  // UX guide 19.4: the refusal names what is wrong.
+  const refusal = {
+    incomplete: t("date.incomplete"),
+    impossible,
+    early,
+    late: max === today ? t("date.future") : t("date.late", { max: toTypedDate(max ?? today) }),
+  };
   const note =
     said?.kind === "taken" && allowed(said.iso)
       ? t("field.amount.pasted", { value: toTypedDate(said.iso) })
@@ -332,10 +354,12 @@ export function DateField(props: DateFieldProps) {
     said?.kind === "none"
       ? t("date.paste.none", { example })
       : said?.kind === "impossible"
-        ? t("date.paste.impossible", { example })
-        : said?.kind === "taken" && !allowed(said.iso)
-          ? t("date.paste.late", { value: toTypedDate(said.iso), max: toTypedDate(max ?? today) })
-          : undefined;
+        ? impossible
+        : said?.kind === "early"
+          ? early
+          : said?.kind === "taken" && !allowed(said.iso)
+            ? t("date.paste.late", { value: toTypedDate(said.iso), max: toTypedDate(max ?? today) })
+            : undefined;
 
   const typing = editing && draft !== "";
   const shown = monthMode
@@ -349,11 +373,26 @@ export function DateField(props: DateFieldProps) {
         : "";
   const empty = props.placeholder ?? t(props.required ? "select.placeholder" : "date.none");
   const fits = !editing;
+  // UX guide 19.1: the sample format stands under the field before anything is typed, and while the date is partial.
+  const sample =
+    !monthMode && !disabled && (editing ? typing && parseTypedDate(draft) === null : value === "");
+  const hint =
+    sample && !editing && props.hint ? (
+      <>
+        {props.hint}
+        <br />
+        {t("date.formatHint")}
+      </>
+    ) : sample ? (
+      t("date.formatHint")
+    ) : (
+      props.hint
+    );
   const showToday = !monthMode && !editing && value !== "" && value === today;
-  const frameProps: Omit<DateFieldProps, "value" | "onChange" | "today"> = {
+  const frameProps: Omit<DateFieldProps, "value" | "onChange" | "today" | "hint"> & { hint?: ReactNode } = {
     ...props,
-    error: pasteError ?? props.error ?? (incomplete ? t("date.incomplete") : undefined),
-    hint: note ?? (typing && parseTypedDate(draft) === null ? t("date.formatHint") : props.hint),
+    error: pasteError ?? props.error ?? (refused ? refusal[refused] : undefined),
+    hint: note ?? hint,
   };
 
   // Design v2: the calendar on the right, decorative (CMP-02@ds FR 7); hidden in design v1.
@@ -457,7 +496,7 @@ export function DateField(props: DateFieldProps) {
                 aria-describedby={describedBy}
                 disabled={disabled}
                 onFocus={(e) => {
-                  setIncomplete(false);
+                  setRefused(null);
                   if (!editing) e.currentTarget.select();
                 }}
                 onClick={() => {

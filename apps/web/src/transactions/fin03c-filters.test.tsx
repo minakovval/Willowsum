@@ -427,6 +427,35 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     expect(lastFilters()).toEqual([]);
   });
 
+  it("FIN-03@poc AC35: the ready periods set «від» and «до», and the chip says the choice in words with its dates", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-19T12:00:00Z"));
+    try {
+      const { lastFilters } = open();
+      await loaded();
+      const cases = [
+        ["Цей місяць", "2026-11-01", "2026-11-30", "Цей місяць: 1–30 лист. 2026"],
+        ["Минулий місяць", "2026-10-01", "2026-10-31", "Минулий місяць: 1–31 жовт. 2026"],
+        ["Цей рік", "2026-01-01", "2026-12-31", "Цей рік: 1 січ. – 31 груд. 2026"],
+      ] as const;
+      for (const [name, from, to, chip] of cases) {
+        fireEvent.click(filtersButton());
+        fireEvent.click(rowButton("Період"));
+        const choice = await screen.findByRole("button", { name });
+        fireEvent.click(choice);
+        expect(choice.getAttribute("aria-pressed")).toBe("true");
+        // The row is narrow: it says the choice only, «від» and «до» below it say the dates.
+        expect(rowButton("Період").textContent).not.toContain("2026");
+        fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+        apply();
+        await waitFor(() => expect(lastFilters()).toEqual([`date.gte:${from}`, `date.lte:${to}`]));
+        expect(chips()).toEqual([chip]);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("filter panel: an amount the server cannot take is not sent — «Застосувати» keeps the panel open and the field says why", async () => {
     const { lastFilters, lists } = open();
     await loaded();

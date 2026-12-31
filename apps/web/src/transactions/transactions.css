@@ -60,9 +60,9 @@
 }
 
 /*
- * S-036 «Дії з вибраними» (DAT-03@PoC b); canvas PocBulk, PocBulkProgress, PocBulkReport): the strip above the list
- * is the CMP-19 banner (only its place on the page here), and «Що станеться» in the dialog (`surface-inset`).
- */
+* S-036 «Дії з вибраними» (DAT-03@PoC b); canvas PocBulk, PocBulkProgress, PocBulkReport): the strip above the list
+* is the CMP-19 banner (only its place on the page here), and «Що станеться» in the dialog (`surface-inset`).
+*/
 .bulk-banner {
   margin-block-end: var(--ws-space-4);
 }
@@ -110,9 +110,9 @@
 }
 
 /*
- * S-058 «До розбору» (BUD-12@PoC b); canvas PocMoneyReview, PocMoneyReviewDone): the progress with the switch, the
- * merchant groups as the rows of a table (one opens under its row; E-3, ScreenReview), the card of the mode «По одній» and «Усе розібрано».
- */
+* S-058 «До розбору» (BUD-12@PoC b); canvas PocMoneyReview, PocMoneyReviewDone): the progress with the switch, the
+* merchant groups as the rows of a table (one opens under its row; E-3, ScreenReview), the card of the mode «По одній» and «Усе розібрано».
+*/
 .review {
   container-type: inline-size;
   display: grid;
@@ -428,9 +428,9 @@
 }
 
 /*
- * Narrow: the table of groups becomes cards — the columns stack, the header row goes (GRID-02@PoC FR 9). The same width
- * as the rule above (520 px) in rem, so it follows the text size and is not a second px literal of the page.
- */
+* Narrow: the table of groups becomes cards — the columns stack, the header row goes (GRID-02@PoC FR 9). The same width
+* as the rule above (520 px) in rem, so it follows the text size and is not a second px literal of the page.
+*/
 @container (width < 32.5rem) {
   .review-group-columns {
     display: none;
@@ -522,9 +522,9 @@
 }
 
 /*
- * Release ds, row D1 (design v2): the headings stand over their values (the last column has one width in the header and
- * in the rows), the header is that of the v2 tables, and a group's count stands under the merchant's name.
- */
+* Release ds, row D1 (design v2): the headings stand over their values (the last column has one width in the header and
+* in the rows), the header is that of the v2 tables, and a group's count stands under the merchant's name.
+*/
 /* Only in a wide container: narrower, the columns and the cards above stay as they are (GRID-02@PoC FR 9). */
 @container (width >= 45rem) {
   [data-design="v2"] :is(.review-group-columns, .review-group-row) {
@@ -553,7 +553,7 @@
 }
 
 /* ux-guide 1.4 (#2736): the column headings stay under the app header while the page scrolls. `clip` cuts the frame's
-   corners as `hidden` did without making it a scroll container, which would hold the headings. Cards have no headings. */
+corners as `hidden` did without making it a scroll container, which would hold the headings. Cards have no headings. */
 .tx-table .ws-dtable-frame {
   overflow: clip;
 }
@@ -569,4 +569,12 @@
   .tx-table tbody :is(tr, a, button, input, [tabindex]) {
     scroll-margin-block-start: var(--ws-space-7);
   }
+}
+
+/* UX guide 19.3: the ready choices above «від» and «до». */
+.tx-period-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+  padding: var(--ws-space-1);
 }
