@@ -1,3 +1,4 @@
+import { cardOf } from "../categories/look.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { newIdempotencyKey } from "@willowsum/api-contract";
 import { formatLocaleOf, formatNumber, useI18n, useT, type MessageKey } from "@willowsum/i18n";
@@ -93,9 +94,6 @@ const firstChoice = (accounts: readonly Account[], preferred?: string) => {
   const currency = account?.currencies[0]?.currency;
   return account && currency ? choiceValue(account.id, currency) : "";
 };
-
-/** CMP-03 «Категорії»: the circle takes the palette tone of its group (the API's own shades are not tokens). */
-const GROUP_TONES = 8;
 
 function NewTransactionForm({
   onClose,
@@ -832,20 +830,12 @@ function CategoryField({
     () =>
       groups
         .filter((g) => g.kind === type)
-        .map((g, i) => ({
+        .map((g) => ({
           id: g.id,
           title: g.name,
           categories: g.categories
             .filter((c) => !c.hidden)
-            .map((c): CategoryChoice => ({
-              value: c.id,
-              label: c.name,
-              color:
-                type === "income"
-                  ? `chart-group-income-${(i % 2) + 1}`
-                  : `chart-cat-${(i % GROUP_TONES) + 1}`,
-              icon: "budget",
-            })),
+            .map((c): CategoryChoice => ({ value: c.id, label: c.name, card: cardOf(c) })),
         })),
     [groups, type],
   );

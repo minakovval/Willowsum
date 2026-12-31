@@ -4687,6 +4687,15 @@ html {
   color: var(--ws-on-brand);
 }
 
+/* BUD-01@PoC FR 10: the circle of the category's card (`CategoryDisc`), at the size of the chip. */
+.ws-tx-category-dot[data-tone="card"] {
+  background: none;
+}
+.ws-tx-category-dot > .ws-category-disc {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
 /* Release ds, row D1 (design v2): the circle keeps its size, a long name ends with an ellipsis. A cut chip is above
 the row's link, so that its title is reachable. */
 [data-design="v2"] .ws-tx-category {

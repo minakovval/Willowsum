@@ -1,6 +1,7 @@
 import type { ApiClient, operations, paths } from "@willowsum/api-contract";
-import { isIconName, type TransactionCategory } from "@willowsum/ui";
+import { type TransactionCategory } from "@willowsum/ui";
 import { outcome, type Outcome } from "../auth/api.ts";
+import { cardOf } from "../categories/look.ts";
 import { BULK_MAX, POLL_MS, type BulkReport } from "./bulk.ts";
 import { accountNames, failed, type Loaded, type TransactionItem } from "./list.ts";
 
@@ -18,7 +19,7 @@ type CategoryGroups =
   paths["/v1/categories"]["get"]["responses"]["200"]["content"]["application/json"]["groups"];
 export type ReviewCategoryGroup = CategoryGroups[number];
 
-/** A category as the queue shows it: its name, icon and tone, and the kind of its group. */
+/** A category as the queue shows it: its name and card, and the kind of its group. */
 export interface ReviewCategory extends TransactionCategory {
   readonly id: string;
   readonly kind: "expense" | "income" | "service";
@@ -34,20 +35,16 @@ export interface Categories {
 
 export function categoriesOf(groups: CategoryGroups): Categories {
   const byId = new Map<string, ReviewCategory>();
-  groups.forEach((g, i) => {
-    const tone = g.kind === "service" ? "transfer" : (((i % 8) + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8);
+  for (const g of groups)
     for (const c of g.categories)
       byId.set(c.id, {
         id: c.id,
         name: c.name,
-        icon: isIconName(c.icon) ? c.icon : undefined,
-        categoryIcon: c.icon,
-        tone,
+        card: cardOf(c),
         kind: g.kind,
         groupId: g.id,
         hidden: c.hidden,
       });
-  });
   return { byId, groups };
 }
 

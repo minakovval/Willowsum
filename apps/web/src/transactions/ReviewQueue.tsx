@@ -1,3 +1,4 @@
+import { cardOf } from "../categories/look.ts";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   formatDate,
@@ -398,16 +399,7 @@ export function choicesOf(
       title: g.name,
       categories: g.categories
         .filter((c) => !c.hidden)
-        .map((c) => {
-          const shown = categories.byId.get(c.id);
-          const tone = shown?.tone;
-          return {
-            value: c.id,
-            label: c.name,
-            color: typeof tone === "number" ? `chart-cat-${tone}` : "chart-transfer",
-            icon: shown?.icon ?? "budget",
-          };
-        }),
+        .map((c) => ({ value: c.id, label: c.name, card: cardOf(c) })),
     }));
 }
 

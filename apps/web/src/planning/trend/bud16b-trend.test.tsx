@@ -449,3 +449,33 @@ describe("DS-01@poc AC35: the view button of the «Тренд» card", () => {
     expect(await bars()).toHaveLength(12);
   });
 });
+
+describe("BUD-01@PoC FR 10: the columns of one category are its colour", () => {
+  it("BUD-01@PoC FR 10: «Усі категорії» keeps the series colour, a chosen category takes the colour of its card", async () => {
+    const tree = structuredClone(TREE);
+    Object.assign(tree.groups[0]!.categories[0]!, { color: "#099673" });
+    const api = fakeApi({
+      "GET /v1/budget": { status: 200, body: BUDGET("2025-01") },
+      "GET /v1/categories": { status: 200, body: tree },
+      "GET /v1/budget/trend": (_call, url) => ({
+        status: 200,
+        body: trendOf(url.searchParams.get("from")!, url.searchParams.get("to")!),
+      }),
+    });
+    render(
+      <I18nProvider initialLocale="uk">
+        <HideAmountsProvider initialHidden={false}>
+          <AuthApiProvider value={api.client}>
+            <TrendScreen today="2026-11-19" />
+          </AuthApiProvider>
+        </HideAmountsProvider>
+      </I18nProvider>,
+    );
+    await bars();
+    const painted = () => document.querySelector(".ws-chart")!.innerHTML;
+    expect(painted()).not.toContain("#099673");
+    await screen.findByRole("option", { name: "Продукти" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Категорія" }), { target: { value: GROCERIES } });
+    await waitFor(() => expect(painted()).toContain("#099673"));
+  });
+});

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ApiClient, paths } from "@willowsum/api-contract";
+import type { TransactionCategory } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
+import { categoryIndex } from "../categories/look.ts";
 import { rowCategoryId } from "../transactions/rowCategory.ts";
 
 /**
@@ -21,9 +23,6 @@ export type AccountGoal =
 export type BalanceHistory =
   paths["/v1/accounts/{accountId}/balance-history"]["get"]["responses"]["200"]["content"]["application/json"];
 export type BalanceRange = BalanceHistory["range"];
-type CategoryGroups =
-  paths["/v1/categories"]["get"]["responses"]["200"]["content"]["application/json"]["groups"];
-
 /** One block of the card. `missing` — the account is not in this space (or does not exist): «Не знайдено». */
 export type Block<T> =
   | { readonly kind: "loading" }
@@ -36,16 +35,10 @@ function failed(o: Exclude<Outcome<unknown>, { ok: true }>): Block<never> {
   return o.kind === "problem" && o.supportId ? { kind: "error", supportId: o.supportId } : { kind: "error" };
 }
 
-/** The category of a row: its name and the icon the category list gives it. */
-export interface RowCategory {
-  readonly name: string;
-  readonly icon: string;
-}
-
 export interface AccountTransaction {
   readonly item: TransactionItem;
   /** `null`: «Без категорії». */
-  readonly category: RowCategory | null;
+  readonly category: TransactionCategory | null;
 }
 
 export interface AccountTransactions {
@@ -71,18 +64,12 @@ async function loadTransactions(api: ApiClient, accountId: string): Promise<Bloc
   // «Без категорії», so its failure is the block's error.
   const tree = await outcome(api.GET("/v1/categories"));
   if (!tree.ok) return failed(tree);
-  const names = categoryNames(tree.data.groups);
+  const names = categoryIndex(tree.data.groups);
   const rows: AccountTransaction[] = items.map((item) => {
     const id = rowCategoryId(item);
     return { item, category: id ? (names.get(id) ?? null) : null };
   });
   return { kind: "ready", data: { rows, count: list.data.count } };
-}
-
-function categoryNames(groups: CategoryGroups): Map<string, RowCategory> {
-  const out = new Map<string, RowCategory>();
-  for (const g of groups) for (const c of g.categories) out.set(c.id, { name: c.name, icon: c.icon });
-  return out;
 }
 
 async function loadRecurring(api: ApiClient, accountId: string): Promise<Block<readonly RecurringPayment[]>> {
