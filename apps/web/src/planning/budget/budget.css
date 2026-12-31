@@ -681,8 +681,15 @@
   justify-content: flex-end;
   min-inline-size: 0;
 }
+/* The field shows «1 234 567,89» with its currency in full. */
 .bud-limit-main .ws-field {
-  inline-size: calc(var(--ws-space-8) * 2);
+  inline-size: calc(var(--ws-space-8) * 2 + var(--ws-space-7));
+}
+/* From 1280 px every row keeps the room of the open field, so no column moves when one opens; narrower, the 8-column card has no room to spare. */
+@media (min-width: 80rem) {
+  .bud-limit-main {
+    min-inline-size: calc(var(--ws-space-8) * 2 + var(--ws-space-7));
+  }
 }
 .bud-limit-cell .ws-card-filter-reset {
   white-space: nowrap;
