@@ -125,8 +125,6 @@
 .plan-group th {
   color: var(--ws-ink-muted);
   font-size: var(--ws-text-chart-axis-size);
-  text-transform: uppercase;
-  letter-spacing: var(--ws-text-label-tracking);
 }
 
 .plan-row[hidden],

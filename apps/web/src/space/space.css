@@ -22,6 +22,11 @@
   line-height: var(--ws-text-body-sm-line);
 }
 
+/* The empty live region stays in the tree; out of the grid it takes neither room nor a gap. */
+.space-saved:empty {
+  position: absolute;
+}
+
 .space-failure,
 .space-error {
   display: grid;

@@ -67,8 +67,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* DS-08@ds: a block inside a card is one step under the card's title. */
 .accounts-grid .accounts-breakdown-title {
   margin-block-end: var(--ws-space-2);
+  font-size: var(--ws-text-body-size);
+  line-height: var(--ws-text-body-line);
 }
 
 /* «За валютами»: one bar with a segment per currency; the legend repeats every value in text (NFR-08 FR 4). */
@@ -153,6 +156,11 @@
 /* GRID-02@PoC FR 9: the list toolbar — «Параметри» at its end. */
 .accounts-toolbar .ws-menu-root {
   width: auto;
+}
+
+/* UX-09 (9.3): the grid's gap alone stands under the search, as above it. */
+.accounts-grid > .accounts-toolbar {
+  margin-block-end: 0;
 }
 
 .accounts-group {

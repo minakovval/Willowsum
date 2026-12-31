@@ -14,6 +14,11 @@
   margin: 0;
 }
 
+/* UX-09 (9.3): the subtitle stands under its title as in the chart's card, without the card's gap. */
+.trend-card > .trend-title + .trend-note {
+  margin-block-start: calc(-1 * var(--ws-space-3));
+}
+
 .trend-filter {
   display: flex;
   flex-wrap: wrap;

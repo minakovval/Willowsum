@@ -126,3 +126,58 @@ describe("DS-08@ds: the title of a card is heading-3 in sentence case", () => {
       expect(read(file), file).not.toMatch(/<h2\b[^>]*rec-label/);
   });
 });
+
+describe("UX-09: the screen review of #2832", () => {
+  it.each([
+    ["accounts/accounts.css", ".accounts-grid .accounts-breakdown-title"],
+    ["planning/goals/goals.css", ".goal-links h3"],
+  ])("DS-08@ds: %s %s, a block inside a card, is one step smaller than the card title", (file, selector) => {
+    const title = rule(read(file), selector);
+    expect(title).toContain("font-size: var(--ws-text-body-size)");
+    expect(title).toContain("line-height: var(--ws-text-body-line)");
+    expect(title).not.toMatch(/text-transform/);
+  });
+
+  it.each([
+    [
+      ".settings-section .value-row:first-child, .space-card .value-row:first-child",
+      "padding-block-start: 0",
+    ],
+    [".settings-section .value-row:last-child, .space-card .value-row:last-child", "padding-block-end: 0"],
+    [
+      ".settings-section .value-row-action, .space-card .value-row-action",
+      "margin-block-end: calc(var(--ws-space-3) * -1)",
+    ],
+  ])("DS-09@ds FR 2: %s adds nothing to the 24 px of the card", (selector, declaration) => {
+    expect(rule(read("settings/settings.css"), selector)).toContain(declaration);
+  });
+
+  it("DS-09@ds FR 2: the empty status line of «Простір» adds no gap under the last row", () => {
+    expect(rule(read("space/space.css"), ".space-saved:empty")).toContain("position: absolute");
+  });
+
+  it("UX-09 (9.3): the toolbar of «Рахунки» adds no gap of its own above the tables", () => {
+    expect(rule(read("accounts/accounts.css"), ".accounts-grid > .accounts-toolbar")).toContain(
+      "margin-block-end: 0",
+    );
+  });
+
+  it.each([
+    ["planning/budget/budget.css", ".bud-recurring-summary", "margin: calc(-1 * var(--ws-space-3)) 0 0"],
+    [
+      "planning/trend/trend.css",
+      ".trend-card > .trend-title + .trend-note",
+      "margin-block-start: calc(-1 * var(--ws-space-3))",
+    ],
+  ])(
+    "UX-09 (9.3): %s %s keeps the one distance from a title to its subtitle",
+    (file, selector, declaration) => {
+      expect(rule(read(file), selector)).toContain(declaration);
+    },
+  );
+
+  it("DS-08@ds: a group name in «План» is shown as the person typed it, in the same weight", () => {
+    const group = rule(read("planning/plan/plan.css"), ".plan-group th");
+    expect(group).not.toMatch(/text-transform|letter-spacing|font-weight/);
+  });
+});

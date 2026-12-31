@@ -385,6 +385,23 @@
   margin-block: calc(var(--ws-space-2) * -1);
 }
 
+/* DS-09@ds FR 2: in the cards of Профіль and Простір the outer rows add nothing to the card's 24 px; the pencil's hit
+   area reaches into that room without making its row taller than the text. */
+.settings-section .value-row:first-child,
+.space-card .value-row:first-child {
+  padding-block-start: 0;
+}
+
+.settings-section .value-row:last-child,
+.space-card .value-row:last-child {
+  padding-block-end: 0;
+}
+
+.settings-section .value-row-action,
+.space-card .value-row-action {
+  margin-block-end: calc(var(--ws-space-3) * -1);
+}
+
 /* ACC-05@ds FR 7 «Вигляд» (board DSP01): the hint under the title, then the theme switch. */
 .appearance-hint {
   margin: 0 0 var(--ws-space-3);

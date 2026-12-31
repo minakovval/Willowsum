@@ -18,6 +18,11 @@
   margin: 0;
 }
 
+/* UX-09 (9.3): the subtitle stands right under the title row, as on «Можна витратити» beside it. */
+.bud-recurring-summary {
+  margin: calc(-1 * var(--ws-space-3)) 0 0;
+}
+
 .bud-figures {
   display: grid;
   gap: var(--ws-space-2);
