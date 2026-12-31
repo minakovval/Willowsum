@@ -5239,7 +5239,8 @@ export const en: Messages = {
   "importDone.item.balances.hint": "Set the balance: without it the account's total may not match the bank.",
   "importDone.item.errors": "Rows not imported",
   "importDone.item.errors.action": "Download the file",
-  "importDone.item.errors.why": "You skipped them on the “Check” step, so they are not in your books.",
+  "importDone.item.errors.why":
+    "These rows have errors, so they were not written. You can download them as a separate file.",
   "importDone.errorRows.one": "{count} row",
   "importDone.errorRows.few": "{count} rows",
   "importDone.errorRows.many": "{count} rows",

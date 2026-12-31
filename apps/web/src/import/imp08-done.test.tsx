@@ -944,7 +944,7 @@ describe("IMP-14@main-flows AC1 — «Рядки, які не імпортова
     expect(plain(row.querySelector(".ws-decision-title")!.textContent)).toBe("Рядки, які не імпортовано");
     expect(plain(row.querySelector(".ws-decision-count")!.textContent)).toBe("12 рядків");
     expect(plain(row.textContent)).toContain(
-      "Ви пропустили їх на кроці «Перевірка», тому їх немає в обліку.",
+      "У цих рядках помилки, тому їх не записано. Їх можна завантажити окремим файлом.",
     );
     expect(screen.getByRole("heading", { name: "Усе вирішено" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Далі:/ })).toBeNull();

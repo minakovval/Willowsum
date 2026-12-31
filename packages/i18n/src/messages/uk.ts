@@ -5192,7 +5192,8 @@ export const uk = {
   "importDone.item.balances.hint": "Вкажіть залишок: без нього сума на рахунку може не збігатися з банком.",
   "importDone.item.errors": "Рядки, які не імпортовано",
   "importDone.item.errors.action": "Завантажити файл",
-  "importDone.item.errors.why": "Ви пропустили їх на кроці «Перевірка», тому їх немає в обліку.",
+  "importDone.item.errors.why":
+    "У цих рядках помилки, тому їх не записано. Їх можна завантажити окремим файлом.",
   "importDone.errorRows.one": "{count} рядок",
   "importDone.errorRows.few": "{count} рядки",
   "importDone.errorRows.many": "{count} рядків",
