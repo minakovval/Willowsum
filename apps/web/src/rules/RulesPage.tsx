@@ -10,6 +10,7 @@ import {
   IconButton,
   Skeleton,
   Link,
+  ErrorState,
   EmptyState,
 } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
@@ -322,10 +323,14 @@ function RulesBody({
           <Skeleton variant="row" lines={6} />
         </div>
       ) : rules.kind === "off" ? null : rules.kind === "error" ? (
-        <section className="ws-card rules-state" role="alert">
-          <p>{t("rules.load.error")}</p>
-          <Button label={t("rules.retry")} onClick={reload} />
-          {rules.supportId ? <p className="ws-muted">{t("rules.code", { code: rules.supportId })}</p> : null}
+        <section className="ws-card rules-state">
+          <ErrorState
+            placement="area"
+            role="status"
+            text={t("rules.load.error")}
+            code={rules.supportId}
+            onRetry={reload}
+          />
         </section>
       ) : list.length === 0 ? (
         <>

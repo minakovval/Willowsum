@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { useI18n } from "@willowsum/i18n";
-import { AmountField, Button, DateField, Field, Icon, IconButton, Select } from "@willowsum/ui";
+import { AmountField, Button, DateField, Field, Icon, IconButton, Select, ErrorState } from "@willowsum/ui";
 import { accountPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useSavePlan, useScenario, type Calculation, type Debt, type Scenario } from "./api.ts";
@@ -265,12 +265,7 @@ function ScenarioPanel({
                 </h2>
                 {how}
               </span>
-              {calc.kind === "error" ? (
-                <div role="alert" className="debts-calc-error">
-                  <p>{t("debts.result.error")}</p>
-                  <Button label={t("debts.result.retry")} onClick={retry} />
-                </div>
-              ) : null}
+              {calc.kind === "error" ? <ErrorState text={t("debts.result.error")} onRetry={retry} /> : null}
               {debt.note === "variable-rate" ? <RateNote /> : null}
               {result ? (
                 <div className="debts-result-cols">

@@ -263,8 +263,8 @@ describe("BUD-14@poc S-197 «Правила категорій»", () => {
         fail ? problem(500, "INTERNAL") : { status: 200, body: { items: SIX() } },
     });
     open(a);
-    expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.getByText("Не вдалося завантажити правила")).toBeTruthy();
+    expect(await screen.findByRole("status")).toBeTruthy();
+    expect(screen.getByText("Не вдалося завантажити правила.")).toBeTruthy();
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
     await loaded();
@@ -872,7 +872,7 @@ describe("BUD-14@poc «Правила» with no rules (ux-guide 7.1)", () => {
     open(api([], { "GET /v1/category-rules": problem(500, "INTERNAL") }));
     expect(newButtons()).toHaveLength(1);
     expect(screen.queryByText("Правил ще немає")).toBeNull();
-    await screen.findByRole("alert");
+    await screen.findByText("Не вдалося завантажити правила.");
     expect(newButtons()).toHaveLength(1);
     expect(screen.queryByText("Правил ще немає")).toBeNull();
   });

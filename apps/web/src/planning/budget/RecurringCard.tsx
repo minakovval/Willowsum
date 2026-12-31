@@ -1,9 +1,9 @@
 import { useCallback, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { formatMoneyWhole, useI18n } from "@willowsum/i18n";
-import { Button, Icon, Skeleton, StatusMark, useDesign } from "@willowsum/ui";
+import { Button, Skeleton, StatusMark, useDesign, ErrorState } from "@willowsum/ui";
 import type { MessageKey } from "@willowsum/i18n";
+import { loadError } from "../../states/loadError.ts";
 import { CardLink } from "../CardLink.tsx";
-import { failureOf } from "../../auth/failure.ts";
 import { useLoad } from "../../recurring/data.ts";
 import { expectedText, shortDate } from "../../recurring/format.ts";
 import { chargeMark } from "../../recurring/status.tsx";
@@ -63,20 +63,11 @@ export function RecurringCard({ view }: { view: BudgetView }) {
       {result.state === "loading" ? (
         <Skeleton variant="text" lines={3} />
       ) : result.state === "error" ? (
-        <div role="alert" className="bud-recurring-error">
-          <p>
-            <Icon name="close" size={16} /> {t("planning.budget.recurring.error.title")}
-          </p>
-          <p className="ws-muted">{t(failureOf(result.failure).key)}</p>
-          <p>
-            <Button label={t("planning.budget.error.retry")} onClick={reload} />
-          </p>
-          {failureOf(result.failure).code ? (
-            <p className="ws-muted">
-              {t("planning.budget.error.code", { code: failureOf(result.failure).code! })}
-            </p>
-          ) : null}
-        </div>
+        <ErrorState
+          role="status"
+          {...loadError(t, result.failure, "planning.budget.recurring.error.title")}
+          onRetry={reload}
+        />
       ) : items === null ? (
         <p className="ws-muted">{t("planning.budget.recurring.noHistory")}</p>
       ) : items.length === 0 ? (

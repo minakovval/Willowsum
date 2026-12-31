@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, renderAt, resetAuthState } from "../auth/testing.tsx";
+import { findLoadError } from "../testing/findError.ts";
 
 /** Without a budget: `GET /v1/budget` answers `null` (BUD-02 d), the empty state of #541). */
 const noBudget = () => fakeApi({ "GET /v1/budget": { status: 200, body: { budget: null } } }).client;
@@ -72,9 +73,9 @@ describe("GRID-04@poc page grids of «Планування»", () => {
       "#/planning/budget",
       fakeApi({ "GET /v1/budget": { status: 500, body: { code: "INTERNAL" } } }).client,
     );
-    const alert = await screen.findByRole("alert");
+    const alert = await findLoadError();
     expect(within(alert).getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
-    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(document.querySelectorAll("[data-state='error']")).toHaveLength(1);
     expect(regions("budget")).toEqual([["categories", "12"]]);
     expect(document.querySelectorAll(".plan-slot")).toHaveLength(0);
   });

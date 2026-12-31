@@ -198,7 +198,7 @@ test.describe("DS-06@poc AC2: «Налаштування», «Профіль» a
     await page.route("**/v1/profile", (route) =>
       route.fulfill(fail ? problemOf(500, "INTERNAL") : json(profile)),
     );
-    // «Очистити всі дані» (ACC-07) asks its own state at load: its error is a second alert on this page.
+    // «Очистити всі дані» (ACC-07) asks its own state at load: its error is a second status on this page.
     await page.route("**/v1/space/clear-data", (route) =>
       route.fulfill(fail ? problemOf(500, "INTERNAL") : json({ state: "idle", failed: false })),
     );
@@ -207,9 +207,11 @@ test.describe("DS-06@poc AC2: «Налаштування», «Профіль» a
     await expectNoContrastProblems(page);
     fail = true;
     await page.reload();
-    await expect(page.getByRole("alert").filter({ hasText: "Не вдалося завантажити профіль" })).toBeVisible();
     await expect(
-      page.getByRole("alert").filter({ hasText: "Не вдалося перевірити стан очищення" }),
+      page.getByRole("status").filter({ hasText: "Не вдалося завантажити профіль" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Не вдалося перевірити стан очищення" }),
     ).toBeVisible();
     await expectNoContrastProblems(page);
   });

@@ -156,9 +156,26 @@ describe("DS-03@poc: error texts (FR 6, FR 7)", () => {
     "bulk.error.title":
       "the text of an error toast and of a bulk-action line («Дію не виконано · Код: …»): the toast marks the error by its tone and its own tests pin the text; not a field, form, list or widget error",
   };
+  /**
+   * UX-09: these keys are the «what failed» line of the shared ErrorState, which writes «✕ Помилка» (state.error.title)
+   * above them and «Спробувати ще раз» (state.error.retry) below, so the word is not repeated in the text.
+   */
+  const UNDER_THE_SHARED_TITLE: readonly string[] = [
+    "planning.plan.error.title",
+    "planning.spend.error.title",
+    "planning.budget.recurring.error.title",
+    "planning.goals.spend.error.load",
+    "settings.error.load",
+    "recurring.error.title",
+    "pairs.error.title",
+    "history.error.load",
+  ];
   /** Titles shown whole: the heading of an error state of a list, a widget or a page. */
   const errorTitleKeys = (c: Catalogue): string[] =>
-    Object.keys(c).filter((k) => /\.error\.(title|load)$/.test(k) && !(k in NOT_AN_ERROR_STATE));
+    Object.keys(c).filter(
+      (k) =>
+        /\.error\.(title|load)$/.test(k) && !(k in NOT_AN_ERROR_STATE) && !UNDER_THE_SHARED_TITLE.includes(k),
+    );
   const startsWithWord = (locale: (typeof LOCALES)[number], value: string): boolean =>
     new RegExp(`^[^\\p{L}]*${locale === "uk" ? "Помилка" : "Error"}(?!\\p{L})`, "u").test(value);
 
@@ -166,9 +183,20 @@ describe("DS-03@poc: error texts (FR 6, FR 7)", () => {
     it(`DS-03@poc FR 6: ${locale} error texts shown whole start with the error word after the marker`, () => {
       const c = cat(locale);
       const keys = [...errorTitleKeys(c), "field.error.word", "progress.error"];
-      expect(errorTitleKeys(c).length).toBeGreaterThan(8);
+      expect(errorTitleKeys(c)).toContain("state.error.title");
       const bad = keys.filter((k) => !startsWithWord(locale, c[k] ?? "")).map((k) => `${k}: ${c[k]}`);
       expect(bad).toEqual([]);
+    });
+  }
+
+  for (const locale of LOCALES) {
+    it(`DS-03@poc FR 7: ${locale} a text under the shared title says what failed, without the word again`, () => {
+      const c = cat(locale);
+      const says = locale === "uk" ? /^Не вдалося / : /^Couldn[’']t /;
+      for (const key of UNDER_THE_SHARED_TITLE) {
+        expect(c[key], key).toMatch(says);
+        expect(startsWithWord(locale, c[key] ?? ""), key).toBe(false);
+      }
     });
   }
 
@@ -178,11 +206,8 @@ describe("DS-03@poc: error texts (FR 6, FR 7)", () => {
       const RETRY = locale === "uk" ? "Спробувати ще раз" : "Try again";
       const says =
         locale === "uk" ? /Не вдалося|не вдалося|не виконано/ : /[Cc]ould not|Couldn[’']t|not done/;
-      const states = Object.keys(c).filter(
-        (k) =>
-          /\.error\.(title|load)$/.test(k) && !k.startsWith("state.error.") && !(k in NOT_AN_ERROR_STATE),
-      );
-      expect(states.length).toBeGreaterThan(8);
+      const states = errorTitleKeys(c).filter((k) => !k.startsWith("state.error."));
+      expect(states).toContain("tx.error.title");
       const bad: string[] = [];
       for (const head of states) {
         const prefix = head.replace(/(title|load)$/, "");
@@ -203,7 +228,7 @@ describe("DS-03@poc: error texts (FR 6, FR 7)", () => {
       const c = cat(locale);
       const RETRY = locale === "uk" ? "Спробувати ще раз" : "Try again";
       const retryKeys = Object.keys(c).filter((k) => /\.error\.retry$/.test(k));
-      expect(retryKeys.length).toBeGreaterThan(8);
+      expect(retryKeys).toContain("state.error.retry");
       expect(retryKeys.filter((k) => c[k] !== RETRY)).toEqual([]);
     });
   }

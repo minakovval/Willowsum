@@ -10,7 +10,9 @@ import {
   Icon,
   ListPanelTemplate,
   SkeletonShapes,
+  useLoadingNotice,
   useRestoredListState,
+  ErrorState,
   EmptyState,
 } from "@willowsum/ui";
 import { leave } from "../routing/origin.ts";
@@ -134,7 +136,7 @@ export function AccountsPage({ creating = false, today }: { creating?: boolean; 
             <RateBanner summary={summary.state.data} />
           ) : null}
           <MoneyTogether state={summary.state} retry={summary.retry} />
-          <Sources state={summary.state} />
+          <Sources state={summary.state} retry={summary.retry} />
           <Toolbar
             showClosed={showClosed}
             onShowClosed={setShowClosed}
@@ -416,13 +418,11 @@ function Groups({
  * same grid and cards, so nothing moves when the accounts arrive. One announcement («Завантаження») for the page.
  */
 function AccountsLoading() {
-  const t = useT();
+  const { status, line } = useLoadingNotice();
   return (
     <div className="accounts-loading">
       <div className="accounts-grid" aria-busy="true">
-        <span role="status" className="ws-visually-hidden">
-          {t("skeleton.loading")}
-        </span>
+        {status}
         <section className="ws-card accounts-money accounts-skeleton" aria-hidden="true">
           <SkeletonShapes variant="text" count={3} />
         </section>
@@ -436,6 +436,7 @@ function AccountsLoading() {
           </section>
         ))}
       </div>
+      {line}
     </div>
   );
 }
@@ -446,11 +447,14 @@ const GROUPS = ["cash", "credit"] as const;
 function AccountsError({ supportId, retry }: { supportId: string | undefined; retry: () => void }) {
   const t = useT();
   return (
-    <section className="ws-card accounts-error" role="alert">
-      <p className="accounts-error-title">{t("accounts.error.title")}</p>
-      <p>{t("accounts.error.body")}</p>
-      <Button label={t("accounts.error.retry")} onClick={retry} />
-      {supportId ? <p className="ws-muted">{t("accounts.error.code", { code: supportId })}</p> : null}
+    <section className="ws-card accounts-error">
+      <ErrorState
+        placement="area"
+        role="status"
+        text={t("accounts.error.body")}
+        code={supportId}
+        onRetry={retry}
+      />
     </section>
   );
 }

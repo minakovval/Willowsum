@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useT } from "@willowsum/i18n";
-import { Button, PageHeaderTemplate, Skeleton, EmptyState } from "@willowsum/ui";
+import { PageHeaderTemplate, Skeleton, ErrorState, EmptyState } from "@willowsum/ui";
 import { childPath, DEBTS } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { PlanGrid, PlanRegion } from "../planning/PlanGrid.tsx";
@@ -123,11 +123,14 @@ function DebtsLoading() {
 function DebtsError({ supportId, retry }: { supportId: string | undefined; retry: () => void }) {
   const t = useT();
   return (
-    <section className="ws-card debts-error" role="alert">
-      <p className="debts-error-title">{t("debts.error.title")}</p>
-      <p>{t("debts.error.body")}</p>
-      <Button label={t("debts.error.retry")} onClick={retry} />
-      {supportId ? <p className="ws-muted">{t("debts.error.code", { code: supportId })}</p> : null}
+    <section className="ws-card debts-error">
+      <ErrorState
+        placement="area"
+        role="status"
+        text={t("debts.error.body")}
+        code={supportId}
+        onRetry={retry}
+      />
     </section>
   );
 }

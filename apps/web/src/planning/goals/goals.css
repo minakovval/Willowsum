@@ -505,12 +505,6 @@
   display: block;
 }
 
-.goal-spend-error {
-  display: grid;
-  gap: var(--ws-space-2);
-  justify-items: start;
-}
-
 .goal-spend-sum[aria-live] {
   display: flex;
   flex-wrap: wrap;

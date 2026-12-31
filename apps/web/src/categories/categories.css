@@ -1,8 +1,7 @@
 /* BUD-01@PoC c) «Категорії» (S-196): canvas PocSettingsCategories. Tokens only (DS-06 item 1, DS-09). */
 
 .cat-hint,
-.cat-failure p,
-.cat-error p {
+.cat-failure p {
   margin: 0;
 }
 
@@ -31,8 +30,7 @@
   margin-inline-start: auto;
 }
 
-.cat-failure,
-.cat-error {
+.cat-failure {
   display: grid;
   justify-items: start;
   gap: var(--ws-space-2);

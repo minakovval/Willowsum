@@ -4,6 +4,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, plain, renderAt, resetAuthState } from "../auth/testing.tsx";
 import { useLoad } from "./data.ts";
+import { findLoadError } from "../testing/findError.ts";
 
 /**
  * BUD-07@poc «Стани інтерфейсу» error, DS-04@poc FR 13: a load that fails for any reason — an account number the
@@ -94,10 +95,9 @@ describe("BUD-07@poc non-numeric account number and failed loads", () => {
       "GET /v1/categories": { status: 200, body: { groups: [] } },
     });
     renderAt(PAGE, client);
-    const alert = await screen.findByRole("alert");
-    expect(within(alert).getByRole("heading").textContent).toBe(
-      "Помилка. Не вдалося завантажити регулярні платежі",
-    );
+    const alert = await findLoadError();
+    expect(alert.textContent).toContain("✕ Помилка");
+    expect(alert.textContent).toContain("Немає з’єднання з інтернетом. Перевірте мережу і спробуйте ще раз.");
     broken = false;
     fireEvent.click(within(alert).getByRole("button", { name: "Спробувати ще раз" }));
     await screen.findByRole("table");
@@ -105,7 +105,7 @@ describe("BUD-07@poc non-numeric account number and failed loads", () => {
 
   it("BUD-07@poc «Стани інтерфейсу» error: the «Додати вручну» form shows the error state when its load throws", async () => {
     renderAt(FORM, api({ items: null, nextCursor: null }).client);
-    const alert = await screen.findByRole("alert");
+    const alert = await findLoadError();
     expect(within(alert).getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
   });
 
