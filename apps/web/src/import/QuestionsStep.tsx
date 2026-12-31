@@ -724,11 +724,11 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
       case "history": {
         const h = q.history;
         return frame(
-          t("importReview.history.title"),
+          t(h.status === "gap" ? "importReview.history.title" : "importReview.history.overlapTitle"),
           [
             h.status === "gap" ? t("importReview.history.gap") : t("importReview.history.overlap"),
             h.range
-              ? t("importReview.history.range", {
+              ? t(h.status === "gap" ? "importReview.history.range" : "importReview.history.overlapRange", {
                   from: formatDate(locale, h.range.from),
                   to: formatDate(locale, h.range.to),
                 })
@@ -840,6 +840,13 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
                 })}
         </p>
       )}
+      {step.held > 0 &&
+      !doubt &&
+      !noAccounts &&
+      step.clear > 0 &&
+      (count > 0 || (!questions.length && !blocked)) ? (
+        <p className="imp-note">{t("importQ.counts.held", { rows: rowsText(t, locale, step.held) })}</p>
+      ) : null}
       {noAccounts ? (
         <Banner
           tone="warning"

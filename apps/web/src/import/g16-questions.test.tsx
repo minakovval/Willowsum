@@ -671,8 +671,27 @@ describe("IMP-05@main-flows FR 2, FR 4 — the history question and the marks th
       history: { status: "overlap", range: { from: "2026-09-01", to: "2026-09-30" } },
     });
     show(client);
-    expect(await screen.findByText("Розрив в історії.")).toBeTruthy();
+    expect(await screen.findByText("Періоди виписок перекриваються.")).toBeTruthy();
     expect(screen.queryByRole("radio", { name: /Додати пропущений файл/ })).toBeNull();
+    expect(screen.queryByText("Розрив в історії.")).toBeNull();
+    expect(plain(screen.getByText(/Спільний період/).textContent)).toContain(
+      "Спільний період: 1 вер. 2026 р. — 30 вер. 2026 р.",
+    );
+    expect(screen.queryByText(/Період без даних/)).toBeNull();
+  });
+
+  it("IMP-05@main-flows FR 2: rows the account already has are named beside «прочитано без сумнівів»; a repeat inside the file and a merge are written and not counted", async () => {
+    const { client } = api({
+      rows: 100,
+      duplicates: [
+        { row: 2, kind: "duplicate" },
+        { row: 3, kind: "already-imported" },
+        { row: 4, kind: "repeat" },
+      ],
+    });
+    show(client);
+    const note = await screen.findByText(/Уже є в рахунку/);
+    expect(plain(note.textContent)).toBe("Уже є в рахунку, тож не додамо: 2 рядки.");
   });
 
   it("IMP-05@main-flows FR 4: «клітинки з формулами», «приховані аркуші» and «залишок не перевірявся» are not questions of «Перевірка»", async () => {

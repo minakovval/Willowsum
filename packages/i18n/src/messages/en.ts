@@ -5134,6 +5134,8 @@ export const en: Messages = {
   "importReview.history.overlap":
     "This file overlaps the previous statement: repeated rows are skipped as duplicates.",
   "importReview.history.range": "Period with no data: {from} — {to}",
+  "importReview.history.overlapTitle": "The statement periods overlap.",
+  "importReview.history.overlapRange": "Shared period: {from} — {to}",
   "importReview.history.balances":
     "The previous statement closes at {previous}; this file opens at {opening}.",
   "importReview.history.difference": "The difference is {difference}.",
@@ -6706,6 +6708,7 @@ export const en: Messages = {
   "importQ.typed.change": "Change",
   "importQ.counts.chosen": "Each question already has the system's variant chosen: you can apply as it is.",
   "importQ.counts.canApply": "You can apply.",
+  "importQ.counts.held": "Already in the account, so not added: {rows}.",
   "importQ.counts.typedOnly": "Typed by you: {typed}.",
   "importQ.counts.typed": "{rows} read without doubt, {typed} typed by you.",
   "importQ.apply.errorsSkip": "Some rows have an error: skip them in the question above.",

@@ -5090,6 +5090,8 @@ export const uk = {
   "importReview.history.overlap":
     "Цей файл перекриває попередню виписку: рядки, що повторюються, пропустимо як дублі.",
   "importReview.history.range": "Період без даних: {from} — {to}",
+  "importReview.history.overlapTitle": "Періоди виписок перекриваються.",
+  "importReview.history.overlapRange": "Спільний період: {from} — {to}",
   "importReview.history.balances":
     "Кінцевий залишок попередньої виписки — {previous}, початковий у цьому файлі — {opening}.",
   "importReview.history.difference": "Різниця — {difference}.",
@@ -6645,6 +6647,7 @@ export const uk = {
   "importQ.typed.change": "Змінити",
   "importQ.counts.chosen": "У кожному питанні вже обрано варіант системи: можна застосувати й так.",
   "importQ.counts.canApply": "Можна застосовувати.",
+  "importQ.counts.held": "Уже є в рахунку, тож не додамо: {rows}.",
   "importQ.counts.typedOnly": "Вписано вами: {typed}.",
   "importQ.counts.typed": "{rows} прочитано без сумнівів, {typed} вписано вами.",
   "importQ.apply.errorsSkip": "Є рядки з помилкою: пропустіть їх у питанні вище.",

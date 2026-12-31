@@ -404,6 +404,16 @@ export function clearRows(files: readonly ReviewFile[], data: ReadonlyMap<string
   return rows;
 }
 
+/** Rows the account already has, which «Застосувати» will not add (the API's «held»: a merge and a repeat inside the file are written). */
+export function heldRows(data: ReadonlyMap<string, FileData>): number {
+  let rows = 0;
+  for (const d of data.values())
+    rows += d.duplicates.filter(
+      (x) => x.kind === "already-imported" || (x.kind === "duplicate" && !x.merge),
+    ).length;
+  return rows;
+}
+
 /** The answers to the questions of a file, as the decisions the API takes (the account, the balance, the sign, the order…). */
 export const decisionOf = {
   account: (fileId: string): DecisionInput => ({ kind: "account", fileId }),

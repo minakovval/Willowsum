@@ -451,20 +451,17 @@ function Banners(p: {
           );
         if (b.kind === "history") {
           const h = b.history;
+          const gap = h.status === "gap";
+          const title = t(gap ? "importReview.history.title" : "importReview.history.overlapTitle");
           return (
-            <section
-              key="history"
-              className="imp-banner imp-banner-warn"
-              aria-label={t("importReview.history.title")}
-            >
+            <section key="history" className="imp-banner imp-banner-warn" aria-label={title}>
               <p>
-                <Badge tone="attention" label={t("importReview.severity.review")} />{" "}
-                <b>{t("importReview.history.title")}</b>{" "}
-                {h.status === "gap" ? t("importReview.history.gap") : t("importReview.history.overlap")}
+                <Badge tone="attention" label={t("importReview.severity.review")} /> <b>{title}</b>{" "}
+                {t(gap ? "importReview.history.gap" : "importReview.history.overlap")}
               </p>
               {h.range ? (
                 <p className="imp-note">
-                  {t("importReview.history.range", {
+                  {t(gap ? "importReview.history.range" : "importReview.history.overlapRange", {
                     from: dateText(locale, h.range.from) ?? h.range.from,
                     to: dateText(locale, h.range.to) ?? h.range.to,
                   })}
