@@ -1671,8 +1671,7 @@ code {
 
 .rec-cal-cell > .rec-cal-items > .rec-cal-item > .rec-cal-amount {
   grid-area: 2 / 1 / auto / -1;
-  white-space: nowrap;
-  /* Guide 5.7: a long amount takes smaller digits, so the whole number stays on one line inside the day. */
+  /* Guide 5.7: a long amount takes smaller digits and stays whole (its spaces don't break); only «≈» may wrap. */
   font-size: var(--ws-text-badge-size);
 }
 

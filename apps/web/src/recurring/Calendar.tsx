@@ -1,8 +1,8 @@
-import { formatLocaleOf, formatMoney, useI18n } from "@willowsum/i18n";
+import { formatLocaleOf, useI18n } from "@willowsum/i18n";
 import { Button, Popover, StatusMark } from "@willowsum/ui";
 import { useCallback, useRef, useState } from "react";
 import { chargeMark } from "./status.tsx";
-import { monthTitle, shortDate } from "./format.ts";
+import { expectedText, monthTitle, shortDate } from "./format.ts";
 import type { Charge, RecurringData } from "./data.ts";
 
 const MAX_IN_CELL = 1;
@@ -31,6 +31,7 @@ interface Item {
   paymentId: string;
   name: string;
   type: "expense" | "income";
+  variable: boolean;
   charge: Charge;
 }
 
@@ -46,7 +47,7 @@ export function RecurringCalendar({ data, today }: { data: RecurringData; today:
   for (const p of data.payments)
     for (const charge of data.charges.get(p.id) ?? []) {
       const list = byDate.get(charge.dueOn) ?? [];
-      list.push({ paymentId: p.id, name: p.name, type: p.type, charge });
+      list.push({ paymentId: p.id, name: p.name, type: p.type, variable: p.variable, charge });
       byDate.set(charge.dueOn, list);
     }
   const missing = data.payments.filter((p) => !data.charges.has(p.id)).map((p) => p.name);
@@ -122,14 +123,16 @@ export function RecurringCalendar({ data, today }: { data: RecurringData; today:
 
 /** One charge of a day: name, amount and the marker of its status. */
 function DayItem({ item }: { item: Item }) {
-  const { locale } = useI18n();
+  const { t, locale } = useI18n();
   const mark = chargeMark(locale, item.type, item.charge);
-  const money = item.charge.amount ?? item.charge.expectedAmount;
+  // FR 3: what is only expected of a variable series is approximate, as in the list; a paid amount is exact.
+  const paid = item.charge.amount;
+  const money = paid ?? item.charge.expectedAmount;
   return (
     <li className="rec-cal-item" data-status={mark.id}>
       <span className="rec-cal-name">{item.name}</span>
       <span className="rec-cal-amount">
-        {formatMoney(locale, money.amount, money.currency, { signed: item.type === "income" })}
+        {expectedText(t, locale, money, item.type, item.variable && paid === null)}
       </span>
       <StatusMark id={mark.id} params={mark.params} markerOnly />
     </li>
