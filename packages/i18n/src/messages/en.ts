@@ -6539,7 +6539,6 @@ export const en: Messages = {
   "importCheck.gap": "Rows next to the gap",
   "importCheck.all": "Show all transactions: {n}",
   "importCheck.shown": "Shown: {n} of {total} rows to look at.",
-  "importCheck.choice": "What should happen to the balance?",
   "importCheck.choice.count":
     "It is the number of transactions that does not match, not a balance, but a transaction may be missing or extra, so decide whether to take the balance from the file.",
   "importCheck.then.update": "The account balance will be as in the file.",
@@ -6551,6 +6550,44 @@ export const en: Messages = {
   "importCheck.column.operation": "Transaction",
   "importCheck.column.amount": "Amount",
   "importCheck.column.balance": "Balance",
+  "importCheck.pairs.text":
+    "Between these two rows the balance changed by something other than the amount of the operation. An operation may be missing from the file.",
+  "importCheck.pairs.text.several":
+    "In each pair of rows the balance changed by something other than the amount of the operation. Operations may be missing from the file.",
+  "importCheck.pairs.caption": "Place {n} of {total}",
+  "importCheck.pairs.expected":
+    "After the next operation it should be {expected}, but the file says {balance}. Difference {difference}.",
+  "importCheck.pairs.off": "does not match",
+  "importCheck.pairs.more": "Show {n} more",
+  "importCheck.pairs.cut": "Places shown: {n} of {total}.",
+  "importCheck.column.date": "Date",
+  "importCheck.column.fileBalance": "Balance in the file",
+  "importCheck.sum.closing":
+    "The opening balance plus the operations gives {computed}, but the closing balance in the file is {closing}. Difference {difference}.",
+  "importCheck.sum.typed":
+    "The opening balance plus the operations gives {computed}, but the closing balance you entered is {closing}. Difference {difference}.",
+  "importCheck.sum.ends":
+    "The closing balance in the file is not the opening balance plus the operations. Difference {difference}.",
+  "importCheck.sum.rows":
+    "The balances in the rows of the file do not follow the amounts of the operations. Difference {difference}.",
+  "importCheck.balance": "Which balance should the account get?",
+  "importCheck.card.file": "{amount}, as in the file",
+  "importCheck.card.typed": "{amount}, as you entered",
+  "importCheck.card.on": "on {date}",
+  "importCheck.card.keep": "Do not set it yet",
+  "importCheck.card.badge": "the account will be marked “Balance differs from the statement”",
+  "importCheck.pairs.title.one": "The balances in the file do not match the operations in {count} place",
+  "importCheck.pairs.title.few": "The balances in the file do not match the operations in {count} places",
+  "importCheck.pairs.title.many": "The balances in the file do not match the operations in {count} places",
+  "importCheck.pairs.title.other": "The balances in the file do not match the operations in {count} places",
+  "importCheck.footer.one": "{count} operation · choose the balance",
+  "importCheck.footer.few": "{count} operations · choose the balance",
+  "importCheck.footer.many": "{count} operations · choose the balance",
+  "importCheck.footer.other": "{count} operations · choose the balance",
+  "importCheck.both.one": "{count} operation will be saved either way.",
+  "importCheck.both.few": "All {count} operations will be saved either way.",
+  "importCheck.both.many": "All {count} operations will be saved either way.",
+  "importCheck.both.other": "All {count} operations will be saved either way.",
   "importCheck.notAdded": "We do not add the missing transaction ourselves.",
   "importCheck.skip": "Skip the file on the “Files” step",
   "importCheck.looked": "I have looked at the rows",

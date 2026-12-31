@@ -85,6 +85,7 @@ import {
   type Days,
   type FigureLine,
 } from "../status/figures.ts";
+import { breakPairs, NO_BREAKS } from "../status/breaks.ts";
 import { brokenStatus, markOf, placeOfBreak, statusOf, type ReadingStatusInput } from "../status/reading.ts";
 import { fileStatusOf, type FileStatus, type PreviousStatement } from "../status/decide.ts";
 import { reportOf, type ReportRow } from "./report.ts";
@@ -1806,6 +1807,43 @@ function unreadCurrency(
 }
 
 /** The reading without the rows that moved no money: what the status counts. */
+/** IMP-17@engine: a mismatch of balances says where, when the file is in one currency and its order is known. */
+function withBreaks(
+  status: FileStatus | null,
+  seen: {
+    readonly of: ReadingStatusInput;
+    readonly table: Table;
+    readonly cells: readonly (readonly string[])[];
+    readonly column: number | undefined;
+  } | null,
+): FileStatus | null {
+  const [group, ...others] = status?.groups ?? [];
+  if (!seen || !group || others.length > 0 || group.status !== "mismatch") return status;
+  if (group.difference?.kind.startsWith("count-")) return status;
+  const { of, table, cells, column } = seen;
+  const { operations, chronological } = of.reading;
+  const byRecord = new Map(operations.map((operation) => [operation.record, operation]));
+  const values = column === undefined ? undefined : table.figures.get(column)!.values;
+  const rowOf = new Map(table.data.map((record, row) => [record, row]));
+  const oneCurrency = new Set(operations.map((operation) => operation.currency)).size === 1;
+  // Balances printed below zero without a sign are not the figures of the column as they stand.
+  const breaks =
+    values && chronological && oneCurrency && !of.below
+      ? breakPairs({
+          operations: chronological.flatMap((record) => byRecord.get(record) ?? []),
+          balanceOf: (record) => values[rowOf.get(record) ?? -1] ?? null,
+          textOf: (record) =>
+            table.texts
+              .map((text) => (cells[record]![text] ?? "").trim())
+              .filter(Boolean)
+              .join(" ") || null,
+          rowOf: (record) => rowOf.get(record),
+          means: of.balanceMeans,
+        })
+      : NO_BREAKS;
+  return { ...status!, groups: [{ ...group, breaks }] };
+}
+
 function movedOf(reading: SearchReading, { pending, voided }: RowStates): SearchReading {
   if (pending.size + voided.size === 0) return reading;
   const moved = (record: number) => !pending.has(record) && !voided.has(record);
@@ -2315,6 +2353,8 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
         )
       : null;
   const told = unheldEnds ?? status;
+  // IMP-17@engine: the pairs of rows around each break, by the balance column the chain was walked over.
+  const pairedBy = read?.set.balance ?? broke?.breakColumn ?? (person ? undefined : seen.breakColumn);
   // A break of the rows stands, whatever a state turns out to be.
   const unproven = !breaks && asked.some((field) => field.variants.includes("passed"));
   return Object.freeze({
@@ -2339,7 +2379,7 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
     money: own && toLook ? { ...own.money, review: true } : (own?.money ?? null),
     feeIncluded: read && hasFee(table, read.set.amount) && !fees.open ? !fees.separate : null,
     breaks,
-    status:
+    status: withBreaks(
       told && reading && asked.length > 0
         ? statusUnderStates(
             told,
@@ -2347,6 +2387,8 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
             apartFromStates(context, read!, reading, new Set(asked.map((field) => field.value))),
           )
         : told,
+      of && { of, table, cells: input.cells, column: pairedBy },
+    ),
     live: chosen.live,
     chain: read?.chain.state ?? null,
     report,

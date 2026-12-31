@@ -263,6 +263,35 @@ describe("status of what the search shows", () => {
     expect(only(broken).review).toEqual([3, 4]);
   });
 
+  /** The person's columns with no balance among them, and the signs as printed. */
+  const told = { answers: { ...columns, direction: [{ field: "table", value: "as-marked" }] } } as const;
+
+  it("IMP-17@engine AC3: a break of the chain is told as the two rows around it, with the balance expected", () => {
+    const rows = statement(CENTS);
+    rows[4]![2] = "-1,99";
+    const [pair] = only(search(rows, told)).breaks!.pairs;
+    expect(only(search(rows, told)).breaks!.count).toBe(1);
+    expect(pair).toMatchObject({
+      before: { date: "2026-01-16", text: "Shop D", amount: "-42.1", balance: "1442.4" },
+      after: { date: "2026-01-17", text: "Shop E", amount: "-1.99", balance: "1441.41" },
+      expected: "1440.41",
+      difference: "1",
+    });
+    expect(only(search(rows)).review).toEqual([3, 4]);
+  });
+
+  it("IMP-17@engine AC5: of a file written newest first the pair runs from the earlier operation to the later", () => {
+    const rows = statement(CENTS);
+    rows[4]![2] = "-1,99";
+    rows.reverse();
+    const [pair] = only(search(rows, told)).breaks!.pairs;
+    expect([pair!.before.date, pair!.after.date, pair!.expected]).toEqual([
+      "2026-01-16",
+      "2026-01-17",
+      "1440.41",
+    ]);
+  });
+
   it("ENG-07@engine, FR 8: a printed total that no rows give is a mismatch, a grand total is not", () => {
     const rows = statement([-10000, -20000, -5000, -2500]);
     const total = (cents: number) => ["", "Total", money(cents), ""];

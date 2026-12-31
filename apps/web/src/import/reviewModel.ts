@@ -14,6 +14,12 @@ export interface ReviewFile {
   readonly rowCount: number | null;
   /** The statement's currency (the parse's checks), for the differences and balances the banners name. */
   readonly currency: string | null;
+  /** The statement's closing balance and its end date (the parse's checks), for the choice about the balance. */
+  readonly bounds?: {
+    readonly end: string | null;
+    readonly closing: string | null;
+    readonly currency: string | null;
+  };
   /** The file's recipe was found but the format changed (IMP-08 FR 3, «Граничні випадки»). */
   readonly recipeChanged: boolean;
   /** IMP-14@import FR 5: the file is a corrected error file — its balance is not reconciled by design. */
@@ -55,6 +61,9 @@ export function reviewFiles(
         name: f.fileName,
         rowCount: p.rowCount,
         currency: p.checks?.currency ?? null,
+        ...(p.checks?.bounds !== undefined && {
+          bounds: p.checks.bounds as NonNullable<ReviewFile["bounds"]>,
+        }),
         recipeChanged: p.recipe?.format === "changed",
         corrected: p.correction !== undefined,
         wide: (p.checks?.accounts as { source?: string } | undefined)?.source === "wide",

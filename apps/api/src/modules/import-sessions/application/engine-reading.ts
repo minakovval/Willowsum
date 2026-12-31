@@ -17,7 +17,7 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const masked = (text: string): string =>
   ID.test(text) ? text : maskCells([text])[0]!.replace(/\d{12,}/g, (run) => `…${run.slice(-4)}`);
 
-const MONEY = new Set(["amount", "magnitude", "fee", "balance"]);
+const MONEY = new Set(["amount", "magnitude", "fee", "balance", "expected", "difference"]);
 const SUM = /^-?\d{1,11}\.\d+$/;
 
 /** Every text masked but a read's decimals with under 12 whole digits (longer may be a card's); keys stay. */
