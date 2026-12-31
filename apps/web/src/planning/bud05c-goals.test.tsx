@@ -7,6 +7,7 @@ import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, plain, problem, resetAuthState, type Reply } from "../auth/testing.tsx";
 import { GoalsPage } from "./GoalsPage.tsx";
 import { afterContribution, barPercent, collectedTotal, goalColor } from "./goals/model.ts";
+import { findLoadError } from "../testing/findError.ts";
 
 /**
  * BUD-05@poc c) (wave 2, row 128): S-136 «Цілі» and the card S-137 on the goals API (`GET /v1/goals`, `POST
@@ -192,8 +193,8 @@ describe("BUD-05@poc c) S-136 «Цілі», S-137 card: the list and the card of
           : { status: 200, body: { goals: [VACATION] } }) as never,
     });
     open(fake);
-    expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.getByText("Помилка. Не вдалося завантажити цілі")).toBeTruthy();
+    expect(await findLoadError()).toBeTruthy();
+    expect(screen.getByText("Не вдалося завантажити цілі.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
     expect(await screen.findByRole("heading", { level: 2, name: "Відпустка в Італії" })).toBeTruthy();
   });

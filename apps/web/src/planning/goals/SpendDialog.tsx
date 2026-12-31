@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { formatDate, formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, FormDialog, Link, Icon, SkeletonShapes, type FormDialogState } from "@willowsum/ui";
+import { FormDialog, Link, Icon, SkeletonShapes, type FormDialogState, ErrorState } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../../auth/api.ts";
 import type { AccountLabel } from "../../recurring/data.ts";
 import type { Goal, Money } from "./model.ts";
@@ -199,17 +199,11 @@ export function SpendDialog({
               </div>
             </div>
           ) : rows.state === "error" ? (
-            <div role="alert" className="goal-spend-error">
-              <p>{t("planning.goals.spend.error.load")}</p>
-              {rows.supportId ? (
-                <p className="ws-muted">{t("planning.goals.spend.error.code", { code: rows.supportId })}</p>
-              ) : null}
-              <Button
-                label={t("planning.goals.spend.error.retry")}
-                variant="secondary"
-                onClick={() => setReload((n) => n + 1)}
-              />
-            </div>
+            <ErrorState
+              text={t("planning.goals.spend.error.load")}
+              code={rows.supportId}
+              onRetry={() => setReload((n) => n + 1)}
+            />
           ) : visible.length === 0 ? (
             <p className="ws-muted">
               {t(search.trim() === "" ? "planning.goals.spend.empty" : "planning.goals.spend.noMatch")}

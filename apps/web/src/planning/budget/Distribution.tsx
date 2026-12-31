@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
-import { AmountField, Button, IconButton, Skeleton } from "@willowsum/ui";
+import { AmountField, Button, IconButton, Skeleton, ErrorState } from "@willowsum/ui";
 import { useAuthApi } from "../../auth/api.ts";
 import { GoalDialog } from "../goals/GoalDialog.tsx";
 import {
@@ -197,18 +197,17 @@ export function DistributionStep({
   const [creating, setCreating] = useState(false);
   if (load.state === "error" || alloc.failed) {
     return (
-      <section aria-labelledby="bud-wiz-h" role="alert">
+      <section aria-labelledby="bud-wiz-h">
         <h2 id="bud-wiz-h" className="ws-text-heading-2">
           {t("planning.budget.wizard.step.distribute")}
         </h2>
-        <p className="ws-muted">{t("planning.budget.wizard.dist.error")}</p>
-        <Button
-          variant="secondary"
-          onClick={() => {
+        <ErrorState
+          role="status"
+          text={t("planning.budget.wizard.dist.error")}
+          onRetry={() => {
             reload();
             alloc.retry();
           }}
-          label={t("planning.budget.error.retry")}
         />
       </section>
     );

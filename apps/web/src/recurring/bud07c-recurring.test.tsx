@@ -19,6 +19,7 @@ import {
   type Reply,
   withTestSpace,
 } from "../auth/testing.tsx";
+import { findLoadError } from "../testing/findError.ts";
 
 /**
  * BUD-07@poc c) (wave 2, row 130): S-141 «Регулярні платежі» on the recurring API of #309 and #324
@@ -463,10 +464,9 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
           fail ? problem(500, "INTERNAL") : { status: 200, body: { items: PAYMENTS } },
       }).client,
     );
-    const alert = await screen.findByRole("alert");
-    expect(within(alert).getByRole("heading").textContent).toBe(
-      "Помилка. Не вдалося завантажити регулярні платежі",
-    );
+    const alert = await findLoadError();
+    expect(alert.textContent).toContain("✕ Помилка");
+    expect(alert.textContent).toContain("Не вдалося завантажити регулярні платежі.");
     expect(plain(alert.textContent)).toContain(`Код: ${SUPPORT_ID}`);
     fail = false;
     fireEvent.click(within(alert).getByRole("button", { name: "Спробувати ще раз" }));
@@ -475,8 +475,9 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
 
   it("BUD-07@poc «Ліміти плану»: the function switched off for the space (404) is said plainly, nothing breaks", async () => {
     renderAt(PAGE, api({ "GET /v1/recurring/payments": problem(404, "NOT_FOUND") }).client);
-    const alert = await screen.findByRole("alert");
-    expect(plain(alert.textContent)).toMatch(/недоступн/);
+    const alert = await findLoadError();
+    expect(plain(alert.textContent)).toContain("Не вдалося завантажити регулярні платежі.");
+    expect(plain(alert.textContent)).not.toContain("Реєстрація");
   });
 
   it("DS-24@ui-base FR 1: in English the date fields of «Додати вручну» say «Anchor date», «· today» and «No date»", async () => {

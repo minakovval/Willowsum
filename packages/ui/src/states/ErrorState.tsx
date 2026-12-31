@@ -1,6 +1,7 @@
 import { useT } from "@willowsum/i18n";
 import { Button } from "../button/Button.tsx";
 import type { StatePlacement } from "./EmptyState.tsx";
+import { StateActionButton, type StateAction } from "./StateAction.tsx";
 
 export interface ErrorStateProps {
   placement?: StatePlacement;
@@ -8,7 +9,10 @@ export interface ErrorStateProps {
   text: string;
   /** The request id for support; the component writes «Код: …» on its own line. */
   code?: string | undefined;
-  onRetry: () => void;
+  /** Without it there is no retry button: the request itself has to change («додайте фільтр»). */
+  onRetry?: (() => void) | undefined;
+  /** Takes the place of «Спробувати ще раз» when a retry cannot help («Увійти» for an ended session). */
+  action?: StateAction | undefined;
   /** The retry is running: the button shows its loading state. */
   retrying?: boolean;
   /**
@@ -38,6 +42,7 @@ export function ErrorState({
   text,
   code,
   onRetry,
+  action,
   retrying = false,
   failedRetries = 0,
   onSupport,
@@ -63,11 +68,17 @@ export function ErrorState({
         {word}
       </p>
       <p className="ws-state-text">{text}</p>
-      <div className="ws-state-actions">
-        {supportFirst ? support : null}
-        <Button label={t("state.error.retry")} onClick={onRetry} loading={retrying} />
-        {supportFirst ? null : support}
-      </div>
+      {action || onRetry || support ? (
+        <div className="ws-state-actions">
+          {supportFirst ? support : null}
+          {action ? (
+            <StateActionButton action={action} variant="secondary" />
+          ) : onRetry ? (
+            <Button label={t("state.error.retry")} onClick={onRetry} loading={retrying} />
+          ) : null}
+          {supportFirst ? null : support}
+        </div>
+      ) : null}
       {code ? <p className="ws-state-code">{t("state.error.code", { code })}</p> : null}
     </section>
   );

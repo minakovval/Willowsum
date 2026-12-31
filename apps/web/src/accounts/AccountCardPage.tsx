@@ -9,6 +9,7 @@ import {
   Tooltip,
   TransactionRow,
   MoreActions,
+  ErrorState,
 } from "@willowsum/ui";
 import {
   ACCOUNTS,
@@ -692,13 +693,9 @@ function BlockError({
   supportId: string | undefined;
   retry: () => void;
 }): ReactNode {
-  const t = useT();
   return (
-    <div className="accounts-error acard-error" role="alert">
-      <p className="accounts-error-title">{t("accounts.error.title")}</p>
-      <p>{body}</p>
-      <Button label={t("accounts.error.retry")} onClick={retry} />
-      {supportId ? <p className="ws-muted">{t("accounts.error.code", { code: supportId })}</p> : null}
+    <div className="acard-error">
+      <ErrorState role="status" text={body} code={supportId} onRetry={retry} />
     </div>
   );
 }

@@ -263,8 +263,8 @@ describe("BUD-14@poc S-197 «Правила категорій»", () => {
         fail ? problem(500, "INTERNAL") : { status: 200, body: { items: SIX() } },
     });
     open(a);
-    expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.getByText("Не вдалося завантажити правила")).toBeTruthy();
+    expect(await screen.findByRole("status")).toBeTruthy();
+    expect(screen.getByText("Не вдалося завантажити правила.")).toBeTruthy();
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
     await loaded();

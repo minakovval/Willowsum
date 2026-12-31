@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
 import { Button, ConfirmDialog, merchantInitials, PageTabs, Skeleton, UnsavedDialog } from "@willowsum/ui";
+import { BudgetError } from "./BudgetError.tsx";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { AppLayout } from "../../pages/AppLayout.tsx";
-import { LoadError } from "../../recurring/LoadError.tsx";
 import { useLoad } from "../../recurring/data.ts";
 import { counted, money } from "../../accounts/format.ts";
 import { maskedNumber } from "../../accounts/format.ts";
@@ -189,7 +189,7 @@ export function BudgetSettingsPage({ tab }: { tab: Tab }) {
       </div>
       <PageTabs label={title} panelId="bud-settings" selected={tab} tabs={tabs}>
         {result.state === "error" ? (
-          <LoadError failure={result.failure} onRetry={reload} />
+          <BudgetError failure={result.failure} onRetry={reload} />
         ) : !data ? (
           <section className="ws-card bud-card" aria-busy="true" aria-label={title}>
             <Skeleton variant="row" lines={5} />

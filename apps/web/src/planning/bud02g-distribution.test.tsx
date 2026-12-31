@@ -473,7 +473,7 @@ describe("BUD-02@poc FR 15 states", () => {
       ),
     );
     click(/Далі/);
-    await screen.findByText("Не вдалося порахувати розподіл. Спробуйте ще раз");
+    await screen.findByText("Не вдалося порахувати розподіл.");
     fail = false;
     const before = api.calls.filter((c) => c.path === "/v1/budget/allocation").length;
     click("Спробувати ще раз");
@@ -488,7 +488,7 @@ describe("BUD-02@poc FR 15 states", () => {
       }),
     );
     click(/Далі/);
-    await screen.findByText("Не вдалося порахувати розподіл. Спробуйте ще раз");
+    await screen.findByText("Не вдалося порахувати розподіл.");
   });
 
   it("BUD-02@poc FR 15: «Назад» from «Розподіл» keeps the limits", async () => {

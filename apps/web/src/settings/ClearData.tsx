@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useI18n, useT } from "@willowsum/i18n";
-import { Button, Icon, Skeleton } from "@willowsum/ui";
+import { Button, ErrorState, Icon, Skeleton } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { failureOf, type Failure } from "../auth/failure.ts";
 import { START_PATH } from "../routing/routes.ts";
@@ -146,15 +146,7 @@ export function ClearDataBlock({ load, started, reload }: ReturnType<typeof useC
       {load.kind === "loading" ? (
         <Skeleton variant="row" lines={3} />
       ) : load.kind === "error" ? (
-        <div className="settings-error" role="alert">
-          <p className="settings-error-title">
-            <Icon name="close" size={16} />
-            <span>{t("clearData.load.error")}</span>
-          </p>
-          <p>
-            <Button label={t("settings.error.retry")} onClick={reload} />
-          </p>
-        </div>
+        <ErrorState role="status" text={t("clearData.load.error")} onRetry={reload} />
       ) : load.status.state === "running" ? (
         <div role="status" aria-busy="true" className="clear-data-state">
           <p className="clear-data-state-title">
