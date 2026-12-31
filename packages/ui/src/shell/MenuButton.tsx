@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -8,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { Icon, type IconName } from "../icons/Icon.tsx";
+import { usePanelLayer } from "../select/usePanelLayer.ts";
 import { useTooltip } from "../tooltip/Tooltip.tsx";
 
 export interface MenuItem {
@@ -51,6 +53,18 @@ export interface MenuItem {
   danger?: boolean;
   /** A 1 px `line` separator before this item, between groups of actions (CMP-61@PoC «Будова»). */
   separator?: boolean;
+}
+
+/** An ancestor that hides or scrolls what leaves it (a card with `overflow: hidden`) would cut the opened menu. */
+function clippedByAncestor(menu: HTMLElement): boolean {
+  const m = menu.getBoundingClientRect();
+  for (let box = menu.parentElement; box && box !== document.body; box = box.parentElement) {
+    const { overflowX, overflowY } = getComputedStyle(box);
+    if (overflowX === "visible" && overflowY === "visible") continue;
+    const r = box.getBoundingClientRect();
+    if (m.left < r.left || m.right > r.right || m.top < r.top || m.bottom > r.bottom) return true;
+  }
+  return false;
 }
 
 /**
@@ -129,6 +143,14 @@ export function MenuButton({
     const end = align === "end" ? fitsEnd || !fitsStart : !fitsStart && fitsEnd;
     menu.classList.toggle("ws-menu-end", end);
   }, [open, placement, align]);
+
+  // A menu its card would cut is a layer over the card, placed against the button (after the effect above).
+  const anchor = useCallback(() => buttonRef.current, []);
+  usePanelLayer(open, menuRef, {
+    fit: align === "end" ? "end" : "start",
+    anchor,
+    clipped: clippedByAncestor,
+  });
 
   useEffect(() => {
     if (!open) return;
