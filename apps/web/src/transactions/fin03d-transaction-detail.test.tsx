@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { colors } from "@willowsum/ui";
 import {
@@ -210,6 +210,17 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
     // The title is set by an effect after the render that shows the heading: wait for it, do not read it at once.
     await waitFor(() => expect(document.title).toContain("Сільпо"));
     expect(screen.queryByRole("region", { name: "Питання про правило" })).toBeNull();
+  });
+
+  it("FIN-03@poc FR 13: an inflow with an expense category reads «Повернення» in the row «Тип» and in «Змінити тип», not «Дохід»", async () => {
+    open(handlers({}, tx({ type: "income", amount: { amount: "25.00", currency: "EUR" } })));
+    await loaded();
+    const term = within(card()).getByText("Тип", { selector: "dt" });
+    expect(term.parentElement!.querySelector("dd")!.textContent).toContain("Повернення");
+    fireEvent.click(within(card()).getByRole("button", { name: "Змінити тип" }));
+    const dialog = await screen.findByRole("dialog", { name: "Змінити тип" });
+    expect(within(dialog).getByRole("radio", { name: "Повернення" })).toBeTruthy();
+    expect(within(dialog).queryByRole("radio", { name: "Дохід" })).toBeNull();
   });
 
   it("GRID-02@poc FR 3: the address of a transaction (a deep link, a new tab) opens S-047 as a page of its own; «Закрити» goes back to the list (a click in the list opens the panel: DS-01@poc AC20)", async () => {

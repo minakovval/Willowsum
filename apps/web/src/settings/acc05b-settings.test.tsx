@@ -95,6 +95,14 @@ describe("GRID-05@poc S-186 «Налаштування»", () => {
     await screen.findByText(PROFILE.email);
   });
 
+  it("NFR-08@PoC FR 4: the current page of the settings menu is marked as in the rest of the product — background and bold text, no coloured strip on its left", () => {
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "settings.css"), "utf8");
+    const current = /\.settings-nav a\[aria-current="page"\] \{[^}]*\}/.exec(css)![0];
+    expect(current).toMatch(/font-weight: 600;/);
+    expect(current).toMatch(/background: var\(--ws-surface-300\);/);
+    expect(current).not.toMatch(/box-shadow|border/);
+  });
+
   it("GRID-05@accounts: «Налаштування» open from «Ще»; the profile menu leads to «Профіль», «Налаштування» and the space settings", async () => {
     const api = fakeApi({ "GET /v1/profile": ok(PROFILE) });
     renderAt("#/planning/budget", api.client);
