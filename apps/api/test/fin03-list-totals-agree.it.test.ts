@@ -280,3 +280,38 @@ describe("FIN-03@poc FR 13: a refund lowers «Списання» (owner decision
     });
   });
 });
+
+describe("security: FIN-03@poc FR 13, the totals of the list stay exact and inside the space", () => {
+  it("FIN-03@poc FR 13: a transaction in «Переказ» that was split counts by its parts, as in the budget and the cash flow; cents are exact", async () => {
+    const space = await newSpace();
+    const acc = await account(space);
+    await call(space, "POST", "/v1/budget", { firstPeriod: "2026-11" });
+    await tx(space, acc, "3000.10", "2026-11-02", "Зарплата");
+    await tx(space, acc, "0.20", "2026-11-02", "Зарплата");
+    const id = await tx(space, acc, "-90.33", "2026-11-04", null);
+    await transferCategory(space, id);
+    const groceries = await category(space, "Продукти");
+    await call(space, "POST", `/v1/transactions/${id}/split`, {
+      mode: "categories",
+      parts: [
+        { categoryId: groceries, amount: "-50.11" },
+        { categoryId: groceries, amount: "-40.22" },
+      ],
+    });
+    await expectAgree(space, { income: "3000.30", spending: "90.33", difference: "2909.97" });
+  });
+
+  it("FIN-03@poc FR 13: refunds, «Переказ» and one-sided transfers of another space change nothing here", async () => {
+    const mine = await newSpace();
+    const other = await newSpace();
+    const acc = await account(mine);
+    await tx(mine, acc, "-10.05", "2026-11-03", "Продукти");
+    const before = await list(mine);
+    const theirs = await account(other);
+    await tx(other, theirs, "77.00", "2026-11-03", "Продукти");
+    await transferCategory(other, await tx(other, theirs, "-66.00", "2026-11-03", null));
+    await oneSided(other, await tx(other, theirs, "-55.00", "2026-11-03", null), true);
+    expect(await list(mine)).toEqual(before);
+    expect(before).toMatchObject({ count: 1, income: { amount: "0" }, spending: { amount: "10.05" } });
+  });
+});

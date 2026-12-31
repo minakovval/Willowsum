@@ -452,7 +452,7 @@ export const getCompareYearRoute = defineRoute({
     // FR 11: a month before the budget's first transaction has no data — its fact is unknown, not 0.
     const historyStart = from <= today ? await deps.reads.historyStart(householdId, accountIds) : null;
     const hasData = (period: string) =>
-      byMonth.has(period) || (historyStart !== null && period >= periodOf(historyStart));
+      (byMonth.get(period)?.length ?? 0) > 0 || (historyStart !== null && period >= periodOf(historyStart));
     const months = periods.map((period) => ({ period, mode: periodMode(period, today) }));
     const table = yearTable({
       currency,

@@ -618,6 +618,27 @@ describe("BUD-06@poc: «Порівняння» (server part)", () => {
     expect(y.expenses.total).toEqual(eur("58"));
   });
 
+  it("BUD-06@poc FR 11: a proportional first period without transactions before the budget's data begins shows no fact, not 0", async () => {
+    now = at("2026-02-18");
+    const space = await newSpace();
+    const cafes = await category(space, "Кафе і ресторани");
+    await createBudget(space, {
+      firstPeriod: "2026-02",
+      proportional: true,
+      limits: [{ categoryId: cafes, amount: eur("200.00") }],
+    });
+    now = at(TODAY);
+    const acc = await account(space);
+    await spend(space, acc, "-50.00", "2026-04-20", "Кафе і ресторани");
+    const year = (await call(space, "GET", "/v1/budget/compare/year?year=2026")).json();
+    expect(year.expenses.cells.slice(0, 4).map((c: { fact: Money | null }) => c.fact)).toEqual([
+      null,
+      null,
+      null,
+      eur("50"),
+    ]);
+  });
+
   it("BUD-06@poc AC14 (server part): «III квартал 2026» — the comparison names the year 2026 for «Рік: план і факт»", async () => {
     const space = await newSpace();
     await createBudget(space);
