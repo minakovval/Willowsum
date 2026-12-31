@@ -25,7 +25,7 @@ import {
 import { testParts, testServer } from "./test-server.ts";
 
 /**
- * BUD-14@poc FR 18 (wave 2 row 244): «Застосувати правила до транзакцій без категорії» — all the enabled rules by
+ * BUD-14@poc FR 18 (wave 2 row 244): «Поставити категорії транзакціям без категорії» — all the enabled rules by
  * priority (first match per attribute, as for new transactions) over the transactions that have no category; a manual
  * category stays; up to 500 at once, the rest in the background with progress; «Відмінити» for 7 days restores only what
  * the run changed and nobody changed since; one run at a time, a retry changes nothing more, the space's scope, the
@@ -278,7 +278,7 @@ async function applyAllOk(space: Space): Promise<RunBody> {
   return res.json() as RunBody;
 }
 
-describe("BUD-14@poc FR 18: «Застосувати правила до транзакцій без категорії»", () => {
+describe("BUD-14@poc FR 18: «Поставити категорії транзакціям без категорії»", () => {
   it("BUD-14@poc FR 18 / AC18: А без категорії «Сільпо», Б без категорії «Shell», В «Дім» вручну «Сільпо» — після дії А отримує «Продукти», Б і В не змінюються, підсумок: одна змінена", async () => {
     const space = await newSpace();
     const account = await createAccount(space);

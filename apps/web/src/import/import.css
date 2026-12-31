@@ -672,6 +672,7 @@
 .imp-result-error-file {
   display: flex;
   flex-wrap: wrap;
+  padding-block: var(--ws-space-1);
   align-items: center;
   justify-content: space-between;
   gap: var(--ws-space-2);

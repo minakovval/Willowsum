@@ -12,6 +12,7 @@ import {
   sideOfWord,
 } from "../direction/words.ts";
 import type { DirectionCell } from "../direction/decide.ts";
+import { isTypeWord } from "../direction/type-words.ts";
 import {
   answerNumberQuestion,
   decideNumberColumn,
@@ -358,6 +359,34 @@ function refundColumn(
   return found ?? null;
 }
 
+/**
+ * The column of types in words of a type or a direction: every value is one, or a few repeating values are and at least
+ * half of the rows say one, so that an unknown word among them is asked about too (ENG-03 FR 5). Beside a balance a
+ * column that holds a direction word stays with the readers of the marks against the balances (ENG-06 FR 3).
+ */
+function typeColumn(
+  cells: readonly (readonly string[])[],
+  data: readonly number[],
+  texts: readonly number[],
+  balance: boolean,
+) {
+  const found = texts.find((column) => {
+    const own = data.map((record) => (cells[record]![column] ?? "").trim().toLowerCase());
+    const values = own.filter((value) => !isNoValue(value));
+    const distinct = new Set(values);
+    // A row without a type is asked by itself: a column that is mostly empty would ask of nearly every row.
+    if (values.length * 2 < own.length) return false;
+    if (distinct.size < 2 || (balance && values.some((value) => sideOfWord(value) !== null))) return false;
+    if (values.every(isTypeWord)) return true;
+    return (
+      distinct.size <= MAX_REFUND_TYPES &&
+      distinct.size * 2 <= values.length &&
+      values.filter(isTypeWord).length * 2 >= values.length
+    );
+  });
+  return found ?? null;
+}
+
 const isFigure = (cell: string): boolean => parseNumber(cell, allows) !== null;
 
 /** A list of states has a few short values, without digits, that repeat in most rows; a column of texts has not. */
@@ -681,6 +710,15 @@ export function readTable(
     (value) => value !== null && !passed.has(value) && knownMeaning(value) !== "passed",
   );
   marks ??= refundColumn(cells, data, texts);
+  // Types tell rows apart only where no amount has a sign of its own: an answer for a type would turn a printed plus.
+  const plus = (cell: string) => cell.includes("+") && parseNumber(cell, allows)?.sign === "plus-sign";
+  const unsigned = [...figures.values()].every(
+    ({ column, hint, values }) =>
+      hint.balance || (values.every((value) => !value?.isNegative()) && !figureCells.get(column)!.some(plus)),
+  );
+  // Columns of direction words are weighed above; a second choice is not made over them.
+  const balanced = [...figures.values()].some(({ hint }) => hint.balance);
+  if (unsigned && words.length === 0) marks ??= typeColumn(cells, data, texts, balanced);
   // A column of currencies may stand between a balance and its mark.
   const sided = new Set(
     words.flatMap(({ column }) =>

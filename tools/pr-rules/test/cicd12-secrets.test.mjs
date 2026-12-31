@@ -503,16 +503,17 @@ test('CICD-12@cloud FR 11: the push job needs no stored registry credential in t
   assert.match(run, /trap 'rm -rf "\$work"' EXIT/, 'the session key is deleted at exit');
 });
 
-test('CICD-12@cloud FR 11: the push-only policy is owner-root code, off until the owner names the group, limited to push on the one API repository', () => {
+test('CICD-12@cloud FR 11: the registry push policy is owner-root code, off until the owner names the group, narrowed to the one API repository by its name', () => {
   const tf = code(read('infra/start-owner/access.tf'));
   const block = /resource "oci_identity_policy" "registry_push" \{\n([\s\S]*?)\n\}/.exec(tf)?.[1] ?? '';
   assert.match(block, /count\s+= var\.registry_push_group == "" \? 0 : 1/);
   const statements = [...block.matchAll(/"(Allow [^"]+)"/g)].map((m) => m[1]);
   assert.equal(statements.length, 1);
-  // The whole statement, anchored: `manage repos` is safe only with the name condition and the three permissions.
+  // The whole statement, anchored: `manage repos` is bounded only by the name condition, so it is mandatory and alone.
+  // No request.permission list: the refused first push is reported to come from it (not proven on our tenancy).
   assert.match(
     statements[0],
-    /^Allow group \$\{var\.registry_push_group\} to manage repos in \$\{local\.compartment\} where all \{target\.repo\.name = '\$\{local\.registry_repository\}', any \{request\.permission = 'REPOSITORY_INSPECT', request\.permission = 'REPOSITORY_READ', request\.permission = 'REPOSITORY_UPDATE'\}\}$/,
+    /^Allow group \$\{var\.registry_push_group\} to manage repos in \$\{local\.compartment\} where target\.repo\.name = '\$\{local\.registry_repository\}'$/,
   );
   assert.match(read('infra/start-owner/locals.tf'), /registry_repository\s+= "\$\{local\.name\}\/api"/, 'the name registry.tf gives the repository');
   const repo = code(read('infra/start-owner/registry.tf'));
