@@ -1042,6 +1042,7 @@ export const uk = {
   "debts.plan.addPlanned": "Додати до запланованих витрат",
   "debts.plan.addPlannedHint":
     "Додатковий платіж щомісяця як запланована витрата до місяця погашення · зменшує «Можна витратити»",
+  "debts.plan.addPlannedOff": "Щоб увімкнути, вкажіть додатковий платіж на місяць.",
   "debts.plan.save": "Зберегти план",
   "debts.plan.saved": "План збережено",
   "debts.plan.savedBadge": "Збережений план",

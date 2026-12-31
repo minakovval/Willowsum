@@ -1049,6 +1049,7 @@ export const en: Messages = {
   "debts.plan.addPlanned": "Add to planned expenses",
   "debts.plan.addPlannedHint":
     "The extra payment each month as a planned expense until the payoff month · reduces “Safe to spend”",
+  "debts.plan.addPlannedOff": "To turn it on, enter an extra monthly payment.",
   "debts.plan.save": "Save plan",
   "debts.plan.saved": "Plan saved",
   "debts.plan.savedBadge": "Saved plan",
