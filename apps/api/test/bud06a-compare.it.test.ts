@@ -194,6 +194,7 @@ interface Compare {
   currency: string;
   type: string;
   window: { from: string; to: string };
+  countsFrom: string | null;
   inProgress: boolean;
   finished: boolean;
   year: string;
@@ -365,7 +366,7 @@ describe("BUD-06@poc: «Порівняння» (server part)", () => {
     expect(value(rowOf(view.expenses.categories, await category(space, "Продукти"))!.base)).toBe("90.00");
   });
 
-  it("BUD-06@poc FR 1: a proportional first period — «План» and «± до плану» are the figures of «Бюджет» (BUD-02 FR 14); the base columns the whole month", async () => {
+  it("BUD-06@poc FR 1: a proportional first period — the fact, «План» and «± до плану» are the figures of «Бюджет» and «Тренд» (BUD-02 FR 14)", async () => {
     now = at("2026-10-18");
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
@@ -391,8 +392,10 @@ describe("BUD-06@poc: «Порівняння» (server part)", () => {
       new Decimal(line.spent.amount).minus(line.limit.amount).toFixed(2),
     );
     expect(row.planDifference!.direction).toBe("down");
-    // «Порівняння» itself shows the whole month's spending against the base.
-    expect(value(row.current)).toBe("290.00");
+    // The row's own fact counts the same days: 5 October is before the budget's first day.
+    expect(value(row.current)).toBe("120.00");
+    const trend = (await call(space, "GET", "/v1/budget/trend?from=2026-10&to=2026-10")).json();
+    expect(value(trend.months[0].spent)).toBe(value(view.expenses.overall.current));
     const year = (await call(space, "GET", "/v1/budget/compare/year?year=2026")).json();
     const cell = year.groups
       .flatMap((g: { categories: { categoryId: string; cells: unknown[] }[] }) => g.categories)
@@ -970,6 +973,73 @@ describe("BUD-06@poc (security review of #625): the edges of a past year's «З 
   });
 });
 
+describe("BUD-06@poc FR 2, FR 3: a proportional first period against its base", () => {
+  /** A budget from 18 October 2026, in proportion; 40 before the 18th and 60 after it in September, 170 and 120 in October. */
+  async function started() {
+    now = at("2026-10-18");
+    const space = await newSpace();
+    const groceries = await category(space, "Продукти");
+    await createBudget(space, {
+      firstPeriod: "2026-10",
+      proportional: true,
+      limits: [{ categoryId: groceries, amount: eur("300.00") }],
+    });
+    now = at(TODAY);
+    const acc = await account(space);
+    await spend(space, acc, "-1.00", "2026-06-30", "Продукти");
+    await spend(space, acc, "-30.00", "2026-08-17", "Продукти");
+    await spend(space, acc, "-90.00", "2026-08-18", "Продукти");
+    await spend(space, acc, "-40.00", "2026-09-17", "Продукти");
+    await spend(space, acc, "-60.00", "2026-09-18", "Продукти");
+    await spend(space, acc, "-170.00", "2026-10-17", "Продукти");
+    await spend(space, acc, "-120.00", "2026-10-18", "Продукти");
+    const of = async (query: string) => {
+      const view = await compare(space, query);
+      const row = rowOf(view.expenses.categories, groceries)!;
+      return { view, figures: [value(row.current), value(row.base)] };
+    };
+    return { space, acc, of };
+  }
+
+  it("BUD-06@poc FR 2: the first period from 18 October is compared with 18–30 September, not with all of it; «Повний попередній період» shows it whole", async () => {
+    const { of } = await started();
+    const cut = await of("type=month&period=2026-10");
+    expect(cut.figures).toEqual(["120.00", "60.00"]);
+    expect(cut.view).toMatchObject({
+      countsFrom: "2026-10-18",
+      window: { from: "2026-10-18", to: "2026-10-31" },
+      base: { window: { from: "2026-09-18", to: "2026-09-30" } },
+    });
+    const full = await of("type=month&period=2026-10&full=true");
+    expect(full.figures).toEqual(["120.00", "100.00"]);
+    expect(full.view.base.window).toEqual({ from: "2026-09-01", to: "2026-09-30" });
+  });
+
+  it("BUD-06@poc FR 4: an average for the first period counts the same days of each of its months", async () => {
+    const { of } = await started();
+    // August 90 and September 60 from the 18th, July has no data: 150 ÷ 2.
+    expect((await of("type=month&period=2026-10&base=avg3")).figures).toEqual(["120.00", "75.00"]);
+  });
+
+  it("BUD-06@poc FR 2: a quarter with the first period inside leaves the same days out of the same month of the base; the next month is compared whole", async () => {
+    const { space, acc, of } = await started();
+    await spend(space, acc, "-5.00", "2026-07-17", "Продукти");
+    await spend(space, acc, "-7.00", "2026-07-18", "Продукти");
+    now = at("2027-01-10");
+    // IV quarter: October from the 18th. III quarter: July from the 18th (7), August and September whole (220).
+    expect((await of("type=quarter&period=2026-Q4")).figures).toEqual(["120.00", "227.00"]);
+    expect((await of("type=quarter&period=2026-Q4&full=true")).figures).toEqual(["120.00", "232.00"]);
+    now = at(TODAY);
+    // November has every day of its own: October as its base is whole too, on the same dates 1–12.
+    const november = await of("type=month&period=2026-11");
+    expect(november.view).toMatchObject({
+      countsFrom: null,
+      window: { from: "2026-11-01", to: "2026-11-12" },
+    });
+    expect((await of("type=month&period=2026-11&full=true")).figures).toEqual(["0.00", "290.00"]);
+  });
+});
+
 describe("BUD-06@poc (#625 follow-up): the last day the plan fact of a proportional first period counts", () => {
   it("BUD-06@poc AC10 (server part): «± до плану» of a past year's «З початку року» counts the window's last day and not the day after", async () => {
     now = at("2025-11-10");
@@ -1010,8 +1080,8 @@ describe("BUD-06@poc (#625 follow-up): the last day the plan fact of a proportio
     await spend(space, acc, "-500.00", "2025-11-25", "Продукти");
     const v = await compare(space, "type=ytd&period=2025");
     const r = rowOf(v.expenses.categories, groceries)!;
-    expect(value(r.current)).toBe("117.00");
-    // The plan fact: October from the 10th (10) and November up to the 19th (100), each once.
+    // October from the 10th (10) and November up to the 19th (100), each once; 5 October is before the budget.
+    expect(value(r.current)).toBe("110.00");
     expect(new Decimal(r.planDifference!.amount.amount).toFixed(2)).toBe(
       new Decimal("110").minus(r.plan!.amount).toFixed(2),
     );

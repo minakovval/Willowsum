@@ -4331,6 +4331,9 @@ export const uk = {
   "planning.compare.full.label": "Повний попередній період",
   "planning.compare.window.cut": "{current} · база на ту саму дату: {base}",
   "planning.compare.window.full": "{current} · база цілком: {base}",
+  "planning.compare.partial.own": "Бюджет почався {date}: раніші дні того місяця не враховано.",
+  "planning.compare.partial.same":
+    "Бюджет почався {date}: раніші дні того місяця не враховано, у базі — ті самі дні.",
   "planning.compare.running.word": "триває",
   "planning.compare.running.name": "{period} · триває",
   "planning.compare.running.year": "{year} рік",

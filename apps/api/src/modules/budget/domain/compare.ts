@@ -75,7 +75,7 @@ export function shiftDate(date: string, months: number): string {
   return day < to ? day : to;
 }
 
-function monthsOf(window: DateWindow): Period[] {
+export function monthsOf(window: DateWindow): Period[] {
   const out: Period[] = [];
   for (let p = periodOf(window.from); p <= periodOf(window.to); p = addMonths(p, 1)) out.push(p);
   return out;
@@ -154,6 +154,25 @@ export function baseWindow(
     from: shiftDate(period.from, k),
     to: whole ? lastDay(addMonths(periodOf(period.to), k)) : shiftDate(window.to, k),
   };
+}
+
+const monthIndex = (p: Period) => Number(p.slice(0, 4)) * 12 + Number(p.slice(5));
+
+/**
+ * FR 2, FR 3 with BUD-02 FR 14: a proportional first period counts from its first day (`since`), so the earlier days of
+ * its month are left out — and, by day number, of the same month of each base period, for both sides to hold the same
+ * days. `months` — the months read; `length` — months in one period of the type. Null — every day counts.
+ */
+export function uncountedDays(since: string | null, months: readonly Period[], length: number): DateWindow[] {
+  if (since === null) return [];
+  const first = monthIndex(periodOf(since));
+  return months.flatMap((m) => {
+    const k = monthIndex(m) - first;
+    const day = Number(shiftDate(since, k).slice(8));
+    return k % length !== 0 || day === 1
+      ? []
+      : [{ from: `${m}-01`, to: `${m}-${String(day - 1).padStart(2, "0")}` }];
+  });
 }
 
 /**
@@ -273,15 +292,13 @@ function row(
   base: Tally | null,
   plan: Money | null,
   currency: string,
-  /** The fact «± до плану» compares with (the budget period's); the base columns take `current`. */
-  planFact: Tally | undefined,
 ): CompareRow {
   const now = current?.amount ?? Money.zero(currency);
   return {
     categoryId,
     current: now,
     plan,
-    planDifference: plan === null ? null : change(planFact?.amount ?? Money.zero(currency), plan, kind),
+    planDifference: plan === null ? null : change(now, plan, kind),
     base: base?.amount ?? null,
     difference: base === null ? null : change(now, base.amount, kind),
     transactions: { current: current?.count ?? 0, base: base?.count ?? null },
@@ -319,14 +336,8 @@ export function compareTable(input: {
   readonly current: CategoryTotals;
   readonly base: { readonly sums: CategoryTotals; readonly divisor: number } | null;
   readonly plans: readonly (PeriodPlan | null)[] | null;
-  /**
-   * The fact the plan columns compare with: the budget periods' (BUD-02 FR 14 — a proportional first period from its
-   * first day, as «Бюджет» and «Тренд» count it); omitted — `current`.
-   */
-  readonly planCurrent?: CategoryTotals;
 }): CompareTable {
   const { currency, current, base, plans } = input;
-  const planCurrent = input.planCurrent ?? current;
   const baseOf = <K>(pick: (s: CategoryTotals) => ReadonlyMap<K, Tally>, key: K) =>
     base === null ? null : averaged(pick(base.sums).get(key), base.divisor, currency);
   const planOf = (categoryId?: string) =>
@@ -339,7 +350,6 @@ export function compareTable(input: {
   const limited = new Set((plans ?? []).flatMap((p) => p?.limits.map((l) => l.categoryId) ?? []));
   const expenseIds = new Set<string | null>([
     ...current.spent.keys(),
-    ...planCurrent.spent.keys(),
     ...(base?.sums.spent.keys() ?? []),
     ...limited,
   ]);
@@ -352,7 +362,6 @@ export function compareTable(input: {
         baseOf((s) => s.spent, id),
         id === null ? null : planOf(id),
         currency,
-        planCurrent.spent.get(id),
       ),
     ),
   );
@@ -366,7 +375,6 @@ export function compareTable(input: {
         baseOf((s) => s.income, id),
         null,
         currency,
-        undefined,
       ),
     ),
   );
@@ -388,7 +396,6 @@ export function compareTable(input: {
         totalBase((s) => s.spent),
         planOf(),
         currency,
-        total(planCurrent.spent.values(), currency),
       ),
       categories: expenses,
     },
@@ -400,7 +407,6 @@ export function compareTable(input: {
         totalBase((s) => s.income),
         incomePlan,
         currency,
-        total(planCurrent.income.values(), currency),
       ),
       categories: income,
     },

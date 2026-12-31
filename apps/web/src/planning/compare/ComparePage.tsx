@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   currencySymbolOf,
+  formatDate,
   formatDelta,
   formatMoneyWhole,
   isBelowUnit,
@@ -310,7 +311,7 @@ function BaseControl({
   const full =
     compare !== null &&
     (chosen === "previous" || chosen === "last-year") &&
-    (compare.inProgress || s.type === "ytd");
+    (compare.inProgress || s.type === "ytd" || compare.countsFrom !== null);
   const importNeeded =
     compare?.bases.some((x) => x.base === "last-year" && x.reason === "no_history") ?? false;
   return (
@@ -486,7 +487,9 @@ function Tables({
   expenseRows.push(rowOf("et", t(K("expenses.total")), compare.expenses.overall, false, true));
 
   const range = (w: { from: string; to: string }) => formatPeriodRange(locale, w.from, w.to);
-  const cut = compare.inProgress || s.type === "ytd";
+  // BUD-02 FR 14: a budget begun inside a month counts from its first day, and so does the same month of the base.
+  const partial = compare.countsFrom;
+  const cut = compare.inProgress || s.type === "ytd" || (partial !== null && kind !== "avg");
   const vsKey = kind === "avg" ? "avg" : kind === "previous" ? "previous" : "lastYear";
   const monthOfPeriod = s.type === "month" && compare.finished ? s.period : null;
 
@@ -506,6 +509,13 @@ function Tables({
           {t(K(base.full ? "window.full" : "window.cut"), {
             current: range(compare.window),
             base: range(base.window),
+          })}
+        </p>
+      ) : null}
+      {partial !== null ? (
+        <p className="cmp-note ws-muted">
+          {t(K(!base.available || (base.full && kind !== "avg") ? "partial.own" : "partial.same"), {
+            date: formatDate(locale, partial),
           })}
         </p>
       ) : null}
@@ -555,7 +565,12 @@ function Tables({
         </section>
       ) : null}
       <h2 className="ws-text-heading-3">{t(K("income.title"))}</h2>
-      <Table caption={t(K("income.title"))} columns={columns} rows={incomeRows} />
+      <Table
+        caption={t(K("income.title"))}
+        columns={columns}
+        rows={incomeRows}
+        state={incomeRows.length > 0 ? "ready" : "empty"}
+      />
       <h2 className="ws-text-heading-3">{t(K("expenses.title"))}</h2>
       <Table caption={t(K("expenses.title"))} columns={columns} rows={expenseRows} />
     </div>

@@ -15,8 +15,10 @@ import {
   compareTable,
   defaultBase,
   isCompareYear,
+  monthsOf,
   periodMode,
   periodOf,
+  uncountedDays,
   yearTable,
   type Change,
   type CompareBase,
@@ -96,6 +98,10 @@ const compareSchema = z.object({
   window: windowSchema.meta({
     description:
       "What the table counts: the period, up to today while it lasts; ytd of a past year — 1 January to the same date of that year",
+  }),
+  countsFrom: z.string().nullable().meta({
+    description:
+      "The first day of a budget begun inside a month of the period (BUD-02 FR 14): the earlier days of that month count neither here nor in the base («Повний попередній період» — the base whole). Null — every day counts",
   }),
   inProgress: z.boolean().meta({
     description:
@@ -257,7 +263,19 @@ export const getCompareRoute = defineRoute({
     const categories = byId(await deps.reads.categories(householdId));
     const accountIds = await budgetAccounts(ctx, householdId);
     const historyStart = await deps.reads.historyStart(householdId, accountIds);
-    const read = (w: DateWindow) => deps.reads.window(householdId, accountIds, w.from, w.to, currency);
+    // BUD-02 FR 14: a proportional first period counts from its first day, as «Бюджет» and «Тренд» count it.
+    const since = selection.months.includes(budget.firstPeriod)
+      ? (countsFrom(budget, budget.firstPeriod) ?? null)
+      : null;
+    const read = (w: DateWindow, from: string | null = null) =>
+      deps.reads.window(
+        householdId,
+        accountIds,
+        w.from,
+        w.to,
+        currency,
+        uncountedDays(from, monthsOf(w), selection.length),
+      );
     // FR 4: an average counts only finished periods with data — one read of the widest one's dates tells which.
     const widest = BASES_BY_TYPE[selection.type].includes("avg12")
       ? averageBase(selection, 12, historyStart, null).window
@@ -268,36 +286,24 @@ export const getCompareRoute = defineRoute({
       resolveBase(selection, b, full, historyStart, withData),
     );
     const base = bases.find((b) => b.base === chosen)!;
-    const current = await read(selection.window);
+    const current = await read(selection.window, since);
     let baseRead: Awaited<ReturnType<typeof read>> | null = null;
     if (base.available && base.included !== null && averages) {
       const months = new Set(base.included);
       // The counts of approximate amounts are the read's: reuse the widest read only for its own dates.
-      const source = base.window!.from === widest!.from ? averages : await read(base.window!);
+      const source =
+        since === null && base.window!.from === widest!.from ? averages : await read(base.window!, since);
       // BUD-06@PoC FR 4, FR 8: an average leaves out «Одноразова витрата» (its amounts and its transactions count); the
       // months «з даними» above still count it — it is data of its month, and the current period's fact keeps it.
       baseRead = {
         ...source,
         amounts: source.amounts.filter((a) => months.has(a.period) && a.oneOff !== true),
       };
-    } else if (base.available && base.window) baseRead = await read(base.window);
+    } else if (base.available && base.window) baseRead = await read(base.window, full ? null : since);
     // «План» — BUD-16's rule: the sum of the month's limits, a finished month — its snapshot's.
     const plans = await ctx.inHousehold((q) =>
       periodPlans(deps, budgetTx(q), householdId, budget, selection.months, categories),
     );
-    // BUD-02 FR 14: the plan columns compare with the budget period's fact — a proportional first period from its
-    // first day, as «Бюджет» and «Тренд» count it; every other month — the window's amounts of that month.
-    const planFact: CountedAmount[] = [];
-    for (const p of selection.months) {
-      const since = countsFrom(budget, p);
-      if (since === undefined) planFact.push(...current.amounts.filter((a) => a.period === p));
-      else
-        // The same last day as the row's «now»: a window that ends inside the first period does not count the days after.
-        planFact.push(
-          ...(await deps.reads.amounts(householdId, accountIds, p, currency, since, selection.window.to))
-            .amounts,
-        );
-    }
     const table = compareTable({
       currency,
       current: categoryTotals(categories, current.amounts, currency),
@@ -306,12 +312,20 @@ export const getCompareRoute = defineRoute({
         divisor: base.divisor,
       },
       plans: selection.months.map((p) => plans.get(p) ?? null),
-      planCurrent: categoryTotals(categories, planFact, currency),
     });
+    // The dates shown start on the first counted day when the period begins with the budget's first month.
+    const cutStart = since !== null && periodOf(selection.window.from) === periodOf(since);
+    const shown = (w: DateWindow, cut: boolean): DateWindow => {
+      const gap = cut ? uncountedDays(since, [periodOf(w.from)], selection.length)[0] : undefined;
+      if (gap === undefined) return w;
+      const from = `${gap.to.slice(0, 8)}${String(Number(gap.to.slice(8)) + 1).padStart(2, "0")}`;
+      return from > w.to ? w : { from, to: w.to };
+    };
     return {
       currency,
       type: selection.type,
-      window: selection.window,
+      window: shown(selection.window, cutStart),
+      countsFrom: since,
       inProgress: selection.inProgress,
       finished: selection.finished,
       year: selection.year,
@@ -320,7 +334,10 @@ export const getCompareRoute = defineRoute({
       base: {
         base: base.base,
         available: base.available,
-        window: base.available ? base.window : null,
+        window:
+          base.available && base.window
+            ? shown(base.window, cutStart && !full && base.included === null)
+            : null,
         months: base.months,
         full,
       },

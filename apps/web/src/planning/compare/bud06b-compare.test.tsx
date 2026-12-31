@@ -86,6 +86,7 @@ function compare(base = "avg3", over: Record<string, unknown> = {}) {
     currency: "EUR",
     type: "month",
     window: { from: "2026-10-01", to: "2026-10-31" },
+    countsFrom: null,
     inProgress: false,
     finished: true,
     year: "2026",
@@ -803,6 +804,62 @@ describe("CMP-72@poc: the period picker", () => {
     fireEvent.keyDown(screen.getByRole("dialog", { name: "Період" }), { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(opener);
+  });
+});
+
+describe("BUD-06@poc FR 2: the budget's first period from the middle of a month", () => {
+  const first = (full: boolean, base = "previous") =>
+    api(() => ({
+      status: 200,
+      body: compare(base, {
+        countsFrom: "2026-10-18",
+        window: { from: "2026-10-18", to: "2026-10-31" },
+        base: {
+          ...baseInfo(base).base,
+          full,
+          window: { from: full ? "2026-09-01" : "2026-09-18", to: "2026-09-30" },
+        },
+      }),
+    }));
+  const notes = () => [...document.querySelectorAll(".cmp-note")].map((n) => plain(n.textContent));
+
+  it("BUD-06@poc FR 2: the page says from which day the month and its base count, and offers «Повний попередній період»", async () => {
+    open(first(false), "#/planning/budget/compare?type=month&period=2026-10&base=previous");
+    await screen.findByRole("table", { name: "Витрати" });
+    expect(notes()).toContain(
+      "Бюджет почався 18 жовт. 2026 р.: раніші дні того місяця не враховано, у базі — ті самі дні.",
+    );
+    expect(notes().some((n) => n.includes("база на ту саму дату: 18–30 вер. 2026"))).toBe(true);
+    fireEvent.click(screen.getByRole("switch", { name: "Повний попередній період" }));
+    await waitFor(() => expect(lastAsk().searchParams.get("full")).toBe("true"));
+  });
+
+  it("BUD-06@poc FR 2: with the whole base the note names only the month's own days; an average counts the same days", async () => {
+    const page = open(
+      first(true),
+      "#/planning/budget/compare?type=month&period=2026-10&base=previous&full=true",
+    );
+    await screen.findByRole("table", { name: "Витрати" });
+    expect(notes()).toContain("Бюджет почався 18 жовт. 2026 р.: раніші дні того місяця не враховано.");
+    page.unmount();
+    open(first(false, "avg3"));
+    await screen.findByRole("table", { name: "Витрати" });
+    expect(notes()).toContain(
+      "Бюджет почався 18 жовт. 2026 р.: раніші дні того місяця не враховано, у базі — ті самі дні.",
+    );
+    expect(screen.queryByRole("switch", { name: "Повний попередній період" })).toBeNull();
+    expect(notes().some((n) => n.includes("база на ту саму дату"))).toBe(false);
+  });
+
+  it("BUD-06@poc FR 2: when the only income came before the budget's first day, «Доходи» shows its empty state", async () => {
+    const data = compare("previous", { countsFrom: "2026-10-18" });
+    open(
+      api(() => ({ status: 200, body: { ...data, income: { ...data.income, categories: [] } } })),
+      "#/planning/budget/compare?type=month&period=2026-10&base=previous",
+    );
+    await screen.findByRole("table", { name: "Витрати" });
+    expect(screen.getByText("Записів немає")).toBeTruthy();
+    expect(screen.queryByRole("table", { name: "Доходи" })).toBeNull();
   });
 });
 
