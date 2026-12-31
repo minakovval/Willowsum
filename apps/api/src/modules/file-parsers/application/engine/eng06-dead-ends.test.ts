@@ -115,3 +115,24 @@ describe("a running total of spending", () => {
     }
   });
 });
+
+describe("a sign printed only beside money in", () => {
+  it("ENG-06@engine FR 4: with a balance, one answer about the first row closes the question", () => {
+    let balance = 5000;
+    const amounts = [-20, -27, 34, -41, -48, 55, -62, -69];
+    const lines = [
+      "Date,Description,Type,Amount,Balance",
+      ...amounts.map((amount, index) => {
+        balance += amount;
+        const printed = `${amount > 0 ? "+" : ""}${Math.abs(amount)}.00`;
+        const type = index % 2 ? "Payment" : "Transfer";
+        return `2026-05-0${index + 1},Sample ${index},${type},${printed},${balance}.00`;
+      }),
+    ];
+    const field = open(read(lines), "direction");
+    expect(field?.variants).toHaveLength(2);
+    const reading = read(lines, field!.variants[0]!.answers);
+    expect(reading.open.filter((item) => item.blocks)).toEqual([]);
+    expect(operations(reading).map(([, amount]) => amount)).toEqual(amounts.map(String));
+  });
+});
