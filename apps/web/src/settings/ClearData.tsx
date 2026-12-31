@@ -350,11 +350,11 @@ function ConfirmDialog({ onClose, onStarted }: { onClose: () => void; onStarted:
             </p>
           ) : null}
         </div>
-        <div className="step-up-actions">
+        <div className="step-up-actions ws-dialog-actions">
           <Button label={t("clearData.dialog.cancel")} onClick={onClose} disabled={busy} />
           <Button
             label={busy ? t("clearData.dialog.busy") : t("clearData.dialog.confirm")}
-            variant="primary"
+            variant="danger"
             type="submit"
             disabled={!exact || busy}
           />

@@ -246,7 +246,7 @@ describe("DAT-01@accounts saved views", () => {
     await waitFor(() => expect(c.onRename).toHaveBeenCalledWith("v1", "Нове"));
     fireEvent.click(screen.getAllByRole("button", { name: "Ще дії" })[0]!);
     fireEvent.click(screen.getByRole("menuitem", { name: "Видалити" }));
-    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Видалити" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Видалити вигляд" }));
     await waitFor(() => expect(c.onDelete).toHaveBeenCalledWith("v1"));
   });
 
