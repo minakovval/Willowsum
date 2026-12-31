@@ -10522,7 +10522,7 @@ export interface operations {
                                      */
                                     tone: "gain" | "gain-soft" | "loss" | "loss-soft" | "none";
                                 } | null;
-                                /** @description Null — a future month: the plan only (grey) */
+                                /** @description Null — a future month: the plan only (grey); or a month before the first transaction of the budget's accounts: no data («–») */
                                 fact: {
                                     amount: string;
                                     currency: string;
@@ -10583,7 +10583,7 @@ export interface operations {
                                          */
                                         tone: "gain" | "gain-soft" | "loss" | "loss-soft" | "none";
                                     } | null;
-                                    /** @description Null — a future month: the plan only (grey) */
+                                    /** @description Null — a future month: the plan only (grey); or a month before the first transaction of the budget's accounts: no data («–») */
                                     fact: {
                                         amount: string;
                                         currency: string;
@@ -10641,7 +10641,7 @@ export interface operations {
                                      */
                                     tone: "gain" | "gain-soft" | "loss" | "loss-soft" | "none";
                                 } | null;
-                                /** @description Null — a future month: the plan only (grey) */
+                                /** @description Null — a future month: the plan only (grey); or a month before the first transaction of the budget's accounts: no data («–») */
                                 fact: {
                                     amount: string;
                                     currency: string;
@@ -10701,7 +10701,7 @@ export interface operations {
                                      */
                                     tone: "gain" | "gain-soft" | "loss" | "loss-soft" | "none";
                                 } | null;
-                                /** @description Null — a future month: the plan only (grey) */
+                                /** @description Null — a future month: the plan only (grey); or a month before the first transaction of the budget's accounts: no data («–») */
                                 fact: {
                                     amount: string;
                                     currency: string;

@@ -199,7 +199,7 @@ function yearBody() {
 }
 
 const asked: URL[] = [];
-function api(answer: (u: URL) => Reply | undefined = () => undefined) {
+function api(answer: (u: URL) => Reply | undefined = () => undefined, year: unknown = yearBody()) {
   asked.length = 0;
   return fakeApi({
     "GET /v1/budget/compare": ((_c: never, u: URL) => {
@@ -210,7 +210,7 @@ function api(answer: (u: URL) => Reply | undefined = () => undefined) {
     }) as never,
     "GET /v1/budget/compare/year": ((_c: never, u: URL) => {
       asked.push(u);
-      return { status: 200, body: yearBody() };
+      return { status: 200, body: year };
     }) as never,
     "GET /v1/categories": { status: 200, body: tree },
   });
@@ -830,6 +830,27 @@ describe("BUD-06@poc FR 11: S-290 «Рік: план і факт»", () => {
     expect(within(rows[1]!).getAllByRole("cell")[12]!.querySelector(".ws-muted")).not.toBeNull();
     expect(lastAsk().pathname).toBe("/v1/budget/compare/year");
     expect(lastAsk().searchParams.get("year")).toBe("2026");
+  });
+
+  it("BUD-06@poc FR 11: a past month without data shows «–», never «0» nor a grey plan; a month with data and no spending keeps «0»", async () => {
+    const body = yearBody();
+    const line = body.groups[0]!.categories[0]!;
+    const month = (i: number, fact: string | null) => {
+      line.cells[i] = {
+        fact: fact === null ? null : eur(fact),
+        plan: fact === null ? eur("720.00") : null,
+        difference: null,
+      } as never;
+    };
+    month(0, null);
+    month(1, "0.00");
+    open(api(undefined, body), "#/planning/budget/compare?type=year&period=2026&view=year");
+    const table = await screen.findByRole("table", { name: /план і факт/ });
+    const food = cells(rowOf(table, NAMES[C.food]!));
+    expect(food[1]).toBe("––");
+    expect(food[2]).toBe("0–");
+    // December has not come: its plan, grey.
+    expect(food[12]).toBe("720план");
   });
 
   it("BUD-06@poc AC14: «Рік: план і факт» of «III квартал 2026» shows the 12 months of 2026", async () => {

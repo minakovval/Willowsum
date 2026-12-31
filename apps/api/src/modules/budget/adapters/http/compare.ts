@@ -340,7 +340,10 @@ export const getCompareRoute = defineRoute({
 });
 
 const cellSchema = z.object({
-  fact: moneySchema.nullable().meta({ description: "Null — a future month: the plan only (grey)" }),
+  fact: moneySchema.nullable().meta({
+    description:
+      "Null — a future month: the plan only (grey); or a month before the first transaction of the budget's accounts: no data («–»)",
+  }),
   plan: moneySchema
     .nullable()
     .meta({ description: "The month's plan; null — before the budget or no limit («–»)" }),
@@ -429,13 +432,20 @@ export const getCompareYearRoute = defineRoute({
       byMonth.set(first, [
         ...(await deps.reads.amounts(householdId, accountIds, first, currency, since)).amounts,
       ]);
+    // FR 11: a month before the budget's first transaction has no data — its fact is unknown, not 0.
+    const historyStart = from <= today ? await deps.reads.historyStart(householdId, accountIds) : null;
+    const hasData = (period: string) =>
+      byMonth.has(period) || (historyStart !== null && period >= periodOf(historyStart));
     const months = periods.map((period) => ({ period, mode: periodMode(period, today) }));
     const table = yearTable({
       currency,
       months: months.map((m) => ({
         mode: m.mode,
         plan: plans.get(m.period) ?? null,
-        sums: m.mode === "future" ? null : categoryTotals(categories, byMonth.get(m.period) ?? [], currency),
+        sums:
+          m.mode === "future" || !hasData(m.period)
+            ? null
+            : categoryTotals(categories, byMonth.get(m.period) ?? [], currency),
       })),
       categories: list,
     });

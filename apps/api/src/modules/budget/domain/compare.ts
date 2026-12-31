@@ -415,7 +415,10 @@ export function compareTable(input: {
   };
 }
 
-/** FR 11: one month of «Рік: план і факт» — the fact (null — a future month: the plan only, grey) and «± до плану». */
+/**
+ * FR 11: one month of «Рік: план і факт» — the fact (null — a future month: the plan only, grey; or a month before the
+ * budget's first transaction: no data, «–») and «± до плану».
+ */
 export interface YearCell {
   readonly fact: Money | null;
   readonly plan: Money | null;
@@ -469,7 +472,8 @@ function yearRow(
 /**
  * FR 11, AC11: «Рік: план і факт» — the 12 months of a calendar year: categories × months, the fact and «± до плану»
  * (the plan of a month — `monthPlan`, FR 7), group rows, «Усього витрат» and «Дохід» (fact and income plan); a future
- * month shows the plan only. `sums` null — a future month. A category without fact or plan in the year is no row.
+ * month shows the plan only. `sums` null — a future month or one without data: no fact, nothing in the year's total. A
+ * category without fact or plan in the year is no row.
  */
 export function yearTable(input: {
   readonly currency: string;

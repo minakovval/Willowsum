@@ -563,6 +563,58 @@ describe("BUD-06@poc: «Порівняння» (server part)", () => {
     expect(y.expenses).toMatchObject({ total: eur("275"), plan: eur("200") });
   });
 
+  it("BUD-06@poc FR 11: «Рік: план і факт» — a month before the budget's first transaction has no fact; from that month on no spending is 0; the year's total is the same", async () => {
+    now = at("2026-02-05");
+    const space = await newSpace();
+    const cafes = await category(space, "Кафе і ресторани");
+    await createBudget(space, {
+      firstPeriod: "2026-02",
+      limits: [{ categoryId: cafes, amount: eur("200.00") }],
+    });
+    now = at(TODAY);
+    type Cell = { fact: Money | null; plan: Money | null; difference: unknown };
+    const yearOf = async () => {
+      const res = await call(space, "GET", "/v1/budget/compare/year?year=2026");
+      expect(res.statusCode, res.body).toBe(200);
+      const y = res.json();
+      const row = y.groups
+        .flatMap((g: { categories: { categoryId: string }[] }) => g.categories)
+        .find((c: { categoryId: string }) => c.categoryId === cafes);
+      return { y, row } as {
+        y: {
+          income: { cells: Cell[] };
+          expenses: { cells: Cell[]; total: Money };
+          groups: { cells: Cell[] }[];
+        };
+        row: { cells: Cell[]; total: Money; plan: Money };
+      };
+    };
+    // No transaction at all: no month of the year has a fact, this one included.
+    expect((await yearOf()).row.cells.map((c) => c.fact)).toEqual(Array(12).fill(null));
+
+    const acc = await account(space);
+    const outside = await account(space);
+    await spend(space, outside, "-70.00", "2026-01-15", "Кафе і ресторани");
+    const off = await call(space, "PUT", `/v1/budget/accounts/${outside}`, { included: false });
+    expect(off.statusCode, off.body).toBeLessThan(300);
+    await spend(space, acc, "-50.00", "2026-04-20", "Кафе і ресторани");
+    await spend(space, acc, "-8.00", "2026-06-02", "Продукти");
+    const { y, row } = await yearOf();
+    // January's transaction is on an account outside the budget: the budget's data starts in April.
+    for (const line of [row, y.income, y.expenses, y.groups[0]!])
+      expect(line.cells.slice(0, 3).map((c) => [c.fact, c.difference])).toEqual(Array(3).fill([null, null]));
+    expect(row.cells[2]!.plan).toEqual(eur("200"));
+    expect(row.cells[3]!.fact).toEqual(eur("50"));
+    // May has no transaction at all, June none in this category: both are real zeros.
+    expect(row.cells[4]!.fact).toEqual(eur("0"));
+    expect(row.cells[5]!.fact).toEqual(eur("0"));
+    expect(y.income.cells[3]!.fact).toEqual(eur("0"));
+    // «Разом за рік» and «План» count the finished months as before: February to October have the limit.
+    expect(row.total).toEqual(eur("50"));
+    expect(row.plan).toEqual(eur("1800"));
+    expect(y.expenses.total).toEqual(eur("58"));
+  });
+
   it("BUD-06@poc AC14 (server part): «III квартал 2026» — the comparison names the year 2026 for «Рік: план і факт»", async () => {
     const space = await newSpace();
     await createBudget(space);
