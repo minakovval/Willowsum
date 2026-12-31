@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { dayOf, eur, worldToday, monthOf, World } from "./world.ts";
 
 /**
- * BUD-14@poc FR 18, AC18–AC19 in a real browser at 1280 px: «Застосувати правила до транзакцій без категорії» on
+ * BUD-14@poc FR 18, AC18–AC19 in a real browser at 1280 px: «Поставити категорії транзакціям без категорії» on
  * «Правила категорій» with long rule values and a long unbroken word; the result notice (RunNotice) names the changed
  * transactions and offers «Відмінити». The real API, worker and PostgreSQL; the data is synthetic.
  */
@@ -37,8 +37,8 @@ test("BUD-14@poc FR 18 e2e: the action runs over the transactions without a cate
       categoryId: await world.categoryId("Продукти"),
     });
     await page.goto("/#/money/transactions/rules");
-    await page.getByRole("button", { name: "Застосувати правила до транзакцій без категорії" }).click();
-    const notice = page.getByRole("status").filter({ hasText: "Правила застосовано" });
+    await page.getByRole("button", { name: "Поставити категорії транзакціям без категорії" }).click();
+    const notice = page.getByRole("status").filter({ hasText: "Категорії поставлено" });
     await expect(notice).toBeVisible({ timeout: 40_000 });
     await expect(notice.getByRole("button", { name: "Відмінити" })).toBeVisible();
     await page.screenshot({

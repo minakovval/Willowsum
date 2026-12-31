@@ -222,8 +222,9 @@ export const applyCategoryRuleRoute = defineRoute({
 });
 
 /**
- * «Застосувати правила до транзакцій без категорії» (BUD-14@PoC FR 18, AC18–AC19; row 244): the same operation as
- * the flag over every enabled rule — one run, up to 500 at once, the rest in the background; the same cancel.
+ * «Поставити категорії транзакціям без категорії» (BUD-14@PoC FR 18, AC18–AC19, AC22–AC26; row 244): the same operation
+ * as the flag over every enabled rule and, for imported transactions, the sources of the import — one run, up to 500 at
+ * once, the rest in the background; the same cancel.
  */
 export const applyUncategorizedRoute = defineRoute({
   module: MODULE,
@@ -231,7 +232,7 @@ export const applyUncategorizedRoute = defineRoute({
   path: "/v1/category-rules/apply-uncategorized",
   operationId: "applyCategoryRulesToUncategorized",
   summary:
-    "«Застосувати правила до транзакцій без категорії»: all enabled rules by priority over the transactions without a category only; up to 500 at once, the rest in the background (BUD-14 FR 18)",
+    "«Поставити категорії транзакціям без категорії»: over the transactions without a category only — all enabled rules by priority, then for imported ones the sources of the import (the merchant's last manual category, the bank's category, the dictionary); up to 500 at once, the rest in the background (BUD-14 FR 18)",
   access: { permission: "household.data.write", feature: FEATURE },
   bodyLimitBytes: 1024,
   problems: ["RULE_RUN_RUNNING"],
@@ -252,6 +253,9 @@ export const applyUncategorizedRoute = defineRoute({
           return new Set([...rows].filter(([, row]) => row.categoryId !== null).map(([id]) => id));
         }),
       services.scanMax,
+      (await services.importEnabled(householdId))
+        ? (ids) => ctx.inHousehold((q) => categorizationTx(q).manualAmong(householdId, ids))
+        : null,
     );
     const started = await ctx.inHousehold((q) =>
       startUncategorizedRun(rulesTx(q), runsTx(q), {

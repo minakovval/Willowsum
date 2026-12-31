@@ -36,7 +36,7 @@ export const RUN_PART_SIZE = 100;
 
 export interface RunRow {
   readonly id: string;
-  /** Null in a run of «Застосувати правила до транзакцій без категорії» (BUD-14 FR 18): each record has its own. */
+  /** Null in a run of «Поставити категорії транзакціям без категорії» (BUD-14 FR 18): each record has its own. */
   readonly ruleId: string | null;
   readonly actorAccountId: string;
   readonly undoActorAccountId: string | null;
@@ -53,18 +53,27 @@ export interface RunRow {
    */
   readonly derivationId?: string | null;
   /**
-   * BUD-14 FR 18 (row 244): a run of all the enabled rules over the transactions without a category, each record with
-   * its own rules (`RunItem.rule`); a record that has a category by the time it is taken is left as it is.
+   * BUD-14 FR 18 (row 244): a run over the transactions without a category (all the enabled rules, then the sources of
+   * the import), each record with its own rules or source (`RunItem.rule`); a record that has a category by the time
+   * it is taken is left as it is.
    */
   readonly uncategorized?: boolean;
 }
 
+/** BUD-14 FR 18: the sources of an import that give a category where no rule does (BUD-01 FR 4). */
+export const IMPORT_SOURCES = ["merchant", "bank", "dictionary"] as const;
+export type ImportSource = (typeof IMPORT_SOURCES)[number];
+export const isImportSource = (source: string): source is ImportSource =>
+  (IMPORT_SOURCES as readonly string[]).includes(source);
+
 /**
  * BUD-21 FR 22: the rules of one record of an acceptance's run — the first accepted rule by priority that matches the
- * transaction sets its category, the first such rule with tags its tags (BUD-14 FR 8).
+ * transaction sets its category, the first such rule with tags its tags (BUD-14 FR 8). BUD-14 FR 18: in a run over the
+ * uncategorized the category may come from a source of the import instead: `source` is set, `ruleId` null, no tags.
  */
 export interface ItemRule {
-  readonly ruleId: string;
+  readonly ruleId: string | null;
+  readonly source?: ImportSource | null;
   readonly categoryId: string;
   readonly tagRuleId: string | null;
   readonly tags: readonly string[];
@@ -482,13 +491,19 @@ async function applyItem(
       await tx.setTagRule(householdId, item.transactionId, rule.tagRuleId);
     }
   }
-  const next: NextCategory = { categoryId: rule.categoryId, source: "rule", ruleId: rule.ruleId };
+  const next = {
+    categoryId: rule.categoryId,
+    source: rule.source ?? "rule",
+    ruleId: rule.ruleId,
+  } satisfies NextCategory;
   // A row inserted by another writer between the lock and the insert: once more, now locked.
   for (let attempt = 0; attempt < 2; attempt++) {
     const current = await tx.lock(householdId, item.transactionId);
     const seen = current ?? { ...UNCATEGORIZED, ruleId: null, version: 0 };
-    if (isProtectedSource(seen.source)) return { ...item, ...tags, result: skipResult(seen.source) };
-    if (seen.categoryId === next.categoryId && seen.source === "rule" && seen.ruleId === next.ruleId)
+    // BUD-14 FR 18: also a category another writer inserted between the check above and here stays.
+    if (isProtectedSource(seen.source) || (run.uncategorized && seen.categoryId !== null))
+      return { ...item, ...tags, result: skipResult(seen.source) };
+    if (seen.categoryId === next.categoryId && seen.source === next.source && seen.ruleId === next.ruleId)
       return { ...item, ...tags, result: "unchanged" };
     const outcome = await writeCategory(tx, householdId, item.transactionId, next);
     if (outcome.kind === "conflict") continue;
@@ -629,7 +644,11 @@ export async function runPart(
           several && own.tagRuleId !== null && !ruleIds.has(own.tagRuleId)
             ? { ...own, tagRuleId: null }
             : own;
-        const usable = !several || (ruleIds.has(rule.ruleId) && (await allowed(rule.categoryId)));
+        // BUD-14 FR 18: a category of a source of the import has no rule to be deleted, only the category to be gone.
+        const usable =
+          !several ||
+          ((rule.ruleId === null ? (rule.source ?? null) !== null : ruleIds.has(rule.ruleId)) &&
+            (await allowed(rule.categoryId)));
         if (!(seen && seen.eligible && usable)) {
           skipped.push({ item, rule: own });
           continue;

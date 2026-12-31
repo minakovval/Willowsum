@@ -1143,7 +1143,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** «Застосувати правила до транзакцій без категорії»: all enabled rules by priority over the transactions without a category only; up to 500 at once, the rest in the background (BUD-14 FR 18) */
+        /** «Поставити категорії транзакціям без категорії»: over the transactions without a category only — all enabled rules by priority, then for imported ones the sources of the import (the merchant's last manual category, the bank's category, the dictionary); up to 500 at once, the rest in the background (BUD-14 FR 18) */
         post: operations["applyCategoryRulesToUncategorized"];
         delete?: never;
         options?: never;

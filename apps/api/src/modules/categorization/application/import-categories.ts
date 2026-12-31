@@ -7,8 +7,9 @@ import {
   keyOfMcc,
   pickCategory,
   proposalApplies,
+  type TransactionCategory,
 } from "../domain/index.ts";
-import { categoryAudit, type RuleDeps, type RulesTx } from "./rules.ts";
+import { categoryAudit, type RuleDeps, type RuleInputRow, type RulesTx } from "./rules.ts";
 import { writeCategory, type CategorizationTx } from "./transaction-categories.ts";
 
 /**
@@ -30,6 +31,43 @@ export interface ImportCategoryDeps extends Pick<
   readonly systemCategories?: (householdId: string) => Promise<ReadonlyMap<string, string>>;
 }
 
+/**
+ * BUD-01 FR 4: the category of a row from the first source that has an allowed one — the file's, «як раніше», the
+ * bank's label, the dictionary (the MCC, then a keyword); «Без категорії» — none. The one place of this order: the
+ * import (`applyImportCategories`) and the run over the uncategorized (BUD-14 FR 18, application/uncategorized.ts).
+ */
+export async function importChoice(
+  row: Pick<RuleInputRow, "bankCategory" | "mcc" | "counterparty" | "amount">,
+  from: {
+    readonly file?: string | null;
+    readonly merchant: string | null;
+    /** IMP-01 FR 17: the bank's interest is a loan statement's operation — only an account of the kind «Кредит» has it. */
+    readonly loan: boolean;
+    /** The space's system categories by stable key. */
+    readonly tree: ReadonlyMap<string, string>;
+    /** The id when a transaction may take the category, else null. */
+    readonly allowed: (id: string | null | undefined) => Promise<string | null>;
+  },
+): Promise<TransactionCategory> {
+  const file = from.file ?? null;
+  if (file !== null || from.merchant !== null) return pickCategory({ file, merchant: from.merchant });
+  const byKey = async (key: string | null) => (key === null ? null : from.allowed(from.tree.get(key)));
+  return pickCategory({
+    bank: await byKey(keyOfBankCategory(row.bankCategory ?? null)),
+    dictionary:
+      (await byKey(keyOfMcc(row.mcc ?? null))) ??
+      (await byKey(keyOfImportKeyword(row.counterparty, row.amount, from.loan))),
+  });
+}
+
+/** The id when a transaction may take the category (BUD-01 FR 9), else null. */
+export const allowedCategory =
+  (deps: Pick<RuleDeps, "categories">, householdId: string) =>
+  async (id: string | null | undefined): Promise<string | null> =>
+    id !== null && id !== undefined && categoryAllowed(await deps.categories.category(householdId, id))
+      ? id
+      : null;
+
 export async function applyImportCategories(
   tx: CategorizationTx,
   rulesTx: Pick<RulesTx, "enqueueAudit">,
@@ -50,32 +88,14 @@ export async function applyImportCategories(
   // A rule's category stays under the later sources, but never over the file's (FR 2: «з файлу» is above «за правилом»).
   if (isProtectedSource(current.source) || (current.source === "rule" && !file)) return "none";
 
-  const allowed = async (id: string | null | undefined): Promise<string | null> =>
-    id !== null && id !== undefined && categoryAllowed(await deps.categories.category(householdId, id))
-      ? id
-      : null;
+  const allowed = allowedCategory(deps, householdId);
   const fromFile = file ? await allowed(file.categoryId) : null;
   if (fromFile === null && file?.only) return "none";
   const tree = deps.systemCategories ? await deps.systemCategories(householdId) : new Map<string, string>();
-  const byKey = async (key: string | null) => (key === null ? null : allowed(tree.get(key)));
-
-  // IMP-01 FR 17: the bank's interest is a loan statement's operation — only an account of the kind «Кредит» has it.
   const loan = (await deps.accounts.kindOf?.(householdId, row.accountId)) === "loan";
   const merchant =
     fromFile !== null ? null : await lastManualOfMerchant(tx, deps, householdId, row.id, row.counterparty);
-  const next = pickCategory({
-    file: fromFile,
-    merchant,
-    bank:
-      merchant !== null || fromFile !== null
-        ? null
-        : await byKey(keyOfBankCategory(row.bankCategory ?? null)),
-    dictionary:
-      merchant !== null || fromFile !== null
-        ? null
-        : ((await byKey(keyOfMcc(row.mcc ?? null))) ??
-          (await byKey(keyOfImportKeyword(row.counterparty, row.amount, loan)))),
-  });
+  const next = await importChoice(row, { file: fromFile, merchant, loan, tree, allowed });
   if (next.categoryId === null) return "none";
   if (
     !proposalApplies(current, next) ||
@@ -110,7 +130,20 @@ async function lastManualOfMerchant(
     all.length === 0 ? new Map<string, string>() : await deps.merchants.knownNames(householdId, all);
   const own = all.filter((c) => names.get(c) === merchant);
   const ids = (await deps.inputs.idsOfCounterparties(householdId, own)).filter((id) => id !== transactionId);
-  for (const r of await latestFirst(deps, householdId, await tx.manualAmong(householdId, ids))) {
+  return firstUsable(
+    deps,
+    householdId,
+    await latestFirst(deps, householdId, await tx.manualAmong(householdId, ids)),
+  );
+}
+
+/** The category of the first of these decisions a transaction may still take and that is not hidden; null — none. */
+async function firstUsable(
+  deps: Pick<ImportCategoryDeps, "categories">,
+  householdId: string,
+  decisions: readonly { readonly categoryId: string }[],
+): Promise<string | null> {
+  for (const r of decisions) {
     const facts = await deps.categories.category(householdId, r.categoryId);
     if (categoryAllowed(facts) && facts!.state !== "hidden") return r.categoryId;
   }
@@ -118,26 +151,83 @@ async function lastManualOfMerchant(
 }
 
 /**
+ * BUD-14 FR 18: «як раніше» of many merchants at once — what `lastManualOfMerchant` gives for each of `merchants` (shown
+ * names), by merchant. The number of reads does not grow with the merchants or the transactions without a category:
+ * the counterparties, their names, the ids and the manual categories once, the inputs of the latter in pages of 500.
+ * Writes nothing (`knownNames`).
+ */
+export async function lastManualByMerchant(
+  deps: Pick<ImportCategoryDeps, "categories" | "merchants" | "inputs">,
+  manualAmong: ManualAmong,
+  householdId: string,
+  merchants: ReadonlySet<string>,
+): Promise<ReadonlyMap<string, string>> {
+  const last = new Map<string, string>();
+  if (merchants.size === 0 || !deps.inputs.counterparties || !deps.inputs.idsOfCounterparties) return last;
+  const all = await deps.inputs.counterparties(householdId);
+  if (all.length === 0) return last;
+  const names = await deps.merchants.knownNames(householdId, all);
+  const merchantOf = (counterparty: string | null | undefined) =>
+    counterparty === null || counterparty === undefined ? undefined : names.get(counterparty);
+  const own = all.filter((c) => merchants.has(merchantOf(c) ?? ""));
+  const decisions = await manualAmong(await deps.inputs.idsOfCounterparties(householdId, own));
+  const inputs = await inputsOf(
+    deps,
+    householdId,
+    decisions.map((d) => d.transactionId),
+  );
+  const byMerchant = new Map<string, ManualDecision[]>();
+  for (const decision of decisions) {
+    const merchant = merchantOf(inputs.get(decision.transactionId)?.counterparty);
+    if (merchant === undefined) continue;
+    const list = byMerchant.get(merchant);
+    if (list) list.push(decision);
+    else byMerchant.set(merchant, [decision]);
+  }
+  for (const [merchant, list] of byMerchant) {
+    const categoryId = await firstUsable(deps, householdId, [...list].sort(laterFirst(inputs)));
+    if (categoryId !== null) last.set(merchant, categoryId);
+  }
+  return last;
+}
+
+type ManualDecision = Awaited<ReturnType<CategorizationTx["manualAmong"]>>[number];
+/** Of these transactions of the space, the categories set by hand or «з файлу» (`CategorizationTx.manualAmong`). */
+export type ManualAmong = (ids: readonly string[]) => Promise<readonly ManualDecision[]>;
+
+/** The inputs of these transactions, read in pages of 500. */
+async function inputsOf(
+  deps: Pick<ImportCategoryDeps, "inputs">,
+  householdId: string,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, RuleInputRow>> {
+  const found = new Map<string, RuleInputRow>();
+  for (let i = 0; i < ids.length; i += 500)
+    for (const [id, input] of await deps.inputs.inputs(householdId, ids.slice(i, i + 500)))
+      found.set(id, input);
+  return found;
+}
+
+/**
  * BUD-01@main-flows AC4: the latest decision first — by the time the category was set (a manual change: its time; a
  * category «з файлу»: the time its import was applied); among rows set at the same instant (one import) the later
  * transaction date, then the id.
  */
+const laterFirst =
+  (inputs: ReadonlyMap<string, Pick<RuleInputRow, "date">>) =>
+  (a: ManualDecision, b: ManualDecision): number =>
+    b.setAt - a.setAt ||
+    (inputs.get(b.transactionId)?.date ?? "").localeCompare(inputs.get(a.transactionId)?.date ?? "") ||
+    a.transactionId.localeCompare(b.transactionId);
+
+/** The decisions in the order of `laterFirst`; only the dates of those set at the same instant are read. */
 async function latestFirst(
   deps: Pick<ImportCategoryDeps, "inputs">,
   householdId: string,
-  rows: readonly { readonly transactionId: string; readonly categoryId: string; readonly setAt: number }[],
-): Promise<readonly { readonly transactionId: string; readonly categoryId: string }[]> {
+  rows: readonly ManualDecision[],
+): Promise<readonly ManualDecision[]> {
   const sizes = new Map<number, number>();
   for (const r of rows) sizes.set(r.setAt, (sizes.get(r.setAt) ?? 0) + 1);
   const tied = rows.filter((r) => (sizes.get(r.setAt) ?? 0) > 1).map((r) => r.transactionId);
-  const dates = new Map<string, string>();
-  for (let i = 0; i < tied.length; i += 500)
-    for (const [id, input] of await deps.inputs.inputs(householdId, tied.slice(i, i + 500)))
-      dates.set(id, input.date);
-  return [...rows].sort(
-    (a, b) =>
-      b.setAt - a.setAt ||
-      (dates.get(b.transactionId) ?? "").localeCompare(dates.get(a.transactionId) ?? "") ||
-      a.transactionId.localeCompare(b.transactionId),
-  );
+  return [...rows].sort(laterFirst(await inputsOf(deps, householdId, tied)));
 }

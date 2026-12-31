@@ -78,7 +78,7 @@ export function RunNotice({
     if (o.ok) {
       onChange(o.data);
       onReload();
-    } else setRefused(UNDO_REFUSED[codeOf(o) ?? ""] ?? "rules.run.error");
+    } else setRefused(UNDO_REFUSED[codeOf(o) ?? ""] ?? "rules.run.undoError");
   };
 
   const until = run.undo.until ? formatDate(locale, localDay(run.undo.until)) : null;
