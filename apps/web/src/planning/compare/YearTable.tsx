@@ -26,7 +26,7 @@ type Line = {
  * month under it, a future month shows the plan only (grey), then «Разом за рік», «План», «Різниця»; the row «Дохід» on
  * top, the groups and «Усього витрат». The amounts are the API's decimal strings.
  */
-export function YearTable({ data }: { data: YearData }) {
+export function YearTable({ data, today }: { data: YearData; today: string }) {
   const { t, locale } = useI18n();
   const { year, names, groups } = data;
   // The note says «суми в €», so a cell shows the number alone (12 months must fit one row).
@@ -35,6 +35,15 @@ export function YearTable({ data }: { data: YearData }) {
   const month = (period: string) =>
     new Intl.DateTimeFormat(formatLocaleOf(locale), { month: "short", timeZone: "UTC" }).format(
       new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5)) - 1, 1)),
+    );
+
+  // FR 12: the running month and year have not ended — «триває» stands where less so far would read as a result.
+  const runningMonth = today.slice(0, 7);
+  const difference = (change: Line["difference"], running: boolean) =>
+    running && change?.direction === "down" ? (
+      <span className="ws-muted">{t(K("running.word"))}</span>
+    ) : (
+      <ChangeCell change={change} short />
     );
 
   const columns: TableColumn[] = [
@@ -54,7 +63,7 @@ export function YearTable({ data }: { data: YearData }) {
       ),
       total: money(line.total),
       plan: line.plan ? money(line.plan) : t(K("dash")),
-      diff: <ChangeCell change={line.difference} short />,
+      diff: difference(line.difference, year.year === today.slice(0, 4)),
     };
     year.months.forEach((m, i) => {
       const c = line.cells[i];
@@ -67,9 +76,7 @@ export function YearTable({ data }: { data: YearData }) {
         ) : (
           <span className="cmp-year-cell">
             {money(c.fact)}
-            <span className="cmp-sub">
-              <ChangeCell change={c.difference} short />
-            </span>
+            <span className="cmp-sub">{difference(c.difference, m.period === runningMonth)}</span>
           </span>
         );
     });

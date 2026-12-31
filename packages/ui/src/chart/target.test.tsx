@@ -82,3 +82,14 @@ describe("BUD-06@poc FR 7: a column against the plan", () => {
     expect(texts(".ws-chart-target-label")).toEqual(["1 700", "1 780", "1 840"]);
   });
 });
+
+describe("BUD-06@poc FR 7: the legend of the columns against the plan", () => {
+  it("BUD-06@poc FR 7: the key of the columns is filled like the columns, the key of «План» is the line alone, like its mark", () => {
+    chart(960);
+    const keys = [...document.querySelectorAll(".ws-chart-legend-item")];
+    expect(keys[0]!.querySelector(".ws-chart-swatch--target")).not.toBeNull();
+    expect(keys[1]!.querySelector(".ws-chart-swatch--target")).toBeNull();
+    expect(keys[2]!.querySelector("line")).not.toBeNull();
+    expect(keys[2]!.querySelector("[data-marker], .ws-chart-swatch-marker")).toBeNull();
+  });
+});

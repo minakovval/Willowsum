@@ -255,6 +255,27 @@ describe("CMP-42@poc LineChart", () => {
     expect(d).not.toContain("L");
   });
 
+  it("CMP-42@poc: a series with `legendEnd` shows in the legend the value its line ends with and that date", () => {
+    const { container } = chart({
+      forecast: { today: "2026-08-10", legend: false },
+      series: [
+        {
+          id: "f",
+          name: "Прогноз за темпом",
+          legendEnd: true,
+          points: [
+            { date: "2026-08-10", value: "620.00" },
+            { date: "2027-04-15", value: "1500.00" },
+          ],
+        },
+      ],
+    });
+    const legend = norm(container.querySelector(".ws-chart-legend")?.textContent);
+    expect(legend).toContain("1 500,00 €");
+    expect(legend).not.toContain("620");
+    expect(legend).toContain("на 15 квітня 2027");
+  });
+
   it("CMP-42@poc AC7: with a week step, a hover on 10–16 August 2026 shows the dotted line, a marker on each of three series and the table «на <дата>», «Δ т/т», «%»", () => {
     const daily = (id: string, name: string, base: number): LineSeries => ({
       id,
@@ -300,5 +321,33 @@ describe("CMP-42@poc LineChart", () => {
     cleanup();
     chart({ series: [{ id: "x", name: "X", points: [{ date: "2026-01-01", value: "abc" }] }] });
     expect(screen.getByRole("alert").textContent).toContain("Не вдалося побудувати графік");
+  });
+});
+
+describe("CMP-42@poc: the dates of the time axis", () => {
+  it("CMP-42@poc: two dates a few days apart are not printed over each other; today's and the first and last stay", () => {
+    const dates = ["2026-09-05", "2026-12-22", "2026-12-30", "2027-04-15", "2027-06-30"];
+    for (const width of [640, 380]) {
+      const { container } = chart({
+        legend: false,
+        width,
+        series: [{ id: "a", name: "Зібрано", points: dates.map((date, i) => ({ date, value: String(i) })) }],
+      });
+      const labels = [...container.querySelectorAll("text.ws-chart-axis:not(.ws-tabular)")].map((t) => ({
+        x: Number(t.getAttribute("x")),
+        text: norm(t.textContent),
+      }));
+      // At 12 px a character of a date is at least 5.5 px wide, and the label is centred on its point.
+      for (let i = 1; i < labels.length; i++) {
+        const [a, b] = [labels[i - 1]!, labels[i]!];
+        expect(b.x - a.x).toBeGreaterThanOrEqual(((a.text.length + b.text.length) / 2) * 5.5);
+      }
+      const texts = labels.map((l) => l.text);
+      expect(texts[0]).toBe("5 вер.");
+      expect(texts.at(-1)).toBe("30 черв.");
+      expect(texts).not.toContain("22 груд.");
+      expect(texts).toContain("30 груд.");
+      cleanup();
+    }
   });
 });

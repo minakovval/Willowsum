@@ -250,6 +250,7 @@ function CompareScreenBody({ today }: { today: string }) {
         reload={reload}
         label={label}
         locale={locale}
+        today={today}
       />
     </div>
   );
@@ -302,7 +303,8 @@ function BaseControl({
             base: text(b),
             period: s.type === "month" && locale === "uk" ? lastYear.toLocaleLowerCase("uk-UA") : lastYear,
           });
-    return { value: b, label: off ? why : text(b), disabled: off };
+    // The chosen base keeps its own name: the line under the field says why it cannot be shown (guide 17.3).
+    return { value: b, label: off && b !== chosen ? why : text(b), disabled: off };
   });
   const full =
     compare !== null &&
@@ -344,6 +346,7 @@ function Body({
   reload,
   label,
   locale,
+  today,
 }: {
   s: State;
   shown: Shown | null;
@@ -352,6 +355,7 @@ function Body({
   reload: () => void;
   label: string;
   locale: Locale;
+  today: string;
 }) {
   const { t } = useI18n();
   if (result.state === "error") {
@@ -367,7 +371,7 @@ function Body({
   }
   if (!settled || shown === null)
     return <Table caption={t(K("title"))} columns={[]} rows={[]} state="loading" />;
-  if (shown.kind === "year") return <YearTable data={shown.data} />;
+  if (shown.kind === "year") return <YearTable data={shown.data} today={today} />;
   const { compare, names } = shown.data;
   if (compare.finishedPeriods === 0)
     return (
@@ -401,9 +405,15 @@ function Tables({
   const money = (m: { amount: string; currency: string }) => formatMoneyWhole(locale, m.amount, m.currency);
   const dash = t(K("dash"));
 
+  // FR 12: a period that has not ended says so, and no difference reads as if it had (guide 19.5).
+  const running = compare.inProgress;
+  const wholeBase = base.full || kind === "avg";
+  const periodName = running ? t(K("running.name"), { period: label }) : label;
+  const notYet = (change: Change | null): boolean => running && change?.direction === "down";
+
   const columns: TableColumn[] = [
     { key: "category", label: t(K("col.category")), width: "22%" },
-    { key: "current", label: label, type: "amount", width: "13%" },
+    { key: "current", label: periodName, type: "amount", width: "13%" },
     { key: "plan", label: t(K("col.plan")), type: "amount", width: "13%" },
     { key: "planDiff", label: t(K("col.planDiff")), type: "amount", width: "19%" },
     {
@@ -440,9 +450,26 @@ function Tables({
           {outside ? <span className="cmp-sub ws-muted">{t(K("plan.none"))}</span> : null}
         </span>
       ),
-      planDiff: <ChangeCell change={r.planDifference} />,
+      planDiff: notYet(r.planDifference) ? (
+        // What is left of the plan: the API's amount without its sign, no arrow, no percent, no «better».
+        <span className="ws-muted">
+          {t(K("running.left"), {
+            amount: money({
+              ...r.planDifference!.amount,
+              amount: r.planDifference!.amount.amount.replace(/^-/, ""),
+            }),
+          })}
+        </span>
+      ) : (
+        <ChangeCell change={r.planDifference} />
+      ),
       base: r.base ? money(r.base) : dash,
-      baseDiff: <ChangeCell change={r.difference} />,
+      baseDiff:
+        wholeBase && notYet(r.difference) ? (
+          <span className="ws-muted">{t(K("running.word"))}</span>
+        ) : (
+          <ChangeCell change={r.difference} />
+        ),
     },
   });
   const nameOf = (id: string | null) =>
@@ -464,6 +491,15 @@ function Tables({
 
   return (
     <div className="cmp-body">
+      {running ? (
+        <p className="cmp-note" data-note="in-progress">
+          {t(K("running.note"), {
+            period:
+              s.type === "year" || s.type === "ytd" ? t(K("running.year"), { year: compare.year }) : label,
+            range: range(compare.window),
+          })}
+        </p>
+      ) : null}
       {cut && base.window ? (
         <p className="cmp-note ws-muted">
           {t(K(base.full ? "window.full" : "window.cut"), {
@@ -496,7 +532,7 @@ function Tables({
               </a>
             ) : null}
           </div>
-          <p className="ws-muted">{t(K(`largest.sub.${vsKey}`), { period: label })}</p>
+          <p className="ws-muted">{t(K(`largest.sub.${vsKey}`), { period: periodName })}</p>
           <ol className="cmp-largest-list">
             {compare.largest.map((l, i) => {
               const diff = l.transactions.base === null ? 0 : l.transactions.current - l.transactions.base;

@@ -5,8 +5,9 @@ import { worldToday } from "./today.ts";
 /**
  * DS-01@poc AC18 and AC22 in a real browser at 1280 px, on the real API with synthetic data built relative to today
  * (M — this month by the space's day):
- * - «Продукти» 620 € on the 1st of each of M-3 … M-1 (the average of 3 months — 620 €) and 580 € on the 1st of M;
- *   income «Зарплата» 5 000 € + «Фриланс» 600 € on the 1st of M against the income plan 5 600 €;
+ * - AC18 compares a finished month (M-1): the running month says «триває» instead of a difference with an average
+ *   (BUD-06@poc FR 12). «Продукти» 620 € on the 1st of each of M-4 … M-2 (the average of 3 months — 620 €) and 580 €
+ *   on the 1st of M-1; income «Зарплата» 5 000 € + «Фриланс» 600 € on the 1st of M-1 against the income plan 5 600 €;
  * - «Кафе і ресторани» limit 500 €, 430 € spent in M — «майже вичерпано · 86 %».
  * Colours are compared with the colour a probe takes from the token, never with a literal; the overlap is measured on
  * the boxes of the bar and of every text in the row. The screenshots go to `WS_SHOT_DIR` (default `test-results/`).
@@ -26,7 +27,7 @@ test.beforeAll(async ({ browser }) => {
     kind: "current",
     name: "Поточний",
     balance: eur("20000.00"),
-    balanceDate: dayOf(shiftMonth(month, -4), 1),
+    balanceDate: dayOf(shiftMonth(month, -5), 1),
   });
   const [groceries, cafes] = await Promise.all(
     ["Продукти", "Кафе і ресторани"].map((name) => world.categoryId(name)),
@@ -38,12 +39,13 @@ test.beforeAll(async ({ browser }) => {
       { categoryId: cafes, amount: eur("500.00") },
     ],
   });
-  for (const back of [3, 2, 1])
+  const finished = shiftMonth(month, -1);
+  for (const back of [4, 3, 2])
     await world.transaction(accountId, "-620.00", dayOf(shiftMonth(month, -back), 1), "Продукти");
-  await world.transaction(accountId, "-580.00", dayOf(month, 1), "Продукти");
+  await world.transaction(accountId, "-580.00", dayOf(finished, 1), "Продукти");
   await world.transaction(accountId, "-430.00", dayOf(month, 1), "Кафе і ресторани");
-  await world.transaction(accountId, "5000.00", dayOf(month, 1), "Зарплата");
-  await world.transaction(accountId, "600.00", dayOf(month, 1), "Фриланс");
+  await world.transaction(accountId, "5000.00", dayOf(finished, 1), "Зарплата");
+  await world.transaction(accountId, "600.00", dayOf(finished, 1), "Фриланс");
 });
 test.afterAll(async () => {
   await world?.close();
@@ -66,7 +68,7 @@ async function colourAndToken(locator: ReturnType<Page["locator"]>, token: strin
 
 test("DS-01@poc AC18: «Продукти» 580 € against the average 620 € is «▼ 40,00 €» in green; income 5 600 € on the plan 5 600 € is «—» in the blue `brand`", async () => {
   expect(p.viewportSize()?.width).toBe(1280);
-  await p.goto(`/#/planning/budget/compare?type=month&period=${month}&base=avg3`);
+  await p.goto(`/#/planning/budget/compare?type=month&period=${shiftMonth(month, -1)}&base=avg3`);
   const expenses = main().getByRole("table", { name: "Витрати" });
   const groceries = expenses.getByRole("row", { name: /^Продукти/ });
   // Columns: 0 category, 1 the period, 2 plan, 3 ± plan, 4 the average, 5 the difference with it.

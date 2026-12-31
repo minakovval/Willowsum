@@ -8,8 +8,8 @@ export interface BandPart {
   readonly id: string;
   readonly label: string;
   readonly amount: Money;
-  /** The colour token of the part (`chart-cat-N`): the swatch of its legend row repeats it. */
-  readonly tone: number;
+  /** The colour token of the part: the swatch of its legend row repeats it. */
+  readonly tone: "chart-cat-1" | "chart-cat-2" | "chart-cat-3" | "chart-cat-4" | "chart-other";
   /** A quiet «›» after the amount, with its hint (the debt row opens «Борги»). */
   readonly open?: { readonly href: string; readonly label: string };
 }
@@ -45,7 +45,7 @@ export function FlowBand({ total, parts }: { total: Money; parts: readonly BandP
             key={p.id}
             className="flow-band-part"
             data-part={p.id}
-            style={{ flexGrow: grow(p.amount), background: `var(--ws-chart-cat-${p.tone})` }}
+            style={{ flexGrow: grow(p.amount), background: `var(--ws-${p.tone})` }}
             title={`${p.label} · ${money(p.amount)}`}
           />
         ))}
@@ -53,11 +53,7 @@ export function FlowBand({ total, parts }: { total: Money; parts: readonly BandP
       <ul className="flow-legend">
         {parts.map((p) => (
           <li key={p.id} data-part={p.id}>
-            <span
-              className="flow-swatch"
-              aria-hidden="true"
-              style={{ background: `var(--ws-chart-cat-${p.tone})` }}
-            />
+            <span className="flow-swatch" aria-hidden="true" style={{ background: `var(--ws-${p.tone})` }} />
             <span className="flow-legend-name">{p.label}</span>
             <b className="ws-tabular flow-legend-amount">{money(p.amount)}</b>
             <OpenLink open={p.open} />

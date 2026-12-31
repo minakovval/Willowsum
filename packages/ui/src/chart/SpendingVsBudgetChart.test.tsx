@@ -651,3 +651,41 @@ describe("CHT-02@accounts states, accessibility and languages", () => {
         expect(Number(rect.getAttribute(size) ?? 0), size).toBeGreaterThanOrEqual(0);
   });
 });
+
+describe("CHT-02@accounts FR3: no line runs through the labels of the budget line", () => {
+  const plateOf = (label: SVGTextElement) => label.previousElementSibling as SVGRectElement;
+  const num = (el: Element, name: string) => Number(el.getAttribute(name));
+
+  it("CHT-02@accounts FR3: «Бюджет B €» and «≈ N лист.» stand on an opaque plate that covers the text and not the budget line, drawn over the other lines", () => {
+    const days = november({ end: "3020" }).map((d, i) => ({
+      ...d,
+      forecast: i + 1 < 3 ? null : cents(1820 + ((i + 1 - 3) * (3020 - 1820)) / 27),
+    }));
+    for (const props of [
+      {},
+      { days: crossing(), pace: "faster" as const },
+      { days, pace: "faster" as const },
+    ]) {
+      const { container } = chart(props);
+      const lineY = yOf(container, 3000);
+      const labels = [
+        container.querySelector<SVGTextElement>("[data-budget] text")!,
+        ...container.querySelectorAll<SVGTextElement>("[data-crossing-label]"),
+      ];
+      for (const label of labels) {
+        const plate = plateOf(label);
+        expect(plate.tagName).toBe("rect");
+        expect(plate.getAttribute("class")).toContain("ws-budget-chart-plate");
+        const [top, height] = [num(plate, "y"), num(plate, "height")];
+        expect(top).toBeLessThanOrEqual(num(label, "y") - 9);
+        expect(top + height).toBeGreaterThanOrEqual(num(label, "y") + 3);
+        expect(num(plate, "width")).toBeGreaterThan(flat(label.textContent).length * 5.5);
+        // The budget line itself stays in sight.
+        expect(lineY < top || lineY > top + height).toBe(true);
+      }
+      const order = [...container.querySelectorAll("[data-budget], [data-today], [data-series]")];
+      expect(order.at(-1)!.hasAttribute("data-budget")).toBe(true);
+      cleanup();
+    }
+  });
+});
