@@ -2770,7 +2770,7 @@ export const en: Messages = {
   "recurring.action.cancel": "Mark as cancelled",
   "recurring.cancel.title": "Mark “{name}” as cancelled?",
   "recurring.cancel.text":
-    "The mark applies only in {brand}. We do not cancel the subscription at {name}; that is done with the provider.",
+    "The mark applies only in {brand}. We do not cancel the subscription at “{name}”; that is done with the provider.",
   "recurring.cancel.effect":
     "The amount leaves the plan from the current period. The payment history stays; you can restore the payment at any time.",
   "recurring.cancel.close": "Close",

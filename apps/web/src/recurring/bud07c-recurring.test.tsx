@@ -795,7 +795,7 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     expect(dialog.hasAttribute("popover")).toBe(false);
     const text = plain(dialog.textContent);
     expect(text).toContain(`Позначка діє лише в ${BRAND_NAME}.`);
-    expect(text).toContain("Підписку в Квартплата ми не скасовуємо");
+    expect(text).toContain("Підписку в «Квартплата» ми не скасовуємо");
     expect(
       within(dialog)
         .getAllByRole("button")
