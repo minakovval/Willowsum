@@ -161,20 +161,21 @@ function GoalsPageBody({ today, atNewGoal }: { today: string; atNewGoal: boolean
           }}
         />
       ) : null}
-      {data && goals.length === 0 ? (
+      {result.state === "error" ? (
+        <div className="ws-card plan-empty">
+          <ErrorState
+            role="status"
+            placement="area"
+            {...loadError(t, result.failure, "planning.goals.error.body")}
+            onRetry={reload}
+          />
+        </div>
+      ) : data && goals.length === 0 ? (
         <GoalsEmpty onPick={(template) => setCreating(template ? { template } : {})} />
       ) : (
         <PlanGrid page="goals">
           <PlanRegion name="list" span={4}>
-            {result.state === "error" ? (
-              <section className="ws-card goal-card">
-                <ErrorState
-                  role="status"
-                  {...loadError(t, result.failure, "planning.goals.error.body")}
-                  onRetry={reload}
-                />
-              </section>
-            ) : !data ? (
+            {!data ? (
               <section className="ws-card goal-card" aria-label={t("planning.goals.loading")}>
                 <Skeleton variant="row" lines={4} />
               </section>
@@ -205,7 +206,7 @@ function GoalsPageBody({ today, atNewGoal }: { today: string; atNewGoal: boolean
                   <GoalLinks goal={goal} accounts={data.accounts} />
                 </GoalCard>
               </PlanRegion>
-            ) : !data && result.state !== "error" ? (
+            ) : !data ? (
               <GoalsDetailSkeleton />
             ) : null}
             <PlanRegion name="projection" span={12} card>

@@ -3,7 +3,7 @@ import { ErrorState } from "@willowsum/ui";
 import type { Outcome } from "../auth/api.ts";
 import { loadError } from "../states/loadError.ts";
 
-/** «Не вдалося завантажити регулярні платежі» with «Спробувати ще раз» and the code (CMP-24, ARC-09 FR 3). */
+/** «Стани інтерфейсу»: «Не вдалося завантажити регулярні платежі», «Спробувати ще раз» and the code (ARC-09 FR 3). */
 export function LoadError({
   failure,
   onRetry,

@@ -195,6 +195,10 @@ describe("BUD-05@poc c) S-136 «Цілі», S-137 card: the list and the card of
     open(fake);
     expect(await findLoadError()).toBeTruthy();
     expect(screen.getByText("Не вдалося завантажити цілі.")).toBeTruthy();
+    // ux-guide 11.9: as on the other pages, one centred card on the whole width, not the narrow column of the list.
+    const failed = screen.getByText("Не вдалося завантажити цілі.").closest("[data-placement]")!;
+    expect(failed.getAttribute("data-placement")).toBe("area");
+    expect(failed.closest("[data-plan-region]")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
     expect(await screen.findByRole("heading", { level: 2, name: "Відпустка в Італії" })).toBeTruthy();
   });

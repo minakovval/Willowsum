@@ -9,7 +9,6 @@ export interface ErrorStateProps {
   text: string;
   /** The request id for support; the component writes «Код: …» on its own line. */
   code?: string | undefined;
-  /** Without it there is no retry button: the request itself has to change («додайте фільтр»). */
   onRetry?: (() => void) | undefined;
   /** Takes the place of «Спробувати ще раз» when a retry cannot help («Увійти» for an ended session). */
   action?: StateAction | undefined;

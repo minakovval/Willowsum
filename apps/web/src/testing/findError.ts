@@ -1,9 +1,6 @@
 import { waitFor } from "@testing-library/react";
 
-/**
- * The shared error card of a first load (CMP-24): found by its state, and announced politely (`role="status"`), so the
- * other live regions of a page do not answer for it.
- */
+/** CMP-24: the shared card of a failed first load, by state and `role="status"` (other live regions stay out). */
 export async function findLoadError(scope: ParentNode = document): Promise<HTMLElement> {
   return waitFor(() => {
     const found = scope.querySelector<HTMLElement>("[data-state='error'][role='status']");
