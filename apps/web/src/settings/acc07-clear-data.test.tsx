@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import {
@@ -9,7 +12,7 @@ import {
   type Call,
   type Reply,
 } from "../auth/testing.tsx";
-import { CLEAR_POLL_MS } from "./ClearData.tsx";
+import { CLEAR_POLL_MS, DELETED } from "./ClearData.tsx";
 
 /**
  * ACC-07@accounts (UI part, screens S-303, S-304) over the merged API: `GET`/`POST /v1/space/clear-data`, the retry and
@@ -110,13 +113,65 @@ describe("ACC-07@accounts AC1, FR 1: the block lists what goes and what stays, w
   it("shows both lists and the irreversibility warning; «Видалити назавжди» is disabled until the word", async () => {
     await open({});
     const block = await screen.findByRole("group", { name: "Очистити всі дані" });
-    for (const w of ["Рахунки", "Транзакції", "Імпорти", "Файли", "Категорії", "Правила"])
+    for (const w of [
+      "Рахунки",
+      "Транзакції",
+      "Імпорти",
+      "Файли",
+      "Категорії",
+      "Правила",
+      "Бюджет",
+      "Цілі",
+      "Регулярні платежі",
+      "Борги",
+    ])
       expect(within(block).getByText(w)).toBeTruthy();
     for (const w of ["Обліковий запис", "Вхід і наявні сесії", "Профіль і мова"])
       expect(within(block).getByText(w)).toBeTruthy();
     expect(within(block).getByText(/не можна скасувати/)).toBeTruthy();
     fireEvent.click(within(block).getByRole("button", { name: "Очистити всі дані" }));
     expect(confirmButton()).toHaveProperty("ariaDisabled", "true");
+  });
+});
+
+/**
+ * Which item of the page's list names what each module of the erasure run deletes; `null`: not named (derived values,
+ * names made from the transactions, list settings, the history of changes). A module added to the run fails here.
+ */
+const NAMED_AS: Record<string, (typeof DELETED)[number] | null> = {
+  accounts: "accounts",
+  ledger: "accounts",
+  transactions: "transactions",
+  transferMatching: "transactions",
+  bulkActions: "transactions",
+  importSessions: "imports",
+  importRecipes: "imports",
+  fileStorage: "files",
+  categories: "categories",
+  categorization: "rules",
+  budget: "budget",
+  goals: "goals",
+  recurring: "recurring",
+  liabilities: "debts",
+  debtPayoff: "debts",
+  merchants: null,
+  reports: null,
+  savedViews: null,
+  audit: null,
+};
+
+describe("ACC-07@accounts FR 1, FR 2: the list names what the erasure run deletes", () => {
+  it("every module the run erases has its place in the list (or a recorded reason not to)", () => {
+    const run = readFileSync(
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        "../../../api/src/modules/data-erasure/application/erasure.ts",
+      ),
+      "utf8",
+    );
+    const modules = [...run.matchAll(/readonly (\w+): \{ eraseHousehold\b/g)].map((m) => m[1]!);
+    expect(modules.sort()).toEqual(Object.keys(NAMED_AS).sort());
+    expect(new Set(Object.values(NAMED_AS).filter(Boolean))).toEqual(new Set(DELETED));
   });
 });
 
@@ -138,7 +193,7 @@ describe("ACC-07@accounts AC2, FR 5: a wrong word keeps the button disabled; a s
     const described = dialog().getAttribute("aria-describedby")!;
     const text = document.getElementById(described)!.textContent ?? "";
     expect(text).toContain(
-      "Буде видалено назавжди: рахунки, транзакції, імпорти, файли, категорії, правила.",
+      "Буде видалено назавжди: рахунки, транзакції, імпорти, файли, категорії, правила, бюджет, цілі, регулярні платежі, борги.",
     );
     expect(text).toContain("Лишиться: обліковий запис, вхід і наявні сесії, профіль і мова.");
     expect(text).toContain("Щоб підтвердити, введіть слово ВИДАЛИТИ.");
