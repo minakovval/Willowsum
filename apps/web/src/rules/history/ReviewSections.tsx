@@ -1,6 +1,7 @@
 import {
   formatDate,
   formatMoney,
+  formatNumber,
   useI18n,
   useT,
   type Locale,
@@ -52,7 +53,9 @@ const isoOrRaw = (locale: Locale, d: string | null): string => {
 const amountText = (locale: Locale, amount: string | null, currency: string | null): string => {
   if (amount === null) return "";
   try {
-    return currency ? formatMoney(locale, amount, currency) : amount;
+    return currency
+      ? formatMoney(locale, amount, currency)
+      : formatNumber(locale, amount, { keepZeros: true });
   } catch {
     return amount;
   }

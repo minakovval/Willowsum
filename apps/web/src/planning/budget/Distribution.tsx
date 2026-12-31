@@ -92,7 +92,8 @@ export function SpendableLine({
   money,
 }: {
   spendable: Spendable;
-  hint: string;
+  /** Null where the formula stands elsewhere (the action bar of the limits step). */
+  hint: string | null;
   money: (m: Money) => string;
 }) {
   const { t } = useI18n();
@@ -114,25 +115,28 @@ export function SpendableLine({
           tooltip={t("planning.budget.wizard.spendable.info.text")}
         />
       </span>
-      <span className="ws-muted">
-        {spendable.amount
-          ? hint
-          : t(
-              missing === "rates"
-                ? "planning.budget.wizard.spendable.rates"
-                : "planning.budget.wizard.spendable.obligations",
-            )}
-      </span>
+      {spendable.amount && hint === null ? null : (
+        <span className="ws-muted">
+          {spendable.amount
+            ? hint
+            : t(
+                missing === "rates"
+                  ? "planning.budget.wizard.spendable.rates"
+                  : "planning.budget.wizard.spendable.obligations",
+              )}
+        </span>
+      )}
     </span>
   );
 }
 type Spendable = Allocation["spendable"];
 
 /**
- * AC6: the bottom strip of the limits step. Nothing while the server cannot tell (`balance: null`), has not answered,
+ * AC6: the totals of the limits step, in its action bar. Nothing while the server cannot tell (`balance: null`), has not answered,
  * has a newer calculation on its way or failed: a figure that does not match the limits on screen is never shown. The
  * live region is always mounted and filled, so a screen reader announces the change. «Можна витратити» is under the
- * difference (FR 3) and shown whenever the answer is current, also when the difference is unknown.
+ * difference (FR 3) and shown whenever the answer is current, also when the difference is unknown. The formulas of both are
+ * `LimitsFormulas`, after the list, so the bar stays low.
  */
 export function LimitsStrip({ state, money }: { state: AllocationState; money: (m: Money) => string }) {
   const { t } = useI18n();
@@ -144,21 +148,35 @@ export function LimitsStrip({ state, money }: { state: AllocationState; money: (
       {current && b ? (
         <span className="bud-wiz-strip-diff">
           <strong>{t("planning.budget.wizard.strip.unallocated", { amount: money(b.unallocated) })}</strong>
-          <span className="ws-muted">
-            {t("planning.budget.wizard.strip.formula", {
-              income: money(a.incomePlan),
-              limits: money(a.limits),
-              recurring: money(b.recurringOutsideLimits),
-            })}
-          </span>
         </span>
       ) : null}
-      {current ? (
-        <SpendableLine
-          spendable={a.spendable}
-          hint={t("planning.budget.wizard.spendable.hint.limits")}
-          money={money}
-        />
+      {current ? <SpendableLine spendable={a.spendable} hint={null} money={money} /> : null}
+    </div>
+  );
+}
+
+/** How the two totals of the bar come about, each ending in its figure; shown only while the figures are current. */
+export function LimitsFormulas({ state, money }: { state: AllocationState; money: (m: Money) => string }) {
+  const { t } = useI18n();
+  const a = state.allocation;
+  if (a === null || state.pending || state.failed) return null;
+  const b = a.balance;
+  return (
+    <div className="ws-muted bud-wiz-formulas">
+      {b ? (
+        <p>
+          {t("planning.budget.wizard.strip.formula", {
+            income: money(a.incomePlan),
+            limits: money(a.limits),
+            recurring: money(b.recurringOutsideLimits),
+          })}{" "}
+          = {money(b.unallocated)}
+        </p>
+      ) : null}
+      {a.spendable.amount ? (
+        <p>
+          {t("planning.budget.wizard.spendable.hint.limits")} ≈ {money(a.spendable.amount)}
+        </p>
       ) : null}
     </div>
   );

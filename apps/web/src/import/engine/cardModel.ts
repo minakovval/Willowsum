@@ -249,7 +249,12 @@ function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Wo
     for (const d of a.direction ?? [])
       if (d.field === "type" && d.type !== undefined && (d.value === "out" || d.value === "in")) {
         const flow = w(`flow.${d.value}`);
-        byWord.push(withWord((word) => w("answer.typeWord", { word, flow }), d.type));
+        // «#3»: a word with what looks like a number is named by its row and never leaves the server (ENG-03 FR 5).
+        byWord.push(
+          /^#\d+$/.test(d.type)
+            ? [{ text: w("answer.typeUnnamed", { flow }) }]
+            : withWord((word) => w("answer.typeWord", { word, flow }), d.type),
+        );
       }
     if (a.currency?.kind === "one" && a.currency.code)
       out.push(w("answer.oneCurrency", { code: a.currency.code }));
