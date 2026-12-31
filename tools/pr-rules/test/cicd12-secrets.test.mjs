@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -417,6 +418,57 @@ test('CICD-12@cloud FR 11: the drill image goes to the one API repository under 
   fs.rmSync(dir, { recursive: true });
 });
 
+// The registry keeps no tag immutable (Oracle does not support it): the push step itself does not move an existing tag.
+// The fake skopeo prints the errors skopeo 1.13 prints, recorded against a local registry.
+test('CICD-12@cloud FR 11: the push step moves no existing tag and stops when it cannot tell whether the tag exists', () => {
+  const push = scriptOf(workflows.find((w) => w.name === IMAGE_BUILD).text, PUSH_JOB, 'Push by digest');
+  const index = '{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[]}\n';
+  const digest = `sha256:${createHash('sha256').update(index).digest('hex')}`;
+  const failed = (why) => `time="x" level=fatal msg="Error parsing image name \\"docker://mad.ocir.io/ns/w/api:abc1234\\": ${why}"`;
+  const read404 = (why) => failed(`reading manifest abc1234 in mad.ocir.io/ns/w/api: ${why}`);
+  const run = ({ manifest, error, expected = digest }) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'push-tag-'));
+    if (manifest) fs.writeFileSync(path.join(dir, 'manifest'), manifest);
+    if (error) fs.writeFileSync(path.join(dir, 'error'), `${error}\n`);
+    fs.writeFileSync(path.join(dir, 'skopeo'), `#!/bin/sh
+echo "$@" >>"${dir}/calls"
+if [ "$1" = inspect ]; then
+  [ -f "${dir}/error" ] && { cat "${dir}/error" >&2; exit 1; }
+  cat "${dir}/manifest"; exit 0
+fi
+while [ $# -gt 0 ]; do [ "$1" = --digestfile ] && printf %s "$DIGEST" >"$2"; shift; done
+`, { mode: 0o755 });
+    const r = spawnSync('bash', ['-ec', push], {
+      env: { PATH: `${dir}:${process.env.PATH}`, RUNNER_TEMP: dir, DOCKER_CONFIG: dir, GITHUB_STEP_SUMMARY: path.join(dir, 'sum'), TAG: 'abc1234', IMAGE: 'mad.ocir.io/ns/w/api:abc1234', DIGEST: expected },
+      encoding: 'utf8',
+    });
+    const calls = fs.readFileSync(path.join(dir, 'calls'), 'utf8').trim().split('\n');
+    fs.rmSync(dir, { recursive: true });
+    assert.equal(calls[0], `inspect --raw --authfile ${dir}/config.json docker://mad.ocir.io/ns/w/api:abc1234`);
+    return { status: r.status, out: r.stdout + r.stderr, copied: calls.some((c) => c.startsWith('copy ')) };
+  };
+  for (const why of ['manifest unknown', 'name unknown: name unknown', 'unknown: not found', 'StatusCode: 404, \\"Not Found\\"', 'received unexpected HTTP status: 404 Not Found']) {
+    const r = run({ error: read404(why) });
+    assert.deepEqual([r.status, r.copied], [0, true], `${why}: ${r.out}`);
+  }
+  const same = run({ manifest: index });
+  assert.deepEqual([same.status, same.copied], [0, true], same.out);
+  const other = run({ manifest: index, expected: `sha256:${'c'.repeat(64)}` });
+  assert.deepEqual([other.status !== 0, other.copied], [true, false], other.out);
+  assert.match(other.out, /::error::the tag abc1234 already holds another image/);
+  for (const error of [
+    read404('unauthorized: authentication required'),
+    read404('denied: denied'),
+    read404('received unexpected HTTP status: 500 Internal Server Error'),
+    failed('pinging container registry mad.ocir.io: StatusCode: 404, \\"\\"'),
+  ]) {
+    const r = run({ error });
+    assert.deepEqual([r.status !== 0, r.copied], [true, false], `${error}: ${r.out}`);
+    assert.ok(r.out.includes(error), 'the error text of skopeo is shown');
+    assert.match(r.out, /::error::cannot tell whether the tag abc1234 exists/);
+  }
+});
+
 test('CICD-12@cloud FR 11, FR 12, criterion «Секрети хмари в GitHub»: at most five stored cloud secret values, only in production, registry, production-deploy and restore-drill, one in each of the last three', () => {
   const stored = new Set();
   for (const { name, text } of workflows) {
@@ -466,7 +518,7 @@ test('CICD-12@cloud FR 11: the push-only policy is owner-root code, off until th
   const repo = code(read('infra/start-owner/registry.tf'));
   assert.match(repo, /display_name\s+= local\.registry_repository\n/);
   assert.match(repo, /is_public\s+= false/);
-  assert.match(repo, /is_immutable\s+= true/);
+  assert.doesNotMatch(repo, /is_immutable/, 'Oracle does not support the flag');
   assert.match(repo, /prevent_destroy = true/);
   assert.match(read('infra/start-owner/variables.tf'), /variable "registry_push_group" \{[^}]*default\s+= ""/s);
   assert.doesNotMatch(read('infra/start-owner/env/production.tfvars'), /registry_push_group/, 'still off in production');

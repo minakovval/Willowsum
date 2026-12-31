@@ -2,7 +2,7 @@ import { useState } from "react";
 import { formatDate, formatNumber, useI18n } from "@willowsum/i18n";
 import { Button, Disclosure, Pagination, Table, type TableRow } from "@willowsum/ui";
 import { money } from "./leaveOut.tsx";
-import { reasonOf } from "./questionsModel.ts";
+import { currencyConflict, reasonOf } from "./questionsModel.ts";
 import type { FileRow, ReviewRow } from "./reviewApi.ts";
 import { useFileRows } from "./useFileRows.ts";
 
@@ -51,8 +51,17 @@ export function ErrorRows({
       })
       .join(" · ");
   };
-  // One known reason for all the rows stands in the question's title; the column would only repeat it.
-  const several = new Set(rows.map(reasonOf)).size > 1 || rows.some((r) => reasonOf(r) === "unknown");
+  // One known reason for all the rows stands in the question's title; the column would only repeat it. Two currencies
+  // that disagree are named row by row.
+  const several =
+    new Set(rows.map(reasonOf)).size > 1 ||
+    rows.some((r) => ["unknown", "currency-conflict"].includes(reasonOf(r)));
+  const why = (r: ReviewRow) => {
+    const conflict = reasonOf(r) === "currency-conflict" ? currencyConflict(r) : null;
+    return conflict
+      ? t("importQ.errors.currencyConflict", conflict)
+      : t(`importQ.errors.reason.${reasonOf(r)}`);
+  };
   const table: TableRow[] = shown.map((r) => {
     const v = read.values.get(r.row);
     const text = v?.counterparty ?? v?.description;
@@ -65,7 +74,7 @@ export function ErrorRows({
         text: text ? <bdi className="imp-q-errors-wrap">{text}</bdi> : "—",
         amount: amount(r, v),
         // An element, not a string: the table cuts a string to one line, and the reason has to be read whole.
-        reason: <span className="imp-q-errors-wrap">{t(`importQ.errors.reason.${reasonOf(r)}`)}</span>,
+        reason: <span className="imp-q-errors-wrap">{why(r)}</span>,
         type: (
           <Button
             size="sm"

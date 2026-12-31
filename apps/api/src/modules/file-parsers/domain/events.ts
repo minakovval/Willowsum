@@ -21,7 +21,7 @@ import {
   recognizeCurrency,
   type CurrencyHints,
 } from "./currency.ts";
-import { sumCurrencies } from "./debited.ts";
+import { sideCurrencies, sumCurrencies } from "./debited.ts";
 import type { CalendarName } from "./calendars.ts";
 import { isTradeJournal } from "./detect.ts";
 import {
@@ -720,10 +720,12 @@ export function readEvents(
   // Read once: the header is the same for every row.
   // A name with signs of different currencies («Amount ($/€)») settles on none: it contradicts no row.
   const nameOf = (role: "amount" | "debit" | "credit") => {
-    const codes = sumCurrencies((headerCells[column(role) - 1] ?? "").trim());
+    const header = (headerCells[column(role) - 1] ?? "").trim();
+    const codes = role === "amount" ? sumCurrencies(header) : sideCurrencies(header);
     return codes?.length ? codes : null;
   };
   const namedBy = { amount: nameOf("amount"), debit: nameOf("debit"), credit: nameOf("credit") };
+  const sidesDiffer = sign === "debit-credit" && namedBy.debit?.join() !== namedBy.credit?.join();
 
   const events = data.map(({ r, i }): StatementEvent => {
     const flags = new Set<EventFlag>();
@@ -1064,6 +1066,8 @@ export function readEvents(
       ...(bankStatus ? { bankStatus } : {}),
       ...(currencyAbsent ? { currencyAbsent: true as const } : {}),
       ...(currencyNamed !== null ? { currencyNamed } : {}),
+      // #2528: of two sides named in different money, a row without a currency is lent only what its own side writes.
+      ...(currency === null && sidesDiffer && namedByHeader !== null ? { currencyOneOf: namedByHeader } : {}),
       ...(currencyOfOperation ? { currencyOfOperation: true as const } : {}),
       ...(amountFromOperation ? { amountFromOperation: true as const } : {}),
       ...(currencyPrinted ? { currencyPrinted } : {}),

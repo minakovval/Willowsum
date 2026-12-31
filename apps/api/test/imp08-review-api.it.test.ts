@@ -105,6 +105,13 @@ const MIXED_CURRENCY = text([
   "02.03.2024;-5.00;EUR;Хліб",
 ]);
 
+/** «Amount (EUR)» beside a USD row: the row's two currencies disagree (IMP-02 FR 10). */
+const CONFLICT = text([
+  "Дата;Amount (EUR);Currency;Опис",
+  "01.03.2024;-75.00;EUR;Кава",
+  "02.03.2024;-5.00;USD;Хліб",
+]);
+
 /** 1 000,00 → 1 440,00 EUR, its figures agree: nothing to review. */
 const CLEAN = text([
   "Вхідний залишок:;1000.00 EUR",
@@ -399,6 +406,19 @@ describe("IMP-08@poc: the rows of «Перевірка розпізнаванн�
     const other = await call(stranger, "GET", fileUrl(b, "review/rows"));
     expect(other.statusCode).toBe(404);
     expect(leakText(other.body)).not.toContain("currency-not-in-account");
+  });
+
+  it("IMP-02@PoC FR 10: the row of a currency conflict carries both codes, the others none (#2411)", async () => {
+    const space = await newSpace();
+    const b = await parsed(space, CONFLICT, space.eur);
+    const res = await call(space, "GET", fileUrl(b, "review/rows"));
+    expect(res.statusCode, res.body).toBe(200);
+    const [own, conflict] = res.json().items;
+    expect(own).not.toHaveProperty("currencyMark");
+    expect(conflict).toMatchObject({
+      flags: expect.arrayContaining(["currency-ambiguous"]),
+      currencyMark: { text: "USD", candidates: ["EUR", "USD"] },
+    });
   });
 
   it("ARC-07@poc FR 4: the review's rows come a page at a time in the order of the file", async () => {
