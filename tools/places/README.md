@@ -50,6 +50,18 @@ node tools/places/index.mjs download --dir <тека>      # відкритий 
   `WS_PLACES_DOWNLOAD=off` вимикає. У контейнері хмарного агента (`CLAUDE_CODE_REMOTE=true`) завантаження немає, доки
   не задано `WS_PLACES_DOWNLOAD=on`.
 
+## Міста
+
+```bash
+node tools/places/cities.mjs <cities15000.txt> <дата дампа YYYY-MM-DD>
+```
+
+Пише `apps/api/src/modules/categorization/adapters/cities.json`: по рядку на країну, місто — згорнуті `shopKey` назви,
+клітинка 0,1° і населення в тисячах. Дані — **GeoNames** `cities15000` (https://download.geonames.org/export/dump/),
+дамп від 2026-12-31, ліцензія CC BY 4.0, атрибуція «GeoNames»; зміни: відібрані поля й назви, згорнуті, населення
+заокруглене, райони міст (PPLX, PPLH, PPLQ, PPLW) прибрані. Альтернативні назви (латиницею й кирилицею, від 4 літер, без
+кодів аеропортів) — для міст від 100 тис. і для всіх українських.
+
 ## Формат
 
 `index.json`: `format`, `label`, джерела з версіями й ліцензіями, `categories` (код = номер у списку) і по країнах —

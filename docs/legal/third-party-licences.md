@@ -41,6 +41,10 @@
 зміни, текст CDLA-Permissive-2.0) і повний текст [`Apache-2.0.txt`](Apache-2.0.txt): `tools/places publish` додає обидва
 в кожен реліз. Застосунок, коли читатиме базу, показує цю атрибуцію (PR 3).
 
+Міста (`categorization/adapters/cities.json`, у репозиторії й образі API): GeoNames `cities15000`, дамп 2026-12-31,
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), атрибуція «GeoNames», geonames.org; дані змінені (див.
+[`tools/places/README.md`](../../tools/places/README.md)).
+
 ## SIL Open Font License 1.1 (Inter, Inter Tight, Onest)
 
 Текст однаковий у трьох пакетах шрифтів (перевірено порівнянням файлів).
