@@ -401,7 +401,9 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
 
   it("BUD-07@poc «Стани інтерфейсу» empty: «Регулярних платежів ще немає» with «Додати вручну» and the proposals", async () => {
     renderAt(PAGE, api({ "GET /v1/recurring/payments": { status: 200, body: { items: [] } } }).client);
-    const empty = await screen.findByRole("region", { name: "Регулярних платежів ще немає" });
+    // The proposals stand under the shared empty state, in the same card.
+    const empty = (await screen.findByRole("region", { name: "Регулярних платежів ще немає" }))
+      .parentElement!;
     expect(within(empty).getByRole("link", { name: "Додати вручну" }).getAttribute("href")).toBe(FORM);
     expect(within(empty).getByRole("button", { name: "Підтвердити: Megogo" })).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();

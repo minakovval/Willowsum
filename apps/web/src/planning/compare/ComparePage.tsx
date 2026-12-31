@@ -555,9 +555,25 @@ function Tables({
         </section>
       ) : null}
       <h2 className="ws-text-heading-3">{t(K("income.title"))}</h2>
-      <Table caption={t(K("income.title"))} columns={columns} rows={incomeRows} />
+      <div className="cmp-scroll" tabIndex={0} role="region" aria-label={t(K("income.title"))}>
+        <Table
+          caption={t(K("income.title"))}
+          columns={columns}
+          rows={incomeRows}
+          className="cmp-scroll-table"
+          cards={false}
+        />
+      </div>
       <h2 className="ws-text-heading-3">{t(K("expenses.title"))}</h2>
-      <Table caption={t(K("expenses.title"))} columns={columns} rows={expenseRows} />
+      <div className="cmp-scroll" tabIndex={0} role="region" aria-label={t(K("expenses.title"))}>
+        <Table
+          caption={t(K("expenses.title"))}
+          columns={columns}
+          rows={expenseRows}
+          className="cmp-scroll-table"
+          cards={false}
+        />
+      </div>
     </div>
   );
 }

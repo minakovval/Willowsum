@@ -525,7 +525,7 @@ describe("BUD-05@poc FR 4, FR 6, FR 13: the card", () => {
     )!;
     fireEvent.click(within(card).getByRole("button", { name: "Видалити" }));
     const dialog = await screen.findByRole("alertdialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити ціль" }));
     expect(await within(dialog).findByText(/Помилка/)).toBeTruthy();
   });
 });

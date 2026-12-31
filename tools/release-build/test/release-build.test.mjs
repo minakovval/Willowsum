@@ -148,14 +148,14 @@ test('CICD-12: every action is pinned to a full commit hash, every container ima
   }
 });
 
-test('CICD-05@cloud FR1: the registry repository is private, immutable-tagged, created by the owner root and never by CI', () => {
+test('CICD-05@cloud FR1: the registry repository is private, without the unsupported immutability flag, created by the owner root and never by CI', () => {
   const body = code(read('infra/start-owner/registry.tf'));
   assert.match(body, /resource "oci_artifacts_container_repository" "api"/);
   assert.doesNotMatch(body, /\b(count|for_each)\s*=/);
   assert.match(body, /compartment_id\s*=\s*local\.compartment_id\n/);
   assert.match(body, /display_name\s*=\s*local\.registry_repository\n/);
   assert.match(body, /is_public\s*=\s*false/);
-  assert.match(body, /is_immutable\s*=\s*true/);
+  assert.doesNotMatch(body, /is_immutable/, 'Oracle does not support the flag');
   assert.match(body, /freeform_tags\s*=\s*local\.tags/);
   assert.match(body, /lifecycle \{\s*prevent_destroy = true\s*\}/);
   assert.match(read('infra/start-owner/locals.tf'), /registry_repository\s+= "\$\{local\.name\}\/api"/);

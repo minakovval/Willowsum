@@ -122,6 +122,20 @@ describe("IMP-08@poc: the review's rows and counts", () => {
     ]);
   });
 
+  it("IMP-02@PoC FR 10: a row carries its currency mark where it is a code; a printed sign stays inside (#2411)", () => {
+    const r = review({ rows: [], unconfirmed: [], card: null });
+    const plan = readiness([r], []).files[0]!;
+    const mark = { text: "UAH", candidates: ["USD", "UAH"] };
+    const rows = reviewRows(
+      [event(2, { currencyMark: mark }), event(3, { currencyMark: { text: "$", candidates: ["USD"] } })],
+      analysis(),
+      r,
+      [],
+      plan,
+    );
+    expect(rows.map((x) => x.currencyMark)).toEqual([mark, undefined]);
+  });
+
   it("IMP-02@import FR 10: each row carries the parser's flags (currency-withdrawn) as codes; a row without flags has none", () => {
     const r = review({ rows: [], unconfirmed: [], card: null });
     const plan = readiness([r], []).files[0]!;

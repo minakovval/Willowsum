@@ -7,6 +7,7 @@ export {
   keyOfKeyword,
   keyOfMcc,
 } from "./dictionary.ts";
+export { keyOfKnownShop, keyOfMerchant } from "./known-shops.ts";
 export { carriedBack, carryTakes, staleMergeEvent, type CarriedCategory, type CarryRecord } from "./carry.ts";
 export {
   CATEGORY_SOURCES,

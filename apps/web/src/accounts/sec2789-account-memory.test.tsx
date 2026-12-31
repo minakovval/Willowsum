@@ -73,7 +73,7 @@ it("ENG-09@engine FR 1: a re-read after a failed deletion moves no choice to ano
   await chooseNetto();
   fireEvent.click(screen.getByRole("button", { name: "Видалити формат 1" }));
   const dialog = await screen.findByRole("alertdialog");
-  fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Видалити формат" }));
   await within(dialog).findByText("Не вдалося видалити. Спробуйте ще раз.");
   fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати" }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
@@ -202,7 +202,7 @@ it("ENG-09@engine FR 1: an editor open during a re-read that moved the columns s
   expect(chosen()).toContain("saldo");
   fireEvent.click(screen.getByRole("button", { name: "Видалити формат 1" }));
   const dialog = await screen.findByRole("alertdialog");
-  fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Видалити формат" }));
   await within(dialog).findByText("Не вдалося видалити. Спробуйте ще раз.");
   fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати" }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());

@@ -128,7 +128,7 @@ describe("ACC-07@accounts AC1, FR 1: the block lists what goes and what stays, w
       expect(within(block).getByText(w)).toBeTruthy();
     for (const w of ["Обліковий запис", "Вхід і наявні сесії", "Профіль і мова"])
       expect(within(block).getByText(w)).toBeTruthy();
-    expect(within(block).getByText(/не можна скасувати/)).toBeTruthy();
+    expect(within(block).getByText(/не можна відмінити/)).toBeTruthy();
     fireEvent.click(within(block).getByRole("button", { name: "Очистити всі дані" }));
     expect(confirmButton()).toHaveProperty("ariaDisabled", "true");
   });
