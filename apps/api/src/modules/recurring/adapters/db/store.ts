@@ -1,5 +1,6 @@
 import { Money } from "@willowsum/domain-kernel";
 import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
+import type { PaymentTerms } from "../../domain/index.ts";
 import type {
   RecurringTx,
   StoredHold,
@@ -13,7 +14,12 @@ import { enqueueHandOff } from "../queue/job.ts";
 const PAYMENT_COLUMNS = `id, name, type, frequency, expected_amount::text AS expected_amount, expected_currency AS currency,
   to_char(anchor_date, 'YYYY-MM-DD') AS anchor_date, to_char(end_date, 'YYYY-MM-DD') AS end_date, category_id,
   account_id, subscription, variable, merchant_id, source, to_char(created_on, 'YYYY-MM-DD') AS created_on, version,
-  current_amount::text AS current_amount, current_currency, to_char(kept_on, 'YYYY-MM-DD') AS kept_on`;
+  current_amount::text AS current_amount, current_currency, to_char(kept_on, 'YYYY-MM-DD') AS kept_on,
+  (SELECT json_agg(json_build_object('until', to_char(t.until_on, 'YYYY-MM-DD'), 'type', t.type,
+       'frequency', t.frequency, 'amount', t.expected_amount::text, 'currency', t.expected_currency, 'variable', t.variable,
+       'anchorDate', to_char(t.anchor_date, 'YYYY-MM-DD'), 'endDate', to_char(t.end_date, 'YYYY-MM-DD'),
+       'categoryId', t.category_id) ORDER BY t.until_on)
+     FROM payment_terms t WHERE t.household_id = payments.household_id AND t.payment_id = payments.id) AS former`;
 
 interface PaymentRow {
   id: string;
@@ -35,6 +41,7 @@ interface PaymentRow {
   current_amount: string | null;
   current_currency: string | null;
   kept_on: string | null;
+  former: (Omit<PaymentTerms, "expected"> & { amount: string; currency: string })[] | null;
 }
 
 const payment = (r: PaymentRow): StoredPayment => ({
@@ -58,6 +65,10 @@ const payment = (r: PaymentRow): StoredPayment => ({
       ? null
       : Money.of(r.current_amount, r.current_currency),
   keptOn: r.kept_on,
+  former: (r.former ?? []).map(({ amount, currency, ...terms }) => ({
+    ...terms,
+    expected: Money.of(amount, currency),
+  })),
 });
 
 interface RejectionRow {
@@ -166,9 +177,14 @@ export function recurringTx(q: HouseholdQueryRunner): RecurringTx {
       );
     },
     async moveCategory(householdId, sourceId, targetId) {
+      // FR 23: the former terms move too; a payment moved in either is returned once (one audit entry).
       const { rows } = await q.query<PaymentRow>(
-        `UPDATE payments SET category_id = $3, version = version + 1, updated_at = now()
-         WHERE household_id = $1 AND category_id = $2
+        `WITH moved AS (
+           UPDATE payment_terms SET category_id = $3 WHERE household_id = $1 AND category_id = $2
+           RETURNING payment_id)
+         UPDATE payments SET category_id = CASE WHEN category_id = $2 THEN $3 ELSE category_id END,
+           version = version + 1, updated_at = now()
+         WHERE household_id = $1 AND (category_id = $2 OR id IN (SELECT payment_id FROM moved))
          RETURNING ${PAYMENT_COLUMNS}`,
         [householdId, sourceId, targetId],
       );
@@ -176,14 +192,17 @@ export function recurringTx(q: HouseholdQueryRunner): RecurringTx {
     },
     async categoriesInUse(householdId, ids) {
       const { rows } = await q.query<{ category_id: string }>(
-        `SELECT DISTINCT category_id FROM payments WHERE household_id = $1 AND category_id = ANY($2::uuid[])`,
+        `SELECT category_id FROM payments WHERE household_id = $1 AND category_id = ANY($2::uuid[])
+         UNION SELECT category_id FROM payment_terms WHERE household_id = $1 AND category_id = ANY($2::uuid[])`,
         [householdId, ids],
       );
       return new Set(rows.map((r) => r.category_id));
     },
     async categoryPayments(householdId, categoryId) {
       const { rows } = await q.query<{ n: number }>(
-        `SELECT count(*)::int AS n FROM payments WHERE household_id = $1 AND category_id = $2`,
+        `SELECT count(*)::int AS n FROM (
+           SELECT id FROM payments WHERE household_id = $1 AND category_id = $2
+           UNION SELECT payment_id FROM payment_terms WHERE household_id = $1 AND category_id = $2) used`,
         [householdId, categoryId],
       );
       return rows[0]?.n ?? 0;
@@ -311,20 +330,69 @@ export function recurringTx(q: HouseholdQueryRunner): RecurringTx {
       );
       return payment(rows[0]!);
     },
-    async setCurrentAmount(householdId, id, before, after) {
-      // Compare and set: of two reads that find the same change, one writes it (and its audit entry).
+    async setCurrentAmount(householdId, id, before, after, version) {
+      // Compare and set: of two reads that find the same change, one writes it (and its audit entry). The version guards
+      // against a read from before an edit (FR 23) writing the amount of the terms the user has changed.
       const { rowCount } = await q.query(
         `UPDATE payments SET current_amount = $3::numeric, current_currency = $5, updated_at = now()
-         WHERE household_id = $1 AND id = $2 AND current_amount IS NOT DISTINCT FROM $4::numeric`,
+         WHERE household_id = $1 AND id = $2 AND current_amount IS NOT DISTINCT FROM $4::numeric AND version = $6`,
         [
           householdId,
           id,
           after.toDecimalString(),
           before === null ? null : before.toDecimalString(),
           after.currency,
+          version,
         ],
       );
       return (rowCount ?? 0) > 0;
+    },
+    async updatePayment(householdId, p, added) {
+      if (added)
+        await q.query(
+          `INSERT INTO payment_terms (household_id, id, payment_id, until_on, type, frequency, expected_amount,
+             expected_currency, variable, anchor_date, end_date, category_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+          [
+            householdId,
+            added.id,
+            p.id,
+            added.until,
+            added.type,
+            added.frequency,
+            added.expected.toDecimalString(),
+            added.expected.currency,
+            added.variable,
+            added.anchorDate,
+            added.endDate,
+            added.categoryId,
+          ],
+        );
+      const { rows } = await q.query<PaymentRow>(
+        `UPDATE payments SET name = $3, type = $4, frequency = $5, expected_amount = $6, expected_currency = $7,
+           anchor_date = $8, end_date = $9, category_id = $10, account_id = $11, subscription = $12, variable = $13,
+           current_amount = $14::numeric, current_currency = $15, version = version + 1, updated_at = now()
+         WHERE household_id = $1 AND id = $2
+         RETURNING ${PAYMENT_COLUMNS}`,
+        [
+          householdId,
+          p.id,
+          p.name,
+          p.type,
+          p.frequency,
+          p.expected.toDecimalString(),
+          p.expected.currency,
+          p.anchorDate,
+          p.endDate,
+          p.categoryId,
+          p.accountId,
+          p.subscription,
+          p.variable,
+          p.current?.toDecimalString() ?? null,
+          p.current?.currency ?? null,
+        ],
+      );
+      return payment(rows[0]!);
     },
     enqueueHandOff: (handOff) => enqueueHandOff(q, handOff),
   };

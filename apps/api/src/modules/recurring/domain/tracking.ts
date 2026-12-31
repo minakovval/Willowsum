@@ -1,5 +1,6 @@
 import { currencyInfo, Decimal, Money } from "@willowsum/domain-kernel";
 import { VARIABLE_AVERAGE_OF } from "./detect.ts";
+import type { PaymentTerms } from "./edit.ts";
 import type { PaymentType } from "./payments.ts";
 import { addDays, daysBetween, FREQUENCY_RULES, scheduleDate, type Frequency } from "./schedule.ts";
 
@@ -118,6 +119,11 @@ export interface TrackInput {
   readonly marks: ReadonlyMap<string, ChargeMark>;
   /** By date, then id; none another payment has taken. */
   readonly candidates: readonly Candidate[];
+  /**
+   * FR 23: the terms the payment had before its changes, oldest first, each with the candidates of those terms; the
+   * fields above rule the dates after the last one. Omitted — never changed.
+   */
+  readonly former?: readonly (PaymentTerms & { readonly candidates: readonly Candidate[] })[];
   /** The first day of transactions read: no charge before it. */
   readonly from: string;
   readonly today: string;
@@ -150,6 +156,8 @@ export interface TrackedCharge {
   readonly approximate: boolean;
   /** FR 9, FR 11: this charge changed the expected amount («▲» / «▼»). */
   readonly amountChange: AmountChange | null;
+  /** FR 23: set for a charge of terms the payment had before a change: its type and category then. */
+  readonly former?: Pick<PaymentTerms, "type" | "categoryId">;
 }
 
 export interface Tracking {
@@ -174,7 +182,17 @@ export interface Tracking {
   readonly hold: HoldState;
 }
 
+/** What one span of the schedule is matched by. */
+interface Span {
+  readonly base: Money;
+  readonly variable: boolean;
+  readonly candidates: readonly Candidate[];
+  /** FR 23: a former span's last day, type and category; null — the present terms. */
+  readonly former: PaymentTerms | null;
+}
+
 interface Slot {
+  readonly span: Span;
   readonly dueOn: string;
   /** The schedule's index: below 0 — before the anchor date. */
   readonly k: number;
@@ -214,31 +232,64 @@ export function pays(c: Candidate, expected: Money, late: boolean): boolean {
   return !late && c.category && close(c.value, expected);
 }
 
-/** The schedule's dates from `from` on, through the first one after today (and never after the end date). */
-function slots(input: TrackInput): Slot[] {
+/** A span's schedule dates from `from` on: through `until`, or else through the first one after `today`. */
+function slotsOf(
+  span: Span,
+  terms: Pick<TrackInput, "frequency" | "anchorDate" | "endDate">,
+  from: string,
+  today: string,
+): Slot[] {
+  const until = span.former?.until ?? null;
   // Near the first date by arithmetic, then exact by steps: an anchor centuries away costs no more than one near today.
-  const step = FREQUENCY_RULES[input.frequency].step;
+  const step = FREQUENCY_RULES[terms.frequency].step;
   const stepDays = "days" in step ? step.days : step.months * 30.4375;
-  let k = Math.round(daysBetween(input.anchorDate, input.from) / stepDays);
-  while (scheduleDate(input.anchorDate, input.frequency, k - 1) >= input.from) k -= 1;
-  while (scheduleDate(input.anchorDate, input.frequency, k) < input.from) k += 1;
+  let k = Math.round(daysBetween(terms.anchorDate, from) / stepDays);
+  while (scheduleDate(terms.anchorDate, terms.frequency, k - 1) >= from) k -= 1;
+  while (scheduleDate(terms.anchorDate, terms.frequency, k) < from) k += 1;
   const out: Slot[] = [];
   for (; ; k += 1) {
-    const dueOn = scheduleDate(input.anchorDate, input.frequency, k);
-    if (input.endDate !== null && dueOn > input.endDate) break;
+    const dueOn = scheduleDate(terms.anchorDate, terms.frequency, k);
+    if (terms.endDate !== null && dueOn > terms.endDate) break;
+    if (until !== null && dueOn > until) break;
     out.push({
+      span,
       dueOn,
       k,
-      nextDue: scheduleDate(input.anchorDate, input.frequency, k + 1),
-      expected: input.base,
+      nextDue: scheduleDate(terms.anchorDate, terms.frequency, k + 1),
+      expected: span.base,
       status: "expected",
       paid: null,
       markedOn: null,
       amountChange: null,
     });
-    if (dueOn > input.today) break;
+    if (until === null && dueOn > today) break;
   }
   return out;
+}
+
+/** The schedule: the former spans' dates, oldest first, then the present terms' (FR 23); one group per span. */
+function spans(input: TrackInput): { readonly present: Span; readonly groups: readonly Slot[][] } {
+  let from = input.from;
+  const groups: Slot[][] = [];
+  for (const terms of input.former ?? []) {
+    const span: Span = {
+      base: terms.expected,
+      variable: terms.variable,
+      candidates: terms.candidates,
+      former: terms,
+    };
+    groups.push(slotsOf(span, terms, from, input.today));
+    const next = addDays(terms.until, 1);
+    if (next > from) from = next;
+  }
+  const present: Span = {
+    base: input.base,
+    variable: input.variable,
+    candidates: input.candidates,
+    former: null,
+  };
+  groups.push(slotsOf(present, input, from, input.today));
+  return { present, groups };
 }
 
 const distance = (c: Candidate, dueOn: string) => Math.abs(daysBetween(dueOn, c.date));
@@ -258,18 +309,26 @@ function averageOf(amounts: readonly Money[]): Money {
  * it — after the anchor date, paid on or after the day the payment was added; a charge in another currency never does
  * (FR 12). A variable payment's is the average of its last 3 charges once it has 3.
  */
-function amountWalk(input: TrackInput) {
-  const paidAmounts: Money[] = [];
+function amountWalk(input: TrackInput, first: Span) {
+  let paidAmounts: Money[] = [];
+  let span = first;
   const state = {
-    expected: input.base,
+    expected: first.base,
     changes: [] as AmountChange[],
+    /** FR 23: another span starts from its own amount — the charges before it change nothing in it. */
+    enter(next: Span): void {
+      if (next === span) return;
+      span = next;
+      paidAmounts = [];
+      state.expected = next.base;
+    },
     learn(slot: Slot): AmountChange | null {
       const c = slot.paid;
       if (!c || c.converted || c.value === null) return null;
       paidAmounts.push(c.value);
       if (slot.k < 1 || c.date < input.createdOn) return null;
       const current = state.expected;
-      const next = input.variable
+      const next = slot.span.variable
         ? paidAmounts.length >= VARIABLE_AVERAGE_OF
           ? averageOf(paidAmounts)
           : current
@@ -305,20 +364,21 @@ function amountWalk(input: TrackInput) {
  *   «Залишити»: two (a weekly payment — three) make the payment «Можливо, скасований».
  */
 export function trackPayment(input: TrackInput): Tracking {
-  const all = slots(input);
-  const free = new Map(input.candidates.map((c) => [c.id, c]));
-  const byId = new Map(input.candidates.map((c) => [c.id, c]));
+  const { present, groups } = spans(input);
+  const all = groups.flat();
+  const first = all[0]?.span ?? present;
+  const taken = new Set<string>();
   const take = (slot: Slot, c: Candidate, status: ChargeStatus) => {
     slot.paid = c;
     slot.status = status;
-    free.delete(c.id);
+    taken.add(c.id);
   };
 
   // FR 20: the user's transactions first — no other charge takes them.
   for (const slot of all) {
     const mark = input.marks.get(slot.dueOn);
     if (mark?.kind === "settled") {
-      const c = byId.get(mark.transactionId);
+      const c = slot.span.candidates.find((x) => x.id === mark.transactionId);
       if (c) {
         take(slot, c, "paid-late");
         slot.markedOn = mark.markedOn;
@@ -330,13 +390,14 @@ export function trackPayment(input: TrackInput): Tracking {
   }
 
   // FR 8: on time, oldest first, each charge with the expected amount the charges before it left (FR 11).
-  let walk = amountWalk(input);
-  for (const slot of all) {
+  let walk = amountWalk(input, first);
+  const onTime = (slot: Slot) => {
+    walk.enter(slot.span);
     slot.expected = walk.expected;
     if (!slot.paid && slot.status !== "skipped") {
       let best: Candidate | null = null;
-      for (const c of free.values()) {
-        if (c.date > input.today || distance(c, slot.dueOn) > WINDOW_DAYS) continue;
+      for (const c of slot.span.candidates) {
+        if (taken.has(c.id) || c.date > input.today || distance(c, slot.dueOn) > WINDOW_DAYS) continue;
         if (!pays(c, slot.expected, false)) continue;
         // FR 8 «а без збігу мерчанта — тієї ж категорії»: the merchant's transaction first, then the closest.
         if (
@@ -349,27 +410,43 @@ export function trackPayment(input: TrackInput): Tracking {
       if (best) take(slot, best, "paid");
     }
     walk.learn(slot);
-  }
+  };
 
   // FR 8: an unpaid charge may take a later transaction of the merchant — after its window, until the next one's closes.
-  for (const slot of all) {
+  // `through` — the latest day such a transaction may have.
+  const late = (slot: Slot, through: string) => {
     // EC4: a charge before the day the payment was added is no miss — and is not paid late either.
-    if (slot.paid || slot.status === "skipped" || slot.dueOn < input.createdOn) continue;
+    if (slot.paid || slot.status === "skipped" || slot.dueOn < input.createdOn) return;
     const after = addDays(slot.dueOn, WINDOW_DAYS);
     const until = addDays(slot.nextDue, WINDOW_DAYS);
-    for (const c of free.values())
-      if (c.date > after && c.date <= until && c.date <= input.today && pays(c, slot.expected, true)) {
-        take(slot, c, "paid-late");
-        break;
-      }
+    const c = slot.span.candidates.find(
+      (x) =>
+        !taken.has(x.id) &&
+        x.date > after &&
+        x.date <= until &&
+        x.date <= through &&
+        pays(x, slot.expected, true),
+    );
+    if (c) take(slot, c, "paid-late");
+  };
+
+  // FR 23: a payment dated before a change stays with the terms of that day before the new ones are matched.
+  for (const group of groups) {
+    for (const slot of group) onTime(slot);
+    const through = group[0]?.span.former?.until;
+    if (through !== undefined)
+      for (const slot of group) late(slot, through < input.today ? through : input.today);
   }
+  for (const slot of all) late(slot, input.today);
 
   // FR 11: the expected amount once more over every payment, on time and late, oldest first.
-  walk = amountWalk(input);
+  walk = amountWalk(input, first);
   for (const slot of all) {
+    walk.enter(slot.span);
     slot.expected = walk.expected;
     slot.amountChange = walk.learn(slot);
   }
+  walk.enter(present);
   const { expected, changes } = walk;
 
   // FR 9, EC4: the statuses of the charges without a payment. FR 13: a held charge without one is not shown.
@@ -408,12 +485,14 @@ export function trackPayment(input: TrackInput): Tracking {
     markedOn: s.markedOn,
     approximate: s.paid?.approximate ?? false,
     amountChange: s.amountChange,
+    ...(s.span.former ? { former: { type: s.span.former.type, categoryId: s.span.former.categoryId } } : {}),
   }));
   const latestPaid = [...shown].reverse().find((s) => s.paid !== null);
   return {
     charges,
     expected,
-    amountChange: latestPaid?.amountChange ?? null,
+    // FR 23: the arrow of a former amount is not shown next to the one set since.
+    amountChange: latestPaid?.span === present ? latestPaid.amountChange : null,
     changes,
     missesInRow,
     state: missesInRow >= missesToFlag(input.frequency) ? "possibly-cancelled" : "active",

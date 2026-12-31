@@ -48,6 +48,28 @@ export const synthetic = [
     },
   }),
   defineSyntheticTable({
+    // BUD-07 FR 23: payment n (first — the rent) cost 600 through September.
+    table: "recurring.payment_terms",
+    perHousehold: 1,
+    *rows({ household, rng, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          id: rng.uuid(),
+          payment_id: key(household.id, "payment", i),
+          until_on: "2026-09-30",
+          type: "expense",
+          frequency: "month",
+          expected_amount: "600",
+          expected_currency: "EUR",
+          variable: "false",
+          anchor_date: "2026-09-05",
+          end_date: null,
+          category_id: null,
+        };
+    },
+  }),
+  defineSyntheticTable({
     table: "recurring.payments",
     perHousehold: NAMES.length,
     *rows({ household, rng, count }) {
