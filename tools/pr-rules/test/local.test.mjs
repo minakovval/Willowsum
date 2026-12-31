@@ -123,15 +123,16 @@ test('local: a fingerprints file with a test that names its requirement passes a
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-test('local: АН-11 — a process file without a new event in the log fails, with one it passes', () => {
+test('local: АН-11 — a process file without a new event passes, a broken added line fails', () => {
   const body = path.join(os.tmpdir(), `an11-body-${process.pid}.md`);
   fs.writeFileSync(body, BODY);
-  const bad = repo({ 'docs/process/x.json': '{}\n' });
+  const good = repo({ 'docs/process/x.json': '{}\n' });
+  const ok = run(good, ['--title', 'PRC-02: x', '--body-file', body]);
+  assert.equal(ok.code, 0, ok.stdout);
+  const bad = repo({ 'docs/process/x.json': '{}\n', [LOG]: 'not json\n' });
   const r = run(bad, ['--title', 'PRC-02: x', '--body-file', body]);
   assert.equal(r.code, 1, r.stdout);
-  assert.match(r.stdout, /adds no new event to docs\/process\/change-log\.jsonl/);
-  const good = repo({ 'docs/process/x.json': '{}\n', [LOG]: EVENT });
-  assert.equal(run(good, ['--title', 'PRC-02: x', '--body-file', body]).code, 0);
+  assert.match(r.stdout, /change-log\.jsonl: added line 1 is not valid JSON/);
   for (const d of [bad, good]) fs.rmSync(d, { recursive: true, force: true });
   fs.rmSync(body, { force: true });
 });

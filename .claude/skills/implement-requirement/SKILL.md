@@ -5,7 +5,7 @@ description: Implement one Willowsum product requirement (e.g. BUD-03, ACC-10, A
 
 # Implement a requirement
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-12-17
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-31
 
 Input: a requirement ID (or a small group from one module). Output: one pushed PR titled with the ID, local checks
 green, every acceptance criterion covered by a test. No change to `apps/` or `packages/` for a release whose design the
@@ -94,9 +94,10 @@ Open a draft PR with `.github/pull_request_template.md`: title `<ID>: <what>`; t
 create them); `docs/ops/integrations.md` updated for a new external service; the given attribution lines at the end.
 Every body has (template «Size estimate (SP)») `SP: N (P10 a · P50 b · P90 c рядків)` (from the plan row, whole numbers;
 without a row, your own estimate of the diff lines made before the work), `Рядок плану: wave-N.md №R` when from a plan
-row (waves 1–3: `poc-wave-N.md`), and `Вид роботи: робота` (or `дефект`, `накладні`, `зміна обсягу`). Decisions go into
-a **new** file `docs/decisions/log/YYYY-MM-DD-<slug>.md`: an owner decision as the lead reports it, a small detail as a «Рішення ведучого» line (format:
-`pr-pipeline` §2).
+row (waves 1–3: `poc-wave-N.md`), and `Вид роботи: робота` (or `дефект`, `накладні`, `зміна обсягу`). A small detail is
+a «Рішення ведучого» line in the PR body, not a file. An owner decision, as the lead reports it, gets a **new** file
+`docs/decisions/log/YYYY-MM-DD-<slug>.md` only for a standing permission or a product decision, or where AGENTS.md asks
+(format of both: `pr-pipeline` §2).
 
 **Self-check before the push** (once; on a light PR nobody else reads the code): run the `review-pr` checklist (§2, §3) on `git diff origin/main...HEAD` as a hostile
 reviewer (missing criteria, floats, hard-coded limits, scope leaks, personal data in logs) and the local secret-shaped
