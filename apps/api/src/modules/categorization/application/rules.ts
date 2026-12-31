@@ -1,4 +1,5 @@
 import { Money } from "@willowsum/domain-kernel";
+import type { PlacesPort } from "./places.ts";
 import {
   conditionKey,
   moved,
@@ -99,6 +100,8 @@ export interface RuleInputRow {
   readonly date: string;
   readonly amount: string;
   readonly currency: string;
+  /** BUD-14@main-flows FR 11: the currency of the purchase when the row names its own; null or absent — none. */
+  readonly originalCurrency?: string | null;
   readonly counterparty: string | null;
   readonly eligible: boolean;
   /** When the transaction was saved (UTC, microseconds). */
@@ -120,6 +123,8 @@ export interface RuleInputRow {
 }
 
 export interface RuleDeps {
+  /** BUD-14@main-flows FR 11: the base of places (the import's sources); absent — none. */
+  readonly places?: PlacesPort;
   readonly categories: CategoryFactsPort;
   /** Whether the account is one of the space's (module accounts' directory). */
   readonly accounts: {

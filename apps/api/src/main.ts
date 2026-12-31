@@ -907,6 +907,8 @@ const server = buildServer({
                 accounts: createAccountDirectory(databases.for("accounts")),
                 merchants: createMerchantDirectory(databases.for("merchants")),
                 inputs: createTransactionRuleInputs(databases.for("transactions")),
+                // BUD-14@main-flows FR 11: «Поставити категорії транзакціям без категорії» looks up places too.
+                ...(config.placesDir !== undefined ? { placesDir: config.placesDir } : {}),
                 // BUD-14 b2: the tags action of a rule in «Застосувати до N наявних…».
                 tags: createTransactionRuleTags({
                   db: databases.for("transactions"),
@@ -1259,6 +1261,7 @@ if (config.role === "worker") {
       clearData,
       importedAccounts,
       loanInterest,
+      config.placesDir,
     ),
     // A space being cleared is still visited after its record is gone: its job and its retries are in its queue.
     households: workerHouseholds(() => spaces.spaceIds(), clearData ? erasureLogPort : undefined, {

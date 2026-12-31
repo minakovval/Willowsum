@@ -1,4 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
@@ -28,6 +31,7 @@ import {
 import { fakeFlags, principalHeader } from "./http.ts";
 import { leakNumber, leakText } from "./leak-text.ts";
 import { seedPostingAccount } from "./posting-account-rows.ts";
+import { writePlacesBase } from "./places-base.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { testParts, testServer } from "./test-server.ts";
 
@@ -256,7 +260,7 @@ const statement = (rows: readonly (readonly [string, string, string, string, str
 };
 
 /** Passes of the worker as main.ts wires it until the space's events are dispatched and its jobs have ended. */
-async function runWorker(householdId: string): Promise<void> {
+async function runWorker(householdId: string, placesDir?: string): Promise<void> {
   for (let pass = 0; pass < 50; pass++) {
     const { rows } = await db.owner.query(
       `SELECT (SELECT count(*) FROM categorization.jobs WHERE household_id = $1 AND state IN ('queued', 'running'))
@@ -266,7 +270,16 @@ async function runWorker(householdId: string): Promise<void> {
     );
     if (Number(rows[0].n) === 0) return;
     const worker = createWorker({
-      ...workerQueues(db.databases, { isEnabled }),
+      ...workerQueues(
+        db.databases,
+        { isEnabled },
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        placesDir,
+      ),
       households: async () => [householdId],
       concurrency: 20,
     });
@@ -872,7 +885,7 @@ describe("BUD-14@main-flows: the directory of known shops at import", () => {
   it("BUD-14@main-flows AC18: a user's rule, the merchant's manual category and a category «з файлу» win over the directory", async () => {
     const space = await newSpace("UAH");
     // Only the directory knows these three (no keyword).
-    const names = ["Biedronka 4471", "Petroprix", "Plenoil"] as const;
+    const names = ["Biedronka 4471", "Petroprix", "Lewiatan"] as const;
     await importedMore(
       space,
       names.map((name, i) => [day(i + 1), name, "", "", "-50,00"] as const),
@@ -907,5 +920,108 @@ describe("BUD-14@main-flows: the directory of known shops at import", () => {
         categoryId: gifts,
         source,
       });
+  });
+});
+
+describe("BUD-14@main-flows: the base of places at import", () => {
+  const day = (n: number) => `${String(n).padStart(2, "0")}.05.2026 10:00:00`;
+  const HEADER_OWN =
+    "Дата i час операції;Контрагент;MCC;Категорія банку;Сума в валюті картки (UAH);Сума в валюті операції;Валюта операції;Залишок після операції";
+  /** `[merchant, amount, purchase currency or "", mcc, bank category]`, the n-th row on the n-th of May. */
+  type Row = readonly [string, string, string, string?, string?];
+  async function imported(space: Space, dir: string, rows: readonly Row[], first = 1) {
+    let balance = 10000;
+    const lines = rows.map(([name, amount, currency, mcc = "", bank = ""], i) => {
+      balance += Number(amount.replace(",", "."));
+      const own = currency ? [amount, currency] : ["", ""];
+      return [day(first + i), name, mcc, bank, amount, ...own, balance.toFixed(2).replace(".", ",")].join(
+        ";",
+      );
+    });
+    await applied(space, "card.csv", csv([HEADER_OWN, ...lines]));
+    await runWorker(space.householdId, dir);
+  }
+  const at = (space: Space, name: string, n: number) =>
+    categorized(space, name, `2026-05-${String(n).padStart(2, "0")}`);
+  const none = { categoryId: null, source: "none" };
+
+  let dir: string;
+  beforeAll(async () => {
+    dir = mkdtempSync(path.join(tmpdir(), "ws-places-it-"));
+    await writePlacesBase(dir, {
+      PL: {
+        "Zielony Koszyk": ["cafes", "cafes"],
+        "Pietruszka Bis": ["cafes", "groceries"],
+        "Kwiaciarnia Test": [...Array<"cafes">(9).fill("cafes"), "other"],
+        Rozetka: ["cafes"],
+        Express: ["cafes"],
+        Mercadona: ["cafes"],
+        "Kantyna Testowa": ["cafes"],
+      },
+      UA: { "Zielony Koszyk": ["cafes"] },
+    });
+  });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  it("BUD-14@main-flows AC19, AC20, AC21: an expense with its own purchase currency gets the one category all places of the name there have, «за словником»; anything less gets none", async () => {
+    const space = await newSpace("UAH");
+    const rows: readonly Row[] = [
+      ["Zielony Koszyk", "-50,00", "PLN"],
+      ["Pietruszka Bis", "-50,00", "PLN"],
+      ["Kwiaciarnia Test", "-50,00", "PLN"],
+      ["Nieznany Sklep", "-50,00", "PLN"],
+      // No currency of its own: the account's currency proves no place (the name is in Ukraine's file).
+      ["Zielony Koszyk", "-50,00", ""],
+      // Another country's currency; income; known to the directory and given nothing; a generic word.
+      ["Zielony Koszyk", "-50,00", "CZK"],
+      ["Zielony Koszyk", "75,00", "PLN"],
+      ["Rozetka", "-50,00", "PLN"],
+      ["Express", "-50,00", "PLN"],
+    ];
+    await imported(space, dir, rows);
+    expect(await at(space, "Zielony Koszyk", 1)).toMatchObject({
+      categoryId: await categoryId(space, "Кафе і ресторани"),
+      source: "dictionary",
+    });
+    for (const [i, [name]] of rows.entries())
+      if (i > 0) expect(await at(space, name, i + 1), `${i} ${name}`).toMatchObject(none);
+  });
+
+  it("BUD-14@main-flows AC22: the MCC, the bank's category, the directory, a keyword and the user's rule win over the base", async () => {
+    const space = await newSpace("UAH");
+    const gifts = await categoryId(space, "Подарунки");
+    const rule = await call(space, "POST", "/v1/category-rules", {
+      conditions: [{ field: "merchant", operator: "contains", value: "Kantyna" }],
+      categoryId: gifts,
+    });
+    expect(rule.statusCode, rule.body).toBe(201);
+    await imported(space, dir, [
+      ["Zielony Koszyk", "-50,00", "PLN", "5411"],
+      ["Zielony Koszyk", "-50,00", "PLN", "", "Супермаркети"],
+      ["Mercadona", "-50,00", "PLN"],
+      ["Kantyna Testowa", "-50,00", "PLN"],
+    ]);
+    const groceries = await categoryId(space, "Продукти");
+    expect(await at(space, "Zielony Koszyk", 1)).toMatchObject({
+      categoryId: groceries,
+      source: "dictionary",
+    });
+    expect(await at(space, "Zielony Koszyk", 2)).toMatchObject({ categoryId: groceries, source: "bank" });
+    expect(await at(space, "Mercadona", 3)).toMatchObject({ categoryId: groceries, source: "dictionary" });
+    expect(await at(space, "Kantyna Testowa", 4)).toMatchObject({ categoryId: gifts, source: "rule" });
+  });
+
+  it("BUD-14@main-flows AC23: without a base, or with a broken one, the import is applied and the row stays «Без категорії»", async () => {
+    const broken = mkdtempSync(path.join(tmpdir(), "ws-places-broken-"));
+    try {
+      writeFileSync(path.join(broken, "index.json"), "{");
+      for (const [i, where] of [path.join(broken, "absent"), broken].entries()) {
+        const space = await newSpace("UAH");
+        await imported(space, where, [["Zielony Koszyk", "-50,00", "PLN"]], 10 + i);
+        expect(await at(space, "Zielony Koszyk", 10 + i)).toMatchObject(none);
+      }
+    } finally {
+      rmSync(broken, { recursive: true, force: true });
+    }
   });
 });

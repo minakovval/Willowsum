@@ -164,7 +164,7 @@ openssl s_client -connect app.mirasum.com:443 -tls1_1 </dev/null 2>&1 | grep -i 
 | `WS_FILE_LINK_KEY` | секрет: `openssl rand -base64 32`, один раз | файлів та імпорту немає |
 | три `WS_ERASURE_LOG_*` | «Живий журнал стирань» нижче | «Очистити всі дані» не виконується |
 
-Не став: `WS_DB_HOST`, `WS_DB_SSL` і `WS_TRUSTED_PROXY_HOPS` (їх задає compose), `WS_ERASURE_ADMIN_URL` (лише `worker.env`), `WS_KMS_KEY_FILE` і `WS_FILES_DIR` (лише для розробки), `WS_ACCESS_CHECK` (доки не ввімкнено Cloudflare Access).
+Не став: `WS_DB_HOST`, `WS_DB_SSL` і `WS_TRUSTED_PROXY_HOPS` (їх задає compose), `WS_ERASURE_ADMIN_URL` (лише `worker.env`), `WS_KMS_KEY_FILE`, `WS_FILES_DIR` і `WS_PLACES_DIR` (лише для розробки), `WS_ACCESS_CHECK` (доки не ввімкнено Cloudflare Access).
 
 **Живий журнал стирань (#2166).** Записи про стирання лежать поза базою, у відрі `willowsum-production-erasure-log` (Мадрид): по одному об'єкту на запис, сервер їх лише додає, перелічує й читає, правило зберігання не дає видалити чи змінити запис 34 дні, а правила видалення за строком немає. Копія у Франкфурті з'явиться лише разом із копіями бази (`backup_region_enabled`, Q-065). Без релізу з живим адаптером і без цих налаштувань розгорнутий процес відмовляє закрито, тож «Очистити всі дані» не виконується; локальний файл `WS_ERASURE_LOG_DIR` на сервері не використовується, ні змінну, ні теку не задають. Порядок увімкнення:
 
