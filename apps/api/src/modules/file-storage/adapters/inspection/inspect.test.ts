@@ -342,6 +342,13 @@ describe("CSV and TSV with text above the table (IMP-01@poc FR 3, FR 13; #2299)"
     }
   });
 
+  it("IMP-01@poc FR 13: the table is looked for only in the bounded sample", async () => {
+    const prose = (n: number) => Array.from({ length: n }, () => "text");
+    expect(await rejectionOfLines([...prose(200), ...table(";")])).toBe("UNSUPPORTED_FORMAT");
+    expect(await rejectionOfLines(["x".repeat(64 * 1024), ...table(";")])).toBe("UNSUPPORTED_FORMAT");
+    await expect(inspectLines([...prose(190), ...table(";")])).resolves.toMatchObject({ rows: 194 });
+  });
+
   it("IMP-01@poc FR 3: prose and source code are still «Формат не підтримується»", async () => {
     for (const lines of [
       ["Dear customer", "your statement is ready", "please log in to read it"],
