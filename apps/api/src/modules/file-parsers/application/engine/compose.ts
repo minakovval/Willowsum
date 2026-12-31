@@ -1,5 +1,6 @@
 // The steps of the engine after the file is cut into cells: each table searched, then the accounts over all of them,
 // then the status and the open fields of the file (ENG-08 FR 1, FR 6-FR 9; ENG-05 FR 5; ENG-07 FR 2).
+import { oneWay } from "../../domain/engine/facts/ties.ts";
 import {
   AccountsError,
   columnLine,
@@ -519,8 +520,9 @@ function accountsOf(
       if (currency !== null) currencies.set(record, currency);
     }
     const chrono = reading?.chronological ?? null;
-    const rising = !!chrono && chrono.every((record, i) => i === 0 || record > chrono[i - 1]!);
-    const falling = !!chrono && chrono.every((record, i) => i === 0 || record < chrono[i - 1]!);
+    const way = chrono && oneWay(chrono, (record) => records[record]?.moment);
+    const rising = !!way?.rising;
+    const falling = !!way?.falling;
     return {
       headerRecords: table.headerRecords,
       firstRecord: table.firstRecord,

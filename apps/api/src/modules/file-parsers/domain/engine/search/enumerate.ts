@@ -166,6 +166,89 @@ export function heldLinks(
   return walks[0]!.held >= walks[1]!.held ? walks[0]! : walks[1]!;
 }
 
+/** Whether the amounts of a link can make this change, its fees beside them or not. */
+const moves = (change: bigint, pending: readonly Pending[], fee: bigint, budget: Budget): boolean =>
+  fits(change, pending, budget) ||
+  (fee !== 0n && (fits(change + fee, pending, budget) || fits(change - fee, pending, budget)));
+
+interface Columns {
+  readonly table: Table;
+  readonly amounts: readonly Scaled[];
+  readonly unread: readonly (readonly boolean[])[];
+  readonly balance: Scaled;
+  readonly fees: Scaled | null;
+  readonly parts: readonly string[] | null;
+  readonly budget: Budget;
+}
+
+/**
+ * The neighbouring rows of one moment from place `from`, which may be listed in another order (ENG-06 FR 3). `ends` is
+ * given only where the listed order does not hold and another still may: each balance before a row, with any sign, is
+ * the one before the run or that of another of its rows. Where nothing stands before the run, one row may be its first.
+ * A condition every true order meets, checked in linear work.
+ */
+function runOfMoment(
+  { table, amounts, unread, balance, fees, parts, budget }: Columns,
+  rowAt: (place: number) => number,
+  from: number,
+  rows: number,
+  before: ReadonlySet<bigint> | null,
+): { readonly end: number; readonly ends: ReadonlySet<bigint> | null } {
+  const moment = table.moments[rowAt(from)];
+  const part = parts?.[rowAt(from)];
+  let end = from + 1;
+  while (end < rows && table.moments[rowAt(end)] === moment && parts?.[rowAt(end)] === part) end++;
+  const no = { end, ends: null };
+  if (end - from < 2) return no;
+  const run: { printed: bigint; sizes: bigint[]; fee: bigint }[] = [];
+  const printed = new Map<bigint, number>();
+  for (let n = from; n < end; n++) {
+    const row = rowAt(n);
+    const value = table.unsettled[row] ? null : balance[row];
+    if (value === null || value === undefined || unread.some((column) => column[row])) return no;
+    const sizes = amounts.map((column) => size(column[row] ?? 0n)).filter((amount) => amount !== 0n);
+    run.push({ printed: value, sizes, fee: size(fees?.[row] ?? 0n) });
+    printed.set(value, (printed.get(value) ?? 0) + 1);
+  }
+  // The listed order comes first: where it holds, the run is read like any other rows.
+  let at = before;
+  const listed = run.every((row) => {
+    const sizes = row.sizes.map((amount) => ({ amount, optional: false }));
+    const holds = at === null || [...at].some((end) => moves(row.printed - end, sizes, row.fee, budget));
+    at = new Set([row.printed]);
+    return holds;
+  });
+  // It holds only if the link after the run does: rows that leave a balance and come back to it may start anywhere.
+  const followed = () => {
+    const sizes: Pending[] = [];
+    let fee = 0n;
+    for (let n = end; n < rows && parts?.[rowAt(n)] === part; n++) {
+      const row = rowAt(n);
+      if (unread.some((column) => column[row])) break;
+      for (const column of amounts) {
+        const amount = size(column[row] ?? 0n);
+        if (amount !== 0n) sizes.push({ amount, optional: table.optional[row]! });
+      }
+      fee += size(fees?.[row] ?? 0n);
+      const next = table.unsettled[row] ? null : balance[row];
+      if (next !== null && next !== undefined) return moves(next - run.at(-1)!.printed, sizes, fee, budget);
+    }
+    return true;
+  };
+  if (listed && followed()) return no;
+  let firsts = before === null ? 1 : 0;
+  for (const row of run) {
+    let befores = [row.printed];
+    for (const amount of row.sizes) befores = befores.flatMap((value) => [value - amount, value + amount]);
+    if (row.fee !== 0n) befores = befores.flatMap((value) => [value, value - row.fee, value + row.fee]);
+    const led = befores.some(
+      (value) => before?.has(value) || (printed.get(value) ?? 0) > (value === row.printed ? 1 : 0),
+    );
+    if (!led && firsts-- === 0) return no;
+  }
+  return { end, ends: new Set(printed.keys()) };
+}
+
 /** One order of the rows: a link holds when the amounts between two printed balances can make their difference. */
 function walk(
   table: Table,
@@ -200,9 +283,17 @@ function walk(
   let turn = 0;
   let atBreak: { change: bigint; sum: bigint } | null = null;
   let sum = 0n;
-  for (let n = 0; n < rows; n++) {
+  const rowAt = (n: number) => {
     const place = reverse ? rows - 1 - n : n;
-    const row = order ? order[place]! : place;
+    return order ? order[place]! : place;
+  };
+  /** After a run of one moment that may follow another order: the balances it may end on. */
+  let ends: ReadonlySet<bigint> | null = null;
+  /** Where the run last looked at ends: no part of it is looked at again. */
+  let looked = 0;
+  const view = { table, amounts, unread, balance, fees, parts, budget };
+  for (let n = 0; n < rows; n++) {
+    const row = rowAt(n);
     budget.rows--;
     if (parts && parts[row] !== part) {
       part = parts[row]!;
@@ -211,6 +302,23 @@ function walk(
       fee = 0n;
       sum = 0n;
       unknown = false;
+      ends = null;
+    }
+    if (n >= looked && pending.length === 0 && !unknown && table.moments[row] !== undefined) {
+      const run = runOfMoment(view, rowAt, n, rows, ends ?? (previous === null ? null : new Set([previous])));
+      looked = run.end;
+      if (run.ends) {
+        budget.rows -= run.end - n - 1;
+        ends = run.ends;
+        previous = null;
+        exact = false;
+        n = run.end - 1;
+        at = rowAt(n);
+        since = n;
+        fee = 0n;
+        sum = 0n;
+        continue;
+      }
     }
     if (unread.some((column) => column[row])) unknown = untold = true;
     if (unreadBalance[row]) untold = true;
@@ -225,11 +333,17 @@ function walk(
     // A row that may have moved no money prints a balance that proves nothing.
     const printed = table.unsettled[row] ? null : balance[row];
     if (printed === null || printed === undefined) continue;
-    if (previous !== null && !unknown) {
+    if (ends !== null && !unknown) {
+      // Which of them the run ended on is not told: the link breaks nothing while one of them fits, and counts nowhere.
+      if (![...ends].some((end) => moves(printed - end, pending, fee, budget))) {
+        const [from, to] = [table.data[at]!, table.data[row]!].sort((a, b) => a - b);
+        broken ??= { from: from!, to: to! };
+        atBreak ??= { change: printed - [...ends][0]!, sum };
+        if (!toEnd) break;
+      }
+    } else if (previous !== null && !unknown) {
       const change = printed - previous;
-      const holds =
-        fits(change, pending, budget) ||
-        (fee !== 0n && (fits(change + fee, pending, budget) || fits(change - fee, pending, budget)));
+      const holds = moves(change, pending, fee, budget);
       links++;
       if (pending.length > 1 || n - since > 1) exact = false;
       if (holds && pending.length > 0) held++;
@@ -243,6 +357,7 @@ function walk(
       }
     }
     previous = printed;
+    ends = null;
     at = row;
     since = n;
     pending = [];

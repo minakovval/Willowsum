@@ -5,6 +5,7 @@ import { AMOUNT_MAX_INTEGER_DIGITS, AMOUNT_MAX_SCALE, type Decimal } from "@will
 import type { LedgerRecord, RecordLedger } from "../ledger.ts";
 import type { BalanceMeaning, Unavailable } from "./figure-types.ts";
 import { FactsError } from "./rule.ts";
+import { timeOrder } from "./ties.ts";
 
 export const CHECK_KINDS = [
   "opening-balance",
@@ -79,6 +80,11 @@ export interface FigureComparison extends Scope {
   readonly records?: readonly number[];
   /** The operations of this account and currency, where the file holds several: an end balance is one of their ends. */
   readonly operations?: readonly number[];
+  /**
+   * The two operations at the ends of the chain, where rows of one printed moment were put in the order of their
+   * balances (ENG-06 FR 3): the file order no longer says which rows those are.
+   */
+  readonly ends?: readonly number[];
   /** The number the file prints in a cell, read by the file's rule: what a reference to one cell is checked against. */
   readonly cellAt?: (record: number, column: number) => Decimal | null;
 }
@@ -124,7 +130,8 @@ const isExact = (value: Decimal): boolean =>
  * keeps file order, which may run from old to new or from new to old, so either end may hold the opening or the
  * closing balance; a row between them holds neither.
  */
-function isEndBalance(ledger: Ledger, record: LedgerRecord, operations?: readonly number[]): boolean {
+function isEndBalance(ledger: Ledger, record: LedgerRecord, { operations, ends }: FigureComparison): boolean {
+  if (ends) return ends.includes(record.index);
   const own = operations
     ? [...operations].sort((a, b) => a - b).map((i) => ledger.records[i])
     : ledger.records;
@@ -139,16 +146,11 @@ function isEndBalance(ledger: Ledger, record: LedgerRecord, operations?: readonl
  * printed figure. In an operation only its printed balance is one, never its own amount, and only at an end of the
  * file.
  */
-function isPrintedAt(
-  ledger: Ledger,
-  record: LedgerRecord,
-  { kind, operations }: FigureComparison,
-  value: Decimal,
-): boolean {
+function isPrintedAt(ledger: Ledger, record: LedgerRecord, input: FigureComparison, value: Decimal): boolean {
   const same = (read: Decimal | null) => read !== null && read.equals(value);
   if (record.class === "operation") {
-    const balanceKind = kind === "opening-balance" || kind === "closing-balance";
-    return balanceKind && same(record.balance) && isEndBalance(ledger, record, operations);
+    const balanceKind = input.kind === "opening-balance" || input.kind === "closing-balance";
+    return balanceKind && same(record.balance) && isEndBalance(ledger, record, input);
   }
   const figureLine =
     record.class === "unrecognised"
@@ -231,7 +233,14 @@ export function checkBalanceChain(
     since = null;
     hole = false;
   };
-  for (const index of input.records) {
+  // ENG-06 FR 3: operations of one printed moment are linked in the order their balances follow.
+  const ordered = timeOrder(
+    ledger.records,
+    input.records,
+    input.balancePlace ?? "after",
+    input.balanceMeans ?? "money",
+  ).sequence;
+  for (const index of ordered) {
     const record = ledger.records[index];
     if (record?.class !== "operation" || (record.amount === null && !input.unread) || seen.has(index)) {
       throw new FactsError("CHAIN_RECORD_INVALID", index);

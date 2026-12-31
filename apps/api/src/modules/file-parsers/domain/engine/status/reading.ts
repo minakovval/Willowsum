@@ -4,6 +4,7 @@
 import { Decimal } from "@willowsum/domain-kernel";
 
 import type { BalanceMeaning } from "../direction/decide.ts";
+import { oneWay } from "../facts/ties.ts";
 import type { BalancePlace, CheckKind } from "../facts/checks.ts";
 import type { LedgerRecord, RecordLedger } from "../ledger.ts";
 import type { DecimalMark } from "../numbers/parse.ts";
@@ -273,8 +274,10 @@ export function statusOf(input: ReadingStatusInput): FileStatus {
   const chrono = reading.chronological;
   const unread = unreadOf(input);
   const byRecord = new Map(reading.operations.map((operation) => [operation.record, operation]));
-  const rising = !!chrono && chrono.every((record, i) => i === 0 || record > chrono[i - 1]!);
-  const falling = !!chrono && chrono.every((record, i) => i === 0 || record < chrono[i - 1]!);
+  const moments = new Map(reading.ledger.records.map((record) => [record.index, record.moment]));
+  const way = chrono && oneWay(chrono, (record) => moments.get(record));
+  const rising = !!way?.rising;
+  const falling = !!way?.falling;
   // An unread row has a place only in a file that runs one way; elsewhere no balance is placed.
   const placed = !!chrono && (unread.length === 0 || rising !== falling);
   const order = [...(chrono ?? byRecord.keys()), ...unread];

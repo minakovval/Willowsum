@@ -88,6 +88,8 @@ export interface LedgerRecord {
   /** The figures read from the record's cells, whatever its class; null where none was read. */
   readonly amount: Decimal | null;
   readonly balance: Decimal | null;
+  /** The printed date and time of the row, where it prints a time of day. Never persisted and never logged. */
+  readonly moment?: string;
 }
 
 export interface OpenState {

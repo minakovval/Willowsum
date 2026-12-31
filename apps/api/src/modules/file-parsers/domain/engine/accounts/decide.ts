@@ -7,6 +7,7 @@ import { DomainError } from "@willowsum/domain-kernel";
 import { chainDoubts } from "../direction/chain.ts";
 import type { Check } from "../facts/checks.ts";
 import { makeRule, type Rule } from "../facts/rule.ts";
+import { timeOrder } from "../facts/ties.ts";
 import { chainOf, mergeParts } from "./merge.ts";
 import { compact, isOtherNumber, isPeriodName } from "./identity.ts";
 import type { AccountsInput, FileMark, SkippedSheet } from "./input.ts";
@@ -111,7 +112,14 @@ function holds(input: AccountsInput, part: Part): boolean {
   if (chain?.state !== "passed" || chain.unlinked.length > 1) return false;
   const records = part.records.map((index) => input.ledger.records[index]!);
   if (part.order === "newest-first") records.reverse();
-  const unlinked = new Set(chain.unlinked);
+  // Rows ordered by their balances are no evidence for them (ENG-06 FR 4).
+  const { moved } = timeOrder(
+    input.ledger.records,
+    records.map((record) => record.index),
+    "after",
+    "money",
+  );
+  const unlinked = new Set([...chain.unlinked, ...moved]);
   const linked = records.filter((record) => !unlinked.has(record.index));
   const doubts = chainDoubts({
     links: linked.length,
