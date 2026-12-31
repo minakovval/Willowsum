@@ -62,6 +62,7 @@ import {
   type SharedWalk,
 } from "./enumerate.ts";
 import { feeCell, isNet, isRateOrNumber, looseFee, uncheckedFees, type FeeCell } from "./fee.ts";
+import { isNoAmount, rateProofOf } from "./rate-proof.ts";
 import {
   moneyOf,
   unreadCurrencyOf,
@@ -454,6 +455,8 @@ interface Read {
     /** The signs it and its twin give, with the printed ends and without. */
     readonly signs?: readonly [readonly string[], readonly string[]];
   };
+  /** The printed rate proves the amount column, where no balance chain does (ENG-05 FR 4). */
+  readonly byRate?: boolean;
   /** Nothing tells whether the amounts hold the fee; `twin` is the other reading where it may be the true one. */
   readonly feeOpen?: boolean;
   readonly twin?: Read | undefined;
@@ -941,7 +944,43 @@ function answeredRoles(table: Table, roles: RoleSet): RoleSet {
   return roles;
 }
 
+/**
+ * The set the chain or the printed ends prove, else the one the printed rate proves (ENG-05 FR 4). Where the two name
+ * different columns neither is taken: the person says which.
+ */
 function choose(context: Context, found: Enumeration): Chosen {
+  const own = chooseByProof(context, found);
+  const { input, table, work } = context;
+  if (input.answers?.roles || found.exhausted || work.cut) return own;
+  const proof = rateProofOf(input.cells, table);
+  if (!proof || own.amount === proof.amount) return own;
+  const asked = { ...own, read: null, amount: null, rivals: [], stuck: undefined };
+  if (own.amount !== null) return asked;
+  const other = found.survivors.some((set) => {
+    if (set.amount === proof.amount) return false;
+    const read = judgeFee(context, set);
+    return !read || read.chain.state === "holds";
+  });
+  if (other) return own;
+  // A balance that does not add up with the column proves nothing either way: the column is read without it.
+  let set = { amount: proof.amount, balance: proof.balance };
+  let read = judgeFee(context, set, true);
+  if (set.balance !== null && read?.chain.state !== "holds") {
+    set = { ...set, balance: null };
+    read = judgeFee(context, set, true);
+  }
+  if (!read || read.operations.length === 0) return own;
+  return {
+    read: { ...read, byRate: true },
+    amount: set.amount,
+    balance: set.balance,
+    rivals: [read],
+    live: [set],
+    asked: askedByAny([read]),
+  };
+}
+
+function chooseByProof(context: Context, found: Enumeration): Chosen {
   const roles = context.input.answers?.roles;
   if (roles) {
     const read = judgeFee(context, answeredRoles(context.table, roles), true);
@@ -1701,6 +1740,7 @@ function currencyOf(
       amount: read.set.amount,
       balance: read.set.balance,
       chain,
+      byRate: read.byRate ?? false,
       parts: parts && new Map(table.data.map((record, row) => [record, parts[row]!])),
       unverified: direction.unlinked.map((row) => read.operations[row]!.index),
       operations: [...read.operations, ...read.aside]
@@ -2120,7 +2160,12 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
   open.push(...oldYearField(context, read, seen.amounts, own?.money.typable ?? [], states));
   if (amount === null) {
     const live = chosen.live.map((set) => set.amount);
-    open.push({ field: "amount", variants: amountVariants(context.sides, seen.amounts, live) });
+    const all = amountVariants(context.sides, seen.amounts, live);
+    // A rate, a merchant code or a running balance is not offered as the amount, unless nothing else is left.
+    const offered = all.filter((one) =>
+      columnsOfAmount(one).every((column) => !isNoAmount(input.cells, table, column, balance)),
+    );
+    open.push({ field: "amount", variants: offered.length > 0 ? offered : all });
   }
   if (balance === undefined) {
     const live = chosen.live.map((set) => set.balance);
@@ -2176,6 +2221,7 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
       balance,
       basis: person ? "person" : chosen.unproven ? "strong" : "proof",
       sides,
+      ...(read?.byRate && { because: "printed-rate" as const }),
       sidesBy: direction?.rows.some((row) => row.amount && row.rule.basis === "person") ? "person" : "proof",
       date,
     },

@@ -105,6 +105,8 @@ export interface MoneyInput {
   readonly balance: ColumnIndex | null | undefined;
   /** The balance chain proves the amount column: the account then holds one currency. */
   readonly chain: boolean;
+  /** The printed rate proves the amount column (ENG-05 FR 2): its own code is the account's, as with the chain. */
+  readonly byRate?: boolean;
   /** By record, the currency whose own chain the record stands in, where the chain proves several. */
   readonly parts?: ReadonlyMap<number, string> | null;
   /** Records the chain does not verify: no balance stands before them. */
@@ -499,8 +501,11 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
       );
     });
   let proven: string | null = null;
+  const byColumn = !!input.byRate && headerCode !== null;
   if (doubted || parts) {
     // Stays open.
+  } else if (byColumn) {
+    proven = signDiffers ? null : sole(fileCodes);
   } else if (!chain) {
     const code = sole([...new Set([...fileCodes, ...rowCodes])]);
     if (!differs && (fileCodes.length > 0 || everyRowOwn)) proven = code;
@@ -515,7 +520,8 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
   }
   // A balance chain proves no code against what stands beside the figures themselves: «грн» in some rows and «€» in
   // others is two monies, whatever the balance column or the chosen account says (ENG-05 FR 2, FR 3).
-  const besides = chain ? [...records.flatMap((record) => besideA(record) ?? []), ...balanceSaid] : [];
+  const besides =
+    chain || byColumn ? [...records.flatMap((record) => besideA(record) ?? []), ...balanceSaid] : [];
   // A sign the list does not know («₼», «₡») names no money, so it contradicts none.
   const namesMoney = ({ mention }: Said) =>
     mention.codes.length > 0 || mention.shared.some((own) => own.length > 0);
@@ -885,7 +891,7 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
     }),
     beside: records.map((record) => besideA(record)?.text ?? null),
   };
-  const decideOver = (among: readonly number[]): AmountsReading | null => {
+  const decideOver = (among: readonly number[], beside = others): AmountsReading | null => {
     const places = new Set(among);
     const at = <T>(all: readonly T[]) => all.filter((_, i) => places.has(records[i]!));
     const only = ({ header, cells: figures, beside }: AmountColumn): AmountColumn => ({
@@ -894,7 +900,7 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
       beside: at(beside!),
     });
     const read = decideAmounts({
-      amounts: [first, ...others.map(columnData)].map(only),
+      amounts: [first, ...beside.map(columnData)].map(only),
       currencies: currencies.map(({ column }) => ({
         header: table.headers[column]!,
         cells: among.map((record) => cells[record]![column] ?? ""),
@@ -909,7 +915,8 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
   };
   // A row filled for its purchase is explained (FR 9): the guards of review read every other row.
   const unexplained = records.filter((record) => !(typed.has(record) && calculable.has(record)));
-  const decided = decideOver(unexplained) ?? decideOver(records)!;
+  // All rows may prove another column too (one unread cell tells two equal ones apart): the chosen one is then read alone.
+  const decided = decideOver(unexplained) ?? decideOver(records) ?? decideOver(records, [])!;
 
   const code = mode?.kind === "one" ? mode.code : null;
   const contradiction =
@@ -931,7 +938,7 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
             field: "currency",
             value: proven,
             basis: "proof",
-            because: chain ? "balance-chain" : "printed-code",
+            because: chain ? "balance-chain" : byColumn ? "printed-rate" : "printed-code",
           })
         : answer?.kind === "one"
           ? makeRule<string>({
