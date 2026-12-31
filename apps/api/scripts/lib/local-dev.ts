@@ -750,3 +750,23 @@ export function placesDownload(env: NodeJS.ProcessEnv, repoDir: string, stateDir
   if (asked === "off" || (env["CLAUDE_CODE_REMOTE"] === "true" && asked !== "on")) return null;
   return [path.join(repoDir, "tools/places/index.mjs"), "download", "--dir", placesDir(stateDir)];
 }
+
+const PLACES_ENV = ["PATH", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "NODE_EXTRA_CA_CERTS", "SystemRoot"];
+
+/** BUD-14: the download's environment — how to run and how to reach the network, none of the app's settings. */
+export const placesEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv =>
+  Object.fromEntries(PLACES_ENV.flatMap((name) => (env[name] ? [[name, env[name]]] : [])));
+
+/**
+ * What the end of a child means: `stop` — the app cannot go on; `report` — an optional helper failed, one line;
+ * `ignore` — the app is stopping anyway, or the helper is done.
+ */
+export function childExit(
+  code: number | null,
+  optional: boolean,
+  stopping: boolean,
+): "stop" | "report" | "ignore" {
+  if (stopping) return "ignore";
+  if (!optional) return "stop";
+  return code === 0 ? "ignore" : "report";
+}

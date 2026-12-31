@@ -30,8 +30,10 @@ import {
   localFiles,
   releaseFlagKeys,
   requiredOperationalFlagKeys,
+  childExit,
   placesDir,
   placesDownload,
+  placesEnv,
   roleEnv,
   roleErasure,
 } from "./local-dev.ts";
@@ -424,5 +426,30 @@ describe("BUD-14: local:dev downloads the base of places beside the app", () => 
       });
     expect(env(placesDir("/state"))["WS_PLACES_DIR"]).toBe("/state/places");
     expect(env()).not.toHaveProperty("WS_PLACES_DIR");
+  });
+});
+
+describe("BUD-14: the background download as a child of local:dev", () => {
+  it("its end stops nothing; a failed one shows its last line, and while the app stops nothing is said", () => {
+    expect(childExit(1, true, true)).toBe("ignore");
+    expect(childExit(0, false, true)).toBe("ignore");
+    expect(childExit(0, true, false)).toBe("ignore");
+    expect(childExit(1, true, false)).toBe("report");
+    expect(childExit(null, true, false)).toBe("report");
+    expect(childExit(0, false, false)).toBe("stop");
+  });
+
+  it("gets PATH and, when set, the proxy and certificate variables, nothing else", () => {
+    expect(placesEnv({ PATH: "/bin", DATABASE_URL: "postgres://x", GH_TOKEN: "x" })).toEqual({
+      PATH: "/bin",
+    });
+    const network = {
+      HTTPS_PROXY: "http://proxy.invalid:1",
+      HTTP_PROXY: "http://proxy.invalid:2",
+      NO_PROXY: "localhost",
+      NODE_EXTRA_CA_CERTS: "/ca.crt",
+      SystemRoot: "C:/Windows",
+    };
+    expect(placesEnv({ PATH: "/bin", HOME: "/h", ...network })).toEqual({ PATH: "/bin", ...network });
   });
 });

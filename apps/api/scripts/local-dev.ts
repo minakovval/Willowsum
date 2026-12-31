@@ -73,8 +73,10 @@ import {
   parseLocalDevArgs,
   parsePidsFile,
   parsePrompt,
+  childExit,
   placesDir,
   placesDownload,
+  placesEnv,
   assertFreshAllowed,
   pickRolePorts,
   processIdentity,
@@ -290,10 +292,9 @@ function start(name: string, args: string[], cwd: string, env: NodeJS.ProcessEnv
   const entry: Running = { name, child, log, exited: false };
   child.on("exit", (code) => {
     entry.exited = true;
-    if (optional) {
-      if (code !== 0 && !stopRequested)
-        console.log(logTail(log).trim().split("\n").at(-1) ?? `${name} failed`);
-    } else if (!stopRequested) {
+    const meaning = childExit(code, optional, stopRequested);
+    if (meaning === "report") console.log(logTail(log).trim().split("\n").at(-1) ?? `${name} failed`);
+    else if (meaning === "stop") {
       console.error(`\n${name} stopped (exit ${code}); see ${shown(log)}`);
       void stop(1);
     }
@@ -585,7 +586,7 @@ try {
   await waitReady(`${web}/v1/meta`, webEntry);
   // BUD-14: the base of places comes in the background; the app neither waits for it nor needs it.
   const places = placesDownload(process.env, repoDir, settings.stateDir);
-  if (places) start("places", places, repoDir, { PATH: process.env["PATH"] ?? "" }, true);
+  if (places) start("places", places, repoDir, placesEnv(process.env), true);
 } catch (error) {
   console.error(`local:dev: ${(error as Error).message}`);
   await stop(1);

@@ -1,12 +1,15 @@
 // Створено: 2026-12-31
 // `download --dir <dir>`: the published base onto this computer, without credentials. release.json pins index.json,
 // index.json pins every file's size and SHA-256; a file appears under its name only whole and checked.
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileOf, sha256File } from './format.mjs';
 
 const INDEX_MAX = 1 << 20;
+/** Room that stays free after the base: a full disk would stop the database and everything else. */
+const RESERVE = 2e9;
+const DAY = 24 * 3600_000;
 const words = (text) => new Set(text.split(' '));
 /** The EU (with its outermost regions), the EEA and Britain. */
 const EUROPE = words('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO GB GP MQ GF RE YT MF');
@@ -16,9 +19,25 @@ const rank = (cc) => (cc === 'UA' ? 0 : EUROPE.has(cc) ? 1 : cc === 'CH' ? 2 : E
 
 export const order = (countries) => [...countries].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 
-/** One file to `<target>.part` and, when its size and checksum are the expected ones, to `target`. */
+/** Unfinished files of a start that was killed; a live download writes to its own within the stall time. */
+function removeOrphans(dir) {
+  for (const name of fs.readdirSync(dir)) {
+    if (!name.endsWith('.part')) continue;
+    const file = path.join(dir, name);
+    try {
+      if (Date.now() - fs.statSync(file).mtimeMs > DAY) fs.rmSync(file, { force: true });
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+}
+
+/** A name of its own for each attempt: two downloads at once never write into one file. */
+const partOf = (target) => `${target}.${process.pid}.${randomBytes(4).toString('hex')}.part`;
+
+/** One file to a `.part` beside `target` and, when its size and checksum are the expected ones, to `target`. */
 async function take(fetch, url, target, { limit, bytes, sha256, stallMs }) {
-  const part = `${target}.part`;
+  const part = partOf(target);
   const stop = new AbortController();
   let timer;
   const alive = () => {
@@ -49,8 +68,10 @@ async function take(fetch, url, target, { limit, bytes, sha256, stallMs }) {
   }
 }
 
-export async function download({ dir, release, fetch = globalThis.fetch, log = console.log, stallMs = 60_000 }) {
+export async function download(options) {
+  const { dir, release, fetch = globalThis.fetch, log = console.log, stallMs = 60_000, statfs = fs.statfsSync } = options;
   fs.mkdirSync(dir, { recursive: true });
+  removeOrphans(dir);
   const base = `https://github.com/${release.repository}/releases/download/places-${release.label}/`;
   const indexFile = path.join(dir, 'index.json');
   if (!fs.existsSync(indexFile) || sha256File(indexFile) !== release.indexSha256)
@@ -63,22 +84,35 @@ export async function download({ dir, release, fetch = globalThis.fetch, log = c
   const verifiedFile = path.join(dir, 'verified.json');
   let verified = {};
   try {
-    verified = JSON.parse(fs.readFileSync(verifiedFile, 'utf8'));
+    verified = JSON.parse(fs.readFileSync(verifiedFile, 'utf8')) ?? {};
   } catch {
     // nothing taken yet
+  }
+  const missing = order(Object.keys(countries)).filter((cc) => {
+    const name = fileOf(cc);
+    const target = path.join(dir, name);
+    const { bytes, sha256 } = countries[cc];
+    return !(verified[name] === sha256 && fs.existsSync(target) && fs.statSync(target).size === bytes);
+  });
+  const needed = missing.reduce((sum, cc) => sum + countries[cc].bytes, 0);
+  const { bavail, bsize } = statfs(dir);
+  if (missing.length && bavail * bsize < needed + RESERVE) {
+    const gb = (bytes) => (bytes / 1e9).toFixed(1);
+    throw new Error(`not enough free space in ${dir}: ${gb(needed)} GB to take and ${gb(RESERVE)} GB to spare, ${gb(bavail * bsize)} GB free`);
   }
   const failed = [];
   let inARow = 0;
   let taken = 0;
-  for (const cc of order(Object.keys(countries))) {
+  for (const cc of missing) {
     const name = fileOf(cc);
     const { bytes, sha256 } = countries[cc];
     const target = path.join(dir, name);
-    if (verified[name] === sha256 && fs.existsSync(target) && fs.statSync(target).size === bytes) continue;
     try {
       await take(fetch, base + name, target, { limit: bytes, bytes, sha256, stallMs });
       verified[name] = sha256;
-      fs.writeFileSync(verifiedFile, JSON.stringify(verified));
+      const next = partOf(verifiedFile);
+      fs.writeFileSync(next, JSON.stringify(verified));
+      fs.renameSync(next, verifiedFile);
       inARow = 0;
       taken += 1;
     } catch (error) {

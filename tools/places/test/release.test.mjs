@@ -96,6 +96,19 @@ test('publish reads every page of a release with more than 100 files', async () 
   assert.equal(fake.releases[0].assets.length, 156);
 });
 
+test('publish names the files by their country codes, never by what index.json calls them', async () => {
+  fs.writeFileSync(path.join(root, 'secret.env'), 'synthetic');
+  const file = path.join(out, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  index.countries.UA.file = '../secret.env';
+  fs.writeFileSync(file, JSON.stringify(index));
+  release.indexSha256 = sha256File(file);
+  const fake = fakeGh();
+  await publish(out, { release, gh: fake.gh, log: () => {} });
+  assert.deepEqual(uploads(fake.calls).filter((name) => name.includes('secret')), []);
+  assert.ok(uploads(fake.calls).includes('UA.places'));
+});
+
 test('publish run again continues the draft: right files stay, a half-uploaded one is replaced', async () => {
   const fake = fakeGh({ failUpload: 'UA.places' });
   await assert.rejects(publish(out, { release, gh: fake.gh, log: () => {} }), /connection reset/);
@@ -138,7 +151,8 @@ function fakeFetch(override = {}) {
   return { fetch, asked };
 }
 const target = () => path.join(root, `dir-${n}`);
-const get = (fake) => download({ dir: target(), release, fetch: fake.fetch, log: () => {} });
+const plenty = () => ({ bavail: 1e9, bsize: 4096 });
+const get = (fake, more) => download({ dir: target(), release, fetch: fake.fetch, log: () => {}, statfs: plenty, ...more });
 
 test('BUD-14: download takes index.json first, then Ukraine, the EU and Britain, Switzerland, the rest', async () => {
   assert.deepEqual(order(['US', 'CH', 'JP', 'GB', 'MC', 'DE', 'UA', 'NO']), ['UA', 'DE', 'GB', 'NO', 'CH', 'MC', 'JP', 'US']);
@@ -172,4 +186,64 @@ test('BUD-14: download refuses another index.json, and offline it gives up after
   const fake = fakeFetch({ 'UA.places': down, 'PL.places': down, 'JP.places': down });
   await assert.rejects(get(fake), /offline/);
   assert.equal(fake.asked.length, 4);
+});
+
+test('BUD-14: two downloads at once share no unfinished file', async () => {
+  const good = fs.readFileSync(path.join(out, 'UA.places'));
+  const changed = Buffer.from(good);
+  changed[0] ^= 1;
+  let resume;
+  let halfWritten;
+  const paused = new Promise((resolve) => (resume = resolve));
+  const started = new Promise((resolve) => (halfWritten = resolve));
+  const first = fakeFetch({
+    'UA.places': (async function* () {
+      yield good.subarray(0, 10);
+      halfWritten();
+      await paused;
+      yield good.subarray(10);
+    })(),
+  });
+  const second = fakeFetch({
+    'UA.places': (async function* () {
+      yield changed;
+      resume();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    })(),
+  });
+  const one = get(first);
+  await started;
+  const two = assert.rejects(get(second), /checksum/);
+  await Promise.all([one, two]);
+  assert.equal(sha256File(path.join(target(), 'UA.places')), sha(good));
+});
+
+test('BUD-14: a start removes unfinished files a day old, never a newer one', async () => {
+  fs.mkdirSync(target());
+  const old = path.join(target(), 'PL.places.1.aa.part');
+  const live = path.join(target(), 'PL.places.2.bb.part');
+  for (const file of [old, live]) fs.writeFileSync(file, 'x');
+  const dayAgo = new Date(Date.now() - 25 * 3600_000);
+  fs.utimesSync(old, dayAgo, dayAgo);
+  await get(fakeFetch());
+  assert.deepEqual([fs.existsSync(old), fs.existsSync(live)], [false, true]);
+});
+
+test('BUD-14: a verified.json of null is read as nothing verified', async () => {
+  fs.mkdirSync(target());
+  fs.writeFileSync(path.join(target(), 'verified.json'), 'null');
+  await get(fakeFetch());
+  const again = fakeFetch();
+  await get(again);
+  assert.deepEqual(again.asked, []);
+});
+
+test('BUD-14: with less free space than the missing bytes and 2 GB nothing is downloaded, and one line says so', async () => {
+  const fake = fakeFetch();
+  const little = () => ({ bavail: 2e9 / 4096, bsize: 4096 });
+  await assert.rejects(get(fake, { statfs: little }), (error) => /free/.test(error.message) && !error.message.includes('\n'));
+  assert.deepEqual(fake.asked, ['index.json']);
+  await get(fakeFetch());
+  // A base that is whole needs no room.
+  await get(fakeFetch(), { statfs: little });
 });

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { checkDirectory, sha256File } from './format.mjs';
+import { checkDirectory, fileOf, sha256File } from './format.mjs';
 
 const legal = (name) => fileURLToPath(new URL(`../../../docs/legal/${name}`, import.meta.url));
 const run = promisify(execFile);
@@ -31,7 +31,8 @@ export async function publish(dir, { release, gh = ghApi, log = console.log }) {
   if (sha256File(index) !== release.indexSha256 || JSON.parse(fs.readFileSync(index, 'utf8')).label !== release.label)
     throw new Error('release.json does not pin this build: set its label and indexSha256, commit, then publish');
   const files = [
-    ...Object.values(JSON.parse(fs.readFileSync(index, 'utf8')).countries).map((c) => [c.file, path.join(dir, c.file)]),
+    // The names come from the country codes: what index.json calls a file could point outside the directory.
+    ...Object.keys(JSON.parse(fs.readFileSync(index, 'utf8')).countries).map((cc) => [fileOf(cc), path.join(dir, fileOf(cc))]),
     ['index.json', index],
     ['NOTICE.txt', legal('places-base-NOTICE.txt')],
     ['LICENSE-Apache-2.0.txt', legal('Apache-2.0.txt')],
