@@ -134,7 +134,7 @@ function GoalsPageBody({ today, atNewGoal }: { today: string; atNewGoal: boolean
         {data && goals.length > 0 ? (
           <div className="app-page-actions">
             <Button
-              variant="primary"
+              variant="tonal"
               // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
               icon="plus"
               label={t("planning.goals.new.open")}
