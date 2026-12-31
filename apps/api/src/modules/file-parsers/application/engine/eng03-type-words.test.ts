@@ -208,3 +208,19 @@ describe("a type column beside a balance", () => {
     expect(amounts(reading)).toEqual([null, "57", "-291", "-43", "178", "-69", "-334", "91"]);
   });
 });
+
+describe("a type column never turns what the file proves or prints", () => {
+  it("ENG-03@engine FR 5: a type the balances move both ways keeps every proven row", () => {
+    const words = ["Transfer", "Payment"];
+    const bytes = balanced(words, [113, 57, 291, 43, 178, 69, 334, 91], [1, -1, -1, -1, 1, -1, -1, -1]);
+    const { reading } = directionCard(bytes);
+    expect(amounts(reading)).toEqual([null, "-57", "-291", "-43", "178", "-69", "-334", "-91"]);
+  });
+
+  it("ENG-03@engine FR 5: a printed plus is not turned by a type", () => {
+    const bytes = typed(["Transfer", "Transfer", "Payment"], ["+500.00", "84.50", "120.00", "+300.00"]);
+    expect(JSON.stringify(directionCard(bytes).reading.open)).not.toContain('"field":"type"');
+    const done = amounts(finish(bytes, 0));
+    expect([done[0], done[3]]).toEqual(["500", "300"]);
+  });
+});

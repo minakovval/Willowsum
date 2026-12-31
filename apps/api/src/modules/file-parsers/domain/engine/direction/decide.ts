@@ -817,6 +817,22 @@ function assertRows(input: DirectionInput): void {
     throw new DirectionError("DIRECTION_INPUT_INVALID");
 }
 
+/**
+ * Whether the balances prove the rows one by one while no side per type fits them: «Transfer» both ways. One answer for
+ * such a type would sign some of its rows against the printed balances, so the rows are read by the balances (FR 5).
+ */
+function typesHoldBothSides(input: DirectionInput, drafts: readonly Draft[]): boolean {
+  if (!hasChain(input)) return false;
+  const types = input.rows.map((row, i) => row.type?.trim() || ` ${i}`);
+  if (groupsByChain(input, drafts, types).holding.length > 0) return false;
+  const { holding } = groupsByChain(
+    input,
+    drafts,
+    drafts.map((_, row) => ` ${row}`),
+  );
+  return holding.length > 0 && holding.every(({ strong }) => strong);
+}
+
 /** The rows before any rule, and what the direction is read from. */
 function readRows(input: DirectionInput) {
   assertRows(input);
@@ -832,14 +848,15 @@ function readRows(input: DirectionInput) {
   const amounts = input.rows.flatMap((row) => row.cells[0] ?? []).filter((cell) => !cell.value.isZero());
   // Amounts that all have one sign: the sign tells no two rows apart.
   const alike = !pair && new Set(amounts.map((cell) => cell.value.isNegative())).size === 1;
+  const drafts = pair ? columnDrafts(input) : singleDrafts(input, words);
   const byType =
     !pair &&
     !marked &&
     values.size > 0 &&
     !typed &&
     values.size <= MAX_TYPE_VALUES &&
-    !amounts.some((cell) => cell.value.isNegative());
-  const drafts = pair ? columnDrafts(input) : singleDrafts(input, words);
+    !amounts.some((cell) => cell.value.isNegative()) &&
+    !typesHoldBothSides(input, drafts);
   checkTypeWords(input, drafts);
   return { pair, values, marked, alike, byType, drafts };
 }

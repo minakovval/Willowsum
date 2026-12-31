@@ -374,6 +374,8 @@ function typeColumn(
     const own = data.map((record) => (cells[record]![column] ?? "").trim().toLowerCase());
     const values = own.filter((value) => !isNoValue(value));
     const distinct = new Set(values);
+    // A row without a type is asked by itself: a column that is mostly empty would ask of nearly every row.
+    if (values.length * 2 < own.length) return false;
     if (distinct.size < 2 || (balance && values.some((value) => sideOfWord(value) !== null))) return false;
     if (values.every(isTypeWord)) return true;
     return (
@@ -708,9 +710,11 @@ export function readTable(
     (value) => value !== null && !passed.has(value) && knownMeaning(value) !== "passed",
   );
   marks ??= refundColumn(cells, data, texts);
-  // Types tell rows apart only where no amount has a minus of its own.
+  // Types tell rows apart only where no amount has a sign of its own: an answer for a type would turn a printed plus.
+  const plus = (cell: string) => cell.includes("+") && parseNumber(cell, allows)?.sign === "plus-sign";
   const unsigned = [...figures.values()].every(
-    ({ hint, values }) => hint.balance || values.every((value) => !value?.isNegative()),
+    ({ column, hint, values }) =>
+      hint.balance || (values.every((value) => !value?.isNegative()) && !figureCells.get(column)!.some(plus)),
   );
   // Columns of direction words are weighed above; a second choice is not made over them.
   const balanced = [...figures.values()].some(({ hint }) => hint.balance);
