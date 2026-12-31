@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useT } from "@willowsum/i18n";
-import { Button, Icon } from "@willowsum/ui";
-import { failureOf } from "../auth/failure.ts";
+import { ErrorState } from "@willowsum/ui";
+import { loadError } from "../states/loadError.ts";
 import { AUTH_PATHS } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { isSignedOut, type Failed } from "./api.ts";
@@ -15,27 +15,17 @@ const SIGN_IN_PATH = Object.keys(AUTH_PATHS).find((p) => AUTH_PATHS[p] === "sign
 export function ProfileLoadError({ failure, onRetry }: { failure: Failed; onRetry: () => void }) {
   const t = useT();
   const signedOut = isSignedOut(failure);
-  const reason = failureOf(failure);
   return (
-    <div className="settings-error" role="alert">
-      <p className="settings-error-title">
-        <Icon name="close" size={16} />
-        <span>{t("settings.error.load")}</span>
-      </p>
-      <p className="ws-muted">{signedOut ? t("settings.error.signedOut") : t(reason.key)}</p>
-      <p>
-        {signedOut ? (
-          <a className="ws-button" href={hrefFor(SIGN_IN_PATH)}>
-            {t("settings.signIn")}
-          </a>
-        ) : (
-          <Button label={t("settings.error.retry")} onClick={onRetry} />
-        )}
-      </p>
-      {reason.code ? (
-        <p className="ws-muted settings-code">{t("auth.error.code", { code: reason.code })}</p>
-      ) : null}
-    </div>
+    <ErrorState
+      role="status"
+      {...loadError(t, failure, "settings.error.load")}
+      {...(signedOut
+        ? {
+            text: t("settings.error.signedOut"),
+            action: { label: t("settings.signIn"), href: hrefFor(SIGN_IN_PATH) },
+          }
+        : { onRetry })}
+    />
   );
 }
 

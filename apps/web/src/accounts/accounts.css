@@ -317,21 +317,6 @@
   margin-block-start: var(--ws-space-2);
 }
 
-.accounts-error {
-  display: grid;
-  justify-items: start;
-  gap: var(--ws-space-2);
-}
-
-.accounts-error p {
-  margin: 0;
-}
-
-.accounts-error-title {
-  color: var(--ws-loss);
-  font-weight: 600;
-}
-
 /* S-051: the two ways, each one link card with an icon tile, the text and «›». */
 .accounts-ways {
   display: grid;

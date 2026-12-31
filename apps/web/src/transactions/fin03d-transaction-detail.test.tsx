@@ -14,6 +14,7 @@ import {
   type Reply,
 } from "../auth/testing.tsx";
 import { resetNavigationSession } from "../routing/session.ts";
+import { findLoadError } from "../testing/findError.ts";
 
 /**
  * FIN-03@poc d): S-047 «Деталь транзакції» with the menu «…» and «Історія змін» (canvas PocMoneyTxDetail,
@@ -636,7 +637,7 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
     );
     await loaded();
     const dialog = await historyPage();
-    const alert = await within(dialog).findByRole("alert");
+    const alert = await findLoadError(dialog);
     expect(alert.textContent).toContain("Не вдалося завантажити історію змін.");
     expect(alert.textContent).toContain(`Код: ${SUPPORT_ID}`);
     fail = false;
@@ -669,7 +670,7 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Транзакція");
     expect(document.querySelector(".txd .ws-skeleton, .txd [aria-busy='true']")).toBeTruthy();
     await act(async () => release!(problem(500, "INTERNAL")));
-    const alert = await screen.findByRole("alert");
+    const alert = await findLoadError();
     expect(alert.textContent).toContain("✕ Помилка");
     expect(alert.textContent).toContain("Не вдалося завантажити транзакцію.");
     expect(alert.textContent).toContain(`Код: ${SUPPORT_ID}`);

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatNumber, useI18n } from "@willowsum/i18n";
-import { Banner, Button, FitAmount, Skeleton } from "@willowsum/ui";
+import { Banner, FitAmount, Skeleton, ErrorState } from "@willowsum/ui";
 import type { AccountsSummary, Loaded } from "./api.ts";
 import { compactMoney, counted, money, rateDate } from "./format.ts";
 
@@ -34,8 +34,7 @@ export function MoneyTogether({ state, retry }: { state: Loaded<AccountsSummary>
         <h2 id={titleId} className="ws-text-heading-3">
           {t("accounts.moneyTogether.title")}
         </h2>
-        <p role="alert">{t("accounts.card.error")}</p>
-        <Button label={t("accounts.error.retry")} size="sm" onClick={retry} />
+        <ErrorState role="status" text={t("accounts.card.error")} onRetry={retry} />
       </section>
     );
   const s = state.data;
@@ -115,7 +114,7 @@ function LegendItem({ item, index, profile }: { item: Breakdown; index: number; 
 }
 
 /** FIN-01@PoC FR 21: «Джерела даних» — «Імпорт виписок» and «Вручну» with the number of active accounts in each. */
-export function Sources({ state }: { state: Loaded<AccountsSummary> }) {
+export function Sources({ state, retry }: { state: Loaded<AccountsSummary>; retry: () => void }) {
   const { t, locale } = useI18n();
   const titleId = "accounts-sources";
   if (state.kind === "off") return null;
@@ -127,7 +126,7 @@ export function Sources({ state }: { state: Loaded<AccountsSummary> }) {
       {state.kind === "loading" ? (
         <Skeleton variant="text" />
       ) : state.kind === "error" ? (
-        <p>{t("accounts.card.error")}</p>
+        <ErrorState role="status" text={t("accounts.card.error")} onRetry={retry} />
       ) : (
         <>
           <p className="accounts-caption ws-muted">

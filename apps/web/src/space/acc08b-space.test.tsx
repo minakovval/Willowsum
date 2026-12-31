@@ -10,6 +10,7 @@ import {
   type Call,
   type Reply,
 } from "../auth/testing.tsx";
+import { findLoadError } from "../testing/findError.ts";
 
 /**
  * ACC-08@poc b) / ACC-06@poc b) — «Налаштування → Простір» (S-200, canvas PocSettingsSpace) on `GET` and `PATCH
@@ -261,7 +262,7 @@ describe("ACC-08@poc S-200 «Простір»", () => {
       "GET /v1/space": () => (fail ? problem(500, "INTERNAL") : { status: 200, body: SPACE }),
     });
     renderAt(PATH, client);
-    const alert = await screen.findByRole("alert");
+    const alert = await findLoadError();
     expect(alert.textContent).toContain("✕ Помилка");
     expect(alert.textContent).toContain("Не вдалося завантажити налаштування простору.");
     expect(alert.textContent).toContain(`Код: ${SUPPORT_ID}`);

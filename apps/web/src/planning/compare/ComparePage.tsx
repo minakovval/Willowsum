@@ -24,7 +24,7 @@ import {
   type TableColumn,
   type TableRow,
 } from "@willowsum/ui";
-import { failureOf } from "../../auth/failure.ts";
+import { loadError } from "../../states/loadError.ts";
 import { AppLayout } from "../../pages/AppLayout.tsx";
 import { useLoad, type Load } from "../../recurring/data.ts";
 import { BUDGET, childPath, IMPORT_WIZARD_PATH } from "../../routing/routes.ts";
@@ -361,15 +361,7 @@ function Body({
 }) {
   const { t } = useI18n();
   if (result.state === "error") {
-    const key = failureOf(result.failure).key;
-    const unavailable = key === "auth.error.unavailable";
-    return (
-      <ErrorState
-        text={t(unavailable ? K("error.unavailable") : K("error.text"))}
-        code={failureOf(result.failure).code}
-        onRetry={reload}
-      />
-    );
+    return <ErrorState role="status" {...loadError(t, result.failure, K("error.text"))} onRetry={reload} />;
   }
   if (!settled || shown === null)
     return <Table caption={t(K("title"))} columns={[]} rows={[]} state="loading" />;

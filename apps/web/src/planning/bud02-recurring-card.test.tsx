@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { colors } from "@willowsum/ui";
 import { fakeApi, plain, problem, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
+import { findLoadError } from "../testing/findError.ts";
 
 /**
  * BUD-02@poc FR 9 (wave 4, row 26; #1046 item 2): the card «Регулярні платежі» of «Бюджет» (S-121, board PocPlanBudget)
@@ -180,11 +181,11 @@ describe("BUD-02@poc «Бюджет»: the card «Регулярні плате�
       return calls === 1 ? problem(500, "INTERNAL") : month([charge(1, { name: "Оренда" })]);
     });
     await screen.findByRole("table");
-    const alert = await within(card()).findByRole("alert");
-    expect(plain(alert.textContent)).toContain("Помилка. Не вдалося завантажити платежі місяця");
+    const alert = await findLoadError(card());
+    expect(plain(alert.textContent)).toContain("Не вдалося завантажити платежі місяця.");
     fireEvent.click(within(alert).getByRole("button", { name: "Спробувати ще раз" }));
     expect(await screen.findByText("Оренда")).toBeTruthy();
-    expect(within(card()).queryByRole("alert")).toBeNull();
+    expect(card().querySelector("[data-state='error']")).toBeNull();
   });
 
   it("BUD-02@poc FR 9: a month without payments shows the calm line, not a blank card", async () => {

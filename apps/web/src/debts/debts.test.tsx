@@ -6,6 +6,7 @@ import { pickMonth } from "../testing/pickDate.ts";
 import type { Debt } from "./api.ts";
 import { DebtsScreen } from "./DebtsScreen.tsx";
 import { BRAND_NAME } from "@willowsum/i18n";
+import { findLoadError } from "../testing/findError.ts";
 
 /**
  * BUD-19@poc b) — the page «Борги» (S-143) and its tab «Прогрес» (S-146) on `GET /v1/debts` (canvas PocPlanDebts,
@@ -310,8 +311,8 @@ describe("BUD-19@poc S-143 «Борги»", () => {
     renderAt("#/planning/debts", client);
     expect(document.querySelector(".ws-skeleton")).toBeTruthy();
     expect(screen.getAllByRole("tab")).toHaveLength(4);
-    const alert = await screen.findByRole("alert");
-    expect(within(alert).getByText("✕ Помилка")).toBeTruthy();
+    const alert = await findLoadError();
+    expect(alert.textContent).toContain("✕ Помилка");
     expect(within(alert).getByText("Не вдалося завантажити борги.")).toBeTruthy();
     expect(within(alert).getByText(`Код: ${SUPPORT_ID}`)).toBeTruthy();
     fail = false;

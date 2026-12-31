@@ -1,13 +1,13 @@
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, ChoiceCard, ChoiceGroup, Icon, Skeleton, SkeletonShapes } from "@willowsum/ui";
+import { Button, ChoiceCard, ChoiceGroup, ErrorState, Icon, Skeleton, SkeletonShapes } from "@willowsum/ui";
+import { loadError } from "../states/loadError.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { PlanEmpty } from "./PlanEmpty.tsx";
 import { childPath, GOALS } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { leave, replaceRoute } from "../routing/origin.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
-import { failureOf } from "../auth/failure.ts";
 import { useLoad } from "../recurring/data.ts";
 import "./goals/goals.css";
 import { PlanGrid, PlanRegion } from "./PlanGrid.tsx";
@@ -161,27 +161,21 @@ function GoalsPageBody({ today, atNewGoal }: { today: string; atNewGoal: boolean
           }}
         />
       ) : null}
-      {data && goals.length === 0 ? (
+      {result.state === "error" ? (
+        <div className="ws-card plan-empty">
+          <ErrorState
+            role="status"
+            placement="area"
+            {...loadError(t, result.failure, "planning.goals.error.body")}
+            onRetry={reload}
+          />
+        </div>
+      ) : data && goals.length === 0 ? (
         <GoalsEmpty onPick={(template) => setCreating(template ? { template } : {})} />
       ) : (
         <PlanGrid page="goals">
           <PlanRegion name="list" span={4}>
-            {result.state === "error" ? (
-              <section className="ws-card goal-card" role="alert" aria-labelledby="goals-error-title">
-                <h2 id="goals-error-title" className="ws-text-heading-3">
-                  <Icon name="close" size={16} /> {t("planning.goals.error.title")}
-                </h2>
-                <p className="ws-muted">{t("planning.goals.error.body")}</p>
-                <p>
-                  <Button label={t("planning.goals.error.retry")} onClick={reload} />
-                </p>
-                {failureOf(result.failure).code ? (
-                  <p className="ws-muted">
-                    {t("planning.goals.error.code", { code: failureOf(result.failure).code ?? "" })}
-                  </p>
-                ) : null}
-              </section>
-            ) : !data ? (
+            {!data ? (
               <section className="ws-card goal-card" aria-label={t("planning.goals.loading")}>
                 <Skeleton variant="row" lines={4} />
               </section>
@@ -212,7 +206,7 @@ function GoalsPageBody({ today, atNewGoal }: { today: string; atNewGoal: boolean
                   <GoalLinks goal={goal} accounts={data.accounts} />
                 </GoalCard>
               </PlanRegion>
-            ) : !data && result.state !== "error" ? (
+            ) : !data ? (
               <GoalsDetailSkeleton />
             ) : null}
             <PlanRegion name="projection" span={12} card>

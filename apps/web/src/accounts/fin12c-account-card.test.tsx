@@ -10,6 +10,7 @@ import { accountIdOf, accountPath, resolveRoute } from "../routing/routes.ts";
 import { plain, problem, renderAt, resetAuthState, SUPPORT_ID, type Reply } from "../auth/testing.tsx";
 import type { AccountDetail, AccountGoal, BalanceHistory, BalanceRange, RecurringPayment } from "./card.ts";
 import { BalanceChart, BalanceChartTools } from "./BalanceChart.tsx";
+import { findLoadError } from "../testing/findError.ts";
 
 /**
  * FIN-12@poc c) and GRID-02@poc — S-053 «Картка рахунку» on `GET /v1/accounts/{id}`, `GET /v1/transactions` (filtered
@@ -558,7 +559,7 @@ describe("FIN-12@poc c) S-053 «Картка рахунку»", () => {
       }).client,
     );
     const block = await screen.findByRole("region", { name: "Цілі" });
-    const alert = await within(block).findByRole("alert");
+    const alert = await findLoadError(block);
     expect(plain(alert.textContent)).toContain("Не вдалося показати картку. Решта сторінки працює.");
     expect(plain(alert.textContent)).toContain(`Код: ${SUPPORT_ID}`);
     fireEvent.click(within(alert).getByRole("button", { name: "Спробувати ще раз" }));
@@ -628,7 +629,7 @@ describe("FIN-12@poc c) S-053 «Картка рахунку»", () => {
           ++calls === 1 ? problem(500, "INTERNAL") : { status: 200, body: detail() },
       }).client,
     );
-    const alert = await screen.findByRole("alert");
+    const alert = await findLoadError();
     expect(plain(alert.textContent)).toContain("✕ Помилка");
     expect(plain(alert.textContent)).toContain("Не вдалося завантажити рахунок.");
     expect(plain(alert.textContent)).toContain(`Код: ${SUPPORT_ID}`);
@@ -639,7 +640,7 @@ describe("FIN-12@poc c) S-053 «Картка рахунку»", () => {
   it("S-053 a block that fails keeps the rest of the card: «Не вдалося показати картку. Решта сторінки працює.»", async () => {
     renderAt(at, api({ "/v1/recurring/payments": problem(503, "MODULE_UNAVAILABLE") }).client);
     const block = await screen.findByRole("region", { name: "Регулярні платежі" });
-    expect(plain((await within(block).findByRole("alert")).textContent)).toContain(
+    expect(plain((await findLoadError(block)).textContent)).toContain(
       "Не вдалося показати картку. Решта сторінки працює.",
     );
     await within(card("Транзакції")).findByText("Магазин 1");
@@ -649,7 +650,7 @@ describe("FIN-12@poc c) S-053 «Картка рахунку»", () => {
   it("S-053 a category that cannot be read is the block's error, never a wrong «Без категорії»", async () => {
     renderAt(at, api({ "/v1/categories": problem(500, "INTERNAL") }).client);
     const block = await screen.findByRole("region", { name: "Транзакції" });
-    expect(await within(block).findByRole("alert")).toBeTruthy();
+    expect(await findLoadError(block)).toBeTruthy();
     expect(within(block).queryByText("Без категорії")).toBeNull();
   });
 

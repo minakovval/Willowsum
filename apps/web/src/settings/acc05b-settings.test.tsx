@@ -13,6 +13,7 @@ import {
   type Call,
   type Reply,
 } from "../auth/testing.tsx";
+import { findLoadError } from "../testing/findError.ts";
 
 /**
  * ACC-05@poc b) and GRID-05@poc (wave 2, row 110): «Налаштування» (S-186), «Профіль» (S-187) and the step-up
@@ -184,7 +185,7 @@ describe("GRID-05@poc S-186 «Налаштування»", () => {
     });
     renderAt("#/settings", api.client);
     expect(document.querySelector("[aria-busy='true']")).not.toBeNull();
-    const alert = await screen.findByRole("alert");
+    const alert = await findLoadError();
     expect(alert.textContent).toContain("Не вдалося завантажити профіль");
     expect(alert.textContent).toContain(`Код: ${SUPPORT_ID}`);
     fail = false;
@@ -195,7 +196,7 @@ describe("GRID-05@poc S-186 «Налаштування»", () => {
   it("ACC-05@poc «Стани інтерфейсу»: an ended session offers «Увійти» instead of a retry", async () => {
     const api = fakeApi({ "GET /v1/profile": problem(401, "SESSION_ENDED") });
     renderAt("#/settings/profile", api.client);
-    const alert = await screen.findByRole("alert");
+    const alert = await findLoadError();
     expect(alert.textContent).toContain("Сесію завершено. Увійдіть знову.");
     expect(within(alert).getByRole("link", { name: "Увійти" }).getAttribute("href")).toBe("#/login");
   });
