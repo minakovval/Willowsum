@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { currencyInfo, knownCurrencies } from "@willowsum/domain-kernel";
 import { newIdempotencyKey } from "@willowsum/api-contract";
-import { formatLocaleOf, formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
+import { formatLocaleOf, formatMoney, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
 import {
   AmountField,
   amountInPlaces,
@@ -14,6 +14,7 @@ import {
   Select,
   type FormDialogField,
   type FormDialogState,
+  overLimit,
 } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { accountPath } from "../routing/routes.ts";
@@ -158,6 +159,7 @@ export function NewAccountDialog({
       : null;
 
   const nameError = nameProblem(v.name);
+  const noteOver = overLimit(v.note, NOTE_MAX);
   const balanceNegative = !debt && kind !== "current" && isNegative(v.balance);
   const debtNegative = debt && isNegative(v.balance);
   const rate = v.rate.trim() === "" ? null : parseRate(v.rate);
@@ -320,7 +322,19 @@ export function NewAccountDialog({
         error: e.amountProblem || unfit(e.amount, e.currency) ? t("newAccount.balance") : null,
       },
     ]),
-    { id: "note", label: t("newAccount.note"), step: EXTRA, empty: v.note.trim() === "" },
+    {
+      id: "note",
+      label: t("newAccount.note"),
+      step: EXTRA,
+      empty: v.note.trim() === "",
+      error:
+        noteOver > 0
+          ? t("field.error.over", {
+              field: t("newAccount.note"),
+              over: formatNumber(locale, String(noteOver)),
+            })
+          : null,
+    },
   ];
 
   const submit = async () => {

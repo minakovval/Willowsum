@@ -218,6 +218,19 @@ describe("DAT-01@accounts saved views", () => {
     ).toBeTruthy();
   });
 
+  it("DS-05@poc FR 12: a view name longer than 60 characters stays in the field, is not saved and the field says how much to remove", () => {
+    const c = controller();
+    render(<Harness controller={c} initial={{ filters: { kind: ["wine"] } }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти вигляд" }));
+    const dialog = screen.getByRole("dialog");
+    const input = within(dialog).getByLabelText<HTMLInputElement>(/Назва вигляду/);
+    fireEvent.change(input, { target: { value: "в".repeat(63) } });
+    expect(input.value).toHaveLength(63);
+    expect(within(dialog).getByText(/Приберіть зайві символи: 3\./)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти вигляд" }));
+    expect(c.onSave).not.toHaveBeenCalled();
+  });
+
   it("DAT-01@accounts FR 7: an opened view is applied, then makeDefault, rename and delete work", async () => {
     const view = controller().views[0]!;
     const c = controller({ active: view });
