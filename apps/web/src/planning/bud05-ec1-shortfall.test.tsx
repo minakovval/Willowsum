@@ -249,6 +249,34 @@ describe("BUD-05@poc EC1: the account balance fell below the envelopes on it", (
     });
   });
 
+  it("BUD-05@poc EC1: a goal that gives less than the shortfall says what will still be missing; one that covers it says nothing", async () => {
+    // Envelopes exceed the balance by 1 300 €: the trip has 1 000 € to give, the sofa 2 500 €.
+    open(api([covered(VACATION, "-1300.00"), covered(SOFA, "-1300.00")]));
+    fireEvent.click(
+      within(warningOf(await card("Відпустка в Італії"))!).getByRole("button", { name: "Зменшити конверт" }),
+    );
+    const chooser = await screen.findByRole("dialog", { name: "Зменшити конверт" });
+    const labels = within(chooser)
+      .getAllByRole("radio")
+      .map((r) => plain(r.closest("label")!.textContent));
+    expect(labels[0]).toContain("Ще бракуватиме 300,00 €: зніміть їх з іншої цілі");
+    expect(labels[1]).not.toContain("бракуватиме");
+    fireEvent.click(within(chooser).getByRole("button", { name: "Далі" }));
+    await screen.findByRole("dialog", { name: "Змінити ціль" });
+    expect(plain(editDialog().textContent)).toContain("ще бракуватиме 300,00 €");
+    expect(plain(startField().value)).toBe("0,00");
+  });
+
+  it("BUD-05@poc EC1: with one goal on the account, «Змінити ціль» says what will still be missing, without advising another goal", async () => {
+    open(api([covered(VACATION, "-1300.00")]));
+    fireEvent.click(
+      within(warningOf(await card("Відпустка в Італії"))!).getByRole("button", { name: "Зменшити конверт" }),
+    );
+    await screen.findByRole("dialog", { name: "Змінити ціль" });
+    await waitFor(() => expect(plain(editDialog().textContent)).toContain("ще бракуватиме 300,00 €"));
+    expect(editDialog().textContent).not.toContain("з іншої цілі");
+  });
+
   it("BUD-05@poc EC1: «Скасувати» in the choice saves nothing; goals without a start amount are not offered, and with none to reduce only the warning shows", async () => {
     const fake = api([VACATION, SOFA]);
     open(fake, GOAL_B);

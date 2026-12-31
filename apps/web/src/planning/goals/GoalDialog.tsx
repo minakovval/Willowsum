@@ -1,3 +1,4 @@
+import { Decimal } from "@willowsum/domain-kernel";
 import { useEffect, useRef, useState } from "react";
 import { newIdempotencyKey } from "@willowsum/api-contract";
 import { formatMoney, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
@@ -294,9 +295,18 @@ function GoalForm({
   // BUD-05@PoC EC1: what «Зменшити конверт» did to the start amount, while the part is still that envelope.
   const reducedLine =
     reduce && goal && v.kind === "envelope" && v.accountId === (goal.part.accountId ?? "")
-      ? t("planning.goals.shortfall.reduced", {
-          amount: formatMoney(locale, reduce.by.amount, reduce.by.currency),
-        })
+      ? [
+          t("planning.goals.shortfall.reduced", {
+            amount: formatMoney(locale, reduce.by.amount, reduce.by.currency),
+          }),
+          new Decimal(reduce.left.amount).isZero()
+            ? ""
+            : t("planning.goals.shortfall.left", {
+                amount: formatMoney(locale, reduce.left.amount, reduce.left.currency),
+              }),
+        ]
+          .filter(Boolean)
+          .join(" · ")
       : "";
   const startHint = (() => {
     if (v.kind === "account" && account)

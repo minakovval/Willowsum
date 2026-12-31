@@ -8,7 +8,7 @@ import { expect, test } from "./fixtures.ts";
  * that goal opens on step 2 with the reduced start amount. Long names (60+ characters, one word without spaces) and a
  * long amount check that nothing overflows. The API is answered in the browser with synthetic goals and accounts.
  */
-test.use({ viewport: { width: 1280, height: 1040 } });
+test.use({ viewport: { width: 1280, height: 1040 }, deviceScaleFactor: 2 });
 
 const eur = (amount: string) => ({ amount, currency: "EUR" });
 const GOAL_A = "a0000000-0000-4000-8000-000000000001";
@@ -47,10 +47,11 @@ const goal = (id: string, name: string, start: string) => ({
   version: 1,
 });
 
-async function answer(page: Page) {
-  await page.route("**/v1/goals", (route) =>
-    route.fulfill(json({ goals: [goal(GOAL_A, LONG, "1000000.00"), goal(GOAL_B, WORD, "2500000.00")] })),
-  );
+async function answer(
+  page: Page,
+  goals = [goal(GOAL_A, LONG, "1000000.00"), goal(GOAL_B, WORD, "2500000.00")],
+) {
+  await page.route("**/v1/goals", (route) => route.fulfill(json({ goals })));
   await page.route("**/v1/accounts**", (route) =>
     route.fulfill(
       json({
@@ -119,6 +120,11 @@ test("BUD-05@poc EC1: the warning with the shortfall and «Зменшити ко
   await expect(chooser).toContainText("З якої цілі зняти різницю 1 234 567,89");
   await expect(chooser.getByRole("radio")).toHaveCount(2);
   await expect(chooser.getByRole("radio").first()).toBeChecked();
+  // The first goal gives 1 000 000 € of the 1 234 567,89 € short; the second covers all of it.
+  await expect(chooser.locator(".envelope-shortfall-choice").first()).toContainText(
+    /Ще бракуватиме 234\s567,89\s€: зніміть їх з іншої цілі/,
+  );
+  await expect(chooser.locator(".envelope-shortfall-choice").nth(1)).not.toContainText("бракуватиме");
   await page.screenshot({
     path: process.env["WS_SHOT_CHOICE"] ?? "test-results/envelope-shortfall-choice-1280.png",
   });
@@ -129,5 +135,20 @@ test("BUD-05@poc EC1: the warning with the shortfall and «Зменшити ко
   await expect(edit).toContainText("стартову суму зменшено на 1 234 567,89");
   await page.screenshot({
     path: process.env["WS_SHOT_EDIT"] ?? "test-results/envelope-shortfall-edit-1280.png",
+  });
+});
+
+test("BUD-05@poc EC1: with one goal to take from, «Змінити ціль» says what will still be missing after the step", async ({
+  page,
+}) => {
+  await answer(page, [goal(GOAL_A, LONG, "1000000.00")]);
+  await page.goto("/#/planning/goals");
+  await page.getByRole("region", { name: LONG }).getByRole("button", { name: "Зменшити конверт" }).click();
+  const edit = page.getByRole("dialog", { name: "Змінити ціль" });
+  const line = edit.getByText(/ще бракуватиме 234\s567,89\s€/);
+  await expect(line).toBeVisible();
+  await expect(edit).not.toContainText("з іншої цілі");
+  await page.screenshot({
+    path: process.env["WS_SHOT_ONE"] ?? "test-results/envelope-shortfall-one-1280.png",
   });
 });

@@ -1773,6 +1773,8 @@ export const uk = {
   "planning.goals.shortfall.next": "Далі",
   "planning.goals.shortfall.reduced":
     "стартову суму зменшено на {amount}, щоб конверти не перевищували залишок",
+  "planning.goals.shortfall.left": "ще бракуватиме {amount}",
+  "planning.goals.shortfall.leftOther": "Ще бракуватиме {amount}: зніміть їх з іншої цілі",
   "planning.goals.new.error.taken":
     "Цей рахунок уже зайнятий: на ньому є окремий рахунок іншої цілі або конверти",
   "planning.goals.new.error.save": "Не вдалося зберегти ціль. Спробуйте ще раз",
