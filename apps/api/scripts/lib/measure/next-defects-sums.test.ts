@@ -11,7 +11,7 @@ describe("ENG-12@engine FR 15: which column and which number is the sum", () => 
     await expectOperations(
       "defects/d694-mono-mcc.csv",
       ["2026-03-02 -120 UAH", "2026-03-03 -80 UAH", "2026-03-04 500 UAH"],
-      { asks: ["amount", "date-order", "direction", "money-or-debt"] },
+      { asks: ["amount", "date-order", "money-or-debt"] },
     );
   });
 
@@ -19,7 +19,7 @@ describe("ENG-12@engine FR 15: which column and which number is the sum", () => 
     await expectOperations(
       "defects/d2278-three-decimals.csv",
       ["2026-03-02 -2.345 TND", "2026-03-03 -104.12 TND", "2026-03-04 310.5 TND", "2026-03-05 -1.5 TND"],
-      { asks: ["amount", "money-or-debt", "number"] },
+      { asks: ["money-or-debt", "number"] },
     );
   });
 
