@@ -38,6 +38,8 @@ export const looseFee = (table: Table, taken: readonly number[], row: number): b
   table.looseFees.some((column) => !taken.includes(column) && moves(table.figures.get(column)!, row)) ||
   table.textFees.some(({ filled }) => filled[row]);
 
+type Own = readonly (Decimal | null)[];
+
 /** The fees of one data row; `null` where the table has no fee column. */
 export function feeCell(table: Table, row: number): FeeCell | null {
   const own = table.fees.map((column) => table.figures.get(column)!);
@@ -107,17 +109,14 @@ function otherMoney(table: Table, amountColumns: readonly number[], balanceColum
 }
 
 /**
- * The data rows whose fee does not check against a third column (FR 8): neither equality holds, whichever of the two
- * columns is the gross one. A column is such a third one when one row with a fee, or at least half of all rows, agrees
- * with it. Where no column agrees at all, every row with a fee and other money beside it is one of them.
+ * A column that may print the same money before or after the fee: one row with a fee, or at least half of all rows,
+ * agrees with it.
  */
-export function uncheckedFees(
+function thirdColumn(
   table: Table,
   amountColumns: readonly number[],
   balanceColumn: number | null,
-  /** By record: the signed amounts, where the fee is taken off beside them. */
-  signed: ReadonlyMap<number, Decimal | null> | null,
-): ReadonlySet<number> {
+): { readonly third: Figure | undefined; readonly agrees: (row: number) => boolean; readonly own: Own } {
   const figures = amountColumns.map((column) => table.figures.get(column)!);
   // Of a pair, the side that is filled.
   const own = table.data.map(
@@ -134,6 +133,22 @@ export function uncheckedFees(
   const third = partners(table, amountColumns, balanceColumn).find(
     (other) => charged.length > 0 && (charged.some((row) => agrees(other, row)) || mostly(other, printed)),
   );
+  return { third, agrees: (row) => !!third && agrees(third, row), own };
+}
+
+/**
+ * The data rows whose fee does not check against a third column (FR 8): neither equality holds, whichever of the two
+ * columns is the gross one. A column is such a third one when one row with a fee, or at least half of all rows, agrees
+ * with it. Where no column agrees at all, every row with a fee and other money beside it is one of them.
+ */
+export function uncheckedFees(
+  table: Table,
+  amountColumns: readonly number[],
+  balanceColumn: number | null,
+  /** By record: the signed amounts, where the fee is taken off beside them. */
+  signed: ReadonlyMap<number, Decimal | null> | null,
+): ReadonlySet<number> {
+  const { third, agrees, own } = thirdColumn(table, amountColumns, balanceColumn);
   const beside = otherMoney(table, amountColumns, balanceColumn);
   const failed = own.flatMap((value, row) => {
     const cell = feeCell(table, row);
@@ -145,7 +160,73 @@ export function uncheckedFees(
     const other = third.values[row];
     const amount = signed?.get(table.data[row]!);
     const told = !amount || !cell.fee || (!!other && amount.minus(cell.fee).abs().equals(other.abs()));
-    return agrees(third, row) && told ? [] : [table.data[row]!];
+    return agrees(row) && told ? [] : [table.data[row]!];
   });
   return new Set(failed);
+}
+
+export interface FeeProofInput {
+  /** The table with the fee as its one fee column. */
+  readonly table: Table;
+  readonly amountColumns: readonly number[];
+  readonly balanceColumn: number;
+  /** The rows that moved the account, as the chain takes them. */
+  readonly operations: readonly {
+    readonly index: number;
+    readonly amount: Decimal | null;
+    readonly balance: Decimal | null;
+  }[];
+  /** By operation: the run of balances it stands in; empty for a table of one. */
+  readonly parts: readonly (string | undefined)[];
+  /** The balance printed before the oldest operation. */
+  readonly opening: Decimal | null;
+  /** The ways the chain holds: the operations oldest first. */
+  readonly holding: readonly { readonly chronological: readonly number[] }[];
+  /** By record: the amounts with their direction. */
+  readonly signed: ReadonlyMap<number, Decimal | null>;
+  /** The account's currency in the row; null while unknown. */
+  readonly currencyOf: (record: number) => string | null;
+}
+
+/**
+ * The records whose fee the printed balances prove to be in the amount (ENG-03 FR 8): in every way the chain holds, the
+ * account moved between the balance before the row and its own by the amount alone. The fee of such a row is recorded,
+ * never taken off.
+ */
+export function includedFees(input: FeeProofInput): ReadonlyMap<number, Decimal> {
+  const { table, amountColumns, balanceColumn, operations, parts, holding } = input;
+  const found = new Map<number, Decimal>();
+  const [column, ...more] = table.fees;
+  const figure = column === undefined ? undefined : table.figures.get(column)!;
+  // A name that only holds a fee word («Total incl. fee») may head a sum: its figures are not recorded as a fee.
+  if (!figure || figure.hint.namesFee || more.length > 0 || table.feeDoubt) return found;
+  if (amountColumns.includes(figure.column) || holding.length === 0) return found;
+  const signs = new Set(figure.values.flatMap((v) => (v && !v.isZero() ? [v.isNegative()] : [])));
+  if (signs.size > 1) return found;
+  const { third } = thirdColumn(table, amountColumns, balanceColumn);
+  const rowOf = new Map(table.data.map((record, row) => [record, row]));
+  operations.forEach(({ index, amount, balance }, i) => {
+    const row = rowOf.get(index);
+    if (row === undefined) return;
+    const fee = feeCell(table, row)!.fee;
+    const signed = input.signed.get(index);
+    if (!fee || !amount || !signed || !balance || looseFee(table, amountColumns, row)) return;
+    if (amount.isZero() || fee.greaterThan(signed.abs())) return;
+    // A fee printed in another currency, or in one nothing names, may be charged apart from these balances.
+    const currency = input.currencyOf(index);
+    if (table.feeCurrencies.some((codes) => !currency || !codes.includes(currency))) return;
+    const printed = `${table.feeCodes[row] ?? ""}`.split(/[ ,]+/).filter(Boolean);
+    if (printed.some((code) => code !== currency) || table.feeUnknown[row]) return;
+    // A column that prints the money before the fee must give this amount.
+    if (third && !third.values[row]?.abs().equals(signed.plus(fee).abs())) return;
+    const links = holding.every(({ chronological }) => {
+      const at = chronological.indexOf(i);
+      const before = chronological[at - 1];
+      if (at < 0 || (before !== undefined && parts[before] !== parts[i])) return false;
+      const from = before === undefined ? input.opening : operations[before]!.balance;
+      return !!from && balance.minus(from).abs().equals(signed.abs());
+    });
+    if (links) found.set(index, fee);
+  });
+  return found;
 }

@@ -61,7 +61,15 @@ import {
   type RoleSet,
   type SharedWalk,
 } from "./enumerate.ts";
-import { feeCell, isNet, isRateOrNumber, looseFee, uncheckedFees, type FeeCell } from "./fee.ts";
+import {
+  feeCell,
+  includedFees,
+  isNet,
+  isRateOrNumber,
+  looseFee,
+  uncheckedFees,
+  type FeeCell,
+} from "./fee.ts";
 import { isNoAmount, rateProofOf } from "./rate-proof.ts";
 import {
   moneyOf,
@@ -1828,6 +1836,8 @@ interface Fees {
   readonly of: (record: number) => RowFee;
   readonly separate: boolean;
   readonly open: boolean;
+  /** Every fee of the table is proven to be in the amounts. */
+  readonly included: boolean;
 }
 
 /**
@@ -1861,6 +1871,8 @@ function feesOf(
   chosen: Chosen,
   signed: ReadonlyMap<number, Decimal | null>,
   direction: Direction | null,
+  proven: ReadonlyMap<number, Decimal>,
+  feeTable: Table,
 ): Fees {
   const { read } = chosen;
   const rowOf = new Map(table.data.map((record, row) => [record, row]));
@@ -1873,7 +1885,15 @@ function feesOf(
   return {
     separate,
     open: !!read && chosen.rivals.some((rival) => rival.feeOpen),
+    included:
+      proven.size > 0 &&
+      feeTable.data.every((record, row) => {
+        const cell = feeCell(feeTable, row);
+        return !cell?.unread && (!cell?.fee || proven.has(record));
+      }),
     of: (record) => {
+      const fee = proven.get(record);
+      if (fee) return { cell: { fee, unread: false }, unchecked: false };
       const amounts = read ? columnsOfAmount(read.set.amount) : [];
       const own = amounts.some((column) => table.fees.includes(column));
       const cell = own ? null : feeCell(table, rowOf.get(record) ?? -1);
@@ -1885,6 +1905,35 @@ function feesOf(
       };
     },
   };
+}
+
+/**
+ * The rows whose fee the balances prove to be in the amount (`includedFees`): only of a chain that holds, proves and
+ * reads every row, and never against the person's answer.
+ */
+function provenFees(
+  { input }: Context,
+  { read, rivals }: Chosen,
+  signed: ReadonlyMap<number, Decimal | null>,
+  own: Money | null,
+  feeTable: Table,
+): ReadonlyMap<number, Decimal> {
+  const none = new Map<number, Decimal>();
+  if (!read || read.separate || rivals.some((rival) => rival.feeOpen)) return none;
+  if (input.answers?.feeIncluded === false || read.set.balance === null) return none;
+  const { state, evidential, holding } = read.chain;
+  if (!read.clean || state !== "holds" || !evidential) return none;
+  return includedFees({
+    table: feeTable,
+    amountColumns: columnsOfAmount(read.set.amount),
+    balanceColumn: read.set.balance,
+    operations: read.operations,
+    parts: read.direction.rows.map((row) => row.part),
+    opening: read.direction.opening,
+    holding,
+    signed,
+    currencyOf: (record) => own?.rows.get(record)?.currency ?? null,
+  });
 }
 
 /** What the account moves by: the signed amount, less a fee that is beside it. Null where that is not known. */
@@ -2084,7 +2133,7 @@ function feeInDoubt(input: SearchInput, table: Table): boolean {
  * is taken off. Where nothing proves it, the doubt keeps the fee out of the sums and marks its rows.
  */
 export function searchPrepared(input: SearchInput, prepared: Prepared, work: Work): SearchResult {
-  const plain = searchDoubting(input, prepared, work);
+  const plain = searchDoubting(input, prepared, work, prepared.withLoose?.table);
   if (!prepared.withLoose) return plain;
   // Two columns that add up as the sides of the amounts stay so.
   if (plain.chain === "holds" && plain.amount !== null && typeof plain.amount !== "number") return plain;
@@ -2105,11 +2154,12 @@ function moreLinks({ table, withLoose }: Prepared, { amount, balance }: SearchRe
   return taken!.held * 2 > taken!.links && taken!.held > without!.held;
 }
 
-function searchDoubting(input: SearchInput, prepared: Prepared, work: Work): SearchResult {
+function searchDoubting(input: SearchInput, prepared: Prepared, work: Work, feeTable?: Table): SearchResult {
   const { table } = prepared;
   // What is prepared does not hang on the currency, so the doubt is told here.
-  if (!table.feeUnsure && !feeInDoubt(input, table)) return searchWith(input, prepared, table, work);
-  const careful = searchWith(input, prepared, { ...table, feeDoubt: true }, work);
+  if (!table.feeUnsure && !feeInDoubt(input, table))
+    return searchWith(input, prepared, table, work, feeTable);
+  const careful = searchWith(input, prepared, { ...table, feeDoubt: true }, work, table);
   // Several fees or fees given back are never used; without a balance there is no chain.
   if (table.feeDoubt || prepared.seen.balances.length === 0) return careful;
   const taken = searchWith(input, prepared, table, work);
@@ -2117,7 +2167,14 @@ function searchDoubting(input: SearchInput, prepared: Prepared, work: Work): Sea
   return taken.chain === "holds" && taken.feeIncluded === false ? taken : careful;
 }
 
-function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: Work): SearchResult {
+function searchWith(
+  input: SearchInput,
+  { seen }: Prepared,
+  table: Table,
+  work: Work,
+  /** The table that names the fee column, where `table` is read in doubt of it or keeps it loose. */
+  feeTable: Table = table,
+): SearchResult {
   work.rows -= table.data.length;
   const { table: found, answers } = input;
   checkStates(input, table, work);
@@ -2147,7 +2204,8 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
     signed = signedOf(context, read!, direction!);
     own = currencyOf(context, read!, direction!, signed, states.voided);
   }
-  const fees = feesOf(context, chosen, signed, direction);
+  const proven = provenFees(context, chosen, signed, own || null, feeTable);
+  const fees = feesOf(context, chosen, signed, direction, proven, feeTable);
   const sides = sidesOf(read, direction);
   const amount = chosen.amount === null ? null : sidedAmount(chosen.amount, sides);
   // A row typed or set aside asks nothing about its direction; one to be filled by a rate needs it until then.
@@ -2337,7 +2395,11 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
     mainDates: main,
     reading,
     money: own && toLook ? { ...own.money, review: true } : (own?.money ?? null),
-    feeIncluded: read && hasFee(table, read.set.amount) && !fees.open ? !fees.separate : null,
+    feeIncluded: fees.included
+      ? true
+      : read && hasFee(table, read.set.amount) && !fees.open
+        ? !fees.separate
+        : null,
     breaks,
     status:
       told && reading && asked.length > 0
