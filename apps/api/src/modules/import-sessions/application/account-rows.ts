@@ -207,12 +207,13 @@ const less = (rows: number | null, repeated: number): number | null =>
 type Offered = AccountRow["suggestedBalance"];
 
 /**
- * Two rows that are one account. The balance offered for today is that of the file which ends latest; of two ending the
- * same day, a printed closing balance before a figure taken from the rows (`fromRows`).
+ * Two rows that are one account. The balance offered for today is the printed closing one of the file which ends latest.
+ * A figure taken from the rows of one file (`fromRows`) is not offered: it says nothing of the other file's rows, and a
+ * «pending» one is written to the account too (IMP-08@main-flows FR 8).
  */
 function combine(first: AccountRow, r: AccountRow, fromRows: ReadonlySet<Offered>): AccountRow {
   const end = (x: AccountRow) => x.period?.to ?? "";
-  const rank = ({ suggestedBalance: s }: AccountRow) => (s === null ? 0 : fromRows.has(s) ? 1 : 2);
+  const printed = ({ suggestedBalance: s }: AccountRow) => (fromRows.has(s) ? null : s);
   return {
     ...first,
     parts: [...first.parts, ...r.parts],
@@ -228,10 +229,10 @@ function combine(first: AccountRow, r: AccountRow, fromRows: ReadonlySet<Offered
       .slice(0, ADD_CURRENCIES_MAX),
     suggestedBalance:
       end(r) > end(first)
-        ? r.suggestedBalance
-        : end(r) === end(first) && rank(r) > rank(first)
-          ? r.suggestedBalance
-          : first.suggestedBalance,
+        ? printed(r)
+        : end(r) === end(first)
+          ? (printed(first) ?? printed(r))
+          : printed(first),
     mergedRows: first.mergedRows + r.mergedRows,
     mergedFrom: [...first.mergedFrom, ...r.mergedFrom],
     reissuedOf: [...new Set([...first.reissuedOf, ...r.reissuedOf])],

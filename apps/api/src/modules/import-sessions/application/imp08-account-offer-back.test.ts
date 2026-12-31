@@ -192,6 +192,41 @@ describe("IMP-08@main-flows FR 8: two files of one account ending the same day",
     },
   );
 
+  // The other file may hold a «pending» row: its day is not in `bounds.end`, and the row is written to the account.
+  const silent = review(2, ["2026-01-10", "2026-01-31"], [null, null]);
+  const earlier = review(2, ["2026-01-10", "2026-01-20"], [null, null]);
+  it.each([
+    ["both end the same day", [beside(), silent], joined],
+    ["the other file ends earlier", [beside(), earlier], joined],
+    ["both are one account of the space", [beside(MINE), { ...silent, accountId: MINE }], []],
+  ] as const)(
+    "IMP-08@main-flows FR 8: %s and print no closing balance — nothing is offered for them together",
+    (_, files, decisions) => {
+      expect(accountRows([files[0]], [], forms)[0]!.suggestedBalance).toMatchObject({ amount: "1062" });
+      const rows = accountRows(files, decisions, forms);
+      expect(rows.map((r) => r.suggestedBalance)).toEqual([null]);
+    },
+  );
+
+  it("IMP-08@main-flows FR 8: the printed file leaves two others — its balance is not replaced by one file's rows", async () => {
+    const third = { ...silent, batchFileId: id(3) };
+    const stored: Decided[] = [
+      create(1, { balances: [{ currency: "EUR", amount: "180.00" }] }),
+      own(2, { action: "merge", intoFile: id(1) }),
+      own(3, { action: "merge", intoFile: id(1) }),
+    ];
+    const tx = {
+      decisions: async () => [...stored],
+      reviews: async () => [beside(), printed, third],
+      dropDecisions: async () => {},
+      upsertDecision: async (_: string, next: Decided) => {
+        stored.splice(0, stored.length, ...stored.filter((d) => d.slot !== next.slot), next);
+      },
+    };
+    await releaseJoined(tx as unknown as Parameters<typeof releaseJoined>[0], BATCH, id(2));
+    expect(stored.find((d) => d.fileId === id(1))!.decision).not.toHaveProperty("balances");
+  });
+
   it("IMP-08@main-flows FR 8: the printed file leaves — the balance taken from the offer follows the rows'", async () => {
     const stored: Decided[] = [
       create(1, { balances: [{ currency: "EUR", amount: "180.00" }] }),
