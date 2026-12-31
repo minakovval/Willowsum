@@ -20,7 +20,7 @@ export type Condition = Rule["conditions"][number];
 export type ConditionIn = RuleBody["conditions"][number];
 export type RuleRun =
   paths["/v1/category-rule-runs/{runId}"]["get"]["responses"]["200"]["content"]["application/json"];
-/** The run of «Застосувати правила до транзакцій без категорії» (BUD-14 FR 18): its own resource, no `ruleId`. */
+/** The run of «Поставити категорії транзакціям без категорії» (BUD-14 FR 18): its own resource, no `ruleId`. */
 export type BulkRun =
   paths["/v1/category-rule-bulk-runs/{runId}"]["get"]["responses"]["200"]["content"]["application/json"];
 export type Run = RuleRun | BulkRun;

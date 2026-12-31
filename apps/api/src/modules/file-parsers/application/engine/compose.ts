@@ -1,5 +1,6 @@
 // The steps of the engine after the file is cut into cells: each table searched, then the accounts over all of them,
 // then the status and the open fields of the file (ENG-08 FR 1, FR 6-FR 9; ENG-05 FR 5; ENG-07 FR 2).
+import { sideOfWord } from "../../domain/engine/direction/words.ts";
 import {
   AccountsError,
   columnLine,
@@ -203,7 +204,8 @@ export function compose(
   const confirmed = years.filter((year) => given.includes(year));
   const yearOf = (at: number) => confirmed.find((year) => year === asked[at]?.year);
   reads = reads.map((read, at) => (yearOf(at) === undefined ? read : readAt(at, previous, yearOf(at))));
-  if (given.some((year) => !years.includes(year))) {
+  // Where nothing is asked, a stored «the year is right» has no question left to miss and is not refused.
+  if (confirmed.length < years.length && given.some((year) => !years.includes(year))) {
     rejected.push({ code: "ANSWER_NOT_APPLIED", table: null, field: "oldYear" });
   }
   for (const key of Object.keys(answers.tables ?? {})) {
@@ -626,7 +628,10 @@ function reportOf(
       (line.class === "operation" || line.class === "unrecognised"
         ? {
             text: shownWords(
-              cells[line.record]!.filter((_, column) => result.columns[column]?.value === "description"),
+              cells[line.record]!.filter(
+                (cell, column) =>
+                  result.columns[column]?.value === "description" || saysMore(result, column, cell),
+              ),
             ),
             cells: digests(cells[line.record]!),
           }
@@ -656,6 +661,11 @@ function withUnplaced(
       text: shownWords(cells[record]!),
     }));
   return [...report, ...rest];
+}
+
+/** A column of types may be the only words of the file: what is no mark of a direction stays in the description. */
+function saysMore(result: SearchResult, column: number, cell: string): boolean {
+  return result.columns[column]?.value === "direction" && sideOfWord(cell) === null;
 }
 
 /** The roles whose cells are words about the operation. */
@@ -707,7 +717,10 @@ function tableOf(
       ...operation,
       row: rowOf(operation.record),
       text: shownWords(
-        cells[operation.record]!.filter((_, column) => WORDS.has(result.columns[column]?.value ?? null)),
+        cells[operation.record]!.filter(
+          (cell, column) =>
+            WORDS.has(result.columns[column]?.value ?? null) || saysMore(result, column, cell),
+        ),
       ),
       cells: digests(cells[operation.record]!),
       block: blockOf.get(operation.record) ?? null,
@@ -773,7 +786,8 @@ interface DirectionAsked {
  */
 function directionAsked(result: SearchResult): readonly DirectionAsked[] {
   const { direction, directionRecords, money } = result;
-  if (!direction || result.balance !== null) return [];
+  // Beside a balance only a type is asked here: a column of types has no other question.
+  if (!direction || (result.balance !== null && direction.kind !== "type")) return [];
   const sidesOf = (alive: readonly string[]) => {
     const sides = alive.filter((side) => side === "in" || side === "out");
     return sides.length > 0 ? sides : (["out", "in"] as const);

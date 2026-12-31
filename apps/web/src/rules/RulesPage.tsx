@@ -226,8 +226,9 @@ function RulesBody({
       },
     );
 
-  // BUD-14@PoC FR 18, AC18–AC19: one explicit action — all the enabled rules over the transactions without a category,
-  // the same run, progress, result and «Відмінити» as «Застосувати до N наявних» (RunNotice).
+  // BUD-14@PoC FR 18, AC18–AC19, AC22–AC26: one explicit action over the transactions without a category — the rules,
+  // then for imported ones the sources of the import; the same run, progress, result and «Відмінити» as «Застосувати до
+  // N наявних» (RunNotice).
   const applyUncategorized = async () => {
     if (applying) return;
     setApplying(true);
@@ -256,10 +257,46 @@ function RulesBody({
   });
   const existing = duplicate ? list.find((r) => r.id === duplicate) : undefined;
 
+  // Above the table, and above the empty state: the action over the uncategorized works without a rule too (FR 18).
+  const notices = (
+    <div className="rules-notices">
+      {failure ? (
+        <p className="rules-failure" role="alert">
+          {t(failure.toggle ? "rules.error.toggle" : "rules.error.action")}
+          {failure.code ? ` ${t("rules.code", { code: failure.code })}` : ""}
+        </p>
+      ) : null}
+      {runError ? (
+        <p className="rules-failure" role="alert">
+          {t(runError)}
+        </p>
+      ) : null}
+      {existing ? (
+        <p className="rules-duplicate" role="status">
+          <Badge tone="attention" label={t("rules.duplicate", { position: existing.position })} />
+          <Link
+            className="rules-link"
+            onClick={() => document.getElementById(`rule-${existing.id}`)?.focus()}
+          >
+            {t("rules.duplicate.show", { position: existing.position })}
+          </Link>
+        </p>
+      ) : null}
+      {run && !told ? (
+        <RunNotice run={run} onChange={setRun} onReload={reload} onDismiss={() => setRun(null)} />
+      ) : null}
+    </div>
+  );
+
   return (
     <>
       <div className="rules-head">
-        <p className="ws-muted rules-head-text ws-measure">{t("rules.subtitle")}</p>
+        <div className="rules-head-text">
+          <p className="ws-muted ws-measure">{t("rules.subtitle")}</p>
+          {rules.kind === "off" ? null : (
+            <p className="ws-muted ws-measure">{t("rules.applyUncategorized.hint")}</p>
+          )}
+        </div>
         {rules.kind === "off" ? null : (
           <div className="rules-head-actions" role="group" aria-label={title}>
             <a className="ws-button rules-suggestions" href={hrefFor(childPath("ruleSuggestions"))}>
@@ -291,9 +328,15 @@ function RulesBody({
           {rules.supportId ? <p className="ws-muted">{t("rules.code", { code: rules.supportId })}</p> : null}
         </section>
       ) : list.length === 0 ? (
-        <section className="ws-card rules-state">
-          <EmptyRules onNew={() => setOpen({ kind: "edit", rule: null })} onUploadOffered={onUploadOffered} />
-        </section>
+        <>
+          {notices}
+          <section className="ws-card rules-state">
+            <EmptyRules
+              onNew={() => setOpen({ kind: "edit", rule: null })}
+              onUploadOffered={onUploadOffered}
+            />
+          </section>
+        </>
       ) : (
         <>
           <MergeOffer rules={list} refs={refs} onChanged={reload} />
@@ -312,33 +355,7 @@ function RulesBody({
             <span className="ws-muted">{counted(t, locale, "rules.count", list.length)}</span>
           </div>
 
-          <div className="rules-notices">
-            {failure ? (
-              <p className="rules-failure" role="alert">
-                {t(failure.toggle ? "rules.error.toggle" : "rules.error.action")}
-                {failure.code ? ` ${t("rules.code", { code: failure.code })}` : ""}
-              </p>
-            ) : null}
-            {runError ? (
-              <p className="rules-failure" role="alert">
-                {t(runError)}
-              </p>
-            ) : null}
-            {existing ? (
-              <p className="rules-duplicate" role="status">
-                <Badge tone="attention" label={t("rules.duplicate", { position: existing.position })} />
-                <Link
-                  className="rules-link"
-                  onClick={() => document.getElementById(`rule-${existing.id}`)?.focus()}
-                >
-                  {t("rules.duplicate.show", { position: existing.position })}
-                </Link>
-              </p>
-            ) : null}
-            {run && !told ? (
-              <RunNotice run={run} onChange={setRun} onReload={reload} onDismiss={() => setRun(null)} />
-            ) : null}
-          </div>
+          {notices}
 
           {shown.length === 0 ? (
             <section className="ws-card rules-state">

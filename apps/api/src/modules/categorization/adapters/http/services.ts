@@ -44,6 +44,11 @@ export interface CategorizationServices {
    * routes (feature `categorization.history-rules`, whose flag does not require it) are not found with it off.
    */
   readonly rulesEnabled: (householdId: string) => Promise<boolean>;
+  /**
+   * BUD-14 FR 18: the release flag `categorization.import-categories` of the space — with it off the run over the
+   * uncategorized takes the rules only, as an import does (worker, `importEnabled`).
+   */
+  readonly importEnabled: (householdId: string) => Promise<boolean>;
   /** BUD-12 FR 14: «Запам'ятати» of «До розбору»; absent — its routes answer 500. */
   readonly reviewRule: ReviewRulePortsOf | null;
   /** The release flag `transactions.review` of the space (the queue «До розбору»); off — its routes are not found. */
@@ -74,12 +79,34 @@ export const transferCategoryOf =
   async (householdId: string): Promise<string | null> =>
     (await transfers.serviceCategory(householdId, "transfer"))?.id ?? null;
 
+/** The space's tree as `key → id` of the category its transactions take: a merged-away one gives its target
+ * (BUD-01 FR 4). */
+export function systemCategoriesOf(list: CategoryDirectory["categories"]) {
+  return async (householdId: string): Promise<ReadonlyMap<string, string>> => {
+    const all = await list(householdId);
+    const byId = new Map(all.map((c) => [c.id, c]));
+    const keys = new Map<string, string>();
+    for (const c of all) {
+      if (c.systemKey === null) continue;
+      let target = c;
+      for (let hops = 0; target.state === "retired" && target.mergedInto !== null && hops < 10; hops += 1) {
+        const next = byId.get(target.mergedInto);
+        if (!next) break;
+        target = next;
+      }
+      if (target.state !== "retired") keys.set(c.systemKey, target.id);
+    }
+    return keys;
+  };
+}
+
 /** BUD-14 FR 7: a rule's matches look at the newest 20 000 transactions of the space (a bound on one request). */
 export const RULE_SCAN_MAX = 20_000;
 
 export function createCategorizationServices(options: {
   readonly transactions: SetDeps["transactions"];
-  readonly categories: SetDeps["categories"];
+  /** `categories` (the tree) — for the bank's category and the dictionary of FR 18; absent — they give nothing. */
+  readonly categories: SetDeps["categories"] & Partial<Pick<CategoryDirectory, "categories">>;
   readonly audit: Pick<AuditLog, "record">;
   /** BUD-14 b: module accounts' directory, module merchants' names, module transactions' rule inputs. */
   readonly rules?: Omit<RuleDeps, "categories">;
@@ -100,7 +127,17 @@ export function createCategorizationServices(options: {
     [BRAND]: true,
     deps: { transactions: options.transactions, categories: options.categories },
     audit: categorizationAudit(options.audit),
-    rules: options.rules ? { deps: { ...options.rules, categories: options.categories } } : null,
+    rules: options.rules
+      ? {
+          deps: {
+            ...options.rules,
+            categories: options.categories,
+            ...(options.categories.categories
+              ? { systemCategories: systemCategoriesOf(options.categories.categories) }
+              : {}),
+          },
+        }
+      : null,
     rulesAudit: options.audit,
     scanMax: options.scanMax ?? RULE_SCAN_MAX,
     clock,
@@ -120,6 +157,8 @@ export function createCategorizationServices(options: {
       options.flags ? options.flags.isEnabled(householdId, "transactions.review") : false,
     rulesEnabled: async (householdId) =>
       options.flags ? options.flags.isEnabled(householdId, "categorization.rules") : false,
+    importEnabled: async (householdId) =>
+      options.flags ? options.flags.isEnabled(householdId, "categorization.import-categories") : false,
   };
 }
 

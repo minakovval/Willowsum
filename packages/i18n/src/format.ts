@@ -30,9 +30,15 @@ function decimal(value: string): DecimalString {
 
 const withMinus = (text: string) => text.replace(/-/g, MINUS);
 
-/** A number, all of its digits kept: «1 234 567,891» (uk), «1,234,567.891» (en). */
-export function formatNumber(locale: Locale, value: string): string {
-  const format = new Intl.NumberFormat(formatLocaleOf(locale), { maximumFractionDigits: 100 });
+/**
+ * A number, all of its digits kept: «1 234 567,891» (uk), «1,234,567.891» (en). `keepZeros`: the trailing zeros of the
+ * fraction too, as an amount written with them («1 990,40»).
+ */
+export function formatNumber(locale: Locale, value: string, { keepZeros = false } = {}): string {
+  const format = new Intl.NumberFormat(formatLocaleOf(locale), {
+    maximumFractionDigits: 100,
+    minimumFractionDigits: keepZeros ? (value.split(".")[1]?.length ?? 0) : 0,
+  });
   return withMinus(format.format(decimal(value)));
 }
 
