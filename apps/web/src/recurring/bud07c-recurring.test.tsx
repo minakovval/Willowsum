@@ -877,11 +877,8 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
 
   it("BUD-07@poc FR 9, guide 5.7: the amount of a day cell takes the small digits and is never cut", () => {
     const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../app.css"), "utf8");
-    const rule = /\.rec-cal-cell > \.rec-cal-items > \.rec-cal-item > \.rec-cal-amount \{([^}]*)\}/.exec(
-      css,
-    )![1]!;
+    const rule = /\n\.rec-cal-items > \.rec-cal-item > \.rec-cal-amount \{([^}]*)\}/.exec(css)![1]!;
     expect(rule).toContain("font-size: var(--ws-text-badge-size)");
-    // Its digits are held together by the no-break spaces of `formatMoney`; only «≈» may go to a line of its own.
     expect(rule).not.toContain("overflow");
   });
 
