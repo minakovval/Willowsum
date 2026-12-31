@@ -13,7 +13,14 @@ import {
   type FileParse,
   type Readiness,
 } from "./api.ts";
-import { clearRows, dateExample, questionsOf, type FileData, type Question } from "./questionsModel.ts";
+import {
+  clearRows,
+  dateExample,
+  heldRows,
+  questionsOf,
+  type FileData,
+  type Question,
+} from "./questionsModel.ts";
 import {
   decide,
   loadDecisions,
@@ -274,6 +281,7 @@ export function useQuestionsStep(batchId: string) {
                 errorRows: errorItems,
                 dateRow: await dateRow(f.fileId, review.data),
                 firstSign: signs.ok ? (signs.data.items[0]?.row ?? null) : null,
+                signRows: signs.ok ? signs.data.items : [],
                 decisions: d.data,
               },
             ];
@@ -308,6 +316,8 @@ export function useQuestionsStep(batchId: string) {
     [view],
   );
   const clear = useMemo(() => (view.kind === "ready" ? clearRows(view.files, view.data) : 0), [view]);
+
+  const held = useMemo(() => (view.kind === "ready" ? heldRows(view.data) : 0), [view]);
 
   /** Sends the answers (200 a request), then reads the batch again. */
   const answer = useCallback(
@@ -400,6 +410,7 @@ export function useQuestionsStep(batchId: string) {
     view,
     questions,
     clear,
+    held,
     round,
     refresh,
     answer,

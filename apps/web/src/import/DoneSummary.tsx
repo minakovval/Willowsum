@@ -98,7 +98,7 @@ export function DoneSummary({
         icon: "transactions",
         value: num(count),
         name: `${t("importDone.tile.transactions")}: ${num(count)}${period ? `, ${period}` : ""}`,
-        note: data && !data.written ? t("importDone.tile.error") : period,
+        note: data && !data.written ? t("importDone.tile.transactions.error") : period,
         ...(data?.written && data.written.count > 0
           ? {
               detail: (

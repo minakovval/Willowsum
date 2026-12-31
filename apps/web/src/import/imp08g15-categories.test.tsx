@@ -596,6 +596,15 @@ describe("IMP-08@main-flows G15 part 2: the step «Категорії»", () => 
     );
   });
 
+  it("IMP-08@main-flows FR 9: the pill of the categories set to «без категорії» does not read as the number of transactions without one", async () => {
+    const { client } = api(server());
+    show(client);
+    await screen.findByRole("heading", { name: "Ваші категорії" });
+    expect(screen.getByRole("tab", { name: "Не переносимо, 0" })).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: /Без категорії/ })).toBeNull();
+    expect(screen.getByText(/Транзакцій без категорії: 113/)).toBeTruthy();
+  });
+
   it("IMP-08@main-flows FR 9: the pills over the table filter the rows by state and count them", async () => {
     const { client } = api(server());
     show(client);

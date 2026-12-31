@@ -286,7 +286,7 @@ describe("BUD-21@poc g) S-299 «Перевірка розпізнавання»"
     const read = within(section("Як прочитано файл"));
     for (const name of ["Дата", "Сума", "Опис", "Категорія", "Підкатегорія"])
       expect(read.getByRole("button", { name: `${name} ${name}` })).toBeTruthy();
-    expect(read.getAllByText("600 з 600 значень схожі на Дата")).toHaveLength(1);
+    expect(read.getAllByText("600 з 600 значень схожі на «Дата»")).toHaveLength(1);
     const examples = read.getByRole("table", { name: "Приклади рядків так, як їх прочитано" });
     expect(within(examples).getAllByRole("row")).toHaveLength(3);
     expect(plain(examples.textContent)).toContain("SHELL STATION 22");
@@ -745,8 +745,29 @@ describe("BUD-21@poc g) S-299 states", () => {
       ),
     });
     open(a);
-    expect(await screen.findByText("Файл не вдалося прочитати: Файл пошкоджено")).toBeTruthy();
+    expect(
+      await screen.findByText("Файл «istoriya-2025.xlsx» не вдалося прочитати: Файл пошкоджено"),
+    ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Видалити файл" })).toBeTruthy();
+    // Guide 8.6: a refusal names the next step, the upload dialog of the rules page.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Завантажити інший файл" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+
+  it("BUD-21@poc FR 4: an example with no currency shows its amount in the locale's format, all its digits kept", async () => {
+    const examples = [
+      example(1, { amount: "-80.22", currency: null }),
+      example(2, { amount: "1990.40", currency: null }),
+    ];
+    const a = fake({ [`GET /v1/import/history-files/${BATCH}`]: get(view(recognition({ examples }))) });
+    open(a);
+    await ready();
+    const table = screen.getByRole("table", { name: /Приклади рядків/ });
+    const text = (table.textContent ?? "").replace(/\s+/g, " ");
+    expect(text).toContain("−80,22");
+    expect(text).toContain("1 990,40");
+    expect(text).not.toContain("-80.22");
   });
 
   it("BUD-21@poc states: after the confirmation the derivation shows «оброблено X з N рядків», then a retry when it failed", async () => {
@@ -1026,6 +1047,7 @@ describe("BUD-21@poc FR 30: the read and the derivation never stay without a vis
     });
     open(a);
     expect(await screen.findByText("Невдала")).toBeTruthy();
+    expect(screen.getByText("Файл «istoriya-2025.xlsx» не прочитано")).toBeTruthy(); // which file (UX-guide 8.6)
     expect(
       screen.getByText("Читання файлу зупинила внутрішня помилка. Прочитайте файл ще раз або видаліть його."),
     ).toBeTruthy();
