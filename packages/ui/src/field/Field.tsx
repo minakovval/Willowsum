@@ -14,7 +14,7 @@ import { ReasonLock } from "../icons/ReasonLock.tsx";
 import { useTooltip } from "../tooltip/Tooltip.tsx";
 import { formatCompactNumber } from "../amount/compact.ts";
 import { currencyPlaces, displayAmount, editAmount, amountInPlaces, type AmountProblem } from "./amount.ts";
-import { findAmountInPaste, readAmountText } from "./amountText.ts";
+import { findAmountInPaste, oneLine, readAmountText } from "./amountText.ts";
 import { FieldError } from "./FieldError.tsx";
 import { limitName, nameLength } from "./graphemes.ts";
 import { useCurrencyZone, type CurrencyChoice } from "./CurrencyZone.tsx";
@@ -532,7 +532,7 @@ export function AmountField({
       report(found.value, null);
     } else {
       const next = found.kind === "currency" ? "currency" : "invalid";
-      setDraft(pasted.replace(/[\r\n\t]+/g, " ").trim());
+      setDraft(oneLine(pasted));
       setProblem(next);
       setTaken(null);
       report(null, next);

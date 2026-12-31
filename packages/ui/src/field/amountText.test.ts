@@ -154,3 +154,105 @@ describe("CMP-02@ds: a pasted value is never changed silently", () => {
     expect(read(`100 USD ${"а".repeat(2000)}`)).toEqual({ value: null, problem: "invalid" });
   });
 });
+
+describe("CMP-02@ds: what a paste must not change", () => {
+  it("CMP-02@ds FR 11: «$.50» is 0.50, never 50.00", () => {
+    for (const locale of ["uk", "en"] as const) {
+      expect(readAmountText("$.50", locale, 2, "USD")).toEqual({ value: "0.50", problem: null });
+      expect(readAmountText("-$.50", locale, 2, "USD")).toEqual({ value: "-0.50", problem: null });
+      expect(readAmountText("€.99", locale, 2, "EUR")).toEqual({ value: "0.99", problem: null });
+      for (const text of ["USD.50", "USD.5"])
+        expect(readAmountText(text, locale, 2, "USD").value, text).toBeNull();
+      expect(readAmountText("Fr.100.00", locale, 2, "CHF").value).toBe("100.00");
+    }
+    expect(readAmountText("Fr. 50", "uk", 2, "CHF").value).toBe("50.00");
+  });
+
+  it("CMP-02@ds AC22: a four-letter code and an unlisted sign are another currency", () => {
+    for (const text of ["100,00 USDT", "USDT 100,00", "100,00 USDC", "100,00 ₾", "₿ 1,25"])
+      expect(find(text), text).toEqual({ kind: "currency" });
+    expect(find("$100.00 USDT", "USD")).toEqual({ kind: "currency" });
+  });
+
+  it("CMP-02@ds FR 12: a multiplier after a space or in its usual short form is not dropped", () => {
+    for (const text of [
+      "€1.25 M",
+      "€5 K",
+      "1.25 € M",
+      "1,25 Mio. €",
+      "1,25 Mrd €",
+      "€1.25MM",
+      "€1.25 bln",
+      "€1.25 трлн",
+    ])
+      expect(find(text), text).toEqual({ kind: "none" });
+    expect(find("Разом 100,00 € к оплаті", "EUR")).toEqual({ kind: "taken", value: "100.00" });
+  });
+});
+
+describe("CMP-02@ds: when a reading is in doubt, nothing is taken", () => {
+  const none = { kind: "none" };
+
+  it("CMP-02@ds AC23, FR 12: two columns or lines are never one grouped number", () => {
+    for (const text of ["2\t250,00 €", "48\n250,00 €", "48\r\n250,00", "48\n250", "€2\n250"])
+      expect(find(text), JSON.stringify(text)).toEqual(none);
+    expect(find("250,00 €\n")).toBeNull();
+  });
+
+  it("CMP-02@ds AC23, FR 12: numbers joined by another sign give nothing", () => {
+    for (const text of [
+      "10/20 €",
+      "10 / 20 €",
+      "100…200 €",
+      "100..200 €",
+      "€100…200",
+      "100,00 € .. 200",
+      "100~200 €",
+      "12:30 €",
+      "1·250,00 €",
+      "1\u200b250,00 €",
+    ])
+      expect(find(text), text).toEqual(none);
+    expect(find("Баланс:-12,50 €")).toEqual(taken("-12.50"));
+    expect(find("Сума: 100,00 €")).toEqual(taken("100.00"));
+  });
+
+  it("CMP-02@ds AC23, FR 12: a minus written another way never becomes a plus", () => {
+    for (const text of [
+      "($100.00)",
+      "$(100.00)",
+      "(100.00)",
+      "Разом (100,00 €)",
+      "$100.00-",
+      "100,00 € -",
+      "100,00- €",
+      "—12,50 €",
+      "Баланс: —€12,50",
+      "\uff0d12,50 €",
+    ])
+      expect(find(text, text.includes("$") ? "USD" : "EUR"), text).toEqual(none);
+    for (const text of ["Баланс: \u2212 12,50 €", "Баланс: \u2212 € 12,50"])
+      expect(find(text), text).toEqual(taken("-12.50"));
+    for (const dash of ["-", "\u2013", "\u2014"])
+      expect(find(`Разом ${dash} 100,00 €`), dash).toEqual(taken("100.00"));
+  });
+
+  it("CMP-02@ds AC23, FR 12: a «k» after a space is a multiplier", () => {
+    for (const text of ["€5 k", "5 € k", "Разом 1,25 k €"]) expect(find(text), text).toEqual(none);
+    expect(find("100,00 € к оплаті")).toEqual(taken("100.00"));
+  });
+
+  it("CMP-02@ds AC22, FR 12: the usual words of more currencies of the registry", () => {
+    for (const word of ["тенге", "форинт", "форинтів", "лір", "лари", "левів", "єн", "юанів", "шекелів"])
+      expect(find(`Сума 100,00 ${word}`), word).toEqual({ kind: "currency" });
+    expect(read("100,00 тенге", "KZT")).toEqual({ value: "100.00", problem: null });
+  });
+
+  it("CMP-02@ds FR 11: a USDT or USDC field reads its own code and never throws", () => {
+    for (const currency of ["USDT", "USDC"]) {
+      expect(read(`100,00 ${currency}`, currency)).toEqual({ value: "100.00", problem: null });
+      expect(read("abc", currency).problem).toBe("invalid");
+      expect(find("Сума 100,00 €", currency)).toEqual({ kind: "currency" });
+    }
+  });
+});

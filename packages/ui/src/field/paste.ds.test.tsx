@@ -123,6 +123,18 @@ describe("CMP-02@ds: amounts typed and pasted", () => {
     expect(errorOf(input)).toContain("знаків після коми");
   });
 
+  it("CMP-02@ds AC23, FR 12: two pasted columns stay apart — leaving the field never reads them as 2250", () => {
+    for (const text of ["2\t250,00 €", "48\n250,00 €"]) {
+      const { input, spy } = setup();
+      paste(input, text);
+      fireEvent.blur(input);
+      expect(input.value).toContain(" / 250,00 €");
+      expect(spy.mock.calls.every(([value]) => value === null)).toBe(true);
+      expect(errorOf(input)).toContain("Введіть суму числом");
+      cleanup();
+    }
+  });
+
   it("CMP-02@ds AC24: an error has one warning icon beside its word and text", () => {
     const { input } = setup();
     fireEvent.change(input, { target: { value: "abc" } });

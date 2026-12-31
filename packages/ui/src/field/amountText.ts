@@ -22,9 +22,16 @@ const USUAL: Readonly<Record<string, readonly string[]>> = {
   DKK: ["kr", "крона", "крони", "крон"],
   RON: ["лей", "леї", "леїв", "lei"],
   RUB: ["₽", "руб", "рубль", "рубля", "рублі", "рублів", "рублей"],
-  BGN: ["лв"],
-  HUF: ["Ft"],
-  KZT: ["₸"],
+  BGN: ["лв", "лев", "леви", "левів"],
+  HUF: ["Ft", "форинт", "форинти", "форинтів", "forint"],
+  KZT: ["₸", "тенге"],
+  GEL: ["лари"],
+  TRY: ["ліра", "ліри", "лір", "lira"],
+  JPY: ["єна", "єни", "єн", "yen"],
+  CNY: ["юань", "юані", "юанів", "yuan"],
+  INR: ["рупія", "рупії", "рупій"],
+  ILS: ["шекель", "шекелі", "шекелів"],
+  AED: ["дирхам", "дирхами", "дирхамів"],
   CAD: ["C$", "CA$"],
   AUD: ["A$", "AU$"],
   HKD: ["HK$"],
@@ -36,7 +43,8 @@ const FORMS = ["one", "few", "many", "other"] as const;
 function wordsOf(currency: string): string[] {
   const words = [currency, ...(USUAL[currency] ?? [])];
   for (const locale of ["uk", "en"] as const) {
-    words.push(currencySymbolOf(locale, currency));
+    // «USDT» has no symbol of its own, and `Intl` takes three letters only.
+    if (currency.length === 3) words.push(currencySymbolOf(locale, currency));
     for (const form of FORMS) {
       const key = `amount.spoken.currency.${currency}.${form}`;
       const name = translate(locale, key as MessageKey);
@@ -64,7 +72,8 @@ function marksOf(currency: string): Marks {
   const lower = new Set(own.map((w) => w.toLowerCase()));
   return {
     // Any other ISO code is written in capitals («SEK»); «all» and «top» are words, not currencies.
-    any: `(?:${words.join("|")})`,
+    // A currency sign we do not list («₾», «฿») is still a sign of another currency.
+    any: `(?:${words.join("|")}|\\p{Sc})`,
     own: (mark) => lower.has(mark.toLowerCase()),
   };
 }
@@ -85,8 +94,8 @@ function markBeside(before: string, after: string, marks: Marks): string | undef
   const beside = [next?.[1], prev?.[1]].filter((mark) => mark !== undefined);
   const own = beside.some((mark) => marks.own(mark));
   const codes = [
-    /^\s*([A-Za-z]{3})(?!\p{L})/u.exec(restAfter)?.[1],
-    /(?<!\p{L})([A-Za-z]{3})\s*$/u.exec(restBefore)?.[1],
+    /^\s*([A-Za-z]{3,4})(?!\p{L})/u.exec(restAfter)?.[1],
+    /(?<!\p{L})([A-Za-z]{3,4})\s*$/u.exec(restBefore)?.[1],
   ].filter(
     (code) =>
       code !== undefined &&
@@ -134,6 +143,11 @@ function withoutOwnMark(text: string, marks: Marks): string | null {
   ] as const) {
     const m = new RegExp(edge, "iu").exec(rest);
     if (m && marks.own(m[1] ?? "")) {
+      // «$.50» is 0.50, never 50: the point after a sign is the number's. «Fr.50» may be either: not read.
+      if (at === "start" && /\.$/.test(m[0]) && /^\d/.test(rest.slice(m[0].length))) {
+        if (!/\p{L}$/u.test(m[1] ?? "")) m[0] = m[0].slice(0, -1);
+        else if (/^\d{1,2}$/.test(rest.slice(m[0].length))) return null;
+      }
       rest = at === "start" ? rest.slice(m[0].length) : rest.slice(0, m.index);
       stripped = true;
     }
@@ -143,6 +157,16 @@ function withoutOwnMark(text: string, marks: Marks): string | null {
 
 const NUMBER =
   /(?<![\d.,])(?:\d{1,3}(?:[ \u00a0\u202f'\u2019\u02bc]\d{3})+(?![\d])(?:[.,]\d+)?|\d+(?:[.,]\d+)*)/g;
+/** A digit and then a line or column break and a number: two cells, never one grouped number. */
+const CELLS = /(?<=\d[.,]?[^\S\r\n\t]*)[\r\n\t]+(?=\s*[-\u2212]?[.,]?\d)/g;
+
+/** A refused paste as the field keeps it: one line, with two cells still apart, so it is never re-read as one number. */
+export const oneLine = (pasted: string) =>
+  pasted
+    .trim()
+    .replace(CELLS, " / ")
+    .replace(/[\r\n\t]+/g, " ");
+
 /** «31.12» may be the 31st of December. */
 const DAY_MONTH = /^(?:0?[1-9]|[12]\d|3[01])\.(?:0[1-9]|1[0-2])$/;
 /** A longer paste is not searched: the search grows with the square of its length and would freeze the page. */
@@ -158,8 +182,20 @@ function isPart(before: string, after: string, marks: Marks): boolean {
   // A dash between two numbers. «1234 -12,50», a space before it only, is a minus.
   const dash = "(?:\\s*[-\\u2012-\\u2014\\u2212]\\s+|[-\\u2012-\\u2014\\u2212])";
   const tail = `(?:${mark}\\s?)?`;
+  // «€1.25 M», «1,25 Mio. €»: after a space only capitals and full forms, for «к» and «м» are also words.
+  const spaced = `^(?:\\s?${mark}\\.?)?\\s*(?:[KMB]|k|MM|[Mm]io|[Mm]il|[Mm]rd|[Bb]ln|[Tt]n|трлн|трильйон\\p{L}*|trillion)(?!\\p{L})`;
+  // «10/20», «100…200», «100..200», «1·250», a zero-width space; «12:30» only without spaces, for «Сума: 100».
+  const joint = "(?:\\s*(?:[/~]|…|\\.{2,})\\s*|[:·×\\u200b\\u200c\\u200d\\u2060])";
+  // A minus the parser does not read: an em or full-width dash before the number, or any dash after it.
+  const before1 = `(?<![\\p{L}\\d])[\\u2010\\u2011\\u2014\\u2015\\u2e3a\\ufe58\\ufe63\\uff0d](?:${mark}\\s?)?$`;
+  const trailing = `^(?:\\s?${mark}\\.?)?(?:[-\\u2012-\\u2015\\u2212](?![\\p{L}\\d])|\\s*[-\\u2012-\\u2015\\u2212]\\s*$)`;
   return (
+    new RegExp(`\\d(?:\\s?${mark}\\.?)?${joint}${tail}$`, "iu").test(before) ||
+    new RegExp(`^(?:\\s?${mark}\\.?)?${joint}${tail}\\d`, "iu").test(after) ||
+    new RegExp(before1, "iu").test(before) ||
+    new RegExp(trailing, "iu").test(after) ||
     new RegExp(scaled, "iu").test(after) ||
+    new RegExp(spaced, "u").test(after) ||
     new RegExp(`\\d(?:\\s?${mark}\\.?)?${dash}${tail}$`, "iu").test(before) ||
     // Not a percent and not a full date after the dash.
     new RegExp(
@@ -217,12 +253,17 @@ export function findAmountInPaste(
     .replace(/[\r\n\t]+/g, "  ")
     .replace(/\s/g, " ")
     .trim();
-  if (!/\d/.test(text) || /^[-\u2212]?[\d\s.,]+$/.test(text)) return null;
+  if (!/\d/.test(text)) return null;
+  // Pasted as it is, two cells would be read as one number: nothing is taken instead.
+  const asIs: PastedAmount | null = pasted.trim().search(CELLS) === -1 ? null : { kind: "none" };
+  if (/^[-\u2212]?[\d\s.,]+$/.test(text)) return asIs;
   if (pasted.length > LONGEST) return { kind: "none" };
   const whole = readAmountText(text, locale, places, currency);
-  if (whole.problem === null || whole.problem === "places") return null;
+  if (whole.problem === null || whole.problem === "places") return asIs;
   const marks = marksOf(currency);
   const found = new Set<string>();
+  /** Amounts in brackets, the accounting way to write a minus. */
+  const bracketed: string[] = [];
   let other = false;
   let marked = false;
   for (const m of text.matchAll(NUMBER)) {
@@ -240,8 +281,9 @@ export function findAmountInPaste(
       found.add("?");
       continue;
     }
-    // A minus, also before the currency («€-12,50»); a dash right after a letter or digit is none.
-    const minus = `(?<![\\p{L}\\d])${MINUS}(?:(?:${marks.any}|\\p{Sc})\\s?)?$`;
+    // A minus, also before the currency («€-12,50»); a dash right after a letter or digit is none. A spaced
+    // hyphen or en dash is punctuation, the minus sign itself is a minus.
+    const minus = `(?<![\\p{L}\\d])(?:[-\\u2012\\u2013]|\\u2212\\s*)(?:(?:${marks.any})\\s?)?$`;
     const sign = new RegExp(minus, "iu").test(before) ? "-" : "";
     const value = readNumber(`${sign}${m[0]}`, locale, places).value;
     if (value === null) {
@@ -250,10 +292,17 @@ export function findAmountInPaste(
       continue;
     }
     // «№ 48 250,00»: the number of a document and the amount cannot be told apart.
-    found.add(/[№#]\s*$/.test(before) && /\s/.test(m[0]) ? "?" : value);
+    const unsure = /[№#]\s*$/.test(before) && /\s/.test(m[0]);
+    const inBrackets =
+      new RegExp(`\\(\\s*(?:(?:${marks.any})\\.?\\s?)?$`, "iu").test(before) &&
+      new RegExp(`^(?:\\s?(?:${marks.any})\\.?)?\\s*\\)`, "iu").test(after);
+    if (inBrackets) bracketed.push(value);
+    else found.add(unsure ? "?" : value);
     marked ||= mark !== undefined;
   }
   if (other && !marked) return { kind: "currency" };
+  // «1 250,00 грн (1 250,00)» repeats the amount; «($100.00)» alone may be a minus and is not taken.
+  if (bracketed.some((value) => !found.has(value))) found.add("?");
   const [value] = found;
   return found.size === 1 && value !== undefined && value !== "?"
     ? { kind: "taken", value }
