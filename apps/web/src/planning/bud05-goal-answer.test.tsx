@@ -41,7 +41,7 @@ const answer = (over: Record<string, unknown> = {}, locale: "uk" | "en" = "uk") 
 };
 
 describe("BUD-05@poc guide 4.8: the worded answer of the goal chart", () => {
-  it("a forecast before the goal's date: in time, with the amount and both dates", () => {
+  it("a forecast before the goal's date: in time, with the amount and both dates, the month in full", () => {
     expect(answer()).toBe(
       "Встигаєте: за поточним темпом 4 000,00 € збереться 1 березня 2027 р., це вчасно для цілі на 1 липня 2027 р.",
     );
@@ -57,14 +57,31 @@ describe("BUD-05@poc guide 4.8: the worded answer of the goal chart", () => {
     );
   });
 
-  it("no forecast: what is collected of the target and by which date it is needed", () => {
+  it("no pace: says why — the collected sum has not grown over the months the pace looks at", () => {
     expect(answer({ forecastDate: null, pace: null })).toBe(
+      "Прогнозу поки немає, бо за останні 3 місяці зібрана сума не зросла: зібрано 1 000,00 € з 4 000,00 €, а вся сума потрібна до 1 липня 2027 р.",
+    );
+  });
+
+  it("no pace of a goal younger than those months: counted from the day it was created", () => {
+    expect(answer({ forecastDate: null, pace: null, createdOn: "2026-09-01" })).toBe(
+      "Прогнозу поки немає, бо відколи створено ціль, зібрана сума не зросла: зібрано 1 000,00 € з 4 000,00 €, а вся сума потрібна до 1 липня 2027 р.",
+    );
+  });
+
+  it("a pace but no date (further than 100 years): the neutral sentence, without a reason", () => {
+    expect(answer({ forecastDate: null, pace: eur("0.01") })).toBe(
       "Прогнозу за темпом поки немає: зібрано 1 000,00 € з 4 000,00 €, а вся сума потрібна до 1 липня 2027 р.",
     );
   });
 
   it("no forecast and the date has passed: says it was needed", () => {
-    expect(answer({ forecastDate: null, pace: null, targetDate: "2026-10-01", overdue: true })).toBe(
+    const passed = { forecastDate: null, targetDate: "2026-10-01", overdue: true };
+    expect(answer({ ...passed, pace: null })).toBe(
+      "Прогнозу поки немає, бо за останні 3 місяці зібрана сума не зросла: зібрано 1 000,00 € з 4 000,00 €, а вся сума була потрібна до 1 жовтня 2026 р.",
+    );
+    cleanup();
+    expect(answer({ ...passed, pace: eur("0.01") })).toBe(
       "Прогнозу за темпом поки немає: зібрано 1 000,00 € з 4 000,00 €, а вся сума була потрібна до 1 жовтня 2026 р.",
     );
   });
@@ -72,6 +89,10 @@ describe("BUD-05@poc guide 4.8: the worded answer of the goal chart", () => {
   it("en: the answer is in English", () => {
     expect(answer({}, "en")).toBe(
       "On track: at the current pace €4,000.00 will be collected on 1 March 2027, in time for the goal date of 1 July 2027.",
+    );
+    cleanup();
+    expect(answer({ forecastDate: null, pace: null }, "en")).toBe(
+      "No forecast yet, because the collected amount has not grown in the last 3 months: €1,000.00 of €4,000.00 is collected, and the full amount is needed by 1 July 2027.",
     );
   });
 });

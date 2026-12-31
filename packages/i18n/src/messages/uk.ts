@@ -1652,6 +1652,26 @@ export const uk = {
     "Прогнозу за темпом поки немає: зібрано {collected} з {target}, а вся сума потрібна до {date} р.",
   "planning.goals.projection.answer.nonePassed":
     "Прогнозу за темпом поки немає: зібрано {collected} з {target}, а вся сума була потрібна до {date} р.",
+  "planning.goals.projection.answer.stalled.one":
+    "Прогнозу поки немає, бо за останній {count} місяць зібрана сума не зросла: зібрано {collected} з {target}, а вся сума потрібна до {date} р.",
+  "planning.goals.projection.answer.stalled.few":
+    "Прогнозу поки немає, бо за останні {count} місяці зібрана сума не зросла: зібрано {collected} з {target}, а вся сума потрібна до {date} р.",
+  "planning.goals.projection.answer.stalled.many":
+    "Прогнозу поки немає, бо за останні {count} місяців зібрана сума не зросла: зібрано {collected} з {target}, а вся сума потрібна до {date} р.",
+  "planning.goals.projection.answer.stalled.other":
+    "Прогнозу поки немає, бо за останні {count} місяця зібрана сума не зросла: зібрано {collected} з {target}, а вся сума потрібна до {date} р.",
+  "planning.goals.projection.answer.stalledPassed.one":
+    "Прогнозу поки немає, бо за останній {count} місяць зібрана сума не зросла: зібрано {collected} з {target}, а вся сума була потрібна до {date} р.",
+  "planning.goals.projection.answer.stalledPassed.few":
+    "Прогнозу поки немає, бо за останні {count} місяці зібрана сума не зросла: зібрано {collected} з {target}, а вся сума була потрібна до {date} р.",
+  "planning.goals.projection.answer.stalledPassed.many":
+    "Прогнозу поки немає, бо за останні {count} місяців зібрана сума не зросла: зібрано {collected} з {target}, а вся сума була потрібна до {date} р.",
+  "planning.goals.projection.answer.stalledPassed.other":
+    "Прогнозу поки немає, бо за останні {count} місяця зібрана сума не зросла: зібрано {collected} з {target}, а вся сума була потрібна до {date} р.",
+  "planning.goals.projection.answer.stalledNew":
+    "Прогнозу поки немає, бо відколи створено ціль, зібрана сума не зросла: зібрано {collected} з {target}, а вся сума потрібна до {date} р.",
+  "planning.goals.projection.answer.stalledNewPassed":
+    "Прогнозу поки немає, бо відколи створено ціль, зібрана сума не зросла: зібрано {collected} з {target}, а вся сума була потрібна до {date} р.",
   "planning.goals.pace": "Темп",
   "planning.goals.none": "—",
   "planning.goals.contribute": "Внести",

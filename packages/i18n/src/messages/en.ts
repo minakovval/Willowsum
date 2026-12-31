@@ -1664,6 +1664,26 @@ export const en: Messages = {
     "No forecast at the pace yet: {collected} of {target} collected, and the full amount is needed by {date}.",
   "planning.goals.projection.answer.nonePassed":
     "No forecast at the pace yet: {collected} of {target} collected, and the full amount was needed by {date}.",
+  "planning.goals.projection.answer.stalled.one":
+    "No forecast yet, because the collected amount has not grown in the last {count} month: {collected} of {target} is collected, and the full amount is needed by {date}.",
+  "planning.goals.projection.answer.stalled.few":
+    "No forecast yet, because the collected amount has not grown in the last {count} months: {collected} of {target} is collected, and the full amount is needed by {date}.",
+  "planning.goals.projection.answer.stalled.many":
+    "No forecast yet, because the collected amount has not grown in the last {count} months: {collected} of {target} is collected, and the full amount is needed by {date}.",
+  "planning.goals.projection.answer.stalled.other":
+    "No forecast yet, because the collected amount has not grown in the last {count} months: {collected} of {target} is collected, and the full amount is needed by {date}.",
+  "planning.goals.projection.answer.stalledPassed.one":
+    "No forecast yet, because the collected amount has not grown in the last {count} month: {collected} of {target} is collected, and the full amount was needed by {date}.",
+  "planning.goals.projection.answer.stalledPassed.few":
+    "No forecast yet, because the collected amount has not grown in the last {count} months: {collected} of {target} is collected, and the full amount was needed by {date}.",
+  "planning.goals.projection.answer.stalledPassed.many":
+    "No forecast yet, because the collected amount has not grown in the last {count} months: {collected} of {target} is collected, and the full amount was needed by {date}.",
+  "planning.goals.projection.answer.stalledPassed.other":
+    "No forecast yet, because the collected amount has not grown in the last {count} months: {collected} of {target} is collected, and the full amount was needed by {date}.",
+  "planning.goals.projection.answer.stalledNew":
+    "No forecast yet, because the collected amount has not grown since the goal was created: {collected} of {target} is collected, and the full amount is needed by {date}.",
+  "planning.goals.projection.answer.stalledNewPassed":
+    "No forecast yet, because the collected amount has not grown since the goal was created: {collected} of {target} is collected, and the full amount was needed by {date}.",
   "planning.goals.pace": "Pace",
   "planning.goals.none": "—",
   "planning.goals.contribute": "Contribute",
