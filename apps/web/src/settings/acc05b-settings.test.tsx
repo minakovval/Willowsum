@@ -246,6 +246,14 @@ describe("ACC-05@poc S-187 «Профіль»", () => {
     expect(screen.queryByText(/Телефон/)).toBeNull();
   });
 
+  it("Гайд 6.1: «Профіль» has required fields with «*», so «Поля з * обов’язкові.» stands on top, once", async () => {
+    await openProfile({});
+    const hints = document.querySelectorAll(".ws-form-hint");
+    expect([...hints].map((p) => p.textContent)).toEqual(["Поля з * обов’язкові."]);
+    const name = screen.getByRole("textbox", { name: /^Ім’я/ });
+    expect(hints[0]!.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("ACC-05@poc AC1: «Зберегти» sends only the name and says «Профіль збережено»", async () => {
     const { calls } = await openProfile({
       "PATCH /v1/profile": (c) => ok({ ...PROFILE, ...(c.body as object) }),
