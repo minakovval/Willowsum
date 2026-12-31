@@ -23,6 +23,14 @@
   display: contents;
 }
 
+.tx-corrected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-2) var(--ws-space-3);
+  margin-block-end: var(--ws-space-3);
+}
+
 .tx-totals {
   display: flex;
   flex-wrap: wrap;

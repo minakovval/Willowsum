@@ -427,6 +427,13 @@ function TransactionsList({
   }));
   const sortChanged =
     view.sort.column !== DEFAULT_SORT.column || view.sort.direction !== DEFAULT_SORT.direction;
+  const corrected = ready?.corrected ?? null;
+  const resetSearch = () => {
+    setQuery("");
+    setView((v) => ({ ...v, search: "", page: 1 }));
+    // The button leaves with its line; the focus goes to the field it emptied.
+    listRef.current?.querySelector<HTMLElement>('input[type="search"]')?.focus();
+  };
   const toolbar = (
     <ListPanelTemplate
       label={t("tx.toolbar")}
@@ -507,6 +514,12 @@ function TransactionsList({
           <NoResults query={view.search} />
         ) : (
           <>
+            {corrected === null ? null : (
+              <div className="tx-corrected" role="status">
+                <span>{t("tx.corrected.text", { query: view.search.trim(), corrected })}</span>
+                <Button variant="quiet" size="sm" label={t("tx.corrected.reset")} onClick={resetSearch} />
+              </div>
+            )}
             <Totals summary={ready.summary} />
             {progress.tracked ? (
               <BulkBanner
@@ -569,7 +582,11 @@ function TransactionsList({
               key={dialog ?? ""}
               action={dialog}
               count={count}
-              selection={selectionBody(selection ?? { kind: "ids", ids: new Map() }, listFilter(view))}
+              selection={selectionBody(
+                selection ?? { kind: "ids", ids: new Map() },
+                // «Усі за фільтром» means the rows on screen: the corrected query when it is the one shown.
+                listFilter({ ...view, search: corrected ?? view.search }),
+              )}
               names={names}
               onClose={() => setDialog(null)}
               onStarted={(report: BulkReport) => {

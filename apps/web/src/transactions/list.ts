@@ -104,6 +104,8 @@ export interface ListPage {
   readonly rows: readonly ListRow[];
   readonly count: number;
   readonly summary: ListSummary;
+  /** FIN-03@PoC FR 43: the typed search found nothing and these are the rows of this corrected query; else null. */
+  readonly corrected: string | null;
 }
 
 export type Loaded<T> =
@@ -152,20 +154,34 @@ export function listFilter(view: Pick<ListView, "search" | "filters">): string[]
 }
 
 export async function loadPage(api: ApiClient, view: ListView): Promise<Loaded<ListPage>> {
-  const filter = listFilter(view);
-  const list = await outcome(
-    api.GET("/v1/transactions", {
-      params: {
-        query: {
-          page: String(view.page),
-          pageSize: String(view.pageSize) as "25" | "50" | "100",
-          sort: sortParam(view.sort),
-          ...(filter.length > 0 ? { filter } : {}),
+  const read = (search: string) => {
+    const filter = listFilter({ search, filters: view.filters });
+    return outcome(
+      api.GET("/v1/transactions", {
+        params: {
+          query: {
+            page: String(view.page),
+            pageSize: String(view.pageSize) as "25" | "50" | "100",
+            sort: sortParam(view.sort),
+            ...(filter.length > 0 ? { filter } : {}),
+          },
         },
-      },
-    }),
-  );
+      }),
+    );
+  };
+  let list = await read(view.search);
   if (!list.ok) return failed(list);
+  // FIN-03@PoC FR 43: only a search that found nothing comes with a corrected query; its rows are asked for then.
+  let corrected: string | null = null;
+  const suggestion = list.data.correctedSearch;
+  if (suggestion) {
+    const again = await read(suggestion);
+    if (!again.ok) return failed(again);
+    if (again.data.count > 0) {
+      list = again;
+      corrected = suggestion;
+    }
+  }
   const items = list.data.items;
   // Each row carries its category id; the names come from the category tree.
   const [names, tree, pairs] = await Promise.all([
@@ -189,7 +205,7 @@ export async function loadPage(api: ApiClient, view: ListView): Promise<Loaded<L
       possibleDuplicate: doubtful.has(item.id),
     };
   });
-  return { kind: "ready", data: { rows, count: list.data.count, summary: list.data.summary } };
+  return { kind: "ready", data: { rows, count: list.data.count, summary: list.data.summary, corrected } };
 }
 
 /**
