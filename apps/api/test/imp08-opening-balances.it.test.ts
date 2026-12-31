@@ -14,11 +14,15 @@ import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
-import { createImportSessionsWorkerQueue } from "../src/modules/import-sessions/index.ts";
+import {
+  createImportParsePorts,
+  createImportSessionsWorkerQueue,
+} from "../src/modules/import-sessions/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { createAccountCreationGate } from "../src/account-creation-gate.ts";
 import { principalHeader } from "./http.ts";
+import { leakText } from "./leak-text.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { testParts, testServer } from "./test-server.ts";
@@ -44,6 +48,8 @@ let app: ReturnType<typeof buildServer>;
 let accounts: ReturnType<typeof createAccountDirectory>;
 let accountsServices: AccountsServices;
 let fileAccounts: ReturnType<typeof createFileAccountCreation>;
+/** The port of the new engine's flag: off, but for the files whose reading is its own. */
+let engineOn = false;
 
 interface Space {
   readonly accountId: string;
@@ -113,18 +119,28 @@ async function batchWith(space: Space, parts: readonly { name: string; bytes: Bu
   return { batchId, fileIds: (res.json().files as { id: string }[]).map((f) => f.id) };
 }
 
+const parser = isolatedStatementParser();
+type Ports = Parameters<typeof createImportParsePorts>[0];
+
+const parseModules = () => ({
+  files,
+  keys,
+  recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+  accounts,
+  parser,
+  newEngine: () => Promise.resolve(engineOn),
+  readEngine: (...[bytes, input, answers]: Parameters<NonNullable<Ports["readEngine"]>>) =>
+    parser.readEngine(() => Promise.resolve(bytes), input, answers),
+  readBoth: (...[bytes, statement, input, answers]: Parameters<NonNullable<Ports["readBoth"]>>) =>
+    parser.readBoth(() => Promise.resolve(bytes), statement, input, answers),
+});
+
 /** Runs the space's import queue until nothing is due (the parse jobs, then their audit hand-offs). */
 async function work(householdId: string): Promise<void> {
   const worker = createWorker({
     queues: [
       createImportSessionsWorkerQueue(db.databases.for("import-sessions"), audit, {
-        modules: {
-          files,
-          keys,
-          recipes: createImportRecipesReader(db.databases.for("import-recipes")),
-          accounts,
-          parser: isolatedStatementParser(),
-        },
+        modules: parseModules(),
         now: clock.now,
         newId: randomUUID,
       }),
@@ -199,7 +215,12 @@ beforeAll(async () => {
         flags: { isEnabled: async (_h, f) => f !== "accounts.manual" || manual.flag },
         entitlements: { isEnabled: async (_h, f) => f !== "accounts.manual" || manual.plan },
       }),
-      parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+      parse: {
+        recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+        accounts,
+        keys,
+        reparse: createImportParsePorts(parseModules()),
+      },
       apply: {
         transactions: createImportedTransactions(db.databases.for("transactions"), {
           accounts,
@@ -604,4 +625,65 @@ describe("FIN-01@main-flows FR 2, AC1; IMP-08@main-flows FR 8: the balance for t
       (await call(space, "GET", `/v1/import/batches/${batch.batchId}/accounts`, undefined, true)).statusCode,
     );
   });
+});
+
+describe("IMP-08@main-flows FR 8: an export with a balance beside every row, read by the new engine", () => {
+  afterEach(() => {
+    engineOn = false;
+  });
+  /** 1 000,00 before the first row, 880,00 after the last; no line of an opening or a closing balance. */
+  const ROWS = [-45, -30, 100, -25, -70, 15, -45, -20].map((amount, at, all) => {
+    const balance = all.slice(0, at + 1).reduce((sum, one) => sum + one, 1000);
+    return `${13 + at}.03.2026;Крамниця ${at};${amount}.00;EUR;${balance}.00`;
+  });
+  const HEAD = "Дата;Опис;Сума;Валюта;Залишок";
+
+  it.each([
+    ["oldest first", ROWS, false],
+    ["newest first", [...ROWS].reverse(), false],
+    ["with a row left out", ROWS, true],
+  ])(
+    "IMP-08@main-flows FR 8: %s — the account made with the offered balance holds the file's last one",
+    async (_name, lines, leftOut) => {
+      engineOn = true;
+      const space = await newSpace();
+      const batch = await parsedBatch(space, [{ name: "vytiah.csv", bytes: text([HEAD, ...lines]) }], false);
+      const file = batch.fileIds[0]!;
+      // ENG-08@engine FR 4: «Створити рахунок» tells the engine «money», and the file is read again.
+      const made1 = await decide(space, batch.batchId, [create(file, "own", { name: "Мій рахунок" })]);
+      expect(made1.statusCode, made1.body).toBe(200);
+      await work(space.householdId);
+      const step = await call(space, "GET", `/v1/import/batches/${batch.batchId}/accounts`);
+      expect(step.statusCode, step.body).toBe(200);
+      const offer = (step.json().accounts as { suggestedBalance: Record<string, string> | null }[])[0]!
+        .suggestedBalance;
+      expect(offer).toEqual({ amount: "880", currency: "EUR", source: "statement", date: "2026-03-20" });
+      // The server's own figure is no part of the file's checks the API tells.
+      const view = await call(space, "GET", `/v1/import/batches/${batch.batchId}/parse`);
+      expect(leakText(view.body)).not.toContain("closingOfRows");
+      if (leftOut) {
+        const out = await decide(space, batch.batchId, [
+          { kind: "row", fileId: file, row: 3, action: "exclude" },
+        ]);
+        expect(out.statusCode, out.body).toBe(200);
+        await work(space.householdId);
+      }
+      const read = await call(space, "GET", `/v1/import/batches/${batch.batchId}/files/${file}/reading`);
+      const { parseId } = read.json().reading as { parseId: string };
+      const res = await decide(space, batch.batchId, [
+        create(file, "own", {
+          name: "Мій рахунок",
+          balances: [{ currency: "EUR", amount: offer!["amount"] }],
+        }),
+        flag(file),
+        { kind: "rows-reviewed", fileId: file, parseId },
+      ]);
+      expect(res.statusCode, res.body).toBe(200);
+      const applied = await apply(space, batch.batchId);
+      expect(applied.statusCode, applied.body).toBe(200);
+      const [made] = await accountsOfSpace(space.householdId);
+      expect(await balancesOf(space, made!.id)).toEqual({ EUR: { amount: 880, set: true } });
+      expect(await openingEntries(made!.id)).toBe(1);
+    },
+  );
 });
