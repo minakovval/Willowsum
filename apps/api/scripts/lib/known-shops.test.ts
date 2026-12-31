@@ -1,5 +1,5 @@
 import {
-  NSI_URL,
+  NSI_SOURCE,
   buildKnownShops,
   formatKnownShops,
   transliterate,
@@ -95,7 +95,7 @@ describe("BUD-14@main-flows: what the generator keeps", () => {
 
   it("writes one line per list and rejects a file without entries", () => {
     const file = build({ "brands/shop/toys": [item("Toyland")] });
-    expect(file.source).toBe(NSI_URL);
+    expect(file.source).toBe(NSI_SOURCE);
     const text = formatKnownShops(file);
     expect(JSON.parse(text)).toEqual(file);
     expect(text).toContain('\n    "children": ["toyland"]\n');

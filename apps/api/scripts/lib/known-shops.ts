@@ -7,13 +7,13 @@
 import { createHash } from "node:crypto";
 import { shopKey } from "../../src/modules/categorization/domain/known-shop-key.ts";
 
-/** The pinned release of the source (`shops:update` without `--from` downloads exactly it). */
+/** The pinned release of the source: `shops:update` reads exactly its file, taken from the npm package by hand. */
 export const NSI_VERSION = "9.0.20261121";
-export const NSI_URL = `https://cdn.jsdelivr.net/npm/name-suggestion-index@${NSI_VERSION}/dist/json/nsi.min.json`;
-/** SHA-256 of the file at `NSI_URL`: changes together with `NSI_VERSION`. */
+export const NSI_SOURCE = `npm:name-suggestion-index@${NSI_VERSION}/dist/json/nsi.min.json`;
+/** SHA-256 of the file at `NSI_SOURCE`: changes together with `NSI_VERSION`. */
 export const NSI_SHA256 = "3ee52cb76f1058cd47198310f098bc20c08af1ca765d1de599d0da0139235c32";
 
-/** Whether the downloaded bytes are exactly the pinned file. */
+/** Whether the bytes are exactly the pinned file. */
 export function isPinnedSource(bytes: Uint8Array, sha256: string = NSI_SHA256): boolean {
   return createHash("sha256").update(bytes).digest("hex") === sha256;
 }
@@ -389,7 +389,7 @@ export function buildKnownShops(nsi: unknown, asOf: string): BuildResult {
   return {
     file: {
       version: NSI_VERSION,
-      source: NSI_URL,
+      source: NSI_SOURCE,
       licence: "BSD-3-Clause, Copyright 2026 name-suggestion-index contributors",
       asOf,
       categories,

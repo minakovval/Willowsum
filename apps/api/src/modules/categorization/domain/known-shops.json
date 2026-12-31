@@ -1,6 +1,6 @@
 {
   "version": "9.0.20261121",
-  "source": "https://cdn.jsdelivr.net/npm/name-suggestion-index@9.0.20261121/dist/json/nsi.min.json",
+  "source": "npm:name-suggestion-index@9.0.20261121/dist/json/nsi.min.json",
   "licence": "BSD-3-Clause, Copyright 2026 name-suggestion-index contributors",
   "asOf": "2026-12-31",
   "categories": {
