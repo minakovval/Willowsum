@@ -628,6 +628,8 @@ interface GroupVerdict {
   readonly holding: readonly { readonly placed: Placed; readonly strong: boolean }[];
   /** A placement that may still be the true one, though it does not hold. */
   readonly possible: boolean;
+  /** Rows of one moment leave the order open, yet in no placement one side per group fits the balances. */
+  readonly torn: boolean;
   /** Whether the printed balances leave this side possible: a broken chain leaves none. */
   readonly allows: (group: string, side: Side) => boolean;
 }
@@ -649,9 +651,15 @@ function groupsByChain(
   let unknown = false;
   // A placement that fails only because a type holds both sides, or a neutral row moved nothing, may still be the true one.
   let rival = false;
+  // Placements with an open order: whether one side per group may still fit them, or in none of them can.
+  let fitting = false;
+  let torn = false;
   const likely = new Map<string, Side>();
   for (const placed of hasChain(input) ? placements(input) : []) {
     const sides = new Map<string, Side>();
+    // The sides shown by links whose rows have one order only.
+    const sure = new Map<string, Side>();
+    let sureSplit = false;
     let previous: Decimal | null = null;
     let since = 0;
     let refuted = false;
@@ -684,12 +692,26 @@ function groupsByChain(
           // Two sides for one group: no direction of whole groups makes this placement hold.
           split ||= still || (sides.get(group) ?? side) !== side;
           sides.set(group, side);
+          if (!free.doubtful.has(row)) {
+            sureSplit ||= (sure.get(group) ?? side) !== side;
+            sure.set(group, side);
+          }
         }
       }
       previous = balance;
       since = 0;
     }
     if (refuted) continue;
+    if (untold) {
+      const signed = drafts.map(({ magnitude }, row) => {
+        const side = sure.get(groups[row]!);
+        if (!magnitude || magnitude.isZero()) return magnitude;
+        if (!side) return null;
+        return (side === "in") === debt * placed.turn > 0 ? magnitude : magnitude.negated();
+      });
+      if (sureSplit || walk(input, placed, signed, drafts).state === "broken") torn = true;
+      else fitting = true;
+    } else fitting ||= !split;
     if (split || untold) {
       rival = true;
       continue;
@@ -749,7 +771,7 @@ function groupsByChain(
   const allows = (group: string, side: Side) =>
     !hasChain(input) || unknown || holding.some(({ sides }) => (sides.get(group) ?? side) === side);
   const unlinked = holding.length > 0 ? [...unchecked].sort((a, b) => a - b) : [...input.rows.keys()];
-  return { proven, likely, unlinked, holding, possible: unknown || rival, allows };
+  return { proven, likely, unlinked, holding, possible: unknown || rival, torn: torn && !fitting, allows };
 }
 
 /** Opening and closing balances over the types: a type is proven when every choice that adds up gives it one side. */
@@ -885,7 +907,10 @@ function assertRows(input: DirectionInput): void {
 function typesHoldBothSides(input: DirectionInput, drafts: readonly Draft[]): boolean {
   if (!hasChain(input)) return false;
   const types = input.rows.map((row, i) => row.type?.trim() || ` ${i}`);
-  if (groupsByChain(input, drafts, types).holding.length > 0) return false;
+  const byTypes = groupsByChain(input, drafts, types);
+  if (byTypes.holding.length > 0) return false;
+  // The order of one second is open, but no order lets a type keep one side: its rows are asked one by one.
+  if (byTypes.torn) return true;
   const { holding } = groupsByChain(
     input,
     drafts,

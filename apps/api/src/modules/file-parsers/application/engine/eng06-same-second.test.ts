@@ -476,3 +476,52 @@ describe("ENG-06@engine FR 3: a fee on the row right after one second", () => {
       }
   });
 });
+
+describe("operations of one second in a file with a column of types", () => {
+  const FILE = [
+    "Date and time;Description;Type;Amount;Balance",
+    "05.05.2026 10:05:28;Shop 0;Payment;35.30;979.60",
+    "06.05.2026 10:06:35;Shop 1;Payment;40.40;939.20",
+    "07.05.2026 10:07:42;Shop 2;Transfer;45.50;893.70",
+    "08.05.2026 10:08:49;Shop 3;Payment;50.60;843.10",
+    "09.05.2026 10:09:56;Shop 4;Deposit;55.70;898.80",
+    "10.05.2026 10:00:03;Shop 5;Transfer;5.00;903.80",
+    "11.05.2026 10:01:10;Shop 6;Transfer;5.00;898.80",
+    "11.05.2026 10:01:10;Shop 7;Payment;5.00;893.80",
+    "12.05.2026 10:02:17;Shop 8;Payment;5.00;888.80",
+    "13.05.2026 10:03:24;Shop 9;Payment;15.00;873.80",
+    "14.05.2026 10:04:31;Shop 10;Deposit;15.00;888.80",
+    "14.05.2026 10:04:31;Shop 11;Payment;10.00;878.80",
+    "14.05.2026 10:04:31;Shop 12;Transfer;5.00;883.80",
+    "15.05.2026 10:05:38;Shop 13;Transfer;10.00;873.80",
+  ];
+  const TRUE = [
+    "-35.3",
+    "-40.4",
+    "-45.5",
+    "-50.6",
+    "55.7",
+    "5",
+    "-5",
+    "-5",
+    "-5",
+    "-15",
+    "15",
+    "-10",
+    "5",
+    "-10",
+  ];
+
+  it("ENG-03@engine FR 5: a type the balances move both ways is never one question, whatever the order of a second", () => {
+    let answers: EngineAnswers = {};
+    let reading = read(FILE, answers);
+    if (reading.open[0]?.field === "amount") {
+      answers = reading.open[0].variants[0]!.answers;
+      reading = read(FILE, answers);
+    }
+    expect(JSON.stringify(reading.open)).not.toContain('"type":"Transfer"');
+    const operations = reading.tables.flatMap((table) => table.operations);
+    expect(operations).toHaveLength(TRUE.length);
+    for (const [at, { amount }] of operations.entries()) expect([null, TRUE[at]]).toContain(amount);
+  });
+});
