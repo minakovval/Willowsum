@@ -14,7 +14,7 @@ describe("ux-guide 1.4: sticky column headings", () => {
     const css = read("./transactions.css");
     expect(css).toMatch(/\.tx-table \.ws-dtable-frame\s*\{\s*overflow: clip;/);
     expect(css).toMatch(
-      /@container \(min-width: \d+px\)\s*\{\s*\.tx-table \.ws-dtable-frame:not\(\[data-cards="true"\]\) thead th\s*\{[^}]*position: sticky;/,
+      /@container \(min-width: [\d.]+(px|rem)\)\s*\{\s*\.tx-table \.ws-dtable-frame:not\(\[data-cards="true"\]\) thead th\s*\{[^}]*position: sticky;/,
     );
   });
 
