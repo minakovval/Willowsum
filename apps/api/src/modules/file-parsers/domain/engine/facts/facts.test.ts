@@ -626,3 +626,29 @@ describe("checks", () => {
     }
   });
 });
+
+it("ENG-06@engine FR 3: only the ends of the chain hold an opening or a closing balance", () => {
+  const record = (index: number, balance: number) =>
+    ({
+      index,
+      class: "operation",
+      amount: d(1),
+      balance: d(balance),
+      moment: "noon",
+    }) as unknown as LedgerRecord;
+  const ledger = { records: [record(0, 10), record(1, 12), record(2, 11)] } as never;
+  const compare = (at: number, value: number) =>
+    compareFigures(ledger, {
+      account: null,
+      currency: null,
+      kind: "closing-balance",
+      computed: d(value),
+      records: [0, 1, 2],
+      operations: [0, 1, 2],
+      ends: [0, 1],
+      reference: { origin: "printed", record: at, value: d(value) },
+    } as never);
+  expect(compare(1, 12).state).toBe("passed");
+  // The last row of the file, but not of the chain.
+  expect(() => compare(2, 11)).toThrow(expect.objectContaining({ code: "REFERENCE_NOT_PRINTED" }));
+});
