@@ -10,6 +10,6 @@ Cloudflare, щоб проксі Cloudflare і Cloudflare Access (рядок C9a,
 
 Хто і як: перенесення робить власник вручну пізніше, за окремим завданням для браузера (browser-task); агенти DNS не
 змінюють і записів зони не чіпають (як і досі: release-cloud.md, рядок 8 таблиці власника — чужих записів зони не
-чіпати); поточний запис — [browser-task-09](../../ops/browser-tasks/09-dns-willowsum-mina-yachts.md).
+чіпати); поточний запис — [browser-task-09](../../ops/browser-tasks/09-dns-app-mirasum-com.md).
 
 Без змін вимоги: рішення стосується способу підключення, а не тексту вимог C9 (ACC-01, NFR-01).

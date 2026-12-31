@@ -108,6 +108,8 @@ describe("DS-14@poc interaction states (stylesheets)", () => {
         ".ws-toast-stack",
         ".ws-dropdown-panel.ws-calendar",
         ".ws-dropdown-panel[data-layer]",
+        // Guide 1.5 row menus: an opened menu its card would cut (MenuButton); transient, it holds the focus itself.
+        ".ws-menu[data-layer]",
       ]),
     );
   });
