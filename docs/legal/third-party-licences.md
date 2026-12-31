@@ -29,15 +29,15 @@
 
 ## База місць (`tools/places`, BUD-14)
 
-Реліз GitHub `places-<label>`: по файлу на країну. У базі лише хеші згорнутих назв, клітинки 0,1° і коди категорій —
+По файлу на країну. У базі лише хеші згорнутих назв, клітинки 0,1° і коди категорій —
 ні назв, ні адрес, ні точних координат.
 
 | Джерело | Випуск | Ліцензія | Атрибуція |
 | --- | --- | --- | --- |
 | Overture Maps Places (публічний S3) | 2026-12-16.0 | CDLA-Permissive-2.0; усередині теми є записи Foursquare (Apache-2.0) і AllThePlaces (CC0-1.0) | Overture Maps Foundation, overturemaps.org |
-| Foursquare OS Places (відкрита копія source.coop/fused) | 2025-02-06 | Apache-2.0 | © Foursquare Labs, Inc.; повний NOTICE іде з релізом |
+| Foursquare OS Places (відкрита копія source.coop/fused) | 2025-02-06 | Apache-2.0 | © Foursquare Labs, Inc.; повний NOTICE іде з базою |
 
-З кожним релізом публікуються [`places-base-NOTICE.txt`](places-base-NOTICE.txt) (NOTICE Foursquare, повідомлення про
+Разом із файлами бази поширюються [`places-base-NOTICE.txt`](places-base-NOTICE.txt) (NOTICE Foursquare, повідомлення про
 зміни, текст CDLA-Permissive-2.0) і текст Apache-2.0. Застосунок, коли читатиме базу, показує цю атрибуцію (PR 2 чи 3).
 
 ## SIL Open Font License 1.1 (Inter, Inter Tight, Onest)

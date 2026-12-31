@@ -16,9 +16,9 @@ node --test 'tools/places/**/*.test.mjs'
 Ключі `build`: `--memory 5GB` і `--threads 16` (DuckDB), `--workers 4` (процеси Node), `--label` (типово — випуск
 Overture), `--skip-extract` (сирі рядки вже в `<work>/raw`).
 
-- Потрібні Node ≥ 22.18 (імпорт `.ts`) і **DuckDB CLI 1.5.6**, не залежність робочого простору. Версія й SHA-256 архіву
-  `duckdb_cli-linux-amd64.zip` закріплені в `.github/workflows/places-base.yml`. Розширення `httpfs` DuckDB ставить сам
-  (підписане).
+- Потрібні Node ≥ 22.18 (імпорт `.ts`) і **DuckDB CLI 1.5.6**, не залежність робочого простору. SHA-256 архіву
+  `duckdb_cli-linux-amd64.zip`: `6e89deac1ebbc36eed0291caf8b567b030c7b86ac35998f71854e22b3c5d5e2f` (пораховано з нашого
+  завантаження, з опублікованим не звірено). Розширення `httpfs` DuckDB ставить сам: підписане, але не закріплене.
 - DuckDB лише копіює сирі рядки (назва, тип, широта, довгота), поділені за країною. Назву згортає тільки `shopKey`
   API; керувальні символи замінюються пробілом, бо `shopKey` читає їх так само.
 - Пропускаються: назви, довші за 300 символів, назви без літер і цифр після згортання, точки без координат. Рядок без
@@ -26,8 +26,7 @@ Overture), `--skip-extract` (сирі рядки вже в `<work>/raw`).
 - Типи → категорії: [`lib/categories.json`](lib/categories.json). Ключі — ті самі, що в `CATEGORY_OF_TYPE` довідника
   відомих крамниць; `other` — місце, покупки якого не названо (воно однаково робить назву неоднозначною). `A > B > *`
   — піддерево Foursquare. Нові типи джерела стають `other`; збірка друкує найчастіші невідомі.
-- Запуск публікації: workflow `places-base`, лише вручну з `main` (власник). Реліз GitHub `places-<label>`; повторна
-  збірка з тим самим `label` впаде, бо реліз уже є.
+- Інструмент лише будує файли на диску; нічого не публікує.
 
 ## Формат
 
@@ -46,5 +45,5 @@ Overture), `--skip-extract` (сирі рядки вже в `<work>/raw`).
 
 ## Ліцензії
 
-[`docs/legal/third-party-licences.md`](../../docs/legal/third-party-licences.md); з релізом іде
+[`docs/legal/third-party-licences.md`](../../docs/legal/third-party-licences.md); разом із файлами бази поширюється
 [`places-base-NOTICE.txt`](../../docs/legal/places-base-NOTICE.txt).
