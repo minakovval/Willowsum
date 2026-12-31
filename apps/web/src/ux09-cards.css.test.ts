@@ -20,9 +20,13 @@ describe("DS-09@ds FR 2: 24 px inside a card", () => {
   it.each([
     ["settings/settings.css", ".settings-section"],
     ["space/space.css", ".space-card"],
-  ])("DS-09@ds FR 2: %s %s keeps the padding of the shared card", (file, selector) => {
-    expect(rule(read(file), selector)).not.toMatch(/(?:^|[ ;])padding\s*:/);
-  });
+  ])(
+    "DS-09@ds FR 2: %s %s has 16 px on a narrow screen and 24 px from the medium width",
+    (file, selector) => {
+      const paddings = [...rule(read(file), selector).matchAll(/(?:^|[ ;])padding\s*:\s*([^;]+);/g)];
+      expect(paddings.map((m) => m[1])).toEqual(["var(--ws-space-4)", "var(--ws-space-5)"]);
+    },
+  );
 
   it.each([
     ["app.css", ".rec-section-head", "padding: var(--ws-space-5) var(--ws-space-5) var(--ws-space-2)"],
