@@ -461,7 +461,7 @@ describe("ENG-09@engine: when a request fails or is repeated", () => {
     fireEvent.click(await changeButton("Порядок дати"));
     fireEvent.click(screen.getByRole("button", { name: "Видалити формат 1" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Видалити формат 1?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити формат" }));
     await screen.findByText("Формат видалено");
     expect(screen.queryByText("Спершу завершіть зміну поля")).toBeNull();
   });

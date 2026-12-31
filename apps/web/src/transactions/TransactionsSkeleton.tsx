@@ -1,5 +1,4 @@
-import { useT } from "@willowsum/i18n";
-import { SkeletonShapes } from "@willowsum/ui";
+import { SkeletonShapes, useLoadingNotice } from "@willowsum/ui";
 
 /** The loaded list shows at most this many rows of a page in the skeleton (the default page is 25). */
 const MAX_ROWS = 25;
@@ -11,12 +10,10 @@ const MAX_ROWS = 25;
  * list; the shapes are hidden from screen readers.
  */
 export function TransactionsSkeleton({ rows }: { rows: number }) {
-  const t = useT();
+  const { status, line } = useLoadingNotice();
   return (
     <div className="tx-table tx-skeleton" aria-busy="true">
-      <span role="status" className="ws-visually-hidden">
-        {t("skeleton.loading")}
-      </span>
+      {status}
       <div className="tx-totals tx-skeleton-totals" aria-hidden="true">
         {[0, 1, 2].map((i) => (
           <span key={i} className="ws-skeleton tx-skeleton-total" />
@@ -24,6 +21,7 @@ export function TransactionsSkeleton({ rows }: { rows: number }) {
       </div>
       <span className="ws-skeleton tx-skeleton-head" aria-hidden="true" />
       <SkeletonShapes variant="row" count={Math.min(Math.max(rows, 1), MAX_ROWS)} />
+      {line}
     </div>
   );
 }

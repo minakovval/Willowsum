@@ -1,14 +1,15 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { formatMoneyWhole, useI18n, type Locale } from "@willowsum/i18n";
 import {
-  Button,
   ChangedValue,
   currencyPlaces,
   displayAmount,
   Icon,
   readAmountText,
   Skeleton,
+  Button,
   IconButton,
+  EmptyState,
 } from "@willowsum/ui";
 import { Decimal } from "@willowsum/domain-kernel";
 import { AppLayout } from "../../pages/AppLayout.tsx";
@@ -190,17 +191,14 @@ function BudgetPlanPageBody({ today }: { today: string }) {
             <Skeleton variant="row" lines={8} />
           </section>
         ) : !view ? (
-          <section className="app-empty" aria-labelledby="plan-empty-title">
-            <Icon name={BUDGET.icon} size={40} tone="muted" />
-            <h2 id="plan-empty-title" className="ws-text-heading-3">
-              {t("planning.plan.empty.title")}
-            </h2>
-            <Button
-              variant="primary"
-              href={hrefFor(childPath("budgetNew"))}
-              label={t("planning.plan.empty.action")}
+          <div className="ws-card">
+            <EmptyState
+              icon={BUDGET.icon}
+              title={t("planning.plan.empty.title")}
+              text={t("planning.plan.empty.body")}
+              primary={{ label: t("planning.plan.empty.action"), href: hrefFor(childPath("budgetNew")) }}
             />
-          </section>
+          </div>
         ) : (
           <section className="ws-card plan-card" aria-labelledby="plan-card-title">
             <header className="plan-card-head">

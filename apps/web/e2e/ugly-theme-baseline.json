@@ -65,7 +65,6 @@
     "div.ws-toolbar-end > span.ws-column-picker.ws-popover-host > span.ws-visually-hidden|margin-*",
     "div.ws-toolbar-start > div.ws-field > label.ws-visually-hidden|margin-*",
     "div.ws-usage > span.ws-status > span.ws-visually-hidden|margin-*",
-    "figure > div.ws-layout-skeleton > span.ws-visually-hidden|margin-*",
     "figure.gallery-pagination__case > nav.ws-pagination > span.ws-visually-hidden|margin-*",
     "figure.gallery-states__case > div.gallery-states__pair > div.ws-card|padding-*",
     "figure.gallery-status__case > div.gallery-status__grid > div.ws-card|padding-*",

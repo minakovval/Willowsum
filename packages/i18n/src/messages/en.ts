@@ -326,7 +326,7 @@ export const en: Messages = {
   "tx.summary.noRate.other": "without {count} records: no rate",
   "tx.empty.title": "No transactions yet",
   "tx.empty.body":
-    "Upload bank statements or your own spreadsheet. We create the accounts and categories from the files — nothing to prepare beforehand.",
+    "Transactions come from your bank statements or spreadsheet, and the accounts and categories are created from them.",
   "tx.empty.add": "Add by hand",
   "tx.noResults.title": "Nothing found",
   "tx.noResults.search": "No transactions match “{query}”. Try changing or resetting the filters.",
@@ -864,7 +864,8 @@ export const en: Messages = {
   "txDetail.delete.confirm": "Delete transaction",
   "txDetail.delete.busy": "Deleting…",
   "txHistory.back": "Back to the transaction",
-  "txHistory.empty": "No changes yet.",
+  "txHistory.empty": "No changes yet",
+  "txHistory.emptyBody": "This shows who changed the transaction and when.",
   "txHistory.truncated": "Only the latest {count} changes are shown.",
   "txHistory.error": "Could not load the change history.",
   "txHistory.actor.you": "You",
@@ -1005,7 +1006,6 @@ export const en: Messages = {
   "debts.subtitle.plan": "A «what if» scenario — no payments are made and the liability data does not change",
   "debts.subtitle.strategy": "How to split one amount across all debts · minimum payments stay fixed",
   "debts.subtitle.progress": "Every month — how much is paid off and whether you keep to the plan",
-  "debts.subtitle.empty": "No loans, credit cards or borrowings yet",
   "debts.empty.title": "No debts added",
   "debts.empty.body":
     "Loans, credit cards and borrowings are accounts of the type «Loan» and «Credit card» in «Money › Accounts»",
@@ -1144,7 +1144,7 @@ export const en: Messages = {
   // GRID-04@PoC EC1, EC2: the empty states of «Budget» and «Goals»
   "planning.budget.empty.title": "No budget yet",
   "planning.budget.empty.body":
-    "The budget shows how much you can spend until the end of the month and how much is left in each category. Limits can be suggested from your average spending over the last 3 months or set from scratch.",
+    "The budget shows how much you can spend until the end of the month and how much is left in each category.",
   // BUD-02@PoC d), S-121 / S-289: the budget screen (variants of the agent, need approval: board PocPlanBudgetTexts)
   "planning.budget.month.01": "January",
   "planning.budget.month.02": "February",
@@ -1213,6 +1213,7 @@ export const en: Messages = {
   "planning.plan.locked.minimum": "The minimum payment comes from the debt terms.",
   "planning.plan.cell": "{row}, {month}",
   "planning.plan.empty.title": "The plan is not filled in yet",
+  "planning.plan.empty.body": "The plan shows spending limits by category for the months ahead.",
   "planning.plan.empty.action": "Fill in by hand",
   "planning.plan.error.title": "Error. Could not load the plan",
   "planning.plan.error.past": "A past month cannot be changed",
@@ -1729,8 +1730,9 @@ export const en: Messages = {
   "planning.goals.close.confirm": "Close without spending",
   "planning.goals.close.busy": "Closing…",
   "planning.goals.delete.title": "Delete the goal “{name}”?",
-  "planning.goals.delete.text": "The envelope is freed. The history stays in the audit log.",
-  "planning.goals.delete.confirm": "Delete",
+  "planning.goals.delete.text":
+    "The money stays in your accounts and no longer counts as set aside for this goal. This cannot be undone.",
+  "planning.goals.delete.confirm": "Delete goal",
   "planning.goals.delete.busy": "Deleting…",
   "planning.goals.dialog.cancel": "Cancel",
   "planning.goals.dialog.close": "Close",
@@ -3240,7 +3242,9 @@ export const en: Messages = {
   "accountMemory.confirmed": "Confirmed {date} · columns: {count}",
   "accountMemory.intro":
     "Remembered from the file and your answers. In the next file we fill this into the card and you confirm it. Nothing is applied silently.",
-  "accountMemory.empty": "Nothing is remembered about this account's files yet.",
+  "accountMemory.empty": "Nothing is remembered about this account's files yet",
+  "accountMemory.emptyBody":
+    "Answers about the columns appear here after a statement is imported into this account.",
   "accountMemory.error": "Could not show what is remembered.",
   "accountMemory.change": "Change",
   "accountMemory.done": "Done",
@@ -3276,7 +3280,7 @@ export const en: Messages = {
   "accountMemory.delete.title": "Delete format {number}?",
   "accountMemory.delete.text":
     "The next file that looks like this is read as new. Transactions already added stay.",
-  "accountMemory.delete.confirm": "Delete",
+  "accountMemory.delete.confirm": "Delete format",
   "accountMemory.delete.failed": "Couldn't delete. Try again.",
   "accountMemory.deleted.title": "Format deleted",
   "accountMemory.deleted.text": "Added transactions stayed.",
@@ -3760,7 +3764,8 @@ export const en: Messages = {
   "categories.merge.kindsDiffer": "Categories of different types cannot be merged",
   "categories.delete.title": "Delete the category “{name}”?",
   "categories.delete.text": "The category leaves the tree and its name is free again.",
-  "categories.delete.confirm": "Delete",
+  "categories.delete.irreversible": "This cannot be undone.",
+  "categories.delete.confirm": "Delete category",
   "categories.delete.busy": "Deleting…",
   "categories.action.why": "Why it cannot be deleted",
   "categories.delete.showTransactions": "Show transactions",
@@ -3835,9 +3840,9 @@ export const en: Messages = {
   "review.remember.action": "Remember and confirm the group",
   "review.remember.kept": "Turn the exclusions off to remember the rule for the whole group",
   "review.remember.toast": "Remembered: {merchant} → {category}. Confirmed {transactions}",
-  "review.remember.undo": "Cancel",
-  "review.remember.undone": "Cancelled: {transactions} back in the queue, the rule is removed",
-  "review.remember.undonePartial": "Cancelled: {transactions} back in the queue, {notRestored} not restored",
+  "review.remember.undo": "Undo",
+  "review.remember.undone": "Undone: {transactions} back in the queue, the rule is removed",
+  "review.remember.undonePartial": "Undone: {transactions} back in the queue, {notRestored} not restored",
   "review.undo": "Undo",
   "review.undo.partial":
     "Partly undone: the transactions are back in the queue, but their category was not restored",
@@ -4068,6 +4073,7 @@ export const en: Messages = {
   "rules.disabled": "off",
   "rules.edit": "Edit rule",
   "rules.delete": "Delete",
+  "rules.deleteConfirm": "Delete rule",
   "rules.cond.if": "If {conditions}",
   "rules.cond.equals": "{field} = {value}",
   "rules.cond.contains": "{field} contains “{value}”",
@@ -4083,6 +4089,7 @@ export const en: Messages = {
   "rules.note":
     "Rules you create from a transaction’s details or from “To review” (“Remember: Silpo → Groceries”) appear here. A changed rule applies to new transactions; to existing ones only if you confirm.",
   "rules.empty": "There are no rules yet",
+  "rules.emptyBody": "Rules assign a category to new transactions on their own.",
   "rules.noResults": "No rules match this search",
   "rules.load.error": "Could not load the rules",
   "rules.retry": "Try again",
@@ -4163,9 +4170,9 @@ export const en: Messages = {
   "rules.run.noneAll": "No transactions without a category fit the rules",
   "rules.run.errorAll": "Could not apply the rules to transactions without a category",
   "rules.run.dismiss": "Dismiss",
-  "rules.deleteTitle": "Delete the rule?",
+  "rules.deleteTitle": "Delete the rule “{rule}”?",
   "rules.deleteText":
-    "The rule “{rule}” will stop applying to new transactions. Transactions it has already categorised stay as they are.",
+    "It will stop applying to new transactions. Transactions it has already categorised stay as they are. This cannot be undone.",
   "rules.deleting": "Deleting…",
   "rules.merge.line.one": "Can be merged: {count} group of rules",
   "rules.merge.line.few": "Can be merged: {count} groups of rules",
@@ -6410,8 +6417,10 @@ export const en: Messages = {
   "datalist.views.renameTitle": "Rename view",
   "datalist.views.renameAction": "Rename",
   "datalist.views.delete": "Delete",
+  "datalist.views.deleteConfirm": "Delete view",
   "datalist.views.deleteTitle": "Delete the view “{name}”?",
-  "datalist.views.deleteText": "The view disappears from the list. Records and data do not change.",
+  "datalist.views.deleteText":
+    "The view disappears from the list. Records and data do not change. This cannot be undone.",
   "datalist.views.saved": "View “{name}” saved",
   "datalist.views.renamed": "View renamed to “{name}”",
   "datalist.views.nowDefault": "View “{name}” is now the default",
@@ -6846,6 +6855,9 @@ export const en: Messages = {
   "importQ.errors.reason.no-date-amount": "no date and no amount",
   "importQ.errors.reason.currency": "no currency",
   "importQ.errors.reason.currency-unfit": "the currency does not fit",
+  "importQ.errors.reason.currency-conflict": "the currencies disagree, change the column assignment",
+  "importQ.errors.currencyConflict":
+    "The amount column’s name says {named}, and the row’s currency is {own}. Change the column assignment.",
   "importQ.errors.reason.fee": "the fee could not be read",
   "importQ.errors.reason.fee-basis": "unclear whether the amount includes the fee",
   "importQ.errors.reason.fee-other": "the fee cannot be recorded",

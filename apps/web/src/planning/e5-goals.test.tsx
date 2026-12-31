@@ -118,12 +118,15 @@ describe("Е-5 «Цілі»: the empty state, the templates", () => {
     expect(rule(".goal-templates")).toContain("grid-template-columns: repeat(auto-fit");
     expect(rule(".goal-templates > li")).toContain("display: flex;");
     expect(rule(".goal-templates")).toContain("inline-size: 100%;");
+    // ux-guide 11.9: the four templates do not touch the explanation above them.
+    expect(rule(".goal-templates")).toContain("margin: var(--ws-space-4) 0 0;");
     const newGoal = screen.getByRole("button", { name: "Нова ціль" });
     expect(list.compareDocumentPosition(newGoal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(rule(".goal-empty-new")).toContain("margin-block-start: var(--ws-space-4);");
     // The empty state is one card of the whole page width.
     const empty = list.closest("section")!;
-    expect(empty.classList.contains("app-empty--wide")).toBe(true);
+    expect(empty.getAttribute("data-placement")).toBe("area");
+    expect(empty.closest(".ws-card")).not.toBeNull();
     expect(empty.closest("[data-plan-region]")).toBeNull();
   });
 

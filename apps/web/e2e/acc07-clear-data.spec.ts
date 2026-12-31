@@ -17,7 +17,7 @@ test("ACC-07@accounts AC1, AC2, AC3, AC10: block, word, step-up, then «трив
   await expect(page).toHaveURL(/#\/money\/transactions$/);
   await page.goto("/#/settings");
   const block = page.getByRole("group", { name: "Очистити всі дані" });
-  await expect(block.getByText(/не можна скасувати/)).toBeVisible();
+  await expect(block.getByText(/не можна відмінити/)).toBeVisible();
   await block.getByRole("button", { name: "Очистити всі дані" }).click();
   const dialog = page.getByRole("dialog", { name: "Очистити всі дані?" });
   const confirm = dialog.getByRole("button", { name: "Видалити назавжди" });

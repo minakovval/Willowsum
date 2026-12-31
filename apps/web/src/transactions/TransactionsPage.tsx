@@ -24,12 +24,13 @@ import {
   type MenuItem,
   type PageTab,
   type TransactionColumn,
+  EmptyState,
 } from "@willowsum/ui";
 import { ListParams } from "./ListParams.tsx";
 import { TransactionsSkeleton } from "./TransactionsSkeleton.tsx";
 import { useSavedSort, useSortKey } from "./sortStore.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
-import { EmptyState } from "../pages/SectionPage.tsx";
+import { UnbuiltState } from "../pages/SectionPage.tsx";
 import { RulesPanel } from "../rules/RulesPage.tsx";
 import {
   childPath,
@@ -122,6 +123,8 @@ export function TransactionsPage({
   const counts = useTabCounts();
   // IMP-08@main-flows FR 1, AC21: with no transactions the two actions are in the middle of the page, the header has none.
   const [listEmpty, setListEmpty] = useState(false);
+  // The same on «Правила»: with no rules and no transactions the empty state holds the upload entry.
+  const [rulesOfferUpload, setRulesOfferUpload] = useState(false);
   const { state: draftState, retry: reloadDraft } = useImportDraft();
   const draft = draftState.kind === "ready" ? draftState.draft : null;
   // IMP-01@main-flows FR 7: how the draft left the page; focus then goes to the entry, which is active again.
@@ -194,7 +197,7 @@ export function TransactionsPage({
                   // The draft banner below already says it (IMP-08 FR 2 asks for the hint on the entry).
                   reasonInTooltip
                 />
-              ) : (
+              ) : tab === "rules" && rulesOfferUpload ? null : (
                 <Button
                   icon="upload"
                   label={t("action.importStatement")}
@@ -241,7 +244,7 @@ export function TransactionsPage({
         ) : tab === "pairs" ? (
           <PairsPanel onCount={setPairsLive} />
         ) : (
-          <RulesPanel />
+          <RulesPanel onUploadOffered={setRulesOfferUpload} />
         )}
       </PageHeaderTemplate>
       <NewTransactionDialog open={adding} onClose={close} onCreated={() => setCreated((n) => n + 1)} />
@@ -364,7 +367,7 @@ function TransactionsList({
     return () => window.clearTimeout(timer);
   }, [query, view.search, setView]);
 
-  if (state.kind === "off") return <EmptyState icon={TRANSACTIONS.icon} />;
+  if (state.kind === "off") return <UnbuiltState icon={TRANSACTIONS.icon} />;
   if (state.kind === "error")
     return <ListError supportId={state.supportId} tooMany={state.tooMany === true} retry={retry} />;
   const ready = state.kind === "ready" ? state.data : null;
@@ -641,28 +644,25 @@ function Totals({ summary }: { summary: ListSummary }) {
 function ListEmpty({ onAdd, draft }: { onAdd: () => void; draft: boolean }) {
   const t = useT();
   return (
-    <section className="ws-card tx-state" aria-labelledby="tx-empty-title">
-      <Icon name="transactions" size={40} tone="muted" />
-      <h2 id="tx-empty-title" className="ws-text-heading-3">
-        {t("tx.empty.title")}
-      </h2>
-      <p className="ws-muted">{t(draft ? "tx.empty.draftBody" : "tx.empty.body")}</p>
-      {draft ? null : (
-        <>
-          <div className="app-page-actions">
-            {/* One primary action per screen (CMP-01 AC1): «Додати дані з файлів», then «Додати вручну». */}
-            <Button
-              variant="primary"
-              icon="upload"
-              label={t("action.importStatement")}
-              href={hrefFor(IMPORT_WIZARD_PATH)}
-            />
-            <Button label={t("tx.empty.add")} onClick={onAdd} />
-          </div>
-          <p className="ws-muted">{t("tx.empty.formats")}</p>
-        </>
-      )}
-    </section>
+    <div className="ws-card tx-state">
+      <EmptyState
+        icon="transactions"
+        title={t("tx.empty.title")}
+        text={t(draft ? "tx.empty.draftBody" : "tx.empty.body")}
+        // One primary action per screen (CMP-01 AC1): «Додати дані з файлів», then «Додати вручну».
+        {...(draft
+          ? {}
+          : {
+              primary: {
+                label: t("action.importStatement"),
+                icon: "upload",
+                href: hrefFor(IMPORT_WIZARD_PATH),
+              },
+              secondary: { label: t("tx.empty.add"), onClick: onAdd },
+              note: t("tx.empty.formats"),
+            })}
+      />
+    </div>
   );
 }
 

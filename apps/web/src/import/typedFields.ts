@@ -83,6 +83,7 @@ export const FIELDS_OF_REASON: Partial<Record<ErrorReason, readonly TypedName[]>
   "no-date-amount": ["date", "amount"],
   currency: ["currency"],
   "currency-unfit": ["currency"],
+  "currency-conflict": ["currency"],
   fee: ["fee"],
   "fee-basis": ["fee"],
   "fee-other": ["fee"],

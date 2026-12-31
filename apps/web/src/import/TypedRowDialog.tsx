@@ -14,7 +14,7 @@ import { useAuthApi } from "../auth/api.ts";
 import { useSpaceToday } from "../space/today.tsx";
 import { SUPPORTED } from "./AccountCurrency.tsx";
 import { money } from "./leaveOut.tsx";
-import { reasonOf } from "./questionsModel.ts";
+import { currencyConflict, reasonOf } from "./questionsModel.ts";
 import { decide, type FileRow, type ReviewRow } from "./reviewApi.ts";
 import {
   changedNames,
@@ -140,6 +140,7 @@ function TypedRowForm({
   const fields = fieldsToSend(start, form, before);
   const amountTyped = (fields === undefined ? before : (fields ?? {})).amount !== undefined;
   const reason = error ? reasonOf(error) : null;
+  const conflict = error && reason === "currency-conflict" ? currencyConflict(error) : null;
   const said = reason ? t(`importQ.errors.reason.${reason}`) : null;
   const atReason = reason ? (FIELDS_OF_REASON[reason] ?? []) : [];
   /** The line under a field: why the row has an error, what the file printed, what was read before a typed value. */
@@ -241,7 +242,11 @@ function TypedRowForm({
           onChange={(v) => set("currency", v)}
           hint={hint(
             "currency",
-            read.currencyMark ? t("importQ.type.printed", { cell: read.currencyMark.text }) : null,
+            conflict
+              ? t("importQ.errors.currencyConflict", conflict)
+              : read.currencyMark
+                ? t("importQ.type.printed", { cell: read.currencyMark.text })
+                : null,
             form.currency === "" ? t("importQ.type.currency.account") : null,
           )}
           error={refused("currency")}

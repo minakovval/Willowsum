@@ -56,7 +56,7 @@
 
 ## Сховище образу API
 
-`registry.tf` створює одне приватне сховище `willowsum-production/api` з незмінними тегами; CI права створювати сховища не має. На вже застосованому корені наступний `plan` покаже його **створення** (`oci_artifacts_container_repository.api`); `replace` чи `destroy` — стоп. Решта кроків реєстру (середовище GitHub `registry`, користувач пуша, `registry_push_group`, змінні репозиторію) — [browser-task-16](browser-tasks/16-oci-registry.md).
+`registry.tf` створює одне приватне сховище `willowsum-production/api` (без незмінних тегів: Oracle їх не підтримує); CI права створювати сховища не має. На вже застосованому корені наступний `plan` покаже його **створення** (`oci_artifacts_container_repository.api`); `replace` чи `destroy` — стоп. Решта кроків реєстру (середовище GitHub `registry`, користувач пуша, `registry_push_group`, змінні репозиторію) — [browser-task-16](browser-tasks/16-oci-registry.md).
 
 ## Ключ S3 застосунку: окремий користувач (#2257)
 

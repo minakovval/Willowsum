@@ -1,8 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { useT } from "@willowsum/i18n";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { designTokens } from "../tokens/design.ts";
 import { designNear } from "../theme/useDesign.ts";
-import { useSkeletonSlow } from "./useSkeletonSlow.ts";
+import { useLoadingNotice } from "./useLoadingNotice.tsx";
 
 export type SkeletonVariant = "text" | "row" | "block";
 
@@ -44,23 +43,13 @@ export function Skeleton({
   slow,
   className,
 }: SkeletonProps) {
-  const t = useT();
-  const late = useSkeletonSlow();
-  // A live region is announced when its text changes, not when it is inserted with its text: render it empty
-  // first, fill it in the next frame, and keep it outside the aria-busy container, which lets a reader hold changes.
-  const [announce, setAnnounce] = useState(false);
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setAnnounce(true));
-    return () => cancelAnimationFrame(id);
-  }, []);
+  const { status, line } = useLoadingNotice(slow);
 
   const count = Math.max(1, Math.floor(lines));
   return (
     <>
-      {/* One polite status, filled once after mount: announced once; the slow line below is not live. */}
-      <span role="status" className="ws-visually-hidden ws-skeleton-status">
-        {announce ? t("skeleton.loading") : ""}
-      </span>
+      {/* One polite status for the page, filled once after mount; the slow line below is not live. */}
+      {status}
       <div
         className={["ws-skeleton-region", className].filter(Boolean).join(" ")}
         aria-busy="true"
@@ -68,7 +57,7 @@ export function Skeleton({
       >
         <SkeletonShapes variant={variant} count={count} leading={leading} height={height} field={field} />
         {/* Out of flow (components.css): showing it, or replacing the skeleton later, moves nothing (AC5). */}
-        {(slow ?? late) && <p className="ws-skeleton-slow ws-text-body-sm ws-muted">{t("skeleton.slow")}</p>}
+        {line}
       </div>
     </>
   );

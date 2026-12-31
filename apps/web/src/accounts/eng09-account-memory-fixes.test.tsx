@@ -68,7 +68,7 @@ it.each([
   else {
     press("Видалити формат 1");
     const dialog = await screen.findByRole("alertdialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити формат" }));
   }
   await screen.findByText(REMOVED);
   expect(document.body.textContent).not.toMatch(UNTOUCHED);

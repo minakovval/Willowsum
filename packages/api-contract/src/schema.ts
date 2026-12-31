@@ -27657,6 +27657,10 @@ export interface operations {
                                 rateDate: string;
                             };
                             changed: boolean;
+                            currencyMark?: {
+                                candidates: string[];
+                                text: string;
+                            };
                             decision: {
                                 /** @enum {string} */
                                 action: "accept" | "flip-sign" | "exclude" | "include" | "import-anyway";

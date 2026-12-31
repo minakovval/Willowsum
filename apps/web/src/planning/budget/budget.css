@@ -354,12 +354,6 @@
   text-align: end;
 }
 
-.bud-wiz-cta {
-  display: flex;
-  gap: var(--ws-space-3);
-  justify-content: center;
-}
-
 /* BUD-02@PoC FR 3, FR 15, AC6, AC7 (row 31, UI): the strip of the limits step and «Розподіл» S-287 (PocPlanBudgetWiz3, Wiz4, Wiz4Deficit). Tokens only. */
 .bud-wiz-strip {
   display: grid;

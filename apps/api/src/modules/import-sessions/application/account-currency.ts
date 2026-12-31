@@ -260,6 +260,8 @@ function inSingle(
 ): StatementEvent {
   // The amount or the fee is printed with another currency's mark («-48.00 EUR»): it is not in `code`.
   if (e.currencyPrinted !== undefined && !e.currencyPrinted.includes(code)) return asQuestion(e);
+  // #2528: a choice never puts a row into money its own side of a pair does not write.
+  if (e.currency === null && e.currencyOneOf && !e.currencyOneOf.includes(code)) return asQuestion(e);
   // #2462: a code the row prints outweighs a sign its column's name shares with other currencies.
   if (column.shared && !e.currencyOfOperation) {
     if (e.currency !== null && e.currency !== code) return asQuestion(e);
@@ -331,7 +333,7 @@ function heldToNames(
       : asQuestion(e);
   }
   if (e.currencyAbsent) return e;
-  const names = [realCodes(column().codes), fee].filter((codes) => codes !== null);
+  const names = [e.currencyOneOf ?? null, realCodes(column().codes), fee].filter((codes) => codes !== null);
   if (names.length === 0) return e;
   return { ...e, currencyOneOf: names[0]!.filter((c) => names.every((codes) => codes.includes(c))) };
 }
@@ -420,6 +422,8 @@ function accountReading(
         const given = e.legs[0]?.currency ?? e.currency;
         if (review.checks.engine && given !== null)
           return given === choice.currency ? inCurrency(e, given) : asQuestion(e);
+        // #2528: the engine's row its own column contradicts; the old reading's columns may miss that column's name.
+        if (review.checks.engine && e.flags.includes("currency-ambiguous")) return asQuestion(e);
         return inSingle(e, choice.currency!, one.has(accountKeyOf(e)), column());
       }
       // «У кількох валютах»: each row stays in its own; one without any is never lent the account's.
@@ -434,7 +438,9 @@ function accountReading(
       !e.currencyAbsent &&
       (e.currencyNamed ?? code) === code &&
       !e.flags.includes("currency-unknown") &&
-      !e.flags.includes("currency-ambiguous");
+      !e.flags.includes("currency-ambiguous") &&
+      // #2528: nor what the row's own side of a pair does not write.
+      (e.currencyOneOf?.includes(code) ?? true);
     // #2462: nor the account's where the amount's name writes other currencies.
     return lendable && (!column().codes?.length || column().codes!.includes(code)) ? inCurrency(e, code) : e;
   });

@@ -1,4 +1,4 @@
-// Створено: 2026-11-27 · Оновлено: 2026-12-26
+// Створено: 2026-11-27 · Оновлено: 2026-12-31
 // Step 6 of the lead's merge checklist as one tool (owner, 2026-11-27, process review 35, item 2): one line per
 // condition and a final READY / NOT READY. REST only, through `gh api` (GraphQL is blocked). `gh` is injected so
 // the tests feed canned answers. `evaluate` writes nothing to GitHub; `syncConfirm` (`--sync-confirm`, process
@@ -13,6 +13,7 @@ import { HEAVY_DEFERRED_JOB, heavyState, heavyStillDeferred, olderPrRun } from '
 import { isLightPr } from './light.mjs';
 import { classifyFiles } from './paths.mjs';
 import { mainMergesOnly, realGit, sensitiveSync, unchanged } from './sync-confirm.mjs';
+import { TEXT_CATALOGUES, textsMerge } from './texts-merge.mjs';
 
 /**
  * AGENTS.md step 1 (process review 56, proposal 13; weekly review 57, proposal 14): added plus deleted lines above
@@ -393,13 +394,43 @@ export function syncNeeded({ count, mainFiles, prFiles }) {
   return bad.length ? { needed: true, text: `sync: ${bad.join(' ')}` } : { needed: false, text: 'no sync needed' };
 }
 
-async function syncLine(gh, head, prFileObjs) {
-  const cmp = await json(gh, [`repos/{owner}/{repo}/compare/${head}...main`]);
+/**
+ * The text catalogues of both sides, merged and checked (`textsMerge`), with `main` pinned to the last commit of the
+ * `head...main` comparison `cmp`. Throws or refuses on anything incomplete.
+ */
+async function textsCheck(gh, pr, cmp, prFileObjs) {
+  const no = (reason) => ({ ok: false, reason });
+  if (!Number.isInteger(pr.changed_files) || prFileObjs.length >= 3000 || prFileObjs.length < pr.changed_files) return no('the PR files list is truncated');
+  const commits = cmp.commits ?? [];
+  if (!commits.length || commits.length !== cmp.total_commits) return no("main's commit list is incomplete");
+  const refs = { base: cmp.merge_base_commit?.sha, main: commits.at(-1).sha, head: pr.head.sha };
+  if (Object.values(refs).some((r) => !/^[0-9a-f]{40}$/.test(r ?? ''))) return no('no merge base or head SHA');
+  const changed = [...cmp.files, ...prFileObjs].find((f) => [f.filename, f.previous_filename].some((p) => TEXT_CATALOGUES.includes(p)) && f.status !== 'modified');
+  if (changed) return no(`a text catalogue is ${changed.status ?? 'of unknown status'}`);
+  const catalogues = {};
+  for (const file of TEXT_CATALOGUES) {
+    catalogues[file] = {};
+    for (const [side, ref] of Object.entries(refs)) catalogues[file][side] = await gh([`repos/{owner}/{repo}/contents/${file}?ref=${ref}`, '-H', 'Accept: application/vnd.github.raw+json']);
+  }
+  return textsMerge({ catalogues, mainFiles: cmp.files, prFiles: prFileObjs });
+}
+
+async function syncLine(gh, pr, prFileObjs) {
+  const cmp = await json(gh, [`repos/{owner}/{repo}/compare/${pr.head.sha}...main`]);
   const files = cmp.files ?? [];
-  const mainFiles = files.flatMap((f) => [f.filename, ...(f.previous_filename ? [f.previous_filename] : [])]);
-  const prFiles = prFileObjs.flatMap((f) => [f.filename, ...(f.previous_filename ? [f.previous_filename] : [])]);
-  const r = syncNeeded({ count: files.length, mainFiles, prFiles });
-  return { ok: !r.needed, text: r.text };
+  const names = (list) => list.flatMap((f) => [f.filename, ...(f.previous_filename ? [f.previous_filename] : [])]);
+  const input = { count: files.length, mainFiles: names(files), prFiles: names(prFileObjs) };
+  const r = syncNeeded(input);
+  // PRC-02 (owner 2026-12-31): when the text catalogues are the only reason, a clean and checked merge needs no sync.
+  if (!r.needed || syncNeeded({ ...input, mainFiles: input.mainFiles.filter((f) => !TEXT_CATALOGUES.includes(f)) }).needed) return { ok: !r.needed, text: r.text };
+  let t;
+  try {
+    t = await textsCheck(gh, pr, cmp, prFileObjs);
+  } catch (e) {
+    t = { ok: false, reason: String(e.message ?? e).replace(/\s+/g, ' ').slice(0, 200) };
+  }
+  if (t.ok) return { ok: true, text: `no sync needed (texts of both sides merge cleanly: ${t.keys} keys)` };
+  return { ok: false, text: `${r.text}; texts: ${t.reason.replaceAll('no sync needed', 'sync')}` };
 }
 
 /** `mergeable_state` with `unknown` asked again a few times. */
@@ -505,7 +536,7 @@ export async function evaluate(n, { gh, sleep = sleepReal, ci: ciOptions = {} } 
   }
   const state = await mergeState(gh, n, sleep);
   add(typeof state === 'string' && !['dirty', 'unknown', 'draft'].includes(state), `mergeable_state: ${state}${state === 'dirty' ? ' (conflict; CI does not run on it)' : state === 'unknown' ? ' (still unknown, ask again)' : ''}`);
-  const sync = await syncLine(gh, head, prFileObjs);
+  const sync = await syncLine(gh, pr, prFileObjs);
   add(sync.ok, sync.text);
   const size = await sizeCheck(gh, n, pr, prFileObjs, labels, owner);
   add(size.ok, size.text);
