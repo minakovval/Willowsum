@@ -346,10 +346,12 @@
   background: transparent;
 }
 
-/* A long list of fields to fix wraps in its own column, so «Далі» stays in the row. */
+/* ux-guide 7.7: what is left to fix is a line above the buttons, so they keep their places. */
 .bud-wiz-bar:not(.bud-wiz-bar-flow) .ws-button-reason {
-  flex: 1 1 0;
-  min-inline-size: calc(var(--ws-space-8) * 2);
+  flex: 1 0 100%;
+  order: -1;
+  max-inline-size: none;
+  text-align: end;
 }
 
 .bud-wiz-bar .bud-wiz-strip-diff + .bud-wiz-spend {
