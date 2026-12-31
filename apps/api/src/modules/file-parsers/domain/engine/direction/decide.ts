@@ -6,6 +6,7 @@ import { AMOUNT_MAX_INTEGER_DIGITS, AMOUNT_MAX_SCALE, Decimal, DomainError } fro
 
 import { checkBalanceChain, type BalanceMeaning } from "../facts/checks.ts";
 import { makeRule, type Because, type Rule } from "../facts/rule.ts";
+import { orderTies, type Tied } from "../facts/ties.ts";
 import type { LedgerRecord } from "../ledger.ts";
 import type { ParsedNumber } from "../numbers/parse.ts";
 import { chainDoubts, rowOrder, type DateColumn } from "./chain.ts";
@@ -53,6 +54,8 @@ export interface DirectionRow {
   readonly fee?: Decimal | null;
   /** Where the balance column prints a running balance of each currency: that of this row. */
   readonly part?: string;
+  /** The printed date and time, where a time of day is printed: rows of one moment may be linked in another order. */
+  readonly moment?: string;
 }
 
 export interface DirectionInput {
@@ -288,6 +291,32 @@ const grouped = (input: DirectionInput, sequence: readonly number[]): readonly n
     ? sequence
     : [...sequence].sort((a, b) => partOf(input, a).localeCompare(partOf(input, b)));
 
+const timed = (input: DirectionInput): boolean => input.rows.some((row) => row.moment !== undefined);
+
+/**
+ * The rows of one moment in the order the balances follow (ENG-06 FR 3), for one sequence and one way of taking the
+ * signs: a wrong reading is ordered by its own changes, never by another's. A row without a change there may move by its
+ * amount either way.
+ */
+function tied(
+  input: DirectionInput,
+  placed: Placed,
+  sequence: readonly number[],
+  drafts: readonly Draft[],
+  signed: readonly (Decimal | null)[] | null,
+): Tied {
+  if (!timed(input)) return { sequence, moved: new Set(), doubtful: new Set() };
+  const shift = new Decimal(input.balanceMeans === "debt" ? "-1" : "1").times(String(placed.turn));
+  return orderTies(sequence, (row) => {
+    const { balance, fee, moment } = input.rows[row]!;
+    const own = signed?.[row] ?? null;
+    const size = drafts[row]!.magnitude;
+    const ways = own ? [own] : !size ? [] : size.isZero() ? [size] : [size, size.negated()];
+    const changes = fee ? ways.map((way) => way.minus(fee.times(shift))) : ways;
+    return { moment, part: partOf(input, row), balance, changes };
+  });
+}
+
 interface Links {
   links: number;
   readonly linkedAmounts: Decimal[];
@@ -311,11 +340,24 @@ const TRIED_FIRST = 64;
  * Whether the first rows already break the chain. A link between two of them is the same link in the whole table, so a
  * break here is a break there. Only where every row has its change: a row without one may leave the chain unknown.
  */
-function breaksEarly(input: DirectionInput, placed: Placed, changeOf: (row: number) => Decimal): boolean {
+function breaksEarly(
+  input: DirectionInput,
+  placed: Placed,
+  changeOf: (row: number) => Decimal,
+  drafts: readonly Draft[],
+  signed: readonly (Decimal | null)[],
+): boolean {
   const { sequence } = placed;
   if (sequence.length <= TRIED_FIRST) return false;
   const part = partOf(input, sequence[0]!);
-  const rows = sequence.slice(0, TRIED_FIRST).filter((row) => partOf(input, row) === part);
+  // Whole runs of one moment: the one the last tried row stands in, and the next, which may say where it ends.
+  let end = TRIED_FIRST;
+  for (let run = 0; run < 2 && timed(input); run++, end++) {
+    const momentAt = (i: number) => input.rows[sequence[i]!]?.moment;
+    while (end < sequence.length && momentAt(end) !== undefined && momentAt(end) === momentAt(end - 1)) end++;
+  }
+  const ordered = tied(input, placed, sequence.slice(0, end), drafts, signed).sequence;
+  const rows = ordered.slice(0, TRIED_FIRST).filter((row) => partOf(input, row) === part);
   const records: LedgerRecord[] = [];
   for (const row of rows) records[row] = record(row, changeOf(row), input.rows[row]!.balance);
   return checkBalanceChain({ records }, { account: null, currency: null, records: rows }).state === "failed";
@@ -327,6 +369,8 @@ interface Walk {
   /** By part. */
   readonly parts: ReadonlyMap<string, Links>;
   readonly unlinked: readonly number[];
+  /** The rows as they were linked. */
+  readonly sequence: readonly number[];
 }
 
 /**
@@ -346,9 +390,10 @@ function walk(
     const change = signed[row] ?? ZERO;
     return input.rows[row]!.fee ? change.minus(feeOf(row)) : change;
   };
-  if (signed.every((change) => change !== null) && breaksEarly(input, placed, changeOf)) {
-    return { state: "broken", parts: new Map(), unlinked: [] };
+  if (signed.every((change) => change !== null) && breaksEarly(input, placed, changeOf, drafts, signed)) {
+    return { state: "broken", parts: new Map(), unlinked: [], sequence: placed.sequence };
   }
+  const { sequence, moved, doubtful } = tied(input, placed, placed.sequence, drafts, signed);
   const records: LedgerRecord[] = [];
   let previous: Decimal | null = null;
   let since: number[] = [];
@@ -357,7 +402,7 @@ function walk(
   let own: Links | null = null;
   let part: string | null = null;
   const resolved: number[] = [];
-  for (const row of placed.sequence) {
+  for (const row of sequence) {
     const { balance } = input.rows[row]!;
     if (partOf(input, row) !== part) {
       part = partOf(input, row);
@@ -370,7 +415,9 @@ function walk(
     if (balance === null) continue;
     if (previous !== null) {
       const free = since.filter((i) => signed[i] === null);
-      if (free.length === 0) {
+      if (free.length === 0 && moved.has(row)) {
+        // The order of these rows was taken from the balances: their links cannot be evidence for it.
+      } else if (free.length === 0) {
         // A link of zeros only holds under every direction: it tests none.
         if (since.some((i) => !drafts[i]!.magnitude!.isZero())) own!.links++;
         for (const i of since) own!.linkedAmounts.push(drafts[i]!.magnitude!);
@@ -380,7 +427,8 @@ function walk(
         resolved.push(row);
         if (change.plus(feeOf(row)).abs().equals(drafts[row]!.magnitude!))
           records[records.length - 1] = record(row, change, balance);
-        else state = "broken";
+        else if (!doubtful.has(row)) state = "broken";
+        else if (state !== "broken") state = "unknown";
       } else if (state !== "broken") state = "unknown";
     }
     previous = balance;
@@ -396,15 +444,19 @@ function walk(
       {
         account: null,
         currency: null,
-        records: placed.sequence.filter((row) => partOf(input, row) === name),
+        records: sequence.filter((row) => partOf(input, row) === name),
       },
     );
-    if (state === "holds" && check.state === "failed") state = "broken";
+    if (state !== "broken" && check.state === "failed") {
+      // A break among rows whose order cannot be told proves nothing; any other one does.
+      if (check.records.some((row) => !doubtful.has(row))) state = state === "holds" ? "broken" : state;
+      else state = "unknown";
+    }
     // A part that links nothing tells nothing of its own; the others are still checked.
     if (check.state === "impossible" && parts.size === 1) state = "unknown";
     for (const row of check.unlinked) unlinked.push(row);
   }
-  return { state, parts, unlinked: [...unlinked, ...resolved] };
+  return { state, parts, unlinked: [...unlinked, ...resolved], sequence };
 }
 
 /** Whether the thresholds let this chain prove (ENG-06 FR 4): with several parts, one of them by itself. */
@@ -576,6 +628,8 @@ interface GroupVerdict {
   readonly holding: readonly { readonly placed: Placed; readonly strong: boolean }[];
   /** A placement that may still be the true one, though it does not hold. */
   readonly possible: boolean;
+  /** Rows of one moment leave the order open, yet in no placement one side per group fits the balances. */
+  readonly torn: boolean;
   /** Whether the printed balances leave this side possible: a broken chain leaves none. */
   readonly allows: (group: string, side: Side) => boolean;
 }
@@ -597,15 +651,24 @@ function groupsByChain(
   let unknown = false;
   // A placement that fails only because a type holds both sides, or a neutral row moved nothing, may still be the true one.
   let rival = false;
+  // Placements with an open order: whether one side per group may still fit them, or in none of them can.
+  let fitting = false;
+  let torn = false;
   const likely = new Map<string, Side>();
   for (const placed of hasChain(input) ? placements(input) : []) {
     const sides = new Map<string, Side>();
+    // The sides shown by links whose rows have one order only.
+    const sure = new Map<string, Side>();
+    let sureSplit = false;
     let previous: Decimal | null = null;
     let since = 0;
     let refuted = false;
     let split = false;
+    let untold = false;
     let part: string | null = null;
-    for (const row of placed.sequence) {
+    const free = tied(input, placed, placed.sequence, drafts, null);
+    if (free.doubtful.size > 0) untold = true;
+    for (const row of free.sequence) {
       const { balance } = input.rows[row]!;
       if (partOf(input, row) !== part) {
         part = partOf(input, row);
@@ -620,20 +683,36 @@ function groupsByChain(
         const moved = balance.minus(previous);
         const change = fee ? moved.plus(fee.times(String(debt * placed.turn))) : moved;
         const still = change.isZero() && isUnsided(drafts[row]!);
-        refuted ||= !still && !change.abs().equals(magnitude);
+        const off = !still && !change.abs().equals(magnitude);
+        if (off && free.doubtful.has(row)) untold = true;
+        else refuted ||= off;
         if (!magnitude.isZero()) {
           const side: Side = change.isPositive() === debt * placed.turn > 0 ? "in" : "out";
           const group = groups[row]!;
           // Two sides for one group: no direction of whole groups makes this placement hold.
           split ||= still || (sides.get(group) ?? side) !== side;
           sides.set(group, side);
+          if (!free.doubtful.has(row)) {
+            sureSplit ||= (sure.get(group) ?? side) !== side;
+            sure.set(group, side);
+          }
         }
       }
       previous = balance;
       since = 0;
     }
     if (refuted) continue;
-    if (split) {
+    if (untold) {
+      const signed = drafts.map(({ magnitude }, row) => {
+        const side = sure.get(groups[row]!);
+        if (!magnitude || magnitude.isZero()) return magnitude;
+        if (!side) return null;
+        return (side === "in") === debt * placed.turn > 0 ? magnitude : magnitude.negated();
+      });
+      if (sureSplit || walk(input, placed, signed, drafts).state === "broken") torn = true;
+      else fitting = true;
+    } else fitting ||= !split;
+    if (split || untold) {
       rival = true;
       continue;
     }
@@ -648,7 +727,8 @@ function groupsByChain(
     let open = false;
     const mixed: number[] = [];
     part = null;
-    for (const row of placed.sequence) {
+    const walked = walk(input, placed, signed, drafts);
+    for (const row of walked.sequence) {
       if (partOf(input, row) !== part) {
         part = partOf(input, row);
         printed = null;
@@ -672,10 +752,13 @@ function groupsByChain(
       printed = balance;
       pending = [];
     }
-    const walked = walk(input, placed, signed, drafts);
     if (open || walked.state === "unknown") unknown = true;
     else if (walked.state === "holds") {
-      holding.push({ placed, sides, strong: isEvidential(input, drafts, walked) });
+      holding.push({
+        placed: { ...placed, sequence: walked.sequence },
+        sides,
+        strong: isEvidential(input, drafts, walked),
+      });
       for (const row of [...walked.unlinked, ...mixed]) unchecked.add(row);
     } else rival = true;
   }
@@ -688,7 +771,7 @@ function groupsByChain(
   const allows = (group: string, side: Side) =>
     !hasChain(input) || unknown || holding.some(({ sides }) => (sides.get(group) ?? side) === side);
   const unlinked = holding.length > 0 ? [...unchecked].sort((a, b) => a - b) : [...input.rows.keys()];
-  return { proven, likely, unlinked, holding, possible: unknown || rival, allows };
+  return { proven, likely, unlinked, holding, possible: unknown || rival, torn: torn && !fitting, allows };
 }
 
 /** Opening and closing balances over the types: a type is proven when every choice that adds up gives it one side. */
@@ -824,7 +907,10 @@ function assertRows(input: DirectionInput): void {
 function typesHoldBothSides(input: DirectionInput, drafts: readonly Draft[]): boolean {
   if (!hasChain(input)) return false;
   const types = input.rows.map((row, i) => row.type?.trim() || ` ${i}`);
-  if (groupsByChain(input, drafts, types).holding.length > 0) return false;
+  const byTypes = groupsByChain(input, drafts, types);
+  if (byTypes.holding.length > 0) return false;
+  // The order of one second is open, but no order lets a type keep one side: its rows are asked one by one.
+  if (byTypes.torn) return true;
   const { holding } = groupsByChain(
     input,
     drafts,
@@ -880,13 +966,25 @@ export function chainOf(input: DirectionInput): ChainState {
   const chronological = ({ sequence, turn }: Placed) => {
     const oldestFirst = turn === 1 ? sequence : [...sequence].reverse();
     if (!input.rows.some((row) => row.part !== undefined)) return oldestFirst;
-    // Parts stand together in a sequence; in time they run as the file does, one way or the other.
-    const rising = oldestFirst.some(
-      (row, i) =>
-        i > 0 && partOf(input, row) === partOf(input, oldestFirst[i - 1]!) && row > oldestFirst[i - 1]!,
-    );
+    // Parts stand together in a sequence; in time they share the places of the file, one way or the other.
+    let ups = 0;
+    const own = new Map<string, number[]>();
+    oldestFirst.forEach((row, i) => {
+      const part = partOf(input, row);
+      if (i > 0 && part === partOf(input, oldestFirst[i - 1]!)) ups += row > oldestFirst[i - 1]! ? 1 : -1;
+      const rows = own.get(part);
+      if (rows) rows.push(row);
+      else own.set(part, [row]);
+    });
     const file = [...input.rows.keys()];
-    return rising ? file : file.reverse();
+    if (ups <= 0) file.reverse();
+    const taken = new Map<string, number>();
+    return file.map((place) => {
+      const part = partOf(input, place);
+      const at = taken.get(part) ?? 0;
+      taken.set(part, at + 1);
+      return own.get(part)![at]!;
+    });
   };
   const found = (holding: ChainState["holding"], weak: boolean, possible: boolean): ChainState => ({
     state: holding.length > 0 ? "holds" : possible ? "unknown" : "broken",
@@ -906,7 +1004,7 @@ export function chainOf(input: DirectionInput): ChainState {
         if (walked.state === "unknown") unknown = true;
         if (walked.state !== "holds") continue;
         weak ||= !isEvidential(input, drafts, walked);
-        holding.push({ choice, chronological: chronological(placed) });
+        holding.push({ choice, chronological: chronological({ ...placed, sequence: walked.sequence }) });
       }
     }
     // Amounts of one sign that no whole-table reading fits are read row by row, as `decideDirection` does.

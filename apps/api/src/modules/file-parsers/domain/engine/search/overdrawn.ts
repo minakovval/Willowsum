@@ -1,8 +1,11 @@
 // Marks of the amounts against balances printed without a sign (ENG-06 FR 3; ENG-05 FR 7). An account in the red prints
 // its balances as sizes: their arithmetic then «proves» the opposite of every mark. Every pass is linear in the rows.
+import type { Decimal } from "@willowsum/domain-kernel";
+
 import { rowOrder } from "../direction/chain.ts";
 import { chainOf, type ChainState, type DirectionInput, type DirectionRow } from "../direction/decide.ts";
 import { sideOfBalanceMark, sideOfWord, type Side } from "../direction/words.ts";
+import { orderTies } from "../facts/ties.ts";
 import { isStateWord } from "./state.ts";
 
 /** A text column of the table: its cell in each row of the direction, and whether it stands beside the amount. */
@@ -98,7 +101,15 @@ function mostAgainst(direction: DirectionInput, sides: readonly (Side | null)[])
       : known === "newest-first"
         ? [[...file].reverse()]
         : [file, [...file].reverse()];
-  return orders.every((order) => {
+  return orders.every((listed) => {
+    // Rows of one moment in the order their balances follow, the marks taken as they stand.
+    const order = orderTies(listed, (at) => {
+      const { balance, cells, fee, part, moment } = rows[at]!;
+      const value = cells[0]?.value;
+      const debt = (change: Decimal) => (balanceMeans === "debt" ? change.negated() : change);
+      const changes = value ? [value, value.negated()].map((v) => debt(fee ? v.minus(fee) : v)) : [];
+      return { moment, part: part ?? "", balance, changes };
+    }).sequence;
     let balance = 0;
     order.forEach((at, i) => {
       const row = rows[at]!;
