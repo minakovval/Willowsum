@@ -286,14 +286,26 @@ describe("FIN-12@poc d) S-055a «Оновити залишок»", () => {
     expect(plain(dialog.querySelector(".abal-diff b")?.textContent)).toBe("0,00 €");
   });
 
-  it("S-055a: an empty «Поточний залишок» is an error on the field and nothing is sent", async () => {
+  it("S-055a: with «Поточний залишок» empty the button waits and the line above it names the field", async () => {
     const fake = api();
     renderAt(at, fake.client);
     await openMenuItem("Оновити залишок");
     const dialog = screen.getByRole("dialog", { name: "Оновити залишок" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Оновити залишок" }));
-    expect(plain(dialog.textContent)).toContain("Введіть поточний залишок.");
+    const save = within(dialog).getByRole("button", { name: "Оновити залишок" });
+    const field = within(dialog).getByRole("textbox", { name: /Поточний залишок/ });
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(dialog.textContent).toContain("Щоб продовжити, заповніть: Поточний залишок");
+    fireEvent.click(save);
     expect(posts(fake.sent, "/balance")).toHaveLength(0);
+
+    fireEvent.change(field, { target: { value: "abc" } });
+    fireEvent.blur(field);
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(dialog.textContent).toContain("Щоб продовжити, виправте: Поточний залишок");
+
+    fireEvent.change(field, { target: { value: "5200,00" } });
+    expect(save.getAttribute("aria-disabled")).toBeNull();
+    expect(dialog.textContent).not.toContain("Щоб продовжити");
   });
 
   it("S-055a error: the dialog stays with «Помилка…» and «Код: …»; Esc closes it and focus returns to «…»", async () => {
