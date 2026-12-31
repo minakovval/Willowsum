@@ -1,6 +1,6 @@
 # Merge rules (AGENTS.md steps 5–7, detail)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-23
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-31
 
 Read when you review or merge a full PR, or a PR acts on the cloud or production.
 
@@ -50,7 +50,8 @@ own account that is exactly «Схвалюю» or «Approved», or the owner's d
 
 What runs only when the owner starts it by hand needs no approval on the PR
 ([owner, 2026-12-19](../../docs/decisions/log/2026-12-19-owner-approval-at-run.md)), and keeps its `sensitive` label and
-`security-review`. Agents never start such a workflow and never run `tofu apply`. No workflow may start a manual-only
+`security-review`. Agents never start such a workflow and never run `tofu apply`; one exception: the
+[first-launch agent](first-launch-agent.md). No workflow may start a manual-only
 cloud workflow: only `ci-tags.yml` holds `actions: write`, and it dispatches only `tag-notes.yml`
 (`owner-approval-at-run.test.mjs`); nothing applies on a push (`nfr11-environments.test.mjs`). The daily check flags a
 merged PR by `ownerApprovalNeeded` in `paths.mjs`; a workflow whose triggers it cannot read counts as automatic.

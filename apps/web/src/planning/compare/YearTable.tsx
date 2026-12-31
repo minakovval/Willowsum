@@ -116,6 +116,7 @@ export function YearTable({ data, today }: { data: YearData; today: string }) {
           columns={columns}
           rows={rows}
           className="cmp-year-table"
+          cards={false}
         />
       </div>
     </div>

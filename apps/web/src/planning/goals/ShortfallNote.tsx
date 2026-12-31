@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Decimal } from "@willowsum/domain-kernel";
 import { formatMoney, useI18n } from "@willowsum/i18n";
 import { Button, ChangedValue, Dialog, Icon } from "@willowsum/ui";
 import type { AccountLabel } from "../../recurring/data.ts";
@@ -103,6 +104,9 @@ export function ShortfallNote({
                     {t("planning.goals.shortfall.option")}{" "}
                     <ChangedValue before={money(o.start)} after={money(o.after)} />
                   </span>
+                  {new Decimal(o.left.amount).isZero() ? null : (
+                    <span>{t("planning.goals.shortfall.leftOther", { amount: money(o.left) })}</span>
+                  )}
                 </span>
               </label>
             ))}
