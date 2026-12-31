@@ -134,6 +134,8 @@ test("DS-14@ds FR 7: a row checkbox is hit on 44 × 44 px and its neighbour keep
   await open("/#/money/transactions", table);
   const boxes = table.locator("tbody input.ws-row-check");
   const probe = await boxes.nth(1).evaluate((el) => {
+    // The reload gives back the scroll of the test before, which can leave this row under the sticky headings.
+    el.scrollIntoView({ block: "center" });
     const r = el.getBoundingClientRect();
     const x = r.left + r.width / 2;
     const y = r.top + r.height / 2;
