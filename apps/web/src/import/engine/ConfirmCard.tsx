@@ -1,9 +1,16 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useI18n } from "@willowsum/i18n";
-import { Badge, Banner, Button, ChoiceCard, ChoiceGroup } from "@willowsum/ui";
+import { Badge, Banner, Button, ChoiceCard, ChoiceGroup, Link } from "@willowsum/ui";
 import { rowsText } from "../model.ts";
 import type { Failure } from "../useReviewStep.ts";
-import { mergedAnswers, type CardField, type CardModel, type Option, type Sentence } from "./cardModel.ts";
+import {
+  mergedAnswers,
+  signAffects,
+  type CardField,
+  type CardModel,
+  type Option,
+  type Sentence,
+} from "./cardModel.ts";
 import type { Answers, Reading } from "./readingApi.ts";
 import "./card.css";
 import { AnswerFailed } from "./AnswerNotes.tsx";
@@ -178,13 +185,16 @@ export function ConfirmCard(props: {
       <h3 id={`engine:${fileId}-h`} tabIndex={-1} data-engine-next={several ? undefined : true}>
         {title}
       </h3>
+      {model.sign ? <p className="imp-q-text">{signAffects(locale, model.rows)}</p> : null}
       <p className="imp-note">
         <bdi>{file}</bdi>
       </p>
-      <p className="imp-q-text">
-        {t(model.joint ? "importCard.row.text" : "importCard.text")}{" "}
-        {t("importCard.affects", { rows: rowsText(t, locale, model.rows) })}
-      </p>
+      {model.sign ? null : (
+        <p className="imp-q-text">
+          {t(model.joint ? "importCard.row.text" : "importCard.text")}{" "}
+          {t("importCard.affects", { rows: rowsText(t, locale, model.rows) })}
+        </p>
+      )}
       <Contradicted reading={props.reading} text="importCard.memory.text" />
       {model.examples
         .filter((row) => !model.fields.some((f) => f.row === row))
@@ -214,6 +224,11 @@ export function ConfirmCard(props: {
           {unchecked(f.key)}
         </div>
       ))}
+      {model.sign ? (
+        <div>
+          <Link href={props.rulesHref}>{t("importCard.sign.otherColumn")}</Link>
+        </div>
+      ) : null}
       {hinted.map((h) => (
         <div key={h.key} className="imp-card-field">
           <h4>{h.heading}</h4>
@@ -247,7 +262,7 @@ export function ConfirmCard(props: {
           ariaLabel={t("importQ.openFile.of", { file })}
           onClick={() => onOpen(model.examples[0] ?? null)}
         />
-        {rulesNoted ? null : <Button label={t("importRules.open")} href={props.rulesHref} />}
+        {rulesNoted || model.sign ? null : <Button label={t("importRules.open")} href={props.rulesHref} />}
       </div>
     </section>
   );
