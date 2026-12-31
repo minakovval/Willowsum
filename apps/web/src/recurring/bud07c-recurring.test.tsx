@@ -795,7 +795,13 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     expect(dialog.hasAttribute("popover")).toBe(false);
     const text = plain(dialog.textContent);
     expect(text).toContain(`Позначка діє лише в ${BRAND_NAME}.`);
-    expect(text).toContain("Підписку в «Квартплата» ми не скасовуємо");
+    expect(text).toContain("Саму підписку ми не скасовуємо — це робиться в самого постачальника.");
+    // Guide: two short paragraphs, and the payment is named once, in the title.
+    expect(text.split("Квартплата")).toHaveLength(2);
+    expect([...dialog.querySelectorAll(".rec-cancel-part")].map((part) => plain(part.textContent))).toEqual([
+      `Позначка діє лише в ${BRAND_NAME}. Саму підписку ми не скасовуємо — це робиться в самого постачальника.`,
+      "Сума зникне з плану з поточного періоду. Історія платежів залишиться; відновити платіж можна будь-коли.",
+    ]);
     expect(
       within(dialog)
         .getAllByRole("button")

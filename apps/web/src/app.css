@@ -1588,6 +1588,15 @@ code {
   text-transform: capitalize;
 }
 
+/* «Позначити скасованим?»: the explanation in two short paragraphs. */
+.rec-cancel-part {
+  display: block;
+}
+
+.rec-cancel-part + .rec-cancel-part {
+  margin-block-start: var(--ws-space-3);
+}
+
 .rec-cal-cell {
   position: relative;
   display: grid;
