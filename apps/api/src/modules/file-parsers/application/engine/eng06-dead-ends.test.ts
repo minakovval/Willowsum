@@ -88,11 +88,45 @@ describe("the year of dates that print none", () => {
   it("ENG-08@engine FR 2: a proven order of day and month tells which rows a year puts after the upload", () => {
     const rows = ["25.06.;Kiosk;-4.50", "05.11.;Bakery;-2.10", "28.06.;Refund;3.00"];
     expect(years(rows, "2026-08-01")).toEqual([2025]);
+    const monthFirst = ["06.25.;Kiosk;-4.50", "11.05.;Bakery;-2.10", "06.28.;Refund;3.00"];
+    expect(years(monthFirst, "2026-08-01")).toEqual([2025]);
   });
 
   it("ENG-08@engine FR 2: the twelfth of January is no December once the order is proven", () => {
     const rows = ["12.01.;Kiosk;-4.50", "15.01.;Bakery;-2.10", "18.01.;Refund;3.00"];
     expect(years(rows, "2026-06-01")).toEqual([2026, 2025]);
+  });
+
+  const yearsOfTwo = (rows: readonly string[], uploadedOn: string, more = {}) =>
+    open(
+      read(
+        ["Date;Posting date;Description;Amount", ...rows],
+        { tables: { 1: { roles: { amount: 3, balance: null }, ...more } } },
+        uploadedOn,
+      ),
+      "year",
+    )?.variants.map(({ answers }) => answers.tables?.[1]?.year);
+
+  it("ENG-08@engine FR 2: rows of December posted in January are offered no single year", () => {
+    const rows = ["29.12.;02.01.;Kiosk;-4.50", "30.12.;03.01.;Bakery;-2.10", "31.12.;04.01.;Cafe;-3.10"];
+    expect(yearsOfTwo(rows, "2026-01-15")).toEqual([]);
+    expect(yearsOfTwo(rows, "2026-01-15", { dateOrder: "dmy" })).toEqual([]);
+    const later = ["20.11.;15.02.;Kiosk;-4.50", "21.11.;16.02.;Bakery;-2.10"];
+    expect(yearsOfTwo(later, "2026-03-01")).toEqual([]);
+  });
+
+  it("ENG-08@engine FR 2: two date columns of one year are offered it", () => {
+    const rows = ["14.03.;16.03.;Kiosk;-4.50", "15.03.;17.03.;Bakery;-2.10"];
+    expect(yearsOfTwo(rows, "2026-06-01")).toEqual([2026, 2025]);
+  });
+
+  it("ENG-08@engine FR 2: with the order open, a year only one order allows waits for the order", () => {
+    const rows = ["02.11.;02.11.;Kiosk;-2.50", "30.12.;02.01.;Bakery;-3.50"];
+    expect(yearsOfTwo(rows, "2026-01-03")).toEqual([]);
+    // Read month first, 08.04. is after the upload: 2025 alone would hide the true 2026.
+    const april = ["04.04.;04.04.;Kiosk;-2.50", "05.04.;08.04.;Bakery;-3.50"];
+    expect(yearsOfTwo(april, "2026-04-09")).toEqual([]);
+    expect(yearsOfTwo(april, "2026-04-09", { dateOrder: "dmy" })).toEqual([2026, 2025]);
   });
 });
 

@@ -854,8 +854,8 @@ const MAX_GAP_IN_ONE_YEAR_DAYS = 183;
 
 /**
  * The years dates without one may be of: the upload's and the one before, each only where it dates no row after the
- * upload. Rows that cross a new year are of no single year. Each column is read in its decided order of day and month,
- * or while that is open in each order still alive.
+ * upload. Rows that cross a new year are of no single year, also where only two dates of one row do. A column is read in
+ * its decided order of day and month; while one is open, years are offered only where every order alive offers the same.
  */
 function yearsOffered(
   cells: Source["cells"],
@@ -866,30 +866,48 @@ function yearsOffered(
 ): number[] {
   const records = range(table.firstRecord, table.lastRecord + 1);
   const uploaded = Number(uploadedOn.slice(0, 4));
-  const readings = columns.map((column) => {
-    const rule = result.dates?.columns[result.dateColumns.indexOf(column)]?.rule;
-    const orders = rule?.value ? [rule.value] : (rule?.alive ?? []);
-    const dates = records.flatMap((record) => {
+  const ruleOf = (column: number) => result.dates?.columns[result.dateColumns.indexOf(column)]?.rule;
+  // The question names no column whose order is still open, yet the year answered is the year of that one too.
+  const asked = result.dateColumns.filter((column) => columns.includes(column) || !ruleOf(column)?.value);
+  const read = asked.map((column) => {
+    const rule = ruleOf(column);
+    const dates = records.map((record) => {
       const found = parseDate(cells[record]?.[column] ?? "")?.candidates.filter(({ year }) => year === null);
-      return found?.length ? [found] : [];
+      return found?.length ? found : null;
     });
-    // A cell that tells its own date, or the same one both ways, has no reading in the order of the column.
-    return orders.map((order) => dates.map((found) => found.find((one) => one.order === order) ?? found[0]!));
+    return { orders: rule?.value ? [rule.value] : (rule?.alive ?? []), dates };
   });
-  const fits = (dates: (typeof readings)[number][number], year: number): boolean => {
+  const orders = [...new Set(read.flatMap((column) => column.orders))];
+  // One answer sets the order of every open column, so the columns are read together, each by its row.
+  const readings = orders.map((order) =>
+    read.map((column) => {
+      const own = column.orders.includes(order) ? order : column.orders[0];
+      // A cell that tells its own date, or the same one both ways, has no reading in the order of the column.
+      return column.dates.map((found) => found && (found.find((one) => one.order === own) ?? found[0]!));
+    }),
+  );
+  const fits = (reading: (typeof readings)[number], year: number): boolean => {
+    const dates = reading.flat().filter((date) => date !== null);
     const months = new Set(dates.map(({ month }) => month));
     if (months.has(12) && months.has(1)) return false;
     if (!dates.every(({ month, day }) => exists(year, month, day))) return false;
-    const days = dates.map(({ month, day }) => epochDay(isoDate(year, month, day)));
-    return days.every(
-      (day, at) =>
-        day <= epochDay(uploadedOn) &&
-        (at === 0 || Math.abs(day - days[at - 1]!) <= MAX_GAP_IN_ONE_YEAR_DAYS),
+    const days = reading.map((column) =>
+      column.map((date) => date && epochDay(isoDate(year, date.month, date.day))),
     );
+    const byRow = records.flatMap((_, row) => days.map((column) => column[row]!));
+    return [...days, byRow].every((line) => {
+      const told = line.filter((day) => day !== null);
+      return told.every(
+        (day, at) =>
+          day <= epochDay(uploadedOn) &&
+          (at === 0 || Math.abs(day - told[at - 1]!) <= MAX_GAP_IN_ONE_YEAR_DAYS),
+      );
+    });
   };
-  return [uploaded, uploaded - 1].filter((year) =>
-    readings.every((orders) => orders.some((dates) => fits(dates, year))),
+  const [first = [], ...others] = readings.map((reading) =>
+    [uploaded, uploaded - 1].filter((year) => fits(reading, year)),
   );
+  return others.every((years) => years.join() === first.join()) ? first : [];
 }
 
 /** The variants of a field the search shows no ready answers for. */
