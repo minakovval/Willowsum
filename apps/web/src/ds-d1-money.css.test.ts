@@ -28,9 +28,14 @@ describe("design v2 layout, money and system screens", () => {
   });
 
   it("spaces «Сторінку не знайдено» as the page state of v2", () => {
-    const css = read("app.css");
-    expect(rule(css, `${V2} .not-found-page`)).toMatch(/gap:\s*var\(--ws-space-4\)/);
-    expect(rule(css, `${V2} .not-found-page > :is(h1, p)`)).toMatch(/margin-block:\s*0/);
+    // Both pages are one component now, so the gap and the zero margins come from it.
+    expect(read("pages/NotFoundPage.tsx")).toContain("<NoAccessState");
+    const css = read("../../../packages/ui/src/styles/components.css");
+    expect(rule(css, '.ws-state[data-state="no-access"][data-scope="page"]')).toMatch(
+      /gap:\s*var\(--ws-space-4\)/,
+    );
+    expect(rule(css, ".ws-state-title")).toMatch(/margin:\s*0/);
+    expect(rule(css, ".ws-state-text")).toMatch(/margin:\s*0/);
   });
 
   it("puts a fact's label on the line of its value", () => {

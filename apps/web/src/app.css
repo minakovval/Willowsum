@@ -1,23 +1,12 @@
 /* App-level layout. Tokens only (DS-06 item 1, DS-09). */
 
-.app-empty {
-  display: grid;
-  justify-items: start;
-  gap: var(--ws-space-2);
+/* The goal templates take the whole width of their card (Е-5 rule 1, board ScreenGoals). */
+.plan-empty {
   margin-block-start: var(--ws-space-6);
-  max-width: 60ch;
 }
 
-/* Е-5 rule 1: the whole width of the page, centred (board ScreenGoals). */
-.app-empty--wide {
-  justify-items: center;
-  max-width: none;
-  padding: var(--ws-space-8) var(--ws-space-6);
-  text-align: center;
-}
-
-.app-empty--wide > p {
-  max-width: 60ch;
+.plan-empty > .ws-state:has(.goal-templates) {
+  max-inline-size: none;
 }
 
 /* Page header: one h1 with the page actions beside it (GRID-00 items 13, 15). */
@@ -83,17 +72,9 @@ button.app-quiet-link {
   margin: 0;
 }
 
+/* The empty card does not touch the subtitle above it. */
 .debts-empty {
-  display: grid;
-  justify-items: center;
-  gap: var(--ws-space-3);
-  padding-block: var(--ws-space-7);
-  text-align: center;
-}
-
-.debts-empty p {
-  max-width: 60ch;
-  margin: 0;
+  margin-block-start: var(--ws-space-6);
 }
 
 .debts-loading,
@@ -1425,29 +1406,6 @@ code {
   font-size: var(--ws-text-caption-size);
 }
 
-.rec-empty-body {
-  display: grid;
-  justify-items: center;
-  gap: var(--ws-space-3);
-  padding: var(--ws-space-7) var(--ws-space-5) var(--ws-space-6);
-  text-align: center;
-}
-
-.rec-empty-body h2,
-.rec-empty-body p {
-  margin: 0;
-  max-width: 48ch;
-}
-
-.rec-empty-icon {
-  display: grid;
-  place-items: center;
-  width: calc(var(--ws-space-8) + var(--ws-space-4));
-  height: calc(var(--ws-space-8) + var(--ws-space-4));
-  border-radius: var(--ws-radius-lg);
-  background: var(--ws-surface-300);
-}
-
 .rec-section-head {
   padding: var(--ws-space-5) var(--ws-space-5) var(--ws-space-2);
 }
@@ -2410,18 +2368,6 @@ code {
   display: grid;
   place-items: center;
   min-block-size: calc(var(--ws-space-8) * 9);
-}
-
-/* Release ds, row D1 (design v2): «Сторінку не знайдено» keeps the gap of the page state «Немає доступу». */
-[data-design="v2"] .not-found-page {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--ws-space-4);
-}
-
-[data-design="v2"] .not-found-page > :is(h1, p) {
-  margin-block: 0;
 }
 
 /* DS-23@PoC gallery: the status dictionary by family, the usage scale, deviations and form steps. */

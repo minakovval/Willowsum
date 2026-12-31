@@ -74,7 +74,7 @@ describe("ENG-09@engine: what is remembered", () => {
     await screen.findByText("Не вдалося показати запам’ятоване.", { exact: false });
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: /ще раз/i }));
-    expect(await screen.findByText("Про файли цього рахунку ще нічого не запам’ятали.")).toBeTruthy();
+    expect(await screen.findByText("Про файли цього рахунку ще нічого не запам’ятали")).toBeTruthy();
   });
 });
 
