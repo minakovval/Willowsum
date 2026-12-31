@@ -259,7 +259,7 @@ describe("BUD-06@poc FR 1: the table of categories", () => {
   it("BUD-06@poc FR 1: the percent of a difference is a second line under the amount without « · »; the spoken form keeps both", async () => {
     open(api());
     const expenses = await screen.findByRole("table", { name: "Витрати" });
-    const cell = within(rowOf(expenses, "Кафе і ресторани")).getByText(/^▲ 298,60 €$/);
+    const cell = within(rowOf(expenses, "Кафе і ресторани")).getByText(/^▲ 299 €$/);
     expect(seen(cell.closest(".cmp-tone")!)).not.toContain("·");
     expect(plain(cell.querySelector(".cmp-percent")!.textContent)).toBe("149,3 %");
     const spoken = cell.closest(".cmp-tone")!.querySelector(".ws-visually-hidden")!.textContent;
@@ -273,7 +273,7 @@ describe("BUD-06@poc FR 1: the table of categories", () => {
     const expenses = await screen.findByRole("table", { name: "Витрати" });
     const cafe = rowOf(expenses, "Кафе і ресторани");
     expect(cells(cafe)).toContain("200 €");
-    const diff = within(cafe).getByText(/^▲ 298,60 €$/);
+    const diff = within(cafe).getByText(/^▲ 299 €$/);
     expect(diff.closest(".cmp-tone")?.className).toContain("cmp-tone--loss");
     expect(diff.closest(".cmp-tone")?.className).not.toContain("soft");
     const travel = rowOf(expenses, "Подорожі");
@@ -288,14 +288,47 @@ describe("BUD-06@poc FR 1: the table of categories", () => {
       expect(plain(value.querySelector(".cmp-percent")?.textContent)).toBe(percent);
       return value.closest(".cmp-tone")!.className;
     };
-    expect(tone("Продукти", /^▲ 36,42 €$/, "5,2 %")).toContain("cmp-tone--loss-soft");
-    expect(tone("Кафе і ресторани", /^▲ 240,00 €$/, "92,8 %")).toMatch(/cmp-tone--loss(?!-)/);
-    expect(tone("Пальне", /^▼ 11,83 €$/, "6,6 %")).toContain("cmp-tone--gain-soft");
+    expect(tone("Продукти", /^▲ 36 €$/, "5,2 %")).toContain("cmp-tone--loss-soft");
+    expect(tone("Кафе і ресторани", /^▲ 240 €$/, "92,8 %")).toMatch(/cmp-tone--loss(?!-)/);
+    expect(tone("Пальне", /^▼ 12 €$/, "6,6 %")).toContain("cmp-tone--gain-soft");
     const h = heads(expenses);
     expect(h).toContain("Сер. за 3 міс.");
     expect(h).toContain("± до сер.");
     expect(h).not.toContain("База");
     expect(h.some((x) => /^%$|відсот/i.test(x))).toBe(false);
+  });
+
+  it("BUD-06@poc FR 1: the differences are whole like the amounts beside them; below one unit «менше 1 €», never «0 €»; the percent is the API's, of the exact amounts", async () => {
+    const body = compare("avg3", { inProgress: true, finished: false });
+    body.expenses.categories = [
+      row(
+        C.food,
+        "100.40",
+        "101.00",
+        change("-0.60", "0.6", "gain-soft"),
+        "100.00",
+        change("0.40", "1.4", "loss-soft"),
+      ),
+      row(
+        C.fuel,
+        "99.60",
+        "99.00",
+        change("0.60", "0.6", "loss-soft"),
+        "100.00",
+        change("-0.40", "0.4", "gain-soft"),
+      ),
+    ];
+    body.largest = [{ categoryId: C.food, difference: eur("0.40"), transactions: { current: 1, base: 1 } }];
+    open(api(() => ({ status: 200, body })));
+    const expenses = await screen.findByRole("table", { name: "Витрати" });
+    // the plan is not reached yet: what is left of it is under one unit
+    expect(cells(rowOf(expenses, "Продукти"))[3]).toBe("залишилось менше 1 €");
+    expect(cells(rowOf(expenses, "Продукти"))[5]).toBe("▲ менше 1 €1,4 %");
+    expect(cells(rowOf(expenses, "Пальне"))[3]).toBe("▲ менше 1 €0,6 %");
+    const spoken = rowOf(expenses, "Продукти").querySelectorAll(".cmp-tone .ws-visually-hidden")[0]!;
+    expect(plain(spoken.textContent)).toBe("зросло на менше 1 євро, 1,4 %");
+    const card = screen.getByRole("region", { name: "Найбільші зміни" });
+    expect(plain(within(card).getByRole("listitem").textContent)).toBe("Продукти: ▲ менше 1 € до середнього");
   });
 
   it("BUD-06@poc FR 1: the amounts are shown from the decimal strings — no float rounding, no re-sort", async () => {
@@ -330,7 +363,7 @@ describe("BUD-06@poc FR 1: the table of categories", () => {
     ];
     open(api(() => ({ status: 200, body })));
     const expenses = await screen.findByRole("table", { name: "Витрати" });
-    expect(within(rowOf(expenses, "Подарунки")).getByText("▲ 80,00 €")).toBeTruthy();
+    expect(within(rowOf(expenses, "Подарунки")).getByText("▲ 80 €")).toBeTruthy();
   });
 
   it("BUD-06@poc AC12: the base columns are named by the chosen base; the control reads «Порівняти з:» and there is no «База»", async () => {
@@ -360,16 +393,16 @@ describe("BUD-06@poc FR 1: the table of categories", () => {
     }
   });
 
-  it("BUD-06@poc AC2: the three largest changes are explained as facts — «Кафе і ресторани: ▲ 240,00 € до середнього, на 6 транзакцій більше»", async () => {
+  it("BUD-06@poc AC2: the three largest changes are explained as facts — «Кафе і ресторани: ▲ 240 € до середнього, на 6 транзакцій більше»", async () => {
     open(api());
     const card = await screen.findByRole("region", { name: "Найбільші зміни" });
     const items = within(card)
       .getAllByRole("listitem")
       .map((li) => plain(li.textContent));
     expect(items).toEqual([
-      "Подорожі: ▼ 483,33 € до середнього, на 1 транзакцію менше",
-      "Кафе і ресторани: ▲ 240,00 € до середнього, на 6 транзакцій більше",
-      "Продукти: ▲ 36,42 € до середнього",
+      "Подорожі: ▼ 483 € до середнього, на 1 транзакцію менше",
+      "Кафе і ресторани: ▲ 240 € до середнього, на 6 транзакцій більше",
+      "Продукти: ▲ 36 € до середнього",
     ]);
   });
 });
@@ -468,7 +501,7 @@ describe("BUD-06@poc: the base, the window and the approximate counts", () => {
       await screen.findByText("Базу порівняння не можна показати: за її дати немає даних."),
     ).toBeTruthy();
     const cafe = rowOf(tableOf("Витрати"), "Кафе і ресторани");
-    expect(cells(cafe)).toEqual(["Кафе і ресторани", "499 €", "200 €", "▲ 298,60 €149,3 %", "–", "–"]);
+    expect(cells(cafe)).toEqual(["Кафе і ресторани", "499 €", "200 €", "▲ 299 €149,3 %", "–", "–"]);
     expect(screen.queryByRole("region", { name: "Найбільші зміни" })).toBeNull();
   });
 
@@ -938,10 +971,10 @@ describe("BUD-06@poc FR 12: a period that has not ended", () => {
     expect(food[3]).not.toContain("▼");
     expect(rowOf(table, "Продукти").querySelector(".cmp-tone--gain")).toBeNull();
     // Over the plan already is a fact of today: it stays.
-    expect(cells(rowOf(table, "Кафе і ресторани"))[3]).toContain("▲ 60,00 €");
+    expect(cells(rowOf(table, "Кафе і ресторани"))[3]).toContain("▲ 60 €");
     expect(cells(rowOf(table, "Усього витрат"))[3]).toBe("залишилось 200 €");
     // The same dates of the previous month compare like with like.
-    expect(cells(rowOf(table, "Усього витрат"))[5]).toContain("▼ 100,00 €");
+    expect(cells(rowOf(table, "Усього витрат"))[5]).toContain("▼ 100 €");
   });
 
   it("BUD-06@poc FR 12: against a whole base (the full previous period, an average) less so far is not shown as a difference", async () => {
@@ -951,7 +984,7 @@ describe("BUD-06@poc FR 12: a period that has not ended", () => {
     ] as const) {
       await openRunning(running(base, full), base);
       expect(cells(rowOf(tableOf("Витрати"), "Усього витрат"))[5]).toBe("триває");
-      expect(cells(rowOf(tableOf("Витрати"), "Продукти"))[5]).toContain("▲ 5,00 €");
+      expect(cells(rowOf(tableOf("Витрати"), "Продукти"))[5]).toContain("▲ 5 €");
       cleanup();
     }
   });

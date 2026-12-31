@@ -2658,6 +2658,7 @@ export const uk = {
   "delta.up": "зросло на {value} {period}",
   "delta.down": "знизилось на {value} {period}",
   "delta.none": "без змін {period}",
+  "delta.belowUnit": "менше {value}",
   "delta.period.year": "р/р",
   "delta.period.month": "м/м",
   "delta.period.week": "т/т",

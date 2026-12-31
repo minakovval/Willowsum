@@ -2676,6 +2676,7 @@ export const en: Messages = {
   "delta.up": "up by {value} {period}",
   "delta.down": "down by {value} {period}",
   "delta.none": "no change {period}",
+  "delta.belowUnit": "less than {value}",
   "delta.period.year": "y/y",
   "delta.period.month": "m/m",
   "delta.period.week": "w/w",

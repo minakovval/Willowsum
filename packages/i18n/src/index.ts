@@ -21,6 +21,7 @@ export {
   formatLocaleOf,
   formatMoney,
   formatMoneyWhole,
+  isBelowUnit,
   formatNumber,
   formatPercent,
   formatPoints,

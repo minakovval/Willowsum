@@ -228,6 +228,16 @@ export interface DeltaMoney {
    * but not at the currency's digits shows those digits («▲ 0,40 €»).
    */
   digits?: number;
+  /**
+   * A table of whole units (guide UX/UI 5.2): the change is rounded like the amounts beside it, and one that is not
+   * zero but below one unit reads «менше 1 €», never «0 €» nor kopecks. Replaces `digits`.
+   */
+  belowUnit?: boolean;
+}
+
+/** An exact amount that is not zero and less than one whole unit of its currency either way. */
+export function isBelowUnit(value: string): boolean {
+  return /^[-+]?0+\.\d*[1-9]\d*$/.test(value);
 }
 
 /** One change shown with an arrow (DS-04 FR 4, FR 14). Values are decimal strings with their sign. */
@@ -281,9 +291,20 @@ export function formatDelta(locale: Locale, input: DeltaInput): FormattedDelta {
   const parts: Part[] = [];
   const signOf = (text: string) => (text.startsWith(MINUS) ? -1 : /[1-9]/.test(text) ? 1 : 0);
   const absolute = (value: string) => decimal(value).replace(/^[-+]/, "");
-  if (input.amount) {
+  if (input.amount?.belowUnit && isBelowUnit(input.amount.value)) {
+    const { value, currency } = input.amount;
+    const below = (one: string) => translate(locale, "delta.belowUnit", { value: one }).replace(/ /g, NBSP);
+    parts.push({
+      sign: value.startsWith("-") ? -1 : 1,
+      plain: [
+        below(formatMoneyWhole(locale, "1", currency)),
+        below(speakMoney(locale, "1", currency, { digits: 0 })),
+      ],
+    });
+  } else if (input.amount) {
     const { value, currency } = input.amount;
     let { digits } = input.amount;
+    if (input.amount.belowUnit) digits = 0;
     if (digits === undefined) {
       // Whole units, unless that hides a change the currency's digits still show («0,40 €», not «0 €»).
       const whole = formatMoney(locale, value, currency, { digits: 0 });

@@ -246,6 +246,20 @@ describe("BUD-06@poc FR 7: S-133 «Тренд»", () => {
     for (const text of amounts) expect(text).not.toMatch(/\d,\d/);
   });
 
+  it("DS-04@poc FR 2: «Факт − план» below one unit reads «менше 1 €» with the direction, an exact zero «– 0 €»", async () => {
+    const spent: Record<string, string> = {
+      "2026-10": "3000.40",
+      "2026-09": "2999.60",
+      "2026-08": "3000.00",
+    };
+    open({ over: (p) => (spent[p] ? { spent: money(spent[p]) } : {}) });
+    const table = await screen.findByRole("table");
+    const row = (name: RegExp) => plain(within(table).getByRole("row", { name }).textContent);
+    expect(row(/Жовтень 2026/)).toContain("▲ менше 1 €зросло на менше 1 євро");
+    expect(row(/Вересень 2026/)).toContain("▼ менше 1 €знизилось на менше 1 євро");
+    expect(row(/Серпень 2026/)).toContain("– 0 €");
+  });
+
   it("BUD-06@poc FR 7: «Факт − план» shows the arrow and the amount, and «—» for a month without a plan", async () => {
     open({ over: (p) => (p === "2026-10" ? { plan: null } : {}) });
     await bars();
