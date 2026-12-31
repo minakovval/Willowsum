@@ -53,7 +53,8 @@
   gap: var(--ws-shell-header-gap);
   box-sizing: border-box;
   height: var(--ws-shell-header-height);
-  padding-inline: var(--ws-shell-inset);
+  /* The row runs across the window; what is in it stands in the column of the page (CMP-69@ds). */
+  padding-inline: max(var(--ws-shell-inset), (100% - var(--ws-content-max)) / 2 + var(--ws-shell-inset));
   background: var(--ws-surface-200);
   border-block-end: 1px solid var(--ws-line);
   transition:
@@ -189,7 +190,7 @@
 .ws-bell-panel {
   position: absolute;
   inset-block-start: calc(100% + var(--ws-space-2));
-  inset-inline-end: var(--ws-shell-inset);
+  inset-inline-end: max(var(--ws-shell-inset), (100% - var(--ws-content-max)) / 2 + var(--ws-shell-inset));
   inline-size: var(--ws-shell-panel-width);
 }
 
@@ -316,7 +317,10 @@
   align-items: center;
   box-sizing: border-box;
   height: var(--ws-shell-row-height);
-  padding-inline: var(--ws-shell-row-inset);
+  padding-inline: max(
+    var(--ws-shell-row-inset),
+    (100% - var(--ws-content-max)) / 2 + var(--ws-shell-row-inset)
+  );
   background: var(--ws-surface-200);
   border-block-end: 1px solid var(--ws-line);
 }
