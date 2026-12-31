@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { useI18n } from "@willowsum/i18n";
 import { EmptyState, ErrorState, NoAccessState, PartialDataBanner, Skeleton } from "@willowsum/ui";
-import { HOME_PATH } from "../routing/routes.ts";
-import { hrefFor } from "../routing/useHashPath.ts";
 
 /**
  * DAT-05@PoC «Стани екранів» in the design-system gallery: every state on synthetic values — the empty state in both
@@ -125,7 +123,7 @@ export function StatesDemo() {
               headingLevel={2}
               title={t("noAccess.title")}
               text={t("noAccess.body")}
-              action={{ label: t("noAccess.home"), href: hrefFor(HOME_PATH) }}
+              action={{ label: t("noAccess.home"), href: "#/" }}
             />
           </div>
         </figure>

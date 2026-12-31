@@ -573,7 +573,7 @@ export const en: Messages = {
     "This section is closed to you in the space settings. If you need it, ask the space owner.",
   "noAccess.widget.body":
     "This widget is closed to you in the space settings. If you need it, ask the space owner.",
-  "noAccess.home": "To Home",
+  "noAccess.home": "Go to Budget",
   "gallery.states.title": "Screen states",
   "gallery.states.intro":
     "DAT-05: empty, loading, error, partial data and «No access». One card's error does not break its neighbour.",

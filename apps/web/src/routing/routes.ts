@@ -188,8 +188,6 @@ export const RECURRING = findPage("planning", "recurring");
 
 /** UX-09@PoC item 5, CMP-71@PoC: the start page, the brand-mark link and «На Бюджет». */
 export const START_PATH = BUDGET.path;
-/** «Головна»: where «На Головну» leads, whatever page the app starts on. */
-export const HOME_PATH = findPage("home", "home").path;
 /** UX-09@PoC item 18: opened from the profile menu. */
 export const SETTINGS_PATH = "/settings";
 /** ACC-05@PoC FR 1: «Налаштування → Профіль» (S-187). */
