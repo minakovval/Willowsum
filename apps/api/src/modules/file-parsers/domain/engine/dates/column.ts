@@ -22,6 +22,12 @@ const PLANNED_DAYS = 366;
 const SHORT_YEARS_AHEAD = 10;
 /** A latest date further back than this may ask whether the year is right: another calendar runs 7 or 8 behind. */
 const OLD_AFTER_YEARS = 6;
+/**
+ * A year of four digits from 1970 on is asked only where the latest date is more than the first and at most the second
+ * number of years before the upload: a fresh statement of a calendar 7 years 8 months behind lands there.
+ */
+const FULL_YEAR_ASKED_AFTER = 7;
+const FULL_YEAR_ASKED_UP_TO = 9;
 /** A longer period is not one of a statement, and bounds the search of a missing year. */
 const MAX_PERIOD_YEARS = 10;
 /** Bounds the work of comparing date columns with each other. */
@@ -515,11 +521,11 @@ function yearInFull(text: string): boolean {
 }
 
 /**
- * The latest date of these rows where it is more than 6 years before the upload and its writing leaves a doubt about the
- * year: nothing is converted, the person says whether the year is right. A year of four digits from 1970 on leaves none;
- * of one date written both ways the doubtful writing speaks. Dates after the upload are marked already and do not vouch
- * for the others. A year the person gave is not asked again, and does not vouch for the years the file prints. Where no
- * date of these rows vouches, the dates of `others` do.
+ * The latest date of these rows where its year is to be asked: nothing is converted, the person says whether the year is
+ * right. A year of four digits from 1970 on is asked only when the date is more than 7 and at most 9 years before the
+ * upload, any other writing when it is more than 6 years before; of one date written both ways the other writing speaks.
+ * Dates after the upload are marked already and do not vouch for the others. A year the person gave is not asked again,
+ * and does not vouch for the years the file prints. Where no date of these rows vouches, the dates of `others` do.
  */
 export function oldLatestDate(
   column: DateColumnFacts,
@@ -539,10 +545,14 @@ export function oldLatestDate(
     if (!latest || date > latest.date || (latest.full && !full)) latest = { row, date, full };
   }
   if (!latest && others.length > 0) return oldLatestDate(column, others);
-  // ISO texts compare as dates; exactly 6 years back is not asked.
-  const bound = `${yearOf(uploadedOn) - OLD_AFTER_YEARS}${uploadedOn.slice(4)}`;
-  if (!latest || latest.date >= bound || (latest.full && latest.date >= EARLIEST)) return null;
-  return { row: latest.row, date: latest.date };
+  if (!latest) return null;
+  // ISO texts compare as dates; a date exactly that many years back is not yet further back.
+  const yearsBack = (years: number) => `${yearOf(uploadedOn) - years}${uploadedOn.slice(4)}`;
+  const asked =
+    latest.full && latest.date >= EARLIEST
+      ? latest.date < yearsBack(FULL_YEAR_ASKED_AFTER) && latest.date >= yearsBack(FULL_YEAR_ASKED_UP_TO)
+      : latest.date < yearsBack(OLD_AFTER_YEARS);
+  return asked ? { row: latest.row, date: latest.date } : null;
 }
 
 /** The reader of `TableLayout.readDate`. */

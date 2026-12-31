@@ -1,6 +1,8 @@
-// Random statements with a known truth (ENG-04 edge cases 10-12): a file whose latest written date is more than 6
-// years before the upload and has two digits of a year never passes without the question, another one never gets it,
-// and the answer changes nothing else. A recent line of 0,00 and a year the person named for dates without one change neither. PROPERTY_RUNS raises the number of files for a heavy run.
+// Random statements with a known truth (ENG-04 edge cases 10-13): a file whose year must be asked never passes without the
+// question, another one never gets it, and the answer changes nothing else. A year of two digits is asked when the latest
+// date is more than 6 years before the upload, one of four digits when it is more than 7 and at most 9. A recent line of
+// 0,00 and a year the person named for dates without one change neither. PROPERTY_RUNS raises the number of files for a
+// heavy run.
 import { describe, expect, it } from "vitest";
 
 import { money, search } from "./fixtures.test-helper.ts";
@@ -32,17 +34,21 @@ function file(seed: number) {
   const r = random(seed);
   const uploadedOn = iso(Date.UTC(2026, r.below(12), 1 + r.below(28)));
   const [year, month, day] = uploadedOn.split("-").map(Number) as [number, number, number];
-  const bound = Date.UTC(year - 6, month - 1, day);
-  // Often at the bound itself, else up to a calendar of 8 years behind or a recent file.
+  const [six, seven, nine] = [6, 7, 9].map((back) => Date.UTC(year - back, month - 1, day)) as [
+    number,
+    number,
+    number,
+  ];
+  // Often at a bound itself, else anything from a recent file to beyond the last bound.
   const latest = r.chance(3)
-    ? bound + (r.below(5) - 2) * DAY
-    : Date.UTC(year, month - 1, day) - r.below(3300) * DAY;
+    ? r.pick([six, seven, nine]) + (r.below(5) - 2) * DAY
+    : Date.UTC(year, month - 1, day) - r.below(3700) * DAY;
   const count = 2 + r.below(12);
   const span = r.pick([0, 40, 400, 1500]);
   const times = Array.from({ length: count }, (_, i) => (i === count - 1 ? 0 : r.below(span + 1)))
     .sort((a, b) => b - a)
     .map((back) => latest - back * DAY);
-  const style = r.pick(["full", "short", "short", "iso", "name"] as const);
+  const style = r.pick(["full", "short", "iso", "name"] as const);
   const gaps = r.chance(4);
   // Some dates without their year, which the person then names; the latest one is printed whole.
   const named = style === "name" && r.chance(2);
@@ -98,8 +104,7 @@ function file(seed: number) {
     cells: [header, ...(newest ? rows.reverse() : rows)],
     uploadedOn,
     latest: iso(latest),
-    old: latest < bound && style === "short",
-    stale: latest < bound,
+    old: style === "short" ? latest < six : latest < seven && latest >= nine,
     zero,
     year: yearless.includes(true) ? year : null,
   };
@@ -134,7 +139,7 @@ describe("random old and recent files", () => {
       else if (!made.old && fields.length === 0) quiet++;
       else failures.push(`${seed}: old ${made.old}, asked ${fields.length}, latest ${made.latest}`);
       if (made.old && made.zero) seen.zero++;
-      if (made.stale && named) seen.named++;
+      if (made.old && named) seen.named++;
       const [field] = fields;
       if (!field) continue;
       if (field.date !== made.latest) failures.push(`${seed}: example ${field.date}, latest ${made.latest}`);
