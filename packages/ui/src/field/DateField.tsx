@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -9,10 +10,21 @@ import {
   type ChangeEvent,
   type ClipboardEvent,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import { formatDate, formatLocaleOf, useI18n } from "@willowsum/i18n";
 import { Icon } from "../icons/Icon.tsx";
-import { findDateInPaste, maskDate, parseTypedDate, toTypedDate, type PastedDate } from "./dateInput.ts";
+import {
+  DATE_MIN_YEAR,
+  findDateInPaste,
+  maskDate,
+  parseTypedDate,
+  readTypedDate,
+  toTypedDate,
+  type PastedDate,
+} from "./dateInput.ts";
+import { CalendarChip } from "./CalendarChip.tsx";
+import { RefusedDates } from "./refusedDates.ts";
 import { pressHitArea, SelectFrame, useOutsidePress, type FieldStateProps } from "../select/listbox.tsx";
 
 /** A quick choice under the calendar that the form sets («Сьогодні», «Учора»). */
@@ -74,10 +86,15 @@ function weeksOf(month: string): (string | null)[][] {
   return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
 }
 
+/** Why a date was not taken, and which one: an incomplete text names none. */
+type Refusal = { problem: "incomplete" } | { problem: "impossible" | "early" | "late"; date: string };
+/** A refusal and the value the field had then: a value set from outside (a ready period) drops the typed text. */
+type Held = Refusal & { at: string };
+
 /**
  * CMP-02@PoC «Тип «дата»» (П-6): the 40 px frame with a calendar icon on the left and a chevron on the right. The value
  * is the date in the locale's format, the grey «· сьогодні» for today; in focus the field takes digits «ДД.ММ.РРРР»
- * (dots are put by the field, an incomplete date never changes the value, after leaving it the message says so). A
+ * (dots are put by the field, an incomplete or refused date never changes the value, after leaving it the message says why). A
  * press, the chevron or Alt+↓ opens the month calendar: a 300 px `role="dialog"` layer over the page or the dialog (fixed,
  * never in a scroll body), «Листопад 2026 ▾» opens the 12 months of the year where «‹ ›» turn the years, the weeks are as
  * many as the month has, the arrows stay still (above the field the top is reckoned for 6 weeks), the form's chips and
@@ -106,7 +123,25 @@ export function DateField(props: DateFieldProps) {
   const [focusDay, setFocusDay] = useState(anchor(value) || today);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
-  const [incomplete, setIncomplete] = useState(false);
+  /** Why the typed date was not taken, said after leaving the field; the typed text stays meanwhile (`editing`). */
+  const [refused, setRefused] = useState<Held | null>(null);
+  const report = useContext(RefusedDates);
+  // Told at once, not only after the render: Enter saves a form straight after the key that refused the date.
+  const hold = useCallback(
+    (next: Held | null) => {
+      setRefused(next);
+      report?.(base, next !== null);
+    },
+    [report, base],
+  );
+  useEffect(() => {
+    report?.(base, refused !== null);
+    return () => report?.(base, false);
+  }, [report, base, refused]);
+  if (refused && refused.at !== value) {
+    setRefused(null);
+    setEditing(false);
+  }
   /** What the last paste gave, and the value it left: a later value drops it. */
   const [pasted, setPasted] = useState<{ found: PastedDate; at: string } | null>(null);
   const month = monthOf(focusDay);
@@ -115,18 +150,28 @@ export function DateField(props: DateFieldProps) {
 
   const finishEdit = useCallback(() => {
     if (!editing) return;
-    setEditing(false);
     if (draft.replace(/\D/g, "") === "") {
-      setIncomplete(false);
+      setEditing(false);
+      hold(null);
       if (!props.required && value !== "") onChange("");
       return;
     }
-    const iso = parseTypedDate(draft);
-    if (iso && allowed(iso)) {
-      setIncomplete(false);
-      if (iso !== value) onChange(iso);
-    } else setIncomplete(true);
-  }, [editing, draft, props.required, value, onChange, allowed]);
+    const read = readTypedDate(draft);
+    // A refused date stays in the field as typed (UX guide 6.6); the value does not change.
+    if ("problem" in read) hold({ ...read, at: value });
+    else if (!allowed(read.iso)) hold({ problem: "late", date: toTypedDate(read.iso), at: value });
+    else {
+      setEditing(false);
+      hold(null);
+      if (read.iso !== value) onChange(read.iso);
+    }
+  }, [editing, draft, props.required, value, onChange, allowed, hold]);
+  /** Back to the date the field has: Escape drops the typed text. */
+  const revert = () => {
+    setEditing(false);
+    setPasted(null);
+    hold(null);
+  };
 
   const close = useCallback((refocus: boolean) => {
     setOpen(false);
@@ -219,7 +264,7 @@ export function DateField(props: DateFieldProps) {
 
   const choose = (iso: string) => {
     if (!allowed(iso)) return;
-    setIncomplete(false);
+    hold(null);
     setPasted(null);
     setEditing(false);
     setDraft(toTypedDate(iso));
@@ -276,7 +321,7 @@ export function DateField(props: DateFieldProps) {
   // An optional date once chosen can go back to «Без дати».
   const clearable = !monthMode && !props.required && value !== "";
   const clear = () => {
-    setIncomplete(false);
+    hold(null);
     setEditing(false);
     onChange("");
     close(true);
@@ -295,7 +340,7 @@ export function DateField(props: DateFieldProps) {
     setEditing(true);
     setGridFocus(false);
     setDraft(text);
-    setIncomplete(false);
+    hold(null);
     setPasted(null);
     const iso = parseTypedDate(text);
     if (iso && allowed(iso)) {
@@ -314,8 +359,21 @@ export function DateField(props: DateFieldProps) {
     if (!found) return;
     e.preventDefault();
     setEditing(false);
-    setIncomplete(false);
-    const take = found.kind === "taken" && allowed(found.iso);
+    hold(null);
+    const bad =
+      found.kind === "impossible" || found.kind === "early"
+        ? { problem: found.kind, date: found.date }
+        : found.kind === "taken" && !allowed(found.iso)
+          ? { problem: "late" as const, date: toTypedDate(found.iso) }
+          : null;
+    if (bad) {
+      setEditing(true);
+      setDraft(bad.date);
+      setPasted(null);
+      hold({ ...bad, at: value });
+      return;
+    }
+    const take = found.kind === "taken";
     setPasted({ found, at: take ? found.iso : value });
     if (take && found.iso !== value) {
       onChange(found.iso);
@@ -324,18 +382,31 @@ export function DateField(props: DateFieldProps) {
   };
   const said = pasted && pasted.at === value ? pasted.found : null;
   const example = toTypedDate(today);
-  const note =
-    said?.kind === "taken" && allowed(said.iso)
-      ? t("field.amount.pasted", { value: toTypedDate(said.iso) })
-      : null;
-  const pasteError =
-    said?.kind === "none"
-      ? t("date.paste.none", { example })
-      : said?.kind === "impossible"
-        ? t("date.paste.impossible", { example })
-        : said?.kind === "taken" && !allowed(said.iso)
-          ? t("date.paste.late", { value: toTypedDate(said.iso), max: toTypedDate(max ?? today) })
-          : undefined;
+  // UX guide 19.2: a date in a message reads as dates read everywhere («5 лют. 2027 р.»). A day its month does not
+  // have is written the same way; a month that does not exist has no name, so the typed text stands.
+  const dateWords = (typed: string): string => {
+    const [day, mon, yr] = typed.split(".").map(Number) as [number, number, number];
+    if (mon < 1 || mon > 12) return typed;
+    const at = new Date(0);
+    at.setUTCFullYear(yr, mon - 1, 1);
+    return new Intl.DateTimeFormat(fmt, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+      .formatToParts(at)
+      .map((p) => (p.type === "day" ? String(day) : p.value))
+      .join("");
+  };
+  // UX guide 19.4: the refusal names the date and what is wrong with it.
+  const refusalText = (found: Refusal): string => {
+    if (found.problem === "incomplete") return t("date.incomplete");
+    const date = dateWords(found.date);
+    if (found.problem === "impossible") return t("date.impossible", { date, example });
+    if (found.problem === "early")
+      return t("date.early", { date, min: formatDate(locale, `${DATE_MIN_YEAR}-01-01`) });
+    if (max === today) return t("date.future", { date });
+    return t("date.late", { date, max: formatDate(locale, max ?? today) });
+  };
+  const note = said?.kind === "taken" ? t("field.amount.pasted", { value: toTypedDate(said.iso) }) : null;
+  const pasteError = said?.kind === "none" ? t("date.paste.none", { example }) : undefined;
+  const refusalError = pasteError ?? (refused ? refusalText(refused) : undefined);
 
   const typing = editing && draft !== "";
   const shown = monthMode
@@ -349,11 +420,25 @@ export function DateField(props: DateFieldProps) {
         : "";
   const empty = props.placeholder ?? t(props.required ? "select.placeholder" : "date.none");
   const fits = !editing;
-  const showToday = !monthMode && !editing && value !== "" && value === today;
-  const frameProps: Omit<DateFieldProps, "value" | "onChange" | "today"> = {
+  // UX guide 19.1: the sample format stands under the field before anything is typed, and while the date is partial.
+  const sample =
+    !monthMode && !disabled && (editing ? typing && parseTypedDate(draft) === null : value === "");
+  const hint =
+    sample && !editing && props.hint ? (
+      <>
+        {props.hint} · {t("date.formatHint")}
+      </>
+    ) : sample ? (
+      t("date.formatHint")
+    ) : (
+      props.hint
+    );
+  // Beside a refusal «· сьогодні» would read as an answer about the refused date.
+  const showToday = !monthMode && !editing && value !== "" && value === today && !refusalError;
+  const frameProps: Omit<DateFieldProps, "value" | "onChange" | "today" | "hint"> & { hint?: ReactNode } = {
     ...props,
-    error: pasteError ?? props.error ?? (incomplete ? t("date.incomplete") : undefined),
-    hint: note ?? (typing && parseTypedDate(draft) === null ? t("date.formatHint") : props.hint),
+    error: pasteError ?? props.error ?? refusalError,
+    hint: note ?? hint,
   };
 
   // Design v2: the calendar on the right, decorative (CMP-02@ds FR 7); hidden in design v1.
@@ -378,11 +463,15 @@ export function DateField(props: DateFieldProps) {
             finishEdit();
           }}
           onKeyDown={(e) => {
-            if (e.key === "Escape" && open) {
-              e.preventDefault();
-              e.stopPropagation();
-              close(true);
-            }
+            if (e.key !== "Escape") return;
+            // Escape also gives the field its date back when the typed text is not one it takes.
+            const typed = editing ? parseTypedDate(draft) : null;
+            const drop = editing && !(typed && allowed(typed));
+            if (!open && !drop) return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (drop) revert();
+            if (open) close(true);
           }}
         >
           {monthMode ? (
@@ -457,7 +546,6 @@ export function DateField(props: DateFieldProps) {
                 aria-describedby={describedBy}
                 disabled={disabled}
                 onFocus={(e) => {
-                  setIncomplete(false);
                   if (!editing) e.currentTarget.select();
                 }}
                 onClick={() => {
@@ -466,6 +554,8 @@ export function DateField(props: DateFieldProps) {
                 onChange={onType}
                 onPaste={paste}
                 onKeyDown={(e) => {
+                  // Enter ends the typing, so a form it saves already knows about a refused date.
+                  if (e.key === "Enter") finishEdit();
                   // The words of a chosen date turn into digits at the first key: a digit or a delete replaces the
                   // date (as with all of it selected), a caret move edits it.
                   if (!editing && !e.altKey && !e.ctrlKey && !e.metaKey) {
@@ -632,21 +722,11 @@ export function DateField(props: DateFieldProps) {
               {view === "days" && (chips?.length || clearable) ? (
                 <div className="ws-calendar-chips">
                   {(chips ?? []).map((c) => (
-                    <button
-                      key={c.value}
-                      type="button"
-                      className="ws-calendar-chip"
-                      aria-pressed={c.value === value}
-                      onClick={() => choose(c.value)}
-                    >
+                    <CalendarChip key={c.value} pressed={c.value === value} onClick={() => choose(c.value)}>
                       {c.label}
-                    </button>
+                    </CalendarChip>
                   ))}
-                  {clearable ? (
-                    <button type="button" className="ws-calendar-chip" onClick={() => clear()}>
-                      {t("date.none")}
-                    </button>
-                  ) : null}
+                  {clearable ? <CalendarChip onClick={() => clear()}>{t("date.none")}</CalendarChip> : null}
                 </div>
               ) : null}
               {view === "days" && limitNote ? <p className="ws-calendar-note">{limitNote}</p> : null}

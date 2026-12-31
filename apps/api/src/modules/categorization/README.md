@@ -372,6 +372,15 @@ FIN-03@poc (issue #438 — серверна частина S-048, крок 2): �
 - Порти: `ReviewRulePortsOf.queue` (`createReviewQueueState` модуля transactions, лише читання), `.learning`
   (`createSpaceLearningRows`: навчальний масив рядками).
 
+Правило мерчанта, що створюється саме (BUD-14@poc п. 20; прапорець `categorization.rules`; дозвіл
+`household.data.write`):
+- `PUT /v1/transactions/{transactionId}/category` приймає `merchantRule: auto | always` і повертає `autoRule`
+  `{ result: created | updated | none | limit, ruleId, change }`; категорія й правило — в одній транзакції під замком
+  правил. Без поля правило не чіпається.
+- `POST /v1/transactions/{transactionId}/category-rule` (`makeTransactionMerchantRule`; `{}`) — те саме з категорії,
+  вже поставленої транзакції вручну (група «До розбору»).
+- `PATCH` і `DELETE /v1/category-rules/{ruleId}` приймають `ifVersion` (інша версія — 409): «Відмінити» повідомлення.
+
 «Запам'ятати» з «До розбору» (BUD-12@poc п. 14, п. 6, AC8, AC12; прапорці `transactions.review` і `categorization.rules`,
 ключ функції `categorization.rules`; дозвіл `household.data.write` (читання запуску — `household.data.read`); учасник з
 областю — 404 на читанні, 403 на записі; ліміту плану немає):

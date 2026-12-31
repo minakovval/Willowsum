@@ -186,7 +186,9 @@ async function runWorker(householdId: string): Promise<void> {
     const worker = createWorker({
       ...workerQueues(db.databases, { isEnabled }),
       households: async () => [householdId],
-      concurrency: 50,
+      // Within the connection budget (JOB_CONNECTIONS a job): more jobs starve each other for 10 s and then back off.
+      concurrency: 5,
+      retryDelayMs: () => 0,
     });
     try {
       await worker.tick();

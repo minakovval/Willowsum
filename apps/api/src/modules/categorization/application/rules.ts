@@ -259,6 +259,8 @@ export type RuleResult =
     }
   | { readonly kind: "not-found" }
   | { readonly kind: "limit" }
+  /** BUD-14 FR 20: the rule was edited since the version the caller saw. */
+  | { readonly kind: "conflict" }
   | { readonly kind: "invalid"; readonly path: string; readonly issue: "out_of_range" };
 
 /** The conditions and accounts as written (a change of the text's case is a change, unlike `conditionKey`). */
@@ -385,11 +387,14 @@ export async function updateRule(
     readonly actorAccountId: string;
     readonly id: string;
     readonly fields: Partial<RuleFields>;
+    /** Only while the rule is at this version (BUD-14 FR 20 «Відмінити»). */
+    readonly ifVersion?: number | undefined;
   },
 ): Promise<RuleResult> {
   await tx.lockRules(input.householdId);
   const current = (await tx.rules(input.householdId)).find((r) => r.id === input.id);
   if (!current) return { kind: "not-found" };
+  if (input.ifVersion !== undefined && input.ifVersion !== current.version) return { kind: "conflict" };
   const next: StoredRule = { ...current, ...input.fields, version: current.version + 1 };
   const key = conditionKey(next);
   const changes = ruleChanges(current, next);
@@ -425,7 +430,7 @@ export async function moveRule(
   },
 ): Promise<
   | { readonly kind: "ok"; readonly rules: StoredRule[]; readonly audit: AuditHandOff | null }
-  | Exclude<RuleResult, { kind: "ok" } | { kind: "limit" }>
+  | Exclude<RuleResult, { kind: "ok" } | { kind: "limit" } | { kind: "conflict" }>
 > {
   await tx.lockRules(input.householdId);
   const rules = await tx.rules(input.householdId);
@@ -474,12 +479,22 @@ export function deleteAudit(actorAccountId: string | null, current: StoredRule):
  */
 export async function deleteRule(
   tx: RulesTx,
-  input: { readonly householdId: string; readonly actorAccountId: string; readonly id: string },
-): Promise<{ readonly kind: "ok"; readonly audit: AuditHandOff } | { readonly kind: "not-found" }> {
+  input: {
+    readonly householdId: string;
+    readonly actorAccountId: string;
+    readonly id: string;
+    readonly ifVersion?: number | undefined;
+  },
+): Promise<
+  | { readonly kind: "ok"; readonly audit: AuditHandOff }
+  | { readonly kind: "not-found" }
+  | { readonly kind: "conflict" }
+> {
   await tx.lockRules(input.householdId);
   const rules = await tx.rules(input.householdId);
   const current = rules.find((r) => r.id === input.id);
   if (!current) return { kind: "not-found" };
+  if (input.ifVersion !== undefined && input.ifVersion !== current.version) return { kind: "conflict" };
   await tx.deleteRule(input.householdId, input.id);
   await tx.setOrder(
     input.householdId,
