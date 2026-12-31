@@ -245,7 +245,7 @@ function AddButton({
     <Button
       // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
       icon="plus"
-      variant={primary ? "primary" : "secondary"}
+      variant={primary ? "tonal" : "secondary"}
       label={label}
       onClick={onClick}
     />

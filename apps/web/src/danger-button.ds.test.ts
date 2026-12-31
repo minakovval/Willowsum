@@ -14,14 +14,15 @@ const sources = readdirSync(src, { recursive: true, encoding: "utf8" })
 const components = readFileSync(resolve(src, "../../../packages/ui/src/styles/components.css"), "utf8");
 
 describe("CMP-01@ds AC12: `danger` outside a confirmation dialog", () => {
-  it("CMP-01@ds AC12: no screen puts a `danger` button on the page; only the gallery draws it, in a dialog action bar", () => {
+  it("CMP-01@ds AC12: no screen puts a `danger` button on the page; it stands only in a dialog action bar", () => {
     const found = sources.filter((s) => /variant=("danger"|\{[^}]*"danger")/.test(s.text)).map((s) => s.file);
-    expect(found).toEqual(["pages/ButtonDemo.tsx"]);
-    const demo = sources.find((s) => s.file === "pages/ButtonDemo.tsx")!.text;
-    for (const at of demo.matchAll(/variant="danger"/g))
-      expect(demo.slice(0, at.index).lastIndexOf("ws-dialog-actions")).toBeGreaterThan(
-        demo.slice(0, at.index).lastIndexOf("</div>"),
-      );
+    // UX-09 (ux-guide 7.6): «Видалити назавжди» of the clear-data dialog is red like every confirmed deletion.
+    expect(found.sort()).toEqual(["pages/ButtonDemo.tsx", "settings/ClearData.tsx"]);
+    for (const { text } of sources.filter((s) => found.includes(s.file)))
+      for (const at of text.matchAll(/variant="danger"/g))
+        expect(text.slice(0, at.index).lastIndexOf("ws-dialog-actions")).toBeGreaterThan(
+          text.slice(0, at.index).lastIndexOf("</div>"),
+        );
   });
 
   it("CMP-01@ds AC12: the screens that had it keep the red outline in design v1 only", () => {

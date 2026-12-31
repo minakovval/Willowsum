@@ -15,7 +15,7 @@ beforeEach(() => {
 const remove = async (number: number) => {
   fireEvent.click(await screen.findByRole("button", { name: `Видалити формат ${number}` }));
   const dialog = await screen.findByRole("alertdialog", { name: `Видалити формат ${number}?` });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Видалити формат" }));
   return dialog;
 };
 

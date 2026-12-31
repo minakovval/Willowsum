@@ -31,6 +31,24 @@
   row-gap: var(--ws-space-3);
 }
 
+/*
+ * UX-09: header buttons stand on the title's line, not in the middle of the title and the subtitle. The offset centres a
+ * button, taller or shorter than that line, without moving any text.
+ */
+.app-page-head,
+.accounts-head,
+.sug-head {
+  align-items: flex-start;
+}
+
+.app-page-head > .app-page-actions,
+.accounts-head > .accounts-head-actions,
+.sug-head > .sug-head-actions {
+  position: relative;
+  inset-block-start: calc((var(--ws-text-heading-1-line) - var(--ws-control-md)) / 2);
+  align-items: center;
+}
+
 .app-page-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1372,10 +1390,6 @@ code {
 }
 
 /* BUD-07@PoC c), S-141 «Регулярні платежі» (boards PocPlanRecurring, PocPlanRecurringEmpty). Tokens only. */
-.rec-head {
-  align-items: flex-end;
-}
-
 .rec-head-text {
   display: grid;
   gap: var(--ws-space-1);

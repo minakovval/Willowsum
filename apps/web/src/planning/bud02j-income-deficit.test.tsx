@@ -571,7 +571,7 @@ describe("BUD-02@poc i) the actions of a category in the wizard", () => {
     await toLimits();
     fireEvent.click(within(openMenu("Продукти")).getByRole("menuitem", { name: "Видалити категорію" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Видалити категорію «Продукти»?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити категорію" }));
     await waitFor(() => expect(screen.queryByRole("rowheader", { name: "Продукти" })).toBeNull());
     expect(calls.some((c) => c.method === "DELETE" && c.path === `/v1/categories/${PRODUCTS.id}`)).toBe(true);
     next();
@@ -596,7 +596,7 @@ describe("BUD-02@poc i) the actions of a category in the wizard", () => {
     const dialog = await screen.findByRole("dialog", { name: "Видалити категорію «Транспорт»?" });
     expect(within(dialog).getByText(/не можна видалити/)).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Об’єднати з іншою" })).toBeTruthy();
-    expect(within(dialog).queryByRole("button", { name: "Видалити" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Видалити категорію" })).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: "Приховати" }));
     await waitFor(() => expect(screen.queryByRole("rowheader", { name: "Транспорт" })).toBeNull());
     expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ hidden: true });
@@ -1018,7 +1018,7 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     );
     expect(within(dialog).getByRole("button", { name: "Приховати" })).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Об’єднати з іншою" })).toBeTruthy();
-    expect(within(dialog).queryByRole("button", { name: "Видалити" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Видалити категорію" })).toBeNull();
     expect(api.calls.some((c) => c.path === `/v1/categories/${TRANSPORT.id}/usage`)).toBe(true);
   });
 
@@ -1047,10 +1047,10 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     });
     await screen.findByRole("table");
     const dialog = await askDelete("Продукти");
-    await waitFor(() => within(dialog).getByRole("button", { name: "Видалити" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
+    await waitFor(() => within(dialog).getByRole("button", { name: "Видалити категорію" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити категорію" }));
     await waitFor(() => expect(plain(dialog.textContent)).toContain("Помилка"));
-    expect(within(dialog).queryByRole("button", { name: "Видалити" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Видалити категорію" })).toBeNull();
     expect(reads).toBe(2);
   });
 
@@ -1072,7 +1072,7 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     expect(plain(dialog.textContent)).toContain(
       "На категорію посилаються правила категорій (2); вони не заважають видаленню.",
     );
-    expect(within(dialog).queryByRole("button", { name: "Видалити" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Видалити категорію" })).toBeNull();
   });
 
   it("BUD-02@poc FR 23: the count takes the form of the language and is grouped — «1 транзакція», «3 транзакції», «12 транзакцій», «1 234 567 транзакцій»; a failed read leaves the reason without a number and both ways out", async () => {
@@ -1120,9 +1120,11 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     });
     await screen.findByRole("table");
     const dialog = await askDelete("Продукти");
-    await waitFor(() => expect(plain(dialog.textContent)).toContain("Ліміт 400,00 € теж буде видалено."));
+    await waitFor(() =>
+      expect(plain(dialog.textContent)).toContain("Ліміт 400,00 € теж буде видалено. Відмінити це не можна."),
+    );
     expect(within(dialog).queryByRole("button", { name: "Приховати" })).toBeNull();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити категорію" }));
     await waitFor(() => expect(seen).toEqual(["?confirmLimit=true"]));
     expect(api.calls.filter((c) => c.method === "DELETE")).toHaveLength(1);
   });
@@ -1144,7 +1146,7 @@ describe("BUD-02@poc i) «Бюджет»", () => {
       ),
     );
     expect(plain(dialog.textContent)).not.toContain("Ліміт");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити категорію" }));
     await waitFor(() => expect(seen).toEqual([""]));
   });
 
@@ -1170,13 +1172,15 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     const dialog = await askDelete("Продукти");
     await waitFor(() =>
       expect(plain(dialog.textContent)).toContain(
-        "Категорія зникне з дерева, а її назва знову стане вільною.",
+        "Категорія зникне з дерева, а її назва знову стане вільною. Відмінити це не можна.",
       ),
     );
-    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
-    await waitFor(() => expect(plain(dialog.textContent)).toContain("Ліміт 400,00 € теж буде видалено."));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити категорію" }));
+    await waitFor(() =>
+      expect(plain(dialog.textContent)).toContain("Ліміт 400,00 € теж буде видалено. Відмінити це не можна."),
+    );
     expect(within(dialog).queryByText(/Помилка/)).toBeNull();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити категорію" }));
     await waitFor(() => expect(seen).toEqual(["", "?confirmLimit=true"]));
   });
 
@@ -1192,12 +1196,12 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     });
     await screen.findByRole("table");
     const dialog = await askDelete("Продукти");
-    await waitFor(() => within(dialog).getByRole("button", { name: "Видалити" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
+    await waitFor(() => within(dialog).getByRole("button", { name: "Видалити категорію" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити категорію" }));
     await waitFor(() =>
       expect([...dialog.querySelectorAll("li")].map((li) => plain(li.textContent))).toEqual(["4 транзакції"]),
     );
-    expect(within(dialog).queryByRole("button", { name: "Видалити" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Видалити категорію" })).toBeNull();
   });
 
   it("BUD-02@poc AC12: the pencil «Змінити ліміт» of «Продукти» turns the sum into a 32 px field in the same cell with ✓ and ✕, with no popover or modal dialog; Enter saves with the budget's version and the page is read again", async () => {
@@ -1227,14 +1231,14 @@ describe("BUD-02@poc i) «Бюджет»", () => {
         api.calls.filter((c) => c.method === "GET" && c.path === "/v1/budget/periods/2026-11"),
       ).toHaveLength(2),
     );
-    // The toast says from which month the change applies and gives «Скасувати».
+    // The toast says from which month the change applies and gives «Відмінити».
     expect(
       await screen.findByText(
         (_, el) =>
           plain(el?.textContent) === "Ліміт «Продукти» — 450 € з листопада" && el?.children.length === 0,
       ),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Скасувати" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Відмінити" })).toBeTruthy();
   });
 
   it("BUD-02@poc FR 7: in the limit field Escape closes it without a request; a click outside saves; a negative number is refused under the field with ✓ inactive", async () => {
@@ -1284,14 +1288,14 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     );
   });
 
-  it("BUD-02@poc FR 7: «Скасувати» of the toast puts the previous limit back with the budget's version", async () => {
+  it("BUD-02@poc FR 7: «Відмінити» of the toast puts the previous limit back with the budget's version", async () => {
     const api = open({ "PATCH /v1/budget/plan": { status: 200, body: budget.budget } });
     await screen.findByRole("table");
     fireEvent.click(within(rowFor("Продукти")).getByRole("button", { name: "Змінити ліміт «Продукти»" }));
     const field = within(rowFor("Продукти")).getByRole("textbox", { name: "Ліміт" }) as HTMLInputElement;
     fireEvent.change(field, { target: { value: "450" } });
     fireEvent.keyDown(field, { key: "Enter" });
-    const undo = await screen.findByRole("button", { name: "Скасувати" });
+    const undo = await screen.findByRole("button", { name: "Відмінити" });
     fireEvent.click(undo);
     await waitFor(() => expect(api.calls.filter((c) => c.method === "PATCH")).toHaveLength(2));
     expect(api.calls.filter((c) => c.method === "PATCH")[1]?.body).toEqual({
@@ -1339,12 +1343,12 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     const cell = rowFor(name).querySelector<HTMLElement>(".bud-limit-cell")!;
     fireEvent.change(within(cell).getByRole("textbox", { name: "Ліміт" }), { target: { value: amount } });
     fireEvent.click(within(cell).getByRole("button", { name: "Зберегти (Enter)" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Скасувати" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Відмінити" }));
     await waitFor(() => expect(api.calls.filter((c) => c.method === "PATCH")).toHaveLength(2));
     return api;
   }
 
-  it("BUD-02@poc FR 7: «Скасувати» in the toast of the first limit of a category (no previous value) removes the limit and reads the page again, with no error", async () => {
+  it("BUD-02@poc FR 7: «Відмінити» in the toast of the first limit of a category (no previous value) removes the limit and reads the page again, with no error", async () => {
     const api = await saveThenUndo("Подорожі", "150", { status: 200, body: budget.budget });
     expect(api.calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({
       version: 7,
@@ -1358,7 +1362,7 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     expect(screen.queryByText("Не вдалося змінити бюджет. Спробуйте ще раз")).toBeNull();
   });
 
-  it("BUD-02@poc FR 7: a refused «Скасувати» of the limit toast says so in an error toast that stays until it is closed; the previous limit is not restored silently", async () => {
+  it("BUD-02@poc FR 7: a refused «Відмінити» of the limit toast says so in an error toast that stays until it is closed; the previous limit is not restored silently", async () => {
     const api = await saveThenUndo("Продукти", "450", problem(503, "MODULE_UNAVAILABLE"));
     expect(api.calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({
       version: 7,
@@ -1366,10 +1370,10 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     });
     const text = await screen.findByText("Не вдалося змінити бюджет. Спробуйте ще раз");
     expect(text.closest("[data-tone]")?.getAttribute("data-tone")).toBe("error");
-    expect(screen.queryByRole("button", { name: "Скасувати" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Відмінити" })).toBeNull();
   });
 
-  it("BUD-02@poc FR 7: «Скасувати» of the limit toast on a conflict of versions (the budget changed in another window) says so, and the page is read again", async () => {
+  it("BUD-02@poc FR 7: «Відмінити» of the limit toast on a conflict of versions (the budget changed in another window) says so, and the page is read again", async () => {
     const api = await saveThenUndo("Подорожі", "150", problem(409, "VERSION_CONFLICT"));
     expect(await screen.findByText("Не вдалося змінити бюджет. Спробуйте ще раз")).toBeTruthy();
     await waitFor(() =>
@@ -1379,7 +1383,7 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     );
   });
 
-  it("BUD-02@poc FR 7: «Скасувати» of a limit that had a previous value, on a conflict of versions, shows the error toast and reads the page again", async () => {
+  it("BUD-02@poc FR 7: «Відмінити» of a limit that had a previous value, on a conflict of versions, shows the error toast and reads the page again", async () => {
     const api = await saveThenUndo("Продукти", "450", problem(409, "VERSION_CONFLICT"));
     expect(await screen.findByText("Не вдалося змінити бюджет. Спробуйте ще раз")).toBeTruthy();
     await waitFor(() =>

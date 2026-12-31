@@ -377,9 +377,9 @@ describe("BUD-14@poc S-197 «Правила категорій»", () => {
     await loaded();
     fireEvent.click(within(rowOf("Uklon")).getByRole("button", { name: "Видалити" }));
     const dialog = await screen.findByRole("alertdialog");
-    expect(plain(dialog.textContent)).toContain(
-      "Правило «Якщо Мерчант = Uklon» перестане діяти на нові транзакції",
-    );
+    expect(plain(dialog.textContent)).toContain("Видалити правило «Якщо Мерчант = Uklon»?");
+    // UX-09 (ux-guide 7.1): the title names the rule, the body does not repeat it.
+    expect(plain(dialog.textContent)).toContain("Воно перестане діяти на нові транзакції");
     expect(plain(dialog.textContent)).toContain("лишаться як є");
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
@@ -387,7 +387,9 @@ describe("BUD-14@poc S-197 «Правила категорій»", () => {
     expect(rows()).toHaveLength(6);
 
     fireEvent.click(within(rowOf("Uklon")).getByRole("button", { name: "Видалити" }));
-    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Видалити" }));
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Видалити правило" }),
+    );
     await waitFor(() => expect(rows()).toHaveLength(5));
     expect(sent(a, "DELETE")).toHaveLength(1);
     expect(screen.queryByText(/Uklon/)).toBeNull();
