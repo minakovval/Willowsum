@@ -109,4 +109,22 @@ describe("BUD-14@main-flows / BUD-21@main-flows / IMP-08@main-flows: «Прав�
     expect(within(empty).queryByRole("link", { name: "Додати дані з файлів" })).toBeNull();
     expect(within(empty).getByRole("button", { name: "Нове правило" })).toBeTruthy();
   });
+
+  it("UX-09@poc FR 14, ux-guide 11.9: empty rules in an empty space — the header does not repeat the upload entry", async () => {
+    open([], 0);
+    const empty = (await screen.findByText("Правил ще немає")).closest("section")!;
+    await within(empty).findByRole("link", { name: "Додати дані з файлів" });
+    await waitFor(() =>
+      expect(screen.getAllByRole("link", { name: "Додати дані з файлів" })).toHaveLength(1),
+    );
+    // Not a duplicate of the empty state: it stays.
+    expect(screen.getByRole("button", { name: "Нова транзакція" })).toBeTruthy();
+  });
+
+  it("UX-09@poc FR 14: empty rules with transactions — the header keeps «Додати дані з файлів»", async () => {
+    const a = open([], 5);
+    await screen.findByText("Правил ще немає");
+    await settle(a);
+    expect(screen.getAllByRole("link", { name: "Додати дані з файлів" })).toHaveLength(1);
+  });
 });

@@ -823,7 +823,7 @@ describe("FIN-03@poc c): the totals and the states of the list", () => {
     });
     expect(region.getAttribute("aria-busy")).toBe("true");
     expect(within(region).getAllByRole("status")).toHaveLength(1);
-    expect(within(region).getByRole("status").textContent).toBe("Завантаження");
+    await waitFor(() => expect(within(region).getByRole("status").textContent).toBe("Завантаження"));
     expect(region.querySelectorAll(".tx-skeleton-totals .ws-skeleton")).toHaveLength(3);
     expect(region.querySelector(".tx-skeleton-head")).toBeTruthy();
     expect(region.querySelectorAll(".ws-skeleton-row")).toHaveLength(25);

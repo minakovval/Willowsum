@@ -5,7 +5,7 @@ import { outcome, useAuthApi } from "../auth/api.ts";
 import { TextField } from "../auth/fields.tsx";
 import type { Failure } from "../auth/failure.ts";
 import { ValueRow } from "../settings/ValueRow.tsx";
-import { EmptyState } from "../pages/SectionPage.tsx";
+import { UnbuiltState } from "../pages/SectionPage.tsx";
 import { SettingsLayout } from "../settings/SettingsLayout.tsx";
 import { SPACE_SETTINGS_PATH } from "../routing/routes.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
@@ -31,7 +31,7 @@ export function SpaceSettingsPage() {
           <Skeleton variant="text" lines={4} />
         </section>
       ) : state.kind === "off" ? (
-        <EmptyState icon="settings" />
+        <UnbuiltState icon="settings" />
       ) : state.kind === "error" ? (
         <LoadError supportId={state.supportId} retry={retry} />
       ) : (

@@ -13,7 +13,7 @@ import { type ImportStep, importPath, rulesOriginOf, TRANSACTIONS } from "../rou
 import { pageBeforeWizard } from "../routing/session.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
-import { EmptyState } from "./SectionPage.tsx";
+import { UnbuiltState } from "./SectionPage.tsx";
 import { replaceRoute } from "../routing/origin.ts";
 
 /**
@@ -102,7 +102,7 @@ export function ImportWizardPage({
         // «Результат» (row 138): `/import/<batch>/result`, where «Застосувати» of the review leads; it applies the batch.
         <ResultStep batchId={batchId} />
       ) : (
-        <EmptyState icon="upload" />
+        <UnbuiltState icon="upload" />
       )}
     </FocusShell>
   );

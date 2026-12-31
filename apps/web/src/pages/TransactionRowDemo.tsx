@@ -7,6 +7,7 @@ import {
   type TransactionCategory,
   type TransactionColumn,
   type TransactionSort,
+  LoadingScope,
 } from "@willowsum/ui";
 
 /**
@@ -227,7 +228,9 @@ export function TransactionRowDemo() {
 
       {caption("gallery.transactionRow.loading")}
       <div className="ws-card gallery-rows__list" data-case="tx-loading">
-        <TransactionRow merchant="" date="2026-11-02" amount={{ value: "0", currency: "EUR" }} loading />
+        <LoadingScope>
+          <TransactionRow merchant="" date="2026-11-02" amount={{ value: "0", currency: "EUR" }} loading />
+        </LoadingScope>
       </div>
     </div>
   );
