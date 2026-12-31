@@ -5747,6 +5747,7 @@ export const en: Messages = {
     "The file was read again while you were answering. Check the recognition once more and confirm.",
   "history.error.delete": "Could not delete the file. Try again.",
   "history.error.refused": "The file “{name}” could not be read: {reason}",
+  "history.refused.upload": "Upload another file",
   "history.loading.reread": "Reading the rows again with the new format",
   "history.loading.derive": "Deriving rules · {done} of {total} rows processed",
   "history.loading.deriveName": "Deriving rules",

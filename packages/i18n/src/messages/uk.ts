@@ -5694,6 +5694,7 @@ export const uk = {
     "Файл перечитано, поки ви відповідали. Перевірте розпізнавання ще раз і підтвердьте.",
   "history.error.delete": "Не вдалося видалити файл. Спробуйте ще раз.",
   "history.error.refused": "Файл «{name}» не вдалося прочитати: {reason}",
+  "history.refused.upload": "Завантажити інший файл",
   "history.loading.reread": "Перечитуємо рядки з новим форматом",
   "history.loading.derive": "Виводимо правила · оброблено {done} з {total} рядків",
   "history.loading.deriveName": "Виведення правил",

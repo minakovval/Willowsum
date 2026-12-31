@@ -749,6 +749,10 @@ describe("BUD-21@poc g) S-299 states", () => {
       await screen.findByText("Файл «istoriya-2025.xlsx» не вдалося прочитати: Файл пошкоджено"),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Видалити файл" })).toBeTruthy();
+    // Guide 8.6: a refusal names the next step, the upload dialog of the rules page.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Завантажити інший файл" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
   it("BUD-21@poc FR 4: an example with no currency shows its amount in the locale's format, all its digits kept", async () => {

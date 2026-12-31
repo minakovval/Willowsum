@@ -23,6 +23,7 @@ import {
   type HistoryView,
   type Reread,
 } from "./api.ts";
+import { HistoryUploadDialog } from "./HistoryUploadDialog.tsx";
 import { confirmBody, createdCount, invalidNameIndex, NO_ANSWERS, type Answers } from "./model.ts";
 import {
   AccountsSection,
@@ -189,6 +190,7 @@ function ReviewBody({
   const [busy, setBusy] = useState<null | "reread" | "retry" | "confirm" | "delete">(null);
   const [failure, setFailure] = useState<{ text: string; code?: string | undefined } | null>(null);
   const [asking, setAsking] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [derived, setDerived] = useState<Derived>({ kind: "none" });
   const alive = useRef(true);
   // StrictMode mounts, cleans up and mounts again: the flag is set again by every mount.
@@ -421,10 +423,16 @@ function ReviewBody({
             })}
           </p>
           <div className="hist-bar">
+            <Button
+              label={t("history.refused.upload")}
+              variant="primary"
+              onClick={() => setUploading(true)}
+            />
             <Button label={t("history.leave")} href={hrefFor(childPath("rules"))} />
             <Button label={t("history.delete")} icon="trash" onClick={() => setAsking(true)} />
           </div>
         </section>
+        {uploading ? <HistoryUploadDialog onClose={() => setUploading(false)} /> : null}
         {deleteDialog}
       </>
     );
