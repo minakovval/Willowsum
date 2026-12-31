@@ -44,18 +44,32 @@ test("FIN-03@poc FR 38: change the merchant and the description of one transacti
     await expect(description).toBeHidden();
     await expect(p.getByText("Сімейна підписка")).toBeVisible();
     await expect(p.getByRole("heading", { level: 1 })).toHaveText("Spotify");
-    // FR 15, AC8: the rule is saved from the category change, by the checkbox «Запам'ятати: …» (was «Зберегти як правило»).
+    // BUD-14@poc AC27, AC31: the rule is made by itself after the category change (no «Запам'ятати» checkbox); its
+    // message has «Відмінити», which takes back the rule and leaves the category of the transaction.
     await p.goto(`/#/money/transactions/${second}`);
     await p.getByRole("button", { name: "Змінити категорію" }).click();
-    await expect(
-      p.getByRole("dialog", { name: "Змінити категорію" }).getByRole("checkbox", { name: /^Запам’ятати: / }),
-    ).toBeVisible();
+    const dialog = p.getByRole("dialog", { name: "Змінити категорію" });
+    await expect(dialog.getByRole("checkbox", { name: /Запам’ятати/ })).toHaveCount(0);
+    await dialog.locator("button[aria-haspopup]").first().click();
+    await p
+      .getByRole("option", { name: /Продукти/ })
+      .first()
+      .click();
     await p.screenshot({
       path: process.env["WS_SHOT2"] ?? "test-results/fin03-save-as-rule-1280.png",
       fullPage: true,
     });
-    await p.goto(`/#/money/transactions/${second}`);
+    await dialog.getByRole("button", { name: "Зберегти" }).click();
+    const toast = p.locator(".ws-toast");
+    await expect(toast).toContainText("Створено правило: PayPal → Продукти");
+    const rules = async () =>
+      (await world.api<{ items: unknown[] }>("GET", "/v1/category-rules")).items.length;
+    expect(await rules()).toBe(1);
+    await toast.getByRole("button", { name: "Відмінити" }).click();
+    await expect(toast).toContainText("Правило відмінено, категорію транзакції не змінено");
+    expect(await rules()).toBe(0);
     await expect(p.getByRole("heading", { level: 1 })).toHaveText("PayPal");
+    await expect(p.getByText("Продукти").first()).toBeVisible();
   } finally {
     await world.close();
   }

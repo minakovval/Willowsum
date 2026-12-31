@@ -786,9 +786,14 @@ export const en: Messages = {
   "txDetail.category.saveRule": "Save as a rule",
   "txDetail.category.saveRuleHint":
     "New transactions of this merchant get this category from the source “rule”. Past transactions do not change.",
+  "autoRule.created": "Rule created: {merchant} → {category}",
+  "autoRule.updated": "Rule changed: {merchant} → {category}",
+  "autoRule.limit":
+    "The category is saved, but no rule was created: you have reached the largest number of rules",
+  "autoRule.undone": "Rule removed; the transaction keeps its category",
+  "autoRule.undoneChange": "Rule change undone; the transaction keeps its category",
+  "autoRule.undoFailed": "The rule was not undone. Check it on the “Category rules” page.",
   "txDetail.category.error": "Could not save the category. Try again.",
-  "txDetail.category.ruleError":
-    "The category of this transaction is saved, but the rule for the merchant was not created. Create it in «Category rules».",
   "txDetail.category.applyError":
     "The category and the rule are saved, but the rule was not applied to past transactions. Apply it in «Category rules».",
   "txDetail.save": "Save",
@@ -6490,11 +6495,12 @@ export const en: Messages = {
   "txDetail.merchant.scope.all": "In all {count} transactions of {name}",
   "txDetail.merchant.scope.allHint": "Renames the merchant for the whole space",
   "txDetail.category.edit": "Change category",
-  "txDetail.category.remember": "Remember: {merchant} → {category}",
   "txDetail.category.reviewed.one": "Change in {count} already reviewed transaction of “{merchant}” too",
   "txDetail.category.reviewed.few": "Change in {count} already reviewed transactions of “{merchant}” too",
   "txDetail.category.reviewed.many": "Change in {count} already reviewed transactions of “{merchant}” too",
   "txDetail.category.reviewed.other": "Change in {count} already reviewed transactions of “{merchant}” too",
+  "txDetail.category.ruleHint":
+    "New transactions of “{merchant}” will get this category: the rule is made or changed by itself, unless another rule of yours decides this transaction.",
   "txDetail.category.reviewedHint":
     "Without this tick the rule acts on new transactions only. Categories set by hand or taken from a file will not change.",
   "txDetail.category.past.now.one": "Its category now:",

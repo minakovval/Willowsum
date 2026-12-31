@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useI18n, useT, type MessageKey } from "@willowsum/i18n";
 import {
   Button,
@@ -12,7 +12,10 @@ import {
   Skeleton,
   useBeforeUnload,
 } from "@willowsum/ui";
+import type { ApiClient } from "@willowsum/api-contract";
 import { outcome, useAuthApi } from "../auth/api.ts";
+import type { ConditionIn } from "../rules/api.ts";
+import { announceAutoRule, madeRule, rulesChanged, type AutoRuleNotice } from "./autoRule.ts";
 import { changeFailure, type Transaction } from "./api.ts";
 import { CategoryPast, type PastMatches } from "./CategoryPast.tsx";
 import type { CategorySource } from "./detail.ts";
@@ -258,9 +261,10 @@ export function MerchantDialog({
 }
 
 /**
- * «Змінити категорію» (BUD-01@PoC FR 5, BUD-14@PoC FR 13; rule 6): the picker of «До розбору» with «Запам'ятати» (the
- * rule for this merchant, for new transactions) and «Змінити й у N уже розібраних» (BUD-01@main-flows FR 3: the rule is applied to the past too,
- * the server skips the manual and «з файлу» ones; undo in 7 days).
+ * «Змінити категорію» (BUD-01@PoC FR 5, BUD-14@PoC FR 20; rule 6): the picker of «До розбору». The server makes the
+ * merchant's rule by itself after a change (a message with «Скасувати»); «Змінити й у N уже розібраних»
+ * (BUD-01@main-flows FR 3) applies that rule to the past too — the server skips the manual and «з файлу» ones; undo in
+ * 7 days.
  */
 export function CategoryChangeDialog({
   transaction,
@@ -285,21 +289,23 @@ export function CategoryChangeDialog({
   const [categories, setCategories] = useState<Categories | "loading" | "error">("loading");
   const [frequent, setFrequent] = useState<string[]>([]);
   const [chosen, setChosen] = useState<string | null>(currentId);
-  const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [error, setError] = useState<"save" | "rule" | "apply" | null>(null);
+  const [error, setError] = useState<"save" | "apply" | "limit" | null>(null);
   const [stamp, setStamp] = useState(0);
   const [past, setPast] = useState(false);
   /** The category is saved but the past was not changed: the dialog shows why, closing it reloads the page. */
   const [saved, setSaved] = useState(false);
-  const close = saved ? onSaved : onClose;
+  const close = () => (saved ? finish() : onClose());
+  /** The message of the rule waits for the dialog to close: behind a modal it could not be reached. */
+  const notice = useRef<AutoRuleNotice | null>(null);
   /**
    * The other transactions of the merchant the rule matches (BUD-01@main-flows FR 3): their number N and what they are;
    * "loading" and "error" — not known, so nothing is said about them.
    */
   const [matches, setMatches] = useState<
-    { others: number; detail: PastMatches | null } | "loading" | "error"
+    /** `off` — the merchant's rule is switched off: a change makes and changes none. */
+    { others: number; detail: PastMatches | null; off: boolean } | "loading" | "error"
   >("loading");
   const [matchesTry, setMatchesTry] = useState(0);
   const others = typeof matches === "string" ? null : matches.others;
@@ -307,12 +313,19 @@ export function CategoryChangeDialog({
   useEffect(() => {
     if (!rulesOn || !merchant) return;
     let live = true;
-    void outcome(
-      api.POST("/v1/category-rules/matches", {
-        params: { query: { otherThan: transaction.id } },
-        body: { conditions: [{ field: "merchant", operator: "contains", value: merchant }] },
-      }),
-    ).then((r) => {
+    // N is counted with the conditions of the rule that is applied: the merchant's own one (an older «містить» stays
+    // as it is), else «Мерчант дорівнює», the one the change makes.
+    void merchantRuleNow(api, merchant).then(async (rule) => {
+      if (!rule) {
+        if (live) setMatches("error");
+        return;
+      }
+      const r = await outcome(
+        api.POST("/v1/category-rules/matches", {
+          params: { query: { otherThan: transaction.id } },
+          body: { conditions: rule.conditions },
+        }),
+      );
       if (!live) return;
       if (!r.ok) return setMatches("error");
       // N = the ones the run will change (the server leaves «вручну» and «з файлу»), without this transaction: the
@@ -324,8 +337,9 @@ export function CategoryChangeDialog({
           ? {
               others: applicableCategories.reduce((sum, c) => sum + c.count, 0),
               detail: { categories: applicableCategories, items },
+              off: rule.off,
             }
-          : { others: Math.max(0, applicable - self), detail: null },
+          : { others: Math.max(0, applicable - self), detail: null, off: rule.off },
       );
     });
     return () => {
@@ -356,13 +370,16 @@ export function CategoryChangeDialog({
       return c ? [c] : [];
     });
   }, [groups, frequent]);
-  const name =
-    typeof categories === "string" || chosen === null ? null : (categories.byId.get(chosen)?.name ?? null);
-
   const categoryName = (id: string | null) =>
     id === null
       ? t("transactionRow.uncategorized")
       : ((typeof categories === "string" ? undefined : categories.byId.get(id)?.name) ?? "—");
+
+  const finish = () => {
+    if (notice.current) announceAutoRule(notice.current);
+    notice.current = null;
+    onSaved();
+  };
 
   const save = async () => {
     if (busy || chosen === null) return;
@@ -371,51 +388,45 @@ export function CategoryChangeDialog({
     const put = await outcome(
       api.PUT("/v1/transactions/{transactionId}/category", {
         params: { path: { transactionId: transaction.id } },
-        body: { categoryId: chosen },
+        // The switch is an explicit choice: the merchant's rule is made or changed even when the category stays.
+        body: {
+          categoryId: chosen,
+          ...(rulesOn && merchant ? { merchantRule: past ? "always" : "auto" } : {}),
+        },
       }),
     );
     if (!put.ok) {
       setBusy(false);
       return setError("save");
     }
-    if (remember && merchant) {
-      const rule = await outcome(
-        api.POST("/v1/category-rules", {
-          body: {
-            conditions: [{ field: "merchant", operator: "contains", value: merchant }],
-            categoryId: chosen,
-          },
-        }),
-      );
-      if (!rule.ok) {
+    const autoRule = put.data.autoRule;
+    const made = madeRule(autoRule);
+    if (made) {
+      rulesChanged();
+      notice.current = { kind: "made", rule: made, category: categoryName(made.change.categoryId) };
+    } else if (autoRule?.result === "limit") notice.current = { kind: "limit" };
+    if (past) {
+      // BUD-01@main-flows FR 3: the explicit «Застосувати до минулих» — the server skips «вручну», «з файлу», transfers and splits.
+      const ruleId = autoRule?.ruleId;
+      const run = ruleId
+        ? await outcome(
+            api.POST("/v1/category-rules/{ruleId}/apply", { params: { path: { ruleId } }, body: {} }),
+          )
+        : null;
+      if (!run?.ok) {
+        // The category is saved: the dialog stays open with the message; closing it reloads the page.
         setBusy(false);
-        setError("rule");
-        onSaved();
+        setError(autoRule?.result === "limit" ? "limit" : "apply");
+        setSaved(true);
         return;
-      }
-      if (past) {
-        // BUD-01@main-flows FR 3: the explicit «Застосувати до минулих» — the server skips «вручну», «з файлу», transfers and splits.
-        const run = await outcome(
-          api.POST("/v1/category-rules/{ruleId}/apply", {
-            params: { path: { ruleId: rule.data.id } },
-            body: {},
-          }),
-        );
-        if (!run.ok) {
-          // The category and the rule are saved: the dialog stays open with the message; closing it reloads the page.
-          setBusy(false);
-          setError("apply");
-          setSaved(true);
-          return;
-        }
       }
     }
     setBusy(false);
-    onSaved();
+    finish();
   };
 
   // Once saved (the past was not changed) nothing typed is left to lose.
-  const dirty = !saved && (chosen !== currentId || remember);
+  const dirty = !saved && (chosen !== currentId || past);
   // «Нова категорія» takes the dialog's place; the choices made behind it are still unsaved.
   useBeforeUnload(creating && dirty);
 
@@ -452,8 +463,8 @@ export function CategoryChangeDialog({
             {t(
               error === "save"
                 ? "txDetail.category.error"
-                : error === "rule"
-                  ? "txDetail.category.ruleError"
+                : error === "limit"
+                  ? "autoRule.limit"
                   : "txDetail.category.applyError",
             )}
           </p>
@@ -490,15 +501,13 @@ export function CategoryChangeDialog({
       )}
       {rulesOn && merchant ? (
         <div className="txd-oneoff">
-          <Checkbox
-            label={t("txDetail.category.remember", { merchant, category: name ?? "…" })}
-            checked={remember}
-            disabled={busy || chosen === null}
-            onChange={(on) => {
-              setRemember(on);
-              if (!on) setPast(false);
-            }}
-          />
+          {/* FR 20: said only for another category, and not under the merchant's rule switched off (none is made). */}
+          {chosen !== null &&
+          chosen !== currentId &&
+          typeof matches !== "string" &&
+          (past || !matches.off) ? (
+            <p className="ws-muted">{t("txDetail.category.ruleHint", { merchant })}</p>
+          ) : null}
           <Checkbox
             label={
               others === null
@@ -507,7 +516,7 @@ export function CategoryChangeDialog({
             }
             hint={t("txDetail.category.reviewedHint")}
             checked={past}
-            disabled={busy || chosen === null || !remember || !others}
+            disabled={busy || chosen === null || !others}
             onChange={setPast}
           />
           {matches === "loading" ? (
@@ -538,6 +547,36 @@ export function CategoryChangeDialog({
       ) : null}
     </GuardedDialog>
   );
+}
+
+/**
+ * The merchant's own rule, as the server picks it: its conditions, else «Мерчант дорівнює», and whether it is switched
+ * off; null — not read.
+ */
+async function merchantRuleNow(
+  api: ApiClient,
+  merchant: string,
+): Promise<{ readonly conditions: ConditionIn[]; readonly off: boolean } | null> {
+  const o = await outcome(api.GET("/v1/category-rules"));
+  if (!o.ok) return null;
+  const fold = (s: string) => s.trim().toLocaleLowerCase("uk");
+  const own = o.data.items.filter((r) => {
+    const [c, ...more] = r.conditions;
+    return (
+      r.accountIds.length === 0 &&
+      more.length === 0 &&
+      c?.field === "merchant" &&
+      (c.operator === "equals" || c.operator === "contains") &&
+      fold(c.value) === fold(merchant)
+    );
+  });
+  const rule = own.find((r) => r.enabled) ?? own[0];
+  return {
+    conditions: (rule?.conditions as ConditionIn[] | undefined) ?? [
+      { field: "merchant", operator: "equals", value: merchant },
+    ],
+    off: rule !== undefined && !rule.enabled,
+  };
 }
 
 const TYPE_KEY = {

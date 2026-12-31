@@ -780,9 +780,13 @@ export const uk = {
   "txDetail.category.saveRule": "Зберегти як правило",
   "txDetail.category.saveRuleHint":
     "Нові транзакції цього мерчанта отримають цю категорію з джерелом «правило». Минулі транзакції не змінюються.",
+  "autoRule.created": "Створено правило: {merchant} → {category}",
+  "autoRule.updated": "Правило змінено: {merchant} → {category}",
+  "autoRule.limit": "Категорію збережено, але правило не створено: досягнуто найбільшої кількості правил",
+  "autoRule.undone": "Правило відмінено, категорію транзакції не змінено",
+  "autoRule.undoneChange": "Зміну правила відмінено, категорію транзакції не змінено",
+  "autoRule.undoFailed": "Правило не відмінено. Перевірте його на сторінці «Правила категорій».",
   "txDetail.category.error": "Не вдалося зберегти категорію. Спробуйте ще раз.",
-  "txDetail.category.ruleError":
-    "Категорію цієї транзакції збережено, але правило для мерчанта не створено. Створіть його в «Правила категорій».",
   "txDetail.category.applyError":
     "Категорію й правило збережено, але правило не застосовано до минулих транзакцій. Застосуйте його в «Правила категорій».",
   "txDetail.save": "Зберегти",
@@ -6427,11 +6431,12 @@ export const uk = {
   "txDetail.merchant.scope.all": "В усіх {count} транзакціях {name}",
   "txDetail.merchant.scope.allHint": "Перейменовує мерчанта для всього простору",
   "txDetail.category.edit": "Змінити категорію",
-  "txDetail.category.remember": "Запам’ятати: {merchant} → {category}",
   "txDetail.category.reviewed.one": "Змінити й у {count} уже розібраній транзакції «{merchant}»",
   "txDetail.category.reviewed.few": "Змінити й у {count} уже розібраних транзакціях «{merchant}»",
   "txDetail.category.reviewed.many": "Змінити й у {count} уже розібраних транзакціях «{merchant}»",
   "txDetail.category.reviewed.other": "Змінити й у {count} уже розібраних транзакціях «{merchant}»",
+  "txDetail.category.ruleHint":
+    "Нові транзакції «{merchant}» отримуватимуть цю категорію: правило створиться чи зміниться саме, якщо цю транзакцію не вирішує інше ваше правило.",
   "txDetail.category.reviewedHint":
     "Без цієї позначки правило діятиме лише на нові транзакції. Категорії, поставлені вручну або з файлу, не зміняться.",
   "txDetail.category.past.now.one": "Зараз у неї така категорія:",
