@@ -110,6 +110,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.debts-chart > .debts-chart-head {
   margin-block-end: var(--ws-space-4);
 }
 

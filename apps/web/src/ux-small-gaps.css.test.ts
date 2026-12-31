@@ -47,7 +47,9 @@ describe("UX guide: small gaps", () => {
   });
 
   it("the title of the chart «Залишок боргу» stands a grid step above what is under it (#2736)", () => {
-    expect(value("./debts/debts.css", ".debts-chart-head", "margin-block-end")).toBe("var(--ws-space-4)");
+    expect(value("./debts/debts.css", ".debts-chart > .debts-chart-head", "margin-block-end")).toBe(
+      "var(--ws-space-4)",
+    );
   });
 
   it("the names in the calendar legend of «Регулярні платежі» are not in capitals (#2736)", () => {
