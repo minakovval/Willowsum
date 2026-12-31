@@ -30,6 +30,10 @@ import {
   localFiles,
   releaseFlagKeys,
   requiredOperationalFlagKeys,
+  childExit,
+  placesDir,
+  placesDownload,
+  placesEnv,
   roleEnv,
   roleErasure,
 } from "./local-dev.ts";
@@ -390,5 +394,62 @@ describe("ACC-07: «Очистити всі дані» is wired in pnpm local:de
       expect(JSON.stringify(rest)).not.toContain("admin:");
       expect(rest).not.toHaveProperty("DATABASE_URL");
     }
+  });
+});
+
+describe("BUD-14: local:dev downloads the base of places beside the app", () => {
+  it("into the state directory, which the roles are told of; WS_PLACES_DOWNLOAD=off — no download", () => {
+    expect(placesDownload({}, "/repo", "/state")).toEqual([
+      "/repo/tools/places/index.mjs",
+      "download",
+      "--dir",
+      placesDir("/state"),
+    ]);
+    expect(placesDir("/state")).toBe("/state/places");
+    expect(placesDownload({ WS_PLACES_DOWNLOAD: "off" }, "/repo", "/state")).toBeNull();
+    // A cloud agent's container downloads only when told to.
+    expect(placesDownload({ CLAUDE_CODE_REMOTE: "true" }, "/repo", "/state")).toBeNull();
+    expect(
+      placesDownload({ CLAUDE_CODE_REMOTE: "true", WS_PLACES_DOWNLOAD: "on" }, "/repo", "/state"),
+    ).not.toBeNull();
+    const env = (placesDirectory?: string) =>
+      roleEnv({
+        port: 1,
+        databaseUrl: "postgres://u:p@127.0.0.1:5433/ws_dev",
+        password: "pw",
+        modules: ["categorization"],
+        path: "/bin",
+        files: { kind: "directory", dir: "/state/files" },
+        fileLinkKey: LINK_KEY,
+        kmsKeyFile: "/state/kms.key",
+        ...(placesDirectory ? { placesDir: placesDirectory } : {}),
+      });
+    expect(env(placesDir("/state"))["WS_PLACES_DIR"]).toBe("/state/places");
+    expect(env()).not.toHaveProperty("WS_PLACES_DIR");
+  });
+});
+
+describe("BUD-14: the background download as a child of local:dev", () => {
+  it("its end stops nothing; a failed one shows its last line, and while the app stops nothing is said", () => {
+    expect(childExit(1, true, true)).toBe("ignore");
+    expect(childExit(0, false, true)).toBe("ignore");
+    expect(childExit(0, true, false)).toBe("ignore");
+    expect(childExit(1, true, false)).toBe("report");
+    expect(childExit(null, true, false)).toBe("report");
+    expect(childExit(0, false, false)).toBe("stop");
+  });
+
+  it("gets PATH and, when set, the proxy and certificate variables, nothing else", () => {
+    expect(placesEnv({ PATH: "/bin", DATABASE_URL: "postgres://x", GH_TOKEN: "x" })).toEqual({
+      PATH: "/bin",
+    });
+    const network = {
+      HTTPS_PROXY: "http://proxy.invalid:1",
+      HTTP_PROXY: "http://proxy.invalid:2",
+      NO_PROXY: "localhost",
+      NODE_EXTRA_CA_CERTS: "/ca.crt",
+      SystemRoot: "C:/Windows",
+    };
+    expect(placesEnv({ PATH: "/bin", HOME: "/h", ...network })).toEqual({ PATH: "/bin", ...network });
   });
 });

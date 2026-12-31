@@ -60,7 +60,8 @@ export function extractSql(source, { rawDir, tempDir, memory = '5GB', threads = 
   const { columns, where, from } = SOURCES[source];
   const country = `upper(coalesce(${columns.cc}, ''))`;
   const only = countries ? `WHERE cc IN (${countries.map((cc) => `'${cc}'`).join(', ')})` : '';
-  return `INSTALL httpfs;
+  return `SET allow_persistent_secrets = false;
+INSTALL httpfs;
 LOAD httpfs;
 SET s3_region = 'us-west-2';
 SET memory_limit = '${memory}';
@@ -79,11 +80,17 @@ COPY (SELECT * FROM (
 `;
 }
 
-/** Runs the DuckDB CLI. The bucket is public: keys of the machine must not be sent with the requests. */
+/** What DuckDB needs of the environment: programs, its extension directory, temporary files, the network's way out. */
+const DUCKDB_ENV = /^(PATH|HOME|TMPDIR|SystemRoot|(HTTPS?|NO)_PROXY|(https?|no)_proxy|SSL_CERT_(FILE|DIR)|CURL_CA_BUNDLE|NODE_EXTRA_CA_CERTS)$/;
+
+/**
+ * Runs the DuckDB CLI. The buckets are public: nothing of the machine goes with the requests — no keys of its
+ * environment, no `~/.duckdbrc`, no secrets DuckDB had saved.
+ */
 export function extract(source, { duckdb = 'duckdb', ...options }) {
   fs.rmSync(path.join(options.rawDir, source), { recursive: true, force: true });
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('AWS_')));
-  execFileSync(duckdb, ['-bail', ':memory:'], {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => DUCKDB_ENV.test(name)));
+  execFileSync(duckdb, ['-init', '/dev/null', '-bail', ':memory:'], {
     input: extractSql(source, options),
     env,
     stdio: ['pipe', 'inherit', 'inherit'],
