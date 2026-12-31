@@ -257,8 +257,15 @@ describe("BUD-07@poc FR 23: «Змінити платіж»", () => {
     const { client, calls } = api();
     await open(client);
     type(/^Сума/, "12,345");
-    save();
+    // As on «Додати вручну»: the button waits, the reason names the field, and the field says so once left.
+    const button = screen.getByRole("button", { name: "Зберегти" });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(button.getAttribute("aria-describedby")!)!.textContent).toContain(
+      "Щоб продовжити, виправте: Сума",
+    );
+    fireEvent.blur(field(/^Сума/));
     await waitFor(() => expect(field(/^Сума/).getAttribute("aria-invalid")).toBe("true"));
+    save();
     expect(patches(calls)).toEqual([]);
   });
 
@@ -504,7 +511,7 @@ describe("BUD-07@poc FR 23: «Змінити платіж»", () => {
   it("BUD-07@poc FR 23: leaving with a changed field asks first", async () => {
     await open(api().client);
     type(/^Назва/, "Басейн");
-    fireEvent.click(screen.getByRole("link", { name: "Скасувати" }));
+    fireEvent.click(screen.getByRole("button", { name: "Скасувати" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog.textContent).toContain("Регулярний платіж не збережено.");
   });
