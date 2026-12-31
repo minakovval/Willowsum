@@ -77,6 +77,12 @@ describe("BUD-06@poc FR 7: a column against the plan", () => {
     expect(at(60)).toBe("none");
   });
 
+  it("BUD-06@poc FR 7: the marks end sooner so that the last plan keeps its currency sign", () => {
+    chart(1030, ["1811", "930", "1703", "1540"], ["1800", "1800", "1800", "1800"]);
+    expect(texts(".ws-chart-target-label")).toEqual(Array.from({ length: 4 }, () => "план 1 800 €"));
+    expect(texts(".ws-chart-target-over")).toEqual(["понад план 11 €"]);
+  });
+
   it("BUD-06@poc FR 7: at a phone's width the plan is still named above each mark", () => {
     chart(260, ["1612", "1894", "1703"], ["1700", "1780", "1840"]);
     expect(texts(".ws-chart-target-label")).toEqual(["1 700", "1 780", "1 840"]);

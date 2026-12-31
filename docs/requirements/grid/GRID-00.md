@@ -40,7 +40,7 @@
 - [web-mobile] Спільні правила: П-13, П-16, DS-09, DS-10
 - Сценарії: —
 - Модуль: —
-- [лише poc] Перевіряється: apps/web/src/shell.test.tsx, packages/ui/src/styles/grid00-css.test.ts, packages/ui/src/grid00-components.test.tsx, packages/ui/src/styles/grid00-rules-css.test.ts, packages/ui/src/grid00-rules.test.tsx, apps/web/src/browser/grid00-browsers.test.ts, apps/web/src/accounts/fin01c-accounts.test.tsx, apps/web/src/grid00-page-templates.test.ts
+- [лише poc] Перевіряється: apps/web/src/shell.test.tsx, packages/ui/src/styles/grid00-css.test.ts, packages/ui/src/grid00-components.test.tsx, packages/ui/src/styles/grid00-rules-css.test.ts, packages/ui/src/grid00-rules.test.tsx, apps/web/src/browser/grid00-browsers.test.ts, apps/web/src/accounts/fin01c-accounts.test.tsx, apps/web/src/grid00-page-templates.test.ts, apps/web/e2e/g12-tables.spec.ts
 - [лише accounts] Перевіряється: apps/web/src/shell.test.tsx, packages/ui/src/styles/grid00-css.test.ts, packages/ui/src/styles/grid00-rules-css.test.ts
 - [лише ds] Перевіряється: apps/web/src/shell.test.tsx, packages/ui/src/styles/grid00-css.test.ts, packages/ui/src/grid00-components.test.tsx, packages/ui/src/styles/grid00-rules-css.test.ts, packages/ui/src/grid00-rules.test.tsx, apps/web/src/browser/grid00-browsers.test.ts, apps/web/src/accounts/fin01c-accounts.test.tsx, apps/web/src/grid00-page-templates.test.ts
 - [web-mobile] Перевіряється: —

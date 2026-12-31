@@ -29,14 +29,15 @@ describe("DS-01@poc AC22: the bar of a budget category row has its own row", () 
     );
     const usage = container.querySelector(".ws-usage")!;
     expect(usage.getAttribute("data-state")).toBe("almost");
-    const [track, status, sub] = [...usage.children];
+    const [track, status, ...rest] = [...usage.children];
     expect(track!.className).toBe("ws-usage-track");
     // Nothing that reads is inside the bar: only the fill.
     expect(norm(track!.textContent)).toBe("");
     expect([...track!.children].map((c) => c.className)).toEqual(["ws-usage-fill"]);
     expect(status!.classList.contains("ws-status")).toBe(true);
     expect(norm(status!.textContent)).toMatch(/майже вичерпано · 86 %$/);
-    expect(sub!.className).toBe("ws-usage-sub");
+    // The word already names the share, so no second line repeats it (DS-01@PoC FR 25).
+    expect(rest).toEqual([]);
     // A column: the bar, then the status, one under the other, never side by side or stacked on each other.
     expect(rule(".ws-usage")).toMatch(/display: flex;[^}]*flex-direction: column;/);
     expect(rule(".ws-usage-track")).toContain("inline-size: 100%;");

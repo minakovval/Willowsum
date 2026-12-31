@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, ConfirmDialog, merchantInitials, PageTabs, Skeleton, Toast } from "@willowsum/ui";
+import { Button, ConfirmDialog, merchantInitials, PageTabs, Skeleton, UnsavedDialog } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { AppLayout } from "../../pages/AppLayout.tsx";
 import { LoadError } from "../../recurring/LoadError.tsx";
@@ -13,6 +13,8 @@ import { useDocumentTitle } from "../../useDocumentTitle.ts";
 import "./budget.css";
 import { loadSettings, type Account, type SettingsRow } from "./settings.ts";
 import { leave, leaveOnClick } from "../../routing/origin.ts";
+import { useUnsavedGuard } from "../../routing/useUnsavedGuard.ts";
+import { AppToast } from "../../toast/AppToast.tsx";
 
 /** The tabs of «Бюджет» the gear is on: «Бюджет» in the breadcrumbs and a delete return to the one it was opened from. */
 const BUDGET_TABS: readonly string[] = [
@@ -65,6 +67,10 @@ export function BudgetSettingsPage({ tab }: { tab: Tab }) {
   const changed = rows.filter((r) => draft.has(r.account.id) && draft.get(r.account.id) !== r.included);
   const valueOf = (r: SettingsRow) => draft.get(r.account.id) ?? r.included;
 
+  // CMP-21@ds FR 6: switches not saved are asked about before the page is left; its two tabs keep them.
+  const guard = useUnsavedGuard(changed.length > 0, OWN_SETTINGS.own);
+  const [askFailed, setAskFailed] = useState(false);
+
   const toggle = (r: SettingsRow, on: boolean) => {
     setUnsaved([]);
     setDraft((prev) => {
@@ -75,7 +81,7 @@ export function BudgetSettingsPage({ tab }: { tab: Tab }) {
     });
   };
 
-  const save = async () => {
+  const save = async (): Promise<boolean> => {
     setBusy(true);
     setUnsaved([]);
     // One PUT per account, in order; the first failure stops, so the failed and the unsent ones stay in the draft.
@@ -99,6 +105,7 @@ export function BudgetSettingsPage({ tab }: { tab: Tab }) {
     reload();
     if (failedAt >= 0) setUnsaved(changed.slice(failedAt).map((r) => r.account.name));
     else setToast((p) => ({ key: (p?.key ?? 0) + 1, text: t("planning.budget.settings.saved") }));
+    return failedAt < 0;
   };
 
   const remove = async () => {
@@ -108,6 +115,8 @@ export function BudgetSettingsPage({ tab }: { tab: Tab }) {
     setBusy(false);
     if (o.ok) {
       setConfirm(false);
+      // The budget is gone, and the draft with it.
+      guard.release();
       leave(BUDGET.path, OWN_SETTINGS);
     } else setDeleteFailed(true);
   };
@@ -243,8 +252,25 @@ export function BudgetSettingsPage({ tab }: { tab: Tab }) {
         error={deleteFailed ? t("planning.budget.settings.delete.error") : undefined}
         onConfirm={() => void remove()}
       />
+      <UnsavedDialog
+        open={guard.pending !== null}
+        subject="budgetSettings"
+        canSave
+        busy={busy}
+        busyLabel={t("planning.budget.settings.save")}
+        error={askFailed ? t("dialog.unsaved.saveError") : undefined}
+        onKeep={() => {
+          setAskFailed(false);
+          guard.keep();
+        }}
+        onDiscard={guard.proceed}
+        onSave={() => {
+          setAskFailed(false);
+          void save().then((ok) => (ok ? guard.proceed() : setAskFailed(true)));
+        }}
+      />
       {toast ? (
-        <Toast
+        <AppToast
           key={toast.key}
           text={toast.text}
           closeLabel={t("shell.close")}

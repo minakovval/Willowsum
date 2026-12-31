@@ -25,8 +25,8 @@ export interface UsageStatusProps {
 
 /**
  * DS-23@PoC family А «Шкала використання ліміту»: a 6 px pill bar on `surface-300` and under it the state's marker
- * and word (and «N %» for «майже вичерпано»), then the second smaller line «N % ліміту» (the remainder) or «N % понад ліміт» (the overspend), a whole
- * percent of the limit. The fill is the gradient `usage-0` … `usage-95` at the percent; an optional
+ * and word (and «N %» for «майже вичерпано»), then the second smaller line «використано N % ліміту» (the share the bar
+ * shows) or «N % понад ліміт» (the overspend), a whole percent of the limit; «майже вичерпано» has no second line. The fill is the gradient `usage-0` … `usage-95` at the percent; an optional
  * category that is spent exactly is `over-1`; an overspend is a full bar and a tail past it, a shade `over-1` …
  * `over-8` by the share of the overspend in the optional limits. The gradient and the shades paint the bar only,
  * never the marker, the word or the sum. A mandatory category at its limit is grey (`ink-muted`).
@@ -45,11 +45,6 @@ export function UsageStatus({
   const state = usageState(spent, limit, mandatory);
   const percent = usagePercent(spent, limit);
   const level = state === "over" ? overLevel(new Decimal(spent).minus(limit), optionalLimits) : undefined;
-  // The second line: the remainder as a share of the limit, or the overspend as a share of the limit (whole percent).
-  const wholePercent = formatPercent(
-    locale,
-    new Decimal("100").minus(percent).abs().toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0),
-  );
   const fillWidth = `${Decimal.min(100, Decimal.max(0, percent)).toFixed(2)}%`;
   const fillColor =
     state === "over"
@@ -64,10 +59,18 @@ export function UsageStatus({
     ? { inlineSize: `calc(var(--ws-space-1) * ${level})`, backgroundColor: `var(--ws-over-${level})` }
     : undefined;
   const tip = state === "over" ? overTip : undefined;
+  // The second line says what the bar shows. «майже вичерпано · N %» already names the share, so it has none.
+  const whole = (value: Decimal, rounding: Parameters<Decimal["toDecimalPlaces"]>[1]) =>
+    formatPercent(locale, value.toDecimalPlaces(0, rounding).toFixed(0));
   const sub =
     state === "over"
-      ? t("status.usage.overLimit", { percent: wholePercent })
-      : t("status.usage.ofLimit", { percent: wholePercent });
+      ? t("status.usage.overLimit", { percent: whole(percent.minus(100), Decimal.ROUND_HALF_UP) })
+      : state === "almost"
+        ? undefined
+        : t("status.usage.ofLimit", {
+            // Down, so «100 %» waits for the whole limit; anything spent is at least «1 %».
+            percent: whole(percent.gt(0) ? Decimal.max("1", percent) : new Decimal("0"), Decimal.ROUND_DOWN),
+          });
   const money = (v: DecimalInput) => formatMoney(locale, new Decimal(v).toFixed(2), currency ?? "");
   const over = new Decimal(spent).minus(limit);
   const speak: Record<string, string | number | boolean> =
@@ -106,7 +109,7 @@ export function UsageStatus({
           state === "almost" ? { percent: formatPercent(locale, almostPercent(spent, limit)) } : undefined
         }
       />
-      <span className="ws-usage-sub">{sub}</span>
+      {sub ? <span className="ws-usage-sub">{sub}</span> : null}
     </div>
   );
 }

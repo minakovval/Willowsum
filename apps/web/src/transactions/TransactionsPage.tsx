@@ -538,7 +538,7 @@ function TransactionsList({
             ) : null}
             <Table
               caption={t(TRANSACTIONS.label)}
-              className="tx-table"
+              className="tx-table ws-sticky-head"
               columns={columns}
               rows={ready.rows.map((row) => transactionTableRow(t, locale, row, openId !== null))}
               sort={{ key: view.sort.column, direction: view.sort.direction }}

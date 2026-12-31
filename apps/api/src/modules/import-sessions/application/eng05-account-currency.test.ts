@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import { isolatedStatementParser, type EngineAnswers, type EngineInput } from "../../file-parsers/index.ts";
 import { reparseGuarded } from "../adapters/http/reparse-routes.ts";
 import { eventsInAccountCurrency } from "./account-currency.ts";
+import { currencyFieldsOf, currencyReadings } from "./account-currency-service.ts";
+import { accountRows } from "./account-rows.ts";
 import type { BatchFile, BatchHandOff } from "./batches.ts";
 import { AnswersRefused, reopenedByAccount } from "./engine-answers.ts";
 import { engineReadingOf } from "./engine-reading.ts";
@@ -613,5 +615,50 @@ describe("ENG-08@engine FR 7: the balance typed for the file", () => {
     await expect(reparseGuarded(() => Promise.reject(refused))).rejects.toMatchObject({
       code: "IMPORT_PARSE_INVALID",
     });
+  });
+});
+
+/** No balance proves a sum to be the account's; only the names of the columns say a currency. */
+const headed = (account: string, purchase: string) =>
+  encode(
+    [
+      `Date;Description;MCC;${account};${purchase};Operation currency`,
+      ...CENTS.map((cents, at) => {
+        const amount = (cents / 100).toFixed(2);
+        const code = at % 3 === 2 ? "EUR" : "UAH";
+        const bought = code === "EUR" ? `${at + 2}.00` : amount;
+        return `${13 + at}.04.2026;Shop ${at};5411;${amount};${bought};${code}`;
+      }),
+    ].join("\n"),
+  );
+
+describe("ENG-05@engine FR 2, FR 3: a code in a sum column's name reaches «Рахунки» as an order of choices", () => {
+  const fieldsOf = async (bytes: Uint8Array) => {
+    const w = await world(bytes);
+    const rows = accountRows(await w.tx.reviews(BATCH), await w.tx.decisions(BATCH));
+    const readings = await currencyReadings(w.tx, async (_purpose, sealed) => sealed, BATCH, rows, []);
+    return { row: rows[0]!, fields: currencyFieldsOf(rows[0]!, readings, new Map()) };
+  };
+
+  it("ENG-05@engine FR 3: hryvnia is offered first; no currency is read or selected", async () => {
+    const { row, fields } = await fieldsOf(headed('"Card currency amount, (UAH)"', "Operation amount"));
+    expect(row.currency).toBeNull();
+    expect(fields).toMatchObject({
+      currencyBasis: "unknown",
+      multiCurrency: false,
+      currencyHints: ["UAH"],
+    });
+    expect(fields.currency ?? null).toBeNull();
+  });
+
+  it("ENG-05@engine FR 2: names of two currencies give both, the purchase's last", async () => {
+    const { fields } = await fieldsOf(headed("Card currency amount (UAH)", "Transaction amount (EUR)"));
+    expect(fields.currencyHints).toEqual(["UAH", "EUR"]);
+  });
+
+  it("ENG-05@engine FR 3: names that print no code give no hint", async () => {
+    const { fields } = await fieldsOf(headed("Card currency amount", "Operation amount"));
+    expect(fields.currencyBasis).toBe("unknown");
+    expect(fields).not.toHaveProperty("currencyHints");
   });
 });

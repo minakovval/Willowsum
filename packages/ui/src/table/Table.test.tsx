@@ -238,8 +238,12 @@ describe("CMP-26@poc Table", () => {
         columns: COLUMNS.map((c) => (c.key === "when" ? { ...c, sortTitle: "Сортувати за: дата і час" } : c)),
       }),
     );
-    expect(screen.getByRole("button", { name: /^Дата і час/ }).title).toBe("Сортувати за: дата і час");
-    expect(screen.getByRole("button", { name: /^Рахунок/ }).hasAttribute("title")).toBe(false);
+    const sort = screen.getByRole("button", { name: /^Дата і час/ });
+    fireEvent.mouseEnter(sort);
+    expect(screen.getByRole("tooltip").textContent).toBe("Сортувати за: дата і час");
+    // Our tooltip, never the system one; a heading without a text has neither.
+    expect(sort.hasAttribute("title")).toBe(false);
+    expect(screen.getByRole("button", { name: /^Рахунок/ }).hasAttribute("aria-describedby")).toBe(false);
   });
 
   it("CMP-26@poc FR «Стани»: loading is a skeleton of rows (CMP-22), busy, with no table", () => {

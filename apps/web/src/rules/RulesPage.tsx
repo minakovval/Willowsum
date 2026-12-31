@@ -9,7 +9,6 @@ import {
   Icon,
   IconButton,
   Skeleton,
-  Toast,
   Link,
 } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
@@ -21,6 +20,7 @@ import { MergeOffer } from "./merge/MergeOffer.tsx";
 import { RuleDialog, type Saved } from "./RuleDialog.tsx";
 import { RunNotice } from "./RunNotice.tsx";
 import "./rules.css";
+import { AppToast } from "../toast/AppToast.tsx";
 
 /**
  * S-197 «Гроші › Транзакції › Правила» (BUD-14@PoC c), FR 4, 8, 10, 11, 15; canvas PocMoneyRules and its «Тексти»
@@ -371,7 +371,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
         onConfirm={() => open.kind === "delete" && remove(open.rule)}
       />
       {toast ? (
-        <Toast
+        <AppToast
           key={toast.key}
           text={toast.text}
           closeLabel={t("shell.close")}

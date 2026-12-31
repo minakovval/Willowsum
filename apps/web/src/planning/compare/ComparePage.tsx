@@ -3,6 +3,7 @@ import {
   currencySymbolOf,
   formatDelta,
   formatMoneyWhole,
+  isBelowUnit,
   useI18n,
   type Locale,
   type MessageKey,
@@ -404,6 +405,13 @@ function Tables({
   const requested = base.base.startsWith("avg") ? Number(base.base.slice(3)) : 0;
   const money = (m: { amount: string; currency: string }) => formatMoneyWhole(locale, m.amount, m.currency);
   const dash = t(K("dash"));
+  // What is left of the plan has no arrow and no sign; below one unit it reads like a change («менше 1 €»).
+  const left = (m: { amount: string; currency: string }) => {
+    const amount = m.amount.replace(/^-/, "");
+    return isBelowUnit(amount)
+      ? t("delta.belowUnit", { value: money({ ...m, amount: "1" }) })
+      : money({ ...m, amount });
+  };
 
   // FR 12: a period that has not ended says so, and no difference reads as if it had (guide 19.5).
   const running = compare.inProgress;
@@ -452,14 +460,7 @@ function Tables({
       ),
       planDiff: notYet(r.planDifference) ? (
         // What is left of the plan: the API's amount without its sign, no arrow, no percent, no «better».
-        <span className="ws-muted">
-          {t(K("running.left"), {
-            amount: money({
-              ...r.planDifference!.amount,
-              amount: r.planDifference!.amount.amount.replace(/^-/, ""),
-            }),
-          })}
-        </span>
+        <span className="ws-muted">{t(K("running.left"), { amount: left(r.planDifference!.amount) })}</span>
       ) : (
         <ChangeCell change={r.planDifference} />
       ),
@@ -537,7 +538,7 @@ function Tables({
             {compare.largest.map((l, i) => {
               const diff = l.transactions.base === null ? 0 : l.transactions.current - l.transactions.base;
               const f = formatDelta(locale, {
-                amount: { value: l.difference.amount, currency: l.difference.currency, digits: 2 },
+                amount: { value: l.difference.amount, currency: l.difference.currency, belowUnit: true },
               });
               return (
                 <li key={i}>
@@ -604,7 +605,7 @@ export function ChangeCell({ change, short = false }: { change: Change | null; s
       </span>
     );
   const f = formatDelta(locale, {
-    amount: { value: change.amount.amount, currency: change.amount.currency, digits: 2 },
+    amount: { value: change.amount.amount, currency: change.amount.currency, belowUnit: true },
     // The percentage carries the sign of the arrow: DS-04 leaves out a part that moves the other way.
     ...(change.percent !== null && !short
       ? { percent: change.direction === "down" ? `-${change.percent}` : change.percent }

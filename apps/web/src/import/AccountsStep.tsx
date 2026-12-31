@@ -816,6 +816,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           fact={editedFact}
           rowCount={edited.row.rowCount}
           fileCurrencies={joinedCurrencies(edited.row, step.rows, choices)}
+          hints={edited.row.currencyHints}
           spaceCurrency={step.spaceCurrency}
           onPreview={(choice) => step.previewCurrency(edited.id, choice)}
           onApply={(choice) => step.applyCurrency(edited.id, choice)}

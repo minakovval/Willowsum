@@ -1088,6 +1088,23 @@
   display: block;
 }
 
+/* ux-guide 1.4: a table whose headings stay on the screen. The collapsed border scrolls away with the table; the line
+   under a stuck heading is its own. Where the headings stick, the page decides. */
+.ws-sticky-head thead th {
+  box-shadow: inset 0 -1px var(--ws-line);
+}
+
+/* DS-14 FR 7, ux-guide 13.6: the 16 px box of a table row is hit on 44 × 44 px; nothing moves. */
+.ws-dtable .ws-row-check::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: var(--ws-touch-target);
+  block-size: var(--ws-touch-target);
+  transform: translate(-50%, -50%);
+}
+
 /* A row whose record opens by a link in one of its cells (CMP-27 RowOpenArea): the link's ::after covers the row. */
 .ws-dtable-row:has(.ws-row-open) {
   position: relative;
@@ -6036,6 +6053,19 @@ button.ws-calendar-title:focus-visible,
 
 .ws-toast-stack > .ws-toast {
   position: static;
+}
+
+/* CMP-20@ds FR 4, AC11: the success stands above an open error, whichever was raised first. */
+.ws-toast-stack > .ws-toast[data-tone="error"] {
+  order: 1;
+}
+
+/*
+ * #2719: a message never covers the buttons of an open `Popover` (layer 30): while one is open the messages lie on
+ * the layer of the sticky parts, under it, and return to `layer-toast` when it closes.
+ */
+:root:has(.ws-popover) .ws-toast-stack {
+  z-index: var(--ws-layer-sticky);
 }
 
 .ws-toast-marker {
