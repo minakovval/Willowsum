@@ -54,3 +54,19 @@ test("IMP-04@main-flows FR 4: at 1280 px no description and no chosen «Взят
   });
   expect(cut).toEqual([]);
 });
+
+test("IMP-04@main-flows FR 3: at 1280 px every date of the comparison stands on one line", async ({
+  page,
+}) => {
+  await page.goto("/#/gallery/tokens");
+  const section = page.locator("#g-reimport").locator("xpath=ancestor::section[1]");
+  await section.scrollIntoViewIfNeeded();
+  const dates = section.locator(".imp-reimport-date");
+  await expect(dates).toHaveCount(9);
+  const lines = await dates.evaluateAll((all) =>
+    all.map((e) =>
+      Math.round(e.getBoundingClientRect().height / Number(getComputedStyle(e).lineHeight.replace("px", ""))),
+    ),
+  );
+  expect(lines).toEqual(Array(9).fill(1));
+});

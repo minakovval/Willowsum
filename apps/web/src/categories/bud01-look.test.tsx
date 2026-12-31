@@ -1,7 +1,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { CategoryChip, CategorySelect } from "@willowsum/ui";
-import type { CategoryGroups } from "../transactions/list.ts";
+import type { CategoryGroups } from "../import/doneApi.ts";
 import { categoriesOf } from "../transactions/review.ts";
 import { choicesOf } from "../transactions/ReviewQueue.tsx";
 import { categoryIndex } from "./look.ts";

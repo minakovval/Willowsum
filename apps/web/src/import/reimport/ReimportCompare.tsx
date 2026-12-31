@@ -178,25 +178,25 @@ export function ReimportCompare(props: {
                 { id: "books", label: t("reimport.side.books") },
               ]}
               columns={[
-                { key: "row", label: t("reimport.col.row"), width: "9%" },
-                { key: "sDate", label: t("reimport.col.date"), side: "sheet", width: "10%" },
-                { key: "sText", label: t("reimport.col.text"), side: "sheet", width: "15%" },
+                { key: "row", label: t("reimport.col.row"), width: "8%" },
+                { key: "sDate", label: t("reimport.col.date"), side: "sheet", width: "12%" },
+                { key: "sText", label: t("reimport.col.text"), side: "sheet", width: "14%" },
                 {
                   key: "sAmount",
                   label: t("reimport.col.amount"),
                   side: "sheet",
                   type: "amount",
-                  width: "10%",
+                  width: "9.5%",
                 },
                 { key: "sCategory", label: t("reimport.col.category"), side: "sheet", width: "9%" },
-                { key: "bDate", label: t("reimport.col.date"), side: "books", width: "10%" },
-                { key: "bText", label: t("reimport.col.text"), side: "books", width: "14%" },
+                { key: "bDate", label: t("reimport.col.date"), side: "books", width: "12%" },
+                { key: "bText", label: t("reimport.col.text"), side: "books", width: "13%" },
                 {
                   key: "bAmount",
                   label: t("reimport.col.amount"),
                   side: "books",
                   type: "amount",
-                  width: "10%",
+                  width: "9.5%",
                 },
                 { key: "decision", label: t("reimport.col.take"), type: "decision", width: "13%" },
               ]}
