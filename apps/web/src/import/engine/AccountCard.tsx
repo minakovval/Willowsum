@@ -27,6 +27,10 @@ export function AccountCard(props: {
   /** The account shown is the server's offer the person has not chosen. */
   suggested: boolean;
   variants: readonly CardVariant[];
+  /** The words of the button that shows the selects; null — there is nothing else to choose. */
+  other: string | null;
+  /** IMP-08@main-flows FR 22: a card with nothing to ask is one line; null — the whole card. */
+  line: { readonly text: string; readonly onOpen: () => void } | null;
   /** «Інший рахунок або валюта»: the selects of the step are shown in `decision`. */
   manual: boolean;
   onManual: (open: boolean) => void;
@@ -46,6 +50,24 @@ export function AccountCard(props: {
     change.current?.querySelector("button")?.focus();
   });
   const open = answer === null || changing;
+  if (props.line)
+    return (
+      <section className="ws-card imp-q" aria-label={name}>
+        <h3>
+          <bdi>{name}</bdi>
+        </h3>
+        <p className="imp-note">{props.details}</p>
+        <div className="imp-card-line">
+          <span>{props.line.text}</span>
+          <Button
+            variant="quiet"
+            label={t("importCard.change")}
+            ariaLabel={t("importAccounts.engine.change", { name })}
+            onClick={props.line.onOpen}
+          />
+        </div>
+      </section>
+    );
   return (
     <section className="ws-card imp-q" aria-label={name}>
       <h3>
@@ -68,36 +90,36 @@ export function AccountCard(props: {
           />
         </div>
       ) : null}
-      {open ? (
-        <>
-          <ChoiceGroup mode="action" label={t("importAccounts.engine.choose", { name })}>
-            <div className="imp-card-variants">
-              {props.variants.map((v) => (
-                <ChoiceCard
-                  key={v.key}
-                  onChoose={() => {
-                    picked.current = true;
-                    setChanging(false);
-                    props.onManual(false);
-                    v.onPick();
-                  }}
-                >
-                  <span className="imp-card-option">
-                    <strong>{v.label}</strong>
-                    {v.note ? <span className="imp-note">{v.note}</span> : null}
-                  </span>
-                </ChoiceCard>
-              ))}
-            </div>
-          </ChoiceGroup>
-          <div>
-            <Button
-              label={t("importAccounts.engine.other")}
-              ariaLabel={`${t("importAccounts.engine.other")}: ${name}`}
-              onClick={() => props.onManual(!props.manual)}
-            />
+      {open && props.variants.length > 0 ? (
+        <ChoiceGroup mode="action" label={t("importAccounts.engine.choose", { name })}>
+          <div className="imp-card-variants">
+            {props.variants.map((v) => (
+              <ChoiceCard
+                key={v.key}
+                onChoose={() => {
+                  picked.current = true;
+                  setChanging(false);
+                  props.onManual(false);
+                  v.onPick();
+                }}
+              >
+                <span className="imp-card-option">
+                  <strong>{v.label}</strong>
+                  {v.note ? <span className="imp-note">{v.note}</span> : null}
+                </span>
+              </ChoiceCard>
+            ))}
           </div>
-        </>
+        </ChoiceGroup>
+      ) : null}
+      {open && props.other !== null ? (
+        <div>
+          <Button
+            label={props.other}
+            ariaLabel={`${props.other}: ${name}`}
+            onClick={() => props.onManual(!props.manual)}
+          />
+        </div>
       ) : null}
       {props.decision}
       {props.children}

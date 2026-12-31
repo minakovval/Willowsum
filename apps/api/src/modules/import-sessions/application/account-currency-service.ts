@@ -1,5 +1,11 @@
 import { Decimal } from "@willowsum/domain-kernel";
-import { accountCurrencyHints, type StatementEvent } from "../../file-parsers/index.ts";
+import {
+  accountCurrencyHints,
+  headerCurrencyColumn,
+  headerCurrencyHints,
+  purchaseCurrencyCounts,
+  type StatementEvent,
+} from "../../file-parsers/index.ts";
 import { accountBalanceOf, type AccountBalanceStatus } from "./account-balances.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import {
@@ -55,8 +61,36 @@ const choiceAt = (decisions: readonly Decided[], fileId: string, key: string): C
   return d?.kind === "account-currency" ? { currency: d.currency, multiCurrency: d.multiCurrency } : null;
 };
 
-/** A row's reading, with the codes to offer first while its currency is unknown. */
-type CurrencyReadingRow = CurrencyReading & { readonly currencyHints?: readonly string[] };
+/** A row's reading, with what to offer while its currency is unknown or was the person's to say. */
+type CurrencyReadingRow = CurrencyReading & {
+  readonly currencyHints?: readonly string[];
+  /** The hints no column's name prints: a sign, a format or the lines around the table show them. */
+  readonly currencyHintsShown?: readonly string[];
+  /** The column that prints the one hint. */
+  readonly currencyHintColumn?: string;
+  readonly purchaseCurrencies?: readonly { readonly currency: string; readonly count: number }[];
+};
+
+/**
+ * ENG-05@engine FR 2, FR 3: a code in a sum column's name orders the choices of a currency nothing tells; the rows of a
+ * purchase currency are counted only for a file of one account (the columns are the table's, not an account's).
+ */
+function offered(sealed: SealedParse, read: CurrencyReading, oneAccount: boolean) {
+  const engine = sealed.engine;
+  if (!engine || (read.currencyBasis !== "unknown" && read.currencyBasis !== "chosen")) return {};
+  const hints = accountCurrencyHints(engine);
+  const named = headerCurrencyHints(engine);
+  // Only a code printed in a column's name may be selected beforehand, and only while the file shows no other currency.
+  const column = hints.length === 1 && named.length === 1 ? headerCurrencyColumn(engine, named[0]!) : null;
+  const shown = hints.filter((code) => !named.includes(code));
+  const purchases = oneAccount ? purchaseCurrencyCounts(engine) : [];
+  return {
+    ...(hints.length > 0 && { currencyHints: hints }),
+    ...(shown.length > 0 && { currencyHintsShown: shown }),
+    ...(column !== null && { currencyHintColumn: shownText(column) }),
+    ...(purchases.length > 0 && { purchaseCurrencies: purchases }),
+  };
+}
 
 /**
  * How the file itself (or the person's choice) reads the currency of each row of the step, by the row's first file; a row
@@ -78,10 +112,8 @@ export async function currencyReadings(
       if (row.parts[0]!.fileId !== fileId) continue;
       const key = row.parts[0]!.key ?? OWN_ACCOUNT;
       const read = currencyReadingOf(sealed, key, choiceAt(decisions, fileId, key), null);
-      // ENG-05@engine FR 2, FR 3: a code in a sum column's name orders the choices of a currency nothing tells.
-      const hints =
-        read.currencyBasis === "unknown" && sealed.engine ? accountCurrencyHints(sealed.engine) : [];
-      out.set(row, hints.length > 0 ? { ...read, currencyHints: hints } : read);
+      const oneAccount = rows.filter((r) => r.parts[0]!.fileId === fileId).length === 1;
+      out.set(row, { ...read, ...offered(sealed, read, oneAccount) });
     }
   }
   return out;

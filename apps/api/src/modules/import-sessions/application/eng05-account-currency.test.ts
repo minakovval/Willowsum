@@ -651,9 +651,19 @@ describe("ENG-05@engine FR 2, FR 3: a code in a sum column's name reaches «Ра
     expect(fields.currency ?? null).toBeNull();
   });
 
+  it("ENG-05@engine FR 3: the one hint comes with the column's name, and the purchases are counted by currency", async () => {
+    const { fields } = await fieldsOf(headed('"Card currency amount, (UAH)"', "Operation amount"));
+    expect(fields.currencyHintColumn).toBe("Card currency amount, (UAH)");
+    expect(fields.purchaseCurrencies).toEqual([
+      { currency: "UAH", count: 6 },
+      { currency: "EUR", count: 2 },
+    ]);
+  });
+
   it("ENG-05@engine FR 2: names of two currencies give both, the purchase's last", async () => {
     const { fields } = await fieldsOf(headed("Card currency amount (UAH)", "Transaction amount (EUR)"));
     expect(fields.currencyHints).toEqual(["UAH", "EUR"]);
+    expect(fields).not.toHaveProperty("currencyHintColumn");
   });
 
   it("ENG-05@engine FR 3: a sign in the name of the sum column is offered first and read into no row", async () => {

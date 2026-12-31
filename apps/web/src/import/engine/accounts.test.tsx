@@ -212,7 +212,7 @@ describe("ENG-08@engine: the step «Рахунки» of a file read by the new e
     const { client, sent } = api();
     renderAt(at, client);
     const first = await card("…4417");
-    expect(first.getByText(/48 (рядків|транзакцій)/)).toBeTruthy();
+    expect(first.getByText(/48 операцій/)).toBeTruthy();
     expect(await first.findByText("Corner shop")).toBeTruthy();
     expect(first.getByText("Corner shop").tagName).toBe("BDI");
     const second = await card("Savings");
@@ -332,7 +332,7 @@ describe("ENG-08@engine: the step «Рахунки» of a file read by the new e
     });
     renderAt(at, client);
     const one = await card("Card ··4417");
-    expect(one.getByText(/7 (рядків|транзакцій)/)).toBeTruthy();
+    expect(one.getByText(/7 операцій/)).toBeTruthy();
     expect(await one.findByText("Deposit")).toBeTruthy();
   });
 

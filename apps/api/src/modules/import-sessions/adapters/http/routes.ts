@@ -1445,12 +1445,19 @@ async function walletsOfTargets(
   return walletsOf(ctx, ids);
 }
 
-const mutableHints = <T extends { readonly currencyHints?: readonly string[] }>({
+const mutableHints = <
+  T extends {
+    readonly currencyHints?: readonly string[];
+    readonly purchaseCurrencies?: readonly { readonly currency: string; readonly count: number }[];
+  },
+>({
   currencyHints,
+  purchaseCurrencies,
   ...rest
 }: T) => ({
   ...rest,
   ...(currencyHints && { currencyHints: [...currencyHints] }),
+  ...(purchaseCurrencies && { purchaseCurrencies: purchaseCurrencies.map((p) => ({ ...p })) }),
 });
 
 /** Exported for the tests that check the step's rows against the route (IMP-02@main-flows FR 3). */
@@ -1535,6 +1542,10 @@ export const accountRowSchema = z.object({
    * of the choices only: none is proven or selected. Absent — the names print none.
    */
   currencyHints: z.array(z.string()).optional(),
+  /** ENG-05@engine FR 3: the name of the column that prints the one hint, shown and account numbers masked. */
+  currencyHintColumn: z.string().optional(),
+  /** Rows per currency of a purchase column, of a file of one account; absent — the file has none. */
+  purchaseCurrencies: z.array(z.object({ currency: z.string(), count: z.number().int() })).optional(),
   /**
    * IMP-08@main-flows FR 21: set on one row of several files of one account (`parts`): «proven» — the balances agree at
    * every border; «offered» — the person joined them though something is not proven (`reasons`). `gaps`: days between

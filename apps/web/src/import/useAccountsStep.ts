@@ -190,6 +190,9 @@ export function useAccountsStep(
   /** The regrouping and the reading of the step in flight: neither draws or sends over the other. */
   const grouping = useRef<Promise<void>>(Promise.resolve());
   const reading = useRef<Promise<void>>(Promise.resolve());
+  /** Who waits for the next reading of the step, and the one a currency asked for. */
+  const rereads = useRef<(() => void)[]>([]);
+  const redrawn = useRef<Promise<void>>(Promise.resolve());
   /** The rows with an offer to join: their defaults are saved on leaving only, so the offer stays after a reload. */
   const held = useRef(new Set<string>());
   const [view, setView] = useState<AccountsView>({ kind: "loading" });
@@ -465,6 +468,7 @@ export function useAccountsStep(
 
   useEffect(() => {
     let live = true;
+    const waiting = rereads.current.splice(0);
     let drawn = () => {};
     reading.current = new Promise((done) => {
       drawn = done;
@@ -597,11 +601,18 @@ export function useAccountsStep(
           if (kept) initial.set(id, kept);
         } else if (isEngineRow(row, read.data)) {
           // ENG-08@engine FR 4: nothing is chosen beforehand; only the server's sure offer (IMP-08@engine FR 2).
+          // IMP-08@main-flows FR 22: in a space with no account there is nothing to choose: the account is made.
           const sure = proposedOf(row, a.data);
+          const balances = offeredBalance(row);
           const d: Choice | undefined =
-            kept ?? (sure?.proposal.sure ? { action: "existing", accountId: sure.account.id } : undefined);
+            kept ??
+            (a.data.length === 0 && may && row.name
+              ? { action: "create", byDefault: true, ...(balances ? { balances } : {}) }
+              : sure?.proposal.sure
+                ? { action: "existing", accountId: sure.account.id }
+                : undefined);
           if (!d) continue;
-          if (!kept) suggested.current.add(id);
+          if (!kept && d.action === "existing") suggested.current.add(id);
           initial.set(id, d);
           if (complete(d, row)) fresh.set(id, d);
         } else if (!row.awaitsConfirmation) {
@@ -645,7 +656,10 @@ export function useAccountsStep(
       const last = save(sorted, fresh);
       drawn();
       await last;
-    })().finally(drawn);
+    })().finally(() => {
+      drawn();
+      for (const done of waiting) done();
+    });
     return () => {
       live = false;
     };
@@ -741,7 +755,7 @@ export function useAccountsStep(
   /** FR 7: what another currency of the row's account would change; nothing is stored. */
   const previewCurrency = useCallback(
     async (id: string, choice: CurrencyChoiceInput): Promise<Outcome<CurrencyPreview>> => {
-      const row = rows.find((x) => rowId(x) === id)!;
+      const row = was.current.find((x) => rowId(x) === id)!;
       const keys = keysOf(row);
       const asked = ++previews.current;
       const all = await Promise.all(
@@ -754,7 +768,7 @@ export function useAccountsStep(
         previewed.current = all.flatMap((o, i) => (o.ok ? [[keys[i]!.fileId, o.data] as const] : []));
       return { ok: true, data: joined(all.flatMap((o) => (o.ok ? [o.data] : []))) };
     },
-    [api, batchId, rows],
+    [api, batchId],
   );
   /**
    * FR 7: saves the choice after the saves before it, then reads the rows again (the file is read with the choice). The
@@ -762,6 +776,7 @@ export function useAccountsStep(
    */
   const applyCurrency = useCallback(
     async (id: string, choice: CurrencyChoiceInput): Promise<Outcome<unknown>> => {
+      const rows = was.current;
       const row = rows.find((x) => rowId(x) === id)!;
       await saved();
       const out = await bounded(saveAccountDecisions(api, batchId, currencyDecisions(keysOf(row), choice)));
@@ -790,6 +805,7 @@ export function useAccountsStep(
           const listed = byId(next);
           put(new Map([...current.current].filter(([at, c]) => keptChoice(c, at, prior, listed))));
         }
+        was.current = next;
         setRows(next);
         anew.current = null;
         const had = current.current.get(id);
@@ -797,14 +813,41 @@ export function useAccountsStep(
         if (mine && mine !== had) put(new Map(current.current).set(id, mine));
         if (again && mine && complete(mine, again) && !again.offer) void save(next, new Map([[id, mine]]));
         // The new engine read the file again: the next answer needs its new parse.
-        if (reread) setRound((n) => n + 1);
+        if (reread) {
+          redrawn.current = new Promise((done) => rereads.current.push(done));
+          setRound((n) => n + 1);
+        }
       } catch {
         if (alive.current)
           setView({ kind: "error", failure: failureOf({ ok: false, kind: "network" }), where: "rows" });
       }
       return out;
     },
-    [api, batchId, rows, engine, save, saved, put, settled, onAnswered],
+    [api, batchId, engine, save, saved, put, settled, onAnswered],
+  );
+  /**
+   * IMP-08@main-flows FR 22: the currencies picked on the cards, saved by «Далі» one row after another, each read before
+   * the next one. False — the server did not take one: said, and the step stays.
+   */
+  const giveCurrencies = useCallback(
+    async (picked: readonly (readonly [string, string])[]): Promise<boolean> => {
+      setSaveFailed(null);
+      for (const [id, currency] of picked) {
+        const choice = { currency, multiCurrency: false };
+        previewed.current = [];
+        // What the choice reopens or takes away is told, as the dialog of the currency tells it.
+        const seen = await previewCurrency(id, choice);
+        const out = seen.ok ? await applyCurrency(id, choice) : seen;
+        if (!alive.current) return false;
+        if (!out.ok) {
+          if (!isReadAgain(out)) setSaveFailed(saveFailureOf(out));
+          return false;
+        }
+        await redrawn.current;
+      }
+      return alive.current;
+    },
+    [previewCurrency, applyCurrency],
   );
 
   /**
@@ -989,24 +1032,24 @@ export function useAccountsStep(
         const again = [...new Set([...unsaved.current, ...held.current, ...left])].flatMap(
           (id): [string, Choice][] => {
             const c = current.current.get(id);
-            const row = rows.find((x) => rowId(x) === id);
+            const row = was.current.find((x) => rowId(x) === id);
             return c && row && complete(c, row) ? [[id, c]] : [];
           },
         );
-        void save(rows, new Map(again));
+        void save(was.current, new Map(again));
       }
       await saved();
       leaving.current = false;
       // «Розділити»/«Об’єднати» pressed while this waited: it is not left behind.
       if (!alive.current || busy.current || unsaved.current.size > 0) return;
       if (
-        shownRows(rows, current.current, fallbackRef.current).every((s) =>
+        shownRows(was.current, current.current, fallbackRef.current).every((s) =>
           complete(current.current.get(s.id), s.row),
         )
       )
         go();
     },
-    [rows, save, saved, put],
+    [save, saved, put],
   );
 
   /**
@@ -1053,6 +1096,7 @@ export function useAccountsStep(
     spaceCurrency: fallback,
     previewCurrency,
     applyCurrency,
+    giveCurrencies,
     waiting,
     facts,
     choose,

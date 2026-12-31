@@ -23150,6 +23150,7 @@ export interface operations {
                             /** @enum {string} */
                             currencyBasis?: "chosen" | "column" | "header" | "equal-amounts" | "account" | "unknown";
                             currencyBasisColumn?: string | null;
+                            currencyHintColumn?: string;
                             currencyHints?: string[];
                             decision: ("existing" | "merge" | "skip" | "create") | null;
                             into: string | null;
@@ -23192,6 +23193,10 @@ export interface operations {
                                 }[];
                                 sure: boolean;
                             } | null;
+                            purchaseCurrencies?: {
+                                count: number;
+                                currency: string;
+                            }[];
                             reissuedOf: string[];
                             rowCount: number | null;
                             /** @enum {string} */

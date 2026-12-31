@@ -43,6 +43,7 @@ import { masked } from "./plain.ts";
 import { capped, tableGroups } from "./status.ts";
 import { shownWords, textDigest } from "./text.ts";
 import { BY_RECORD, readTable, type TableRead } from "./table.ts";
+import { headerKind, mentionOf } from "../../domain/engine/currency/mention.ts";
 import type {
   EngineAnswers,
   EngineInput,
@@ -715,6 +716,24 @@ function saysMore(result: SearchResult, column: number, cell: string): boolean {
   return result.columns[column]?.value === "direction" && sideOfWord(cell) === null;
 }
 
+/** ENG-05@engine FR 3: how many rows of the table print each currency of a column not named as the account's. */
+function purchaseCodesOf(
+  cells: Source["cells"],
+  header: number | null,
+  result: NonNullable<TableRead["result"]>,
+): readonly { code: string; records: number }[] {
+  const columns = result.columns.flatMap((rule, at) =>
+    rule.value === "currency" && !(header !== null && headerKind(cells[header]![at] ?? "") === "account")
+      ? [at]
+      : [],
+  );
+  const counts = new Map<string, number>();
+  for (const record of result.dataRecords)
+    for (const code of new Set(columns.flatMap((at) => mentionOf(cells[record]![at] ?? "", "cell").codes)))
+      counts.set(code, (counts.get(code) ?? 0) + 1);
+  return [...counts].map(([code, records]) => ({ code, records }));
+}
+
 /** The roles whose cells are words about the operation. */
 const WORDS = new Set<string | null>([null, "description", "unused"]);
 
@@ -742,8 +761,10 @@ function tableOf(
   const { direction } = result;
   const plusOnly = direction?.oneSign && direction.rows.some(({ sign }) => sign === "plus-sign");
   const { looks, facts } = factsOf(source, result, read.kept, read.owed?.balanceMeans?.basis ?? null);
+  const purchaseCodes = purchaseCodesOf(cells, header, result);
   return {
     ...(byRate.length > 0 && { byRate }),
+    ...(purchaseCodes.length > 0 && { purchaseCodes }),
     firstRecord: table,
     columns: result.columns.map((rule, column) => ({
       column,
