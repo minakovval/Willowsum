@@ -239,7 +239,11 @@ export interface ApplyServices {
    * each row's merchant from its description, by the rule of the history derivation. Omitted — none.
    */
   readonly merchants?: {
-    merchantsOf(householdId: string, descriptions: readonly (string | null)[]): Promise<(string | null)[]>;
+    merchantsOf(
+      householdId: string,
+      descriptions: readonly (string | null)[],
+      counterparties?: readonly (string | null)[],
+    ): Promise<(string | null)[]>;
   };
   /**
    * BUD-01@PoC FR 7, AC4 (#722 D): module transfer-matching's `CardPaymentTransfers` (by shape), run once the batch is

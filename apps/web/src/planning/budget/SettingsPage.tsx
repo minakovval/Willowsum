@@ -298,7 +298,7 @@ function AccountsCard({
   return (
     <section className="ws-card bud-card bud-accounts" aria-labelledby="bud-accounts-title">
       <div>
-        <h2 id="bud-accounts-title" className="bud-caps">
+        <h2 id="bud-accounts-title" className="ws-text-heading-3 bud-card-title">
           {t("planning.budget.settings.accounts.title")}
         </h2>
         <p className="ws-muted">{t("planning.budget.settings.accounts.hint")}</p>
