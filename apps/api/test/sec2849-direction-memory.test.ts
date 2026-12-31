@@ -1,11 +1,11 @@
 // ENG-09@engine FR 2, FR 4 and ENG-03@engine FR 5: a remembered or a masked answer never signs what was not shown.
 // Every file here is invented.
 import { describe, expect, it } from "vitest";
-import { zlibUnzip } from "../../file-parsers/adapters/excel/unzip.ts";
-import { readEngineFile } from "../../file-parsers/application/engine/read-engine-file.ts";
-import type { EngineAnswers, EngineInput } from "../../file-parsers/application/engine/types.ts";
-import { compareTables, contentOf, heldValues, recall } from "../../import-recipes/domain/index.ts";
-import { fillFromMemory, rememberable } from "./account-memory.ts";
+import { zlibUnzip } from "../src/modules/file-parsers/adapters/excel/unzip.ts";
+import { readEngineFile } from "../src/modules/file-parsers/application/engine/read-engine-file.ts";
+import type { EngineAnswers, EngineInput } from "../src/modules/file-parsers/application/engine/types.ts";
+import { compareTables, contentOf, heldValues, recall } from "../src/modules/import-recipes/domain/index.ts";
+import { fillFromMemory, rememberable } from "../src/modules/import-sessions/application/account-memory.ts";
 
 const input: EngineInput = {
   uploadedOn: "2026-07-01",
@@ -95,6 +95,16 @@ describe("sec2849: a type named by its record", () => {
     expect(after.rejected).toEqual([]);
     const signed = after.tables[0]!.operations.filter((o) => o.amount !== null).map((o) => o.record);
     expect(signed).toEqual([3]);
+  });
+  it("a record that shows no type is refused, not read as the type written so", () => {
+    const bytes = typed(["Payment", "#9", "Payment", "#9", "Refund", "Refund"]);
+    const table = {
+      ...base.tables!["1"]!,
+      direction: [{ field: "type", type: "#9", value: "out" }] as const,
+    };
+    const after = read(bytes, { tables: { "1": table } });
+    expect(after.rejected).toHaveLength(1);
+    expect(after.tables[0]!.operations.every((o) => o.amount === null)).toBe(true);
   });
   it("the name of a record is not kept in memory", () => {
     const bytes = file([
