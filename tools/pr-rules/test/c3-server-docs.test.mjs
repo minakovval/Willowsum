@@ -1,4 +1,4 @@
-// Створено: 2026-12-11 · Оновлено: 2026-12-25
+// Створено: 2026-12-11 · Оновлено: 2026-12-31
 // C3 (CICD-07 FR1, NFR-01 FR1): the owner guide of the server base and the DNS task. They live here, not in
 // tools/infra-check, because the infra job is skipped on a docs-only change (ci-paths.test.mjs).
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { test } from 'node:test';
 const ROOT = new URL('../../../', import.meta.url).pathname;
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const guide = read('docs/ops/server-base.md');
-const task = read('docs/ops/browser-tasks/09-dns-willowsum-mina-yachts.md');
+const task = read('docs/ops/browser-tasks/09-dns-app-mirasum-com.md');
 
 test('CICD-07@cloud FR 1: the owner\'s steps have a fixed order, the SSH rule of 2026-12-21 is stated, and every step says how to roll back', () => {
   // Owner decision 2026-12-21 «Закрити після запуску» (#2155) replaced «port 22 stays open» (Q-067).
@@ -26,17 +26,19 @@ test('CICD-07@cloud FR 1: the owner\'s steps have a fixed order, the SSH rule of
 
 test('Release cloud row 10: the DNS record is an owner browser task: one A record, nothing else in the zone touched', () => {
   for (const h of ['## Для кого цей текст', '## Що вже є', '## Мета', '## Жорсткі правила', '## Кроки', '## Звіт власнику']) assert.ok(task.includes(h), h);
-  assert.match(task, /Type \*\*A\*\*; Host \*\*`willowsum`\*\*/);
+  assert.match(task, /Type \*\*A\*\*; Host \*\*`app`\*\*/);
+  assert.match(task, /`app\.mirasum\.com`/);
+  assert.match(task, /dig \+short NS mirasum\.com/);
   assert.match(task, /Не змінюй і не видаляй жодного іншого запису зони/);
   assert.match(task, /ЗУПИНКА/);
   assert.match(task, /Без платежів/);
   const integrations = read('docs/ops/integrations.md');
-  assert.match(integrations, /browser-task-09[^\n]*browser-tasks\/09-dns-willowsum-mina-yachts\.md/);
+  assert.match(integrations, /browser-task-09[^\n]*browser-tasks\/09-dns-app-mirasum-com\.md/);
   assert.match(integrations, /server-base\.md/);
 });
 
 test('CICD-12@cloud FR 1: no OCID, IP address, e-mail or secret in the guide or the DNS task', () => {
-  for (const [f, t] of [['docs/ops/server-base.md', guide], ['docs/ops/browser-tasks/09-dns-willowsum-mina-yachts.md', task]]) {
+  for (const [f, t] of [['docs/ops/server-base.md', guide], ['docs/ops/browser-tasks/09-dns-app-mirasum-com.md', task]]) {
     assert.doesNotMatch(t, /ocid1\.[a-z]+\.oc1\.[.a-z0-9]{6,}/, `${f}: OCID`);
     assert.doesNotMatch(t, /\b(?:\d{1,3}\.){3}\d{1,3}\b/, `${f}: IPv4 address`);
     assert.doesNotMatch(t, /[\w.+-]+@[\w-]+\.[\w.-]+/, `${f}: e-mail`);
