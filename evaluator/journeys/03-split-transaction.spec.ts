@@ -4,6 +4,7 @@ import {
   SONIA,
   addAccount,
   chooseDetailAction,
+  chooseOption,
   expectBackOnAccountsList,
   registerAndSignIn,
 } from "../lib/flows.ts";
@@ -55,9 +56,11 @@ test("транзакція з поділом: «Leroy Merlin» −132,40 € н�
     await expect(dialog.getByText("На кілька місяців", { exact: true })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Зберегти" })).toBeDisabled();
 
-    await dialog.locator("select").nth(0).selectOption({ label: "Продукти" });
+    // The category of each part, in order; the native select is temporary (see chooseOption).
+    const partCategories = dialog.locator("select, button[aria-haspopup=listbox]");
+    await chooseOption(page, partCategories.nth(0), "Продукти");
     await dialog.getByRole("textbox").nth(0).fill("85,00");
-    await dialog.locator("select").nth(1).selectOption({ label: "Дім" });
+    await chooseOption(page, partCategories.nth(1), "Дім");
     await dialog.getByRole("textbox").nth(1).fill("132,40-85-12,40");
     await dialog.getByRole("textbox").nth(1).press("Enter");
     await expect(dialog.getByRole("textbox").nth(1)).toHaveValue("35,00");
@@ -66,7 +69,7 @@ test("транзакція з поділом: «Leroy Merlin» −132,40 € н�
     await expect(dialog.getByRole("button", { name: "Зберегти" })).toBeDisabled();
 
     await dialog.getByRole("button", { name: "Додати частину" }).click();
-    await dialog.locator("select").nth(2).selectOption({ label: "Аптека" });
+    await chooseOption(page, partCategories.nth(2), "Аптека");
     await dialog.getByRole("textbox").nth(2).fill("12,40");
     await expect(dialog).not.toContainText("Залишилось");
     await expect(dialog.getByRole("button", { name: "Зберегти" })).toBeEnabled();
