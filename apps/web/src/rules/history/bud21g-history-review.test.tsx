@@ -286,7 +286,7 @@ describe("BUD-21@poc g) S-299 «Перевірка розпізнавання»"
     const read = within(section("Як прочитано файл"));
     for (const name of ["Дата", "Сума", "Опис", "Категорія", "Підкатегорія"])
       expect(read.getByRole("button", { name: `${name} ${name}` })).toBeTruthy();
-    expect(read.getAllByText("600 з 600 значень схожі на Дата")).toHaveLength(1);
+    expect(read.getAllByText("600 з 600 значень схожі на «Дата»")).toHaveLength(1);
     const examples = read.getByRole("table", { name: "Приклади рядків так, як їх прочитано" });
     expect(within(examples).getAllByRole("row")).toHaveLength(3);
     expect(plain(examples.textContent)).toContain("SHELL STATION 22");

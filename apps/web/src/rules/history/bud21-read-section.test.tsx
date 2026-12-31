@@ -237,6 +237,7 @@ describe("BUD-21@poc FR 4: the evidence under a role says something true", () =>
   it("BUD-21@poc FR 4: a column «Не використовувати» has no «N з N значень схожі на Не використовувати»", () => {
     const region = showRead();
     expect(region.textContent).not.toContain("схожі на Не використовувати");
+    expect(region.textContent).not.toContain("схожі на «Не використовувати»");
     expect(card(region, "Сума у валюті картки").querySelector(".hist-evidence")).toBeNull();
   });
 
@@ -250,7 +251,7 @@ describe("BUD-21@poc FR 4: the evidence under a role says something true", () =>
   it("BUD-21@poc FR 4: a column in a role of the file keeps its evidence", () => {
     const region = showRead();
     expect(text(card(region, "Категорія").querySelector(".hist-evidence"))).toBe(
-      "1000 з 1000 значень схожі на Категорія",
+      "1000 з 1000 значень схожі на «Категорія»",
     );
   });
 });

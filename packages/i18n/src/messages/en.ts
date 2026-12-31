@@ -5593,7 +5593,7 @@ export const en: Messages = {
   "history.role.counterparty": "Counterparty",
   "history.role.other": "Other role: {role}",
   "history.role.column": "Column {n}",
-  "history.role.evidence": "{matched} of {total} values look like {role}",
+  "history.role.evidence": "{matched} of {total} values look like “{role}”",
   "history.role.value-date": "Value date",
   "history.role.debit": "Money out",
   "history.role.credit": "Money in",

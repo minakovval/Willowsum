@@ -5545,7 +5545,7 @@ export const uk = {
   "history.role.counterparty": "Контрагент",
   "history.role.other": "Інша роль: {role}",
   "history.role.column": "Колонка {n}",
-  "history.role.evidence": "{matched} з {total} значень схожі на {role}",
+  "history.role.evidence": "{matched} з {total} значень схожі на «{role}»",
   "history.role.value-date": "Дата валютування",
   "history.role.debit": "Списання",
   "history.role.credit": "Зарахування",
