@@ -37,7 +37,7 @@ export interface TableRead {
   readonly kept: EngineTableAnswers;
 }
 
-/** «#12»: the state value that record 12 shows. */
+/** «#12»: the state value, or the value of the column of types, that record 12 shows. */
 export const BY_RECORD = /^#\d+$/;
 
 /** The bound of the whole file's work, shared by every reading of every table; the rest of `Work` is per reading. */
@@ -74,18 +74,34 @@ export function readTable(
       return { reading, read: within(work, reading, () => readOnce(input, reading)) };
     };
     const used = own.moneyOrDebt ?? (file.holds === "money" ? "money" : null);
-    // A state value that was not offered whole is named by the record that shows it.
+    // A state value or a type that was not offered whole is named by the record that shows it.
     let answered = own;
-    if (own.states?.some(({ value }) => BY_RECORD.test(value))) {
-      const bare = search(used, { ...own, states: [] }).read;
-      const open = bare.kind === "refused" ? [] : bare.result.open;
-      const values = new Map<string, string>(
-        open.flatMap((field) =>
+    const byRecord = (name: string) => BY_RECORD.test(name);
+    if (
+      own.states?.some(({ value }) => byRecord(value)) ||
+      own.direction?.some((one) => one.field === "type" && byRecord(one.type))
+    ) {
+      const bare = search(used, { ...own, states: [], direction: [] }).read;
+      const result = bare.kind === "refused" ? null : bare.result;
+      const states = new Map<string, string>(
+        result?.open.flatMap((field) =>
           field.field === "state" ? [[`#${field.record}`, field.value] as const] : [],
         ),
       );
-      const states = own.states.map((one) => ({ ...one, value: values.get(one.value) ?? one.value }));
-      answered = { ...own, states };
+      const types = new Map<string, string>(
+        result?.direction?.types.map(({ value, example }) => [`#${result.directionRecords[example]}`, value]),
+      );
+      answered = {
+        ...own,
+        ...(own.states && {
+          states: own.states.map((one) => ({ ...one, value: states.get(one.value) ?? one.value })),
+        }),
+        ...(own.direction && {
+          direction: own.direction.map((one) =>
+            one.field === "type" ? { ...one, type: types.get(one.type) ?? one.type } : one,
+          ),
+        }),
+      };
     }
     let found = search(used, answered);
     let owed: Owed | null = null;
