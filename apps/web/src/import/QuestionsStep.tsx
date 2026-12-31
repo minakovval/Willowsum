@@ -333,7 +333,10 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   const open1 = questions.filter((q) => q.blocking);
   const rows = view.files.reduce((n, f) => n + (view.data.get(f.fileId)?.review.counts.rows ?? 0), 0);
   // A skipped question is answered: the heading counts what still needs the person.
-  const asking = questions.filter((q) => !(q.kind === "errors" && q.excluded));
+  const told = new Set(questions.flatMap((q) => (q.kind === "checksum" && q.auto ? [q.fileId] : [])));
+  const asking = questions.filter(
+    (q) => !(q.kind === "errors" && q.excluded) && !(q.kind === "checksum" && q.auto),
+  );
   const count =
     asking.length + cards.reduce((n, c) => n + c.model.questions, 0) + (askedThere.length > 0 ? 1 : 0);
   const errorRows = questions.reduce((n, q) => n + (q.kind === "errors" && !q.excluded ? q.rows : 0), 0);
@@ -380,6 +383,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
             ? readings.get(f.fileId)!
             : "loading",
         typed: typed.get(f.fileId)?.length ?? 0,
+        told: told.has(f.fileId),
       })),
   );
   const doubts = doubt && [

@@ -92,11 +92,16 @@ export function CheckCard(props: CheckCardProps) {
   // A balance out with no place to show: said in plain words, the difference stands in the sentence under it.
   const unplaced =
     places === 0 && shown?.status.groups.length === 1 && atBalance === true && !!bad?.difference;
+  // IMP-17@engine: missing operations are told, not asked.
+  const auto = checksum?.auto ?? null;
   const heading =
     places > 0
-      ? t(`importCheck.pairs.title.${pluralForm(locale, places)}` as MessageKey, {
-          count: formatNumber(locale, String(places)),
-        })
+      ? t(
+          `importCheck.${auto ? "told" : "pairs"}.title.${auto && places === 1 ? "single" : pluralForm(locale, places)}` as MessageKey,
+          {
+            count: formatNumber(locale, String(places)),
+          },
+        )
       : unplaced
         ? t(shown.answers.balance ? "importCheck.unmatched.typed" : "importCheck.unmatched.title")
         : bad?.difference
@@ -180,6 +185,7 @@ export function CheckCard(props: CheckCardProps) {
           mismatch={mismatch}
           atBalance={atBalance === true}
           closing={closing}
+          auto={auto}
           drafts={drafts}
           answers={answers}
           listOpen={listOpen}
@@ -187,7 +193,7 @@ export function CheckCard(props: CheckCardProps) {
           onStale={retry}
         />
       ) : null}
-      {checksum ? (
+      {checksum && !auto ? (
         <>
           <h4>{t("importCheck.balance")}</h4>
           {countOnly ? <p className="imp-q-text">{t("importCheck.choice.count")}</p> : null}
@@ -251,6 +257,8 @@ interface ReadProps {
   /** The failed checks are of a balance: a row may be said to break it. */
   readonly atBalance: boolean;
   readonly closing: string | null;
+  /** What the server does with the account's balance where nothing is asked; null — the card asks. */
+  readonly auto: ChecksumQuestion["auto"];
   readonly drafts: ReadRowsProps["drafts"];
   readonly answers: ReturnType<typeof useAnswers>;
   readonly listOpen: boolean;
@@ -259,7 +267,7 @@ interface ReadProps {
 }
 
 function Read(props: CheckCardProps & ReadProps) {
-  const { batchId, fileId, reading, looked, mismatch, atBalance, answers } = props;
+  const { batchId, fileId, reading, looked, mismatch, atBalance, answers, auto, bounds, closing } = props;
   const { t, locale } = useI18n();
   const api = useAuthApi();
   const num = (n: number) => formatNumber(locale, String(n));
@@ -372,16 +380,40 @@ function Read(props: CheckCardProps & ReadProps) {
   const near = typeof found === "object" && found.rows.length > 0;
   const beyond = near && (!breaks || found.flagged.some((record) => !paired.has(record)));
   const difference = alone && !breaks && mismatch && atBalance ? (group!.difference ?? null) : null;
+  // A closing balance with no date is not offered by the server: the account then keeps what it has.
+  const notice =
+    auto === "update" && closing && bounds?.end
+      ? t("importCheck.told.update", {
+          amount: sumText(locale, closing, bounds.currency),
+          date: formatDate(locale, bounds.end),
+        })
+      : auto
+        ? t(auto === "keep-newer" ? "importCheck.told.newer" : "importCheck.told.keep")
+        : null;
+  const looks = mismatch && !auto && group?.looks !== "missing" ? group?.looks : undefined;
+  const told = notice ? (
+    <>
+      <p className="imp-q-text">
+        {t((breaks?.count ?? 1) > 1 ? "importCheck.told.text.several" : "importCheck.told.text")}
+      </p>
+      <p className="imp-q-text">{notice}</p>
+    </>
+  ) : null;
   return (
     <>
+      {looks ? <p className="imp-q-text">{t(`importCheck.looks.${looks}`)}</p> : null}
       {breaks ? (
-        <Gaps breaks={breaks} currency={group!.currency} />
+        <>
+          {told}
+          <Gaps breaks={breaks} currency={group!.currency} told={auto !== null} />
+        </>
       ) : (
         <FileStatus reading={reading} short={mismatch} />
       )}
       {difference ? (
         <Unmatched reading={reading} bounds={props.bounds ?? null} difference={difference} />
       ) : null}
+      {breaks ? null : told}
       {found === "loading" ? <Skeleton variant="row" /> : null}
       {found === "error" ? (
         <ErrorState
