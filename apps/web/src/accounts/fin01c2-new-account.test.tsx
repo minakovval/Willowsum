@@ -790,4 +790,20 @@ describe("CMP-02@ds FR 18: a full card number stays nowhere", () => {
     await settled();
     expect(fake.sent.filter((s) => s.method === "POST" && leaked(JSON.stringify(s.body)))).toEqual([]);
   });
+
+  it("CMP-02@ds AC33: of pasted details the field keeps the IBAN and says so", async () => {
+    const { input } = await toNumber();
+    const text = "Отримувач: ТОВ «Приклад», IBAN UA21 3223 1300 0002 6007 2335 6600 1";
+    expect(fireEvent.paste(input, { clipboardData: { getData: () => text } })).toBe(false);
+    expect(input.value).toBe("UA213223130000026007233566001");
+    expect(shown().textContent).toContain("Взято зі вставленого: UA213223130000026007233566001");
+  });
+
+  it("a card right after letters, with its expiry, is kept and asked about by its tail only", async () => {
+    const { fake, input } = await toNumber();
+    fireEvent.paste(input, { clipboardData: { getData: () => "CARD5555 5555 0000 2242 12/27" } });
+    await settled();
+    expect(input.value).toBe("2242");
+    expect(JSON.stringify(fake.sent)).not.toContain("55555555");
+  });
 });

@@ -167,3 +167,60 @@ describe("CMP-02@ds FR 18: digits before a dashed card do not hide it", () => {
     expect(cardNumbersIn((iban.match(/.{1,4}/g) ?? []).join(" - "))).toEqual([]);
   });
 });
+
+describe("CMP-02@ds FR 18: a card printed right after letters is no IBAN, whatever follows it", () => {
+  const spaced = (card: string, by: string) => (card.match(/.{4}/g) ?? []).join(by);
+  const cards = [...Array(40000).keys()]
+    .map((n) => `5555${String((n * 7919 * 104729) % 10 ** 12).padStart(12, "0")}`)
+    .filter((card) => luhnValid(card));
+
+  it.each<[string, (card: string) => string]>([
+    ["name", (c) => `CARD${c} IVAN PETRENKO`],
+    ["expiry", (c) => `VISA${spaced(c, " ")} 12/27`],
+    ["expiry and more", (c) => `MASTERCARD${spaced(c, "-")} 1227 100`],
+    ["amount, as long as an IBAN of Monaco", (c) => `MC${spaced(c, " ")} 1500.00 UAH`],
+    ["spaced dashes", (c) => `Card No${spaced(c, " - ")}`],
+    ["spaced dashes after a country code", (c) => `UA${spaced(c, " - ")} 12/27`],
+  ])("%s", (_, written) => {
+    const kept = cards.filter((card) => {
+      const found = findAccountNumberInPaste(written(card));
+      return found?.kind !== "card" || found.last4 !== card.slice(-4);
+    });
+    expect(kept.length).toBe(0);
+  });
+
+  it("valid IBANs, solid or in fours, are still taken", () => {
+    const wrong: string[] = [];
+    for (const [country, length] of [
+      ["NO", 11],
+      ["BE", 12],
+      ["DK", 14],
+      ["DE", 18],
+      ["UA", 25],
+      ["SA", 20],
+    ] as const)
+      for (let n = 1; n <= 300; n++) {
+        const rest = String(n * 7919 * 104729)
+          .padStart(length, "1")
+          .slice(-length);
+        const check = [...Array(100).keys()].map((c) => String(c).padStart(2, "0"));
+        const number = `${country}${check.find((c) => ibanValid(`${country}${c}${rest}`)) ?? ""}${rest}`;
+        for (const text of [number, (number.match(/.{1,4}/g) ?? []).join(" ")]) {
+          const found = findAccountNumberInPaste(`IBAN: ${text}, банк`);
+          if (found?.kind !== "iban" || found.number !== number) wrong.push(text);
+        }
+      }
+    expect(wrong).toEqual([]);
+  });
+
+  it("letters that end like a country code, then a card with its expiry", () => {
+    expect(findAccountNumberInPaste("PLAT4111100000000758 12 27")).toEqual({ kind: "card", last4: "0758" });
+  });
+
+  it.each(["\u200b", "\u00ad", "\u2060"])("marks no one sees do not hide a card (%j)", (mark) => {
+    expect(findAccountNumberInPaste(spaced("4111111111111111", mark))).toEqual({
+      kind: "card",
+      last4: "1111",
+    });
+  });
+});

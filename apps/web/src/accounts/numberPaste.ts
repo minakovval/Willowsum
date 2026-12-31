@@ -28,11 +28,28 @@ const SEPARATOR = /^[ .\-\u00a0\u2010-\u2015\u2212\u202f]$/u;
 const isCardAfterLetters = (chars: string): boolean =>
   /^\d{13,19}$/.test(chars.slice(2)) && luhnValid(chars.slice(2));
 
+/**
+ * «CARD4111 1111 1111 1111 12/27»: the first groups after the letters are a card and more text follows. An IBAN in groups
+ * has two digits there («UA21 3223 …»), a solid one has no group that ends inside it.
+ */
+function cardStartsAt(text: string, from: number): boolean {
+  const [run = ""] =
+    /^\d(?:[ .\-\u00a0\u2010-\u2015\u2212\u202f]?\d)*/u.exec(text.slice(from, from + 40)) ?? [];
+  if (!/^\d{4}/.test(run)) return false;
+  let digits = "";
+  for (const group of run.match(/\d+/g) ?? []) {
+    digits += group;
+    if (digits.length >= 13 && digits.length <= 19 && luhnValid(digits)) return true;
+  }
+  return false;
+}
+
 /** The IBAN that starts at `from`: where it ends and whether its check digits hold; null if it is no IBAN. */
 function ibanAt(text: string, from: number): { end: number; number: string; valid: boolean } | null {
   const known = IBAN_LENGTHS[text.slice(from, from + 2)];
   let chars = "";
   let longest: { end: number; number: string; valid: boolean } | null = null;
+  const card = cardStartsAt(text, from + 2);
   for (let i = from; i < text.length && chars.length < (known ?? 34); i++) {
     const c = text.charAt(i);
     if (/[A-Z0-9]/.test(c)) {
@@ -43,13 +60,14 @@ function ibanAt(text: string, from: number): { end: number; number: string; vali
         boundary &&
         chars.length >= 15 &&
         ibanValid(chars) &&
+        !card &&
         !isCardAfterLetters(chars)
       )
         longest = { end: i + 1, number: chars, valid: true };
       if (chars.length === known) {
         // «Card No4111 1111 1111 1111» is no Norwegian IBAN: an IBAN ends where the word does, and a wrong one also
         // starts where a word does («CREDIT4111…»).
-        if (!boundary) return null;
+        if (!boundary || (card && !/^\d+$/.test(text.slice(from + 2, i + 1)))) return null;
         const valid = ibanValid(chars);
         return valid || !/[A-Z0-9]/.test(text.charAt(from - 1)) ? { end: i + 1, number: chars, valid } : null;
       }
@@ -133,7 +151,8 @@ function cardsOf(rest: string): string[] {
     // «Card No12 - 4111 - …» has no IBAN: its check digits do not hold.
     const country = /(?<![A-Z0-9])[A-Z]{2}$/.exec(rest.slice(Math.max(0, m.index - 3), m.index))?.[0] ?? "";
     const ibanDigits = (IBAN_LENGTHS[country] ?? 2) - 2;
-    const own = ibanDigits > 0 && ibanValid(country + groups.join("").slice(0, ibanDigits));
+    const own =
+      ibanDigits > 0 && lengths[0] === 2 && ibanValid(country + groups.join("").slice(0, ibanDigits));
     let iban = own ? ibanDigits : 0;
     for (let i = 0; i < groups.length; i++) {
       if (iban > 0) {
@@ -155,7 +174,10 @@ function cardsOf(rest: string): string[] {
   return [...found];
 }
 
-const upper = (text: string): string => text.replace(/\s+/g, " ").trim().toUpperCase();
+/** Marks no one sees (zero-width, soft hyphen) come along with a copied text and would split a number. */
+const UNSEEN = /\u00ad|\u200b|\u200c|\u200d|\u2060|\ufeff/gu;
+
+const upper = (text: string): string => text.replace(UNSEEN, "").replace(/\s+/g, " ").trim().toUpperCase();
 
 /** The full card numbers written in a text, spaces and dashes taken out. */
 export const cardNumbersIn = (text: string): string[] => {
