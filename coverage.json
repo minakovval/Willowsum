@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-31T18:01:03.279Z",
-  "sha": "29e67dbe1982ada7c9185956db1c6626931f510f",
+  "generatedAt": "2026-12-31T18:21:47.485Z",
+  "sha": "0e3e83931e2eefa1ee203dc6d59c6a5bbeb5e88f",
   "releases": [
     {
       "release": "PoC",
@@ -168,20 +168,20 @@
       "release": "ds",
       "slices": 41,
       "FR": {
-        "covered": 333,
-        "total": 405
+        "covered": 335,
+        "total": 407
       },
       "AC": {
-        "covered": 360,
-        "total": 423
+        "covered": 366,
+        "total": 429
       },
       "EC": {
         "covered": 31,
         "total": 36
       },
       "items": {
-        "covered": 724,
-        "total": 864
+        "covered": 732,
+        "total": 872
       }
     },
     {
@@ -248,20 +248,20 @@
       "release": "web-mobile",
       "slices": 56,
       "FR": {
-        "covered": 216,
-        "total": 388
+        "covered": 218,
+        "total": 390
       },
       "AC": {
-        "covered": 361,
-        "total": 570
+        "covered": 367,
+        "total": 576
       },
       "EC": {
         "covered": 21,
         "total": 46
       },
       "items": {
-        "covered": 598,
-        "total": 1004
+        "covered": 606,
+        "total": 1012
       }
     },
     {
@@ -913,8 +913,8 @@
     }
   ],
   "distinct": {
-    "covered": 3994,
-    "mentions": 25121
+    "covered": 4002,
+    "mentions": 25161
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1942,25 +1942,31 @@
     "CMP-02:33995a5ad476e84f",
     "CMP-02:35ad934d8aece569",
     "CMP-02:35f23ed621a82cca",
+    "CMP-02:3c916ef34b8dc0db",
     "CMP-02:4357d5b05f19224c",
     "CMP-02:446fbb8944a3aebb",
     "CMP-02:46c35176e4e3c3ca",
     "CMP-02:474f79a2b11e9a08",
     "CMP-02:47de33a822d03158",
     "CMP-02:480aa925bbdac040",
+    "CMP-02:4c051514edb6211c",
     "CMP-02:4dbf459a43584488",
     "CMP-02:4ee432d3f41066c4",
-    "CMP-02:50699342a693bde6",
     "CMP-02:58fe310a113d3235",
     "CMP-02:6a5c0196fc6fd31c",
     "CMP-02:6e17f411eaf920f7",
+    "CMP-02:8097d1c56ee90e39",
     "CMP-02:84557799934905ac",
+    "CMP-02:8b006c07ec60f1f2",
     "CMP-02:8b92f5ef0d703a7c",
     "CMP-02:8d114698d880ea9e",
+    "CMP-02:8e34d0cdc3645317",
     "CMP-02:8ed54b19e683b2e4",
     "CMP-02:92a76e087728ab54",
     "CMP-02:93d40d3641c76ae5",
+    "CMP-02:95eaa30f675ddca6",
     "CMP-02:9f100beea52c3377",
+    "CMP-02:af148f513c2cca11",
     "CMP-02:baf02a7091ff8802",
     "CMP-02:bb285868ca707ba1",
     "CMP-02:bd415ad12c7861ce",
@@ -1968,6 +1974,8 @@
     "CMP-02:c3ae1d8a3e6b4fe2",
     "CMP-02:c5069a98839add73",
     "CMP-02:d63441fbf7b54171",
+    "CMP-02:d7f159ba65281920",
+    "CMP-02:da8e00751d73fb91",
     "CMP-02:e86fc66bea61b452",
     "CMP-02:f9391b446005fcc9",
     "CMP-03:07d2c6b44a263ef9",
