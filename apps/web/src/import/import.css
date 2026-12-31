@@ -657,7 +657,6 @@
 .imp-result-errors ul {
   display: flex;
   flex-direction: column;
-  gap: var(--ws-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -668,9 +667,14 @@
   overflow-wrap: anywhere;
 }
 
+.imp-result-error-file + .imp-result-error-file {
+  border-block-start: 1px solid var(--ws-line);
+}
+
 .imp-result-error-file {
   display: flex;
   flex-wrap: wrap;
+  padding-block: var(--ws-space-1);
   align-items: center;
   justify-content: space-between;
   gap: var(--ws-space-2);

@@ -5371,6 +5371,8 @@ export const en: Messages = {
   "importResult.retry": "Try again",
   "importResult.errorFile": "Download the error file",
   "importResult.errorFile.for": "Download the error file: {name}",
+  "importResult.errorFile.total": "Rows not taken because of errors: {rows}. Files with such rows: {files}.",
+  "importResult.errorFile.download": "Download",
   "importResult.errorFile.label": "Error files",
   "importResult.error.apply": "The import could not be applied.",
   "importResult.error.applyNetwork": "The import could not be applied. Check your connection.",

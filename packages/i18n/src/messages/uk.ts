@@ -5323,6 +5323,8 @@ export const uk = {
   "importResult.retry": "Спробувати ще раз",
   "importResult.errorFile": "Завантажити файл помилок",
   "importResult.errorFile.for": "Завантажити файл помилок: {name}",
+  "importResult.errorFile.total": "Не взято рядків через помилки: {rows}. Файлів із такими рядками: {files}.",
+  "importResult.errorFile.download": "Завантажити",
   "importResult.errorFile.label": "Файли помилок",
   "importResult.error.apply": "Не вдалося застосувати імпорт.",
   "importResult.error.applyNetwork": "Не вдалося застосувати імпорт. Перевірте з'єднання.",

@@ -442,11 +442,12 @@ describe("FLW-10@poc AC2 — «Завантажити файл помилок» 
     const both = api({ "GET /v1/import/history": () => history(10, 2) });
     const { unmount } = renderAt(at, both.client);
     const section = await screen.findByRole("region", { name: "Файли помилок" });
-    expect(
-      within(section)
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual([`Завантажити файл помилок: ${NAME1}`, `Завантажити файл помилок: ${NAME2}`]);
+    const buttons = within(section).getAllByRole("button");
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([
+      `Завантажити файл помилок: ${NAME1}`,
+      `Завантажити файл помилок: ${NAME2}`,
+    ]);
+    expect(buttons.map((b) => b.textContent)).toEqual(["Завантажити", "Завантажити"]);
     unmount();
     armApply(BATCH);
     const none = api({ "GET /v1/import/history": () => history(0, 0) });
@@ -456,6 +457,19 @@ describe("FLW-10@poc AC2 — «Завантажити файл помилок» 
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByRole("region", { name: "Файли помилок" })).toBeNull();
     expect(screen.queryByText(/файл помилок/i)).toBeNull();
+  });
+
+  it("FLW-10@poc AC2: several files with error rows name the total not taken, the number of files and each file's count", async () => {
+    const { client } = api({ "GET /v1/import/history": () => history(10, 2) });
+    renderAt(at, client);
+    const section = await screen.findByRole("region", { name: "Файли помилок" });
+    const text = plain(section.textContent);
+    expect(text).toContain("Не взято рядків через помилки: 12. Файлів із такими рядками: 2.");
+    const items = within(section).getAllByRole("listitem");
+    expect(items.map((li) => plain(li.textContent))).toEqual([
+      expect.stringContaining(`${NAME1} Рядків у файлі помилок: 10`),
+      expect.stringContaining(`${NAME2} Рядків у файлі помилок: 2`),
+    ]);
   });
 
   it("FLW-10@poc AC2: when the history cannot be read every file gets the button, and a file without error rows is told so", async () => {
