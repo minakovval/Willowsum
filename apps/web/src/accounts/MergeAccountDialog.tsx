@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, Dialog, Icon, Skeleton, type DialogAction } from "@willowsum/ui";
+import { Button, Dialog, Icon, Skeleton, type DialogAction, FieldError } from "@willowsum/ui";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import { useAccounts, type Account } from "./api.ts";
 import type { AccountDetail } from "./card.ts";
@@ -206,9 +206,9 @@ export function MergeAccountDialog({
             </div>
           ))}
           {pickError ? (
-            <p id={`${groupId}-err`} className="ws-field-error" role="alert">
+            <FieldError id={`${groupId}-err`} alert>
               {t("accountMerge.error.pick")}
-            </p>
+            </FieldError>
           ) : null}
         </fieldset>
       )}

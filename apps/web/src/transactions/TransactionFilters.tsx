@@ -73,6 +73,8 @@ export function TransactionFilters({
       return false;
     }
     setAmountError(false);
+    // The field says the text is too long; it is not sent (CMP-02@ds FR 15).
+    if (draft.merchant.length > MERCHANT_MAX_LENGTH) return false;
     onChange({
       dateFrom: draft.dateFrom,
       dateTo: draft.dateTo,

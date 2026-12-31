@@ -225,6 +225,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
       key={q.key}
       batchId={batchId}
       question={q}
+      reading={step.engine.get(q.fileId)?.reading ?? null}
       row={step.engine.get(q.fileId)?.reading?.lines.find((l) => l.record === q.record)?.row ?? null}
       answer={answer}
     />
@@ -612,6 +613,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
         name={name}
         details={[count === null ? "" : rowsText(t, locale, count), period, file].filter(Boolean).join(" · ")}
         row={step.engine.get(fileId)?.rows.get(r.parts[0]!.key ?? "own") ?? null}
+        reading={step.engine.get(fileId)?.reading ?? null}
         currency={
           currency ? <CurrencyLine name={name} fact={currency} onChange={() => setEditing(id)} /> : null
         }

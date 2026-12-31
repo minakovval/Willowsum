@@ -596,7 +596,7 @@ describe("BUD-17@poc «Бюджет → План» (S-126)", () => {
     show(fake.client);
     await edit("Продукти", "грудень", "12abc");
     expect(plain((await screen.findByRole("alert")).textContent ?? "")).toContain(
-      "Введіть число, наприклад 3 000,00.",
+      "Введіть суму числом, наприклад 3 000,00.",
     );
     await edit("Продукти", "січень", "10,123");
     expect(plain((await screen.findByRole("alert")).textContent ?? "")).toContain(
