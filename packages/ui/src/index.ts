@@ -74,7 +74,7 @@ export { PartialDataBanner } from "./states/PartialDataBanner.tsx";
 export type { PartialDataBannerProps } from "./states/PartialDataBanner.tsx";
 export type { StateAction } from "./states/StateAction.tsx";
 export { Skeleton, SkeletonShapes } from "./skeleton/Skeleton.tsx";
-export { useLoadingNotice } from "./skeleton/useLoadingNotice.tsx";
+export { LoadingScope, useLoadingNotice } from "./skeleton/useLoadingNotice.tsx";
 export type { SkeletonProps, SkeletonVariant } from "./skeleton/Skeleton.tsx";
 export { ColumnPicker } from "./columns/ColumnPicker.tsx";
 export { ListToolbarControls, useStoredColumns } from "./toolbar/ListToolbarControls.tsx";

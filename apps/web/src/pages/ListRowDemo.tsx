@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useI18n } from "@willowsum/i18n";
-import { Icon, ListRow, type IconName } from "@willowsum/ui";
+import { Icon, ListRow, LoadingScope, type IconName } from "@willowsum/ui";
 
 /**
  * CMP-27@PoC ListRow in the design-system gallery, on synthetic values: an account with a status and a change, a
@@ -113,7 +113,13 @@ export function ListRowDemo() {
         />,
         true,
       )}
-      {row("loading", t("gallery.listRow.loading"), <ListRow title="" loading />)}
+      {row(
+        "loading",
+        t("gallery.listRow.loading"),
+        <LoadingScope>
+          <ListRow title="" loading />
+        </LoadingScope>,
+      )}
       <p className="ws-muted" aria-live="polite" data-case="list-row-opened">
         {opened ? t("gallery.listRow.opened", { name: opened }) : ""}
       </p>

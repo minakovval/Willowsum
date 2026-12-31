@@ -65,7 +65,6 @@
     "div.ws-toolbar-end > span.ws-column-picker.ws-popover-host > span.ws-visually-hidden|margin-*",
     "div.ws-toolbar-start > div.ws-field > label.ws-visually-hidden|margin-*",
     "div.ws-usage > span.ws-status > span.ws-visually-hidden|margin-*",
-    "figure > div.ws-layout-skeleton > span.ws-visually-hidden|margin-*",
     "figure.gallery-pagination__case > nav.ws-pagination > span.ws-visually-hidden|margin-*",
     "figure.gallery-states__case > div.gallery-states__pair > div.ws-card|padding-*",
     "figure.gallery-status__case > div.gallery-status__grid > div.ws-card|padding-*",
@@ -161,12 +160,8 @@
     "div.ws-focus.ws-shell > main.ws-main > div.ws-focus-inner|padding-*"
   ],
   "/planning/budget/plan": [],
-  "/planning/budget/settings/accounts": [
-    "div.ws-main-inner > div.ws-page-tabpanel > section.rec-card.rec-error.ws-card|padding-*"
-  ],
-  "/planning/budget/settings/general": [
-    "div.ws-main-inner > div.ws-page-tabpanel > section.rec-card.rec-error.ws-card|padding-*"
-  ],
+  "/planning/budget/settings/accounts": [],
+  "/planning/budget/settings/general": [],
   "/planning/budget/trend": [],
   "/planning/debts": [
     "div.plan-grid > div.plan-region.plan-span-12 > section.debts-error.ws-card|padding-*",
