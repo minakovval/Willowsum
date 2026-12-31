@@ -122,9 +122,7 @@ export function GoalCard({
     rows.push({
       key: "planning.goals.required",
       value: t("planning.goals.perMonth", {
-        amount: formatMoney(locale, goal.requiredMonthly.amount, goal.requiredMonthly.currency, {
-          digits: 0,
-        }),
+        amount: money(locale, goal.requiredMonthly),
       }),
       hint: t("planning.goals.requiredHint"),
     });

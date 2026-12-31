@@ -637,6 +637,23 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     });
   });
 
+  it("CMP-02@ds AC42: nothing is saved while «Дата завершення» holds a refused text", async () => {
+    const { client, calls } = api();
+    renderAt(FORM, client);
+    const account = await screen.findByRole("combobox", { name: "Рахунок" });
+    fireEvent.change(screen.getByRole("textbox", { name: /^Назва/ }), { target: { value: "Воля" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /^Сума/ }), { target: { value: "14,00" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Категорія" }), { target: { value: CAT_SUBS } });
+    fireEvent.change(account, { target: { value: ACC_CURRENT } });
+    const end = screen.getByRole("textbox", { name: /^Дата завершення/ });
+    fireEvent.change(end, { target: { value: "31022027" } });
+    fireEvent.keyDown(end, { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+    await waitFor(() => expect(document.activeElement).toBe(end));
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    expect((end as HTMLInputElement).value).toBe("31.02.2027");
+  });
+
   it("BUD-07@poc FR 6: type «Дохід» offers only income categories", async () => {
     renderAt(FORM, api().client);
     const categoryBox = await screen.findByRole("combobox", { name: "Категорія" });

@@ -440,6 +440,23 @@ describe("CMP-72@poc AC5: the period of the trend chart", () => {
   });
 });
 
+describe("UX guide 19.2: the years under the columns of «Тренд»", () => {
+  it("UX guide 19.2: with more than 12 months January is named by its year, four digits", async () => {
+    // The chart's width on a desktop; jsdom itself measures nothing.
+    const width = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue({ width: 1000, height: 40, top: 0, left: 0, right: 1000, bottom: 40 } as DOMRect);
+    open();
+    await bars();
+    fireEvent.click(screen.getByRole("radio", { name: "Усе" }));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Витрати, / }).length).toBe(22));
+    const texts = [...document.querySelectorAll("svg text")].map((e) => e.textContent ?? "");
+    expect(texts).toContain("2026");
+    expect(texts.filter((x) => /\D 2[0-9]$/.test(x))).toEqual([]);
+    width.mockRestore();
+  });
+});
+
 describe("DS-01@poc AC35: the view button of the «Тренд» card", () => {
   it("DS-01@poc AC35: the menu ticks «Стовпчики» and greys «Лінії» and «Відхилення» with the note; picking a greyed one by click, Enter or Space changes nothing and the card stays «Стовпчики»", async () => {
     open();

@@ -1,5 +1,5 @@
 import { formatDate, formatNumber, type Locale, type MessageKey, type Translate } from "@willowsum/i18n";
-import type { FilterChipItem } from "@willowsum/ui";
+import { formatPeriodRange, type FilterChipItem } from "@willowsum/ui";
 import { TRANSACTIONS } from "../routing/routes.ts";
 
 /**
@@ -222,6 +222,36 @@ const STATE_CHIP: Record<TxState, MessageKey> = {
   uncategorized: "tx.filter.state.uncategorizedChip",
 };
 
+/** UX guide 19.3: the ready choices of «Період», in calendar months and years of the space's «сьогодні». */
+export const PERIOD_PRESETS = ["thisMonth", "lastMonth", "thisYear"] as const;
+export type PeriodPreset = (typeof PERIOD_PRESETS)[number];
+
+const PRESET_LABEL: Record<PeriodPreset, MessageKey> = {
+  thisMonth: "tx.filter.preset.thisMonth",
+  lastMonth: "tx.filter.preset.lastMonth",
+  thisYear: "tx.filter.preset.thisYear",
+};
+export const presetLabel = (preset: PeriodPreset): MessageKey => PRESET_LABEL[preset];
+
+export function presetRange(preset: PeriodPreset, today: string): Pick<TxFilters, "dateFrom" | "dateTo"> {
+  const [year, month] = today.split("-").map(Number) as [number, number];
+  if (preset === "thisYear") return { dateFrom: `${year}-01-01`, dateTo: `${year}-12-31` };
+  const first = month - (preset === "lastMonth" ? 2 : 1);
+  const day = (m: number, d: number) => new Date(Date.UTC(year, m, d)).toISOString().slice(0, 10);
+  return { dateFrom: day(first, 1), dateTo: day(first + 1, 0) };
+}
+
+/** The ready choice these dates are on `today`, or `null` for dates of one's own. */
+export function presetOf(f: TxFilters, today: string | undefined): PeriodPreset | null {
+  if (today === undefined) return null;
+  return (
+    PERIOD_PRESETS.find((p) => {
+      const range = presetRange(p, today);
+      return range.dateFrom === f.dateFrom && range.dateTo === f.dateTo;
+    }) ?? null
+  );
+}
+
 /** «1 лист. 2026 р. – 30 лист. 2026 р.», «від 25», «до 100» — a range with either end open. */
 export function rangeText(t: Translate, from: string, to: string, show: (v: string) => string): string {
   if (from && to) return t("tx.filter.range.both", { from: show(from), to: show(to) });
@@ -243,13 +273,16 @@ export function rowSummary(
   f: TxFilters,
   field: FilterField,
   names: FilterNames,
+  today?: string,
 ): string {
   if (!isSet(f, field)) return t(ANY_LABEL[field]);
   const date = (v: string) => (isDate(v) ? formatDate(locale, v) : v);
   const amount = (v: string) => formatNumber(locale, v);
   switch (field) {
-    case "period":
-      return rangeText(t, f.dateFrom, f.dateTo, date);
+    case "period": {
+      const preset = presetOf(f, today);
+      return preset ? t(presetLabel(preset)) : rangeText(t, f.dateFrom, f.dateTo, date);
+    }
     case "accounts":
       return f.accounts.map((id) => names.accounts.get(id) ?? "—").join(", ");
     case "type":
@@ -268,15 +301,28 @@ export function rowSummary(
 }
 
 /** The chips of the set fields (FIN-03@PoC FR 22, FR 34; CMP-32 «Клавіатура і екранний читач»). */
-export function chipsOf(t: Translate, locale: Locale, f: TxFilters, names: FilterNames): FilterChipItem[] {
+export function chipsOf(
+  t: Translate,
+  locale: Locale,
+  f: TxFilters,
+  names: FilterNames,
+  today?: string,
+): FilterChipItem[] {
   const chips: FilterChipItem[] = [];
   for (const field of FILTER_FIELDS) {
     if (!isSet(f, field)) continue;
     const label = t(ROW_LABEL[field]);
-    const summary = rowSummary(t, locale, f, field, names);
+    const summary = rowSummary(t, locale, f, field, names, today);
     let value = summary;
     let text = summary;
-    if (field === "accounts") {
+    const preset = field === "period" ? presetOf(f, today) : undefined;
+    if (preset) {
+      // The chip has room for the word and its exact dates (UX guide 19.3).
+      value = text = t("tx.filter.preset.named", {
+        name: summary,
+        range: formatPeriodRange(locale, f.dateFrom, f.dateTo),
+      });
+    } else if (field === "accounts") {
       // The «×» names the chosen accounts even when the chip shows their number (CMP-32 AC2).
       text =
         f.accounts.length === 1
