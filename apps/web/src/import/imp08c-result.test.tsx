@@ -1217,7 +1217,7 @@ describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, a
     try {
       renderAt(at, client);
       expect(await screen.findByRole("heading", { name: "Імпорт відкочується" })).toBeTruthy();
-      expect(screen.getByText(/Сторнування в журналі ще записуються для транзакцій: 4\./)).toBeTruthy();
+      expect(screen.getByText(/Ще скасовуємо транзакції: 4\./)).toBeTruthy();
       expect(screen.queryByText(/Вони не видалені/)).toBeNull();
       expect(results(calls)).toHaveLength(1);
       pending = 0;
@@ -1319,7 +1319,7 @@ describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, a
     );
     expect(await screen.findByRole("heading", { name: "The import is being rolled back" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Refresh" })).toBeTruthy();
-    expect(screen.getByText(/journal reversals are still being written: 2\./)).toBeTruthy();
+    expect(screen.getByText(/Transactions still being cancelled: 2\./)).toBeTruthy();
   });
 });
 

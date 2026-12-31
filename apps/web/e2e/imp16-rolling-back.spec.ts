@@ -59,7 +59,7 @@ test("IMP-16@poc FR 3, IMP-04@poc FR 8: a batch still rolling back shows «Па�
   await page.goto(`/#/import/${BATCH}/result`);
   await expect(page.getByRole("heading", { name: "Імпорт відкочується" })).toBeVisible();
   const note = page.locator("section.imp-result-follow");
-  await expect(note).toContainText("Сторнування в журналі ще записуються для транзакцій: 1");
+  await expect(note).toContainText("Ще скасовуємо транзакції: 1");
   await expect(note.getByRole("link", { name: /Змінена транзакція/ })).toHaveCount(12);
   await expect(note).toContainText("і ще 1");
   const box = (await note.boundingBox())!;

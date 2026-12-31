@@ -5367,7 +5367,7 @@ export const en: Messages = {
     "The import is reviewed but not applied yet. Nothing is written to your accounts until you apply it.",
   "importResult.rollingBack.title": "The import is being rolled back",
   "importResult.rollingBack.text":
-    "Transactions whose journal reversals are still being written: {count}. The page refreshes by itself; balances may change until it finishes.",
+    "Transactions still being cancelled: {count}. The page refreshes by itself; balances may change until it finishes.",
   "importResult.rollingBack.refresh": "Refresh",
   "importResult.kept.more": "and {count} more",
   "importResult.kept.title": "Kept changed transactions",
