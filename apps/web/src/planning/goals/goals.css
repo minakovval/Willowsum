@@ -143,7 +143,6 @@
 /* BUD-05@PoC board PocPlanGoalCard: the percent is large, on the right of the amount line. */
 .goal-card-percent {
   margin-inline-start: auto;
-  font-size: var(--ws-text-amount-m-size);
   font-variant-numeric: tabular-nums;
 }
 
