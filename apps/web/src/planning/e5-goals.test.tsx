@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, renderAt, resetAuthState } from "../auth/testing.tsx";
@@ -181,5 +181,40 @@ describe("Е-5 «Цілі»: «Де лежать гроші», the hint", () => 
     const note = screen.getByRole("note").textContent ?? "";
     expect(note).toContain("Щоб поповнити ціль, додайте переказ на її рахунок. Додати переказ");
     expect(note).not.toMatch(/\{|undefined|на рахунок\s*Додати/);
+  });
+});
+
+describe("Е-5 «Цілі»: a contribution under a refused date", () => {
+  it("CMP-02@ds AC42: «Внести» sends nothing while the date field holds a refused text", async () => {
+    const api = fakeApi({});
+    const g = goal("marks");
+    render(
+      <AuthApiProvider value={api.client}>
+        <GoalCard
+          goal={g}
+          goals={[g]}
+          accounts={accounts}
+          today="2026-11-02"
+          onChanged={() => {}}
+          onGone={() => {}}
+        />
+      </AuthApiProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Внести" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /^Сума/ }), { target: { value: "10" } });
+    const date = within(dialog).getByRole("textbox", { name: /^Дата/ });
+    fireEvent.change(date, { target: { value: "31022026" } });
+    fireEvent.keyDown(date, { key: "Enter" });
+    fireEvent.submit(date.closest("form")!);
+    expect((date as HTMLInputElement).value).toBe("31.02.2026");
+    // The date is corrected: the same form sends one request, and it is the only one.
+    fireEvent.change(date, { target: { value: "01112026" } });
+    fireEvent.keyDown(date, { key: "Enter" });
+    fireEvent.submit(date.closest("form")!);
+    await waitFor(() => expect(api.calls.length).toBeGreaterThan(0));
+    expect(
+      api.calls.filter((c) => c.method === "POST").map((c) => (c.body as { date: string }).date),
+    ).toEqual(["2026-11-01"]);
   });
 });

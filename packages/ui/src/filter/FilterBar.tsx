@@ -10,6 +10,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { RefusedDates, useRefusedDates } from "../field/refusedDates.ts";
 import { createPortal } from "react-dom";
 import { useT } from "@willowsum/i18n";
 import { Button } from "../button/Button.tsx";
@@ -78,6 +79,7 @@ export function FilterBar({
   children,
   className,
 }: FilterBarProps) {
+  const dates = useRefusedDates();
   const t = useT();
   const panelId = `ws-filter-panel${useId()}`;
   const root = useRef<HTMLDivElement>(null);
@@ -185,7 +187,9 @@ export function FilterBar({
             data-align={alignEnd ? "end" : "start"}
             onKeyDown={onPanelKey}
           >
-            <div className="ws-filter-rows">{children}</div>
+            <RefusedDates.Provider value={dates.report}>
+              <div className="ws-filter-rows">{children}</div>
+            </RefusedDates.Provider>
             <div className="ws-filter-actions">
               <Button
                 label={t("filter.reset")}
@@ -198,7 +202,8 @@ export function FilterBar({
                 variant="primary"
                 label={applyLabel ?? t("filter.apply")}
                 onClick={() => {
-                  if (onApply() !== false) close(true);
+                  // A date field still showing a refused text: its message says why nothing is applied.
+                  if (!dates.held() && onApply() !== false) close(true);
                 }}
               />
             </div>

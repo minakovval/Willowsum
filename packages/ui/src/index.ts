@@ -155,7 +155,9 @@ export { amountErrorText, markedAmount, useAmountPaste } from "./field/amountPas
 export { overLimit } from "./field/graphemes.ts";
 export { FieldError } from "./field/FieldError.tsx";
 export { parsePercent } from "./field/percent.ts";
+export { CalendarChip } from "./field/CalendarChip.tsx";
 export { DateField } from "./field/DateField.tsx";
+export { RefusedDates, useRefusedDates } from "./field/refusedDates.ts";
 export type { DateChip, DateFieldProps } from "./field/DateField.tsx";
 export type { AmountFieldProps, FieldProps } from "./field/Field.tsx";
 export type { CurrencyChoice } from "./field/CurrencyZone.tsx";

@@ -333,6 +333,20 @@ describe("CMP-21@ds FR 6: planning and categories", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
+  it("CMP-21@ds FR 6, CMP-02@ds AC42: «Внести» with a refused date asks and does not offer to save the earlier one", async () => {
+    mount(<ContributeButton goal={goal} today={TODAY} onAdded={vi.fn()} />);
+    press(/Внести/);
+    type(/Сума/, "25");
+    fireEvent.paste(field(/Дата/), { clipboardData: { getData: () => "31.2.2026" } });
+    await act(async () => press("Скасувати"));
+    expect(actions()).toEqual(TWO);
+    await act(async () => press("Редагувати далі"));
+    // The form is back with the date it keeps, seen in the field: now it may be saved.
+    expect(field(/Сума/).value).toContain("25");
+    await act(async () => press("Скасувати"));
+    expect(actions()).toEqual(THREE);
+  });
+
   it("CMP-21@ds FR 6: «Змінити порядок» asks once a group has moved", () => {
     const onClose = vi.fn();
     const groups = [
