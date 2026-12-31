@@ -11,12 +11,18 @@ import { checkDirectory, sha256File } from './format.mjs';
 const legal = (name) => fileURLToPath(new URL(`../../../docs/legal/${name}`, import.meta.url));
 const run = promisify(execFile);
 const ghApi = async (args) => (await run('gh', ['api', ...args], { maxBuffer: 1 << 26 })).stdout;
-/** One JSON object per line, as `gh api --paginate --jq '.[]'` prints a list. */
-const list = async (gh, url, fields) =>
-  (await gh(['--paginate', url, '--jq', `.[] | {${fields}}`]))
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => JSON.parse(line));
+/**
+ * A whole list, page by page: `gh api --paginate` can stop after the first page without saying so. `url` carries
+ * `per_page=100`; `--jq '.[]'` prints one JSON object per line.
+ */
+async function list(gh, url, fields) {
+  const all = [];
+  for (let page = 1; ; page++) {
+    const lines = (await gh([`${url}&page=${page}`, '--jq', `.[] | {${fields}}`])).split('\n').filter(Boolean);
+    all.push(...lines.map((line) => JSON.parse(line)));
+    if (lines.length < 100) return all;
+  }
+}
 
 export async function publish(dir, { release, gh = ghApi, log = console.log }) {
   const problems = checkDirectory(dir);

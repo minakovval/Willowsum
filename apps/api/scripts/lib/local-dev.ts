@@ -741,8 +741,12 @@ export function makeStopper(doStop: (code: number) => Promise<void>): (code: num
 /** BUD-14: where the base of places lies on this computer (under the state directory, git-ignored). */
 export const placesDir = (stateDir: string): string => path.join(stateDir, "places");
 
-/** BUD-14: the arguments of the background download of the base; null with `WS_PLACES_DOWNLOAD=off` (tests). */
+/**
+ * BUD-14: the arguments of the background download of the base; null with `WS_PLACES_DOWNLOAD=off` (tests) and in a
+ * cloud agent's container, whose disk 1.9 GB must not fill, unless it says `on`.
+ */
 export function placesDownload(env: NodeJS.ProcessEnv, repoDir: string, stateDir: string): string[] | null {
-  if (env["WS_PLACES_DOWNLOAD"] === "off") return null;
+  const asked = env["WS_PLACES_DOWNLOAD"];
+  if (asked === "off" || (env["CLAUDE_CODE_REMOTE"] === "true" && asked !== "on")) return null;
   return [path.join(repoDir, "tools/places/index.mjs"), "download", "--dir", placesDir(stateDir)];
 }

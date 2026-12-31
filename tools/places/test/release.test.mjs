@@ -40,10 +40,13 @@ function fakeGh({ releases = [], failUpload, digest } = {}) {
     const fields = Object.fromEntries(
       args.flatMap((a, i) => (a === '-f' || a === '-F' ? [args[i + 1].split(/=(.*)/s).slice(0, 2)] : [])),
     );
-    if (method === 'GET' && url.endsWith('/releases?per_page=100'))
-      return releases.map((r) => JSON.stringify({ id: r.id, tag_name: r.tag_name, draft: r.draft })).join('\n');
+    // A list comes 100 entries a page, and only the page asked for: `--paginate` can stop after the first one unsaid.
+    const page = Number(/[?&]page=(\d+)/.exec(url)?.[1] ?? 1);
+    const lines = (list) => list.slice((page - 1) * 100, page * 100).map((x) => JSON.stringify(x)).join('\n');
+    if (method === 'GET' && url.includes('/releases?'))
+      return lines(releases.map((r) => ({ id: r.id, tag_name: r.tag_name, draft: r.draft })));
     const found = releases.find((r) => url.includes(`/releases/${r.id}`));
-    if (method === 'GET') return found.assets.map((a) => JSON.stringify(a)).join('\n');
+    if (method === 'GET') return lines(found.assets);
     calls.push([method, url, fields]);
     if (method === 'DELETE') {
       for (const r of releases) r.assets = r.assets.filter((a) => !url.endsWith(`/assets/${a.id}`));
@@ -76,6 +79,21 @@ test('publish makes a draft, uploads every file with the licences, and only then
   assert.deepEqual([first[2].tag_name, first[2].draft, first[2].make_latest], ['places-test-1', 'true', 'false']);
   assert.deepEqual([last[0], last[2].draft, last[2].make_latest], ['PATCH', 'false', 'false']);
   assert.equal(fake.releases[0].draft, false);
+});
+
+test('publish reads every page of a release with more than 100 files', async () => {
+  const index = JSON.parse(fs.readFileSync(path.join(out, 'index.json'), 'utf8'));
+  for (let i = 0; i < 150; i++) {
+    const cc = String.fromCharCode(68 + Math.floor(i / 26), 65 + (i % 26)); // DA…
+    fs.copyFileSync(path.join(out, 'UA.places'), path.join(out, `${cc}.places`));
+    index.countries[cc] = { ...index.countries.UA, file: `${cc}.places` };
+  }
+  fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify(index));
+  release.indexSha256 = sha256File(path.join(out, 'index.json'));
+  const fake = fakeGh();
+  await publish(out, { release, gh: fake.gh, log: () => {} });
+  assert.equal(fake.releases[0].draft, false);
+  assert.equal(fake.releases[0].assets.length, 156);
 });
 
 test('publish run again continues the draft: right files stay, a half-uploaded one is replaced', async () => {

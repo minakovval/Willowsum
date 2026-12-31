@@ -405,6 +405,11 @@ describe("BUD-14: local:dev downloads the base of places beside the app", () => 
     ]);
     expect(placesDir("/state")).toBe("/state/places");
     expect(placesDownload({ WS_PLACES_DOWNLOAD: "off" }, "/repo", "/state")).toBeNull();
+    // A cloud agent's container downloads only when told to.
+    expect(placesDownload({ CLAUDE_CODE_REMOTE: "true" }, "/repo", "/state")).toBeNull();
+    expect(
+      placesDownload({ CLAUDE_CODE_REMOTE: "true", WS_PLACES_DOWNLOAD: "on" }, "/repo", "/state"),
+    ).not.toBeNull();
     const env = (placesDirectory?: string) =>
       roleEnv({
         port: 1,
