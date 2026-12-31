@@ -140,10 +140,10 @@ describe("ENG-08 the engine reads a whole file", () => {
   it("ENG-08@engine FR 6: one old-year question for two tables, its answer applied to both", () => {
     const lines = [
       HEADER,
-      ...rows((at) => `${13 + at}.05.2015`),
+      ...rows((at) => `${13 + at}.05.1969`),
       "",
       "Posted;Payee;Sum;Rest",
-      ...rows((at) => `${13 + at}.06.2015`, 50000),
+      ...rows((at) => `${13 + at}.06.1969`, 50000),
     ];
     const reading = read(lines);
     const asked = reading.open.filter((one) => one.field === "old-year");
@@ -152,6 +152,13 @@ describe("ENG-08 the engine reads a whole file", () => {
     expect(asked[0]!.tables!.length).toBe(reading.tables.length);
     const after = read(lines, asked[0]!.variants[0]!.answers);
     expect(after.open.map((one) => one.field)).not.toContain("old-year");
+  });
+
+  it("ENG-04@engine, edge case 12: a stored «the year is right» of a file no longer asked is not refused", () => {
+    const lines = [HEADER, ...rows((at) => `${13 + at}.05.2015`)];
+    const reading = read(lines, { oldYear: 2015 });
+    expect(reading.open.map((one) => one.field)).not.toContain("old-year");
+    expect(reading.rejected).toEqual([]);
   });
 
   it("ENG-05@engine FR 7: a debt account is asked what its balance counts, before the direction", () => {

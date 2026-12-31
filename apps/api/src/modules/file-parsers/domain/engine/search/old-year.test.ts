@@ -1,4 +1,5 @@
 // A file of another calendar may print a year that is 7 or 8 behind: the year of an old file is asked, never converted.
+// A year written with four digits from 1970 on is asked only when it is more than 7 and at most 9 years back.
 // Synthetic data only.
 import { describe, expect, it } from "vitest";
 
@@ -33,6 +34,9 @@ const OLD = [
   "28.03.2018",
 ];
 const uploaded: Partial<SearchInput> = { uploadedOn: "2026-12-26" };
+/** Two digits of a year leave the order of a date open: here the person has answered it. */
+const ORDER = { table: 1, dateOrder: "dmy" } as const;
+const ordered: Partial<SearchInput> = { ...uploaded, answers: ORDER };
 
 const expected: Extract<OpenField, { field: "old-year" }> = {
   field: "old-year",
@@ -136,28 +140,19 @@ describe("a year more than 6 years back", () => {
   });
 
   it.each([
-    ["26.12.2020", false],
-    ["25.12.2020", true],
+    ["26.12.20", false],
+    ["25.12.20", true],
   ])("ENG-04@engine, edge case 11: exactly 6 years is not asked, one day more is (%s)", (last, ask) => {
     const result = search(
-      file([
-        "13.11.2020",
-        "14.11.2020",
-        "15.11.2020",
-        "16.11.2020",
-        "17.11.2020",
-        "18.11.2020",
-        "25.11.2020",
-        last,
-      ]),
-      uploaded,
+      file(["13.11.20", "14.11.20", "15.11.20", "16.11.20", "17.11.20", "18.11.20", "25.11.20", last]),
+      ordered,
     );
     expect(asked(result).length).toBe(ask ? 1 : 0);
   });
 
   it("ENG-04@engine, edge case 11: the upload date alone sets the bound", () => {
-    expect(openFields(search(file(OLD), { uploadedOn: "2024-03-28" }))).toEqual([]);
-    expect(openFields(search(file(OLD), { uploadedOn: "2024-03-29" }))).toEqual(["old-year"]);
+    expect(openFields(search(file(OLD), { uploadedOn: "2025-03-28" }))).toEqual([]);
+    expect(openFields(search(file(OLD), { uploadedOn: "2025-03-29" }))).toEqual(["old-year"]);
   });
 
   it("ENG-04@engine, edge case 11: a year of two digits is asked the same way", () => {
@@ -278,5 +273,82 @@ describe("a year more than 6 years back", () => {
     );
     const answers = { table: 1, roles: { amount: 2, balance: 3 } };
     expect(asked(search(cells, { ...uploaded, answers }))).toMatchObject([{ date: "2018-03-28" }]);
+  });
+
+  /** Eight rows whose latest date is `last`, all written as given. */
+  const ending = (last: string) => {
+    const year = Number(last.slice(6)) - 1;
+    return file([
+      ...["13.01.", "14.01.", "15.01.", "16.01.", "17.01.", "18.01.", "19.01."].map((day) => day + year),
+      last,
+    ]);
+  };
+
+  it.each([
+    ["26.12.2019", 0],
+    ["25.12.2019", 1],
+    ["26.12.2017", 1],
+    ["25.12.2017", 0],
+  ])("ENG-04@engine, edge case 12: four digits are asked beyond 7 years and up to 9 (%s)", (last, count) => {
+    expect(asked(search(ending(last), uploaded)).length).toBe(count);
+  });
+
+  it.each(["26.12.2017", "25.12.2019"])(
+    "ENG-04@engine, edge case 12: «the year is right» closes the question of the window (%s)",
+    (last) => {
+      const oldYear = Number(last.slice(6));
+      const after = search(ending(last), { ...uploaded, answers: { table: 1, oldYear } });
+      expect(after.open).toEqual([]);
+    },
+  );
+
+  it("ENG-04@engine, edge case 13: four digits outside the window are not asked, with a period or without", () => {
+    const cells = file(OLD.map((date) => date.replace("2018", "2015")));
+    for (const more of [{}, { period: ["01.01.2015", "31.03.2015"] as const }]) {
+      const result = search(cells, { ...uploaded, ...more });
+      expect(result.open).toEqual([]);
+      expect(result.reading!.operations.at(-1)!.date).toBe("2015-03-28");
+      expect(readingsToShow(input(cells, { ...uploaded, ...more })).kind).toBe("settled");
+    }
+  });
+
+  it("ENG-04@engine, edge case 13: a stored «the year is right» about such a file is read, and changes nothing", () => {
+    const cells = file(OLD.map((date) => date.replace("2018", "2015")));
+    const answered = search(cells, { ...uploaded, answers: { table: 1, oldYear: 2015 } });
+    expect(answered).toEqual(search(cells, uploaded));
+  });
+
+  it.each([
+    ["31.12.1969", 1],
+    ["01.01.1970", 0],
+  ])(
+    "ENG-04@engine, edge case 14: before 1970 four digits are asked however far back (%s)",
+    (last, count) => {
+      const cells = file([
+        "13.11.1969",
+        "14.11.1969",
+        "15.11.1969",
+        "16.11.1969",
+        "17.11.1969",
+        "18.11.1969",
+        last,
+      ]);
+      expect(asked(search(cells, uploaded)).length).toBe(count);
+    },
+  );
+
+  it.each([
+    [["13.01.20", "14.02.20", "28.03.2020"], 0],
+    [["13.01.2020", "14.02.2020", "28.03.20"], 1],
+  ])("ENG-04@engine, edge case 15: the latest date decides how the year is written (%j)", (dates, count) => {
+    expect(asked(search(file(dates), uploaded)).length).toBe(count);
+  });
+
+  it.each([
+    [["28.03.2020", "28.03.20"], 3],
+    [["28.03.20", "28.03.2020"], 2],
+  ])("ENG-04@engine, edge case 15: one latest date written both ways is asked (%j)", (last, record) => {
+    const result = search(file(["13.01.2020", ...last]), uploaded);
+    expect(asked(result)).toMatchObject([{ date: "2020-03-28", record }]);
   });
 });
