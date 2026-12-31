@@ -608,18 +608,13 @@ function Notes({ compare }: { compare: CompareData["compare"] }) {
 
 /**
  * A change with an arrow (DS-04), coloured by the API's `tone` (better or worse, not the direction); the arrow and the
- * spoken name keep the meaning without the colour (NFR-08). «без змін» is a blue «—».
+ * spoken name keep the meaning without the colour (NFR-08). No change is the blue words «без змін»; the dash stands
+ * only where there is nothing to compare with.
  */
 export function ChangeCell({ change, short = false }: { change: Change | null; short?: boolean }) {
   const { t, locale } = useI18n();
   if (change === null) return <span>{t(K("dash"))}</span>;
-  if (change.tone === "none")
-    return (
-      <span className="cmp-tone cmp-tone--none">
-        <span aria-hidden="true">—</span>
-        <span className="ws-visually-hidden">{t(K("unchanged"))}</span>
-      </span>
-    );
+  if (change.tone === "none") return <span className="cmp-tone cmp-tone--none">{t(K("unchanged"))}</span>;
   const f = formatDelta(locale, {
     amount: { value: change.amount.amount, currency: change.amount.currency, belowUnit: true },
     // The percentage carries the sign of the arrow: DS-04 leaves out a part that moves the other way.
