@@ -364,7 +364,7 @@ describe("IMP-17@engine: a mismatch and what the apply does with it", () => {
     engineOn = false;
   });
 
-  it("IMP-17@engine AC8: missing operations in a new account — applied with no choice sent, the balance is the file's last one", async () => {
+  it("IMP-17@engine FR 6, IMP-17@engine AC8: missing operations in a new account — applied with no choice sent, the balance is the file's last one", async () => {
     const space = await newSpace();
     const { batchId, told } = await reviewed(space, missing("03"));
     expect(told.codes).toEqual([]);

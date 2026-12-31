@@ -1450,9 +1450,9 @@ const paired = (count: number) => {
 const BOUNDS = { start: "2026-11-01", end: "2026-11-26", closing: "103267.02", currency: "EUR" };
 
 describe("IMP-17@engine: the places where the balances do not follow the operations", () => {
-  it("IMP-17@engine FR 4, IMP-17@engine AC3: one break shows the two neighbouring rows, what should stand between them and the choice", async () => {
-    show(api({ reading: paired(1), mismatch: true, bounds: BOUNDS }, operations).client);
-    const c = await card(/^Залишки у файлі не збігаються з операціями в 1\s+місці$/);
+  it("IMP-17@engine FR 4, IMP-17@engine AC3: one break shows the two neighbouring rows and what should stand between them, with no choice", async () => {
+    show(api({ reading: paired(1), mismatch: true, bounds: BOUNDS, auto: "update" }, operations).client);
+    const c = await card(/^В одному місці залишок у файлі змінився не на суму операції$/);
     const table = await within(c).findByRole("table");
     const rows = within(table)
       .getAllByRole("row")
@@ -1469,14 +1469,7 @@ describe("IMP-17@engine: the places where the balances do not follow the operati
     // No second list of rows and no status line beside the pairs.
     expect(plain(c.textContent)).not.toContain("Рядки біля розриву");
     expect(plain(c.textContent)).not.toContain("EUR · Не сходиться");
-    const [file, keep] = within(c).getAllByRole("radio");
-    expect(plain(file!.textContent)).toContain("103 267,02 €, як у файліна 26 лист. 2026 р.");
-    expect(plain(keep!.textContent)).toContain(
-      "Поки не ставитирахунок матиме позначку «Залишок відрізняється від виписки»",
-    );
-    expect(c.querySelector('[aria-checked="true"]')).toBeNull();
-    expect(plain(c.textContent)).toContain("Усі 4 операції запишемо в обох випадках.");
-    expect(plain(document.body.textContent)).toContain("4 операції · виберіть залишок");
+    expect(within(c).queryByRole("radio")).toBeNull();
   });
 
   it("IMP-17@engine AC4: of several breaks the count is the true one, one is shown and the rest on demand", async () => {

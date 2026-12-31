@@ -28,7 +28,7 @@ const input = (operations: LooksInput["operations"], more: Partial<LooksInput> =
 const changed = (at: number, amount: string) =>
   ops(...CHAIN.map(([a, b], i): [string, string] => [i === at ? amount : a, b]));
 
-describe("IMP-17@engine AC7: what a mismatch looks like", () => {
+describe("IMP-17@engine FR 5, IMP-17@engine AC7: what a mismatch looks like", () => {
   it.each([
     ["an operation missing between two rows", input(changed(2, "-23")), "missing"],
     ["a swapped sign", input(changed(2, "30")), "sign"],
