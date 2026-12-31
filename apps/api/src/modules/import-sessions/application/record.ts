@@ -1,10 +1,11 @@
 import type { CheckKind, CheckStatus } from "../../file-parsers/index.ts";
+import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { StoredApplication } from "./applications.ts";
 import type { ApplyBatchesTx } from "./apply.ts";
 import type { Batch } from "./batches.ts";
 import { CREATED_ACCOUNTS_MAX, type CreatedAccountsTx } from "./created-accounts.ts";
 import { CREATED_CATEGORIES_MAX, type CreatedCategoriesTx } from "./created-categories.ts";
-import type { BalanceChoice } from "./review.ts";
+import { ownAccountOf, type BalanceChoice } from "./review.ts";
 
 /**
  * The record of an applied batch in the history of imports (IMP-01@PoC FR 9; plan row 140): who and when, each file's
@@ -112,12 +113,13 @@ export async function batchRecords(
       tx.createdAccounts(batch.id, CREATED_ACCOUNTS_MAX),
       tx.createdCategories(batch.id, CREATED_CATEGORIES_MAX),
     ]);
-    // Only the files' balance choices: a batch's row decisions can number in the tens of thousands, and a page reads
-    // up to PAGE_MAX_LIMIT + 1 batches (security review of #829).
-    const slots = files.map((f) => `balance:${f.id}`);
+    // Only the files' balance choices and own-account decisions: a batch's row decisions can number in the tens of
+    // thousands, and a page reads up to PAGE_MAX_LIMIT + 1 batches (security review of #829).
+    const slots = files.flatMap((f) => [`balance:${f.id}`, `file-account:${f.id}:${OWN_ACCOUNT}`]);
     const decisions = slots.length ? await tx.decisions(batch.id, { limit: slots.length, slots }) : [];
     const parseOf = new Map(parses.map((p) => [p.batchFileId, p]));
     const reviewOf = new Map(reviews.map((r) => [r.batchFileId, r]));
+    const at = new Map(decisions.map((d) => [d.slot, d.decision]));
     const choiceOf = new Map<string, BalanceChoice>();
     for (const d of decisions)
       if (d.decision.kind === "balance" && d.decision.fileId)
@@ -138,10 +140,12 @@ export async function batchRecords(
         .map((f) => {
           const parse = parseOf.get(f.id);
           const review = reviewOf.get(f.id);
+          // The account the person decided on (made, existing or another file's) wins over the bound one.
+          const decided = review ? ownAccountOf(review, at) : null;
           return {
             fileId: f.id,
             fileName: f.fileName,
-            accountId: review?.accountId ?? parse?.accountId ?? null,
+            accountId: decided ?? review?.accountId ?? parse?.accountId ?? null,
             recipe: parse?.usedRecipeId
               ? { id: parse.usedRecipeId, version: parse.usedRecipeVersion ?? null }
               : null,

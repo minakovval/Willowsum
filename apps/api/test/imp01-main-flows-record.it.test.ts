@@ -353,6 +353,68 @@ describe("IMP-01@main-flows FR 4: the record names the accounts and categories t
   });
 });
 
+describe("IMP-01@main-flows FR 4: the record names each file's account", () => {
+  const OTHER = text(["Дата;Опис;Сума;Валюта", "15.03.2026;Чай;-12.00;EUR"]);
+  const own = (fileId: string, more: object) => ({ kind: "file-account", fileId, account: "own", ...more });
+  const accountsOfFiles = async (space: Space, batchId: string) => {
+    const items = (await history(space)).json().items as {
+      batch: { id: string };
+      files: { fileId: string; accountId: string | null }[];
+    }[];
+    const item = items.find((i) => i.batch.id === batchId)!;
+    return new Map(item.files.map((f) => [f.fileId, f.accountId]));
+  };
+  const applied = async (space: Space, batchId: string, decisions: unknown[]) => {
+    const saved = await decide(space, batchId, decisions);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const res = await apply(space, batchId);
+    expect(res.statusCode, res.body).toBe(200);
+  };
+
+  it("IMP-01@main-flows FR 4: a file whose account the import made shows that account", async () => {
+    const space = await newSpace();
+    const b = await readyBatch(space);
+    await applied(space, b.batchId, [ownAccount(b.file), flag(b.file)]);
+    const [made] = await createdAccountIds(space.householdId);
+    expect((await accountsOfFiles(space, b.batchId)).get(b.file)).toBe(made);
+  });
+
+  it("IMP-01@main-flows FR 4: a file put into another file of the batch shows the same account", async () => {
+    const space = await newSpace();
+    const b = await parsedBatch(
+      space,
+      [
+        { name: "odyn.csv", bytes: SINGLE },
+        { name: "dva.csv", bytes: OTHER },
+      ],
+      false,
+    );
+    const [head, joined] = b.fileIds as [string, string];
+    await applied(space, b.batchId, [
+      ownAccount(head),
+      own(joined, { action: "merge", intoFile: head }),
+      flag(head),
+      flag(joined),
+    ]);
+    const made = await createdAccountIds(space.householdId);
+    expect(made).toHaveLength(1);
+    const shown = await accountsOfFiles(space, b.batchId);
+    expect(shown.get(head)).toBe(made[0]);
+    expect(shown.get(joined)).toBe(made[0]);
+  });
+
+  it("IMP-01@main-flows FR 4: a file with none bound shows the existing account the person chose", async () => {
+    const space = await newSpace();
+    const first = await readyBatch(space);
+    await applied(space, first.batchId, [ownAccount(first.file), flag(first.file)]);
+    const [accountId] = await createdAccountIds(space.householdId);
+    const second = await parsedBatch(space, [{ name: "dva.csv", bytes: OTHER }], false);
+    const file = second.fileIds[0]!;
+    await applied(space, second.batchId, [own(file, { action: "existing", accountId }), flag(file)]);
+    expect((await accountsOfFiles(space, second.batchId)).get(file)).toBe(accountId);
+  });
+});
+
 describe("BUD-21@main-flows AC2 (server): the record carries the import's own number of transactions", () => {
   it("BUD-21@main-flows AC2: transactions equals the rows written (2), and a scoped member sees no record", async () => {
     const space = await newSpace();
