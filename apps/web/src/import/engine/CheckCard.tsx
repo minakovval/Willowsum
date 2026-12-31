@@ -442,18 +442,23 @@ function Unmatched({
   const off = money(magnitude(difference.value));
   const ends = difference.kind === "closing-balance";
   const sums = [closing, difference.value].every((v) => v !== null && isDecimalText(v));
+  // With the closing one the only figure of the file, its sentence says it all, the date included.
+  const alone = ends && sums && !bounds?.opening;
+  const dated = alone && !reading.answers.balance && bounds?.end;
   // The file's own figures, where the reading has them; a typed one is not the file's.
-  const printed = reading.answers.balance
-    ? []
-    : ([
-        ["opening", bounds?.opening, bounds?.start],
-        ["closing", closing, bounds?.end],
-      ] as const);
+  const printed =
+    reading.answers.balance || alone
+      ? []
+      : ([
+          ["opening", bounds?.opening, bounds?.start],
+          ["closing", closing, bounds?.end],
+        ] as const);
   return (
     <>
       <p className="imp-q-text">
         {ends && sums
-          ? t(reading.answers.balance ? "importCheck.sum.typed" : "importCheck.sum.closing", {
+          ? t(`importCheck.sum.${reading.answers.balance ? "typed" : dated ? "closing.dated" : "closing"}`, {
+              ...(dated && { date: formatDate(locale, dated) }),
               computed: money(new Decimal(closing!).minus(difference.value).toFixed()),
               closing: money(closing!),
               difference: off,

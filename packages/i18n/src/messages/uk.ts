@@ -6502,6 +6502,8 @@ export const uk = {
   "importCheck.column.fileBalance": "Залишок у файлі",
   "importCheck.sum.closing":
     "Початковий залишок плюс операції дають {computed}, а кінцевий залишок у файлі — {closing}. Різниця {difference}.",
+  "importCheck.sum.closing.dated":
+    "Початковий залишок плюс операції дають {computed}, а кінцевий залишок у файлі на {date} — {closing}. Різниця {difference}.",
   "importCheck.sum.typed":
     "Початковий залишок плюс операції дають {computed}, а ви ввели кінцевий залишок {closing}. Різниця {difference}.",
   "importCheck.sum.ends":

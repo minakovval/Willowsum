@@ -1494,12 +1494,12 @@ describe("IMP-17@engine: the places where the balances do not follow the operati
     const told = unmatched();
     show(api({ reading: told, mismatch: true, bounds: BOUNDS }, operations).client);
     const c = await card(OUT);
-    // The difference is said once, and the line of the file the reading has stands under it.
+    // The difference and the only balance of the file the reading has are each said once, the date with it.
     expect(plain(c.textContent).split("7,00 €")).toHaveLength(2);
-    expect(plain(c.textContent)).toContain("Кінцевий залишок у файлі: 103 267,02 € на 26 лист. 2026 р.");
+    expect(plain(c.textContent)).not.toContain("Кінцевий залишок у файлі:");
     expect(plain(c.textContent)).not.toContain("Початковий залишок у файлі");
     expect(plain(c.textContent)).toContain(
-      "Початковий залишок плюс операції дають 103 274,02 €, а кінцевий залишок у файлі — 103 267,02 €. Різниця 7,00 €.",
+      "Початковий залишок плюс операції дають 103 274,02 €, а кінцевий залишок у файлі на 26 лист. 2026 р. — 103 267,02 €. Різниця 7,00 €.",
     );
     expect(plain(c.textContent)).not.toContain("Після наступної операції");
     // The rows the check names are listed to look at, none of them as the place of a break.

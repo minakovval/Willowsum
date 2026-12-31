@@ -6564,6 +6564,8 @@ export const en: Messages = {
   "importCheck.column.fileBalance": "Balance in the file",
   "importCheck.sum.closing":
     "The opening balance plus the transactions gives {computed}, but the closing balance in the file is {closing}. Difference {difference}.",
+  "importCheck.sum.closing.dated":
+    "The opening balance plus the transactions gives {computed}, but the closing balance in the file on {date} is {closing}. Difference {difference}.",
   "importCheck.sum.typed":
     "The opening balance plus the transactions gives {computed}, but the closing balance you entered is {closing}. Difference {difference}.",
   "importCheck.sum.ends":
