@@ -16,6 +16,7 @@ import {
   placeOfPurchase,
   proposalApplies,
   type Gazetteer,
+  type City,
   type PlaceRow,
   type TransactionCategory,
 } from "../domain/index.ts";
@@ -163,6 +164,7 @@ function whereBought(
   around: readonly PlaceRow[],
   gazetteer: Gazetteer,
   loan: boolean,
+  cityNamed: (other: PlaceRow) => City | undefined,
 ): Where {
   if (own)
     return {
@@ -170,7 +172,7 @@ function whereBought(
       cells: cellsAround(own.city.cell),
       names: namesForPlaces(normalizeDescription(own.name)?.name, own.name, row.amount, loan),
     };
-  const cities = placeOfPurchase(row, around, gazetteer);
+  const cities = placeOfPurchase(row, around, gazetteer, cityNamed);
   if (cities.length === 0) return { countries: countriesOfCurrency(row.originalCurrency ?? ""), names: [] };
   return {
     countries: [...new Set(cities.map((city) => city.country))],
@@ -203,6 +205,14 @@ export async function placeKeys(
   const gazetteer = await places.cities().catch(() => null);
   if (!gazetteer) return keys;
   const asked = new Map<string, ReturnType<PlacesPort["find"]>>();
+  // Reading a city from a text is CPU work, and one expense is a neighbour of many rows of a large run.
+  const read = new Map<string, City | undefined>();
+  const cityNamed = (other: PlaceRow) => {
+    const { counterparty, bankDescription, amount, currency, originalCurrency, mcc } = other;
+    const at = JSON.stringify([counterparty, bankDescription, amount, currency, originalCurrency, mcc]);
+    if (!read.has(at)) read.set(at, cityOfRow(other, gazetteer)?.city);
+    return read.get(at);
+  };
   for (let i = 0; i < named.length; i += AROUND_PAGE) {
     const page = named
       .slice(i, i + AROUND_PAGE)
@@ -211,7 +221,7 @@ export async function placeKeys(
     const around =
       bare.length > 0 ? await deps.inputs.around?.(householdId, bare, USUAL_DAYS, AROUND) : undefined;
     for (const { row, loan, names, own } of page) {
-      const where = whereBought(row, own, around?.get(row.id) ?? [], gazetteer, loan);
+      const where = whereBought(row, own, around?.get(row.id) ?? [], gazetteer, loan, cityNamed);
       if (where.countries.length === 0) continue;
       const cells = where.cells ? [...where.cells].sort((a, b) => a - b) : null;
       for (const name of new Set([...names, ...where.names])) {

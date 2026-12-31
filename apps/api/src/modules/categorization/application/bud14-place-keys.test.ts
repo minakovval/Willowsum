@@ -58,7 +58,7 @@ function world(neighbours: Record<string, readonly PlaceRow[]> = {}) {
       "household",
       rows.map((r) => ({ row: r, loan: false })),
     );
-  return { found, read, keys };
+  return { found, read, keys, deps };
 }
 
 describe("BUD-14@main-flows FR 11: the look-up in the base of places", () => {
@@ -139,5 +139,25 @@ describe("BUD-14@main-flows FR 11: the look-up in the base of places", () => {
     expect(named.read).toEqual([]);
     // Equal names in the equal city: one question to the base for all of them.
     expect(named.found).toHaveLength(1);
+  });
+
+  it("BUD-14@main-flows AC27: a neighbour of many rows has its text read once per call", async () => {
+    const neighbours = { account: [row("m", "Sklep A MADRID ES")] };
+    let looked = 0;
+    const lookedFor = async (count: number) => {
+      const { keys, deps } = world(neighbours);
+      deps.places!.cities = async () => (name) => {
+        looked += 1;
+        return gazetteer(name);
+      };
+      looked = 0;
+      await keys(Array.from({ length: count }, (_, i) => row(`r${i}`, "Zielony Koszyk")));
+      return looked;
+    };
+    const one = await lookedFor(1);
+    // Each further row costs only the reading of its own text.
+    const own = (await lookedFor(2)) - one;
+    expect(await lookedFor(101)).toBe(one + 100 * own);
+    expect(own).toBeLessThan(one);
   });
 });

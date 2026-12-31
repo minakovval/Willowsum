@@ -188,12 +188,14 @@ export function placeOfPurchase(
   row: PlaceRow,
   others: readonly PlaceRow[],
   gazetteer: Gazetteer,
+  /** `cityOfRow`, or a memo of it for a neighbour of many rows. */
+  cityNamed: (other: PlaceRow) => City | undefined = (other) => cityOfRow(other, gazetteer)?.city,
 ): readonly City[] {
   if (!provesPlace(row)) return [];
   const day = (date: string) => Date.parse(date) / 86_400_000;
   const found = others.flatMap((other) => {
     const days = Math.abs(day(other.date) - day(row.date));
-    const city = days <= USUAL_DAYS ? cityOfRow(other, gazetteer)?.city : undefined;
+    const city = days <= USUAL_DAYS ? cityNamed(other) : undefined;
     return city ? [{ days, city, id: `${city.country} ${city.cell}` }] : [];
   });
   const countries = row.originalCurrency ? countriesOfCurrency(row.originalCurrency) : null;
