@@ -125,6 +125,16 @@ function RulesBody({
   const told = run !== null && accepted?.notice.run?.id === run.id;
 
   const list = rules.kind === "ready" ? rules.data : [];
+  // ux-guide 7.1: with no rules the empty state holds the one «Нове правило».
+  const noRules = rules.kind === "ready" && list.length === 0;
+  // The button that opened the dialog of the first rule goes away with the empty state: the header one takes the focus.
+  const newRule = useRef<HTMLElement>(null);
+  const focusNewRule = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusNewRule.current || noRules) return;
+    focusNewRule.current = false;
+    newRule.current?.focus();
+  }, [noRules]);
   const say = (text: string) => setToast((prev) => ({ key: (prev?.key ?? 0) + 1, text }));
 
   /** One change at a time; a failure leaves the table as it was and says so. */
@@ -230,6 +240,7 @@ function RulesBody({
 
   const saved = ({ duplicateOf, run: started, runError: refused }: Saved) => {
     setRunError(refused);
+    focusNewRule.current = noRules;
     setOpen({ kind: "none" });
     setDuplicate(duplicateOf);
     setRun(started);
@@ -257,11 +268,14 @@ function RulesBody({
                 : t("suggestions.crumb")}
             </a>
             <Button label={t("rules.applyUncategorized")} onClick={() => void applyUncategorized()} />
-            <Button
-              variant="tonal"
-              label={t("rules.new")}
-              onClick={() => setOpen({ kind: "edit", rule: null })}
-            />
+            {noRules ? null : (
+              <Button
+                ref={newRule}
+                variant="tonal"
+                label={t("rules.new")}
+                onClick={() => setOpen({ kind: "edit", rule: null })}
+              />
+            )}
           </div>
         )}
       </div>
