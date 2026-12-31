@@ -950,6 +950,7 @@ export const en: Messages = {
   "flow.ongoing": "in progress",
   "flow.ongoing.name": "{period} · in progress",
   "flow.ongoing.note": "{month} is in progress: data for {range}",
+  "flow.ongoing.note.year": "{year} is in progress: data for {range}",
   "flow.net.title": "Net flow",
   "flow.net.note": "highest — {high} ({highAmount}), lowest — {low} ({lowAmount})",
   "flow.net.label": "Net flow by month",

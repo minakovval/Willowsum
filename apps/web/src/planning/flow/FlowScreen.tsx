@@ -179,15 +179,20 @@ function FlowBody({ s, data, label, today }: { s: FlowState; data: FlowData; lab
 
   // BUD-08 FR 10: the running month says so, with the dates its numbers cover.
   const running = monthOf(today);
+  // Guide 19.5: «Помісячно» sums a period that is not over when the running month is one of its months (a year or a
+  // quarter also carries the months to come), so the note names the period.
+  const ongoing = monthly ? report.months.some((x) => x.month === running) : last?.month === running;
+  const range = ongoing && first ? formatPeriodRange(locale, `${first.month}-01`, today) : "";
 
   return (
     <div className="flow-body" data-view={report.view}>
-      {!monthly && report.months.at(-1)?.month === running ? (
+      {ongoing ? (
         <p className="flow-note flow-ongoing" data-note="in-progress">
-          {t("flow.ongoing.note", {
-            month: monthYear(t, running),
-            range: formatPeriodRange(locale, `${running}-01`, today),
-          })}
+          {!monthly
+            ? t("flow.ongoing.note", { month: monthYear(t, running), range })
+            : s.type === "quarter"
+              ? t("flow.ongoing.note", { month: label, range })
+              : t("flow.ongoing.note.year", { year: s.period, range })}
         </p>
       ) : null}
       <section className="ws-card flow-kpis" aria-label={label}>

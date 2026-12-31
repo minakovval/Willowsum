@@ -942,6 +942,7 @@ export const uk = {
   "flow.ongoing": "триває",
   "flow.ongoing.name": "{period} · триває",
   "flow.ongoing.note": "{month} триває: дані за {range}",
+  "flow.ongoing.note.year": "{year} рік триває: дані за {range}",
   "flow.net.title": "Чистий потік",
   "flow.net.note": "найвищий — {high} ({highAmount}), найнижчий — {low} ({lowAmount})",
   "flow.net.label": "Чистий потік за місяцями",

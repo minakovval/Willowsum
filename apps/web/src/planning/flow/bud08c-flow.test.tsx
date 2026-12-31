@@ -827,3 +827,37 @@ describe("BUD-08@poc FR 10: the month that has not ended says «триває»",
     expect(document.querySelector('[data-note="in-progress"]')).toBeNull();
   });
 });
+
+describe("BUD-08@poc FR 10, guide 19.5: «Помісячно» says the whole period is unfinished", () => {
+  const note = () => document.querySelector('[data-note="in-progress"]');
+  const monthlyNote = async (type: "quarter" | "ytd" | "year", period: string, months: string[]) => {
+    open(
+      { cashflow: { status: 200, body: yearReport(type, period, months) } },
+      `#/planning/budget/money-flow?type=${type}&period=${period}`,
+    );
+    await screen.findByRole("table", { name: "Грошовий потік за місяцями" });
+    return note() ? plain(note()!.textContent) : null;
+  };
+  const TWELVE = [...MONTHS, "2026-10", "2026-11", "2026-12"];
+
+  it("the running quarter names the quarter and the dates the data covers", async () => {
+    expect(await monthlyNote("quarter", "2026-Q4", ["2026-10", "2026-11", "2026-12"])).toBe(
+      "IV квартал 2026 триває: дані за 1–21 жовт. 2026",
+    );
+  });
+
+  it("the year to date names the year", async () => {
+    expect(await monthlyNote("ytd", "2026", [...MONTHS, "2026-10"])).toBe(
+      "2026 рік триває: дані за 1 січ. – 21 жовт. 2026",
+    );
+  });
+
+  it("the running year, whose report has the months to come, names the year", async () => {
+    expect(await monthlyNote("year", "2026", TWELVE)).toBe("2026 рік триває: дані за 1 січ. – 21 жовт. 2026");
+    expect(note()!.classList.contains("flow-ongoing")).toBe(true);
+  });
+
+  it("a finished quarter has no note", async () => {
+    expect(await monthlyNote("quarter", "2026-Q3", ["2026-07", "2026-08", "2026-09"])).toBeNull();
+  });
+});
