@@ -4646,7 +4646,7 @@ export const uk = {
   "importCat.filter.existing": "Наявні",
   "importCat.filter.new": "Нові",
   "importCat.filter.transfer": "Перекази",
-  "importCat.filter.without": "Без категорії",
+  "importCat.filter.without": "Не переносимо",
   "importCat.table": "Категорії файлу {file}",
   "importCat.table.empty": "У цьому стані категорій немає.",
   "importCat.col.label": "Категорія з файлу",

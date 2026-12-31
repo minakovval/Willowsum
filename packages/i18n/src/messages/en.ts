@@ -4685,7 +4685,7 @@ export const en: Messages = {
   "importCat.filter.existing": "Existing",
   "importCat.filter.new": "New",
   "importCat.filter.transfer": "Transfers",
-  "importCat.filter.without": "No category",
+  "importCat.filter.without": "Not carried over",
   "importCat.table": "Categories of file {file}",
   "importCat.table.empty": "No categories in this state.",
   "importCat.col.label": "Category from file",
