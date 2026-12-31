@@ -626,7 +626,10 @@ export const uk = {
   "field.currency.option": "{symbol} · {code} · {name}",
   "field.currency.all": "Усі валюти",
   "field.amount.approx": "≈ {value}",
-  "field.amount.error.number": "Введіть число, наприклад {example}.",
+  "field.amount.error.number": "Введіть суму числом, наприклад {example}.",
+  "field.amount.error.currency": "Це сума в іншій валюті. Введіть суму в {currency}, наприклад {example}.",
+  "field.amount.pasted": "Взято з вставленого: {value}",
+  "field.error.tooLong": "Задовгий текст: {count} з {max} символів. Скоротіть його.",
   "field.amount.error.places": "Використовуйте до {places} знаків після коми для {currency}.",
 
   "page.newTransaction": "Нова транзакція",
@@ -2883,7 +2886,6 @@ export const uk = {
 
   "select.placeholder": "Оберіть…",
   "select.required": "обов’язкове",
-  "select.errorMark": "✕",
   "select.error": "Помилка. {message}",
   "select.search": "Пошук",
   "select.nothingFound": "Нічого не знайдено",

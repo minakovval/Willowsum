@@ -628,7 +628,11 @@ export const en: Messages = {
   "field.currency.option": "{symbol} · {code} · {name}",
   "field.currency.all": "All currencies",
   "field.amount.approx": "≈ {value}",
-  "field.amount.error.number": "Enter a number, for example {example}.",
+  "field.amount.error.number": "Enter the amount as a number, for example {example}.",
+  "field.amount.error.currency":
+    "This amount is in another currency. Enter the amount in {currency}, for example {example}.",
+  "field.amount.pasted": "Taken from the pasted text: {value}",
+  "field.error.tooLong": "The text is too long: {count} of {max} characters. Shorten it.",
   "field.amount.error.places": "Use up to {places} decimal places for {currency}.",
 
   "page.newTransaction": "New transaction",
@@ -2899,7 +2903,6 @@ export const en: Messages = {
 
   "select.placeholder": "Choose…",
   "select.required": "required",
-  "select.errorMark": "✕",
   "select.error": "Error. {message}",
   "select.search": "Search",
   "select.nothingFound": "Nothing found",
