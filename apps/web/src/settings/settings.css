@@ -39,6 +39,8 @@
   display: grid;
   gap: var(--ws-space-1);
   margin: 0;
+  /* The highlight hangs to the left, so the names stand on the line of the page heading. */
+  margin-inline-start: calc(-1 * var(--ws-space-3));
   padding: 0;
   list-style: none;
 }
