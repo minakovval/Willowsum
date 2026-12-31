@@ -32,5 +32,11 @@ describe("S-029 «Немає доступу»", () => {
     render(<App />);
     expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Сторінку не знайдено");
     expect(screen.queryByText("Немає доступу")).toBeNull();
+    // The same look and the same way out as «Немає доступу»; only the icon differs.
+    const state = screen.getByRole("region", { name: "Сторінку не знайдено" });
+    expect(state.getAttribute("data-state")).toBe("no-access");
+    expect(state.getAttribute("data-scope")).toBe("page");
+    expect(state.closest(".no-access-page")).not.toBeNull();
+    expect(screen.getByRole("link", { name: "На Бюджет" }).getAttribute("href")).toMatch(/^#\//);
   });
 });
