@@ -229,14 +229,14 @@ describe("CMP-02@poc Field, type «дата»", () => {
       expect(screen.getByText("Формат: ДД.ММ.РРРР")).toBeTruthy();
     });
 
-    it("CMP-02@poc AC9: leaving the field with an incomplete date shows the message with «ДД.ММ.РРРР» and keeps the old value", () => {
+    it("CMP-02@poc AC9: leaving the field with an incomplete date shows the message with «ДД.ММ.РРРР» and keeps the typed text and the old value", () => {
       const seen: string[] = [];
       render(<Controlled initial="2026-11-02" onValue={(v) => seen.push(v)} />);
       typeChars(field(), "071220");
       act(() => fireEvent.blur(field(), { relatedTarget: null }));
       expect(screen.getByRole("alert").textContent).toContain("Помилка. Введіть дату повністю: ДД.ММ.РРРР");
       expect(field().getAttribute("aria-invalid")).toBe("true");
-      expect(field().value).toBe("2 лист. 2026 р.");
+      expect(field().value).toBe("07.12.20");
       expect(seen).toEqual([]);
     });
 

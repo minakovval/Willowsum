@@ -211,7 +211,8 @@ export function SelectFrame({
   children,
 }: {
   base: string;
-  props: FieldStateProps;
+  /** The hint may be two lines (the date field: its own hint and the sample format). */
+  props: Omit<FieldStateProps, "hint"> & { hint?: ReactNode };
   children: (ids: FieldIds) => ReactNode;
 }) {
   const t = useT();

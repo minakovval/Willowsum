@@ -8,9 +8,11 @@ import {
   Icon,
   oneLine,
   readAmountText,
+  RefusedDates,
   Skeleton,
   UnsavedDialog,
   useAmountPaste,
+  useRefusedDates,
 } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { failureOf } from "../auth/failure.ts";
@@ -182,6 +184,8 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
   const accounts = [...choices.accounts.values()].filter((a) => a.selectable);
   const categories = [...choices.categories.values()].filter((c) => c.kind === v.type && !c.hidden);
 
+  const dates = useRefusedDates();
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (saving) return;
@@ -191,6 +195,11 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
   };
 
   const persist = async (): Promise<boolean> => {
+    // A date field shows a text it did not take: its own message is there, and nothing is saved under it.
+    if (dates.held()) {
+      focusFirstInvalid(formRef.current);
+      return false;
+    }
     const found = check(v, locale);
     setErrors(found);
     setFailure(null);
@@ -301,15 +310,17 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
             </option>
           ))}
         </Choice>
-        <DateField
-          label={t("recurring.form.anchorDate")}
-          required
-          today={today}
-          value={v.anchorDate}
-          onChange={(x) => set("anchorDate", x)}
-          error={errors.anchorDate ? t(errors.anchorDate) : undefined}
-          hint={t("recurring.form.anchorHint")}
-        />
+        <RefusedDates.Provider value={dates.report}>
+          <DateField
+            label={t("recurring.form.anchorDate")}
+            required
+            today={today}
+            value={v.anchorDate}
+            onChange={(x) => set("anchorDate", x)}
+            error={errors.anchorDate ? t(errors.anchorDate) : undefined}
+            hint={t("recurring.form.anchorHint")}
+          />
+        </RefusedDates.Provider>
       </div>
       <Choice
         label={t("recurring.form.category")}
@@ -340,14 +351,16 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
           </option>
         ))}
       </Choice>
-      <DateField
-        label={t("recurring.form.endDate")}
-        today={today}
-        value={v.endDate}
-        onChange={(x) => set("endDate", x)}
-        error={errors.endDate ? t(errors.endDate) : undefined}
-        hint={t("recurring.form.endHint")}
-      />
+      <RefusedDates.Provider value={dates.report}>
+        <DateField
+          label={t("recurring.form.endDate")}
+          today={today}
+          value={v.endDate}
+          onChange={(x) => set("endDate", x)}
+          error={errors.endDate ? t(errors.endDate) : undefined}
+          hint={t("recurring.form.endHint")}
+        />
+      </RefusedDates.Provider>
       <div className="rec-choice-row">
         <label className="rec-choice">
           <input
@@ -386,7 +399,7 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
       <UnsavedDialog
         open={guard.pending !== null}
         subject="recurringPayment"
-        canSave={Object.keys(check(v, locale)).length === 0}
+        canSave={!dates.any && Object.keys(check(v, locale)).length === 0}
         busy={saving}
         busyLabel={t("recurring.form.save")}
         error={askFailed ? t("dialog.unsaved.saveError") : undefined}
