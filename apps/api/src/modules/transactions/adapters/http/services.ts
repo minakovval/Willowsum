@@ -86,6 +86,9 @@ export interface ListAccountNames {
   names(householdId: string, ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
 }
 
+/** The space's category tree (categories' directory), as the totals of the list read it: `flowOf` of the kernel. */
+export type FlowCategories = Pick<CategoryDirectory, "categories">;
+
 const BRAND = Symbol("willowsum-transactions-services");
 
 /**
@@ -112,6 +115,8 @@ export interface TransactionsServices {
   readonly categoryOf: ReviewCategories | null;
   /** FIN-03 FR 22 «Категорії»: the transactions of a category (module categorization); null when it is not wired. */
   readonly categoryTransactions: CategoryTransactions | null;
+  /** FIN-03 FR 13: the category tree by which the totals count a transaction (`flowOf`); null when it is not wired. */
+  readonly flowCategories: FlowCategories | null;
   /**
    * BUD-01@PoC FR 7, AC4 (#722 D): module transfer-matching's `CardPaymentTransfers` (by shape: no import of that
    * module), run after «Нова транзакція» — a payment to a credit card from an own account becomes a transfer at once;
@@ -145,7 +150,8 @@ export function createTransactionsServices(options: {
   readonly clock: { now(): number };
   readonly newId: () => string;
   /** The categories module's directory, for the categories of split parts; without it «Розділити» answers 500. */
-  readonly categories?: Pick<CategoryDirectory, "category"> & Partial<Pick<CategoryDirectory, "holding">>;
+  readonly categories?: Pick<CategoryDirectory, "category"> &
+    Partial<Pick<CategoryDirectory, "holding" | "categories">>;
   /** The flag runtime (feature-flags), for `transactions.states` on the create and edit form; without it — off. */
   readonly flags?: { isEnabled(householdId: string, flag: string): Promise<boolean> };
   /** fx-rates' `rates`, for the rate a transfer in two currencies keeps (FR 8); without it transfers answer 500. */
@@ -191,6 +197,7 @@ export function createTransactionsServices(options: {
     duplicates: options.duplicates ?? null,
     ...(options.pendingOutsideBalance ? { pendingOutsideBalance: options.pendingOutsideBalance } : {}),
   };
+  const tree = options.categories?.categories?.bind(options.categories);
   return {
     [BRAND]: true,
     deps,
@@ -207,6 +214,7 @@ export function createTransactionsServices(options: {
     totals: options.totals,
     categoryOf: options.categoryOf ?? null,
     categoryTransactions: options.categoryTransactions ?? null,
+    flowCategories: tree ? { categories: tree } : null,
     cardPayments: options.cardPayments ?? null,
     spentFromGoal: async (householdId, ids) =>
       options.goalSpends && ids.length > 0

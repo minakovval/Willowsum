@@ -6,6 +6,7 @@ import {
   ownCategoryTransactions,
   takeCategoryFilters,
 } from "./category-filter.ts";
+import { outOfListTotals, readListFlow } from "./list-flow.ts";
 import type { ListCondition } from "../../../../platform/lists/list-engine.ts";
 import {
   BASE_AMOUNT_SORT,
@@ -1052,6 +1053,7 @@ export const listTransactionsRoute = defineRoute({
       reportingCurrency,
       oneOffEnabled,
       categoryTransactions,
+      flowCategories,
       spentFromGoal,
       deps,
       merchantNames,
@@ -1081,6 +1083,8 @@ export const listTransactionsRoute = defineRoute({
         : null,
     }));
     const searchCondition = shownSearchCondition(shown, terms);
+    // FR 13: the totals count by the budget's rule (list-flow.ts), read before this module's transaction.
+    const flow = await readListFlow({ flowCategories, categoryTransactions }, householdId);
     const { page, parts, transfers, merged, names } = await ctx.inHousehold(async (q) => {
       const categoryOnly = await categoryCondition(
         q,
@@ -1102,6 +1106,7 @@ export const listTransactionsRoute = defineRoute({
         filter: rest,
         sort: dateAndTime(query.sort),
         condition: condition ?? undefined,
+        outOfTotals: outOfListTotals(flow),
         derivedSorts: {
           [SHOWN_NAME_SORT]: shownNameSort(shown),
           ...(amountSort ? { [BASE_AMOUNT_SORT]: amountSort } : {}),

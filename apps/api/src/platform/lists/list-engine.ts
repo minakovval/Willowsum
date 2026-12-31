@@ -99,6 +99,12 @@ export interface ListRequest {
    */
   readonly condition?: ListCondition | undefined;
   /**
+   * Records the route's code leaves out of the totals besides `ListAmounts.outOfTotalsColumn` (FIN-03@PoC FR 13, owner
+   * decision 2026-12-31: a one-sided transfer): they stay listed and counted. Built like `condition`, never text of
+   * the request.
+   */
+  readonly outOfTotals?: ListCondition | undefined;
+  /**
    * Sort fields the route computes in code (FIN-03@PoC FR 13: the shown name, the amount in the space's currency —
    * values that live in other modules): a `sort` key with one of these names (`-name` for descending) orders by the
    * expression, rows with no value (SQL NULL) last in both directions, then by the later keys and the tie-breaker.
@@ -267,7 +273,13 @@ export function defineList(spec: ListSpec): List {
         const signExpr = amounts.bySign
           ? `CASE WHEN ${quote(amounts.amountColumn)} < 0 THEN 'out' ELSE 'in' END`
           : "NULL::text";
-        const outExpr = amounts.outOfTotalsColumn ? `(${quote(amounts.outOfTotalsColumn)} IS TRUE)` : "false";
+        // The totals' own parameters follow the filters' (the page below does not use them).
+        const leftOut = request.outOfTotals?.(params.length + 1);
+        const outExpr =
+          [
+            ...(amounts.outOfTotalsColumn ? [`(${quote(amounts.outOfTotalsColumn)} IS TRUE)`] : []),
+            ...(leftOut ? [`((${leftOut.sql}) IS TRUE)`] : []),
+          ].join(" OR ") || "false";
         const { rows } = await q.query<{
           currency: string;
           date: string | null;
@@ -280,7 +292,7 @@ export function defineList(spec: ListSpec): List {
                   ${outExpr} AS out_of_totals,
                   sum(${quote(amounts.amountColumn)})::text AS sum, count(*)::int AS count
              FROM ${table} WHERE ${where} GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4`,
-          params,
+          [...params, ...(leftOut?.params ?? [])],
         );
         count = rows.reduce((n, r) => n + r.count, 0);
         groups = rows
