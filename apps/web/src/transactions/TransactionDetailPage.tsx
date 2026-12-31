@@ -13,7 +13,6 @@ import {
 import {
   Amount,
   Badge,
-  Button,
   CategoryChip,
   ConfirmDialog,
   Icon,
@@ -23,6 +22,7 @@ import {
   Tooltip,
   type MenuItem,
   MoreActions,
+  ErrorState,
 } from "@willowsum/ui";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
@@ -700,13 +700,9 @@ export function LoadError({
   supportId: string | undefined;
   retry: () => void;
 }) {
-  const t = useT();
   return (
-    <div className="txd-state" role="alert">
-      <p className="txd-error-title">{t("tx.error.title")}</p>
-      <p>{body}</p>
-      <Button label={t("tx.error.retry")} onClick={retry} />
-      {supportId ? <p className="ws-muted">{t("tx.error.code", { code: supportId })}</p> : null}
+    <div className="txd-state">
+      <ErrorState role="status" text={body} code={supportId} onRetry={retry} />
     </div>
   );
 }

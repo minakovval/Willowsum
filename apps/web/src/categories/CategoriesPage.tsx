@@ -10,6 +10,7 @@ import {
   Skeleton,
   type MenuItem,
   MoreActions,
+  ErrorState,
 } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { UnbuiltState } from "../pages/SectionPage.tsx";
@@ -51,12 +52,14 @@ export function CategoriesPage() {
       ) : state.kind === "off" ? (
         <UnbuiltState icon="settings" />
       ) : state.kind === "error" ? (
-        <section className="ws-card cat-error" role="alert">
-          <p>{t("categories.load.error")}</p>
-          <Button label={t("categories.retry")} onClick={reload} />
-          {state.supportId ? (
-            <p className="ws-muted">{t("categories.code", { code: state.supportId })}</p>
-          ) : null}
+        <section className="ws-card cat-error">
+          <ErrorState
+            placement="area"
+            role="status"
+            text={t("categories.load.error")}
+            code={state.supportId}
+            onRetry={reload}
+          />
         </section>
       ) : (
         <CategoryTree tree={state.tree} reload={reload} />

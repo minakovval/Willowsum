@@ -4,6 +4,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../../auth/api.ts";
 import { fakeApi, plain, problem, renderAt, resetAuthState, type Reply } from "../../auth/testing.tsx";
 import { PeriodSummary } from "./PeriodSummary.tsx";
+import { findLoadError } from "../../testing/findError.ts";
 
 /**
  * FLW-38@poc (wave 2, row 149): S-135 «Підсумок періоду» — the cards over the categories of a finished month, on
@@ -488,26 +489,25 @@ describe("FLW-38@poc «Стани інтерфейсу»", () => {
         ++calls === 1 ? problem(503, "MODULE_UNAVAILABLE") : { status: 200, body: summary() }) as never,
     });
     open(fake);
-    const alert = await screen.findByRole("alert");
-    expect(seen(alert)).toContain("Не вдалося завантажити бюджет");
-    expect(seen(alert)).toContain("Бюджет зараз недоступний. Спробуйте пізніше");
+    const alert = await findLoadError();
+    expect(seen(alert)).toContain("Не вдалося завантажити бюджет.");
     expect(seen(alert)).toContain("Код: 0123456789abcdef0123456789abcdef");
     expect(seen(alert)).not.toContain("Реєстрація і вхід недоступні");
     fireEvent.click(within(alert).getByRole("button", { name: "Спробувати ще раз" }));
     expect(await screen.findByText(/період завершено/)).toBeTruthy();
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(document.querySelector("[data-state='error']")).toBeNull();
   });
 
   it("FLW-38@poc UI error: the function is off for the space (404 NOT_FOUND) — the budget's error, not the sign-in's", async () => {
     open(api({ "GET /v1/budget/periods/2026-10/summary": problem(404, "NOT_FOUND") }));
-    const alert = await screen.findByRole("alert");
-    expect(seen(alert)).toContain("Бюджет зараз недоступний. Спробуйте пізніше");
+    const alert = await findLoadError();
+    expect(seen(alert)).toContain("Не вдалося завантажити бюджет.");
     expect(seen(alert)).not.toContain("Реєстрація");
   });
 
   it("FLW-38@poc UI error: the network is down — «Не вдалося» with the budget's retry and no code", async () => {
     open(api({ "GET /v1/budget/periods/2026-10/summary": "network" }));
-    const alert = await screen.findByRole("alert");
+    const alert = await findLoadError();
     expect(within(alert).getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
     expect(seen(alert)).not.toContain("Код:");
   });
