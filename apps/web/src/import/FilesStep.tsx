@@ -286,7 +286,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
         {announcement}
       </span>
       <h2 className="imp-title ws-text-heading-3">{t("import.files.title", { count: rows.length })}</h2>
-      <p className="imp-intro ws-muted">{t("import.files.text")}</p>
+      <p className="imp-intro ws-muted ws-measure">{t("import.files.text")}</p>
 
       <div
         className="imp-drop"
