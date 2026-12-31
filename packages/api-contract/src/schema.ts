@@ -883,7 +883,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** A run of «Застосувати правила до транзакцій без категорії»: «Оброблено X з N», «Пропущено: ручні зміни», «Відмінити» (BUD-14 FR 18) */
+        /** A run of «Поставити категорії транзакціям без категорії»: «Оброблено X з N», «Пропущено: ручні зміни», «Відмінити» (BUD-14 FR 18) */
         get: operations["getCategoryRuleBulkRun"];
         put?: never;
         post?: never;

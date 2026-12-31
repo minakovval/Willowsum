@@ -74,7 +74,7 @@ export const reportSchema = z.object({
 });
 
 /**
- * BUD-14 FR 18: the run of «Застосувати правила до транзакцій без категорії» (all the enabled rules, each transaction
+ * BUD-14 FR 18: the run of «Поставити категорії транзакціям без категорії» (all the enabled rules, each transaction
  * by its own rule): a separate resource /v1/category-rule-bulk-runs, so that the /v1/category-rule-runs responses stay
  * as they are (ARC-07 FR 3). The fields of `reportSchema` without `ruleId`.
  */
@@ -358,7 +358,7 @@ export const getCategoryRuleBulkRunRoute = defineRoute({
   path: "/v1/category-rule-bulk-runs/{runId}",
   operationId: "getCategoryRuleBulkRun",
   summary:
-    "A run of «Застосувати правила до транзакцій без категорії»: «Оброблено X з N», «Пропущено: ручні зміни», «Відмінити» (BUD-14 FR 18)",
+    "A run of «Поставити категорії транзакціям без категорії»: «Оброблено X з N», «Пропущено: ручні зміни», «Відмінити» (BUD-14 FR 18)",
   access: { permission: "household.data.read", feature: FEATURE },
   request: { params: runParams },
   response: { status: 200, description: "The run", schema: bulkRunSchema },
