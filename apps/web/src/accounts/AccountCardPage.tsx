@@ -5,7 +5,6 @@ import {
   Button,
   FitAmount,
   Icon,
-  isIconName,
   Skeleton,
   Tooltip,
   TransactionRow,
@@ -527,15 +526,7 @@ function TransactionsCard({ accountId }: { accountId: string }) {
                 key={item.id}
                 merchant={shownName(item, t("accountCard.tx.noCounterparty"))}
                 date={item.date}
-                category={
-                  category
-                    ? {
-                        name: category.name,
-                        icon: isIconName(category.icon) ? category.icon : undefined,
-                        categoryIcon: category.icon,
-                      }
-                    : null
-                }
+                category={category}
                 amount={shownAmount(item).amount}
                 secondaryAmount={shownAmount(item).secondary}
                 noRate={shownAmount(item).noRate}

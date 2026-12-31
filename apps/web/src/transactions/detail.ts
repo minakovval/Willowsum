@@ -1,6 +1,7 @@
+import { categoryIndex } from "../categories/look.ts";
 import { useCallback, useEffect, useState } from "react";
 import type { ApiClient, paths } from "@willowsum/api-contract";
-import { isIconName, type TransactionCategory } from "@willowsum/ui";
+import { type TransactionCategory } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { maskedNumber } from "../accounts/format.ts";
 import type { SplitCategory } from "./api.ts";
@@ -17,9 +18,6 @@ export type CategorySource =
 export type HistoryAnswer =
   paths["/v1/transactions/{transactionId}/history"]["get"]["responses"]["200"]["content"]["application/json"];
 export type HistoryEntry = HistoryAnswer["items"][number];
-type CategoryGroups =
-  paths["/v1/categories"]["get"]["responses"]["200"]["content"]["application/json"]["groups"];
-
 export type Loaded<T> =
   | { readonly kind: "loading" }
   | { readonly kind: "ready"; readonly data: T }
@@ -76,22 +74,6 @@ function failed(o: Exclude<Outcome<unknown>, { ok: true }>): Loaded<never> {
   if (o.kind === "problem" && (o.problem.code === "NOT_FOUND" || o.problem.code === "MODULE_UNAVAILABLE"))
     return { kind: "missing" };
   return o.kind === "problem" && o.supportId ? { kind: "error", supportId: o.supportId } : { kind: "error" };
-}
-
-/** The category tree as the list shows it: name, icon and the palette tone of its group (1–8; service — transfer). */
-function categoryIndex(groups: CategoryGroups): Map<string, TransactionCategory> {
-  const out = new Map<string, TransactionCategory>();
-  groups.forEach((g, i) => {
-    const tone = g.kind === "service" ? "transfer" : (((i % 8) + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8);
-    for (const c of g.categories)
-      out.set(c.id, {
-        name: c.name,
-        icon: isIconName(c.icon) ? c.icon : undefined,
-        categoryIcon: c.icon,
-        tone,
-      });
-  });
-  return out;
 }
 
 export async function loadDetail(api: ApiClient, transactionId: string): Promise<Loaded<DetailData>> {

@@ -1,7 +1,7 @@
+import { categoryIndex } from "../categories/look.ts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ApiClient, paths } from "@willowsum/api-contract";
 import {
-  isIconName,
   PAGE_SIZES,
   type PageSize,
   type TransactionCategory,
@@ -24,9 +24,6 @@ export type ListSummary = ListAnswer["summary"];
 export type SummaryTotal = ListSummary["income"];
 type Account =
   paths["/v1/accounts"]["get"]["responses"]["200"]["content"]["application/json"]["items"][number];
-type CategoryGroups =
-  paths["/v1/categories"]["get"]["responses"]["200"]["content"]["application/json"]["groups"];
-
 /** What the list keeps when the user leaves and comes back (DAT-01@PoC FR 7, AC1): page, size, sort, search, filters. */
 export interface ListView {
   page: number;
@@ -144,22 +141,6 @@ export async function accountNames(api: ApiClient): Promise<Map<string, string>>
     if (!cursor) break;
   }
   return names;
-}
-
-/** The category tree: a category's name, its icon and the tone of its group (the chart palette, 1–8). */
-export function categoryIndex(groups: CategoryGroups): Map<string, TransactionCategory> {
-  const out = new Map<string, TransactionCategory>();
-  groups.forEach((g, i) => {
-    const tone = g.kind === "service" ? "transfer" : (((i % 8) + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8);
-    for (const c of g.categories)
-      out.set(c.id, {
-        name: c.name,
-        icon: isIconName(c.icon) ? c.icon : undefined,
-        categoryIcon: c.icon,
-        tone,
-      });
-  });
-  return out;
 }
 
 /** The filter of the list as the server takes it: the search and the filters (also DAT-03 FR 1 «усі за фільтром»). */

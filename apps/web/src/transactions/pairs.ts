@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { ApiClient, paths } from "@willowsum/api-contract";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import type { MessageKey } from "@willowsum/i18n";
-import { accountNames, categoryIndex, failed, type Loaded } from "./list.ts";
+import { categoryIndex } from "../categories/look.ts";
+import { accountNames, failed, type Loaded } from "./list.ts";
 import { changeFailure, type Transaction } from "./api.ts";
 
 /**

@@ -21,7 +21,7 @@ export {
   CategoryDisc,
   isCategoryIcon,
 } from "./icons/CategoryIcon.tsx";
-export type { CategoryIconName } from "./icons/CategoryIcon.tsx";
+export type { CategoryCard, CategoryIconName } from "./icons/CategoryIcon.tsx";
 export { BrandMark, Wordmark } from "./brand/Mark.tsx";
 export {
   ThemeProvider,
