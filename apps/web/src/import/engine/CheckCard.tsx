@@ -405,7 +405,7 @@ function Read(props: CheckCardProps & ReadProps) {
       {breaks ? (
         <>
           {told}
-          <Gaps breaks={breaks} currency={group!.currency} told={auto !== null} />
+          <Gaps breaks={breaks} currency={group!.currency} told={auto !== null || looks !== undefined} />
         </>
       ) : (
         <FileStatus reading={reading} short={mismatch} />

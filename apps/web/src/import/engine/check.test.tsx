@@ -1624,6 +1624,7 @@ describe("IMP-17@engine: missing operations are told, not asked", () => {
       });
       await within(c).findByRole("table");
       expect(plain(c.textContent)).toContain(said);
+      expect(plain(c.textContent)).not.toContain("бракує");
       expect(within(c).getAllByRole("radio")).toHaveLength(2);
       expect(c.getAttribute("data-blocking")).not.toBeNull();
       expect(apply().getAttribute("aria-disabled")).toBe("true");

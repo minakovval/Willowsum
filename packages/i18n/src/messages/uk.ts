@@ -6526,7 +6526,7 @@ export const uk = {
   "importCheck.told.title.other": "У {count} місцях залишок у файлі змінився не на суму операції",
   "importCheck.told.text": "Можливо, у файлі бракує операції. Запису це не заважає.",
   "importCheck.told.text.several": "Можливо, у файлі бракує операцій. Запису це не заважає.",
-  "importCheck.told.update": "Рахунку поставимо залишок {amount} на {date}.",
+  "importCheck.told.update": "Рахунку поставимо залишок {amount} на {date}",
   "importCheck.told.keep": "Залишок рахунку не змінимо.",
   "importCheck.told.newer": "У рахунку вже є новіші дані, ніж у файлі, тому залишок не змінимо.",
   "importCheck.looks.half": "Схоже, ми неправильно прочитали суми: не сходиться половина рядків або більше.",
