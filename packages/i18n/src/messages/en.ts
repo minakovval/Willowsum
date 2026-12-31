@@ -2022,6 +2022,8 @@ export const en: Messages = {
   "clearData.open": "Clear all data",
   "clearData.word": "DELETE",
   "clearData.dialog.title": "Clear all data?",
+  "clearData.dialog.goes": "Will be deleted permanently: {items}.",
+  "clearData.dialog.stays": "Will stay: {items}.",
   "clearData.dialog.text": "To confirm, type the word {word}. Then we will ask for your current password.",
   "clearData.dialog.label": "Confirmation word",
   "clearData.dialog.hint": "Type exactly {word}",

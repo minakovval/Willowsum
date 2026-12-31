@@ -2007,6 +2007,8 @@ export const uk = {
   "clearData.open": "Очистити всі дані",
   "clearData.word": "ВИДАЛИТИ",
   "clearData.dialog.title": "Очистити всі дані?",
+  "clearData.dialog.goes": "Буде видалено назавжди: {items}.",
+  "clearData.dialog.stays": "Лишиться: {items}.",
   "clearData.dialog.text": "Щоб підтвердити, введіть слово {word}. Потім ми попросимо поточний пароль.",
   "clearData.dialog.label": "Слово підтвердження",
   "clearData.dialog.hint": "Введіть точно {word}",
