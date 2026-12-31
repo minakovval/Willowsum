@@ -76,7 +76,7 @@ async function answerApi(page: Page, posted: string[], matches: readonly unknown
       body = {
         id: TX,
         accountId: "00000000-0000-4000-8000-000000000011",
-        amount: money("-25.00"),
+        amount: (JSON.parse(request.postData() ?? "{}") as { amount: ReturnType<typeof money> }).amount,
         type: "expense",
         date: TODAY,
         counterparty: null,
