@@ -417,7 +417,7 @@ describe("IMP-08@main-flows AC3 — duplicates", () => {
   it("IMP-08@main-flows AC3: 171 rows already in Willowsum, 5 doubtful: «Залишити по одній · 166» is chosen and «Порівняти пари» opens «Усі 171» and «Сумнівні 5»", async () => {
     const { client, calls } = api({ rows: 400, duplicates: items });
     show(client);
-    const group = await screen.findByRole("radiogroup", { name: /171\s+дублів/ });
+    const group = await screen.findByRole("radiogroup", { name: /Дублів:\s+171/ });
     const [one, both] = within(group).getAllByRole("radio");
     expect(plain(one!.textContent)).toContain("Залишити по одній · 166");
     expect(one!.getAttribute("aria-checked")).toBe("true");
@@ -893,7 +893,7 @@ describe("IMP-18@main-flows FR 3 — the new pairs after a 409 (web, #1872)", ()
   it("IMP-18@main-flows FR 3: without a return from the apply there is no banner and the comparison stays closed", async () => {
     const { client } = api({ rows: 400, duplicates: items });
     show(client);
-    await screen.findByRole("radiogroup", { name: /171\s+дублів/ });
+    await screen.findByRole("radiogroup", { name: /Дублів:\s+171/ });
     expect(screen.queryByText(/Нові пари/)).toBeNull();
     expect(screen.queryByRole("region", { name: "Порівняння пар" })).toBeNull();
   });

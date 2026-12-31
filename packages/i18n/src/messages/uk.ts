@@ -6681,7 +6681,7 @@ export const uk = {
   "importQ.sign.failed": "Не вдалося показати ці рядки.",
   "importQ.sign.accept": "Залишити як у файлі",
   "importQ.sign.flip": "Перевернути знак",
-  "importQ.dups.title": "{count} дублів",
+  "importQ.dups.title": "Дублів: {count}",
   "importQ.dups.text": "Рядки, що збігаються з наявними транзакціями. Сумнівних: {doubtful}.",
   "importQ.dups.textRepeats":
     "Рядки, що збігаються з наявними транзакціями, і повтори у файлі: {repeats}. Сумнівних: {doubtful}.",

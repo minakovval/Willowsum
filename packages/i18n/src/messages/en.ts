@@ -6741,7 +6741,7 @@ export const en: Messages = {
   "importQ.sign.failed": "These rows could not be shown.",
   "importQ.sign.accept": "Keep as in the file",
   "importQ.sign.flip": "Flip the sign",
-  "importQ.dups.title": "{count} duplicates",
+  "importQ.dups.title": "Duplicates: {count}",
   "importQ.dups.text": "Rows that match existing transactions. Doubtful: {doubtful}.",
   "importQ.dups.textRepeats":
     "Rows that match existing transactions, and repeats in the file: {repeats}. Doubtful: {doubtful}.",
