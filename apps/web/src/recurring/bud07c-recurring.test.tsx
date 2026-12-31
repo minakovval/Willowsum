@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { colors, contrastRatio } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
@@ -621,7 +624,7 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     const name = screen.getByRole("textbox", { name: /^Назва/ });
     expect(name.getAttribute("aria-invalid")).toBe("true");
     expect(plain(document.getElementById(name.getAttribute("aria-describedby")!)!.textContent)).toBe(
-      "Помилка Вкажіть назву до 60 символів.",
+      "Помилка. Вкажіть назву до 60 символів.",
     );
     expect(screen.getByRole("textbox", { name: /^Сума/ }).getAttribute("aria-invalid")).toBe("true");
     expect(dateTrigger(/^Дата завершення/).getAttribute("aria-invalid")).toBe("true");
@@ -784,6 +787,20 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     expect(screen.getAllByRole("menuitem").length).toBeGreaterThanOrEqual(3);
   });
 
+  it("BUD-07@poc FR 10, FR 21: «Залишити» and «Позначити пропущеним» have different icons", async () => {
+    renderAt(PAGE, statusApi().client);
+    await screen.findByRole("table");
+    fireEvent.click(within(rowOf("^Квартплата")).getByRole("button", { name: "Ще дії" }));
+    const icon = async (name: string) =>
+      (await screen.findByRole("menuitem", { name })).querySelector("svg")!.innerHTML;
+    const icons = [
+      await icon("Залишити"),
+      await icon("Позначити пропущеним"),
+      await icon("Позначити скасованим"),
+    ];
+    expect(new Set(icons).size).toBe(3);
+  });
+
   it("BUD-07@poc FR 10: «Залишити» keeps the payment and the list is read again", async () => {
     const keep = vi.fn(() => ({ status: 200, body: PAYMENTS[2] }));
     const { client, calls } = statusApi({ "POST /v1/recurring/payments/p3/keep": keep });
@@ -814,7 +831,13 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     expect(dialog.hasAttribute("popover")).toBe(false);
     const text = plain(dialog.textContent);
     expect(text).toContain(`Позначка діє лише в ${BRAND_NAME}.`);
-    expect(text).toContain("Підписку в Квартплата ми не скасовуємо");
+    expect(text).toContain("Саму підписку ми не скасовуємо — це робиться в самого постачальника.");
+    // Guide: two short paragraphs, and the payment is named once, in the title.
+    expect(text.split("Квартплата")).toHaveLength(2);
+    expect([...dialog.querySelectorAll(".rec-cancel-part")].map((part) => plain(part.textContent))).toEqual([
+      `Позначка діє лише в ${BRAND_NAME}. Саму підписку ми не скасовуємо — це робиться в самого постачальника.`,
+      "Сума зникне з плану з поточного періоду. Історія платежів залишиться; відновити платіж можна будь-коли.",
+    ]);
     expect(
       within(dialog)
         .getAllByRole("button")
@@ -894,6 +917,32 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     expect(titles).toEqual(["Статус списання", "Зміна суми", "Стан платежу"]);
   });
 
+  it("BUD-07@poc FR 9, guide 5.7: the amount of a day cell takes the small digits and is never cut", () => {
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../app.css"), "utf8");
+    const rule = /\n\.rec-cal-items > \.rec-cal-item > \.rec-cal-amount \{([^}]*)\}/.exec(css)![1]!;
+    expect(rule).toContain("font-size: var(--ws-text-badge-size)");
+    expect(rule).not.toContain("overflow");
+  });
+
+  it("BUD-07@poc FR 9: the legend names each status in plain words, with no placeholders", async () => {
+    renderAt(PAGE, statusApi().client);
+    await screen.findByRole("table");
+    const words = [...document.querySelectorAll(".rec-legend-group .ws-status-word")].map(
+      (e) => e.textContent,
+    );
+    for (const word of [
+      "Сплачено",
+      "Сплачено із запізненням",
+      "Очікується",
+      "Прострочено",
+      "Пропущено",
+      "Отримано",
+      "Дохід не надійшов",
+    ])
+      expect(words).toContain(word);
+    expect(words.join(" ")).not.toMatch(/дата|\bN\b|дн\./);
+  });
+
   it("BUD-07@poc FR 9: the summary counts the overdue charges and lists the nearest ones of the 30 days", async () => {
     renderAt(PAGE, statusApi().client);
     await screen.findByRole("table");
@@ -924,6 +973,22 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     // Every payment's charges loaded: no «не завантажено» note above the calendar.
     expect(screen.queryByText(/Списання не завантажено/)).toBeNull();
     expect(plain(screen.getByRole("region", { name: "Найближчі" }).textContent)).toContain("≈ 90,00 €");
+  });
+
+  it("BUD-07@poc FR 3: a variable expected amount has «≈» in the calendar as in the list; a paid amount does not", async () => {
+    renderAt(PAGE, statusApi().client);
+    await screen.findByRole("table");
+    const variable = PAYMENTS.filter((p) => p.variable);
+    expect(variable.length).toBeGreaterThan(0);
+    const grid = screen.getByRole("grid", { name: "Календар" });
+    const amounts = [...grid.querySelectorAll(".rec-cal-amount")].map((e) => plain(e.textContent));
+    expect(amounts.some((a) => a.startsWith("≈ "))).toBe(true);
+    for (const item of grid.querySelectorAll(".rec-cal-item")) {
+      const name = item.querySelector(".rec-cal-name")!.textContent;
+      const expected = !/paid|received/i.test(item.getAttribute("data-status")!);
+      const amount = plain(item.querySelector(".rec-cal-amount")!.textContent);
+      expect(amount.startsWith("≈ ")).toBe(expected && variable.some((p) => p.name === name));
+    }
   });
 
   it("BUD-07@poc FR 21: every overdue charge of a payment can be marked skipped by its date (the API takes any overdue charge)", async () => {

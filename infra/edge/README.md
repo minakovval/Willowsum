@@ -42,7 +42,7 @@ application off in the console.
 
 **What this root does not do (to verify or later rows):**
 
-- The host must be proxied by Cloudflare for Access to act at all; the zone `mina.yachts` is at Spaceship today. How
+- The host must be proxied by Cloudflare for Access to act at all; where the DNS of the zone `mirasum.com` is managed is not yet known (step 1 of browser task 09). How
   to bring it behind Cloudflare is the owner's question in browser task 15 (OW9); no DNS record or zone setting is in
   this code.
 - A request straight to the server's address bypasses Cloudflare. The app checking the Access token and refusing a

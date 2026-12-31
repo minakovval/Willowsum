@@ -9,7 +9,8 @@ test.use({ viewport: { width: 1280, height: 720 } });
 
 const eur = (amount: string) => ({ amount, currency: "EUR" });
 const ACC = "b0000000-0000-4000-8000-000000000001";
-const NAME = "Відпустка всією родиною в Італії наступного літа з поїздками до Риму, Флоренції та Венеції";
+// The longest goal name the form saves (DS-05@poc FR 12: a longer one is kept and not saved).
+const NAME = "Відпустка всією родиною в Італії наступного літа з поїздками";
 const ACCOUNT = "Накопичувальний рахунок для відпустки з дуже довгою назвою у банку";
 const json = (body: unknown) => ({
   status: 200,

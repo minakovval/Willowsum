@@ -3,6 +3,7 @@ import {
   DANYLO,
   addAccount,
   addExpense,
+  chooseOption,
   createBudgetFromScratch,
   expectBackOnAccountsList,
   openPlanningPage,
@@ -70,8 +71,8 @@ test("регулярний платіж: «Спортзал» 40,00 € щомі
     await main.getByLabel(/^Назва/).fill("Спортзал");
     await main.getByLabel(/^Сума/).fill("40,00");
     await main.getByLabel(/^Частота/).selectOption({ label: "щомісяця" });
-    await main.getByLabel(/^Категорія/).selectOption({ label: "Спорт" });
-    await main.getByLabel(/^Рахунок/).selectOption({ label: "Зарплатний" });
+    await chooseOption(page, main.getByLabel(/^Категорія/), "Спорт");
+    await chooseOption(page, main.getByLabel(/^Рахунок/), "Зарплатний");
     await main.getByRole("button", { name: "Зберегти" }).click();
   });
 

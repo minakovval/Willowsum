@@ -193,6 +193,14 @@ function singleDrafts(input: DirectionInput, words: readonly Draft["word"][]): D
     return isMinus(cell.sign) ? "out" : "in";
   });
   const indicated = new Set(said.filter((side) => side !== null));
+  // Only what comes in is signed: an unsigned amount beside it is suggested as an expense. Without a balance only:
+  // where one is printed, the two readings of the whole table stay as they are.
+  const plusOnly =
+    input.opening === null &&
+    input.closing === null &&
+    input.rows.every((row) => row.balance === null) &&
+    cells.some((cell) => cell?.sign === "plus-sign") &&
+    cells.every((cell) => !cell || (cell.sign !== "minus" && cell.sign !== "parentheses"));
   const [only] = indicated;
   const plainSide = indicated.size === 1 ? other(only!) : null;
   // A minus repeats a mark only when every row of that mark has it; otherwise it may reverse the row.
@@ -211,6 +219,7 @@ function singleDrafts(input: DirectionInput, words: readonly Draft["word"][]): D
     if (!cell) draft.marks.push("direction-not-stated");
     else if (word === "neutral") draft.marks.push("check-side");
     else if (word === "unknown") draft.marks.push("unknown-word");
+    else if (!marked && plusOnly && cell.sign === null && !cell.value.isZero()) draft.side = "out";
     else if (!marked) draft.side = cell.value.isNegative() ? "out" : "in";
     else if (word === null) {
       draft.side = said[i] ?? plainSide;
@@ -532,7 +541,8 @@ function tableRule(
   const value = byChain ?? byEnds;
   // A source that rules the value out, a broken chain too, leaves the field open.
   const agreed = value !== null && (chain?.has(value) ?? true) && (ends?.includes(value) ?? true);
-  const likely = [...alive].length === 1 ? [...alive][0] : ends?.length === 1 ? ends[0] : "as-marked";
+  const named = expensesOnly(input, drafts) ? "reversed" : "as-marked";
+  const likely = [...alive].length === 1 ? [...alive][0] : ends?.length === 1 ? ends[0] : named;
   const order = likely === "reversed" ? (["reversed", "as-marked"] as const) : choices;
   const because: Because = input.headerContradicts ? "header-contradicts" : "no-proof";
   const proven = agreed
@@ -544,6 +554,16 @@ function tableRule(
     holds: alive.size > 0,
     byEnds: agreed && byEnds === value,
   };
+}
+
+/**
+ * One column of amounts without any sign or word under a header that names expenses: «reversed» is offered first. It only
+ * orders the two variants (FR 5).
+ */
+function expensesOnly(input: DirectionInput, drafts: readonly Draft[]): boolean {
+  if (input.headers.length !== 1) return false;
+  const side = input.headerSides ? input.headerSides[0] : sideOfHeader(input.headers[0]!);
+  return side === "out" && drafts.every((draft) => !draft.sign && !draft.word);
 }
 
 interface GroupVerdict {

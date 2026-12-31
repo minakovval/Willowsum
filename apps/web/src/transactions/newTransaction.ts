@@ -1,7 +1,9 @@
+import { Decimal } from "@willowsum/domain-kernel";
 import { useEffect, useState } from "react";
 import { type paths } from "@willowsum/api-contract";
 import { outcome, type Outcome } from "../auth/api.ts";
 import type { ApiClient } from "@willowsum/api-contract";
+import type { TransactionItem } from "./list.ts";
 
 /** FIN-03@PoC d): the data of «Нова транзакція» (S-048) — the space's accounts, merchants and categories, and saving. */
 export type Account =
@@ -222,6 +224,53 @@ export async function similarExists(api: ApiClient, tx: NewTransaction): Promise
     }),
   );
   return o.ok && o.data.similar;
+}
+
+/** The expense the hint speaks of: the first of the matches, and how many others there are. */
+export interface SimilarExpense {
+  readonly item: TransactionItem;
+  readonly more: number;
+}
+
+/**
+ * BUD-11@PoC FR 3, guide 9.5: which expense is «схожа» — read from the list with its own filters, before the save (so
+ * the new one is not its own match), and narrowed to what the check counts: the same date, signed amount, currency and
+ * category, not hidden, merged, split or a side of a transfer. `null` — not found or not read: the hint has no detail.
+ */
+export async function similarExpense(api: ApiClient, tx: NewTransaction): Promise<SimilarExpense | null> {
+  if (!tx.categoryId) return null;
+  const o = await outcome(
+    api.GET("/v1/transactions", {
+      params: {
+        query: {
+          page: "1",
+          pageSize: "100",
+          filter: [
+            `date.gte:${tx.date}`,
+            `date.lte:${tx.date}`,
+            "type.eq:out",
+            `category.eq:${tx.categoryId}`,
+            `amount.gte:${tx.amount}`,
+            `amount.lte:${tx.amount}`,
+          ],
+        },
+      },
+    }),
+  );
+  if (!o.ok) return null;
+  const amount = new Decimal(signed(tx.amount, tx.type));
+  const matches = o.data.items.filter(
+    (i) =>
+      i.date === tx.date &&
+      i.amount.currency === tx.currency &&
+      amount.equals(i.amount.amount) &&
+      i.categoryId === tx.categoryId &&
+      !i.hidden &&
+      !i.mergedInto &&
+      !i.split &&
+      !i.transfer,
+  );
+  return matches[0] ? { item: matches[0], more: matches.length - 1 } : null;
 }
 
 export type AccountKind = Account["kind"];

@@ -151,12 +151,12 @@ function confirmedOf(table: EngineTable, used: EngineAnswers, read: Read): Confi
   // An answer about one row is never remembered; with both a table's and a type's answer none is told to be the one used.
   const whole = own.direction?.flatMap((a) => (a.field === "table" ? [a.value] : [])) ?? [];
   const types = own.direction?.flatMap((a) => (a.field === "type" ? [a] : [])) ?? [];
-  if (whole.length > 0 && types.length === 0 && amounts.length > 0)
+  if (whole.length > 0 && types.length === 0 && amounts.length > 0 && !table.plusOnly)
     put("direction", { rule: whole[0] }, amounts);
   const marks = columnsOf("direction");
   if (whole.length === 0 && marks.length === 1) {
     const kept = types
-      .filter((a) => isAccountFormatWord(a.type))
+      .filter((a) => !BY_RECORD.test(a.type) && isAccountFormatWord(a.type))
       .slice(0, WORDS)
       .map((a) => ({ value: a.type, side: a.value }));
     // Every word dropped is still told: memory then keeps no older rule in place of the person's last answer.
@@ -705,6 +705,9 @@ export async function fillFromMemory(input: FillInput): Promise<readonly Remembe
         // The batch already offers this answer, under the other field the roles answer.
         if (!before && answers && prior?.fields.some((f) => same(f.answers, answers))) continue;
         if (!answers) continue;
+        // The same word means another reading where only the income is signed: the person is asked.
+        if (table.plusOnly && answers.tables?.[String(t)]?.direction?.some((a) => a.field === "table"))
+          continue;
         const bound = name === "direction" || name === "state";
         const columns =
           before?.columns ?? (bound && recalled && !("empty" in recalled) ? recalled.columns : undefined);

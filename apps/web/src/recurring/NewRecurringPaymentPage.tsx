@@ -333,7 +333,7 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
         <p className="auth-field-error" role="alert">
           <Icon name="warning" size={16} />
           <span>
-            <b>{t("recurring.form.error.word")}</b> {t("recurring.form.error.save")} {t(failure.key)}
+            <b>{t("field.error.word")}</b> {t("recurring.form.error.save")} {t(failure.key)}
             {failure.code ? ` ${t("recurring.error.code", { code: failure.code })}` : ""}
           </span>
         </p>
@@ -387,7 +387,7 @@ function Frame({ label, required, error, hint, children }: FrameProps) {
     <span className="auth-field-error" id={noteId}>
       <Icon name="warning" size={16} />
       <span>
-        <b>{t("recurring.form.error.word")}</b> {t(error)}
+        <b>{t("field.error.word")}</b> {t(error)}
       </span>
     </span>
   ) : hint ? (

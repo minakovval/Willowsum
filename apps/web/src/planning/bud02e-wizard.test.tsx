@@ -222,6 +222,27 @@ describe("BUD-02@poc e) S-122 «Спосіб»", () => {
 });
 
 describe("BUD-02@poc e) S-123 «Період»", () => {
+  it("BUD-02@poc AC15: on the last day of a month the pro-rata start names one day, not a range «31–31»", async () => {
+    const last = wizard();
+    mount({
+      "GET /v1/budget/wizard": {
+        status: 200,
+        body: {
+          ...last,
+          today: "2026-11-30",
+          starts: last.starts.map((st) =>
+            st.start === "proportional" ? { ...st, from: "2026-11-30", days: 1 } : st,
+          ),
+        },
+      },
+    });
+    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    next();
+    await screen.findByRole("heading", { name: "Період бюджету" });
+    expect(screen.getByText("Пропорційно на 30 листопада (1/30)")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("30–30");
+  });
+
   it("BUD-02@poc AC15 and EC 3: in the middle of a month three starts are shown, none chosen, and «Далі» is inactive until one is (FLW-34@poc FR 5)", async () => {
     mount();
     await screen.findByRole("heading", { name: "Як створити бюджет?" });
