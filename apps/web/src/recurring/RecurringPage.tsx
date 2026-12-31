@@ -9,6 +9,7 @@ import {
   RowActions,
   StatusMark,
   type MenuItem,
+  EmptyState,
 } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { failureOf } from "../auth/failure.ts";
@@ -77,19 +78,20 @@ function RecurringPageBody({ today }: { today: string }) {
       ) : result.state === "error" ? (
         <LoadError failure={result.failure} onRetry={reload} />
       ) : result.data.payments.length === 0 ? (
-        <section className="ws-card rec-card rec-empty" aria-labelledby="rec-empty-title">
-          <div className="rec-empty-body">
-            <span className="rec-empty-icon">
-              <Icon name="recurring" size={24} />
-            </span>
-            <h2 id="rec-empty-title" className="ws-text-heading-3">
-              {t("recurring.empty.title")}
-            </h2>
-            <p className="ws-muted">{t(emptyBody(result.data))}</p>
-            <AddLink />
-          </div>
+        <div className="ws-card rec-card">
+          <EmptyState
+            icon="recurring"
+            title={t("recurring.empty.title")}
+            text={t(emptyBody(result.data))}
+            primary={{
+              label: t("recurring.add"),
+              // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+              icon: "plus",
+              href: hrefFor(childPath("newRecurring")),
+            }}
+          />
           <Proposals data={result.data} allHistory={allHistory} onShowAll={showAll} onDecided={decided} />
-        </section>
+        </div>
       ) : (
         <>
           {result.data.proposals.length > 0 ? (

@@ -217,6 +217,9 @@ describe("BUD-19@poc S-143 «Борги»", () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole("tablist")).toBeNull();
+    // ux-guide 11.9: the title says once that there are none; the page subtitle names what the page holds.
+    expect(screen.getByText("Кредити, кредитні картки й позики з «Гроші › Рахунки»")).toBeTruthy();
+    expect(screen.queryByText(/ще немає/)).toBeNull();
     const add = screen.getByRole("link", { name: "Додати рахунок" });
     expect(add.getAttribute("href")).toBe("#/money/accounts/new?type=loan");
     window.location.hash = add.getAttribute("href")!;

@@ -622,8 +622,6 @@
     "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-bell": "дефект #2736",
     "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-hide": "дефект #2736",
     "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-search": "дефект #2736",
-    "target|div.ws-toolbar-start > div.ws-field > div.ws-field-box > input.ws-field-input": "дефект #2736",
-    "target|div.ws-toolbar-start > div.ws-filter-bar > div.ws-filter-anchor > button.ws-filter-button": "дефект #2736",
     "target|header.ws-header > div.ws-header-actions > div.ws-menu-root > button.ws-button.ws-button-primary": "дефект #2736"
   },
   "порожній|light|/money/accounts/new": {
@@ -696,7 +694,6 @@
     "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-hide": "дефект #2736",
     "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-search": "дефект #2736",
     "target|div.ws-main-inner > div.ws-page-template > div.ws-page-tabs > a#tx-panel-tab-pairs.ws-page-tab": "дефект #2736",
-    "target|div.ws-page-template > header.ws-page-header > div.ws-page-header__actions > a.ws-button.ws-button-with-icon": "дефект #2736",
     "target|div.ws-page-template > header.ws-page-header > div.ws-page-header__actions > a.ws-icon-button": "дефект #2736",
     "target|div.ws-page-template > header.ws-page-header > div.ws-page-header__actions > button.ws-button.ws-button-tonal": "дефект #2736",
     "target|header.ws-header > div.ws-header-actions > div.ws-menu-root > button.ws-button.ws-button-primary": "дефект #2736"

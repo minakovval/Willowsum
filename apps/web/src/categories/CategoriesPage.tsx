@@ -12,7 +12,7 @@ import {
   MoreActions,
 } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
-import { EmptyState } from "../pages/SectionPage.tsx";
+import { UnbuiltState } from "../pages/SectionPage.tsx";
 import { CATEGORIES_SETTINGS_PATH } from "../routing/routes.ts";
 import { SettingsLayout } from "../settings/SettingsLayout.tsx";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
@@ -49,7 +49,7 @@ export function CategoriesPage() {
           <Skeleton variant="row" lines={8} />
         </div>
       ) : state.kind === "off" ? (
-        <EmptyState icon="settings" />
+        <UnbuiltState icon="settings" />
       ) : state.kind === "error" ? (
         <section className="ws-card cat-error" role="alert">
           <p>{t("categories.load.error")}</p>

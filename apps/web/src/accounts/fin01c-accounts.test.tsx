@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within, act } from "@testing-library/react";
 import { contrastRatio, colors, layout } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { createAuthClient } from "../auth/api.ts";
@@ -667,6 +667,14 @@ describe("FIN-01@poc c) S-050 «Рахунки»", () => {
     expect(screen.queryByRole("button", { name: "Додати рахунок" })).toBeNull();
     fireEvent.click(within(empty).getByRole("button", { name: "Додати рахунок вручну" }));
     expect(await screen.findByRole("dialog", { name: "Додати рахунок" })).toBeTruthy();
+  });
+
+  it("FIN-01@poc FR 22, ux-guide 11.9: no accounts at all — no search and no «Фільтри» over the empty state", async () => {
+    renderAt("#/money/accounts", api([]).client);
+    await screen.findByRole("region", { name: "Рахунків ще немає" });
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Фільтри/ })).toBeNull();
   });
 
   it("FIN-01@poc «Права доступу»: Owner sees the accounts and balances, and «Додати рахунок» is active", async () => {

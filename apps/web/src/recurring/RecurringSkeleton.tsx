@@ -1,5 +1,4 @@
-import { useT } from "@willowsum/i18n";
-import { SkeletonShapes } from "@willowsum/ui";
+import { SkeletonShapes, useLoadingNotice } from "@willowsum/ui";
 import { PlanGrid, PlanRegion } from "../planning/PlanGrid.tsx";
 
 /** The days of the calendar's month grid: seven columns, five weeks. */
@@ -12,12 +11,10 @@ const DAYS = Array.from({ length: 35 }, (_, i) => i);
  * («Завантаження») for the page; the shapes are hidden from screen readers.
  */
 export function RecurringSkeleton() {
-  const t = useT();
+  const { status, line } = useLoadingNotice();
   return (
     <div aria-busy="true">
-      <span role="status" className="ws-visually-hidden">
-        {t("skeleton.loading")}
-      </span>
+      {status}
       <PlanGrid page="recurring">
         <PlanRegion name="calendar" span={8}>
           <section className="ws-card rec-card rec-skeleton" aria-hidden="true">
@@ -48,6 +45,7 @@ export function RecurringSkeleton() {
           </section>
         </PlanRegion>
       </PlanGrid>
+      {line}
     </div>
   );
 }
