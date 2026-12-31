@@ -6,6 +6,11 @@
   min-inline-size: 0;
 }
 
+/* UX-09 (9.3): the title stands under the breadcrumbs as on the other pages, not a page gap lower. */
+.hist-page > .ws-breadcrumbs {
+  margin-block-end: calc(-1 * var(--ws-space-4));
+}
+
 .hist-head {
   display: grid;
   gap: var(--ws-space-1);

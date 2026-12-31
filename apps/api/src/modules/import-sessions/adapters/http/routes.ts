@@ -2309,7 +2309,10 @@ export const applyImportBatchRoute = defineRoute({
             : {}),
           plan: (planDeps, request) => planImport(planDeps, householdId, request),
           ...(apply.merchants
-            ? { merchantsOf: (descriptions) => apply.merchants!.merchantsOf(householdId, descriptions) }
+            ? {
+                merchantsOf: (descriptions, counterparties) =>
+                  apply.merchants!.merchantsOf(householdId, descriptions, counterparties),
+              }
             : {}),
           ...(apply.cardPayments
             ? { ownSources: (lines) => apply.cardPayments!.ownSourceKeys(householdId, params.batchId, lines) }

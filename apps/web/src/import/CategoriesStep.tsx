@@ -78,6 +78,8 @@ function NewCategory({
     const n = (over.name ?? name).trim();
     const gn = (over.groupName ?? groupName).trim();
     if (n === "" || (g === NEW_GROUP && gn === "")) return;
+    // A name over the limit stays in its field, which says so; it is not sent (CMP-02@ds FR 15).
+    if (n.length > 60 || (g === NEW_GROUP && gn.length > 60)) return;
     onChoose({
       action: "create",
       name: n,

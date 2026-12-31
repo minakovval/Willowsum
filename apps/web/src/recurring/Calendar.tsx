@@ -58,7 +58,7 @@ export function RecurringCalendar({ data, today }: { data: RecurringData; today:
   return (
     <section className="ws-card rec-card rec-calendar" aria-labelledby="rec-cal-title">
       <div className="rec-section-head">
-        <h2 id="rec-cal-title" className="rec-label">
+        <h2 id="rec-cal-title" className="ws-text-heading-3">
           {t("recurring.calendar.title")}
         </h2>
         <p className="ws-muted rec-hint">

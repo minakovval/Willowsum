@@ -215,6 +215,7 @@
 .rules-accounts legend {
   padding: 0;
   font-weight: 600;
+  margin-block-end: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
 }
 
 .rules-cond {

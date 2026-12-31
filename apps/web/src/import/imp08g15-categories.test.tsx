@@ -504,6 +504,20 @@ describe("IMP-08@main-flows G15 part 2: the step «Категорії»", () => 
     );
   });
 
+  it("CMP-02@ds FR 15: a new category's name over 60 characters is not sent", async () => {
+    const srv = server();
+    const { client } = api(srv);
+    show(client);
+    await screen.findByRole("heading", { name: "Ваші категорії" });
+    const name = await within(rowOf("Подарунки")).findByRole("textbox", { name: /Назва нової категорії/ });
+    fireEvent.change(name, { target: { value: "x".repeat(61) } });
+    fireEvent.blur(name);
+    fireEvent.change(name, { target: { value: "Дарунки" } });
+    fireEvent.blur(name);
+    await waitFor(() => expect(saved(srv).at(-1)).toMatchObject({ name: "Дарунки" }));
+    expect(JSON.stringify(saved(srv))).not.toContain("x".repeat(61));
+  });
+
   it("IMP-08@main-flows FR 9: a group of the space can be chosen for a new category, and a new group named and typed", async () => {
     const srv = server();
     const { client } = api(srv);

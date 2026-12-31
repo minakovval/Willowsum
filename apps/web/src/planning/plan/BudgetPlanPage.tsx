@@ -6,7 +6,7 @@ import {
   currencyPlaces,
   displayAmount,
   Icon,
-  parseAmountInput,
+  readAmountText,
   Skeleton,
   IconButton,
 } from "@willowsum/ui";
@@ -43,7 +43,7 @@ type Notice =
       readonly to: string;
     }
   | {
-      readonly kind: "past" | "save" | "invalid" | "places" | "negative" | "tooLong";
+      readonly kind: "past" | "save" | "invalid" | "places" | "currency" | "negative" | "tooLong";
       readonly text?: string;
       /** The currency of the cell the text was typed in («invalid», «places»). */
       readonly currency?: string;
@@ -96,9 +96,9 @@ function BudgetPlanPageBody({ today }: { today: string }) {
       // BUD-17 business rules: a category's cell is typed and sent in its own currency (BUD-02 FR 24).
       const currency = row.currency;
       const places = currencyPlaces(currency);
-      const parsed = parseAmountInput(text, locale, places);
+      const parsed = readAmountText(text, locale, places, currency);
       if (parsed.problem !== null) {
-        setNotice({ kind: parsed.problem === "places" ? "places" : "invalid", currency });
+        setNotice({ kind: parsed.problem, currency });
         return;
       }
       const value = parsed.value;
@@ -205,7 +205,7 @@ function BudgetPlanPageBody({ today }: { today: string }) {
           <section className="ws-card plan-card" aria-labelledby="plan-card-title">
             <header className="plan-card-head">
               <span className="ws-with-info">
-                <h2 id="plan-card-title" className="ws-text-label">
+                <h2 id="plan-card-title" className="ws-text-heading-3">
                   {t("planning.plan.card.title")}
                 </h2>
                 <IconButton
@@ -268,6 +268,11 @@ function noticeText(
       });
     case "places":
       return t("field.amount.error.places", { places: String(currencyPlaces(currency)), currency });
+    case "currency":
+      return t("field.amount.error.currency", {
+        currency,
+        example: displayAmount(locale, "3000", currencyPlaces(currency)).text,
+      });
     case "negative":
       return t("planning.plan.error.negative");
     case "tooLong":

@@ -4,9 +4,9 @@ import { Banner, Button, ChoiceCard, ChoiceGroup } from "@willowsum/ui";
 import { useAuthApi } from "../../auth/api.ts";
 import { bounded, failureOf, type Failure } from "../useReviewStep.ts";
 import { AnswerFailed, type Undone } from "./AnswerNotes.tsx";
-import { FileRow } from "./ConfirmCard.tsx";
+import { FileRow } from "./FileRow.tsx";
 import type { Question } from "./accountQuestions.ts";
-import { sendAnswer, type Answers } from "./readingApi.ts";
+import { sendAnswer, type Answers, type Reading } from "./readingApi.ts";
 import { isReadAgain } from "../readAgain.ts";
 
 interface Failed {
@@ -59,6 +59,7 @@ export function AccountQuestion({
   batchId,
   question,
   row,
+  reading,
   answer,
   level,
 }: {
@@ -66,6 +67,8 @@ export function AccountQuestion({
   question: Question;
   /** The example row, where the card around does not show one. */
   row: number | null;
+  /** The reading of the file: its column names stand over the row. */
+  reading: Reading | null;
   answer: ReturnType<typeof useEngineAnswer>;
   /** Of the question's heading: 3 right under the step's title, 4 in a card with a heading of its own. */
   level: 3 | 4;
@@ -88,7 +91,9 @@ export function AccountQuestion({
   return (
     <div className="imp-card-field" role="group" aria-labelledby={id}>
       <Heading id={id}>{heading}</Heading>
-      {row !== null ? <FileRow batchId={batchId} fileId={question.fileId} row={row} /> : null}
+      {row !== null ? (
+        <FileRow batchId={batchId} fileId={question.fileId} row={row} reading={reading} />
+      ) : null}
       {question.answered && !changing ? (
         <div className="imp-card-filled" ref={change}>
           <span>
