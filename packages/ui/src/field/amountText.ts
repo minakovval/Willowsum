@@ -144,7 +144,8 @@ function withoutOwnMark(text: string, marks: Marks): string | null {
     const m = new RegExp(edge, "iu").exec(rest);
     if (m && marks.own(m[1] ?? "")) {
       // «$.50» is 0.50, never 50: the point after a sign is the number's. «Fr.50» may be either: not read.
-      if (at === "start" && /\.$/.test(m[0]) && /^\d/.test(rest.slice(m[0].length))) {
+      // Only a point after the mark: the point of «р.» itself is not the number's.
+      if (at === "start" && m[0] === `${m[1] ?? ""}.` && /^\d/.test(rest.slice(m[0].length))) {
         if (!/\p{L}$/u.test(m[1] ?? "")) m[0] = m[0].slice(0, -1);
         else if (/^\d{1,2}$/.test(rest.slice(m[0].length))) return null;
       }
@@ -158,7 +159,7 @@ function withoutOwnMark(text: string, marks: Marks): string | null {
 const NUMBER =
   /(?<![\d.,])(?:\d{1,3}(?:[ \u00a0\u202f'\u2019\u02bc]\d{3})+(?![\d])(?:[.,]\d+)?|\d+(?:[.,]\d+)*)/g;
 /** A digit and then a line or column break and a number: two cells, never one grouped number. */
-const CELLS = /(?<=\d[.,]?[^\S\r\n\t]*)[\r\n\t]+(?=\s*[-\u2212]?[.,]?\d)/g;
+const CELLS = /(?<=\d[.,]?[^\S\r\n\t\v\u2028\u2029]*)[\r\n\t\v\u2028\u2029]+(?=\s*[-\u2212]?[.,]?\d)/g;
 
 /** A refused paste as the field keeps it: one line, with two cells still apart, so it is never re-read as one number. */
 export const oneLine = (pasted: string) =>
@@ -183,7 +184,7 @@ function isPart(before: string, after: string, marks: Marks): boolean {
   const dash = "(?:\\s*[-\\u2012-\\u2014\\u2212]\\s+|[-\\u2012-\\u2014\\u2212])";
   const tail = `(?:${mark}\\s?)?`;
   // «€1.25 M», «1,25 Mio. €»: after a space only capitals and full forms, for «к» and «м» are also words.
-  const spaced = `^(?:\\s?${mark}\\.?)?\\s*(?:[KMB]|k|MM|[Mm]io|[Mm]il|[Mm]rd|[Bb]ln|[Tt]n|трлн|трильйон\\p{L}*|trillion)(?!\\p{L})`;
+  const spaced = `^(?:\\s?${mark}\\.?)?\\s*(?:[KMB]|k|MM|MIO|MIL|MRD|BLN|[Mm]io|[Mm]il|[Mm]rd|[Bb]ln|[Tt]n|трлн|трильйон\\p{L}*|trillion)(?!\\p{L})`;
   // «10/20», «100…200», «100..200», «1·250», a zero-width space; «12:30» only without spaces, for «Сума: 100».
   const joint = "(?:\\s*(?:[/~]|…|\\.{2,})\\s*|[:·×\\u200b\\u200c\\u200d\\u2060])";
   // A minus the parser does not read: an em or full-width dash before the number, or any dash after it.

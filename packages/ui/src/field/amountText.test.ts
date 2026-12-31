@@ -256,3 +256,23 @@ describe("CMP-02@ds: when a reading is in doubt, nothing is taken", () => {
     }
   });
 });
+
+describe("CMP-02@ds: a mark that ends with its own point", () => {
+  it("CMP-02@ds FR 11: «р.100» in a BYN field is 100, never 0.10", () => {
+    expect(readAmountText("р.100", "uk", 2, "BYN")).toEqual({ value: "100.00", problem: null });
+    expect(readAmountText("р.50", "uk", 2, "BYN")).toEqual({ value: "50.00", problem: null });
+  });
+});
+
+describe("CMP-02@ds: rare ways to write a multiplier and a line break", () => {
+  it("CMP-02@ds FR 12: «€1.25 MIO» and «€1.25 MRD» are not 1.25", () => {
+    for (const text of ["€1.25 MIO", "€1.25 MRD", "€1.25 BLN"]) {
+      expect(findAmountInPaste(text, "en", 2, "EUR"), text).toEqual({ kind: "none" });
+    }
+  });
+  it("CMP-02@ds FR 12: two cells split by another line separator are not one number", () => {
+    for (const split of ["\u2028", "\u2029", "\v"]) {
+      expect(findAmountInPaste(`48${split}250,00 €`, "uk", 2, "EUR")).toEqual({ kind: "none" });
+    }
+  });
+});
