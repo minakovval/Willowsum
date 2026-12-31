@@ -7,11 +7,12 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type ClipboardEvent,
   type KeyboardEvent,
 } from "react";
 import { formatDate, formatLocaleOf, useI18n } from "@willowsum/i18n";
 import { Icon } from "../icons/Icon.tsx";
-import { maskDate, parseTypedDate, toTypedDate } from "./dateInput.ts";
+import { findDateInPaste, maskDate, parseTypedDate, toTypedDate, type PastedDate } from "./dateInput.ts";
 import { pressHitArea, SelectFrame, useOutsidePress, type FieldStateProps } from "../select/listbox.tsx";
 
 /** A quick choice under the calendar that the form sets («Сьогодні», «Учора»). */
@@ -106,6 +107,8 @@ export function DateField(props: DateFieldProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [incomplete, setIncomplete] = useState(false);
+  /** What the last paste gave, and the value it left: a later value drops it. */
+  const [pasted, setPasted] = useState<{ found: PastedDate; at: string } | null>(null);
   const month = monthOf(focusDay);
   const allowed = useCallback((iso: string) => max === undefined || iso <= max, [max]);
   const allowedMonth = useCallback((m: string) => max === undefined || m <= max.slice(0, 7), [max]);
@@ -217,6 +220,7 @@ export function DateField(props: DateFieldProps) {
   const choose = (iso: string) => {
     if (!allowed(iso)) return;
     setIncomplete(false);
+    setPasted(null);
     setEditing(false);
     setDraft(toTypedDate(iso));
     onChange(iso);
@@ -292,6 +296,7 @@ export function DateField(props: DateFieldProps) {
     setGridFocus(false);
     setDraft(text);
     setIncomplete(false);
+    setPasted(null);
     const iso = parseTypedDate(text);
     if (iso && allowed(iso)) {
       onChange(iso);
@@ -301,6 +306,36 @@ export function DateField(props: DateFieldProps) {
   const startEdit = (text: string) => typeInto(text, false);
   const onType = (e: ChangeEvent<HTMLInputElement>) =>
     typeInto(e.target.value, e.target.value.length > draft.length);
+
+  // CMP-02@ds FR 16: from a pasted text only the one date is taken; otherwise the value stays.
+  const paste = (e: ClipboardEvent<HTMLInputElement>) => {
+    if (disabled) return;
+    const found = findDateInPaste(e.clipboardData.getData("text"));
+    if (!found) return;
+    e.preventDefault();
+    setEditing(false);
+    setIncomplete(false);
+    const take = found.kind === "taken" && allowed(found.iso);
+    setPasted({ found, at: take ? found.iso : value });
+    if (take && found.iso !== value) {
+      onChange(found.iso);
+      setFocusDay(found.iso);
+    }
+  };
+  const said = pasted && pasted.at === value ? pasted.found : null;
+  const example = toTypedDate(today);
+  const note =
+    said?.kind === "taken" && allowed(said.iso)
+      ? t("field.amount.pasted", { value: toTypedDate(said.iso) })
+      : null;
+  const pasteError =
+    said?.kind === "none"
+      ? t("date.paste.none", { example })
+      : said?.kind === "impossible"
+        ? t("date.paste.impossible", { example })
+        : said?.kind === "taken" && !allowed(said.iso)
+          ? t("date.paste.late", { value: toTypedDate(said.iso), max: toTypedDate(max ?? today) })
+          : undefined;
 
   const typing = editing && draft !== "";
   const shown = monthMode
@@ -317,8 +352,8 @@ export function DateField(props: DateFieldProps) {
   const showToday = !monthMode && !editing && value !== "" && value === today;
   const frameProps: Omit<DateFieldProps, "value" | "onChange" | "today"> = {
     ...props,
-    error: props.error ?? (incomplete ? t("date.incomplete") : undefined),
-    hint: typing && parseTypedDate(draft) === null ? t("date.formatHint") : props.hint,
+    error: pasteError ?? props.error ?? (incomplete ? t("date.incomplete") : undefined),
+    hint: note ?? (typing && parseTypedDate(draft) === null ? t("date.formatHint") : props.hint),
   };
 
   // Design v2: the calendar on the right, decorative (CMP-02@ds FR 7); hidden in design v1.
@@ -429,6 +464,7 @@ export function DateField(props: DateFieldProps) {
                   if (!open) openCalendar(false);
                 }}
                 onChange={onType}
+                onPaste={paste}
                 onKeyDown={(e) => {
                   // The words of a chosen date turn into digits at the first key: a digit or a delete replaces the
                   // date (as with all of it selected), a caret move edits it.
@@ -466,6 +502,10 @@ export function DateField(props: DateFieldProps) {
               </button>
             </div>
           )}
+          {/* What was taken from a paste is said politely; the line itself is the field's hint. */}
+          <div className="ws-field-live" aria-live="polite">
+            {note && <span className="ws-visually-hidden">{note}</span>}
+          </div>
           {open ? (
             <div
               ref={panel}

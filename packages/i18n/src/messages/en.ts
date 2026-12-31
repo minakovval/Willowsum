@@ -370,7 +370,6 @@ export const en: Messages = {
   "tx.filter.from": "from",
   "tx.filter.to": "to",
   "tx.filter.contains": "contains",
-  "tx.filter.amountError": "Enter the amount as a number, for example 25.50",
   "tx.filter.chip.account": "Account: {name}",
   "tx.filter.chip.accounts": "Accounts: {count}",
   "tx.filter.chip.type": "Type: {value}",
@@ -3005,6 +3004,9 @@ export const en: Messages = {
   "date.format": "DD.MM.YYYY",
   "date.formatHint": "Format: DD.MM.YYYY",
   "date.incomplete": "Enter the full date: DD.MM.YYYY",
+  "date.paste.none": "No single date found in the pasted text. Enter the date like {example}.",
+  "date.paste.impossible": "There is no such date. Enter the date like {example}.",
+  "date.paste.late": "The date {value} cannot be chosen. Enter a date no later than {max}.",
   "gallery.select.title": "Select",
   "gallery.select.intro":
     "A native list for short lists of up to 8 items; «with search» for longer ones; the «labelled list button» for a single filter or page view. Arrows change the choice, Esc closes the list and returns the focus.",
