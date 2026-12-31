@@ -2918,6 +2918,11 @@ a.ws-ring:focus-visible {
   line-height: var(--ws-text-tooltip-line);
 }
 
+/* The line a field says about a paste keeps the gap of a hint: an inline box would drop the margin. */
+.ws-field-live > .ws-field-hint {
+  display: block;
+}
+
 /* The live region stays in place while empty (so the error is announced) and takes no room then. */
 .ws-field-error {
   margin-block-start: var(--ws-space-2);
