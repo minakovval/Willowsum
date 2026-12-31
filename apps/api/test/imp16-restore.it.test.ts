@@ -1454,7 +1454,7 @@ describe("IMP-16@poc FR 7, AC3: the restored rows get the counterparty the apply
     ]);
   });
 
-  it("IMP-16@poc AC3 (security): a file with a counterparty column keeps its own — an empty cell is not filled from the description", async () => {
+  it("IMP-16@poc AC3 (security): a restored row keeps its filled counterparty cell; an empty one is read from the description, as the apply does (BUD-14@poc AC21)", async () => {
     nowMs = start;
     const space = await newSpace();
     const file = (...more: string[]) =>
@@ -1479,7 +1479,7 @@ describe("IMP-16@poc FR 7, AC3: the restored rows get the counterparty the apply
     await drain(space, { merchantsOf: async (_household, texts) => texts.map(() => "Чужий продавець") });
     expect(await counterparties(space, batches[1]!)).toEqual([
       "Аптека Умовна",
-      null,
+      "Чужий продавець",
       "Пекарня Синтетична",
       "Кіно Умовне",
     ]);
