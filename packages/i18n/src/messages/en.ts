@@ -932,6 +932,7 @@ export const en: Messages = {
   "flow.kpi.rate.noIncome": "no income — the rate is not counted",
   "flow.kpi.period": "{name} · {period}",
   "flow.kpi.months": "{from}–{to} · {count} mo.",
+  "flow.kpi.months.single": "{from} · {count} mo.",
   "flow.kpi.fromGoals": "of which from goals {amount}",
   "flow.kpi.average": "average of the monthly rates {rate}",
   "flow.where.title": "Where the income went",

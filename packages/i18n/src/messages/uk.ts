@@ -925,6 +925,7 @@ export const uk = {
   "flow.kpi.rate.noIncome": "немає доходу — норма не рахується",
   "flow.kpi.period": "{name} · {period}",
   "flow.kpi.months": "{from}–{to} · {count} міс.",
+  "flow.kpi.months.single": "{from} · {count} міс.",
   "flow.kpi.fromGoals": "з них з цілей {amount}",
   "flow.kpi.average": "середнє місячних норм {rate}",
   "flow.where.title": "Куди пішов дохід",

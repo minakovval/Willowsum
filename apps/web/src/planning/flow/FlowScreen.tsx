@@ -183,6 +183,9 @@ function FlowBody({ s, data, label, today }: { s: FlowState; data: FlowData; lab
   // quarter also carries the months to come), so the note names the period.
   const ongoing = monthly ? report.months.some((x) => x.month === running) : last?.month === running;
   const range = ongoing && first ? formatPeriodRange(locale, `${first.month}-01`, today) : "";
+  // The hint under «Дохід» counts the months up to the running one: later months hold nothing yet (guide 19.5).
+  const counted = monthly && ongoing ? report.months.filter((x) => x.month <= running) : report.months;
+  const lastCounted = counted.at(-1);
 
   return (
     <div className="flow-body" data-view={report.view}>
@@ -204,11 +207,11 @@ function FlowBody({ s, data, label, today }: { s: FlowState; data: FlowData; lab
           }
           value={money(totals.income)}
           hint={
-            monthly && first && last
-              ? t("flow.kpi.months", {
+            monthly && first && lastCounted
+              ? t(counted.length === 1 ? "flow.kpi.months.single" : "flow.kpi.months", {
                   from: lower(locale, monthName(t, first.month)),
-                  to: lower(locale, monthName(t, last.month)),
-                  count: String(report.months.length),
+                  to: lower(locale, monthName(t, lastCounted.month)),
+                  count: String(counted.length),
                 })
               : undefined
           }

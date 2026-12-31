@@ -857,6 +857,24 @@ describe("BUD-08@poc FR 10, guide 19.5: «Помісячно» says the whole pe
     expect(note()!.classList.contains("flow-ongoing")).toBe(true);
   });
 
+  const incomeKpi = () => plain(document.querySelector(".flow-kpi")!.textContent);
+
+  it("the hint under «Дохід» ends at the running month and counts only the months up to it", async () => {
+    await monthlyNote("year", "2026", TWELVE);
+    expect(incomeKpi()).toContain("січень–жовтень · 10 міс.");
+  });
+
+  it("in a quarter's first month the hint names that month once", async () => {
+    await monthlyNote("quarter", "2026-Q4", ["2026-10", "2026-11", "2026-12"]);
+    expect(incomeKpi()).toContain("жовтень · 1 міс.");
+    expect(incomeKpi()).not.toContain("жовтень–");
+  });
+
+  it("a finished quarter keeps the hint over all its months", async () => {
+    await monthlyNote("quarter", "2026-Q3", ["2026-07", "2026-08", "2026-09"]);
+    expect(incomeKpi()).toContain("липень–вересень · 3 міс.");
+  });
+
   it("a finished quarter has no note", async () => {
     expect(await monthlyNote("quarter", "2026-Q3", ["2026-07", "2026-08", "2026-09"])).toBeNull();
   });
