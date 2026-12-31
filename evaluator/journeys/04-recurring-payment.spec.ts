@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   DANYLO,
+  RECURRING_START_FIELD,
   addAccount,
   addExpense,
   chooseOption,
@@ -49,7 +50,7 @@ test("регулярний платіж: «Спортзал» 40,00 € щомі
       /^Назва/,
       /^Сума/,
       /^Частота/,
-      /^Дата прив’язки/,
+      RECURRING_START_FIELD,
       /^Категорія/,
       /^Рахунок/,
       /^Дата завершення/,
@@ -66,7 +67,7 @@ test("регулярний платіж: «Спортзал» 40,00 € щомі
       ).toHaveCount(1);
     }
     // The anchor date is filled in for the owner (today of the space).
-    await expect(main.getByLabel(/^Дата прив’язки/)).not.toHaveValue("");
+    await expect(main.getByLabel(RECURRING_START_FIELD)).not.toHaveValue("");
 
     await main.getByLabel(/^Назва/).fill("Спортзал");
     await main.getByLabel(/^Сума/).fill("40,00");
