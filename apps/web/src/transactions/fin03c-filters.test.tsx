@@ -443,7 +443,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     expect(lastFilters()).toEqual([]);
   });
 
-  it("CMP-02@ds AC34: «Сума від» takes only the amount from a pasted text, whatever its currency, says so and filters by it (FR 18)", async () => {
+  it("CMP-02@ds AC31: «Сума від» takes only the amount from a pasted text, whatever its currency, says so and filters by it (FR 17)", async () => {
     const { lastFilters } = open();
     await loaded();
     fireEvent.click(filtersButton());
@@ -457,7 +457,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
   });
 
   it.each(["1 250,00 грн", "1 250,00 €", "€1 250,00"])(
-    "CMP-02@ds AC34: «Сума від» takes a pasted «%s» as the amount field does (FR 18)",
+    "CMP-02@ds AC31: «Сума від» takes a pasted «%s» as the amount field does (FR 17)",
     async (text) => {
       const { lastFilters } = open();
       await loaded();

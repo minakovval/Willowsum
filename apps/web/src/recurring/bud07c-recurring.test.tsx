@@ -490,7 +490,7 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     }
   });
 
-  it("CMP-02@ds AC34, AC35: «Сума» takes only the amount from a pasted text and says so; a text without one stays with the error and its example (FR 18)", async () => {
+  it("CMP-02@ds AC31, AC32: «Сума» takes only the amount from a pasted text and says so; a text without one stays with the error and its example (FR 17)", async () => {
     const { client } = api();
     renderAt(FORM, client);
     await screen.findByRole("combobox", { name: "Рахунок" });

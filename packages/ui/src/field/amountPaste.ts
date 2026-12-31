@@ -18,7 +18,7 @@ export function amountErrorText(
 }
 
 /**
- * CMP-02@ds FR 18 for an input that does not read a currency itself: a pasted amount with its sign or word («12,50 €»,
+ * CMP-02@ds FR 17 for an input that does not read a currency itself: a pasted amount with its sign or word («12,50 €»,
  * «1 250,00 грн») as the amount field reads it. Null: digits only, or not an amount of this field.
  */
 export function markedAmount(

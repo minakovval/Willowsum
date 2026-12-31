@@ -282,7 +282,7 @@ describe("CMP-02@ds: rare ways to write a multiplier and a line break", () => {
 });
 
 describe("CMP-02@ds: a field with no currency of its own (a filter)", () => {
-  it("CMP-02@ds FR 18: takes one amount in any currency, by the same rules", () => {
+  it("CMP-02@ds FR 17: takes one amount in any currency, by the same rules", () => {
     const paste = (text: string) => findAmountInPaste(text, "uk", 2, null);
     expect(paste("Сума 1 250,00 грн")).toEqual({ kind: "taken", value: "1250.00" });
     expect(paste("Разом 100,00 USDT")).toEqual({ kind: "taken", value: "100.00" });

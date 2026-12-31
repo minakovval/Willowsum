@@ -507,7 +507,7 @@ describe("BUD-13@poc b): S-049 accessibility", () => {
       expect(contrastRatio(colors[fg].light, colors[bg].light), `${fg}/${bg}`).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("CMP-02@ds AC34, AC35: a part takes only the amount from a pasted text and says so; what cannot be told stays with the error and its example; a pasted expression stays one (FR 18)", () => {
+  it("CMP-02@ds AC31, AC32: a part takes only the amount from a pasted text and says so; what cannot be told stays with the error and its example; a pasted expression stays one (FR 17)", () => {
     renderDialog(tx());
     const paste = (text: string) =>
       fireEvent.paste(amountField(1), { clipboardData: { getData: () => text } });
@@ -532,7 +532,7 @@ describe("BUD-13@poc b): S-049 accessibility", () => {
     expect(under()).toMatch(/Введіть суму числом/);
   });
 
-  it("CMP-02@ds AC34: a part takes a pasted amount with its currency as the amount field does, and never one of another currency (FR 18)", () => {
+  it("CMP-02@ds AC31: a part takes a pasted amount with its currency as the amount field does, and never one of another currency (FR 17)", () => {
     renderDialog(tx());
     const paste = (text: string) =>
       fireEvent.paste(amountField(1), { clipboardData: { getData: () => text } });

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ClipboardEvent } from "react";
+import { useMemo, useRef, useState } from "react";
 import { currencyInfo, knownCurrencies } from "@willowsum/domain-kernel";
 import { newIdempotencyKey } from "@willowsum/api-contract";
 import { formatLocaleOf, formatMoney, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
@@ -20,7 +20,6 @@ import { outcome, useAuthApi } from "../auth/api.ts";
 import { accountPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { countryOptions } from "./countries.ts";
-import { cardNumbersIn, findAccountNumberInPaste, type PastedNumber } from "./numberPaste.ts";
 import {
   bodyOf,
   EARLIEST_DATE,
@@ -144,36 +143,7 @@ export function NewAccountDialog({
   const kind = v.kind;
   const debt = isDebt(kind);
   const institution = institutionOf(v, banks);
-  // A full card among other characters («4111… 1227») too: Enter must not send it without leaving the field.
-  const numberError =
-    numberProblem(v.number) ??
-    (cardNumbersIn(v.number).length > 0 ? ("newAccount.error.number.card" as const) : null);
-  // CMP-02@ds FR 17: what the last paste into «Номер» gave, and the value it left: a later value drops it.
-  const [pasted, setPasted] = useState<{ found: PastedNumber; at: string } | null>(null);
-  const said = pasted && pasted.at === v.number ? pasted.found : null;
-  const pasteError = said?.kind === "unclear" ? t("newAccount.error.number.pasted") : null;
-  /** Takes the IBAN or the card tail out of a text; a full card number never reaches the state. */
-  const takeNumber = (text: string): boolean => {
-    const found = findAccountNumberInPaste(text);
-    if (!found) return false;
-    const next =
-      found.kind === "iban"
-        ? found.number
-        : found.kind === "card"
-          ? found.last4
-          : found.hasCard
-            ? // What was typed or dropped before may hold a full card number itself.
-              cardNumbersIn(v.number).length > 0
-              ? ""
-              : v.number
-            : text.replace(/[\r\n\t]+/g, " ").trim();
-    set("number", next);
-    setPasted({ found, at: next });
-    return true;
-  };
-  const pasteNumber = (e: ClipboardEvent<HTMLInputElement>) => {
-    if (takeNumber(e.clipboardData.getData("text"))) e.preventDefault();
-  };
+  const numberError = numberProblem(v.number);
   const extras = hasExtraCurrencies(kind) ? v.extras : [];
   const currencies = [v.currency, ...extras.map((e) => e.currency)].filter(Boolean);
   const duplicateQuery =
@@ -267,7 +237,7 @@ export function NewAccountDialog({
       label: t("newAccount.number"),
       step: EXTRA,
       empty: v.number.trim() === "",
-      error: numberError ? t(numberError) : ((v.number ? pasteError : null) ?? duplicateText),
+      error: numberError ? t(numberError) : duplicateText,
     },
     ...(hasRate(kind)
       ? [
@@ -524,26 +494,10 @@ export function NewAccountDialog({
       <Field
         label={t("newAccount.number")}
         value={v.number}
-        // The line about the pasted card already says the full number is not kept.
-        hint={hasCardNumber(kind) && said?.kind !== "card" ? t("newAccount.number.hint") : undefined}
-        onPaste={pasteNumber}
-        note={
-          said?.kind === "iban"
-            ? t("field.amount.pasted", { value: said.number })
-            : said?.kind === "card"
-              ? t("newAccount.number.pasted.card", { last4: said.last4 })
-              : null
-        }
-        onChange={(x) => {
-          // A dropped or filled-in text arrives at once, as a paste does; typing adds one character.
-          if (x.length - v.number.length > 1 && takeNumber(x)) return;
-          set("number", x);
-        }}
-        onBlur={() => {
-          if (cardNumbersIn(v.number).length > 0) takeNumber(v.number);
-          form.leave("number")();
-        }}
-        error={pasteError ?? form.errorOf("number") ?? duplicateText}
+        hint={hasCardNumber(kind) ? t("newAccount.number.hint") : undefined}
+        onChange={(x) => set("number", x)}
+        onBlur={form.leave("number")}
+        error={form.errorOf("number") ?? duplicateText}
       />
     );
     const noteField = (

@@ -176,7 +176,7 @@ const IBAN_RE = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
 const ACCOUNT_RE = /^[A-Z0-9]{5,34}$/;
 const PAN_RE = /^\d{13,19}$/;
 
-export function luhnValid(digits: string): boolean {
+function luhnValid(digits: string): boolean {
   let sum = 0;
   for (let i = 0; i < digits.length; i++) {
     let d = digits.charCodeAt(digits.length - 1 - i) - 48;
@@ -189,7 +189,7 @@ export function luhnValid(digits: string): boolean {
   return sum % 10 === 0;
 }
 
-export function ibanValid(iban: string): boolean {
+function ibanValid(iban: string): boolean {
   let remainder = 0;
   for (const ch of iban.slice(4) + iban.slice(0, 4)) {
     const value = ch >= "A" && ch <= "Z" ? String(ch.charCodeAt(0) - 55) : ch;

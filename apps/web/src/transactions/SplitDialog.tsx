@@ -234,7 +234,7 @@ export function SplitDialog({
     const places = currencyPlaces(currency);
     const found = findAmountInPaste(pasted, locale, places, currency);
     if (!found) {
-      // «12,50 €» is one amount of the currency: the calculator itself reads no signs (FR 18).
+      // «12,50 €» is one amount of the currency: the calculator itself reads no signs (FR 17).
       const value = markedAmount(pasted, locale, places, currency);
       if (value === null) return;
       e.preventDefault();
