@@ -435,7 +435,7 @@ export function Card({
           label={t("txDetail.edit.type")}
           edit={typeEditable ? { label: t("txDetail.type.edit"), onClick: () => openDialog("type") } : null}
         >
-          {t(isTransfer ? "txDetail.edit.type.transfer" : `txDetail.edit.type.${tx.type}`)}
+          {t(`txDetail.edit.type.${isTransfer ? "transfer" : data.refund ? "refund" : tx.type}`)}
         </ValueRow>
         <AttributeRows transaction={tx} locked={attributesLocked} onSaved={replace} />
         <ValueRow
@@ -506,6 +506,7 @@ export function Card({
       {open === "type" ? (
         <TypeDialog
           transaction={tx}
+          refund={data.refund}
           onClose={() => setOpen("none")}
           onSaved={() => {
             setOpen("none");

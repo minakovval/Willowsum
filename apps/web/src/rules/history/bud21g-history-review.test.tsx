@@ -301,6 +301,15 @@ describe("BUD-21@poc g) S-299 «Перевірка розпізнавання»"
     expect(screen.getByRole("navigation", { name: "Хлібні крихти" }).textContent).toContain("Файл історії");
   });
 
+  it("UX-09@poc: the crumb «Гроші» is a link to the money section, as in the other breadcrumbs", async () => {
+    open(fake({ [`GET /v1/import/history-files/${BATCH}`]: get(view()) }));
+    await ready();
+    const crumbs = screen.getByRole("navigation", { name: "Хлібні крихти" });
+    expect(within(crumbs).getByRole("link", { name: "Гроші" }).getAttribute("href")).toBe(
+      "#/money/transactions",
+    );
+  });
+
   it("BUD-21@poc AC6: «Авто · Пальне» matches the category «Пальне», the three others will be created; no write before the confirmation", async () => {
     const a = fake({ [`GET /v1/import/history-files/${BATCH}`]: get(view()) });
     open(a);

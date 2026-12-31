@@ -386,6 +386,15 @@
   margin-top: var(--ws-space-2);
 }
 
+/* The texts of a step are separate blocks, never glued to each other or to what follows. */
+.bud-wiz-step > p {
+  margin-block: 0 var(--ws-space-3);
+}
+
+.bud-wiz-group > p {
+  margin: 0;
+}
+
 .bud-wiz-dist {
   display: grid;
   gap: var(--ws-space-4);

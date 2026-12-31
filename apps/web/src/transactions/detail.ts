@@ -5,6 +5,7 @@ import { type TransactionCategory } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { maskedNumber } from "../accounts/format.ts";
 import type { SplitCategory } from "./api.ts";
+import { isRefund } from "./rowCategory.ts";
 
 /**
  * FIN-03@PoC d) — what S-047 «Деталь транзакції» reads: the transaction (`GET /v1/transactions/{id}`; another space's or
@@ -33,6 +34,8 @@ export interface DetailData {
   readonly categoryId: string | null;
   /** «Поточний ··4417»; undefined when the account cannot be read (the line leaves it out). */
   readonly account: string | undefined;
+  /** An inflow in an expense category: «Тип» reads «Повернення» (FIN-03@PoC FR 13). */
+  readonly refund: boolean;
   /** In a «Можливий дубль» pair now (FIN-03@PoC FR 12, FR 18). */
   readonly possibleDuplicate: boolean;
   /** The other side of its first «Можливий дубль» pair, for «Об'єднати» (FR 11, FR 17, FR 38); null — no pair. */
@@ -126,6 +129,7 @@ export async function loadDetail(api: ApiClient, transactionId: string): Promise
       category: id ? (index.get(id) ?? null) : null,
       categorySource: category.data.source,
       categoryId: id,
+      refund: isRefund({ type: tx.data.type, categoryId: id, split: tx.data.split }, tree.data.groups),
       account: accountName,
       possibleDuplicate,
       duplicatePair,

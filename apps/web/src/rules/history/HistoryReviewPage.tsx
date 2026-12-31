@@ -4,7 +4,7 @@ import { Badge, Button, ConfirmDialog, ErrorState, Progress, Skeleton } from "@w
 import { isUnavailable, useAuthApi, type Outcome } from "../../auth/api.ts";
 import { AppLayout } from "../../pages/AppLayout.tsx";
 import { NotFoundPage } from "../../pages/NotFoundPage.tsx";
-import { childPath, historyReviewIdOf, TRANSACTIONS } from "../../routing/routes.ts";
+import { childPath, historyReviewIdOf, rootOf, sectionOf, TRANSACTIONS } from "../../routing/routes.ts";
 import { hrefFor, useHashPath } from "../../routing/useHashPath.ts";
 import { loadCategories, type Categories } from "../../transactions/review.ts";
 import { useDocumentTitle } from "../../useDocumentTitle.ts";
@@ -121,7 +121,9 @@ function ReviewPage({ batchId }: { batchId: string }) {
       <div className="hist-page">
         <nav className="ws-breadcrumbs" aria-label={t("shell.breadcrumbs")}>
           <ol>
-            <li>{t("shell.nav.money")}</li>
+            <li>
+              <a href={hrefFor(rootOf(sectionOf(TRANSACTIONS)).path)}>{t("shell.nav.money")}</a>
+            </li>
             <li>
               <a href={hrefFor(TRANSACTIONS.path)}>{t(TRANSACTIONS.label)}</a>
             </li>
