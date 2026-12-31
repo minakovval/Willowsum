@@ -187,7 +187,7 @@ afterAll(async () => {
 });
 
 describe("FIN-03@poc FR 13: a one-sided transfer is in no total (owner decision 2026-12-31)", () => {
-  it("FIN-03@poc FR 13, AC35: «Це переказ» takes an outflow and an inflow out of the list's totals, as out of the budget and the cash flow; the rows stay listed", async () => {
+  it("FIN-03@poc FR 13, AC36: «Це переказ» takes an outflow and an inflow out of the list's totals, as out of the budget and the cash flow; the rows stay listed", async () => {
     const space = await newSpace();
     const acc = await account(space);
     await call(space, "POST", "/v1/budget", { firstPeriod: "2026-11" });
@@ -237,7 +237,7 @@ describe("FIN-03@poc FR 13: a one-sided transfer is in no total (owner decision 
 });
 
 describe("FIN-03@poc FR 13: a refund lowers «Списання» (owner decision 2026-12-31)", () => {
-  it("FIN-03@poc FR 13, AC36: money back in an expense category is no income: it lowers the spending, as in the budget and the cash flow; the difference is the same", async () => {
+  it("FIN-03@poc FR 13, AC37: money back in an expense category is no income: it lowers the spending, as in the budget and the cash flow; the difference is the same", async () => {
     const space = await newSpace();
     const acc = await account(space);
     await call(space, "POST", "/v1/budget", { firstPeriod: "2026-11" });

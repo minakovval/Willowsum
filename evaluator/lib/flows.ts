@@ -110,6 +110,9 @@ export async function addAccount(page: Page, account: NewAccount): Promise<void>
 /** FIN-03@PoC FR 31: the payee field of an expense. Temporary: «Контрагент» goes once «Отримувач» is in main. */
 export const EXPENSE_PAYEE_FIELD = /^(Отримувач|Контрагент)/;
 
+/** BUD-07@PoC FR 6: the anchor date of a recurring payment. Temporary: «Дата прив’язки» goes once the new name is in main. */
+export const RECURRING_START_FIELD = /^(Рахувати списання від|Дата прив’язки)/;
+
 /**
  * Chooses an option of a drop-down by its visible name, whichever of the two controls of CMP-03@poc it is: the list
  * that opens from a button (the searchable variant of long lists) or the native select. Anything else fails the step.

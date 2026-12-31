@@ -500,6 +500,34 @@ describe("FIN-01@poc S-052 «Новий рахунок»", () => {
     expect(parseRate("3.555")).toBeNull();
   });
 
+  it("CMP-02@ds AC34, AC35: a pasted card leaves only its last 4 digits; two cards are not guessed", async () => {
+    await open(api().client);
+    await fillBasics("Картковий", "100", "UAH");
+    fireEvent.click(button("Далі"));
+    await waitFor(() => expect(shown().dataset["step"]).toBe("2"));
+    const input = field(/^Номер/) as HTMLInputElement;
+    const paste = (text: string) => fireEvent.paste(input, { clipboardData: { getData: () => text } });
+
+    // The field takes the paste itself: the browser never puts the full number into the input.
+    expect(paste("Картка 4111 1111 1111 1111 12/27")).toBe(false);
+    expect(input.value).toBe("1111");
+    expect(shown().textContent?.replace(/\s/g, " ")).toContain("останні 4 цифри картки 1111");
+    expect(document.body.innerHTML).not.toMatch(/4111\s?1111/);
+    // One thought is said once: the constant line gives way to the one about the paste.
+    expect(shown().textContent).not.toContain("Повний номер картки не вводьте");
+
+    expect(paste("4111 1111 1111 1111, 5555 5555 5555 4444")).toBe(false);
+    expect(input.value).toBe("1111");
+    expect(shown().textContent?.replace(/\s/g, " ")).toContain("Не вдалося вибрати один номер");
+    expect(document.body.innerHTML).not.toMatch(/5555\s?5555/);
+
+    // A card typed by hand is cut to its tail on leaving the field.
+    for (const value of ["4", "41"]) fireEvent.change(input, { target: { value } });
+    fireEvent.change(input, { target: { value: "4111111111111111" } });
+    fireEvent.blur(input);
+    expect(input.value).toBe("1111");
+  });
+
   it("FIN-01@poc FR 3: a retried «Додати рахунок» keeps its Idempotency-Key; a changed request takes a new one", async () => {
     let fail = true;
     const fake = api({
@@ -696,5 +724,86 @@ describe("DS-01@poc AC13: «Новий рахунок» at 1280 px follows the f
     expect(labelsAbove().every(Boolean)).toBe(true);
     // All required fields valid: the main action is active.
     await waitFor(() => expect(button("Додати рахунок").getAttribute("aria-disabled")).toBeNull());
+  });
+});
+
+describe("CMP-02@ds FR 18: a full card number stays nowhere", () => {
+  const PAN = "4111 1111 1111 1111";
+  const toNumber = async () => {
+    const fake = api();
+    await open(fake.client);
+    await fillBasics("Картковий", "100", "UAH");
+    fireEvent.click(button("Далі"));
+    await waitFor(() => expect(shown().dataset["step"]).toBe("2"));
+    return { fake, input: field(/^Номер/) as HTMLInputElement };
+  };
+  const leaked = (text: string) => text.replace(/[^0-9]/g, "").includes("4111111111111111");
+  const settled = () => new Promise((done) => setTimeout(done, 1500));
+
+  it.each([
+    `Card No${PAN}`,
+    "Card No4111111111111111",
+    "CREDIT4111111111111111 IVAN PETRENKO",
+    `IBAN UA21 3223 1300 0002 6007 2335 6600 ${PAN}`,
+  ])("after a paste of «%s»: not in the field and not in a request", async (text) => {
+    const { fake, input } = await toNumber();
+    fireEvent.paste(input, { clipboardData: { getData: () => text } });
+    await settled();
+    expect({ field: leaked(input.value), sent: leaked(JSON.stringify(fake.sent)) }).toEqual({
+      field: false,
+      sent: false,
+    });
+  });
+
+  it("two typed card numbers do not stay after leaving the field", async () => {
+    const { fake, input } = await toNumber();
+    const text = `${PAN} 5555 5555 5555 4444`;
+    for (let i = 1; i <= text.length; i++) fireEvent.change(input, { target: { value: text.slice(0, i) } });
+    fireEvent.blur(input);
+    await settled();
+    expect({ field: leaked(input.value), sent: leaked(JSON.stringify(fake.sent)) }).toEqual({
+      field: false,
+      sent: false,
+    });
+  });
+
+  it("a card typed digit by digit is cut to its tail on leaving the field", async () => {
+    const { input } = await toNumber();
+    for (let i = 1; i <= PAN.length; i++) fireEvent.change(input, { target: { value: PAN.slice(0, i) } });
+    expect(input.value).toBe(PAN);
+    fireEvent.blur(input);
+    expect(input.value).toBe("1111");
+  });
+
+  it("a dropped or filled-in card is cut at once, before leaving the field", async () => {
+    const { input } = await toNumber();
+    fireEvent.change(input, { target: { value: PAN } });
+    expect(input.value).toBe("1111");
+  });
+
+  it("a card with its expiry, typed and confirmed with Enter without leaving the field, is not sent", async () => {
+    const { fake, input } = await toNumber();
+    const text = "4111111111111111 1227";
+    for (let i = 1; i <= text.length; i++) fireEvent.change(input, { target: { value: text.slice(0, i) } });
+    input.focus();
+    fireEvent.keyDown(input, { key: "Enter" });
+    await settled();
+    expect(fake.sent.filter((s) => s.method === "POST" && leaked(JSON.stringify(s.body)))).toEqual([]);
+  });
+
+  it("CMP-02@ds AC33: of pasted details the field keeps the IBAN and says so", async () => {
+    const { input } = await toNumber();
+    const text = "Отримувач: ТОВ «Приклад», IBAN UA21 3223 1300 0002 6007 2335 6600 1";
+    expect(fireEvent.paste(input, { clipboardData: { getData: () => text } })).toBe(false);
+    expect(input.value).toBe("UA213223130000026007233566001");
+    expect(shown().textContent).toContain("Взято зі вставленого: UA213223130000026007233566001");
+  });
+
+  it("a card right after letters, with its expiry, is kept and asked about by its tail only", async () => {
+    const { fake, input } = await toNumber();
+    fireEvent.paste(input, { clipboardData: { getData: () => "CARD5555 5555 0000 2242 12/27" } });
+    await settled();
+    expect(input.value).toBe("2242");
+    expect(JSON.stringify(fake.sent)).not.toContain("55555555");
   });
 });
