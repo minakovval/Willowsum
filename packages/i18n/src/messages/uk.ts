@@ -1146,7 +1146,7 @@ export const uk = {
   "planning.plan.card.hint":
     "надходження, витрати, цілі й заощадження, борги · «Не розподілено» = надходження − усе інше",
   "planning.plan.table": "План за місяцями",
-  "planning.plan.col.row": "Рядок плану",
+  "planning.plan.col.row": "Рядок плану, {currency}",
   "planning.plan.col.month": "{month} {year}",
   "planning.plan.month.01": "Січ.",
   "planning.plan.month.02": "Лют.",

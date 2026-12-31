@@ -1155,7 +1155,7 @@ export const en: Messages = {
   "planning.plan.card.hint":
     "income, expenses, goals and savings, debts · “Unallocated” = income − everything else",
   "planning.plan.table": "Plan by month",
-  "planning.plan.col.row": "Plan row",
+  "planning.plan.col.row": "Plan row, {currency}",
   "planning.plan.col.month": "{month} {year}",
   "planning.plan.month.01": "Jan.",
   "planning.plan.month.02": "Feb.",
