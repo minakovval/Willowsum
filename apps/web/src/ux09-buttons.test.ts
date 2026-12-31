@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { translate, type MessageKey } from "../../../packages/i18n/src/index.ts";
 
-/** UX-09 (ux-guide 7.1–7.6, DS-03@ds FR 16, CMP-01@ds FR 2): a button names its action and looks the same. */
+/** UX-09 (ux-guide 7.1–7.6, CMP-01@ds FR 2): a button names its action and looks the same. */
 const read = (file: string) => readFileSync(join(import.meta.dirname, file), "utf8");
 
-describe("UX-09 ux-guide 7.5, DS-03@ds FR 16: «Відмінити» returns what was done", () => {
+describe("UX-09 ux-guide 7.5: «Відмінити» returns what was done", () => {
   it.each<[MessageKey, RegExp, RegExp]>([
     ["planning.budget.limit.undo", /^Відмінити$/, /^Undo$/],
     ["review.remember.undo", /^Відмінити$/, /^Undo$/],
