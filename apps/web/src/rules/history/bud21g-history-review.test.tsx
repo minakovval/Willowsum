@@ -740,6 +740,21 @@ describe("BUD-21@poc g) S-299 states", () => {
     expect(screen.getByRole("button", { name: "Видалити файл" })).toBeTruthy();
   });
 
+  it("BUD-21@poc FR 4: an example with no currency shows its amount in the locale's format, all its digits kept", async () => {
+    const examples = [
+      example(1, { amount: "-80.22", currency: null }),
+      example(2, { amount: "1990.40", currency: null }),
+    ];
+    const a = fake({ [`GET /v1/import/history-files/${BATCH}`]: get(view(recognition({ examples }))) });
+    open(a);
+    await ready();
+    const table = screen.getByRole("table", { name: /Приклади рядків/ });
+    const text = (table.textContent ?? "").replace(/\s+/g, " ");
+    expect(text).toContain("−80,22");
+    expect(text).toContain("1 990,40");
+    expect(text).not.toContain("-80.22");
+  });
+
   it("BUD-21@poc states: after the confirmation the derivation shows «оброблено X з N рядків», then a retry when it failed", async () => {
     let polls = 0;
     const a = fake({
