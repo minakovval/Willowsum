@@ -12,6 +12,8 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
+import { useI18n } from "@willowsum/i18n";
+import { RefusedDates, useRefusedDates } from "../field/refusedDates.ts";
 import { Icon, type IconName } from "../icons/Icon.tsx";
 import { IconButton } from "../icons/IconButton.tsx";
 import { useTooltip } from "../tooltip/Tooltip.tsx";
@@ -210,6 +212,10 @@ export function Dialog({
   children,
 }: DialogProps) {
   const [slot] = useState(() => Symbol("dialog"));
+  const { t } = useI18n();
+  // A date field inside holds a text it did not take: the main action waits for it (UX guide 6.6).
+  const dates = useRefusedDates();
+  const reasonLine = note ?? (dates.any ? t("date.blocked") : undefined);
   const current = useSyncExternalStore(
     subscribe,
     () => holder,
@@ -416,7 +422,11 @@ export function Dialog({
                 </p>
               ) : null}
             </div>
-            {children ? <div className="ws-dialog-content">{children}</div> : null}
+            {children ? (
+              <div className="ws-dialog-content">
+                <RefusedDates.Provider value={dates.report}>{children}</RefusedDates.Provider>
+              </div>
+            ) : null}
             {error ? (
               <div className="ws-dialog-error" role="alert">
                 {error}
@@ -424,10 +434,10 @@ export function Dialog({
             ) : null}
           </div>
           <div className="ws-dialog-foot">
-            {note ? (
+            {reasonLine ? (
               <p id={noteId} className="ws-disabled-reason ws-dialog-note">
                 {bar === "form" ? <Icon name="info" size={16} /> : null}
-                <span>{note}</span>
+                <span>{reasonLine}</span>
               </p>
             ) : bar === "form" ? (
               // A form keeps the line's room while every button is active, so the bar never moves (AC21).
@@ -441,7 +451,7 @@ export function Dialog({
             >
               {ordered.map((a) => {
                 const loading = busy && a === main;
-                const inactive = !loading && (busy || Boolean(a.disabled));
+                const inactive = !loading && (busy || Boolean(a.disabled) || (dates.any && a === main));
                 return (
                   <ActionButton
                     key={a.label}
@@ -449,7 +459,7 @@ export function Dialog({
                     place={placeOf(actions, a)}
                     loading={loading}
                     inactive={inactive}
-                    reason={inactive ? note : undefined}
+                    reason={inactive ? reasonLine : undefined}
                     reasonId={noteId}
                   />
                 );

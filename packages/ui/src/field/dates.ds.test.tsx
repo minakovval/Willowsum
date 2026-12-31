@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@willowsum/i18n";
+import { Dialog } from "../dialog/Dialog.tsx";
 import { DateField } from "./DateField.tsx";
 
 afterEach(cleanup);
@@ -65,74 +66,71 @@ describe("CMP-02@ds: a date typed by hand", () => {
     expect(describedBy).toContain("Формат: ДД.ММ.РРРР");
   });
 
-  it("CMP-02@ds AC38: the refusal names the date, says the earlier one is kept and drops «· сьогодні»", () => {
+  it("CMP-02@ds AC38: a date not yet come stays as typed, the message writes it as dates read", () => {
     const { input, spy } = setup("2026-11-02", "2026-11-02");
     expect(screen.queryByText("· сьогодні")).not.toBeNull();
     typeChars(input, "10.12.2026");
     leave(input);
     expect(spy).not.toHaveBeenCalled();
-    expect(errorOf()).toBe(
-      "Помилка. 10.12.2026 ще не настала. Лишили попередню дату. Введіть сьогоднішню або ранішу.",
-    );
+    expect(input.value).toBe("10.12.2026");
+    expect(errorOf()).toBe("Помилка. 10 груд. 2026 р. ще не настала. Введіть сьогоднішню або ранішу.");
     expect(screen.queryByText("· сьогодні")).toBeNull();
+    // Coming back to the field keeps both; correcting the text takes the message away.
+    fireEvent.focus(input);
+    expect(errorOf()).not.toBe("");
+    fireEvent.change(input, { target: { value: "01.11.2026" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(spy).toHaveBeenLastCalledWith("2026-11-01");
   });
 
-  it("CMP-02@ds AC39: with no date before, the refusal does not speak of an earlier one", () => {
-    const { input, spy } = setup("2026-11-02", "");
+  it("CMP-02@ds AC39: Escape or a day of the calendar brings a date back", () => {
+    const { input, spy } = setup("2026-11-02");
     typeChars(input, "10.12.2026");
     leave(input);
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(input.value).toMatch(/^1\s+лист/);
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(spy).not.toHaveBeenCalled();
-    expect(errorOf()).toBe("Помилка. 10.12.2026 ще не настала. Введіть сьогоднішню або ранішу.");
+    typeChars(input, "10.12.2026");
+    leave(input);
+    fireEvent.click(input);
+    fireEvent.click(document.querySelector('[data-day="2026-11-02"]')!);
+    expect(input.value).toMatch(/^2\s+лист/);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("CMP-02@ds AC40: a date after a last date other than today names both dates", () => {
-    const kept = setup("2026-11-03");
-    typeChars(kept.input, "10.12.2026");
-    leave(kept.input);
+    const { input } = setup("2026-11-03");
+    typeChars(input, "10.12.2026");
+    leave(input);
     expect(errorOf()).toBe(
-      "Помилка. 10.12.2026 пізніша за дозволену. Лишили попередню дату. Введіть 03.11.2026 або ранішу.",
+      "Помилка. 10 груд. 2026 р. пізніша за дозволену. Введіть 3 лист. 2026 р. або ранішу.",
     );
-    cleanup();
-    const empty = setup("2026-11-03", "");
-    typeChars(empty.input, "10.12.2026");
-    leave(empty.input);
-    expect(errorOf()).toBe("Помилка. 10.12.2026 пізніша за дозволену. Введіть 03.11.2026 або ранішу.");
   });
 
   it("CMP-02@ds AC13: «31.2.2026» is said to be a day that does not exist", () => {
-    const kept = setup();
-    typeChars(kept.input, "31.2.2026");
-    leave(kept.input);
-    expect(errorOf()).toBe(
-      "Помилка. Дати 31.02.2026 немає. Лишили попередню дату. Введіть дату у форматі 02.11.2026.",
-    );
-    cleanup();
-    const empty = setup(undefined, "");
-    typeChars(empty.input, "31.02.2026");
-    leave(empty.input);
-    expect(errorOf()).toBe("Помилка. Дати 31.02.2026 немає. Введіть дату у форматі 02.11.2026.");
+    const { input } = setup();
+    typeChars(input, "31.2.2026");
+    leave(input);
+    expect(input.value).toBe("31.2.2026");
+    expect(errorOf()).toBe("Помилка. Дати 31 лют. 2026 р. немає. Введіть дату у форматі 02.11.2026.");
   });
 
   it("CMP-02@ds AC41: a year before 1900 is refused as too old, typed or pasted", () => {
-    const keptText =
-      "Помилка. 01.02.1899 занадто давня. Лишили попередню дату. Введіть 01.01.1900 або пізнішу.";
+    const text = "Помилка. 1 лют. 1899 р. занадто давня. Введіть 1 січ. 1900 р. або пізнішу.";
     const typed = setup();
     typeChars(typed.input, "01.02.1899");
     leave(typed.input);
-    expect(errorOf()).toBe(keptText);
+    expect(errorOf()).toBe(text);
     cleanup();
     const pasted = setup();
     fireEvent.paste(pasted.input, { clipboardData: { getData: () => "1.2.1899" } });
-    expect(errorOf()).toBe(keptText);
+    expect(pasted.input.value).toBe("01.02.1899");
+    expect(errorOf()).toBe(text);
     expect(pasted.spy).not.toHaveBeenCalled();
-    cleanup();
-    const empty = setup(undefined, "");
-    typeChars(empty.input, "01.02.1899");
-    leave(empty.input);
-    expect(errorOf()).toBe("Помилка. 01.02.1899 занадто давня. Введіть 01.01.1900 або пізнішу.");
   });
 
-  it("CMP-02@ds AC38: the English texts name the date too", () => {
+  it("CMP-02@ds AC38: the English texts write the date the English way", () => {
     render(
       <I18nProvider initialLocale="en">
         <DateField label="Date" today="2026-11-02" max="2026-11-02" value="2026-11-01" onChange={() => {}} />
@@ -141,8 +139,39 @@ describe("CMP-02@ds: a date typed by hand", () => {
     const input = screen.getByRole<HTMLInputElement>("textbox");
     typeChars(input, "10.12.2026");
     leave(input);
-    expect(errorOf()).toBe(
-      "Error. 10.12.2026 has not come yet. The previous date is kept. Enter today’s date or an earlier one.",
+    expect(errorOf()).toBe("Error. 10 Dec 2026 has not come yet. Enter today’s date or an earlier one.");
+  });
+
+  it("CMP-02@ds AC42: the dialog's main action waits while the field holds a refused date", () => {
+    const save = vi.fn();
+    render(
+      <I18nProvider initialLocale="uk">
+        <Dialog
+          open
+          onClose={() => {}}
+          title="Запис"
+          actions={[{ label: "Зберегти", variant: "primary", onClick: save }]}
+        >
+          <DateField
+            label="Дата"
+            today="2026-11-02"
+            max="2026-11-02"
+            value="2026-11-01"
+            onChange={() => {}}
+          />
+        </Dialog>
+      </I18nProvider>,
     );
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: /^Дата/ });
+    const button = screen.getByRole("button", { name: "Зберегти" });
+    typeChars(input, "10.12.2026");
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.click(button);
+    expect(save).not.toHaveBeenCalled();
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(document.body.textContent).toContain("Щоб продовжити, виправте дату.");
+    typeChars(input, "01.11.2026");
+    fireEvent.click(button);
+    expect(save).toHaveBeenCalledTimes(1);
   });
 });

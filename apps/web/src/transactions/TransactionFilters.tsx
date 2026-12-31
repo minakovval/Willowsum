@@ -3,6 +3,7 @@ import { useI18n } from "@willowsum/i18n";
 import {
   amountErrorText,
   Field,
+  CalendarChip,
   FilterBar,
   FilterChecks,
   FilterDateRange,
@@ -146,15 +147,13 @@ export function TransactionFilters({
             <>
               <div className="tx-period-presets" role="group" aria-label={label("period")}>
                 {PERIOD_PRESETS.map((p) => (
-                  <button
+                  <CalendarChip
                     key={p}
-                    type="button"
-                    className="ws-calendar-chip"
-                    aria-pressed={presetOf(draft, day) === p}
+                    pressed={presetOf(draft, day) === p}
                     onClick={() => set(presetRange(p, day))}
                   >
                     {t(presetLabel(p))}
-                  </button>
+                  </CalendarChip>
                 ))}
               </div>
               <FilterDateRange

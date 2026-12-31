@@ -456,6 +456,24 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     }
   });
 
+  it("CMP-02@ds AC42: «Застосувати» waits while «Від» holds a refused date; a ready period replaces it", async () => {
+    const { lists } = open();
+    await loaded();
+    const before = lists().length;
+    fireEvent.click(filtersButton());
+    fireEvent.click(rowButton("Період"));
+    const from = await screen.findByRole<HTMLInputElement>("textbox", { name: /^від/i });
+    fireEvent.change(from, { target: { value: "31022026" } });
+    fireEvent.keyDown(from, { key: "Enter" });
+    apply();
+    expect(panel()).toBeTruthy();
+    expect(from.value).toBe("31.02.2026");
+    expect(lists().length).toBe(before);
+    fireEvent.click(screen.getByRole("button", { name: "Цей місяць" }));
+    expect(from.value).not.toBe("31.02.2026");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("filter panel: an amount the server cannot take is not sent — «Застосувати» keeps the panel open and the field says why", async () => {
     const { lastFilters, lists } = open();
     await loaded();

@@ -1,6 +1,15 @@
 import { useRef, useState } from "react";
 import { formatMoney, useI18n } from "@willowsum/i18n";
-import { AmountField, Button, DateField, Popover, UnsavedDialog, useBeforeUnload } from "@willowsum/ui";
+import {
+  AmountField,
+  Button,
+  DateField,
+  Popover,
+  RefusedDates,
+  UnsavedDialog,
+  useBeforeUnload,
+  useRefusedDates,
+} from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { afterContribution, type Goal } from "./model.ts";
 
@@ -48,9 +57,11 @@ export function ContributeButton({
   const requestClose = () => (dirty ? setAsking(true) : close());
   const after = amount !== null ? afterContribution(goal, amount) : null;
 
+  const dates = useRefusedDates();
+
   const submit = async () => {
     setTouched(true);
-    if (amount === null || busy) return;
+    if (amount === null || busy || dates.held()) return;
     setBusy(true);
     setFailed(false);
     const done = await outcome(
@@ -102,13 +113,15 @@ export function ContributeButton({
             error={touched && amount === null ? t("newTx.required") : undefined}
             onChange={(value) => setAmount(value)}
           />
-          <DateField
-            label={t("planning.goals.contribute.date")}
-            required
-            value={date}
-            today={today}
-            onChange={setDate}
-          />
+          <RefusedDates.Provider value={dates.report}>
+            <DateField
+              label={t("planning.goals.contribute.date")}
+              required
+              value={date}
+              today={today}
+              onChange={setDate}
+            />
+          </RefusedDates.Provider>
           {after ? (
             <p className="ws-muted">
               {t("planning.goals.contribute.after", {

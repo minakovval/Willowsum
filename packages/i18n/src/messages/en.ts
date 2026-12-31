@@ -3007,17 +3007,12 @@ export const en: Messages = {
   "date.open": "Open the calendar",
   "date.format": "DD.MM.YYYY",
   "date.formatHint": "Format: DD.MM.YYYY",
+  "date.blocked": "Correct the date to continue.",
   "date.incomplete": "Enter the full date: DD.MM.YYYY",
   "date.future": "{date} has not come yet. Enter today’s date or an earlier one.",
-  "date.future.kept":
-    "{date} has not come yet. The previous date is kept. Enter today’s date or an earlier one.",
   "date.late": "{date} is later than allowed. Enter {max} or earlier.",
-  "date.late.kept": "{date} is later than allowed. The previous date is kept. Enter {max} or earlier.",
   "date.early": "{date} is too old. Enter {min} or later.",
-  "date.early.kept": "{date} is too old. The previous date is kept. Enter {min} or later.",
   "date.impossible": "There is no date {date}. Enter the date like {example}.",
-  "date.impossible.kept":
-    "There is no date {date}. The previous date is kept. Enter the date like {example}.",
   "date.paste.none": "No single date found in the pasted text. Enter the date like {example}.",
   "gallery.select.title": "Select",
   "gallery.select.intro":
