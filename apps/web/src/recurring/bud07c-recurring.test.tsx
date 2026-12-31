@@ -621,7 +621,7 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     const name = screen.getByRole("textbox", { name: /^Назва/ });
     expect(name.getAttribute("aria-invalid")).toBe("true");
     expect(plain(document.getElementById(name.getAttribute("aria-describedby")!)!.textContent)).toBe(
-      "Помилка Вкажіть назву до 60 символів.",
+      "Помилка. Вкажіть назву до 60 символів.",
     );
     expect(screen.getByRole("textbox", { name: /^Сума/ }).getAttribute("aria-invalid")).toBe("true");
     expect(dateTrigger(/^Дата завершення/).getAttribute("aria-invalid")).toBe("true");
@@ -782,6 +782,20 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     expect(more.closest(".ws-row-actions--reveal")).toBeNull();
     fireEvent.click(more);
     expect(screen.getAllByRole("menuitem").length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("BUD-07@poc FR 10, FR 21: «Залишити» and «Позначити пропущеним» have different icons", async () => {
+    renderAt(PAGE, statusApi().client);
+    await screen.findByRole("table");
+    fireEvent.click(within(rowOf("^Квартплата")).getByRole("button", { name: "Ще дії" }));
+    const icon = async (name: string) =>
+      (await screen.findByRole("menuitem", { name })).querySelector("svg")!.innerHTML;
+    const icons = [
+      await icon("Залишити"),
+      await icon("Позначити пропущеним"),
+      await icon("Позначити скасованим"),
+    ];
+    expect(new Set(icons).size).toBe(3);
   });
 
   it("BUD-07@poc FR 10: «Залишити» keeps the payment and the list is read again", async () => {

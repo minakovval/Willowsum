@@ -12,7 +12,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 target=/opt/willowsum/proxy
-domain=willowsum.mina.yachts
+domain=app.mirasum.com
 
 log() { printf '== %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
