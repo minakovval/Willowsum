@@ -109,7 +109,7 @@ function space(
 }
 
 describe("BUD-14@poc FR 18: the plan over the transactions without a category", () => {
-  it("BUD-14@poc FR 18 / AC22: a rule, then «як раніше», «з банку», the MCC, a keyword; nothing — not in the plan", async () => {
+  it("BUD-14@poc FR 18 / AC22: a rule, then «як раніше», «з банку», the MCC, a known shop, a keyword; nothing — not in the plan", async () => {
     const all = { bankCategory: "Супермаркети", mcc: "5812" };
     const s = space(
       [
@@ -117,6 +117,7 @@ describe("BUD-14@poc FR 18: the plan over the transactions without a category", 
         row("merchant", { counterparty: "Synth Two 1", ...all }),
         row("bank", all),
         row("mcc", { counterparty: "Аптека Чотири", mcc: "5812" }),
+        row("shop", { counterparty: "LIDL 123" }),
         row("keyword", { counterparty: "Аптека П'ять" }),
         row("nothing"),
       ],
@@ -130,6 +131,7 @@ describe("BUD-14@poc FR 18: the plan over the transactions without a category", 
       merchant: ["merchant", "c-home"],
       bank: ["bank", "c-groceries"],
       mcc: ["dictionary", "c-cafes"],
+      shop: ["dictionary", "c-groceries"],
       keyword: ["dictionary", "c-pharmacy"],
     });
   });

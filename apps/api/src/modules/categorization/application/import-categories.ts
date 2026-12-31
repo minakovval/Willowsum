@@ -1,9 +1,10 @@
+import { normalizeDescription } from "../../merchants/index.ts";
 import {
   UNCATEGORIZED,
   categoryAllowed,
   isProtectedSource,
   keyOfBankCategory,
-  keyOfImportKeyword,
+  keyOfMerchant,
   keyOfMcc,
   pickCategory,
   proposalApplies,
@@ -15,7 +16,8 @@ import { writeCategory, type CategorizationTx } from "./transaction-categories.t
 /**
  * BUD-01@PoC FR 4, AC1, AC9–AC11 (wave 2 row 20, import part): the category of an imported transaction after the user's
  * rules (`applyRulesToNew`) — «остання ручна категорія цього мерчанта в просторі» («як раніше»), the category of the
- * bank (`bank_category` of the statement row, «з банку»), the built-in dictionary of keywords and MCC («за словником»);
+ * bank (`bank_category` of the statement row, «з банку»), the built-in dictionary of MCC, known shops (BUD-14@main-flows) and keywords («за
+ * словником»);
  * none of them — «Без категорії». The first source that has an allowed category decides (`pickCategory`); a category
  * set by hand or by a higher source is never replaced (`proposalApplies`). Runs in the job of `transactions.created`.
  */
@@ -33,7 +35,7 @@ export interface ImportCategoryDeps extends Pick<
 
 /**
  * BUD-01 FR 4: the category of a row from the first source that has an allowed one — the file's, «як раніше», the
- * bank's label, the dictionary (the MCC, then a keyword); «Без категорії» — none. The one place of this order: the
+ * bank's label, the dictionary (the MCC, a known shop, a keyword); «Без категорії» — none. The one place of this order: the
  * import (`applyImportCategories`) and the run over the uncategorized (BUD-14 FR 18, application/uncategorized.ts).
  */
 export async function importChoice(
@@ -56,7 +58,14 @@ export async function importChoice(
     bank: await byKey(keyOfBankCategory(row.bankCategory ?? null)),
     dictionary:
       (await byKey(keyOfMcc(row.mcc ?? null))) ??
-      (await byKey(keyOfImportKeyword(row.counterparty, row.amount, from.loan))),
+      (await byKey(
+        keyOfMerchant(
+          normalizeDescription(row.counterparty ?? "")?.name,
+          row.counterparty,
+          row.amount,
+          from.loan,
+        ),
+      )),
   });
 }
 
