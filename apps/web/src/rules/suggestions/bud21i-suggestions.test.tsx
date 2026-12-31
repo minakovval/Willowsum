@@ -318,8 +318,8 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
       ),
     ).toBeTruthy();
     const steps = screen.getByRole("list", { name: "Кроки" });
-    expect(plain(steps.textContent)).toContain("1 Впевнені 3");
-    expect(plain(steps.textContent)).toContain("2 Невпевнені 2");
+    expect(plain(steps.textContent)).toContain("1. Впевнені · 3 правила");
+    expect(plain(steps.textContent)).toContain("2. Невпевнені · 2 правила");
     expect(screen.queryByRole("group", { name: /Переказ/ })).toBeNull();
 
     // FR 9: the rows are grouped by category; the head of a group says its rules, transactions and total per currency.
@@ -428,7 +428,7 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     await findRow("Мерчант 1");
     expect(
       screen.getByText(
-        "Історія закоротка для перевірки: у пізніх 20 % транзакцій їх 40, а потрібно щонайменше 50. Правила показано без перевірки.",
+        "Історія закоротка для перевірки правил: перевіряємо на найновіших 20 % транзакцій, а це лише 40 (потрібно щонайменше 50). Правила показано без перевірки.",
       ),
     ).toBeTruthy();
   });
@@ -763,6 +763,48 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Відмінити" }));
     await screen.findByText("Прийняття відмінено, правил прибрано: 1.");
     await waitFor(() => expect(screen.queryByText("з історії")).toBeNull());
+  });
+
+  it("BUD-21@main-flows FR 11, BUD-14@poc AC6: the accepted run is told once — one «Відмінити» (the toast); closing it brings the run's bar back", async () => {
+    const a = fake({
+      ...serve([suggestion(1)]),
+      [MATCHES]: { status: 200, body: { count: 180, withoutCategory: 200, transfers: 0, truncated: false } },
+      [ACCEPT]: { status: 201, body: accepted(1, { run: run() }) },
+      "GET /v1/category-rules": {
+        status: 200,
+        body: {
+          items: [
+            {
+              id: "a",
+              position: 1,
+              conditions: [merchant("Netflix")],
+              accountIds: [],
+              categoryId: FOOD,
+              enabled: true,
+              tags: [],
+              needsAttention: null,
+              appliedCount: 0,
+              origin: "history",
+            },
+          ],
+        },
+      },
+      "GET /v1/category-rule-runs": { status: 200, body: { items: [run()] } },
+    });
+    open(a);
+    await ready();
+    await screen.findByText(/прийняті правила підходять до 180 з них/);
+    fireEvent.click(acceptButton());
+    await screen.findByText(/^Прийнято правил: 1\./);
+    await waitFor(() => expect(a.of("GET", "/v1/category-rule-runs").length).toBeGreaterThan(0));
+    await act(async () => {});
+    expect(screen.getAllByRole("button", { name: "Відмінити" })).toHaveLength(1);
+    expect(document.querySelector(".rules-run")).toBeNull();
+    fireEvent.click(
+      within(document.querySelector<HTMLElement>(".ws-toast")!).getByRole("button", { name: /Закрити/ }),
+    );
+    await waitFor(() => expect(document.querySelector(".rules-run")).not.toBeNull());
+    expect(screen.getAllByRole("button", { name: "Відмінити" })).toHaveLength(1);
   });
 
   it("BUD-21@poc AC 44: a suggestion of a file with an MCC column shows «MCC 4900 — 12 рядків» among its evidence; without the column no such line (evidence part)", async () => {
