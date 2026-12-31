@@ -533,6 +533,28 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     });
   });
 
+  it("CMP-02@ds FR 11: «14,00 €» is sent as 14.00; «1.250» and «1.250 €» stay an error and nothing is sent", async () => {
+    const { client, calls } = api({
+      "POST /v1/recurring/payments": { status: 201, body: payment({ id: "p5", name: "Воля" }) },
+    });
+    renderAt(FORM, client);
+    await screen.findByRole("combobox", { name: "Рахунок" });
+    fireEvent.change(screen.getByRole("textbox", { name: /^Назва/ }), { target: { value: "Воля" } });
+    const amount = screen.getByRole("textbox", { name: /^Сума/ });
+    for (const refused of ["1.250", "1,250", "1.250 €"]) {
+      fireEvent.change(amount, { target: { value: refused } });
+      fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+      expect(amount.getAttribute("aria-invalid"), refused).toBe("true");
+    }
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    fireEvent.change(amount, { target: { value: "14,00 €" } });
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+    await waitFor(() => expect(window.location.hash).toBe(PAGE));
+    expect(calls.find((c) => c.method === "POST")).toMatchObject({
+      body: { amount: { amount: "14.00", currency: "EUR" } },
+    });
+  });
+
   it("BUD-07@poc FR 6: type «Дохід» offers only income categories", async () => {
     renderAt(FORM, api().client);
     const categoryBox = await screen.findByRole("combobox", { name: "Категорія" });

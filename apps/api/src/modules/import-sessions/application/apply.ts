@@ -298,9 +298,12 @@ export interface ApplyPorts {
   ) => Promise<readonly string[]>;
   /**
    * BUD-14@PoC FR 19: the merchant of each description (module categorization's `ImportMerchants`, the history's rule)
-   * for the caller's space; absent — none. Used only for a file without a counterparty column.
+   * for the caller's space; absent — none. Used only for a row without a counterparty.
    */
-  readonly merchantsOf?: (descriptions: readonly (string | null)[]) => Promise<(string | null)[]>;
+  readonly merchantsOf?: (
+    descriptions: readonly (string | null)[],
+    counterparties?: readonly (string | null)[],
+  ) => Promise<(string | null)[]>;
   /**
    * IMP-08@main-flows FR 8 (G3): module accounts' `FileAccountCreation.create` for the caller's space — «Створити
    * рахунок». Absent — a batch with such a decision cannot be applied (the route answers 500).
@@ -1246,25 +1249,28 @@ async function finish(
 }
 
 /**
- * BUD-14@PoC FR 19: a file without a counterparty column has its rows' counterparty — and so its merchant — from the
- * description text, by the history's rule; a row that already has a counterparty (the recipe's own extraction) and a
- * file with the column are untouched. The description stays as the bank printed it (masked, IMP-05). Nothing is logged.
+ * BUD-14@PoC FR 19: a row without a counterparty — the file has no such column, or the row's cell is empty — takes it,
+ * and so its merchant, from the description text, by the history's rule; a row that has one (the column, the recipe's own
+ * extraction, typed by the person) is untouched. The description stays as the bank printed it (masked, IMP-05). The
+ * duplicate key does not read the counterparty (IMP-04 FR 1). Nothing is logged.
  */
 export async function withDescriptionMerchants<T extends { readonly rows: readonly ApplyRow[] }>(
   out: T,
-  analysis: Pick<SealedParse["analysis"], "columns">,
   ports: Pick<ApplyPorts, "merchantsOf">,
 ): Promise<T> {
-  if (!ports.merchantsOf || out.rows.length === 0) return out;
-  if (analysis.columns.some((c) => c.role.chosen.value === "counterparty")) return out;
-  const merchants = await ports.merchantsOf(out.rows.map((r) => r.description));
+  if (!ports.merchantsOf) return out;
+  if (out.rows.every((r) => r.counterparty !== null)) return out;
+  // Every row, with its own counterparty: a general phrase of the bank is told by the recipients beside it (BUD-21 FR 9).
+  const merchants = await ports.merchantsOf(
+    out.rows.map((r) => r.description),
+    out.rows.map((r) => r.counterparty),
+  );
   return {
     ...out,
     rows: out.rows.map((r, i) => {
-      const name = merchants[i] ?? null;
-      if (r.counterparty !== null || name === null) return r;
-      const counterparty = importedText(name, "counterparty");
-      return counterparty === undefined || counterparty === null ? r : { ...r, counterparty };
+      if (r.counterparty !== null) return r;
+      const counterparty = importedText(merchants[i] ?? null, "counterparty");
+      return counterparty ? { ...r, counterparty } : r;
     }),
   };
 }
@@ -1323,7 +1329,6 @@ export async function applyBatch(
     );
     const merged = await withDescriptionMerchants(
       fileRows(events, file.plan, reviewUnderChoice(file.review, checked.decisions)),
-      sealed.analysis,
       ports,
     );
     for (const i of merged.issues) issues.push({ fileId: file.review.batchFileId, ...i });

@@ -401,7 +401,7 @@ function MonthView({ data, label }: { data: FlowData; label: string }) {
         <section className="ws-card flow-card" aria-labelledby={`${group}-where`}>
           <div className="flow-card-head">
             <div>
-              <h2 id={`${group}-where`} className="ws-text-label flow-title">
+              <h2 id={`${group}-where`} className="ws-text-heading-3 flow-title">
                 {t("flow.where.title")}
               </h2>
               <p className="ws-muted flow-card-note">{label}</p>
@@ -413,7 +413,7 @@ function MonthView({ data, label }: { data: FlowData; label: string }) {
         </section>
         <section className="ws-card flow-card" aria-labelledby={`${group}-calc`}>
           <div>
-            <h2 id={`${group}-calc`} className="ws-text-label flow-title">
+            <h2 id={`${group}-calc`} className="ws-text-heading-3 flow-title">
               {t("flow.calc.title")}
             </h2>
             <p className="ws-muted flow-card-note">{t("flow.calc.subtitle")}</p>
@@ -428,7 +428,7 @@ function MonthView({ data, label }: { data: FlowData; label: string }) {
       {unpaired > 0 || uncategorized.count > 0 ? (
         <aside className="ws-card flow-card flow-side" aria-labelledby={`${group}-side`}>
           <div>
-            <h2 id={`${group}-side`} className="ws-text-label flow-title">
+            <h2 id={`${group}-side`} className="ws-text-heading-3 flow-title">
               {t("flow.side.title")}
             </h2>
             <p className="ws-muted flow-card-note">{label}</p>
@@ -586,7 +586,7 @@ function MonthlyView({ data, running }: { data: FlowData; running: string }) {
       <section className="ws-card flow-card" aria-labelledby={`${group}-net`}>
         <div className="flow-card-head">
           <div>
-            <h2 id={`${group}-net`} className="ws-text-label flow-title">
+            <h2 id={`${group}-net`} className="ws-text-heading-3 flow-title">
               {t("flow.net.title")}
             </h2>
             {netEnds ? (
@@ -635,7 +635,7 @@ function MonthlyView({ data, running }: { data: FlowData; running: string }) {
       </section>
       <section className="ws-card flow-card" aria-labelledby={`${group}-rate`}>
         <div>
-          <h2 id={`${group}-rate`} className="ws-text-label flow-title">
+          <h2 id={`${group}-rate`} className="ws-text-heading-3 flow-title">
             {t("flow.rate.title")}
           </h2>
           {rateEnds ? (
@@ -671,7 +671,7 @@ function MonthlyView({ data, running }: { data: FlowData; running: string }) {
       </section>
       <section className="ws-card flow-card" aria-labelledby={`${group}-table`}>
         <div>
-          <h2 id={`${group}-table`} className="ws-text-label flow-title">
+          <h2 id={`${group}-table`} className="ws-text-heading-3 flow-title">
             {t("flow.table.title")}
           </h2>
           <p className="ws-muted flow-card-note">{t("flow.table.hint")}</p>

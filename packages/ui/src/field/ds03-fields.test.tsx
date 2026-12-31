@@ -153,7 +153,7 @@ describe("DS-03@poc б) name and amount fields", () => {
     expect(screen.getByTestId("state").textContent).toBe("12345678901234567.89");
   });
 
-  it("DS-03@poc AC4: letters in the amount show on submitting the form «Помилка. Введіть число, наприклад 3 000,00.», announced at once with the field's name", () => {
+  it("DS-03@poc AC4: letters in the amount show on submitting the form «Помилка. Введіть суму числом, наприклад 1 200,50.», announced at once with the field's name", () => {
     const spy = vi.fn();
     const submitted = vi.fn();
     render(
@@ -170,11 +170,11 @@ describe("DS-03@poc б) name and amount fields", () => {
     // Enter in the field submits without leaving it.
     fireEvent.submit(input.form!);
     const error = fieldOf(input).querySelector(".ws-field-error")!;
-    expect(norm(error.textContent)).toBe("Помилка. Введіть число, наприклад 3 000,00.");
+    expect(norm(error.textContent)).toBe("Помилка. Введіть суму числом, наприклад 1 200,50.");
     expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(description(input)).toBe("Помилка. Введіть число, наприклад 3 000,00. €");
+    expect(description(input)).toBe("Помилка. Введіть суму числом, наприклад 1 200,50. €");
     // Announced at once: the assertive live region is filled with the text that starts with the error word.
-    expect(norm(live.textContent)).toBe("Помилка. Введіть число, наприклад 3 000,00.");
+    expect(norm(live.textContent)).toBe("Помилка. Введіть суму числом, наприклад 1 200,50.");
     // The consumer's submit handler already knows the amount is not valid.
     expect(submitted).toHaveBeenCalledWith([null, "invalid"]);
     expect(screen.getByTestId("state").textContent).toBe("");
@@ -184,7 +184,7 @@ describe("DS-03@poc б) name and amount fields", () => {
     save.focus();
     fireEvent.submit(input.form!);
     expect(document.activeElement).toBe(input);
-    expect(screen.getByRole("textbox", { name: "Сума", description: /^Помилка\. Введіть число/ })).toBe(
+    expect(screen.getByRole("textbox", { name: "Сума", description: /^Помилка\. Введіть суму числом/ })).toBe(
       input,
     );
   });
@@ -223,7 +223,7 @@ describe("DS-03@poc б) name and amount fields", () => {
     fireEvent.change(input, { target: { value: "abc" } });
     fireEvent.submit(input.form!);
     expect(norm(fieldOf(input).querySelector(".ws-field-error")!.textContent)).toBe(
-      "Error. Enter a number, for example 3,000.00.",
+      "Error. Enter the amount as a number, for example 1,200.50.",
     );
   });
 });

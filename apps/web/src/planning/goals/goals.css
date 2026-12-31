@@ -221,8 +221,11 @@
   display: none;
 }
 
+/* DS-08@ds: a block inside a card is one step under the card's title. */
 .goal-links h3 {
   margin: 0;
+  font-size: var(--ws-text-body-size);
+  line-height: var(--ws-text-body-line);
 }
 
 .goal-history {

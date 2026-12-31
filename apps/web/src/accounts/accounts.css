@@ -67,8 +67,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* DS-08@ds: a block inside a card is one step under the card's title. */
 .accounts-grid .accounts-breakdown-title {
   margin-block-end: var(--ws-space-2);
+  font-size: var(--ws-text-body-size);
+  line-height: var(--ws-text-body-line);
 }
 
 /* «За валютами»: one bar with a segment per currency; the legend repeats every value in text (NFR-08 FR 4). */
@@ -155,6 +158,11 @@
   width: auto;
 }
 
+/* UX-09 (9.3): the grid's gap alone stands under the search, as above it. */
+.accounts-grid > .accounts-toolbar {
+  margin-block-end: 0;
+}
+
 .accounts-group {
   overflow: hidden;
   padding: 0;
@@ -165,7 +173,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--ws-space-3);
-  padding: var(--ws-space-3) var(--ws-space-4);
+  padding: var(--ws-space-3) var(--ws-space-5);
 }
 
 .accounts-group-sum {
@@ -226,6 +234,12 @@
 
 .accounts-table td {
   vertical-align: middle;
+}
+
+/* DS-09@ds FR 2: the first column starts under the group's name. */
+.accounts-table th:first-child,
+.accounts-table td:first-child {
+  padding-inline-start: var(--ws-space-5);
 }
 
 .accounts-table tr:last-child td {
@@ -461,7 +475,7 @@
 }
 
 .accounts-group.accounts-skeleton {
-  padding: var(--ws-space-3) var(--ws-space-4);
+  padding: var(--ws-space-3) var(--ws-space-5);
 }
 
 /* DS-08@ds: the main amount draws its currency sign at 0.55 em in design v2 only (CMP-07@ds FR 2). */

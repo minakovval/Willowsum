@@ -3,7 +3,7 @@
 .space-card {
   display: grid;
   gap: var(--ws-space-4);
-  padding: calc(var(--ws-space-4) + var(--ws-space-1)) var(--ws-space-5);
+  padding: var(--ws-space-5);
 }
 
 .space-actions {
@@ -20,6 +20,11 @@
   color: var(--ws-ink-muted);
   font-size: var(--ws-text-body-sm-size);
   line-height: var(--ws-text-body-sm-line);
+}
+
+/* The empty live region stays in the tree; out of the grid it takes neither room nor a gap. */
+.space-saved:empty {
+  position: absolute;
 }
 
 .space-failure,

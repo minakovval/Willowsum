@@ -30,7 +30,8 @@ function separatorsOf(locale: Locale): { decimal: string; group: string } {
   };
 }
 
-export type AmountProblem = "invalid" | "places";
+/** «currency»: the text names another currency than the field's (`amountText.ts`). */
+export type AmountProblem = "invalid" | "places" | "currency";
 export type ParsedAmount = { value: string | null; problem: null } | { value: null; problem: AmountProblem };
 
 /**
