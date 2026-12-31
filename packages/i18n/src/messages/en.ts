@@ -3981,6 +3981,8 @@ export const en: Messages = {
   "gallery.status.stepsPage": "Page size (wizard page header)",
   "rules.title": "Category rules",
   "rules.subtitle": "Automatically set the category of new transactions. The first rule that matches wins.",
+  "rules.applyUncategorized.hint":
+    "The button below sets a category for existing transactions without one: by the rules and, for imported ones, also the way an import does. You can undo it within 7 days.",
   "rules.crumb": "Rules",
   "rules.new": "New rule",
   "rules.search": "Search by merchant or category",
@@ -4016,7 +4018,7 @@ export const en: Messages = {
   "rules.attention.category": "The rule needs attention: the category was deleted",
   "rules.attention.account": "The rule needs attention: the account was deleted",
   "rules.note":
-    "Rules you create from a transaction’s details or from “To review” (“Remember: Silpo → Groceries”) appear here. A changed rule applies to new transactions; to existing ones only if you confirm.",
+    "Rules you create from a transaction’s details or from “To review” (“Remember: Silpo → Groceries”) appear here. A changed rule applies to new transactions; to existing ones only when you apply it yourself.",
   "rules.empty": "There are no rules yet",
   "rules.noResults": "No rules match this search",
   "rules.load.error": "Could not load the rules",
@@ -4094,9 +4096,12 @@ export const en: Messages = {
   "rules.run.error": "Could not apply the rule to existing transactions",
   "rules.run.undoError": "Could not undo the run",
   "rules.applyUncategorized": "Set categories for transactions without one",
-  "rules.run.doneAll": "Categories set: {changed} of {count}",
-  "rules.run.noneAll": "No category was found for the transactions without one",
-  "rules.run.errorAll": "Could not set categories for transactions without one",
+  "rules.run.doneAll": "Transactions given a category: {changed} of {count}",
+  "rules.run.progressAll": "Transactions processed: {done} of {total}",
+  "rules.run.undoneAll": "Run undone. Transactions restored: {restored}, not restored: {notRestored}",
+  "rules.run.noneAll":
+    "Nothing was changed: there are no transactions without a category that one could be found for.",
+  "rules.run.errorAll": "Could not set categories for transactions without one. Try again.",
   "rules.run.dismiss": "Dismiss",
   "rules.deleteTitle": "Delete the rule?",
   "rules.deleteText":

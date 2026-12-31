@@ -38,7 +38,7 @@ test("BUD-14@poc FR 18 e2e: the action runs over the transactions without a cate
     });
     await page.goto("/#/money/transactions/rules");
     await page.getByRole("button", { name: "Поставити категорії транзакціям без категорії" }).click();
-    const notice = page.getByRole("status").filter({ hasText: "Категорії поставлено" });
+    const notice = page.getByRole("status").filter({ hasText: "Транзакції отримали категорію" });
     await expect(notice).toBeVisible({ timeout: 40_000 });
     await expect(notice.getByRole("button", { name: "Відмінити" })).toBeVisible();
     await page.screenshot({

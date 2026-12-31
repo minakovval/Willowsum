@@ -95,17 +95,27 @@ beforeEach(() => {
 });
 
 describe("BUD-14@poc FR 18: the button on «Правила категорій»", () => {
+  it("BUD-14@poc FR 18: the page says what the button does — for existing transactions, by the rules and as at import, with undo for 7 days", async () => {
+    open({}, []);
+    await button();
+    expect(
+      screen.getByText(
+        /Наявним транзакціям без категорії її ставить кнопка нижче: за правилами, а імпортованим — ще й так, як під час імпорту\. Відмінити можна протягом 7 днів\./,
+      ),
+    ).toBeTruthy();
+  });
+
   it("BUD-14@poc FR 18 / AC18: the button runs the one operation and the summary names the changed transactions, with «Відмінити»", async () => {
     const a = open({ [APPLY]: { status: 201, body: run() } });
     fireEvent.click(await button());
-    expect(await screen.findByText("Категорії поставлено: 1 з 1")).toBeTruthy();
+    expect(await screen.findByText("Транзакції отримали категорію: 1 з 1")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Відмінити" })).toBeTruthy();
     expect(sent(a, "POST", "/v1/category-rules/apply-uncategorized")).toHaveLength(1);
     // Nothing runs without the click.
     expect(sent(a, "POST", "/v1/category-rules/apply-uncategorized")).toHaveLength(1);
   });
 
-  it("BUD-14@poc FR 18 / AC19: beyond 500 the rest goes on in the background — «Оброблено 500 з 1 200» — and ends with its result", async () => {
+  it("BUD-14@poc FR 18 / AC19: beyond 500 the rest goes on in the background — «Оброблено транзакцій: 500 з 1 200» — and ends with its result", async () => {
     const reads: Run[] = [
       run({ status: "completed", background: true, count: 1200, processed: 1200, changed: 1200 }),
     ];
@@ -117,9 +127,9 @@ describe("BUD-14@poc FR 18: the button on «Правила категорій»"
       [`GET /v1/category-rule-bulk-runs/${RUN_ID}`]: () => ({ status: 200, body: reads[0] }),
     });
     fireEvent.click(await button());
-    expect(await screen.findByText(/Оброблено 500 з 1\s?200/)).toBeTruthy();
+    expect(await screen.findByText(/Оброблено транзакцій: 500 з 1\s?200/)).toBeTruthy();
     expect(
-      await screen.findByText(/Категорії поставлено: 1\s?200 з 1\s?200/, {}, { timeout: 5000 }),
+      await screen.findByText(/Транзакції отримали категорію: 1\s?200 з 1\s?200/, {}, { timeout: 5000 }),
     ).toBeTruthy();
   }, 10000);
 
@@ -135,13 +145,17 @@ describe("BUD-14@poc FR 18: the button on «Правила категорій»"
     expect(sent(a, "POST", `/v1/category-rule-bulk-runs/${RUN_ID}/undo`)).toHaveLength(1);
   });
 
-  it("BUD-14@poc FR 18: no transaction fits — «Немає транзакцій без категорії, для яких знайшлася категорія»; another run in progress and a failure have their own texts", async () => {
+  it("BUD-14@poc FR 18: no transaction fits — «Нічого не змінено: немає транзакцій без категорії, яким вдалося її підібрати.»; another run in progress and a failure have their own texts", async () => {
     let reply: Reply = { status: 201, body: run({ count: 0, processed: 0, changed: 0 }) };
     open({ [APPLY]: () => reply });
     fireEvent.click(await button());
     expect(
-      await screen.findByText("Немає транзакцій без категорії, для яких знайшлася категорія"),
+      await screen.findByText(
+        "Нічого не змінено: немає транзакцій без категорії, яким вдалося її підібрати.",
+      ),
     ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Відмінити" })).toBeNull();
+    expect(screen.queryByText(/Відмінити можна до/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Закрити" }));
 
     reply = problem(409, "RULE_RUN_RUNNING");
@@ -151,7 +165,9 @@ describe("BUD-14@poc FR 18: the button on «Правила категорій»"
     reply = problem(500, "INTERNAL");
     fireEvent.click(screen.getByRole("button", { name: "Поставити категорії транзакціям без категорії" }));
     await waitFor(() =>
-      expect(screen.getByText("Не вдалося поставити категорії транзакціям без категорії")).toBeTruthy(),
+      expect(
+        screen.getByText("Не вдалося поставити категорії транзакціям без категорії. Спробуйте ще раз."),
+      ).toBeTruthy(),
     );
   });
 
@@ -163,7 +179,7 @@ describe("BUD-14@poc FR 18: the button on «Правила категорій»"
       [],
     );
     fireEvent.click(await button());
-    expect(await screen.findByText("Категорії поставлено: 3 з 3")).toBeTruthy();
+    expect(await screen.findByText("Транзакції отримали категорію: 3 з 3")).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Відмінити" }));
     expect(await screen.findByText("Не вдалося відмінити запуск")).toBeTruthy();
@@ -172,14 +188,18 @@ describe("BUD-14@poc FR 18: the button on «Правила категорій»"
       body: run({ status: "undone", undo: { available: false, until: null, restored: 3, notRestored: 0 } }),
     };
     fireEvent.click(screen.getByRole("button", { name: "Відмінити" }));
-    expect(await screen.findByText("Запуск відмінено: відновлено 3, не відновлено 0")).toBeTruthy();
+    expect(
+      await screen.findByText("Запуск відмінено. Відновлено транзакцій: 3, не відновлено: 0"),
+    ).toBeTruthy();
   });
 
   it("BUD-14@poc FR 18 / AC23: with no rule at all a failure and another run in progress are shown too", async () => {
     let reply: Reply = problem(500, "INTERNAL");
     open({ [APPLY]: () => reply }, []);
     fireEvent.click(await button());
-    expect(await screen.findByText("Не вдалося поставити категорії транзакціям без категорії")).toBeTruthy();
+    expect(
+      await screen.findByText("Не вдалося поставити категорії транзакціям без категорії. Спробуйте ще раз."),
+    ).toBeTruthy();
     reply = problem(409, "RULE_RUN_RUNNING");
     fireEvent.click(await button());
     expect(await screen.findByText("Інший запуск ще триває. Зачекайте його завершення.")).toBeTruthy();
