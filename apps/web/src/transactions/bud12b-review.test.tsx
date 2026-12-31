@@ -565,7 +565,9 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
     expect(radios.map((r) => (r as HTMLInputElement).checked)).toEqual([true, false]);
     // No group is open until one is chosen; the headers of the table are there.
     expect(groups.querySelector("[data-open]")).toBeNull();
-    expect(document.querySelector(".review-group-columns")!.textContent).toBe("МерчантКатегоріяСума");
+    expect(document.querySelector(".review-group-columns")!.textContent).toBe(
+      "Отримувач / платникКатегоріяСума",
+    );
     const one = await screen.findByRole("radio", { name: "По одній" });
     act(() => one.click());
     await screen.findByRole("region", { name: "Starbucks" });
