@@ -21,7 +21,7 @@ export function ValueRow({
       <dt className="value-row-label">{label}</dt>
       <dd className="value-row-value">
         {children}
-        {note ? <span className="ws-muted value-row-note">{note}</span> : null}
+        {note ? <span className="ws-muted value-row-note ws-measure">{note}</span> : null}
       </dd>
       <dd className="value-row-action">{action}</dd>
     </div>
