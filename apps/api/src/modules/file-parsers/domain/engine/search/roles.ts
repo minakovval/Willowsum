@@ -25,6 +25,7 @@ import type { FoundTable } from "../table/find.ts";
 import { isTimeAlone, MAX_SHAPED_CHARS } from "../table/shape.ts";
 import { isNoValue, rowShape } from "../table/values.ts";
 import { wordingOf } from "../table/totals.ts";
+import { momentsOf } from "../facts/ties.ts";
 import { namesCurrency } from "../words/currency.ts";
 import { hasCompoundFee } from "../words/fee.ts";
 import { wordHint, type WordHint } from "../words/hints.ts";
@@ -126,6 +127,8 @@ export interface Table {
   /** A record the ledger may not take for an operation: it has no date, or its words are a balance's or a total's. */
   readonly optional: readonly boolean[];
   readonly dates: readonly number[];
+  /** By data row: the printed date and time, where a time of day is printed (ENG-06 FR 3). */
+  readonly moments: readonly (string | undefined)[];
   readonly figures: ReadonlyMap<number, Figure>;
   /** The column of direction marks or words. */
   readonly marks: number | null;
@@ -513,6 +516,7 @@ export function readTable(
       .map((record) => cells[record]![column] ?? "");
   const headers: string[] = [];
   const dates: number[] = [];
+  const times: number[] = [];
   const currencies: number[] = [];
   const texts: number[] = [];
   const unreadColumns: UnreadColumn[] = [];
@@ -555,7 +559,8 @@ export function readTable(
       others.push(column);
     } else if (mostly(own, (cell) => rowShape(cell) === "date")) {
       // A column of times only tells no day: as a date column it would accept any order of the dates.
-      if (!filled.every(isTimeAlone)) dates.push(column);
+      if (filled.every(isTimeAlone)) times.push(column);
+      else dates.push(column);
     } else if (excel.has(column) || mostly(own, isFigure) || mostly(moneyCells(column), isFigure))
       figureCells.set(column, own);
     else if (filled.every((cell) => sideOfWord(cell) !== null)) {
@@ -833,6 +838,10 @@ export function readTable(
     data,
     optional,
     dates,
+    moments: momentsOf(
+      data.length,
+      [...dates, ...times].map((column) => data.map((record) => cells[record]![column] ?? "")),
+    ),
     figures,
     marks,
     currencies,

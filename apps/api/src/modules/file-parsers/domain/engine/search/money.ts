@@ -906,6 +906,7 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
         cells: among.map((record) => cells[record]![column] ?? ""),
       })),
       lines: [...input.lines, ...balanceHeader],
+      moments: at(records.map((record) => table.moments[rowOf.get(record) ?? -1])),
       chosenCurrency: chosen,
       country: input.country,
     });

@@ -349,6 +349,7 @@ export const updateCategoryRuleRoute = defineRoute({
     "«Змінити правило» and «Увімкнено»: new transactions follow the change, past ones keep their categories (BUD-14 FR 4, FR 7)",
   access: { permission: "household.data.write", feature: FEATURE },
   bodyLimitBytes: RULE_BODY_LIMIT,
+  problems: ["VERSION_CONFLICT"],
   request: {
     params: ruleParams,
     body: z
@@ -358,6 +359,8 @@ export const updateCategoryRuleRoute = defineRoute({
         categoryId: z.uuid().optional(),
         enabled: z.boolean().optional(),
         tags: tagsSchema.optional(),
+        /** FR 20: change the rule only while it is at this version; otherwise 409. */
+        ifVersion: z.number().int().min(1).optional(),
       })
       .strict(),
   },
@@ -392,8 +395,10 @@ export const updateCategoryRuleRoute = defineRoute({
         actorAccountId: ctx.principal.userId,
         id: params.ruleId,
         fields,
+        ifVersion: body.ifVersion,
       }),
     );
+    if (result.kind === "conflict") throw new ApiProblem("VERSION_CONFLICT");
     if (result.kind === "not-found") throw new ApiProblem("NOT_FOUND");
     if (result.kind !== "ok") throw new ApiProblem("INTERNAL");
     return saved(ctx, result.rule, result.duplicateOf, result.audit);
@@ -449,15 +454,26 @@ export const deleteCategoryRuleRoute = defineRoute({
   summary:
     "«Видалити» after the confirmation: the rule goes, the others keep their order; transactions keep their category and tags without «за правилом №…» (BUD-14 FR 15, AC17)",
   access: { permission: "household.data.write", feature: FEATURE },
-  request: { params: ruleParams },
+  problems: ["VERSION_CONFLICT"],
+  request: {
+    params: ruleParams,
+    /** FR 20: delete the rule only while it is at this version; otherwise 409. */
+    query: z.object({ ifVersion: z.coerce.number().int().min(1).optional() }).strict(),
+  },
   response: { status: 200, description: "Deleted", schema: z.object({ deleted: z.literal(true) }) },
-  handler: async ({ params }, ctx) => {
+  handler: async ({ params, query }, ctx) => {
     refuseScoped(ctx);
     const { audit } = rulesDeps(ctx);
     const householdId = ctx.principal.householdId;
     const result = await ctx.inHousehold((q) =>
-      deleteRule(rulesTx(q), { householdId, actorAccountId: ctx.principal.userId, id: params.ruleId }),
+      deleteRule(rulesTx(q), {
+        householdId,
+        actorAccountId: ctx.principal.userId,
+        id: params.ruleId,
+        ifVersion: query.ifVersion,
+      }),
     );
+    if (result.kind === "conflict") throw new ApiProblem("VERSION_CONFLICT");
     if (result.kind === "not-found") throw new ApiProblem("NOT_FOUND");
     await rulesAuditNow(audit, householdId, result.audit);
     return { deleted: true as const };

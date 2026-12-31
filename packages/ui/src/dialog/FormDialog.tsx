@@ -266,7 +266,6 @@ export function FormDialog({
 
   // One hint on top, on the steps that have a required field (a step of optional fields has none: board S-052).
   const hinted = (i: number) => fields.some((f) => f.required && stepOf(f) === i);
-  const hint = requiredHint(t("dialog.form.requiredHint"));
 
   const keepEditing = () => setConfirming(false);
   const asking = confirming && open;
@@ -325,7 +324,7 @@ export function FormDialog({
                 {hints?.[i] !== undefined ? (
                   <p className="ws-form-hint">{hints[i]}</p>
                 ) : hinted(i) ? (
-                  <p className="ws-form-hint">{hint}</p>
+                  <RequiredHint />
                 ) : null}
                 {children({ step: i, errorOf, leave })}
               </div>
@@ -398,15 +397,16 @@ function differs(before: ReadonlyMap<Element, string>, now: ReadonlyMap<Element,
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
-/** «Поля з * обов’язкові.» with the asterisk in `loss`, as on the field labels. */
-function requiredHint(text: string): ReactNode {
+/** «Поля з * обов’язкові.» with the asterisk in `loss`, as on the field labels: on top of every form. */
+export function RequiredHint() {
+  const { t } = useI18n();
+  const text = t("dialog.form.requiredHint");
   const at = text.indexOf("*");
-  if (at < 0) return text;
   return (
-    <>
+    <p className="ws-form-hint">
       {text.slice(0, at)}
       <span className="ws-field-required">{text.slice(at, at + 1)}</span>
       {text.slice(at + 1)}
-    </>
+    </p>
   );
 }
