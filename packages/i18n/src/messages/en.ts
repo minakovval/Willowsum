@@ -4111,7 +4111,7 @@ export const en: Messages = {
   "rules.attention.category": "The rule needs attention: the category was deleted",
   "rules.attention.account": "The rule needs attention: the account was deleted",
   "rules.note":
-    "Rules you create from a transaction’s details or from “To review” (“Remember: Silpo → Groceries”) appear here. A changed rule applies to new transactions; to existing ones only when you apply it yourself.",
+    "When you change a transaction’s category by hand, a rule for its merchant is created by itself and appears here. A changed rule applies to new transactions; to existing ones only when you apply it yourself.",
   "rules.empty": "There are no rules yet",
   "rules.emptyBody": "Rules assign a category to new transactions on their own.",
   "rules.noResults": "No rules match this search",
