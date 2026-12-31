@@ -864,7 +864,7 @@ describe("BUD-14@poc «Правила» with no rules (ux-guide 7.1)", () => {
     expect(empty.contains(newButtons()[0]!)).toBe(true);
     // The other actions of the header stay.
     expect(
-      screen.getByRole("button", { name: "Застосувати правила до транзакцій без категорії" }),
+      screen.getByRole("button", { name: "Поставити категорії транзакціям без категорії" }),
     ).toBeTruthy();
   });
 
