@@ -1320,6 +1320,8 @@ export const importBatchReadinessRoute = defineRoute({
           fileId: z.uuid(),
           /** FR 2: null — the figures agree, no choice was needed. */
           balance: z.enum(BALANCE_CHOICES).nullable(),
+          /** IMP-17 FR 2: of a file whose balance differs, answered or not, the choices a decision is taken with. */
+          balanceChoices: z.array(z.enum(BALANCE_CHOICES)).optional(),
           /** IMP-05@main-flows FR 6: what the system answered because no person did, by kind (no question blocks). */
           system: z.object({
             reading: z.number().int(),
@@ -1379,6 +1381,7 @@ export const importBatchReadinessRoute = defineRoute({
       files: r.files.map((f) => ({
         fileId: f.fileId,
         balance: f.balance,
+        ...(f.balanceChoices ? { balanceChoices: [...f.balanceChoices] } : {}),
         system: f.system ?? { reading: 0, "date-order": 0, sign: 0, flag: 0 },
         openFlags: [...(f.openFlags ?? [])],
         balanceWarnings: (f.balanceWarnings ?? []).map((w) => ({ ...w })),

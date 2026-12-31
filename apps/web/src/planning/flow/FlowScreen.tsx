@@ -13,6 +13,7 @@ import {
   ChartViewButton,
   EmptyState,
   ErrorState,
+  formatPeriodRange,
   PeriodPicker,
   Skeleton,
   StatusMark,
@@ -25,6 +26,7 @@ import {
 } from "@willowsum/ui";
 import { failureOf } from "../../auth/failure.ts";
 import { useLoad, type Load } from "../../recurring/data.ts";
+import { monthOf } from "../budget/model.ts";
 import { childPath, DEBTS, TRANSACTIONS } from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
 import { flowYtd, hasEarlier, isLatest, shiftPeriod } from "../compare/model.ts";
@@ -137,7 +139,7 @@ function FlowScreenBody({ today }: { today: string }) {
           />
         </section>
       ) : (
-        <FlowBody s={s} data={shown!} label={label} />
+        <FlowBody s={s} data={shown!} label={label} today={today} />
       )}
     </div>
   );
@@ -160,7 +162,7 @@ function FlowSkeleton() {
   );
 }
 
-function FlowBody({ s, data, label }: { s: FlowState; data: FlowData; label: string }) {
+function FlowBody({ s, data, label, today }: { s: FlowState; data: FlowData; label: string; today: string }) {
   const { t, locale } = useI18n();
   const { report } = data;
   const money = (m: Money) => formatMoneyWhole(locale, m.amount, m.currency);
@@ -175,8 +177,19 @@ function FlowBody({ s, data, label }: { s: FlowState; data: FlowData; label: str
   );
   const form = plural === "one" || plural === "few" || plural === "many" ? plural : "other";
 
+  // BUD-08 FR 10: the running month says so, with the dates its numbers cover.
+  const running = monthOf(today);
+
   return (
     <div className="flow-body" data-view={report.view}>
+      {!monthly && report.months.at(-1)?.month === running ? (
+        <p className="flow-note flow-ongoing" data-note="in-progress">
+          {t("flow.ongoing.note", {
+            month: monthYear(t, running),
+            range: formatPeriodRange(locale, `${running}-01`, today),
+          })}
+        </p>
+      ) : null}
       <section className="ws-card flow-kpis" aria-label={label}>
         <Kpi
           title={
@@ -255,7 +268,7 @@ function FlowBody({ s, data, label }: { s: FlowState; data: FlowData; label: str
         </p>
       ) : null}
 
-      {monthly ? <MonthlyView data={data} /> : <MonthView data={data} label={label} />}
+      {monthly ? <MonthlyView data={data} running={running} /> : <MonthView data={data} label={label} />}
     </div>
   );
 }
@@ -299,15 +312,15 @@ function MonthView({ data, label }: { data: FlowData; label: string }) {
   const money = (x: Money) => formatMoneyWhole(locale, x.amount, x.currency);
   const showInvestments = data.hasBrokerage || isNonZero(f.investmentContributions);
   const parts: BandPart[] = [
-    { id: "expenses", label: t("flow.where.expenses"), amount: m.expenses, tone: 1 },
-    { id: "goals", label: t("flow.where.goals"), amount: f.goalContributions.total, tone: 2 },
+    { id: "expenses", label: t("flow.where.expenses"), amount: m.expenses, tone: "chart-cat-1" },
+    { id: "goals", label: t("flow.where.goals"), amount: f.goalContributions.total, tone: "chart-cat-2" },
     ...(showInvestments
       ? [
           {
             id: "investments",
             label: t("flow.where.investments"),
             amount: f.investmentContributions,
-            tone: 3,
+            tone: "chart-cat-3" as const,
           },
         ]
       : []),
@@ -315,10 +328,10 @@ function MonthView({ data, label }: { data: FlowData; label: string }) {
       id: "debt",
       label: t("flow.where.debt"),
       amount: f.debtRepayment,
-      tone: 4,
+      tone: "chart-cat-4",
       open: { href: hrefFor(DEBTS.path), label: t("flow.where.debt.open") },
     },
-    { id: "left", label: t("flow.where.left"), amount: f.leftOnAccounts, tone: 5 },
+    { id: "left", label: t("flow.where.left"), amount: f.leftOnAccounts, tone: "chart-other" },
   ];
   const goalParts = f.goalContributions.goals
     .filter((g) => data.goals.has(g.goalId))
@@ -498,7 +511,7 @@ function CalcLine({ row, money }: { row: CalcRow; money: (m: Money) => string })
 
 // ---- «Помісячно» ----
 
-function MonthlyView({ data }: { data: FlowData }) {
+function MonthlyView({ data, running }: { data: FlowData; running: string }) {
   const { t, locale } = useI18n();
   const group = useId();
   const { report } = data;
@@ -511,17 +524,23 @@ function MonthlyView({ data }: { data: FlowData }) {
     });
     return (period: string) => f.format(new Date(`${period}-01T00:00:00Z`));
   }, [locale]);
+  // BUD-08 FR 10: the month that has not ended says «триває» wherever it is named.
+  const named = (period: string): string =>
+    period === running ? t("flow.ongoing.name", { period: monthYear(t, period) }) : monthYear(t, period);
   const categories: BarCategory[] = months.map((m) => ({
     id: m.month,
     label: short(m.month),
-    full: monthYear(t, m.month),
+    full: named(m.month),
+    ...(m.month === running ? { unfinished: t("flow.ongoing") } : {}),
   }));
   const rate = (r: string | null) =>
     r === null ? t("flow.kpi.rate.none") : formatPercent(locale, r, { digits: 1 });
-  const byMonth = (id: string | null): FlowMonth | undefined => months.find((m) => m.month === id);
-  const high = byMonth(report.totals.highest);
-  const low = byMonth(report.totals.lowest);
-  const rateEnds = extremesBy(months, (m) => m.savingsRate);
+  // BUD-08 FR 10: the descriptions compare finished months only (guide 19.5).
+  const finished = months.filter((m) => m.month < running);
+  const netEnds = extremesBy(finished, (m) => m.netFlow.amount);
+  const rateEnds = extremesBy(finished, (m) => m.savingsRate);
+  const names = (list: readonly FlowMonth[]) =>
+    new Intl.ListFormat(locale === "uk" ? "uk-UA" : "en-GB").format(list.map((m) => named(m.month)));
   const hasFromGoals = months.some((m) => isNonZero(m.fromGoals));
   const dash = t("chart.dash");
 
@@ -537,9 +556,10 @@ function MonthlyView({ data }: { data: FlowData }) {
   const rows: TableRow[] = [
     ...[...months].reverse().map((m) => ({
       id: m.month,
-      label: monthYear(t, m.month),
+      label: named(m.month),
       cells: {
-        month: monthYear(t, m.month),
+        // A node, not a string: the table cuts a string with «…» and «триває» would be lost.
+        month: <span>{named(m.month)}</span>,
         income: money(m.income),
         expenses: money(m.expenses),
         fromGoals: fromGoalsCell(m.fromGoals),
@@ -569,13 +589,13 @@ function MonthlyView({ data }: { data: FlowData }) {
             <h2 id={`${group}-net`} className="ws-text-label flow-title">
               {t("flow.net.title")}
             </h2>
-            {high && low ? (
+            {netEnds ? (
               <p className="ws-muted flow-card-note">
                 {t("flow.net.note", {
-                  high: monthYear(t, high.month),
-                  highAmount: money(high.netFlow),
-                  low: monthYear(t, low.month),
-                  lowAmount: money(low.netFlow),
+                  high: names(netEnds.high),
+                  highAmount: money(netEnds.high[0]!.netFlow),
+                  low: names(netEnds.low),
+                  lowAmount: money(netEnds.low[0]!.netFlow),
                 })}
               </p>
             ) : null}
@@ -621,10 +641,10 @@ function MonthlyView({ data }: { data: FlowData }) {
           {rateEnds ? (
             <p className="ws-muted flow-card-note">
               {t("flow.rate.note", {
-                high: monthYear(t, rateEnds.high.month),
-                highRate: rate(rateEnds.high.savingsRate),
-                low: monthYear(t, rateEnds.low.month),
-                lowRate: rate(rateEnds.low.savingsRate),
+                high: names(rateEnds.high),
+                highRate: rate(rateEnds.high[0]!.savingsRate),
+                low: names(rateEnds.low),
+                lowRate: rate(rateEnds.low[0]!.savingsRate),
               })}
             </p>
           ) : null}

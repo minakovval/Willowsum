@@ -3,6 +3,7 @@ import { Decimal } from "@willowsum/domain-kernel";
 import { outcome } from "../../auth/api.ts";
 import type { Load } from "../../recurring/data.ts";
 import { monthOf, shiftMonth } from "../budget/model.ts";
+import { extremesBy } from "../flow/model.ts";
 
 type Json<T> = T extends { responses: { 200: { content: { "application/json": infer B } } } } ? B : never;
 
@@ -84,17 +85,9 @@ export async function loadTrend(
   return { state: "ready", data: { kind: "ready", currency, months, nearestRateCount } };
 }
 
-/** The month with the highest and the lowest spending (the first of equal ones); `null` for fewer than two months. */
-export function extremes(months: readonly TrendMonth[]): { high: TrendMonth; low: TrendMonth } | null {
-  const spent = months.filter((m) => m.spent !== null);
-  if (spent.length < 2) return null;
-  let high = spent[0]!;
-  let low = spent[0]!;
-  for (const m of spent) {
-    if (new Decimal(m.spent!.amount).gt(high.spent!.amount)) high = m;
-    if (new Decimal(m.spent!.amount).lt(low.spent!.amount)) low = m;
-  }
-  return { high, low };
+/** The months with the highest and the lowest spending (all of equal ones; `extremesBy`). */
+export function extremes(months: readonly TrendMonth[]) {
+  return extremesBy(months, (m) => m.spent?.amount ?? null);
 }
 
 /** «Факт − план» of a month: `null` when there is no plan (a month before the budget) or no fact. */

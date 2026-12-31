@@ -30,6 +30,7 @@ import {
   MarkerShapeSvg,
   allDecimal,
   Swatch,
+  labelWidth,
   TipTable,
   money,
   placeTip,
@@ -66,6 +67,8 @@ export interface LineSeries {
    * square, and never split into an actual and a forecast part.
    */
   plan?: boolean;
+  /** The legend shows the value the line ends with and its date, not the value on today (a goal's forecast). */
+  legendEnd?: boolean;
 }
 
 /** A mark on the time axis («Взято кредит»); the details are in the tooltip. */
@@ -209,6 +212,22 @@ function axisLabel(locale: Locale, step: TimeStep, end: string): string {
   if (step === "quarter" || step === "month")
     return fmt({ month: "short", ...(end.slice(5, 7) === "12" ? { year: "numeric" } : {}) });
   return fmt({ day: "numeric", month: "short" });
+}
+
+/** The space two neighbouring date labels of the time axis keep between them. */
+const AXIS_GAP = 8;
+
+/**
+ * The dates of the time axis that fit: the last one (the newest date) first, then the first one, then the rest from the
+ * newest back; a label that would be printed over one already kept is left out.
+ */
+function apart<T extends { x: number; text: string }>(labels: readonly T[]): T[] {
+  const kept: T[] = [];
+  const order = [...labels.slice(-1), ...labels.slice(0, 1), ...labels.slice(1, -1).reverse()];
+  for (const l of order)
+    if (kept.every((k) => Math.abs(k.x - l.x) >= (labelWidth(k.text) + labelWidth(l.text)) / 2 + AXIS_GAP))
+      kept.push(l);
+  return labels.filter((l) => kept.includes(l));
 }
 
 /**
@@ -432,7 +451,11 @@ function LineChartView({
       : t("chart.tooltip.delta", { period: t(`delta.period.${step}` as "delta.period.day") });
   const open = active !== null && !dismissed && buckets[active] !== undefined;
   const activeBucket = active !== null ? buckets[active] : undefined;
-  const lastValues = series.map((_s, i) => {
+  const endOf = (s: LineSeries) =>
+    s.legendEnd ? [...s.points].sort((a, b) => (a.date < b.date ? -1 : 1)).at(-1) : undefined;
+  const lastValues = series.map((s, i) => {
+    const end = endOf(s);
+    if (end) return end.value;
     const arr = values[i] ?? [];
     // DS-17: the legend shows the value on today, not the end of the forecast.
     for (let k = arr.length - 1; k >= 0; k--) if (arr[k] != null && !ahead[i]?.[k]) return arr[k] ?? null;
@@ -458,6 +481,12 @@ function LineChartView({
         )
       : null;
   const tickEvery = Math.max(1, Math.ceil(buckets.length / Math.max(1, Math.floor(plotW / 70))));
+
+  const timeLabels = apart(
+    buckets
+      .filter((_b, k) => k % tickEvery === 0)
+      .map((b) => ({ end: b.end, x: b.x, text: axisLabel(locale, step, b.end) })),
+  );
 
   const legendItems = series.map((s, i) => ({ s, st: styleOf(s, i), i }));
   const legend = many ? (
@@ -487,15 +516,32 @@ function LineChartView({
     </div>
   ) : (
     <ul className="ws-chart-legend">
-      {legendItems.map(({ s, st, i }) => (
-        <li key={s.id} className="ws-chart-legend-item">
-          <Swatch kind="line" tone={st.tone} dash={st.dash} marker={st.marker} />
-          <TruncatedText text={s.name} className="ws-muted" />
-          {lastValues[i] != null ? (
+      {legendItems.map(({ s, st, i }) => {
+        const end = endOf(s);
+        const value =
+          lastValues[i] != null ? (
             <b className="ws-tabular">{money(locale, lastValues[i] ?? "0", currency)}</b>
-          ) : null}
-        </li>
-      ))}
+          ) : null;
+        return (
+          <li
+            key={s.id}
+            className={end ? "ws-chart-legend-item ws-chart-legend-item--dated" : "ws-chart-legend-item"}
+          >
+            <Swatch kind="line" tone={st.tone} dash={st.dash} marker={st.marker} />
+            <TruncatedText text={s.name} className="ws-muted" />
+            {end ? (
+              <span>
+                {value}{" "}
+                <span className="ws-muted">
+                  {t("chart.legend.onDate", { date: longDate(locale, end.date) })}
+                </span>
+              </span>
+            ) : (
+              value
+            )}
+          </li>
+        );
+      })}
       {forecast && forecast.legend !== false ? (
         <li className="ws-chart-legend-item ws-chart-legend-item--forecast">
           <Swatch
@@ -606,13 +652,11 @@ function LineChartView({
               {zeroVisible || flat ? (
                 <line x1={PAD.left} x2={PAD.left + plotW} y1={y(0)} y2={y(0)} className="ws-chart-zero" />
               ) : null}
-              {buckets.map((b, k) =>
-                k % tickEvery === 0 ? (
-                  <text key={b.end} x={b.x} y={height - 8} textAnchor="middle" className="ws-chart-axis">
-                    {axisLabel(locale, step, b.end)}
-                  </text>
-                ) : null,
-              )}
+              {timeLabels.map((l) => (
+                <text key={l.end} x={l.x} y={height - 8} textAnchor="middle" className="ws-chart-axis">
+                  {l.text}
+                </text>
+              ))}
               {area && series[0] && values[0] ? (
                 <>
                   {/* DS-16@ds FR 11: in design v2 the fill is `chart-area` (a gradient 18 % → 2 %), drawn through the

@@ -42,6 +42,8 @@ interface Model {
   decisions?: Record<string, unknown>[];
   /** The history gap of the file against its previous statement (readiness `files[].history`). */
   history?: Record<string, unknown>;
+  /** What the server takes for a balance that differs (readiness `files[].balanceChoices`). */
+  balanceChoices?: string[] | undefined;
 }
 
 const dateEvidence = (m: Model) =>
@@ -149,7 +151,16 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
         ready: (m.refusals ?? []).length === 0,
         refusals: m.refusals ?? [],
         codes: [],
-        files: [{ fileId: F1, balance: null, history: m.history ?? null, system: {}, openFlags: [] }],
+        files: [
+          {
+            fileId: F1,
+            balance: null,
+            history: m.history ?? null,
+            system: {},
+            openFlags: [],
+            ...(m.balanceChoices && { balanceChoices: m.balanceChoices }),
+          },
+        ],
       },
     }),
     [`GET /v1/import/batches/${BATCH}/decisions`]: () => ({
@@ -607,6 +618,26 @@ describe("IMP-08@main-flows FR 12 — numbers and rows with an error", () => {
     await waitFor(() =>
       expect(posted(calls)).toEqual([{ decisions: [{ kind: "balance", fileId: F1, choice: "keep" }] }]),
     );
+  });
+});
+
+describe("IMP-17@main-flows FR 2: an answered mismatch offers only what the server takes", () => {
+  it.each([
+    ["the server takes «keep» only", ["keep"], 1],
+    ["an answer with no list: «keep» is the one always taken", undefined, 1],
+    ["the server takes both", ["update", "keep"], 2],
+  ])("%s", async (_case, balanceChoices, count) => {
+    const { client } = api({
+      rows: 100,
+      flags: [{ code: "checksum-mismatch", severity: "block", difference: "12.50" }],
+      decisions: [{ kind: "balance", fileId: F1, choice: "keep" }],
+      balanceChoices,
+    });
+    show(client);
+    const group = await screen.findByRole("radiogroup", { name: "Підсумки не збігаються." });
+    await waitFor(() => expect(within(group).getAllByRole("radio")).toHaveLength(count));
+    expect(within(group).getByRole("radio", { name: /без оновлення залишку/ })).toBeTruthy();
+    expect(within(group).queryAllByRole("radio", { name: /й оновити залишок/ })).toHaveLength(count - 1);
   });
 });
 

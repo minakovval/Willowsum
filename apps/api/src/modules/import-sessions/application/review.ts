@@ -388,9 +388,16 @@ const offeredBy = (rows: ReadonlyMap<number, RowFacts>, column: number) =>
     return filler ? [[row, { ...filler, date: facts.date }] as const] : [];
   });
 
-/** IMP-17@engine FR 2: whether «apply and set the balance» has a balance to set. A file read the old way: as before. */
-const canUpdateBalance = ({ checks }: FileReview): boolean =>
-  checks.engine === undefined || checks.bounds.closing !== null;
+/**
+ * The choices a differing balance takes. «apply and set the balance» needs a balance to set: the printed figure of a file
+ * with several accounts belongs to none of them (IMP-15 FR 4), and a new reading may have none (IMP-17@engine FR 2); a
+ * file read the old way: as before.
+ */
+const balanceChoicesOf = ({ checks }: FileReview): readonly BalanceChoice[] =>
+  (checks as FileChecks).accountBalances === undefined &&
+  (checks.engine === undefined || checks.bounds.closing !== null)
+    ? BALANCE_CHOICES
+    : ["keep"];
 
 /** Flags with a decision of their own: the account (FR 4) and the balance choice (FR 2). */
 const OWN_DECISION: ReadonlySet<BatchFlagCode> = new Set(["foreign-account", "checksum-mismatch"]);
@@ -475,12 +482,8 @@ export function checkDecision(
     case "account":
       return file!.checks.account.status === "mismatch" ? d : refuse();
     case "balance":
-      // IMP-15 FR 4: the printed balance of a file with several accounts belongs to none of them, so «оновити залишок» has
-      // nothing to set (IMP-17 per account: a later part); only «keep» is taken, never silently acted as one.
-      if (d.choice === "update" && (file!.checks as FileChecks).accountBalances !== undefined)
-        return refuse();
-      // IMP-17@engine FR 2: a new reading with no closing balance to set takes «keep» only.
-      if (d.choice === "update" && !canUpdateBalance(file!)) return refuse();
+      // A choice the file cannot take is refused, never silently acted as the other one.
+      if (!balanceChoicesOf(file!).includes(d.choice)) return refuse();
       // An account of a file with several can have the mismatch of its own.
       return file!.checks.flags.some((x) => x.code === "checksum-mismatch") ||
         (file!.checks as FileChecks).accountBalances?.some((b) => b.status === "mismatch")
@@ -764,6 +767,8 @@ export interface FilePlan {
   readonly fileId: string;
   /** FR 2: null — the statement's figures agree, no choice was needed. */
   readonly balance: BalanceChoice | null;
+  /** IMP-17 FR 2: of a file whose balance differs, the choices it takes. */
+  readonly balanceChoices?: readonly BalanceChoice[];
   readonly excluded: readonly number[];
   readonly flipped: readonly number[];
   /** «Імпортувати все одно» (FR 10): rows imported although a later rule would hold them back. */
@@ -1109,7 +1114,7 @@ export function readiness(
       // FR 6: «знак картки» is confirmed, or the sign is flipped for the file.
       return !(confirmed || (flag.code === "card-sign" && group("review") === "flip-sign"));
     });
-    const choices = BALANCE_CHOICES.filter((choice) => choice !== "update" || canUpdateBalance(f));
+    const choices = balanceChoicesOf(f);
     const openFlags = open.map((flag) => (flag.code === "checksum-mismatch" ? { ...flag, choices } : flag));
 
     // ENG-07@engine FR 14, ENG-08@engine FR 8: the fields first; the look at the rows is asked of a settled reading.
@@ -1145,6 +1150,8 @@ export function readiness(
     plans.push({
       fileId: id,
       balance,
+      // Told also once answered, when no refusal carries them: the screen offers nothing the server refuses.
+      ...(checks.flags.some((flag) => flag.code === "checksum-mismatch") ? { balanceChoices: choices } : {}),
       excluded: by("exclude"),
       flipped: [...rows].filter(flips).sort((a, b) => a - b),
       forced: by("import-anyway"),

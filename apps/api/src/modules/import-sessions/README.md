@@ -93,7 +93,8 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   `household.data.write` / `read`; партія іншого простору — 404.
 - `createImportSessionsReview({ db, audit, now, newId })` → `record(householdId, RecordInput)` (партія «в обробці»; новий запис
   файлу скидає рішення цього файлу й партії) і `readiness(householdId, batchId)` → `BatchReadiness` (відмови і `FilePlan`:
-  залишок, виключені, перевернуті й «імпортувати все одно» рядки, прочитання, порядок дат). `READINESS_CODES`,
+  залишок, виключені, перевернуті й «імпортувати все одно» рядки, прочитання, порядок дат; `files[].balanceChoices` — для
+  файлу з розбіжністю залишку: вибори, які приймає рішення `balance`, і після відповіді). `READINESS_CODES`,
   `READINESS_MESSAGES`; типи `DecisionInput`, `Refusal`, `FilePlan`, `Readiness`, `FileReview`.
 - `POST /v1/import/batches/{batchId}/apply` («Застосувати»; IMP-01@poc п. 11, IMP-04@poc п. 7, AC9; частина a): з
   IMP-18@main-flows п. 3: нова сумнівна пара рядка з транзакцією, записаною після останньої дії над партією (ручною, ще однієї партії), повертає «Застосувати» як 409 `BATCH_STATE_CONFLICT` (`errors[].issue = "new-pair"`, рядки без значень) — нічого не записано, партія в попередньому стані; повторне «Застосувати» після цього проходить. Впевнені збіги зливаються планом, як і раніше.
