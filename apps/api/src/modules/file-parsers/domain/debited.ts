@@ -3,6 +3,7 @@
  * currency of the account. The header words of a purchase and of the account's side, and the test that tells a converted
  * column from the paid one. Pure; `analysis.ts` passes in its own readings of the cells.
  */
+import { mentionOf } from "./engine/currency/mention.ts";
 import { headerCurrency, headerUnknownCurrency, recognizeCurrency } from "./currency.ts";
 import { normalizeHeaderCell } from "./format.ts";
 import { Decimal } from "@willowsum/domain-kernel";
@@ -98,6 +99,21 @@ export function namedCurrency(header: string): string | null {
 const FEE_WORDS: ReadonlySet<string> = new Set(
   ["fee", "commission", "комісія", "комиссия", "prowizja", "comisión"].map((w) => normalizeHeaderCell(w)),
 );
+const FEE_PLURALS: ReadonlySet<string> = new Set(["fees", "commissions"]);
+
+/**
+ * IMP-02 FR 5: a fee's name that ends with a code («FEE EUR», «Bank fee EUR», «FEE_EUR»), in any case: its capitals do
+ * not make the code a word of a shouting header. «FEE ALL» and «FEE TOP» name none.
+ */
+function trailingFeeCode(header: string): readonly string[] | null {
+  const words = header.split(/[^\p{L}]+/u).filter(Boolean);
+  const last = words.pop() ?? "";
+  const fee = words.map(normalizeHeaderCell).some((w) => FEE_WORDS.has(w) || FEE_PLURALS.has(w));
+  if (!fee || !/^[A-Z]{3}$/.test(last) || new RegExp(`^(?:${WORD_CODES})$`).test(last)) return null;
+  const found = code(last);
+  return found === null ? null : [found];
+}
+
 const HEADER_SYMBOLS = /[$€£¥₴₹]|(?<!\p{L})(?:zł|грн|kr)(?!\p{L})/giu;
 
 /** A dollar sign with its country's letters is one currency («R$», «NT$»), as `CAD$` is. */
@@ -192,7 +208,18 @@ export function headerCurrencies(header: string, alsoPrinted = false): readonly 
   const fee = lead && FEE_WORDS.has(normalizeHeaderCell(lead[2]!)) ? code(lead[1]!) : null;
   if (fee !== null) return [fee];
   const unknown = headerUnknownCurrency(plain);
-  return unknown !== null ? [unknown] : sumCurrencies(header, alsoPrinted);
+  return unknown !== null ? [unknown] : (sumCurrencies(header, alsoPrinted) ?? trailingFeeCode(plain));
+}
+
+/**
+ * #2528: what one side of a pair of amount columns is named in: a code however the header is shouted («CREDIT USD»), a
+ * code that is no current one («Credit (BGN)») or a sign («Credit (€)», «Credit ($)»). Null — it names nothing.
+ */
+export function sideCurrencies(header: string): readonly string[] | null {
+  const named = headerCurrencies(header, true);
+  if (named?.length) return named;
+  const { codes } = mentionOf(header, "header");
+  return codes.length > 0 ? codes : null;
 }
 
 export interface ConvertedColumn {

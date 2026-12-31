@@ -1,8 +1,10 @@
 import { Button } from "../button/Button.tsx";
+import type { IconName } from "../icons/Icon.tsx";
 
 /** One action of a state: a link when it leads to a page (`href`), a button otherwise. */
 export interface StateAction {
   label: string;
+  icon?: IconName | undefined;
   href?: string | undefined;
   onClick?: (() => void) | undefined;
   /**
@@ -26,6 +28,7 @@ export function StateActionButton({
     <Button
       label={action.label}
       variant={variant}
+      {...(action.icon !== undefined ? { icon: action.icon } : {})}
       {...(action.href !== undefined ? { href: action.href } : {})}
       {...(action.onClick !== undefined ? { onClick: action.onClick } : {})}
     />

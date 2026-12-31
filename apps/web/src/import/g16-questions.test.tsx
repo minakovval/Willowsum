@@ -41,6 +41,8 @@ interface Model {
   clarifying?: number[];
   errorRows?: number[];
   errorDetail?: string;
+  /** Laid over each row with an error. */
+  errorRow?: Record<string, unknown>;
   refusals?: unknown[];
   flags?: { code: string; severity?: string; difference?: string }[];
   decisions?: Record<string, unknown>[];
@@ -243,7 +245,9 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
               }),
             )
           : f === "error"
-            ? errors.map((n) => mk(n, { state: "error", issue: "unreadable", unread: m.errorDetail ?? null }))
+            ? errors.map((n) =>
+                mk(n, { state: "error", issue: "unreadable", unread: m.errorDetail ?? null, ...m.errorRow }),
+              )
             : f === "excluded"
               ? skipped.map((n) => mk(n, { state: "excluded" }))
               : f === "sign-unconfirmed" && m.signRows
@@ -597,6 +601,25 @@ describe("IMP-08@main-flows FR 12 — numbers and rows with an error", () => {
     expect(await within(list).findByText("SILPO 10")).toBeTruthy();
     expect(within(list).queryByText("немає дати")).toBeNull();
   });
+
+  it.each([
+    ["uk", "Назва колонки суми — USD, а валюта рядка — UAH. Змініть призначення колонок."],
+    ["en", "The amount column’s name says USD, and the row’s currency is UAH. Change the column assignment."],
+  ] as const)(
+    "IMP-02@PoC FR 10: two currencies that disagree are both named, with what to do (%s)",
+    async (locale, said) => {
+      const errorRow = {
+        issue: "currency",
+        unread: null,
+        flags: ["currency-ambiguous", "currency-missing"],
+        currencyMark: { text: "UAH", candidates: ["USD", "UAH"] },
+      };
+      const { client } = api({ rows: 100, errorRows: [10], errorRow, states: {} });
+      show(client, locale);
+      expect(await screen.findByText(said)).toBeTruthy();
+      expect(document.body.textContent).not.toContain("немає валюти");
+    },
+  );
 
   it("IMP-08@main-flows FR 12, IMP-05@main-flows FR 1, IMP-17@main-flows FR 2: a control-sum mismatch is a blocking question with the two ways to apply", async () => {
     const { client, calls } = api({

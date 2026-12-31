@@ -81,8 +81,8 @@ resource "oci_identity_policy" "services" {
 # narrowed push example is `manage repos ... where ANY {request.permission = ...}`:
 #   /Identity/Reference/registrypolicyreference.htm
 #   /Registry/Concepts/registrypolicyrepoaccess.htm
-# Verify on the first run: that target.repo.name works for a push, and that REPOSITORY_UPDATE does not allow overwriting
-# a tag of the immutable repository.
+# Verify on the first run: that target.repo.name works for a push. The registry has no immutable tags (registry.tf), so
+# this principal can move a tag to another image.
 # Limit: Oracle covers image deletion by the same REPOSITORY_UPDATE, so by the documents this principal can also delete
 # an image of this repository. The delivery is protected by the digest check.
 resource "oci_identity_policy" "registry_push" {
