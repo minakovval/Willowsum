@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
-import { HideAmountsProvider } from "@willowsum/ui";
+import { HideAmountsProvider, colors } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../../auth/api.ts";
 import { fakeApi, plain, problem, resetAuthState, type Reply } from "../../auth/testing.tsx";
@@ -452,8 +452,9 @@ describe("DS-01@poc AC35: the view button of the «Тренд» card", () => {
 
 describe("BUD-01@PoC FR 10: the columns of one category are its colour", () => {
   it("BUD-01@PoC FR 10: «Усі категорії» keeps the series colour, a chosen category takes the colour of its card", async () => {
+    const card = colors["chart-cat-1"].light;
     const tree = structuredClone(TREE);
-    Object.assign(tree.groups[0]!.categories[0]!, { color: "#099673" });
+    Object.assign(tree.groups[0]!.categories[0]!, { color: card });
     const api = fakeApi({
       "GET /v1/budget": { status: 200, body: BUDGET("2025-01") },
       "GET /v1/categories": { status: 200, body: tree },
@@ -473,9 +474,9 @@ describe("BUD-01@PoC FR 10: the columns of one category are its colour", () => {
     );
     await bars();
     const painted = () => document.querySelector(".ws-chart")!.innerHTML;
-    expect(painted()).not.toContain("#099673");
+    expect(painted()).not.toContain(card);
     await screen.findByRole("option", { name: "Продукти" });
     fireEvent.change(screen.getByRole("combobox", { name: "Категорія" }), { target: { value: GROCERIES } });
-    await waitFor(() => expect(painted()).toContain("#099673"));
+    await waitFor(() => expect(painted()).toContain(card));
   });
 });

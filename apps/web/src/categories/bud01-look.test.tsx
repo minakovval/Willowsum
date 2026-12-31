@@ -1,10 +1,20 @@
 import { cleanup, render } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
-import { CategoryChip, CategorySelect } from "@willowsum/ui";
+import { CategoryChip, CategorySelect, colors } from "@willowsum/ui";
 import type { CategoryGroups } from "../import/doneApi.ts";
 import { categoriesOf } from "../transactions/review.ts";
 import { choicesOf } from "../transactions/ReviewQueue.tsx";
 import { categoryIndex } from "./look.ts";
+
+/** Two card colours: any two that differ will do. */
+const PLUM = colors["chart-cat-1"].light;
+const PINK = colors["chart-cat-2"].light;
+/** The same colour as the browser writes it back from an inline style. */
+const written = (color: string) => {
+  const el = document.createElement("i");
+  el.style.backgroundColor = color;
+  return el.style.backgroundColor;
+};
 
 /**
  * BUD-01@PoC FR 10: a category's colour and icon come from its card (`GET /v1/categories`) wherever it is drawn —
@@ -20,7 +30,7 @@ const INCOME = {
       kind: "income",
       name: "Зарплата",
       hidden: false,
-      color: "#7A1760",
+      color: PLUM,
       icon: "wallet",
       iconTone: "white",
     },
@@ -29,7 +39,7 @@ const INCOME = {
       kind: "income",
       name: "Підробіток",
       hidden: false,
-      color: "#F2A0D0",
+      color: PINK,
       icon: "laptop",
       iconTone: "ink",
     },
@@ -41,7 +51,7 @@ const GROUPS = [
   INCOME,
 ] as unknown as CategoryGroups;
 
-const SALARY = { color: "#7A1760", icon: "wallet", iconTone: "white" };
+const SALARY = { color: PLUM, icon: "wallet", iconTone: "white" };
 
 afterEach(cleanup);
 
@@ -67,7 +77,7 @@ describe("BUD-01@PoC FR 10: colour and icon of the category's card", () => {
       </I18nProvider>,
     );
     const disc = container.querySelector<HTMLElement>(".ws-category-disc")!;
-    expect(disc.style.backgroundColor).toBe("rgb(242, 160, 208)");
+    expect(disc.style.backgroundColor).toBe(written(PINK));
     expect(disc.dataset["icon"]).toBe("laptop");
     expect(disc.dataset["iconTone"]).toBe("ink");
     expect(container.textContent).toContain("Підробіток");
@@ -87,7 +97,7 @@ describe("BUD-01@PoC FR 10: colour and icon of the category's card", () => {
       </I18nProvider>,
     );
     const disc = container.querySelector<HTMLElement>(".ws-category-disc")!;
-    expect(disc.style.backgroundColor).toBe("rgb(122, 23, 96)");
+    expect(disc.style.backgroundColor).toBe(written(PLUM));
     expect(disc.dataset["icon"]).toBe("wallet");
   });
 });
