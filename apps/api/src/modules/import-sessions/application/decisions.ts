@@ -40,7 +40,13 @@ import {
   type StoredDecision,
   type AccountBalanceStates,
 } from "./review.ts";
-import { existingAccountOf, sameAsAccount, severalOf, suggestedBalanceOf } from "./account-currency.ts";
+import {
+  balanceCurrency,
+  existingAccountOf,
+  sameAsAccount,
+  severalOf,
+  suggestedBalanceOf,
+} from "./account-currency.ts";
 import { ACCOUNT_MATCHES, REISSUED_MAX, type BatchState } from "../domain/index.ts";
 import type { AccountIbanTails } from "../domain/iban-tail.ts";
 import { accountBalancesOf, type FileChecks } from "./account-balances.ts";
@@ -994,8 +1000,9 @@ export async function readinessOf(
   const groups = joinFiles(reviews, decisions, formsOf(await tx.parses(batchId)));
   const unanswered = overtakenDefaults(decisions, groups);
   return {
-    ...readiness(reviews, decisions, unanswered),
+    ...readiness(reviews, decisions, unanswered, new Map(), balanceCurrency),
     reviews,
-    knowing: (states: AccountBalanceStates) => readiness(reviews, decisions, unanswered, states),
+    knowing: (states: AccountBalanceStates) =>
+      readiness(reviews, decisions, unanswered, states, balanceCurrency),
   };
 }

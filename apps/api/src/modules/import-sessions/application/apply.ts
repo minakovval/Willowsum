@@ -1047,7 +1047,7 @@ async function check(
   const unanswered = stored
     ? undefined
     : overtakenDefaults(decisions, joinFiles(reviews, decisions, formsOf(read)));
-  const r = readiness(reviews, decisions, unanswered);
+  const r = readiness(reviews, decisions, unanswered, new Map(), balanceCurrency);
   if (!r.ready) throw new ApplyNotReady(r.refusals.map((x) => x.code));
   const creates = accountsToCreate(reviews, decisions);
   const currencies = accountCurrencies(reviews, decisions);
@@ -1072,7 +1072,8 @@ async function check(
   return {
     batch,
     started: stored,
-    knowing: (states: AccountBalanceStates) => readiness(reviews, decisions, unanswered, states).files,
+    knowing: (states: AccountBalanceStates) =>
+      readiness(reviews, decisions, unanswered, states, balanceCurrency).files,
     files,
     idle,
     creates,

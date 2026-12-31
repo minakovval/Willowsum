@@ -8,7 +8,6 @@ import {
   type StatementBounds,
   type StatementChecks,
 } from "../../file-parsers/index.ts";
-import { balanceCurrency } from "./account-currency.ts";
 import { isCurrencyAcceptedOn, isCurrencyCode } from "@willowsum/domain-kernel";
 import type { FileChecks } from "./account-balances.ts";
 import { filledAfterGroup, keptHeader, withFilledSigns } from "./fill-amount.ts";
@@ -1068,6 +1067,9 @@ export function readiness(
   decisions: readonly Decided[],
   unanswered: ReadonlySet<string> = new Set(),
   states: AccountBalanceStates = new Map(),
+  // `balanceCurrency` of account-currency.ts, handed in by the caller: that module reads this one.
+  currencyIn: (f: FileReview, decisions: readonly Decided[]) => string | null = (f) =>
+    f.checks.bounds.currency ?? currencyOf(f),
 ): Readiness {
   const at = slotsOf(decisions);
   const accounts: Extract<Refusal, { code: "confirm-account" }>["files"][number][] = [];
@@ -1170,7 +1172,7 @@ export function readiness(
     let target: FilePlan["balanceTarget"];
     if (missingOnly(f)) {
       const accountId = several ? null : (f.accountId ?? own);
-      const currency = balanceCurrency(f, decisions);
+      const currency = currencyIn(f, decisions);
       const { end } = checks.bounds;
       if (accountId !== null && currency !== null) target = { accountId, currency };
       const state = target && states.get(`${target.accountId}:${target.currency}`);
