@@ -3814,6 +3814,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/transactions/{transactionId}/category-rule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The merchant's rule by itself from the category set by hand on this transaction, as after a change of one transaction (BUD-14 FR 20) */
+        post: operations["makeTransactionMerchantRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/transactions/{transactionId}/hide": {
         parameters: {
             query?: never;
@@ -16631,7 +16648,9 @@ export interface operations {
     };
     deleteCategoryRule: {
         parameters: {
-            query?: never;
+            query?: {
+                ifVersion?: number;
+            };
             header?: never;
             path: {
                 ruleId: string;
@@ -16690,6 +16709,15 @@ export interface operations {
             };
             /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The record was changed by someone else; reload it and try again (VERSION_CONFLICT) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16785,6 +16813,7 @@ export interface operations {
                         value: string;
                     })[];
                     enabled?: boolean;
+                    ifVersion?: number;
                     tags?: string[];
                 };
             };
@@ -16881,6 +16910,15 @@ export interface operations {
             };
             /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The record was changed by someone else; reload it and try again (VERSION_CONFLICT) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44344,11 +44382,13 @@ export interface operations {
             content: {
                 "application/json": {
                     categoryId: string | null;
+                    /** @enum {string} */
+                    merchantRule?: "auto" | "always";
                 };
             };
         };
         responses: {
-            /** @description The transaction's category */
+            /** @description The transaction's category, and what happened to the merchant's rule when it was asked for */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -44360,6 +44400,19 @@ export interface operations {
                             id: string;
                             position: number;
                         }[];
+                        autoRule?: {
+                            change: {
+                                /** Format: uuid */
+                                categoryId: string;
+                                merchant: string;
+                                previousCategoryId: string | null;
+                                previousEnabled: boolean | null;
+                                version: number;
+                            } | null;
+                            /** @enum {string} */
+                            result: "created" | "updated" | "none" | "limit";
+                            ruleId: string | null;
+                        };
                         categoryId: string | null;
                         rule?: {
                             /** Format: uuid */
@@ -44420,6 +44473,120 @@ export interface operations {
             };
             /** @description The transaction is a side of a transfer; remove the mark first (TRANSACTION_IN_TRANSFER); The transaction is merged with a duplicate; unmerge it first (TRANSACTION_MERGED); The transaction is split; change the categories of its parts (TRANSACTION_SPLIT); The record was changed by someone else; reload it and try again (VERSION_CONFLICT) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    makeTransactionMerchantRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transactionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description What happened to the merchant's rule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        autoRule: {
+                            change: {
+                                /** Format: uuid */
+                                categoryId: string;
+                                merchant: string;
+                                previousCategoryId: string | null;
+                                previousEnabled: boolean | null;
+                                version: number;
+                            } | null;
+                            /** @enum {string} */
+                            result: "created" | "updated" | "none" | "limit";
+                            ruleId: string | null;
+                        };
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
