@@ -783,13 +783,16 @@ async function releaseFromHead(
   await tx.upsertDecision(batchId, { ...head!, decision: { ...d, byDefault: true } });
 }
 
-/** What the row of these files offers (`joinRows`): the figure of the file which ends latest, in the head's currency. */
+/**
+ * What the row of these files offers (`joinRows`): the figure of the file which ends latest, in the head's currency; of
+ * several files only a printed closing balance.
+ */
 function rowOffer(files: readonly FileReview[], headId: string, decisions: readonly Decided[]) {
   const end = ({ checks: { bounds } }: FileReview) => (bounds.start && bounds.end) || "";
   const last = files.map(end).sort().at(-1);
   const offer = [...files]
     .sort((a, b) => Number(b.batchFileId === headId) - Number(a.batchFileId === headId))
-    .filter((f) => end(f) === last)
+    .filter((f) => end(f) === last && (files.length === 1 || f.checks.bounds.closing !== null))
     .map((f) => suggestedBalanceOf(f, decisions))
     .find((x) => x !== null);
   const choice = decisions.find((d) => d.slot === `account-currency:${headId}:${OWN_ACCOUNT}`)?.decision;

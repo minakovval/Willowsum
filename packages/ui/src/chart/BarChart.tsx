@@ -21,6 +21,7 @@ import {
   toneVar,
   useChartWidth,
   type ChartStateProps,
+  type ChartColour,
   type ChartTone,
   type MarkerShape,
   type TipRow,
@@ -56,7 +57,7 @@ export interface BarSeries {
   /** A decimal amount per category; null — no value (nothing is drawn). */
   values: readonly (string | null)[];
   /** A colour token; by default the order of CMP-47: brand, brand-2, ink-muted, border-control. */
-  tone?: ChartTone;
+  tone?: ChartColour;
   /** Stripes (3 px at 45°) instead of a fill; the fifth series «Інші · N» and a part such as «з цілей». */
   hatched?: boolean;
   /** A dot pattern in the series' colour: a part of the same whole, such as the spending «з цілей» (BUD-08@PoC FR 10). */
@@ -109,6 +110,9 @@ export interface BarChartProps extends ChartStateProps {
   /** The tooltip title suffix, e.g. «Δ м/м»: the change in the table is against the previous column. */
   changeLabel?: string;
 }
+
+/** A colour as a part of an element id: `url(#…)` takes no «#» or brackets inside. */
+const idPart = (tone: ChartColour) => tone.replace(/[^\w-]/g, "");
 
 const DEFAULT_TONES: readonly ChartTone[] = ["brand", "brand-2", "ink-muted", "border-control", "ink-muted"];
 const MAX_SERIES = 5;
@@ -188,7 +192,7 @@ function labelsFit(
 
 interface Segment {
   series: BarSeries;
-  tone: ChartTone;
+  tone: ChartColour;
   index: number;
   category: number;
   value: string;
@@ -248,7 +252,7 @@ function BarChartView({
 
   const series = useMemo(() => collapse(given, (n) => t("chart.other", { count: String(n) })), [given, t]);
   const kind = mode ?? (series.length > 1 ? "stacked" : "single");
-  const toneOf = (s: BarSeries, i: number): ChartTone => s.tone ?? DEFAULT_TONES[i] ?? "ink-muted";
+  const toneOf = (s: BarSeries, i: number): ChartColour => s.tone ?? DEFAULT_TONES[i] ?? "ink-muted";
   const n = categories.length;
   const plotW = Math.max(0, width - PAD.left - PAD.right);
   const band = n ? plotW / n : 0;
@@ -697,7 +701,7 @@ function BarChartView({
               {unfinishedTones.map((tone) => (
                 <pattern
                   key={tone}
-                  id={`${patternId}-unfinished-${tone}`}
+                  id={`${patternId}-unfinished-${idPart(tone)}`}
                   width="6"
                   height="6"
                   patternUnits="userSpaceOnUse"
@@ -784,7 +788,7 @@ function BarChartView({
               const running = isRunning(s);
               const patterned = s.series.hatched || s.series.dotted || running;
               const fill = running
-                ? `url(#${patternId}-unfinished-${s.tone})`
+                ? `url(#${patternId}-unfinished-${idPart(s.tone)})`
                 : patterned
                   ? `url(#${patternId}-${s.series.id})`
                   : toneVar(s.tone);

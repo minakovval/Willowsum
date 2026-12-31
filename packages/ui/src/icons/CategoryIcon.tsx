@@ -53,6 +53,15 @@ export const CATEGORY_ICONS_V2: Readonly<Record<CategoryIconName, GlyphNode | Ic
 export const isCategoryIcon = (v: unknown): v is CategoryIconName =>
   typeof v === "string" && Object.prototype.hasOwnProperty.call(CATEGORY_ICONS, v);
 
+/** BUD-01@PoC FR 10: what a category's card says about its look, as `GET /v1/categories` sends it. */
+export interface CategoryCard {
+  /** `#RRGGBB`. */
+  color: string;
+  /** The category's icon name (`CATEGORY_ICON_NAMES`; an unknown one — `shapes`). */
+  icon: string;
+  iconTone: "white" | "ink";
+}
+
 /** `#RRGGBB` as the API sends a category colour; anything else is not put into the style. */
 const RGB = /^#[0-9A-Fa-f]{6}$/;
 

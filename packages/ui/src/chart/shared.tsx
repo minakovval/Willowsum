@@ -20,9 +20,10 @@ import { compareDecimal, isDecimal, signOf, subDecimal } from "./math.ts";
 export type ChartTone = ColorTokenName;
 export type MarkerShape = "circle" | "square" | "diamond";
 /** DS-16@PoC FR 15: a colour computed from tokens (the goal progress line), kept as a ready CSS value. */
-export type ChartColour = ChartTone | `var(${string}` | `color-mix(${string}`;
+/** `#RRGGBB` is the colour of a category's card (BUD-01@PoC FR 10): data from the API, not a token of the chart. */
+export type ChartColour = ChartTone | `var(${string}` | `color-mix(${string}` | `#${string}`;
 export const toneVar = (tone: ChartColour): string =>
-  tone.startsWith("var(") || tone.startsWith("color-mix(") ? tone : `var(--ws-${tone})`;
+  /^(var\(|color-mix\(|#)/.test(tone) ? tone : `var(--ws-${tone})`;
 
 export interface ChartErrorProps {
   /** What failed, instead of the default «Не вдалося побудувати графік». */

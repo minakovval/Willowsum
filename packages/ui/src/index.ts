@@ -21,7 +21,7 @@ export {
   CategoryDisc,
   isCategoryIcon,
 } from "./icons/CategoryIcon.tsx";
-export type { CategoryIconName } from "./icons/CategoryIcon.tsx";
+export type { CategoryCard, CategoryIconName } from "./icons/CategoryIcon.tsx";
 export { BrandMark, Wordmark } from "./brand/Mark.tsx";
 export {
   ThemeProvider,
@@ -116,6 +116,8 @@ export type {
   DialogSize,
   DialogTone,
 } from "./dialog/Dialog.tsx";
+export { GuardedDialog } from "./dialog/GuardedDialog.tsx";
+export type { Unsaved } from "./dialog/GuardedDialog.tsx";
 export { FormDialog, FormMore } from "./dialog/FormDialog.tsx";
 export type {
   FormDialogField,

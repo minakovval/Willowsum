@@ -3483,6 +3483,15 @@ stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must 
   text-align: start;
 }
 
+/* The fields of a guarded dialog: laid out as the content's own, gone while the unsaved question is asked. */
+.ws-dialog-guarded {
+  display: contents;
+}
+
+.ws-dialog-guarded[hidden] {
+  display: none;
+}
+
 /* A failed action: the message starts with «Помилка»; the dialog stays open. */
 .ws-dialog-error {
   padding: var(--ws-space-3) var(--ws-space-4);
@@ -4702,6 +4711,15 @@ html {
 }
 .ws-tx-category-dot:not([data-tone="transfer"]) {
   color: var(--ws-on-brand);
+}
+
+/* BUD-01@PoC FR 10: the circle of the category's card (`CategoryDisc`), at the size of the chip. */
+.ws-tx-category-dot[data-tone="card"] {
+  background: none;
+}
+.ws-tx-category-dot > .ws-category-disc {
+  inline-size: 100%;
+  block-size: 100%;
 }
 
 /* Release ds, row D1 (design v2): the circle keeps its size, a long name ends with an ellipsis. A cut chip is above

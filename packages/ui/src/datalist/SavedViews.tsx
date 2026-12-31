@@ -3,7 +3,7 @@ import { useT } from "@willowsum/i18n";
 import { Badge } from "../badge/Badge.tsx";
 import { Button } from "../button/Button.tsx";
 import { ConfirmDialog } from "../dialog/ConfirmDialog.tsx";
-import { Dialog } from "../dialog/Dialog.tsx";
+import { GuardedDialog } from "../dialog/GuardedDialog.tsx";
 import { Field } from "../field/Field.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { MenuButton, type MenuItem } from "../shell/MenuButton.tsx";
@@ -182,7 +182,13 @@ export function SavedViewsBar({
       <span className="ws-visually-hidden" role="status">
         {said}
       </span>
-      <Dialog
+      <GuardedDialog
+        unsaved={{
+          dirty: name !== (dialog?.kind === "rename" ? dialog.view.name : ""),
+          canSave: trimmed !== "",
+          subject: "viewName",
+          onSave: submit,
+        }}
         open={named}
         onClose={close}
         title={t(dialog?.kind === "rename" ? "datalist.views.renameTitle" : "datalist.views.saveTitle")}
@@ -208,7 +214,7 @@ export function SavedViewsBar({
           required
           placeholder={t("datalist.views.namePlaceholder")}
         />
-      </Dialog>
+      </GuardedDialog>
       <ConfirmDialog
         open={dialog?.kind === "delete"}
         onClose={close}

@@ -431,6 +431,24 @@ describe("FIN-03@poc d): «Нова транзакція» (S-048)", () => {
     expect(options).toEqual(["Поточний ··4417EUR", "Кредитна ··9021EUR", "Новий рахунок"]);
   });
 
+  it("CMP-21@ds FR 6: «Новий рахунок» with a typed name asks «Вийти без збереження?»; «Не зберігати» returns to the transaction", async () => {
+    const handlers = base();
+    handlers["GET /v1/accounts"] = () => ({ status: 200, body: { items: [], nextCursor: null } });
+    open(handlers);
+    await waitFor(() => expect(dialog().textContent).toContain("Рахунків ще немає"));
+    press("Новий рахунок");
+    const form = screen.getByRole("dialog", { name: "Новий рахунок" });
+    fireEvent.change(within(form).getByRole("textbox", { name: /Назва/ }), {
+      target: { value: "Гаманець" },
+    });
+    fireEvent.keyDown(form, { key: "Escape" });
+    const question = screen.getByRole("alertdialog", { name: "Вийти без збереження?" });
+    expect(question.textContent).toContain("Рахунок не збережено.");
+    fireEvent.click(within(question).getByRole("button", { name: "Не зберігати" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Новий рахунок" })).toBeNull());
+  });
+
   it("FIN-03@poc AC17: no accounts — the explanation and «Новий рахунок»; the short form fills in the new account and «Додати транзакцію» is active after the amount", async () => {
     let accounts: Account[] = [];
     const handlers = base();

@@ -57,6 +57,12 @@ beforeEach(() => {
   resetAuthState();
 });
 
+/** «Не зберігати» of the unsaved question named `title`. */
+const discard = (title: string) =>
+  fireEvent.click(
+    within(screen.getByRole("alertdialog", { name: title })).getByRole("button", { name: "Не зберігати" }),
+  );
+
 describe("ACC-08@poc S-200 «Простір»", () => {
   it("ACC-08@poc FR 5: «Налаштування → Простір» has the breadcrumbs, the heading, the name row with a pencil and the one name field of its dialog, filled in", async () => {
     renderAt(PATH, api().client);
@@ -168,7 +174,9 @@ describe("ACC-08@poc S-200 «Простір»", () => {
     fireEvent.change(field, { target: { value: "" } });
     fireEvent.click(save());
     await waitFor(() => expect(field.getAttribute("aria-invalid")).toBe("true"));
+    // CMP-21@ds FR 6: the typed name cannot be saved, so leaving it is asked first.
     fireEvent.click(within(dialog()).getByRole("button", { name: "Скасувати" }));
+    discard("Вийти без збереження?");
     expect(screen.queryByRole("dialog")).toBeNull();
     const pencil = screen.getByRole("button", { name: "Змінити назву простору" });
     expect(document.activeElement).toBe(pencil);
@@ -185,8 +193,26 @@ describe("ACC-08@poc S-200 «Простір»", () => {
       "Інша назва",
     );
     fireEvent.click(within(dialog()).getByRole("button", { name: "Скасувати" }));
+    discard("Зберегти зміни?");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(within(screen.getByRole("main")).getByText("Родина Коваль")).toBeTruthy();
+  });
+
+  it("CMP-21@ds FR 6: Esc on a changed space name asks; «Зберегти» of the question saves it", async () => {
+    const { client, calls } = api({
+      "PATCH /v1/space": { status: 200, body: { ...SPACE, name: "Коваль і батьки" } },
+    });
+    renderAt(PATH, client);
+    const field = await nameField();
+    fireEvent.change(field, { target: { value: "Коваль і батьки" } });
+    fireEvent.keyDown(dialog(), { key: "Escape" });
+    const question = screen.getByRole("alertdialog", { name: "Зберегти зміни?" });
+    expect(question.textContent).toContain("Назву простору не збережено.");
+    expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(0);
+    fireEvent.click(within(question).getByRole("button", { name: "Зберегти" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("ACC-08@poc FR 5: while saving the main action is inactive and a second press or Enter sends nothing more", async () => {

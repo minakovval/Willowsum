@@ -65,8 +65,10 @@ export function ImportWizardPage({
     }
     leave();
   };
+  // Only the rule editor holds unsaved changes, so the question names its rules (UX guide 20.1).
   const unsaved = save
     ? {
+        subject: "parsingRules" as const,
         onSave: () => {
           saving.current = true;
           save();

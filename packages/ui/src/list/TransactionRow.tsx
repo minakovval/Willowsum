@@ -2,7 +2,7 @@ import { formatDate, useI18n, type Locale, type MessageKey, type Translate } fro
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import { Badge, type BadgeTone } from "../badge/Badge.tsx";
 import { Button } from "../button/Button.tsx";
-import { CategoryGlyph } from "../icons/CategoryIcon.tsx";
+import { CategoryDisc, CategoryGlyph, type CategoryCard } from "../icons/CategoryIcon.tsx";
 import { Icon, type IconName } from "../icons/Icon.tsx";
 import { IconButton } from "../icons/IconButton.tsx";
 import { useHideAmounts } from "../privacy/HideAmounts.tsx";
@@ -19,9 +19,13 @@ import {
   type RowOpen,
 } from "./rowParts.tsx";
 
-/** The category of a transaction: its name, an icon on a coloured circle (chart palette tone 1–8, or the service «Переказ»). */
+/**
+ * The category of a transaction: its name and its circle — `card`, the colour and icon of the category itself
+ * (BUD-01@PoC FR 10); without it (the gallery) an icon on a chart palette tone 1–8 or the service «Переказ».
+ */
 export interface TransactionCategory {
   name: string;
+  card?: CategoryCard | undefined;
   icon?: IconName | undefined;
   /** The category's icon name as the data has it (BUD-01@PoC FR 10); design v2 draws it. */
   categoryIcon?: string | undefined;
@@ -126,13 +130,19 @@ export function CategoryChip({ category }: { category: TransactionCategory | nul
       title={cut ? category.name : undefined}
       onClick={cut ? openRow : undefined}
     >
-      <span className="ws-tx-category-dot" data-tone={category.tone ?? "transfer"} aria-hidden="true">
-        {category.categoryIcon === undefined ? (
-          <Icon name={fallback} size={16} />
-        ) : (
-          <CategoryGlyph category={category.categoryIcon} fallback={fallback} />
-        )}
-      </span>
+      {category.card ? (
+        <span className="ws-tx-category-dot" data-tone="card" aria-hidden="true">
+          <CategoryDisc {...category.card} />
+        </span>
+      ) : (
+        <span className="ws-tx-category-dot" data-tone={category.tone ?? "transfer"} aria-hidden="true">
+          {category.categoryIcon === undefined ? (
+            <Icon name={fallback} size={16} />
+          ) : (
+            <CategoryGlyph category={category.categoryIcon} fallback={fallback} />
+          )}
+        </span>
+      )}
       <span ref={nameRef} className="ws-tx-category-name">
         {category.name}
       </span>

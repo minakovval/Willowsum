@@ -1130,6 +1130,17 @@
   gap: var(--ws-space-1);
   align-items: center;
 }
+/* Guide 1.11, 17.3: nine columns at 1280 px — narrow cell padding leaves room for the words and the choice. */
+.imp-reimport-table .ws-dtable th,
+.imp-reimport-table .ws-dtable td {
+  padding-inline: var(--ws-space-2);
+}
+
+.imp-reimport-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .imp-reimport-status {
   margin: 0;
 }

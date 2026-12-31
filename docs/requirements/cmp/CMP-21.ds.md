@@ -10,7 +10,7 @@
 - Спільні правила: П-13, П-16, П-24, П-25, П-26, DS-06, DS-08, DS-09, DS-14
 - Сценарії: —
 - Модуль: —
-- Перевіряється: packages/ui/src/dialog/Dialog.test.tsx, packages/ui/src/dialog/ConfirmDialog.test.tsx, packages/ui/src/dialog/FormDialog.test.tsx, packages/ui/src/dialog/cmp21-ds.test.tsx, packages/ui/src/dialog/cmp21-ds.css.test.ts, apps/web/src/settings/acc07-clear-data.test.tsx, apps/web/src/settings/cmp21-ds-step-up.css.test.ts, apps/web/e2e/cmp21-ds-dialog.spec.ts, packages/ui/src/dialog/cmp21-unsaved.test.tsx, apps/web/src/routing/cmp21-leave.test.tsx
+- Перевіряється: packages/ui/src/dialog/Dialog.test.tsx, packages/ui/src/dialog/ConfirmDialog.test.tsx, packages/ui/src/dialog/FormDialog.test.tsx, packages/ui/src/dialog/cmp21-ds.test.tsx, packages/ui/src/dialog/cmp21-ds.css.test.ts, apps/web/src/settings/acc07-clear-data.test.tsx, apps/web/src/settings/cmp21-ds-step-up.css.test.ts, apps/web/e2e/cmp21-ds-dialog.spec.ts, packages/ui/src/dialog/cmp21-unsaved.test.tsx, apps/web/src/routing/cmp21-leave.test.tsx, packages/ui/src/dialog/GuardedDialog.test.tsx, apps/web/src/routing/cmp21-leave-dialogs.test.tsx, packages/ui/src/shell/AppShell.test.tsx, packages/ui/src/datalist/DataList.test.tsx, apps/web/src/transactions/fin03d-new-transaction.test.tsx, apps/web/src/transactions/bud13b-detail.test.tsx, apps/web/src/space/acc08b-space.test.tsx
 
 
 **Мета.** Як користувач, я хочу, щоб важливі рішення (видалення, закінчення сесії) з'являлися поверх сторінки і чітко називали дію, щоб я не помилився.
@@ -79,6 +79,7 @@
 29. **Given** питання з трьома кнопками **When** користувач натискає «Зберегти» **Then** форма зберігається і він потрапляє туди, куди йшов; якщо сервер відмовив, він лишається на формі з повідомленням «Помилка» і введеними значеннями. (FR 6, 9)
 30. **Given** незбережений ввід **When** сесія завершується або користувач виходить з акаунта **Then** екран входу відкривається без питання. (FR 6)
 31. **Given** незбережений ввід, який не можна зберегти, **When** користувач закриває форму або йде з неї **Then** заголовок «Вийти без збереження?», кнопки лише «Редагувати далі» і «Не зберігати», рядка «Щоб продовжити, заповніть» немає. (FR 6)
+32. **Given** незбережений ввід у будь-якому іншому діалозі з полями, редакторі на місці чи на екрані в режимі фокусу (масова зміна, залишок рахунку, назва вигляду чи простору, нотатка, внесок) **When** користувач закриває його або йде з нього **Then** показано те саме питання з реченням, що називає незбережене; **Given** нічого не змінено **Then** він закривається одразу. (FR 6)
 
 **Граничні випадки**
 - Крок форми з розгорнутим «Додатково» був би вищий за межу висоти: крок ділиться на два, діалог не прокручується. (FR 8)

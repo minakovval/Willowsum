@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
-import { HideAmountsProvider } from "@willowsum/ui";
+import { HideAmountsProvider, colors } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../../auth/api.ts";
 import { fakeApi, plain, problem, resetAuthState, type Reply } from "../../auth/testing.tsx";
@@ -447,5 +447,36 @@ describe("DS-01@poc AC35: the view button of the «Тренд» card", () => {
     expect(screen.getByRole("menu")).toBeTruthy();
     expect(view.getAttribute("aria-label")).toBe("Вигляд: Стовпчики");
     expect(await bars()).toHaveLength(12);
+  });
+});
+
+describe("BUD-01@PoC FR 10: the columns of one category are its colour", () => {
+  it("BUD-01@PoC FR 10: «Усі категорії» keeps the series colour, a chosen category takes the colour of its card", async () => {
+    const card = colors["chart-cat-1"].light;
+    const tree = structuredClone(TREE);
+    Object.assign(tree.groups[0]!.categories[0]!, { color: card });
+    const api = fakeApi({
+      "GET /v1/budget": { status: 200, body: BUDGET("2025-01") },
+      "GET /v1/categories": { status: 200, body: tree },
+      "GET /v1/budget/trend": (_call, url) => ({
+        status: 200,
+        body: trendOf(url.searchParams.get("from")!, url.searchParams.get("to")!),
+      }),
+    });
+    render(
+      <I18nProvider initialLocale="uk">
+        <HideAmountsProvider initialHidden={false}>
+          <AuthApiProvider value={api.client}>
+            <TrendScreen today="2026-11-19" />
+          </AuthApiProvider>
+        </HideAmountsProvider>
+      </I18nProvider>,
+    );
+    await bars();
+    const painted = () => document.querySelector(".ws-chart")!.innerHTML;
+    expect(painted()).not.toContain(card);
+    await screen.findByRole("option", { name: "Продукти" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Категорія" }), { target: { value: GROCERIES } });
+    await waitFor(() => expect(painted()).toContain(card));
   });
 });

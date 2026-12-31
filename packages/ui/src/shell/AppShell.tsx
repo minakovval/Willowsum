@@ -3,7 +3,7 @@ import { useT } from "@willowsum/i18n";
 import { BrandMark } from "../brand/Mark.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { IconButton } from "../icons/IconButton.tsx";
-import { Dialog } from "../dialog/Dialog.tsx";
+import { UnsavedDialog, useBeforeUnload, type UnsavedSubject } from "../dialog/unsaved.tsx";
 import { MenuButton, type MenuItem } from "./MenuButton.tsx";
 import { HeaderTools } from "./HeaderTools.tsx";
 
@@ -235,8 +235,10 @@ export function AppShell({ children, ...header }: ShellHeaderProps & { children:
 
 /**
  * Focus mode (UX-09@PoC item 10, GRID-00@PoC item 12): no navigation, a title and «×». With `unsaved`
- * (the page holds unsaved data) «×» first asks «Зберегти зміни?» in a dialog inside the page (UX-09@PoC AC6):
- * «Редагувати далі» stays, «Не зберігати» leaves, «Зберегти» runs `onSave` and leaves.
+ * (the page holds unsaved data) «×» first asks «Зберегти зміни?» in a dialog inside the page (UX-09@PoC AC6,
+ * CMP-21@ds FR 6):
+ * «Редагувати далі» stays, «Не зберігати» leaves, «Зберегти» runs `onSave` and leaves. `subject` is what the question
+ * names as not saved (UX guide 20.1); without one it says «Зміни».
  */
 export function FocusShell({
   title,
@@ -248,11 +250,12 @@ export function FocusShell({
   title: string;
   closeLabel: string;
   onClose: () => void;
-  unsaved?: { onSave: () => void } | undefined;
+  unsaved?: { onSave: () => void; subject?: UnsavedSubject | undefined } | undefined;
   children: ReactNode;
 }) {
   const t = useT();
   const [asking, setAsking] = useState(false);
+  useBeforeUnload(unsaved !== undefined);
   const leave = () => {
     setAsking(false);
     onClose();
@@ -271,29 +274,18 @@ export function FocusShell({
           {children}
         </div>
       </main>
-      {unsaved ? (
-        <Dialog
-          open={asking}
-          onClose={() => setAsking(false)}
-          title={t("shell.unsaved.title")}
-          text={t("shell.unsaved.text")}
-          icon="edit"
-          alert
-          closeLabel={closeLabel}
-          actions={[
-            { label: t("shell.unsaved.edit"), onClick: () => setAsking(false) },
-            { label: t("shell.unsaved.discard"), variant: "danger", onClick: leave },
-            {
-              label: t("shell.unsaved.save"),
-              variant: "primary",
-              onClick: () => {
-                unsaved.onSave();
-                leave();
-              },
-            },
-          ]}
-        />
-      ) : null}
+      {/* CMP-21@ds FR 6: the one question, the same as in every form. */}
+      <UnsavedDialog
+        open={asking && unsaved !== undefined}
+        subject={unsaved?.subject ?? "changes"}
+        canSave
+        onKeep={() => setAsking(false)}
+        onDiscard={leave}
+        onSave={() => {
+          unsaved?.onSave();
+          leave();
+        }}
+      />
     </div>
   );
 }

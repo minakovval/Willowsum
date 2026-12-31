@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useT, type MessageKey } from "@willowsum/i18n";
-import { Button, Dialog, IconButton, Skeleton } from "@willowsum/ui";
+import { Button, GuardedDialog, IconButton, Skeleton } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { TextField } from "../auth/fields.tsx";
 import type { Failure } from "../auth/failure.ts";
@@ -154,7 +154,15 @@ function SpaceCard({ space }: { space: Space }) {
       <p role="status" className="space-saved">
         {done ? t("space.name.saved") : ""}
       </p>
-      <Dialog
+      <GuardedDialog
+        unsaved={{
+          dirty: value !== saved,
+          canSave: checkName(value) === null,
+          failed: error !== null,
+          subject: "spaceName",
+          busyLabel: t("space.name.saving"),
+          onSave: () => void submit(),
+        }}
         open={open}
         onClose={close}
         title={t("space.name.change")}
@@ -195,7 +203,7 @@ function SpaceCard({ space }: { space: Space }) {
             hint={t("space.name.hint", { count: String(lengthOf(value)), max: String(NAME_MAX) })}
           />
         </form>
-      </Dialog>
+      </GuardedDialog>
     </section>
   );
 }

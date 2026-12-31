@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Money } from "@willowsum/domain-kernel";
 import { formatLocaleOf, formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
-import { AmountField, Dialog, Icon, Select } from "@willowsum/ui";
+import { AmountField, GuardedDialog, Icon, Select } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
 import type { AccountDetail } from "./card.ts";
 import { maskedNumber, money, negated } from "./format.ts";
@@ -104,7 +104,16 @@ export function UpdateBalanceDialog({
   };
 
   return (
-    <Dialog
+    <GuardedDialog
+      unsaved={{
+        // The statement's balance is filled in by the form itself: only another value was entered.
+        dirty: value !== (start ? statementValue(currency) : null),
+        canSave: value !== null,
+        failed: refused,
+        subject: "balance",
+        busyLabel: t("accountBalance.busy"),
+        onSave: () => void submit(),
+      }}
       open
       onClose={onCancel}
       title={t("accountBalance.title")}
@@ -189,6 +198,6 @@ export function UpdateBalanceDialog({
           <span>{t("accountBalance.import")}</span>
         </p>
       ) : null}
-    </Dialog>
+    </GuardedDialog>
   );
 }

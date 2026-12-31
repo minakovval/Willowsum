@@ -1,20 +1,24 @@
 import type { ReactNode } from "react";
 import { useT } from "@willowsum/i18n";
+import { CategoryDisc, type CategoryCard } from "../icons/CategoryIcon.tsx";
 import { Icon, type IconName } from "../icons/Icon.tsx";
 import { SearchSelect } from "./SearchSelect.tsx";
 import type { FieldStateProps, SearchGroup } from "./listbox.tsx";
 
-/** A category of the list: its name, the colour token of its circle (`chart-cat-1` …) and its icon. */
-export interface CategoryChoice {
-  value: string;
-  label: string;
-  /** A colour token name without `--ws-` (`chart-cat-3`); the circle is that colour. */
-  color: string;
-  icon: IconName;
-}
+/**
+ * The circle of a category in a list: `card`, the category's own colour and icon (BUD-01@PoC FR 10), or a colour token
+ * name without `--ws-` (`chart-cat-3`) with an interface icon (the gallery).
+ */
+export type CategoryLook =
+  | { card: CategoryCard; color?: undefined; icon?: undefined }
+  | { card?: undefined; color: string; icon: IconName };
+
+/** A category of the list: its name and its circle. */
+export type CategoryChoice = { value: string; label: string } & CategoryLook;
 
 /** A category chip: a coloured circle with the category icon, then the name (CMP-03 «Категорії»). */
-export function CategoryDot({ color, icon }: { color: string; icon: IconName }) {
+export function CategoryDot({ card, color, icon }: CategoryLook) {
+  if (card) return <CategoryDisc {...card} />;
   return (
     <span className="ws-select-dot" style={{ backgroundColor: `var(--ws-${color})` }}>
       <Icon name={icon} size={16} />
@@ -46,7 +50,7 @@ export function CategorySelect({ merchant, top, groups, onCreate, ...rest }: Cat
   const option = (c: CategoryChoice) => ({
     value: c.value,
     label: c.label,
-    leading: <CategoryDot color={c.color} icon={c.icon} />,
+    leading: <CategoryDot {...c} />,
   });
   const all: SearchGroup[] = [
     {
