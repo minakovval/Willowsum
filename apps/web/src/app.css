@@ -1,6 +1,10 @@
 /* App-level layout. Tokens only (DS-06 item 1, DS-09). */
 
 /* The goal templates take the whole width of their card (Е-5 rule 1, board ScreenGoals). */
+.plan-empty {
+  margin-block-start: var(--ws-space-6);
+}
+
 .plan-empty > .ws-state:has(.goal-templates) {
   max-inline-size: none;
 }
