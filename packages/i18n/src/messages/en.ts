@@ -5188,6 +5188,7 @@ export const en: Messages = {
   "importDone.tile.pairs.more": "Pairs to confirm: over {count}",
   "importDone.over": "over {count}",
   "importDone.tile.error": "Could not be read",
+  "importDone.tile.transactions.error": "Could not read the list and period",
   "importDone.col.count": "Transactions",
   "importDone.col.date": "Date",
   "importDone.col.amount": "Amount",

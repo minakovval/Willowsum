@@ -5141,6 +5141,7 @@ export const uk = {
   "importDone.tile.pairs.more": "Пар на підтвердження: понад {count}",
   "importDone.over": "понад {count}",
   "importDone.tile.error": "Не вдалося прочитати",
+  "importDone.tile.transactions.error": "Не вдалося прочитати список і період",
   "importDone.col.count": "Транзакцій",
   "importDone.col.date": "Дата",
   "importDone.col.amount": "Сума",

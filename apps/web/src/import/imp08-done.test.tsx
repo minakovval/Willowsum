@@ -1288,7 +1288,7 @@ describe("IMP-08@main-flows FR 13, FR 14 — the tables of «Транзакці�
     await shown();
     const row = screen.getByRole("list", { name: "Що зробив цей імпорт" });
     const tile = within(row).getByRole("region", { name: "Транзакцій записано: 179" });
-    expect(tile.textContent).toContain("Не вдалося прочитати");
+    expect(tile.textContent).toContain("Не вдалося прочитати список і період");
     expect(within(row).queryByRole("button", { name: /^Транзакцій/ })).toBeNull();
     expect(within(row).getByRole("link", { name: "Пар на підтвердження: 3" })).toBeTruthy();
   });
