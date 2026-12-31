@@ -171,6 +171,7 @@ export function CurrencyDialog({
   fact,
   rowCount,
   fileCurrencies,
+  hints = [],
   spaceCurrency,
   onPreview,
   onApply,
@@ -181,6 +182,8 @@ export function CurrencyDialog({
   /** The transactions of the row; null — not known. */
   rowCount: number | null;
   fileCurrencies: readonly string[];
+  /** ENG-05@engine FR 3: codes the column names print while the currency is unknown; offered first, never selected. */
+  hints?: readonly string[] | undefined;
   spaceCurrency: string | null;
   onPreview: (choice: CurrencyChoiceInput) => Promise<Outcome<CurrencyPreview>>;
   onApply: (choice: CurrencyChoiceInput) => Promise<Outcome<unknown>>;
@@ -239,7 +242,7 @@ export function CurrencyDialog({
 
   // An incomplete choice shows nothing of the one before it.
   const shown: Preview = complete ? preview : { kind: "none" };
-  const own = [...new Set([...fileCurrencies, ...(spaceCurrency ? [spaceCurrency] : [])])];
+  const own = [...new Set([...hints, ...fileCurrencies, ...(spaceCurrency ? [spaceCurrency] : [])])];
   const groups = currencyGroups(t, locale, own);
 
   return (

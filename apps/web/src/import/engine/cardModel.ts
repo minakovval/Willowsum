@@ -64,6 +64,8 @@ export interface HintedAnswer {
 
 export interface CardModel {
   readonly joint: boolean;
+  /** The only question is what the sign of the file means: asked about one sum (`signQuestion`). */
+  readonly sign: boolean;
   readonly fields: readonly CardField[];
   readonly hinted: readonly HintedAnswer[];
   /** IMP-08@engine FR 3: how many questions this card adds to the title of the step. */
@@ -161,6 +163,13 @@ const unique = (parts: readonly Sentence[]): Sentence[] => [
 const joined = (parts: readonly Sentence[]): Sentence =>
   parts.flatMap((p, i) => (i === 0 ? p : [{ text: ", " }, ...p]));
 
+/** «Відповідь подіє на всі 26 рядків.»: one row has its own sentence, «всі 1» is no words. */
+export function signAffects(locale: Locale, count: number): string {
+  const rule = new Intl.PluralRules(locale === "uk" ? "uk-UA" : "en-GB").select(count);
+  const form = count === 1 ? "single" : rule === "one" || rule === "few" || rule === "many" ? rule : "other";
+  return translate(locale, `importCard.sign.affects.${form}` as MessageKey, { count });
+}
+
 /** The column of the date in words; equal headers are told apart by their place from the left. */
 function dateWords(column: number, key: string, reading: Reading, w: Words): string {
   const columns = reading.tables.find((t) => String(t.firstRecord) === key)?.columns ?? [];
@@ -240,7 +249,12 @@ function answerWords(answers: Answers, reading: Reading, ctx: CardContext, w: Wo
     for (const d of a.direction ?? [])
       if (d.field === "type" && d.type !== undefined && (d.value === "out" || d.value === "in")) {
         const flow = w(`flow.${d.value}`);
-        byWord.push(withWord((word) => w("answer.typeWord", { word, flow }), d.type));
+        // «#3»: a word with what looks like a number is named by its row and never leaves the server (ENG-03 FR 5).
+        byWord.push(
+          /^#\d+$/.test(d.type)
+            ? [{ text: w("answer.typeUnnamed", { flow }) }]
+            : withWord((word) => w("answer.typeWord", { word, flow }), d.type),
+        );
       }
     if (a.currency?.kind === "one" && a.currency.code)
       out.push(w("answer.oneCurrency", { code: a.currency.code }));
@@ -454,6 +468,43 @@ function optionsOf(field: OpenField, whole: boolean, reading: Reading, ctx: Card
   );
 }
 
+/**
+ * ENG-08@engine FR 2: whether the only thing asked is the sign of the whole table, shown on one row — then the question
+ * is that row's sum as printed, and each answer is a flow with the sum. Null: the rows are said in words.
+ */
+function signQuestion(
+  field: OpenField,
+  ctx: CardContext,
+  w: Words,
+): { readonly heading: string; readonly options: readonly Sentence[] } | null {
+  if (field.field !== "direction" || field.variants.length !== 2) return null;
+  const [record, another] = recordsOf(field);
+  if (record === undefined || another !== undefined) return null;
+  const signs = field.variants.map((_, i) => {
+    const tables = Object.values(ownAnswers(field.variants, i).tables ?? {});
+    const whole = tables.every(
+      (t) => Object.keys(t).join() === "direction" && t.direction!.every((d) => d.field === "table"),
+    );
+    return whole ? tables[0]?.direction?.[0]?.value : undefined;
+  });
+  const reads = field.variants.map((v) => v.reads?.find((r) => r?.record === record));
+  const marked = reads[signs.indexOf("as-marked")];
+  const [one, two] = reads;
+  if (!marked || !one || !two || !signs.includes("reversed") || marked.amount === null) return null;
+  const { magnitude } = one;
+  if (magnitude === null || !isDecimalText(magnitude) || two.magnitude !== magnitude) return null;
+  // Only the direction may differ: anything else the variants say apart needs the whole row in words.
+  const rest = (r: Read) => JSON.stringify([r.date, r.fee, r.original, r.currency]);
+  const flows = reads.map((r) => (r!.amount?.startsWith("-") ? "out" : "in"));
+  if (rest(one) !== rest(two) || flows[0] === flows[1]) return null;
+  const currency = currencyOf(marked, ctx);
+  const sum = sumText(ctx.locale, magnitude, currency);
+  return {
+    heading: w("sign.title", { sum: sumText(ctx.locale, marked.amount, currency) }),
+    options: flows.map((flow) => [{ text: w(`sign.${flow}`, { sum }), strong: true }]),
+  };
+}
+
 /** The one list of row readings every field with variants shares, so one tap closes all (ENG-08@engine AC 8). */
 function sharedRows(fields: readonly OpenField[]): boolean {
   const [first] = fields;
@@ -563,14 +614,19 @@ export function cardOf(reading: Reading, ctx: CardContext): CardModel | null {
   const joint = sharedRows(rowed);
   const reopened = (f: OpenField) => ctx.reopened.has(fieldKey(f));
   const rowOf = new Map(reading.lines.map((l) => [l.record, l.row]));
+  const sign = open.length === 1 ? signQuestion(open[0]!, ctx, w) : null;
+  const worded = (options: Option[]): Option[] =>
+    sign
+      ? options.map((o, i) => ({ ...o, lines: [sign.options[i]!], label: textOf(sign.options[i]!) }))
+      : options;
   const single = (f: OpenField): CardField => {
-    const options = f.variants.length > 0 ? optionsOf(f, false, reading, ctx, w) : [];
+    const options = f.variants.length > 0 ? worded(optionsOf(f, false, reading, ctx, w)) : [];
     // Two state words, or two records, of one table are two fields of one name: their records tell them apart.
     const twin = open.filter((o) => fieldKey(o) === fieldKey(f)).length > 1;
     return {
       key: twin ? `${fieldKey(f)}:${f.example}` : fieldKey(f),
       row: twin && f.example !== null ? (rowOf.get(f.example) ?? null) : null,
-      heading: headingOf(f, w),
+      heading: sign?.heading ?? headingOf(f, w),
       options,
       remembered: rememberedOf([f], options, open, reading, ctx, w),
       reopened: reopened(f),
@@ -579,11 +635,11 @@ export function cardOf(reading: Reading, ctx: CardContext): CardModel | null {
     };
   };
   const row = (): CardField => {
-    const options = optionsOf(rowed[0]!, true, reading, ctx, w);
+    const options = worded(optionsOf(rowed[0]!, true, reading, ctx, w));
     return {
       key: "row",
       row: null,
-      heading: w("row.title"),
+      heading: sign?.heading ?? w("row.title"),
       options,
       remembered: rememberedOf(rowed, options, open, reading, ctx, w),
       reopened: rowed.some(reopened),
@@ -604,7 +660,15 @@ export function cardOf(reading: Reading, ctx: CardContext): CardModel | null {
   ];
   const unasked = asked.filter((f) => !open.includes(f));
   const hinted = hintedOf(unasked, reading, ctx, w);
-  return { joint, fields, hinted, questions: fields.length, rows: rowsAffected(open, reading), examples };
+  return {
+    joint,
+    sign: sign !== null,
+    fields,
+    hinted,
+    questions: fields.length,
+    rows: rowsAffected(open, reading),
+    examples,
+  };
 }
 
 /** What tells one item of a list answer from another, as the server merges them; other values are replaced. */

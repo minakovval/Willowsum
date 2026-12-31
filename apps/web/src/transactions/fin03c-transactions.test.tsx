@@ -235,7 +235,9 @@ describe("FIN-03@poc c): the table of «Транзакції» (S-046)", () => {
     expect(lastQuery().get("sort")).toBe("-date");
     expect(headButton("Дата і час").dataset.sort).toBe("desc");
     expect(spokenSort("Дата і час")).toBe("descending");
-    expect(headButton("Дата і час").title).toBe("Сортувати за: дата і час");
+    fireEvent.mouseEnter(headButton("Дата і час"));
+    expect(screen.getByRole("tooltip").textContent).toBe("Сортувати за: дата і час");
+    fireEvent.mouseLeave(headButton("Дата і час"));
     expect(headButton("Отримувач / платник").dataset.sort).toBe("none");
     expect(headButton("Сума").dataset.sort).toBe("none");
     // «Категорія» and «Рахунок» are not in the server's sort whitelist: plain headers, no arrow.
@@ -348,7 +350,7 @@ describe("FIN-03@poc c): the table of «Транзакції» (S-046)", () => {
   it("FIN-03@poc FR 13, FIN-03@poc AC 23, FIN-03@main-flows AC15: the column «Тип» before «Сума» has a type for every row: «витрата» for a debit −12,50 €, «дохід» for a credit +1 200,00 €, «переказ» for a side of a transfer (the type the list returns; no extra request)", async () => {
     const rows = [
       tx(3, { counterparty: "Кав’ярня", amount: eur("-12.50") }),
-      tx(4, { counterparty: "Зарплата", amount: eur("1200.00"), type: "income" }),
+      tx(4, { counterparty: "Зарплата", amount: eur("1200.00"), type: "income", categoryId: null }),
       tx(7, {
         counterparty: "Своя картка",
         amount: eur("-1000.00"),
@@ -401,6 +403,20 @@ describe("FIN-03@poc c): the table of «Транзакції» (S-046)", () => {
     // The type is not drawn by colour alone and is read with the row.
     expect(screen.getByRole("link", { name: /^Кав’ярня,/ }).getAttribute("aria-label")).toContain("витрата");
     expect(screen.getByRole("link", { name: /^Зарплата,/ }).getAttribute("aria-label")).toContain("дохід");
+  });
+
+  it("FIN-03@poc FR 13, FIN-03@poc AC 23: an inflow with an expense category is a refund — the column «Тип» and the row's name say «повернення», not «дохід»; an inflow without a category stays «дохід»", async () => {
+    const rows = [
+      tx(3, { counterparty: "Повернений товар", amount: eur("25.00"), type: "income" }),
+      tx(4, { counterparty: "Зарплата", amount: eur("1200.00"), type: "income", categoryId: null }),
+    ];
+    open(handlers(rows));
+    const refund = await screen.findByRole("link", { name: /^Повернений товар,/ });
+    expect(refund.closest("tr")!.querySelector(".ws-tx-cell-type")?.textContent).toBe("повернення");
+    expect(refund.getAttribute("aria-label")).toContain("повернення");
+    expect(refund.getAttribute("aria-label")).not.toContain("дохід");
+    const salary = screen.getByRole("link", { name: /^Зарплата,/ });
+    expect(salary.closest("tr")!.querySelector(".ws-tx-cell-type")?.textContent).toBe("дохід");
   });
 
   it("FIN-03@poc FR 13: the name of a record is the counterparty, else the bank's description as it is, «Без контрагента» only when both are empty; the type is no label under the amount", async () => {
@@ -714,12 +730,20 @@ describe("FIN-03@poc c): header, tabs and toolbar", () => {
     expect(within(header).queryByRole("button", { name: "Ще дії" })).toBeNull();
   });
 
-  it("DAT-01@poc FR 5: the search takes at most the 200 characters the server accepts, so a long paste still gets a list, not the error state", async () => {
+  it("DAT-01@poc FR 5, CMP-02@ds AC26: a search longer than the 200 characters the server accepts is kept whole, said to be too long and not sent, so the list never turns into the error state", async () => {
     const first = open();
     await loaded();
     const search = within(toolbar()).getByRole("searchbox") as HTMLInputElement;
-    expect(search.maxLength).toBe(200);
-    fireEvent.change(search, { target: { value: "Мерчант 3" + "x".repeat(300) } });
+    expect(search.getAttribute("maxlength")).toBeNull();
+    const long = "Мерчант 3" + "x".repeat(300);
+    fireEvent.change(search, { target: { value: long } });
+    expect(search.value).toBe(long);
+    expect(search.getAttribute("aria-invalid")).toBe("true");
+    expect(within(toolbar()).getByText(/Поле «Пошук транзакцій» задовге: 309 з 200 символів/)).toBeTruthy();
+    // Longer than the search delay: the text would have gone by now.
+    await act(async () => new Promise((done) => setTimeout(done, 450)));
+    expect(first.lastQuery().get("filter") ?? "").not.toContain("Мерчант 3");
+    fireEvent.change(search, { target: { value: "Мерчант 3" + "x".repeat(191) } });
     await waitFor(() => expect(first.lastQuery().get("filter")).toMatch(/^search\.has:Мерчант 3x+$/));
     expect(first.lastQuery().get("filter")!.length).toBe("search.has:".length + 200);
     await waitFor(() => expect(screen.getByText("Нічого не знайдено")).toBeTruthy());
@@ -799,7 +823,7 @@ describe("FIN-03@poc c): the totals and the states of the list", () => {
     });
     expect(region.getAttribute("aria-busy")).toBe("true");
     expect(within(region).getAllByRole("status")).toHaveLength(1);
-    expect(within(region).getByRole("status").textContent).toBe("Завантаження");
+    await waitFor(() => expect(within(region).getByRole("status").textContent).toBe("Завантаження"));
     expect(region.querySelectorAll(".tx-skeleton-totals .ws-skeleton")).toHaveLength(3);
     expect(region.querySelector(".tx-skeleton-head")).toBeTruthy();
     expect(region.querySelectorAll(".ws-skeleton-row")).toHaveLength(25);
@@ -912,7 +936,9 @@ describe("GRID-02@poc the sort button of «Транзакції» in the card fo
       within(menu)
         .getAllByRole("menuitemcheckbox")
         .map((i) => i.textContent),
-    ).toEqual(headButtons().map((b) => b.title));
+    ).toEqual(
+      headButtons().map((b) => document.getElementById(b.getAttribute("aria-describedby")!)!.textContent),
+    );
     cleanup();
     // The button hides in the table form and shows below 520 px of the container, in the same query as the cards.
     const dir = dirname(fileURLToPath(import.meta.url));

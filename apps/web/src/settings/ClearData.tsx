@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { useT } from "@willowsum/i18n";
+import { useI18n, useT } from "@willowsum/i18n";
 import { Button, Icon, Skeleton } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { failureOf, type Failure } from "../auth/failure.ts";
@@ -11,6 +11,9 @@ import { StepUpDialog } from "./StepUpDialog.tsx";
 
 /** The word the server checks (`CLEAR_DATA_WORD`); the English interface types «DELETE» but sends this one. */
 const SERVER_WORD = "ВИДАЛИТИ";
+/** The page's two lists: the dialog repeats them (guide 7.4). */
+const DELETED = ["accounts", "transactions", "imports", "files", "categories", "rules"] as const;
+const KEPT = ["account", "signIn", "profile"] as const;
 /** How often the state of a running clearing is asked again (ACC-07@accounts FR 7). */
 export const CLEAR_POLL_MS = 3000;
 
@@ -158,7 +161,7 @@ export function ClearDataBlock({ load, started, reload }: ReturnType<typeof useC
             <Icon name="info" size={16} />
             <span>{t("clearData.running.title")}</span>
           </p>
-          <p className="ws-muted">{t("clearData.running.text")}</p>
+          <p className="ws-muted ws-measure">{t("clearData.running.text")}</p>
         </div>
       ) : load.status.state === "failed" ? (
         <div className="settings-error" role="alert">
@@ -166,7 +169,7 @@ export function ClearDataBlock({ load, started, reload }: ReturnType<typeof useC
             <Icon name="close" size={16} />
             <span>{t("clearData.failed.title")}</span>
           </p>
-          <p className="ws-muted">{t("clearData.failed.text")}</p>
+          <p className="ws-muted ws-measure">{t("clearData.failed.text")}</p>
           {retryError ? (
             <p className="step-up-alert" role="alert">
               <Icon name="warning" size={16} />
@@ -187,22 +190,20 @@ export function ClearDataBlock({ load, started, reload }: ReturnType<typeof useC
         </div>
       ) : (
         <>
-          <p>{t("clearData.intro")}</p>
+          <p className="ws-measure">{t("clearData.intro")}</p>
           <div className="clear-data-lists">
             <div>
               <h4>{t("clearData.deletes")}</h4>
               <ul>
-                {(["accounts", "transactions", "imports", "files", "categories", "rules"] as const).map(
-                  (k) => (
-                    <li key={k}>{t(`clearData.del.${k}`)}</li>
-                  ),
-                )}
+                {DELETED.map((k) => (
+                  <li key={k}>{t(`clearData.del.${k}`)}</li>
+                ))}
               </ul>
             </div>
             <div>
               <h4>{t("clearData.keeps")}</h4>
               <ul>
-                {(["account", "signIn", "profile"] as const).map((k) => (
+                {KEPT.map((k) => (
                   <li key={k}>{t(`clearData.keep.${k}`)}</li>
                 ))}
               </ul>
@@ -247,6 +248,7 @@ function ConfirmDialog({ onClose, onStarted }: { onClose: () => void; onStarted:
   const [stepUp, setStepUp] = useState<{ readonly again: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { locale } = useI18n();
   const word = t("clearData.word");
   const exact = typed === word;
 
@@ -308,9 +310,20 @@ function ConfirmDialog({ onClose, onStarted }: { onClose: () => void; onStarted:
           <h2 id={titleId} className="step-up-title">
             {t("clearData.dialog.title")}
           </h2>
-          <p id={bodyId} className="ws-muted step-up-text">
-            {t("clearData.dialog.text", { word })}
-          </p>
+          {/* Guide 7.4: the dialog names what goes and what stays, from the page's own lists. */}
+          <div id={bodyId}>
+            <p className="step-up-text">
+              {t("clearData.dialog.goes", {
+                items: DELETED.map((k) => t(`clearData.del.${k}`).toLocaleLowerCase(locale)).join(", "),
+              })}
+            </p>
+            <p className="step-up-text">
+              {t("clearData.dialog.stays", {
+                items: KEPT.map((k) => t(`clearData.keep.${k}`).toLocaleLowerCase(locale)).join(", "),
+              })}
+            </p>
+            <p className="ws-muted step-up-text">{t("clearData.dialog.text", { word })}</p>
+          </div>
           <label className="clear-data-field">
             <span>{t("clearData.dialog.label")}</span>
             <input
@@ -337,11 +350,11 @@ function ConfirmDialog({ onClose, onStarted }: { onClose: () => void; onStarted:
             </p>
           ) : null}
         </div>
-        <div className="step-up-actions">
+        <div className="step-up-actions ws-dialog-actions">
           <Button label={t("clearData.dialog.cancel")} onClick={onClose} disabled={busy} />
           <Button
             label={busy ? t("clearData.dialog.busy") : t("clearData.dialog.confirm")}
-            variant="primary"
+            variant="danger"
             type="submit"
             disabled={!exact || busy}
           />

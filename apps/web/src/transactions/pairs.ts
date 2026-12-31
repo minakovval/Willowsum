@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { ApiClient, paths } from "@willowsum/api-contract";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import type { MessageKey } from "@willowsum/i18n";
-import { accountNames, categoryIndex, failed, type Loaded } from "./list.ts";
+import { categoryIndex } from "../categories/look.ts";
+import { accountNames, failed, type Loaded } from "./list.ts";
 import { changeFailure, type Transaction } from "./api.ts";
 
 /**
@@ -300,11 +301,16 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   FORBIDDEN: "pairs.error.forbidden",
 };
 
-/** The message of a failed pair action: the known refusal code first, else the generic «Помилка…»; with the support code. */
+/**
+ * The message of a failed pair action: the known refusal code first, else the generic «Помилка…», which names our side
+ * only for an unknown answer of the server (guide 10.5); with the support code.
+ */
 export function pairFailure(o: Exclude<Outcome<unknown>, { ok: true }>): {
   key: MessageKey;
   code?: string | undefined;
 } {
   const key = o.kind === "problem" ? REFUSALS[o.problem.code] : undefined;
-  return { key: key ?? "pairs.action.error", code: changeFailure(o).code };
+  const unknown =
+    o.kind === "problem" && o.problem.status >= 500 ? "pairs.action.error.server" : "pairs.action.error";
+  return { key: key ?? unknown, code: changeFailure(o).code };
 }

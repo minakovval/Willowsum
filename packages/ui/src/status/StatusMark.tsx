@@ -10,6 +10,8 @@ export interface StatusMarkProps {
   spokenParams?: MessageParams | undefined;
   /** The spoken form when the shown word is only a number (the amount change «▲ 2,00 €» of a payment). */
   spokenText?: string | undefined;
+  /** The status's plain name in place of the entry's sentence with its values (a legend has no date or number). */
+  word?: string | undefined;
   /** The direction of an entry whose marker comes from the data (`▲▼`: family Б). */
   arrow?: "▲" | "▼" | undefined;
   /** Only the marker is shown (a calendar cell); the word stays in the accessible name. */
@@ -31,15 +33,16 @@ export function StatusMark({
   params,
   spokenParams,
   spokenText,
+  word: plainName,
   arrow,
   markerOnly = false,
   className,
 }: StatusMarkProps) {
   const { t, locale } = useI18n();
   const entry = statusEntry(id);
-  const word = t(entry.textKey, params);
+  const word = plainName ?? t(entry.textKey, params);
   let spoken = spokenText ?? word;
-  if (!spokenText && entry.spoken) {
+  if (!spokenText && !plainName && entry.spoken) {
     const source = spokenParams ?? params ?? {};
     const rule = new Intl.PluralRules(formatLocaleOf(locale)).select(
       Number(source[PLURAL_PARAM[entry.spoken]]),

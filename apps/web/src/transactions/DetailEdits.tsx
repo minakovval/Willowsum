@@ -4,12 +4,13 @@ import {
   Button,
   Checkbox,
   CategorySelect,
-  Dialog,
   ErrorState,
   Field,
+  GuardedDialog,
   IconButton,
   Segmented,
   Skeleton,
+  useBeforeUnload,
 } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { changeFailure, type Transaction } from "./api.ts";
@@ -90,7 +91,14 @@ export function DescriptionDialog({
     else setError(changeFailure(o));
   };
   return (
-    <Dialog
+    <GuardedDialog
+      unsaved={{
+        dirty: text !== (transaction.description ?? ""),
+        canSave: !tooLong,
+        subject: "description",
+        busyLabel: t("txDetail.merchant.saving"),
+        onSave: () => void save(),
+      }}
       open
       onClose={onClose}
       title={t("txDetail.description.title")}
@@ -116,7 +124,7 @@ export function DescriptionDialog({
         autoComplete="off"
         error={tooLong ? t("txDetail.edit.descriptionLong") : undefined}
       />
-    </Dialog>
+    </GuardedDialog>
   );
 }
 
@@ -138,7 +146,8 @@ export function MerchantDialog({
   const t = useT();
   const api = useAuthApi();
   const groupId = useId();
-  const [name, setName] = useState(merchant?.name ?? transaction.counterparty ?? "");
+  const initialName = merchant?.name ?? transaction.counterparty ?? "";
+  const [name, setName] = useState(initialName);
   const [scope, setScope] = useState<"one" | "all">("one");
   const [count, setCount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -181,7 +190,14 @@ export function MerchantDialog({
   };
 
   return (
-    <Dialog
+    <GuardedDialog
+      unsaved={{
+        dirty: name !== initialName || scope !== "one",
+        canSave: !invalid,
+        subject: "merchant",
+        busyLabel: t("txDetail.merchant.saving"),
+        onSave: () => void save(),
+      }}
       open
       onClose={onClose}
       title={t("txDetail.merchant.change")}
@@ -236,7 +252,7 @@ export function MerchantDialog({
           ))}
         </fieldset>
       ) : null}
-    </Dialog>
+    </GuardedDialog>
   );
 }
 
@@ -397,6 +413,11 @@ export function CategoryChangeDialog({
     onSaved();
   };
 
+  // Once saved (the past was not changed) nothing typed is left to lose.
+  const dirty = !saved && (chosen !== currentId || remember);
+  // «Нова категорія» takes the dialog's place; the choices made behind it are still unsaved.
+  useBeforeUnload(creating && dirty);
+
   if (creating && typeof categories !== "string")
     return (
       <QuickCategory
@@ -410,7 +431,14 @@ export function CategoryChangeDialog({
       />
     );
   return (
-    <Dialog
+    <GuardedDialog
+      unsaved={{
+        dirty,
+        canSave: chosen !== null,
+        subject: "categoryChange",
+        busyLabel: t("tx.saving"),
+        onSave: () => void save(),
+      }}
       open
       onClose={close}
       title={t("txDetail.category.change")}
@@ -503,7 +531,7 @@ export function CategoryChangeDialog({
           ) : null}
         </div>
       ) : null}
-    </Dialog>
+    </GuardedDialog>
   );
 }
 
@@ -520,17 +548,21 @@ const TYPE_KEY = {
  */
 export function TypeDialog({
   transaction,
+  refund,
   onClose,
   onSaved,
 }: {
   transaction: Transaction;
+  /** The inflow is a refund: its choice reads «Повернення», not «Дохід». */
+  refund: boolean;
   onClose: () => void;
   onSaved: (t: Transaction) => void;
 }) {
   const t = useT();
   const api = useAuthApi();
   const choices = typeChoices(transaction);
-  const [type, setType] = useState<EditType>(transaction.type === "income" ? "income" : "expense");
+  const initialType: EditType = transaction.type === "income" ? "income" : "expense";
+  const [type, setType] = useState<EditType>(initialType);
   const [side, setSide] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Failure>(null);
@@ -573,7 +605,14 @@ export function TypeDialog({
   };
 
   return (
-    <Dialog
+    <GuardedDialog
+      unsaved={{
+        dirty: type !== initialType,
+        canSave: !(type === "transfer" && side === null),
+        subject: "type",
+        busyLabel: t("txDetail.merchant.saving"),
+        onSave: () => void save(),
+      }}
       open
       onClose={onClose}
       title={t("txDetail.type.change")}
@@ -594,12 +633,15 @@ export function TypeDialog({
     >
       <Segmented
         legend={t("txDetail.edit.type")}
-        options={choices.map((c) => ({ value: c, label: t(TYPE_KEY[c]) }))}
+        options={choices.map((c) => ({
+          value: c,
+          label: t(c === "income" && refund ? "txDetail.edit.type.refund" : TYPE_KEY[c]),
+        }))}
         value={type}
         onChange={(v) => setType(v as EditType)}
       />
       {type === "transfer" ? <Sides transactionId={transaction.id} side={side} onSide={setSide} /> : null}
-    </Dialog>
+    </GuardedDialog>
   );
 }
 

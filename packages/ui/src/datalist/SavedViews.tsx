@@ -3,12 +3,13 @@ import { useT } from "@willowsum/i18n";
 import { Badge } from "../badge/Badge.tsx";
 import { Button } from "../button/Button.tsx";
 import { ConfirmDialog } from "../dialog/ConfirmDialog.tsx";
-import { Dialog } from "../dialog/Dialog.tsx";
+import { GuardedDialog } from "../dialog/GuardedDialog.tsx";
 import { Field } from "../field/Field.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { MenuButton, type MenuItem } from "../shell/MenuButton.tsx";
 import { RowActions } from "../shell/MoreActions.tsx";
 import type { DataListState } from "./dataListModel.ts";
+import { overLimit } from "../field/graphemes.ts";
 
 /** A saved view as the list needs it: the name, the state it keeps and whether it opens by default. */
 export interface SavedViewItem {
@@ -144,6 +145,8 @@ export function SavedViewsBar({
     : [];
 
   const submit = () => {
+    // DS-05@PoC FR 12: a longer name is kept whole, and not sent; the field says by how much to shorten it.
+    if (overLimit(trimmed, NAME_MAX) > 0) return;
     if (dialog?.kind === "save")
       void run(() => c.onSave(trimmed, state), t("datalist.views.saved", { name: trimmed }));
     else if (dialog?.kind === "rename")
@@ -182,7 +185,13 @@ export function SavedViewsBar({
       <span className="ws-visually-hidden" role="status">
         {said}
       </span>
-      <Dialog
+      <GuardedDialog
+        unsaved={{
+          dirty: name !== (dialog?.kind === "rename" ? dialog.view.name : ""),
+          canSave: trimmed !== "",
+          subject: "viewName",
+          onSave: submit,
+        }}
         open={named}
         onClose={close}
         title={t(dialog?.kind === "rename" ? "datalist.views.renameTitle" : "datalist.views.saveTitle")}
@@ -208,14 +217,14 @@ export function SavedViewsBar({
           required
           placeholder={t("datalist.views.namePlaceholder")}
         />
-      </Dialog>
+      </GuardedDialog>
       <ConfirmDialog
         open={dialog?.kind === "delete"}
         onClose={close}
         title={t("datalist.views.deleteTitle", { name: dialog?.kind === "delete" ? dialog.view.name : "" })}
         text={t("datalist.views.deleteText")}
         cancelLabel={t("dialog.form.cancel")}
-        confirmLabel={t("datalist.views.delete")}
+        confirmLabel={t("datalist.views.deleteConfirm")}
         busy={busy}
         error={problem ? problem : undefined}
         onConfirm={() => {

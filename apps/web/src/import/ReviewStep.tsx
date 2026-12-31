@@ -46,6 +46,7 @@ import { rowsText } from "./model.ts";
 import { useReviewStep, type Failure } from "./useReviewStep.ts";
 import { stepHref, useWizardRow } from "./useStepRow.ts";
 import { armApply } from "./applyIntent.ts";
+import { currencyConflict } from "./questionsModel.ts";
 import "./import.css";
 
 type StateKey = "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
@@ -451,20 +452,17 @@ function Banners(p: {
           );
         if (b.kind === "history") {
           const h = b.history;
+          const gap = h.status === "gap";
+          const title = t(gap ? "importReview.history.title" : "importReview.history.overlapTitle");
           return (
-            <section
-              key="history"
-              className="imp-banner imp-banner-warn"
-              aria-label={t("importReview.history.title")}
-            >
+            <section key="history" className="imp-banner imp-banner-warn" aria-label={title}>
               <p>
-                <Badge tone="attention" label={t("importReview.severity.review")} />{" "}
-                <b>{t("importReview.history.title")}</b>{" "}
-                {h.status === "gap" ? t("importReview.history.gap") : t("importReview.history.overlap")}
+                <Badge tone="attention" label={t("importReview.severity.review")} /> <b>{title}</b>{" "}
+                {t(gap ? "importReview.history.gap" : "importReview.history.overlap")}
               </p>
               {h.range ? (
                 <p className="imp-note">
-                  {t("importReview.history.range", {
+                  {t(gap ? "importReview.history.range" : "importReview.history.overlapRange", {
                     from: dateText(locale, h.range.from) ?? h.range.from,
                     to: dateText(locale, h.range.to) ?? h.range.to,
                   })}
@@ -1017,14 +1015,16 @@ function RowDetail({ view, step }: { view: RowView; step: Step }) {
       {row.issue ? (
         <p>
           <b>{t("importReview.issue.title")}</b>{" "}
-          {t(
-            // #703: «fee» whose fee reads but whose place in the amount the balances do not tell.
-            row.issueDetail === "fee-basis"
-              ? "importReview.issue.fee-basis"
-              : row.issue in ISSUE
-                ? ISSUE[row.issue as keyof typeof ISSUE]
-                : "importReview.issue.other",
-          )}
+          {row.issue === "currency" && currencyConflict(row)
+            ? t("importQ.errors.currencyConflict", currencyConflict(row)!)
+            : t(
+                // #703: «fee» whose fee reads but whose place in the amount the balances do not tell.
+                row.issueDetail === "fee-basis"
+                  ? "importReview.issue.fee-basis"
+                  : row.issue in ISSUE
+                    ? ISSUE[row.issue as keyof typeof ISSUE]
+                    : "importReview.issue.other",
+              )}
         </p>
       ) : null}
       {row.state === "excluded" ? <p>{t("importReview.excluded.text")}</p> : null}

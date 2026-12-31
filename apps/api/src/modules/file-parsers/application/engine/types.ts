@@ -126,6 +126,12 @@ export interface EngineOperation {
   readonly balance: string | null;
   readonly currency: string | null;
   readonly original: unknown;
+  /** IMP-02 FR 9: the amount's own column names `named`, the row would be in `row`: its currency is left open. */
+  readonly columnCurrency?: {
+    readonly named: string;
+    readonly codes: readonly string[];
+    readonly row: string;
+  };
   readonly marks: readonly string[];
   readonly rateDate?: string;
   readonly pending?: true;
@@ -196,6 +202,11 @@ export interface EngineTable {
     readonly look?: EngineLook;
   }[];
   readonly facts?: EngineFacts;
+  /**
+   * Only what comes in is signed, by a plus. `as-marked` then says «unsigned is an expense», in a file without signs the
+   * opposite: memory carries no answer about the table's sign from or to such a file (ENG-09@engine FR 2, FR 4).
+   */
+  readonly plusOnly?: true;
   readonly roles: {
     readonly amount: RoleSet["amount"] | null;
     readonly balance: RoleSet["balance"];
@@ -234,6 +245,13 @@ export interface EngineGroup {
   readonly closing: string | null;
   /** The printed opening balance, as `GroupStatus.opening`. */
   readonly opening: string | null;
+  /** As `GroupStatus.unreconciled` and `.checks`: the rows nothing proves and what was checked. */
+  readonly unreconciled: readonly number[];
+  readonly checks: readonly {
+    readonly kind: string;
+    readonly state: string;
+    readonly unlinked: readonly number[];
+  }[];
 }
 
 export interface EngineStatus {

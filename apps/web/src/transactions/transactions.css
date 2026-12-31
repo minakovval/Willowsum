@@ -1,7 +1,7 @@
 /* S-046 «Транзакції» (FIN-03@PoC c), DAT-01@PoC): canvas PocMoneyTx and its state boards. Tokens only (DS-06, DS-09). */
 .tx-list {
   display: grid;
-  margin-block-start: var(--ws-space-4);
+  margin-block-start: 0;
   /* GRID-02@PoC AC7: the toolbar answers to the same container width as the card form of the rows below it. */
   container-type: inline-size;
 }
@@ -148,11 +148,12 @@
 }
 
 .review-eyebrow {
-  font-size: var(--ws-text-label-size);
-  font-weight: 600;
-  letter-spacing: var(--ws-text-label-tracking);
-  text-transform: uppercase;
-  color: var(--ws-ink-muted);
+  color: var(--ws-ink);
+  font-family: var(--ws-text-heading-3-family);
+  font-size: var(--ws-text-heading-3-size);
+  line-height: var(--ws-text-heading-3-line);
+  font-weight: var(--ws-text-heading-3-weight);
+  letter-spacing: var(--ws-text-heading-3-tracking);
 }
 
 .review-group-rows {
@@ -549,4 +550,23 @@
 /* The banners above a tab of «Транзакції» (the draft, «Лишилось вирішити») keep a gap from what stands under them. */
 #tx-panel > .ws-banner {
   margin-block-end: var(--ws-space-4);
+}
+
+/* ux-guide 1.4 (#2736): the column headings stay under the app header while the page scrolls. `clip` cuts the frame's
+   corners as `hidden` did without making it a scroll container, which would hold the headings. Cards have no headings. */
+.tx-table .ws-dtable-frame {
+  overflow: clip;
+}
+
+@container (min-width: 32.5rem) {
+  .tx-table .ws-dtable-frame:not([data-cards="true"]) thead th {
+    position: sticky;
+    inset-block-start: var(--ws-shell-sticky-top);
+    z-index: var(--ws-layer-sticky);
+  }
+
+  /* The keyboard focus is not left under the headings. */
+  .tx-table tbody :is(tr, a, button, input, [tabindex]) {
+    scroll-margin-block-start: var(--ws-space-7);
+  }
 }

@@ -61,6 +61,34 @@ test.describe("NFR-07@poc: desktop layout at 1280 px", () => {
     expect(layout.overflow).toBe(0);
   });
 
+  test("CMP-69@ds: the logo, the pages row and the settings menu start on the line of the page", async ({
+    page,
+  }) => {
+    await answerSpace(page);
+    for (const [path, title, parts] of [
+      ["/planning/budget", "Бюджет", [".ws-header-brand", ".ws-subnav a", "h1"]],
+      ["/settings", "Налаштування", [".ws-header-brand", ".settings-nav a", "h1"]],
+    ] as const) {
+      await page.goto(`/#${path}`);
+      await expect(h1(page)).toHaveText(title);
+      for (const width of [1280, 1920]) {
+        await page.setViewportSize({ width, height: 800 });
+        // Where what is inside starts, whatever the padding and the highlight around it.
+        const lines = await page.evaluate(
+          (selectors) =>
+            selectors.map((selector) => {
+              const range = document.createRange();
+              range.selectNodeContents(document.querySelector(selector)!);
+              return Math.round(range.getBoundingClientRect().left);
+            }),
+          [...parts],
+        );
+        const line = (width - Math.min(width, tokens["content-max"])) / 2 + tokens["shell-inset"];
+        expect(lines, `${path} at ${width} px`).toEqual([line, line, line]);
+      }
+    }
+  });
+
   for (const path of ["/login", "/signup", "/password/reset", "/not-me"])
     test(`GRID-06@poc AC2: ${path} — the card takes the 6 middle columns, 3 empty on each side`, async ({
       page,
@@ -174,6 +202,8 @@ test.describe("NFR-07@poc: desktop layout at 1280 px", () => {
   test("GRID-04@poc AC1, FR 1: «Бюджет» — three blocks of 4 columns and one height, the categories on 12", async ({
     page,
   }) => {
+    // As «Цілі» below: the skeleton repeats the loaded grid; without a budget the loaded page has no top cards.
+    await page.route(/\/v1\/budget(\?|$)/, () => undefined);
     const { width, regions, overflow } = await planning(page, "/planning/budget", "Бюджет");
     for (const name of ["spendable", "income", "recurring"]) {
       expect(regions[name]!.w).toBeCloseTo(span(width, 4), 0);

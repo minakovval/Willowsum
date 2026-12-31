@@ -7,7 +7,9 @@ export type UnsavedSubject =
   | "changes"
   | "transaction"
   | "transfer"
+  | "split"
   | "budget"
+  | "budgetSettings"
   | "recurringPayment"
   | "profile"
   | "account"
@@ -15,7 +17,20 @@ export type UnsavedSubject =
   | "expense"
   | "category"
   | "group"
-  | "rule";
+  | "rule"
+  | "parsingRules"
+  | "bulk"
+  | "balance"
+  | "viewName"
+  | "spaceName"
+  | "description"
+  | "merchant"
+  | "categoryChange"
+  | "appearance"
+  | "type"
+  | "groupOrder"
+  | "contribution"
+  | "note";
 
 export interface UnsavedQuestion {
   subject: UnsavedSubject;

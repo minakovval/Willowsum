@@ -55,8 +55,7 @@
     "target|td.ws-dtable-decision > div.ws-select > span.ws-select-box > select#ws-select-control.ws-select-control.ws-select-control--empty": "дефект #2736",
     "target|td.ws-dtable-end.ws-tabular > div.ws-field > div.ws-field-box > input.ws-field-input": "дефект #2736",
     "target|tr > th.ws-dtable-select > span > input.ws-row-check": "дефект #2736",
-    "target|tr.ws-dtable-row > td.ws-dtable-end.ws-tabular > span.ws-row-actions.ws-row-actions--end > button.ws-button.ws-button-sm": "дефект #2736",
-    "target|tr.ws-dtable-row > td.ws-dtable-select > span > input.ws-row-check": "дефект #2736"
+    "target|tr.ws-dtable-row > td.ws-dtable-end.ws-tabular > span.ws-row-actions.ws-row-actions--end > button.ws-button.ws-button-sm": "дефект #2736"
   },
   "без сесії|light|/login": {
     "target|main#ws-main.auth-card > form.auth-form > p.auth-forgot > a": "дефект #2736"
@@ -201,11 +200,7 @@
     "target|div.ws-page-template > header.ws-page-header > div.ws-page-header__actions > button.ws-button.ws-button-tonal": "дефект #2736",
     "target|div.ws-toolbar-start > div.ws-field > div.ws-field-box > input.ws-field-input": "дефект #2736",
     "target|div.ws-toolbar-start > div.ws-filter-bar > div.ws-filter-anchor > button.ws-filter-button": "дефект #2736",
-    "target|header.ws-header > div.ws-header-actions > div.ws-menu-root > button.ws-button.ws-button-primary": "дефект #2736",
-    "target|thead > tr > th > button.ws-sort-header": "дефект #2736",
-    "target|thead > tr > th.ws-dtable-end > button.ws-sort-header": "дефект #2736",
-    "target|tr > th.ws-dtable-select > span > input.ws-row-check": "дефект #2736",
-    "target|tr.ws-dtable-row > td.ws-dtable-select > span > input.ws-row-check": "дефект #2736"
+    "target|header.ws-header > div.ws-header-actions > div.ws-menu-root > button.ws-button.ws-button-primary": "дефект #2736"
   },
   "з даними|light|/money/transactions/:id": {
     "hint|div.txd-head-row > span.ws-row-actions > div.ws-menu-root > button.ws-icon-button": "дефект #2736",
@@ -392,7 +387,6 @@
     "target|div.ws-main-inner > div.ws-page-template > div.ws-page-tabs > a#budget-panel-tab-trend.ws-page-tab": "дефект #2736",
     "target|div.ws-page-template > header.ws-page-header > div.ws-page-header__actions > a.ws-button.ws-button-with-icon": "дефект #2736",
     "target|header.ws-header > div.ws-header-actions > div.ws-menu-root > button.ws-button.ws-button-primary": "дефект #2736",
-    "target|section.ws-card.plan-card > header.plan-card-head > span.ws-with-info > button.ws-icon-button.ws-icon-button-compact": "дефект #2736",
     "target|tbody > tr.plan-row > td > input.plan-cell": "дефект #2736",
     "target|tbody > tr.plan-section > th.plan-name > button.ws-disclosure.ws-disclosure-inline": "дефект #2736"
   },
@@ -485,14 +479,8 @@
     "target|header.ws-header > div.ws-header-actions > div.ws-menu-root > button.ws-button.ws-button-primary": "дефект #2736"
   },
   "з даними|light|/planning/goals/new": {
-    "hint|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-bell": "дефект #2736",
-    "hint|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-hide": "дефект #2736",
-    "hint|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-search": "дефект #2736",
-    "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-bell": "дефект #2736",
-    "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-hide": "дефект #2736",
-    "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-search": "дефект #2736",
-    "target|header.ws-header > div.ws-header-actions > div.ws-menu-root > button.ws-button.ws-button-primary": "дефект #2736",
-    "target|nav.ws-breadcrumbs > ol > li > a": "дефект #2736"
+    "target|div.ws-form-step > div.ws-field > div.ws-field-box > input.ws-field-input": "дефект #2736",
+    "target|div.ws-select > div.ws-select-box.ws-date > div.ws-select-control.ws-date-frame > input#ws-date-control.ws-date-input.ws-date-input--fit": "дефект #2736"
   },
   "з даними|light|/planning/recurring": {
     "hint|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-bell": "дефект #2736",
@@ -634,8 +622,6 @@
     "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-bell": "дефект #2736",
     "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-hide": "дефект #2736",
     "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-search": "дефект #2736",
-    "target|div.ws-toolbar-start > div.ws-field > div.ws-field-box > input.ws-field-input": "дефект #2736",
-    "target|div.ws-toolbar-start > div.ws-filter-bar > div.ws-filter-anchor > button.ws-filter-button": "дефект #2736",
     "target|header.ws-header > div.ws-header-actions > div.ws-menu-root > button.ws-button.ws-button-primary": "дефект #2736"
   },
   "порожній|light|/money/accounts/new": {
@@ -708,7 +694,6 @@
     "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-hide": "дефект #2736",
     "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-search": "дефект #2736",
     "target|div.ws-main-inner > div.ws-page-template > div.ws-page-tabs > a#tx-panel-tab-pairs.ws-page-tab": "дефект #2736",
-    "target|div.ws-page-template > header.ws-page-header > div.ws-page-header__actions > a.ws-button.ws-button-with-icon": "дефект #2736",
     "target|div.ws-page-template > header.ws-page-header > div.ws-page-header__actions > a.ws-icon-button": "дефект #2736",
     "target|div.ws-page-template > header.ws-page-header > div.ws-page-header__actions > button.ws-button.ws-button-tonal": "дефект #2736",
     "target|header.ws-header > div.ws-header-actions > div.ws-menu-root > button.ws-button.ws-button-primary": "дефект #2736"
@@ -892,14 +877,8 @@
     "target|header.ws-header > div.ws-header-actions > div.ws-menu-root > button.ws-button.ws-button-primary": "дефект #2736"
   },
   "порожній|light|/planning/goals/new": {
-    "hint|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-bell": "дефект #2736",
-    "hint|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-hide": "дефект #2736",
-    "hint|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-search": "дефект #2736",
-    "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-bell": "дефект #2736",
-    "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-hide": "дефект #2736",
-    "target|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-search": "дефект #2736",
-    "target|header.ws-header > div.ws-header-actions > div.ws-menu-root > button.ws-button.ws-button-primary": "дефект #2736",
-    "target|nav.ws-breadcrumbs > ol > li > a": "дефект #2736"
+    "target|div.ws-form-step > div.ws-field > div.ws-field-box > input.ws-field-input": "дефект #2736",
+    "target|div.ws-select > div.ws-select-box.ws-date > div.ws-select-control.ws-date-frame > input#ws-date-control.ws-date-input.ws-date-input--fit": "дефект #2736"
   },
   "порожній|light|/planning/recurring": {
     "hint|div.ws-header-actions > div.ws-header-tools > div.ws-header-toolbox > button.ws-header-tool.ws-header-bell": "дефект #2736",

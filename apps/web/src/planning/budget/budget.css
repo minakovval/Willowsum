@@ -18,6 +18,11 @@
   margin: 0;
 }
 
+/* UX-09 (9.3): the subtitle stands right under the title row, as on «Можна витратити» beside it. */
+.bud-recurring-summary {
+  margin: calc(-1 * var(--ws-space-3)) 0 0;
+}
+
 .bud-figures {
   display: grid;
   gap: var(--ws-space-2);
@@ -162,6 +167,12 @@
   color: var(--ws-ink-muted);
 }
 
+/* DS-08@ds (design v2): a column heading is sentence case. */
+[data-design="v2"] tr.bud-caps {
+  letter-spacing: var(--ws-text-table-head-tracking);
+  text-transform: none;
+}
+
 .bud-accounts-table {
   inline-size: 100%;
   border-collapse: collapse;
@@ -300,6 +311,7 @@
 
 .bud-wiz-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--ws-space-3);
   align-items: center;
   padding-block-start: var(--ws-space-4);
@@ -308,6 +320,52 @@
 
 .bud-wiz-grow {
   flex: 1;
+}
+
+/* The limits step: the totals on the left of the pinned bar, the buttons on the right. */
+.bud-wiz-bar:not(.bud-wiz-bar-flow) .bud-wiz-actions {
+  padding-block: var(--ws-space-3);
+  border-block-start: 0;
+}
+
+/* The other steps: the buttons stay in the flow, as they were. */
+.ws-action-bar.bud-wiz-bar-flow {
+  position: static;
+  border-block-start: 0;
+  background: transparent;
+}
+
+.bud-wiz-bar .bud-wiz-strip {
+  display: flex;
+  flex: 1 1 calc(var(--ws-space-8) * 4);
+  flex-wrap: wrap;
+  column-gap: var(--ws-space-6);
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* ux-guide 7.7: what is left to fix is a line above the buttons, so they keep their places. */
+.bud-wiz-bar:not(.bud-wiz-bar-flow) .ws-button-reason {
+  flex: 1 0 100%;
+  order: -1;
+  max-inline-size: none;
+  text-align: end;
+}
+
+.bud-wiz-bar .bud-wiz-strip-diff + .bud-wiz-spend {
+  margin-top: 0;
+}
+
+.bud-wiz-formulas {
+  display: grid;
+  gap: var(--ws-space-1);
+  overflow-wrap: anywhere;
+}
+
+.bud-wiz-formulas p {
+  margin: 0;
 }
 
 .bud-wiz-error {
@@ -330,15 +388,17 @@
   border-block-end: 1px solid var(--ws-line);
 }
 
+/* ux-guide 1.4 (#2736): the headings stay under the app header while the categories scroll. */
+.bud-wiz-table thead th {
+  position: sticky;
+  inset-block-start: var(--ws-shell-sticky-top);
+  z-index: var(--ws-layer-sticky);
+  background: var(--ws-surface-100);
+}
+
 /* Amounts right-aligned, as on PocPlanBudgetWiz3 (the rule above outranks `.bud-num`). */
 .bud-wiz-table .bud-num {
   text-align: end;
-}
-
-.bud-wiz-cta {
-  display: flex;
-  gap: var(--ws-space-3);
-  justify-content: center;
 }
 
 /* BUD-02@PoC FR 3, FR 15, AC6, AC7 (row 31, UI): the strip of the limits step and «Розподіл» S-287 (PocPlanBudgetWiz3, Wiz4, Wiz4Deficit). Tokens only. */
@@ -376,6 +436,15 @@
 
 .bud-wiz-strip-diff + .bud-wiz-spend {
   margin-top: var(--ws-space-2);
+}
+
+/* The texts of a step are separate blocks, never glued to each other or to what follows. */
+.bud-wiz-step > p {
+  margin-block: 0 var(--ws-space-3);
+}
+
+.bud-wiz-group > p {
+  margin: 0;
 }
 
 .bud-wiz-dist {

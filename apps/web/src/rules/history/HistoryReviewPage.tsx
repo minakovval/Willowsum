@@ -4,7 +4,7 @@ import { Badge, Button, ConfirmDialog, ErrorState, Progress, Skeleton } from "@w
 import { isUnavailable, useAuthApi, type Outcome } from "../../auth/api.ts";
 import { AppLayout } from "../../pages/AppLayout.tsx";
 import { NotFoundPage } from "../../pages/NotFoundPage.tsx";
-import { childPath, historyReviewIdOf, TRANSACTIONS } from "../../routing/routes.ts";
+import { childPath, historyReviewIdOf, rootOf, sectionOf, TRANSACTIONS } from "../../routing/routes.ts";
 import { hrefFor, useHashPath } from "../../routing/useHashPath.ts";
 import { loadCategories, type Categories } from "../../transactions/review.ts";
 import { useDocumentTitle } from "../../useDocumentTitle.ts";
@@ -23,6 +23,7 @@ import {
   type HistoryView,
   type Reread,
 } from "./api.ts";
+import { HistoryUploadDialog } from "./HistoryUploadDialog.tsx";
 import { confirmBody, createdCount, invalidNameIndex, NO_ANSWERS, type Answers } from "./model.ts";
 import {
   AccountsSection,
@@ -121,7 +122,9 @@ function ReviewPage({ batchId }: { batchId: string }) {
       <div className="hist-page">
         <nav className="ws-breadcrumbs" aria-label={t("shell.breadcrumbs")}>
           <ol>
-            <li>{t("shell.nav.money")}</li>
+            <li>
+              <a href={hrefFor(rootOf(sectionOf(TRANSACTIONS)).path)}>{t("shell.nav.money")}</a>
+            </li>
             <li>
               <a href={hrefFor(TRANSACTIONS.path)}>{t(TRANSACTIONS.label)}</a>
             </li>
@@ -187,6 +190,7 @@ function ReviewBody({
   const [busy, setBusy] = useState<null | "reread" | "retry" | "confirm" | "delete">(null);
   const [failure, setFailure] = useState<{ text: string; code?: string | undefined } | null>(null);
   const [asking, setAsking] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [derived, setDerived] = useState<Derived>({ kind: "none" });
   const alive = useRef(true);
   // StrictMode mounts, cleans up and mounts again: the flag is set again by every mount.
@@ -393,6 +397,7 @@ function ReviewBody({
       <>
         {head}
         <FailedCard
+          title={t("history.failed.file", { name: view.batch.fileName })}
           text={t(`history.failed.${readFailure}`)}
           retryLabel={t("history.read.retry")}
           retrying={busy === "retry"}
@@ -411,16 +416,23 @@ function ReviewBody({
         <section className="ws-card hist-card" role="alert">
           <p>
             {t("history.error.refused", {
+              name: view.batch.fileName,
               reason: view.parse.refusal
                 ? view.parse.refusal.message[locale === "uk" ? "uk" : "en"]
                 : t("history.upload.error.read"),
             })}
           </p>
           <div className="hist-bar">
+            <Button
+              label={t("history.refused.upload")}
+              variant="primary"
+              onClick={() => setUploading(true)}
+            />
             <Button label={t("history.leave")} href={hrefFor(childPath("rules"))} />
             <Button label={t("history.delete")} icon="trash" onClick={() => setAsking(true)} />
           </div>
         </section>
+        {uploading ? <HistoryUploadDialog onClose={() => setUploading(false)} /> : null}
         {deleteDialog}
       </>
     );

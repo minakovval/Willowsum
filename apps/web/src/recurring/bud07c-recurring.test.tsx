@@ -1,10 +1,15 @@
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { colors, contrastRatio } from "@willowsum/ui";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { colors, contrastRatio, HideAmountsProvider } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
-import { createAuthClient } from "../auth/api.ts";
+import { AuthApiProvider, createAuthClient } from "../auth/api.ts";
+import { CHILDREN } from "../routing/routes.ts";
+import { NewRecurringPaymentPage } from "./NewRecurringPaymentPage.tsx";
 import { dateText, dateTrigger, pickDate } from "../testing/pickDate.ts";
 import { amountChangeMark, chargeMark } from "./status.tsx";
-import { BRAND_NAME, translate, type Translate } from "@willowsum/i18n";
+import { BRAND_NAME, I18nProvider, translate, type Translate } from "@willowsum/i18n";
 import {
   fakeApi,
   plain,
@@ -398,7 +403,9 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
 
   it("BUD-07@poc «Стани інтерфейсу» empty: «Регулярних платежів ще немає» with «Додати вручну» and the proposals", async () => {
     renderAt(PAGE, api({ "GET /v1/recurring/payments": { status: 200, body: { items: [] } } }).client);
-    const empty = await screen.findByRole("region", { name: "Регулярних платежів ще немає" });
+    // The proposals stand under the shared empty state, in the same card.
+    const empty = (await screen.findByRole("region", { name: "Регулярних платежів ще немає" }))
+      .parentElement!;
     expect(within(empty).getByRole("link", { name: "Додати вручну" }).getAttribute("href")).toBe(FORM);
     expect(within(empty).getByRole("button", { name: "Підтвердити: Megogo" })).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();
@@ -487,6 +494,83 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     }
   });
 
+  it("CMP-02@ds AC31, AC32: «Сума» takes only the amount from a pasted text and says so; a text without one stays with the error and its example (FR 17)", async () => {
+    const { client } = api();
+    renderAt(FORM, client);
+    await screen.findByRole("combobox", { name: "Рахунок" });
+    const amount = screen.getByRole<HTMLInputElement>("textbox", { name: /^Сума/ });
+    const paste = (text: string) => fireEvent.paste(amount, { clipboardData: { getData: () => text } });
+    const under = () => plain(amount.closest(".auth-field")!.textContent);
+    paste("Абонплата 250,00 € щомісяця");
+    expect(amount.value).toBe("250,00");
+    expect(under()).toContain("Взято зі вставленого: 250,00");
+    paste("Абонплата за 2 місяці");
+    expect(amount.value).toBe("Абонплата за 2 місяці");
+    expect(under()).toContain("Помилка. Введіть суму числом, наприклад 1 200,50.");
+    expect(amount.getAttribute("aria-invalid")).toBe("true");
+    // Two pasted cells stay apart: never 48 250,00.
+    paste("48\t250,00");
+    expect(amount.value).toBe("48 / 250,00");
+    // Typed words are said the same way on saving.
+    fireEvent.change(amount, { target: { value: "сто" } });
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+    expect(under()).toContain("Введіть суму числом, наприклад 1 200,50.");
+  });
+
+  it("CMP-02@ds AC32: with no currency chosen «Сума» takes nothing from a pasted text, so hryvnias are never saved as euros (FR 12, FR 17)", async () => {
+    const { client, calls } = api({
+      "POST /v1/recurring/payments": { status: 201, body: payment({ id: "p5", name: "Абонплата" }) },
+    });
+    renderAt(FORM, client);
+    await screen.findByRole("combobox", { name: "Рахунок" });
+    const amount = screen.getByRole<HTMLInputElement>("textbox", { name: /^Сума/ });
+    const currency = screen.getByRole("textbox", { name: /^Валюта/ });
+    const text = "Абонплата 250,00 грн щомісяця";
+    fireEvent.change(screen.getByRole("textbox", { name: /^Назва/ }), { target: { value: "Абонплата" } });
+    fireEvent.change(currency, { target: { value: "" } });
+    // Not handled by the field: the browser puts the text in as it is.
+    if (fireEvent.paste(amount, { clipboardData: { getData: () => text } }))
+      fireEvent.change(amount, { target: { value: text } });
+    fireEvent.change(currency, { target: { value: "EUR" } });
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+    await waitFor(() => expect(amount.getAttribute("aria-invalid")).toBe("true"));
+    expect(amount.value).toBe(text);
+    expect(calls.filter((c) => c.method === "POST")).toEqual([]);
+    // Two pasted cells stay apart here too: never 48 250,00.
+    fireEvent.change(currency, { target: { value: "" } });
+    fireEvent.paste(amount, { clipboardData: { getData: () => "48\t250,00" } });
+    expect(amount.value).toBe("48 / 250,00");
+  });
+
+  it("CMP-02@ds AC31: in English «Amount» takes «1,250.00 €» without grouping and saves it; the note is read with the field (FR 17)", async () => {
+    const { client, calls } = api({
+      "POST /v1/recurring/payments": { status: 201, body: payment({ id: "p5", name: "Rent" }) },
+    });
+    window.location.hash = FORM;
+    render(
+      <I18nProvider initialLocale="en">
+        <HideAmountsProvider initialHidden={false}>
+          <AuthApiProvider value={client}>
+            <NewRecurringPaymentPage child={CHILDREN.find((c) => c.id === "newRecurring")!} />
+          </AuthApiProvider>
+        </HideAmountsProvider>
+      </I18nProvider>,
+    );
+    await screen.findByRole("combobox", { name: "Account" });
+    const amount = screen.getByRole<HTMLInputElement>("textbox", { name: /^Amount/ });
+    fireEvent.change(screen.getByRole("textbox", { name: /^Name/ }), { target: { value: "Rent" } });
+    fireEvent.paste(amount, { clipboardData: { getData: () => "Total 1,250.00 € per month" } });
+    expect(amount.value).toBe("1250.00");
+    const said = (amount.getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent)
+      .join(" ");
+    expect(said).toContain("1,250.00");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(1));
+    expect(JSON.stringify(calls.find((c) => c.method === "POST"))).toContain("1250.00");
+  });
+
   it("BUD-07@poc FR 6: «Додати вручну» sends name, amount, frequency, anchor date, category, account, end date, type, «Підписка», «Змінна сума»", async () => {
     const { client, calls } = api({
       "POST /v1/recurring/payments": { status: 201, body: payment({ id: "p5", name: "Воля · інтернет" }) },
@@ -527,6 +611,28 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
         subscription: true,
         variable: true,
       },
+    });
+  });
+
+  it("CMP-02@ds FR 11: «14,00 €» is sent as 14.00; «1.250» and «1.250 €» stay an error and nothing is sent", async () => {
+    const { client, calls } = api({
+      "POST /v1/recurring/payments": { status: 201, body: payment({ id: "p5", name: "Воля" }) },
+    });
+    renderAt(FORM, client);
+    await screen.findByRole("combobox", { name: "Рахунок" });
+    fireEvent.change(screen.getByRole("textbox", { name: /^Назва/ }), { target: { value: "Воля" } });
+    const amount = screen.getByRole("textbox", { name: /^Сума/ });
+    for (const refused of ["1.250", "1,250", "1.250 €"]) {
+      fireEvent.change(amount, { target: { value: refused } });
+      fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+      expect(amount.getAttribute("aria-invalid"), refused).toBe("true");
+    }
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    fireEvent.change(amount, { target: { value: "14,00 €" } });
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+    await waitFor(() => expect(window.location.hash).toBe(PAGE));
+    expect(calls.find((c) => c.method === "POST")).toMatchObject({
+      body: { amount: { amount: "14.00", currency: "EUR" } },
     });
   });
 
@@ -599,7 +705,7 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     const name = screen.getByRole("textbox", { name: /^Назва/ });
     expect(name.getAttribute("aria-invalid")).toBe("true");
     expect(plain(document.getElementById(name.getAttribute("aria-describedby")!)!.textContent)).toBe(
-      "Помилка Вкажіть назву до 60 символів.",
+      "Помилка. Вкажіть назву до 60 символів.",
     );
     expect(screen.getByRole("textbox", { name: /^Сума/ }).getAttribute("aria-invalid")).toBe("true");
     expect(dateTrigger(/^Дата завершення/).getAttribute("aria-invalid")).toBe("true");
@@ -762,6 +868,20 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     expect(screen.getAllByRole("menuitem").length).toBeGreaterThanOrEqual(3);
   });
 
+  it("BUD-07@poc FR 10, FR 21: «Залишити» and «Позначити пропущеним» have different icons", async () => {
+    renderAt(PAGE, statusApi().client);
+    await screen.findByRole("table");
+    fireEvent.click(within(rowOf("^Квартплата")).getByRole("button", { name: "Ще дії" }));
+    const icon = async (name: string) =>
+      (await screen.findByRole("menuitem", { name })).querySelector("svg")!.innerHTML;
+    const icons = [
+      await icon("Залишити"),
+      await icon("Позначити пропущеним"),
+      await icon("Позначити скасованим"),
+    ];
+    expect(new Set(icons).size).toBe(3);
+  });
+
   it("BUD-07@poc FR 10: «Залишити» keeps the payment and the list is read again", async () => {
     const keep = vi.fn(() => ({ status: 200, body: PAYMENTS[2] }));
     const { client, calls } = statusApi({ "POST /v1/recurring/payments/p3/keep": keep });
@@ -792,7 +912,13 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     expect(dialog.hasAttribute("popover")).toBe(false);
     const text = plain(dialog.textContent);
     expect(text).toContain(`Позначка діє лише в ${BRAND_NAME}.`);
-    expect(text).toContain("Підписку в Квартплата ми не скасовуємо");
+    expect(text).toContain("Саму підписку ми не скасовуємо — це робиться в самого постачальника.");
+    // Guide: two short paragraphs, and the payment is named once, in the title.
+    expect(text.split("Квартплата")).toHaveLength(2);
+    expect([...dialog.querySelectorAll(".rec-cancel-part")].map((part) => plain(part.textContent))).toEqual([
+      `Позначка діє лише в ${BRAND_NAME}. Саму підписку ми не скасовуємо — це робиться в самого постачальника.`,
+      "Сума зникне з плану з поточного періоду. Історія платежів залишиться; відновити платіж можна будь-коли.",
+    ]);
     expect(
       within(dialog)
         .getAllByRole("button")
@@ -872,6 +998,32 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     expect(titles).toEqual(["Статус списання", "Зміна суми", "Стан платежу"]);
   });
 
+  it("BUD-07@poc FR 9, guide 5.7: the amount of a day cell takes the small digits and is never cut", () => {
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../app.css"), "utf8");
+    const rule = /\n\.rec-cal-items > \.rec-cal-item > \.rec-cal-amount \{([^}]*)\}/.exec(css)![1]!;
+    expect(rule).toContain("font-size: var(--ws-text-badge-size)");
+    expect(rule).not.toContain("overflow");
+  });
+
+  it("BUD-07@poc FR 9: the legend names each status in plain words, with no placeholders", async () => {
+    renderAt(PAGE, statusApi().client);
+    await screen.findByRole("table");
+    const words = [...document.querySelectorAll(".rec-legend-group .ws-status-word")].map(
+      (e) => e.textContent,
+    );
+    for (const word of [
+      "Сплачено",
+      "Сплачено із запізненням",
+      "Очікується",
+      "Прострочено",
+      "Пропущено",
+      "Отримано",
+      "Дохід не надійшов",
+    ])
+      expect(words).toContain(word);
+    expect(words.join(" ")).not.toMatch(/дата|\bN\b|дн\./);
+  });
+
   it("BUD-07@poc FR 9: the summary counts the overdue charges and lists the nearest ones of the 30 days", async () => {
     renderAt(PAGE, statusApi().client);
     await screen.findByRole("table");
@@ -902,6 +1054,22 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     // Every payment's charges loaded: no «не завантажено» note above the calendar.
     expect(screen.queryByText(/Списання не завантажено/)).toBeNull();
     expect(plain(screen.getByRole("region", { name: "Найближчі" }).textContent)).toContain("≈ 90,00 €");
+  });
+
+  it("BUD-07@poc FR 3: a variable expected amount has «≈» in the calendar as in the list; a paid amount does not", async () => {
+    renderAt(PAGE, statusApi().client);
+    await screen.findByRole("table");
+    const variable = PAYMENTS.filter((p) => p.variable);
+    expect(variable.length).toBeGreaterThan(0);
+    const grid = screen.getByRole("grid", { name: "Календар" });
+    const amounts = [...grid.querySelectorAll(".rec-cal-amount")].map((e) => plain(e.textContent));
+    expect(amounts.some((a) => a.startsWith("≈ "))).toBe(true);
+    for (const item of grid.querySelectorAll(".rec-cal-item")) {
+      const name = item.querySelector(".rec-cal-name")!.textContent;
+      const expected = !/paid|received/i.test(item.getAttribute("data-status")!);
+      const amount = plain(item.querySelector(".rec-cal-amount")!.textContent);
+      expect(amount.startsWith("≈ ")).toBe(expected && variable.some((p) => p.name === name));
+    }
   });
 
   it("BUD-07@poc FR 21: every overdue charge of a payment can be marked skipped by its date (the API takes any overdue charge)", async () => {

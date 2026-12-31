@@ -790,6 +790,12 @@
   box-shadow: inset 0 calc(var(--ws-space-1) / -2) 0 var(--ws-brand);
 }
 
+/* CMP-12@PoC «тихий», canvas (#960): 10 px at the sides of a segment, radius 4. */
+.ws-segmented[data-variant="quiet"] .ws-segmented-option {
+  padding-inline: calc(var(--ws-space-2) + var(--ws-space-1) / 2);
+  border-radius: var(--ws-space-1);
+}
+
 /* Switch (DS-13 item 1: thumb moves in 150 ms). */
 .ws-switch {
   position: relative;
@@ -884,6 +890,17 @@
   font-weight: var(--ws-text-label-weight);
   letter-spacing: var(--ws-text-label-tracking);
   text-transform: uppercase;
+}
+
+/* DS-08@ds (design v2): the title of a card is `heading-3` in sentence case; capitals are the `label` style's alone. */
+[data-design="v2"] .ws-card-title {
+  color: var(--ws-ink);
+  font-family: var(--ws-text-heading-3-family);
+  font-size: var(--ws-text-heading-3-size);
+  line-height: var(--ws-text-heading-3-line);
+  font-weight: var(--ws-text-heading-3-weight);
+  letter-spacing: var(--ws-text-heading-3-tracking);
+  text-transform: none;
 }
 
 .ws-card[data-tone="raised"] {
@@ -1069,6 +1086,23 @@
 .ws-dtable th.ws-dtable-select .ws-row-check,
 .ws-dtable td.ws-dtable-select .ws-row-check {
   display: block;
+}
+
+/* ux-guide 1.4: a table whose headings stay on the screen. The collapsed border scrolls away with the table; the line
+   under a stuck heading is its own. Where the headings stick, the page decides. */
+.ws-sticky-head thead th {
+  box-shadow: inset 0 -1px var(--ws-line);
+}
+
+/* DS-14 FR 7, ux-guide 13.6: the 16 px box of a table row is hit on 44 × 44 px; nothing moves. */
+.ws-dtable .ws-row-check::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: var(--ws-touch-target);
+  block-size: var(--ws-touch-target);
+  transform: translate(-50%, -50%);
 }
 
 /* A row whose record opens by a link in one of its cells (CMP-27 RowOpenArea): the link's ::after covers the row. */
@@ -1354,6 +1388,11 @@
 .ws-field[data-amount] .ws-field-error {
   justify-content: flex-end;
   text-align: end;
+}
+
+/* CMP-02@ds FR 14: a message of two lines starts beside its icon, not across the field from it. */
+.ws-field[data-amount] .ws-field-error > span {
+  text-align: start;
 }
 
 /* CMP-26@ds FR 2: design v2 draws a 1 px `line` between rows (none under the summary or the heading, none before a row's own detail). */
@@ -2879,6 +2918,11 @@ a.ws-ring:focus-visible {
   line-height: var(--ws-text-tooltip-line);
 }
 
+/* The line a field says about a paste keeps the gap of a hint: an inline box would drop the margin. */
+.ws-field-live > .ws-field-hint {
+  display: block;
+}
+
 /* The live region stays in place while empty (so the error is announced) and takes no room then. */
 .ws-field-error {
   margin-block-start: var(--ws-space-2);
@@ -3106,6 +3150,13 @@ stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must 
   position: fixed;
   margin-block: var(--ws-space-1);
   max-block-size: min(calc(var(--ws-space-8) * 5), var(--ws-panel-room, 100vh));
+}
+
+/* An opened menu its card would cut is a layer the same way (MenuButton); it holds the focus itself. */
+.ws-menu[data-layer] {
+  position: fixed;
+  margin-block: var(--ws-space-1);
+  max-block-size: var(--ws-panel-room, 100vh);
 }
 
 /* The search field of the panel: 36 px with a 16 px magnifier. */
@@ -3464,6 +3515,15 @@ stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must 
   flex-direction: column;
   gap: var(--ws-space-3);
   text-align: start;
+}
+
+/* The fields of a guarded dialog: laid out as the content's own, gone while the unsaved question is asked. */
+.ws-dialog-guarded {
+  display: contents;
+}
+
+.ws-dialog-guarded[hidden] {
+  display: none;
 }
 
 /* A failed action: the message starts with «Помилка»; the dialog stays open. */
@@ -4685,6 +4745,15 @@ html {
 }
 .ws-tx-category-dot:not([data-tone="transfer"]) {
   color: var(--ws-on-brand);
+}
+
+/* BUD-01@PoC FR 10: the circle of the category's card (`CategoryDisc`), at the size of the chip. */
+.ws-tx-category-dot[data-tone="card"] {
+  background: none;
+}
+.ws-tx-category-dot > .ws-category-disc {
+  inline-size: 100%;
+  block-size: 100%;
 }
 
 /* Release ds, row D1 (design v2): the circle keeps its size, a long name ends with an ellipsis. A cut chip is above
@@ -6001,6 +6070,19 @@ button.ws-calendar-title:focus-visible,
 
 .ws-toast-stack > .ws-toast {
   position: static;
+}
+
+/* CMP-20@ds FR 4, AC11: the success stands above an open error, whichever was raised first. */
+.ws-toast-stack > .ws-toast[data-tone="error"] {
+  order: 1;
+}
+
+/*
+ * #2719: a message never covers the buttons of an open `Popover` (layer 30): while one is open the messages lie on
+ * the layer of the sticky parts, under it, and return to `layer-toast` when it closes.
+ */
+:root:has(.ws-popover) .ws-toast-stack {
+  z-index: var(--ws-layer-sticky);
 }
 
 .ws-toast-marker {
@@ -8456,8 +8538,13 @@ button.ws-kpi[data-open] .ws-kpi-handle {
   border-end-start-radius: var(--ws-radius-card, var(--ws-radius-md));
 }
 
+/* DS-09@ds FR 2: 24 px inside the card, at both ends of a row. */
+[data-design="v2"] .ws-list-card .ws-list-row {
+  padding-inline-start: var(--ws-space-5);
+}
+
 [data-design="v2"] .ws-list-card .ws-list-row-template__actions {
-  padding-inline-end: var(--ws-space-3);
+  padding-inline-end: var(--ws-space-5);
 }
 
 /* DS-01 (density, v2): equal rows of a card are not ruled off; the pager stands off the card. */

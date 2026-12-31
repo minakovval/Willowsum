@@ -74,7 +74,7 @@ describe("ENG-09@engine: what is remembered", () => {
     await screen.findByText("Не вдалося показати запам’ятоване.", { exact: false });
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: /ще раз/i }));
-    expect(await screen.findByText("Про файли цього рахунку ще нічого не запам’ятали.")).toBeTruthy();
+    expect(await screen.findByText("Про файли цього рахунку ще нічого не запам’ятали")).toBeTruthy();
   });
 });
 
@@ -105,7 +105,7 @@ describe("ENG-09@engine: erasing", () => {
     renderAt(memory, client);
     fireEvent.click(await screen.findByRole("button", { name: "Видалити формат 1" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Видалити формат 1?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити формат" }));
     await screen.findByText("Формат видалено");
     expect(screen.queryByRole("region", { name: "Формат 1" })).toBeNull();
     expect(screen.getByRole("region", { name: "Формат 2" })).toBeTruthy();
@@ -133,7 +133,7 @@ describe("ENG-09@engine: erasing", () => {
     renderAt(memory, client);
     fireEvent.click(await screen.findByRole("button", { name: "Видалити формат 1" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Видалити формат 1?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити формат" }));
     await screen.findByText("Формат видалено");
     expect(screen.queryByRole("region", { name: "Формат 1" })).toBeNull();
     expect(screen.getByRole("region", { name: "Формат 2" })).toBeTruthy();

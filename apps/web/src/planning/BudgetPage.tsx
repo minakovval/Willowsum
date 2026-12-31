@@ -7,7 +7,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Banner, Button, PeriodPicker, Skeleton, StatusMark, Toast, useDesign } from "@willowsum/ui";
+import { Banner, Button, PeriodPicker, Skeleton, StatusMark, useDesign } from "@willowsum/ui";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { PlanEmpty } from "./PlanEmpty.tsx";
@@ -34,6 +34,7 @@ import {
   type Money,
 } from "./budget/model.ts";
 import { pageFrame, WithSpaceToday } from "../space/today.tsx";
+import { AppToast } from "../toast/AppToast.tsx";
 
 const subscribe = (onChange: () => void) => {
   window.addEventListener("hashchange", onChange);
@@ -126,7 +127,8 @@ function BudgetPageBody({ today }: { today: string }) {
           ) : null}
           {data?.kind === "ready" && settled && data.period.mode === "past" ? (
             <PeriodSummary key={data.period.period} period={data.period.period} />
-          ) : (
+          ) : loading || (data?.kind === "ready" && settled) ? (
+            // UX-09@PoC FR 14: without a budget or after a failed read there are no cards to fill, so no empty ones.
             <>
               {data?.kind === "ready" && settled && data.period.mode === "current" ? (
                 <SpendableCard period={data.period.period} />
@@ -146,7 +148,7 @@ function BudgetPageBody({ today }: { today: string }) {
                     <RecurringCard view={data} />
                   </PlanRegion>
                 </>
-              ) : loading ? (
+              ) : (
                 <>
                   <PlanRegion name="income" span={4} card>
                     <CardSkeleton title={t("planning.budget.income.title")} />
@@ -155,14 +157,9 @@ function BudgetPageBody({ today }: { today: string }) {
                     <CardSkeleton title={t("shell.nav.recurring")} />
                   </PlanRegion>
                 </>
-              ) : (
-                <>
-                  <PlanRegion name="income" span={4} />
-                  <PlanRegion name="recurring" span={4} />
-                </>
               )}
             </>
-          )}
+          ) : null}
           <PlanRegion name="categories" span={12}>
             {result.state === "error" ? (
               <BudgetError failure={result.failure} onRetry={reload} />
@@ -178,20 +175,18 @@ function BudgetPageBody({ today }: { today: string }) {
                 <Skeleton variant="row" lines={6} />
               </section>
             ) : data.kind === "none" ? (
-              <PlanEmpty icon={BUDGET.icon} page="budget">
-                <div className="bud-wiz-cta">
-                  <Button
-                    variant="primary"
-                    href={hrefFor(childPath("budgetNew"))}
-                    label={t("planning.budget.wizard.method.spending")}
-                  />
-                  <Button
-                    variant="secondary"
-                    href={hrefFor(childPath("budgetNew"))}
-                    label={t("planning.budget.wizard.method.zero")}
-                  />
-                </div>
-              </PlanEmpty>
+              <PlanEmpty
+                icon={BUDGET.icon}
+                page="budget"
+                primary={{
+                  label: t("planning.budget.wizard.method.spending"),
+                  href: hrefFor(childPath("budgetNew")),
+                }}
+                secondary={{
+                  label: t("planning.budget.wizard.method.zero"),
+                  href: `${hrefFor(childPath("budgetNew"))}?method=zero`,
+                }}
+              />
             ) : data.kind === "before" ? (
               <section className="ws-card bud-card">
                 <p role="status">{t("planning.budget.beforeStart")}</p>
@@ -214,7 +209,7 @@ function BudgetPageBody({ today }: { today: string }) {
         </PlanGrid>
       </BudgetShell>
       {toast ? (
-        <Toast
+        <AppToast
           key={toast.key}
           text={toast.text}
           tone={toast.tone}

@@ -1,6 +1,6 @@
 # Власник: основа сервера (адреса, Docker, автооновлення безпеки, проксі з TLS і HSTS)
 
-**Створено:** 2026-12-11 · **Оновлено:** 2026-12-25 (повний перелік рядків `api.env`; раніше веб-застосунок їде в образі API, і сервер віддає його замість заглушки, C5; раніше 2026-12-22: перше розгортання без ручних кроків з базою: `db-logins` у доставці, `db:bootstrap` на сервері файлом, порт 22 — закрити після запуску, #2191; раніше живий журнал стирань: відро, рядки `api.env` і порядок увімкнення, #2166; `worker.env` для воркера, #2190; перше розгортання проходить smoke: команда облікового запису smoke й прапорці, #2197; раніше 2026-12-21: шлях застосунку до PostgreSQL, #2177; метадані закрито контейнеру проксі, версії Docker, образи за дайджестом; раніше 2026-12-20 — C5e частина 3: `smoke.env`, спостереження за 5xx, хук тривоги; раніше C5e частина 1: `smoke.env`, ручний відкат, лише `/health/live` назовні; раніше C5d: мережа застосунку, маршрут проксі, точка відновлення і міграції в доставці)
+**Створено:** 2026-12-11 · **Оновлено:** 2026-12-31 (адреса застосунку `app.mirasum.com`, #2624; раніше 2026-12-25: повний перелік рядків `api.env`; раніше веб-застосунок їде в образі API, і сервер віддає його замість заглушки, C5; раніше 2026-12-22: перше розгортання без ручних кроків з базою: `db-logins` у доставці, `db:bootstrap` на сервері файлом, порт 22 — закрити після запуску, #2191; раніше живий журнал стирань: відро, рядки `api.env` і порядок увімкнення, #2166; `worker.env` для воркера, #2190; перше розгортання проходить smoke: команда облікового запису smoke й прапорці, #2197; раніше 2026-12-21: шлях застосунку до PostgreSQL, #2177; метадані закрито контейнеру проксі, версії Docker, образи за дайджестом; раніше 2026-12-20 — C5e частина 3: `smoke.env`, спостереження за 5xx, хук тривоги; раніше C5e частина 1: `smoke.env`, ручний відкат, лише `/health/live` назовні; раніше C5d: мережа застосунку, маршрут проксі, точка відновлення і міграції в доставці)
 
 Реліз cloud, рядок C3 ([план](../plans/release-cloud.md)); вимоги [NFR-01](../requirements/nfr/NFR-01.md) п. 1, 20, [CICD-07](../requirements/cicd/CICD-07.md) п. 1, 8. Рішення власника, що діють: сервер лишається ручним (Q-064 «в»), сервер один, staging немає (Q-068 «а»), SSH на порту 22 — лише за ключем і лише до першого запуску сервера, після нього порт закривають (2026-12-21 «Закрити після запуску», [журнал](../decisions/log/2026-12-21-ssh-port-close-after-launch.md), #2155; раніше 2026-12-10 «в» — лишити відкритим). Журнал: [`2026-12-11-c3-server-base.md`](../decisions/log/2026-12-11-c3-server-base.md).
 
@@ -13,7 +13,7 @@
 | № | Що | Де |
 | ---: | --- | --- |
 | 1 | Зарезервована публічна адреса | консоль + `infra/start-owner` (твій комп'ютер) |
-| 2 | Запис DNS `willowsum.mina.yachts` → ця адреса | [browser-task-09](browser-tasks/09-dns-willowsum-mina-yachts.md) |
+| 2 | Запис DNS `app.mirasum.com` → ця адреса | [browser-task-09](browser-tasks/09-dns-app-mirasum-com.md) |
 | 3 | Основа сервера: `setup.sh` | твій сеанс SSH |
 | 4 | Перевірка | твій термінал |
 
@@ -34,7 +34,7 @@
 
 ## 2. Запис DNS
 
-Дай своїй локальній сесії Claude з браузером файл [browser-task-09](browser-tasks/09-dns-willowsum-mina-yachts.md) і адресу з кроку 1. Дочекайся «готово» і перевір: `dig +short willowsum.mina.yachts` видає адресу з кроку 1.
+Дай своїй локальній сесії Claude з браузером файл [browser-task-09](browser-tasks/09-dns-app-mirasum-com.md) і адресу з кроку 1. Дочекайся «готово» і перевір: `dig +short app.mirasum.com` видає адресу з кроку 1.
 
 ## 3. Основа сервера
 
@@ -68,7 +68,7 @@ sudo bash willowsum-server/setup.sh
 
 - **Твоя дія:** перед збіркою образу в репозиторії GitHub має бути задана змінна (Settings → Secrets and variables → Actions → Variables) `VITE_CAPTCHA_SITE_KEY` — публічний ключ Turnstile. Без неї збірка `image-build` падає. Це не секрет.
 - **Один раз після цієї зміни:** ще раз `sudo bash willowsum-server/setup.sh` (розділ 3) перед наступною доставкою; без цього доставка відмовить і попросить це зробити.
-- **Що ти бачиш:** після випуску `https://willowsum.mina.yachts/` відкриває застосунок замість заглушки, а `…/version.json` показує версію й коміт випуску. Відкат повертає і API, і веб попереднього випуску.
+- **Що ти бачиш:** після випуску `https://app.mirasum.com/` відкриває застосунок замість заглушки, а `…/version.json` показує версію й коміт випуску. Відкат повертає і API, і веб попереднього випуску.
 - **Що робить сервер сам:** копіює файли з образу без його запуску (образ без вебу, з посиланнями, понад 100 МіБ або 5000 файлів відхиляється, нічого не змінивши), перемикає веб разом зі слотом API, а після перемикання перевіряє, що сайт відповідає з випущеною версією; інакше повертається, як після невдалої smoke-перевірки. Відкат на образ без вебу лишає той веб, що вже віддається. Файли попереднього випуску зберігаються, щоб відкрита раніше вкладка догрузила свої частини.
 
 ## 4. Перевірка
@@ -76,14 +76,14 @@ sudo bash willowsum-server/setup.sh
 З твого комп'ютера (адресу підстав у DNS уже готовий запис):
 
 ```
-curl -sI https://willowsum.mina.yachts/healthz | grep -i strict-transport-security
+curl -sI https://app.mirasum.com/healthz | grep -i strict-transport-security
 # очікується: strict-transport-security: max-age=31536000; includeSubDomains
-curl -s https://willowsum.mina.yachts/healthz           # ok
-curl -sI http://willowsum.mina.yachts/ | head -n1       # 308 (перенаправлення на https)
-openssl s_client -connect willowsum.mina.yachts:443 -tls1_1 </dev/null 2>&1 | grep -i "alert\|error"   # TLS 1.1 відхилено
+curl -s https://app.mirasum.com/healthz           # ok
+curl -sI http://app.mirasum.com/ | head -n1       # 308 (перенаправлення на https)
+openssl s_client -connect app.mirasum.com:443 -tls1_1 </dev/null 2>&1 | grep -i "alert\|error"   # TLS 1.1 відхилено
 ```
 
-Оцінка SSL Labs не нижче A (NFR-01) — [ssllabs.com/ssltest](https://www.ssllabs.com/ssltest/) для `willowsum.mina.yachts`. Гібридний обмін ключами (X25519MLKEM768, NFR-01 п. 20): `openssl s_client -connect willowsum.mina.yachts:443 -groups X25519MLKEM768` (потрібен OpenSSL 3.5+) показує погоджену групу; автоматичний скан TLS у CI — окремий рядок плану.
+Оцінка SSL Labs не нижче A (NFR-01) — [ssllabs.com/ssltest](https://www.ssllabs.com/ssltest/) для `app.mirasum.com`. Гібридний обмін ключами (X25519MLKEM768, NFR-01 п. 20): `openssl s_client -connect app.mirasum.com:443 -groups X25519MLKEM768` (потрібен OpenSSL 3.5+) показує погоджену групу; автоматичний скан TLS у CI — окремий рядок плану.
 
 На сервері: `sudo docker ps` (контейнер `willowsum-caddy` у стані Up), `systemctl list-timers apt-daily-upgrade.timer`, `sudo unattended-upgrade --dry-run`.
 
@@ -148,12 +148,12 @@ openssl s_client -connect willowsum.mina.yachts:443 -tls1_1 </dev/null 2>&1 | gr
 | `WS_PROVIDER_MODE=live` | так і пиши | не стартує |
 | `WS_TELEMETRY_ENVIRONMENT=production` | так і пиши | не стартує |
 | `WS_TELEMETRY=off` | так і пиши: журнали лишаються на сервері | не стартує |
-| `WS_WEB_ORIGIN=https://willowsum.mina.yachts` | так і пиши | не стартує |
-| `WS_ALLOWED_ORIGINS=https://willowsum.mina.yachts` | так і пиши | стартує, але відхиляє кожну зміну з браузера |
+| `WS_WEB_ORIGIN=https://app.mirasum.com` | так і пиши | не стартує |
+| `WS_ALLOWED_ORIGINS=https://app.mirasum.com` | так і пиши | стартує, але відхиляє кожну зміну з браузера |
 | `WS_SIGNUP_ALLOWLIST` | адреси родини через кому; адресу smoke не додавай, її запис створює команда | не стартує |
 | `WS_CAPTCHA_SECRET` | секрет: Secret Key Turnstile ([browser-task-01](browser-tasks/01-mail-captcha.md)) | не стартує |
 | `WS_MAIL_API_KEY` | секрет: ключ Resend, запис «Willowsum — Resend API key (production)» | не стартує |
-| `WS_MAIL_FROM=Mirasum <адреса відправника>` | адреса `no-reply` на домені `mina.yachts`, повністю записана в рядку домену в [integrations.md](integrations.md); кутові дужки лишаються | не стартує |
+| `WS_MAIL_FROM=Mirasum <адреса відправника>` | адреса `no-reply` на домені `mina.yachts`, повністю записана в рядку домену в [integrations.md](integrations.md); кутові дужки лишаються. Для першого запуску без справжніх даних пошта лишається на `mina.yachts`, на новий домен її переносять пізніше (#2624) | не стартує |
 | `WS_ALERT_EMAIL` | твоя адреса для листів тривоги | стартує, але листів тривоги немає |
 | `WS_KMS_KEY_ID` | OCID ключа `willowsum-production-master` (output `master_key_id` коду `infra/start`) | не стартує |
 | `WS_KMS_CRYPTO_ENDPOINT` | консоль → Key Management → Vaults → `willowsum-production-vault` → Cryptographic Endpoint (output `kms_crypto_endpoint`); `https://…`, без шляху в кінці | не стартує |

@@ -29,15 +29,18 @@ import {
 import "./trend.css";
 import { WithSpaceToday } from "../../space/today.tsx";
 
+/** A category of the filter: `color` of its card paints its columns (BUD-01@PoC FR 10). */
+type FilterCategory = { id: string; name: string; color: string };
+
 /** The expense categories the filter offers: not hidden, in the order of the tree. */
-async function loadCategories(api: ApiClient): Promise<{ id: string; name: string }[]> {
+async function loadCategories(api: ApiClient): Promise<FilterCategory[]> {
   const o = await outcome(api.GET("/v1/categories"));
   if (!o.ok) return [];
   return o.data.groups
     .filter((g) => g.kind === "expense")
     .flatMap((g) => g.categories)
     .filter((c) => c.kind === "expense" && !c.hidden)
-    .map((c) => ({ id: c.id, name: c.name }));
+    .map((c) => ({ id: c.id, name: c.name, color: c.color }));
 }
 
 const monthName = (t: Translate, period: string): string =>
@@ -105,7 +108,7 @@ function TrendScreenBody({ today }: { today: string }) {
   const [range, setRange] = useState<Range>(DEFAULT_RANGE);
   const [categoryId, setCategoryId] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; direction: "asc" | "desc" } | undefined>(undefined);
-  const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
+  const [categories, setCategories] = useState<FilterCategory[]>([]);
   const group = useId();
   useEffect(() => {
     let live = true;
@@ -116,6 +119,8 @@ function TrendScreenBody({ today }: { today: string }) {
   }, [api]);
 
   const { result, retry } = useTrend(range, categoryId, today);
+  // All categories together are no category: the series keeps its own colour.
+  const color = categories.find((c) => c.id === categoryId)?.color;
   const data = result.state === "ready" ? result.data : null;
   const view = data?.kind === "ready" ? data : null;
   const months = useMemo(() => view?.months ?? [], [view]);
@@ -204,7 +209,7 @@ function TrendScreenBody({ today }: { today: string }) {
       <section className="ws-card trend-card" aria-labelledby={`${group}-chart`}>
         <div className="trend-card-head">
           <div>
-            <h2 id={`${group}-chart`} className="ws-text-label trend-title">
+            <h2 id={`${group}-chart`} className="ws-text-heading-3 trend-title">
               {t("trend.card.title")}
             </h2>
             {ends ? (
@@ -240,7 +245,7 @@ function TrendScreenBody({ today }: { today: string }) {
               id: "spent",
               name: t("trend.series.spent"),
               values: values((m) => m.spent),
-              tone: "brand-2",
+              tone: color?.startsWith("#") ? (color as `#${string}`) : "brand-2",
               goodWhen: "down",
             },
           ]}
@@ -278,7 +283,7 @@ function TrendScreenBody({ today }: { today: string }) {
 
       {months.length > 0 ? (
         <section className="ws-card trend-card" aria-labelledby={`${group}-table`}>
-          <h2 id={`${group}-table`} className="ws-text-label trend-title">
+          <h2 id={`${group}-table`} className="ws-text-heading-3 trend-title">
             {t("trend.table.title")}
           </h2>
           <p className="ws-muted trend-note">{t("trend.table.hint")}</p>
@@ -304,11 +309,12 @@ function TrendScreenBody({ today }: { today: string }) {
 
 /**
  * «Факт − план» of a month: the arrow and the amount, the colour is the meaning, not the direction — spending above
- * the plan is a loss, below it a gain (DS-04 FR 14; the arrow and the spoken name carry it without the colour).
+ * the plan is a loss, below it a gain (DS-04 FR 14; the arrow and the spoken name carry it without the colour). Whole
+ * units like the other columns of the table (DS-04 FR 2); a change below one unit reads «менше 1 €».
  */
 function Overshoot({ value, currency }: { value: string; currency: string }) {
   const { locale } = useI18n();
-  const { text, direction, label } = formatDelta(locale, { amount: { value, currency, digits: 2 } });
+  const { text, direction, label } = formatDelta(locale, { amount: { value, currency, belowUnit: true } });
   const tone = direction === "up" ? "ws-loss" : direction === "down" ? "ws-gain" : "ws-muted";
   return (
     <span className={`ws-tabular ${tone}`} data-direction={direction}>

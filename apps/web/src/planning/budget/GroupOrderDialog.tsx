@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useT } from "@willowsum/i18n";
-import { Dialog, IconButton } from "@willowsum/ui";
+import { GuardedDialog, IconButton } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import type { Tree } from "../../categories/api.ts";
 
@@ -39,6 +39,7 @@ function GroupOrderForm({
   const t = useT();
   const api = useAuthApi();
   const [order, setOrder] = useState(() => groups.filter((g) => g.kind === "expense"));
+  const [initial] = useState(() => order.map((g) => g.id).join());
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   // A moved row is re-inserted in the DOM, and a browser drops the focus of a node it moves: give it back to the button pressed.
@@ -68,7 +69,14 @@ function GroupOrderForm({
     else setFailed(true);
   };
   return (
-    <Dialog
+    <GuardedDialog
+      unsaved={{
+        dirty: order.map((g) => g.id).join() !== initial,
+        canSave: true,
+        subject: "groupOrder",
+        busyLabel: t("categories.form.saving"),
+        onSave: () => void save(),
+      }}
       open
       onClose={onClose}
       title={t("planning.budget.group.reorder.title")}
@@ -114,6 +122,6 @@ function GroupOrderForm({
           <span>{t("planning.budget.group.reorder.outside")}</span>
         </li>
       </ol>
-    </Dialog>
+    </GuardedDialog>
   );
 }

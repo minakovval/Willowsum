@@ -1098,7 +1098,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(norm(at("full").querySelector(".ws-field-counter")!.textContent)).toBe("40 / 40");
     for (const [c, typed, error] of [
       ["places", "3 000,005", "Помилка. Використовуйте до 2 знаків після коми для євро."],
-      ["letters", "сто євро", "Помилка. Введіть число, наприклад 3 000,00."],
+      ["letters", "сто євро", "Помилка. Введіть суму числом, наприклад 1 200,50."],
     ] as const) {
       const input = within(at(c)).getByRole<HTMLInputElement>("textbox", { name: "Сума" });
       expect(norm(input.value)).toBe(typed);

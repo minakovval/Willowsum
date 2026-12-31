@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { colors } from "@willowsum/ui";
 import {
@@ -210,6 +210,17 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
     // The title is set by an effect after the render that shows the heading: wait for it, do not read it at once.
     await waitFor(() => expect(document.title).toContain("Сільпо"));
     expect(screen.queryByRole("region", { name: "Питання про правило" })).toBeNull();
+  });
+
+  it("FIN-03@poc FR 13: an inflow with an expense category reads «Повернення» in the row «Тип» and in «Змінити тип», not «Дохід»", async () => {
+    open(handlers({}, tx({ type: "income", amount: { amount: "25.00", currency: "EUR" } })));
+    await loaded();
+    const term = within(card()).getByText("Тип", { selector: "dt" });
+    expect(term.parentElement!.querySelector("dd")!.textContent).toContain("Повернення");
+    fireEvent.click(within(card()).getByRole("button", { name: "Змінити тип" }));
+    const dialog = await screen.findByRole("dialog", { name: "Змінити тип" });
+    expect(within(dialog).getByRole("radio", { name: "Повернення" })).toBeTruthy();
+    expect(within(dialog).queryByRole("radio", { name: "Дохід" })).toBeNull();
   });
 
   it("GRID-02@poc FR 3: the address of a transaction (a deep link, a new tab) opens S-047 as a page of its own; «Закрити» goes back to the list (a click in the list opens the panel: DS-01@poc AC20)", async () => {
@@ -422,9 +433,11 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
       name: /^Видалити\s«Сільпо»,\s−42,80\s€\sвід\s2\sлистопада\?$/,
     });
     await act(async () => within(confirm).getByRole("button", { name: "Видалити транзакцію" }).click());
-    await waitFor(() => expect(confirm.textContent).toContain("Не вдалося виконати дію"));
+    await waitFor(() => expect(confirm.textContent).toContain("Не вдалося видалити транзакцію"));
     // CMP-21@poc «Стани»: a failed action inside the dialog says «Помилка».
-    expect(plain(confirm.textContent)).toContain("Помилка. Не вдалося виконати дію. Спробуйте ще раз.");
+    expect(plain(confirm.textContent)).toContain(
+      "Помилка. Не вдалося видалити транзакцію. Спробуйте ще раз.",
+    );
     expect(confirm.textContent).toContain(`Код: ${SUPPORT_ID}`);
     expect(window.location.hash).toBe(DETAIL);
   });
@@ -583,7 +596,7 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
     expect(chip.querySelector("svg")).toBeNull();
   });
 
-  it("FIN-03@poc FR 27: «Історія змін» — over the server's cap «Показано лише останні N змін»; none yet — «Змін ще немає.»", async () => {
+  it("FIN-03@poc FR 27: «Історія змін» — over the server's cap «Показано лише останні N змін»; none yet — «Змін ще немає»", async () => {
     const entry = (n: number) => ({
       id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
       occurredAt: "2026-11-03T10:00:00Z",
@@ -605,7 +618,7 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
     await waitFor(() => expect(window.location.hash).toBe(DETAIL));
     await loaded();
     dialog = await historyPage();
-    await waitFor(() => expect(dialog.textContent).toContain("Змін ще немає."));
+    await waitFor(() => expect(dialog.textContent).toContain("Змін ще немає"));
   });
 
   it("FIN-03@poc FR 27: «Історія змін» that failed — «Не вдалося завантажити історію змін.», «Код: …» and «Спробувати ще раз»", async () => {
@@ -623,7 +636,7 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
     expect(alert.textContent).toContain(`Код: ${SUPPORT_ID}`);
     fail = false;
     await act(async () => within(alert).getByRole("button", { name: "Спробувати ще раз" }).click());
-    await waitFor(() => expect(dialog.textContent).toContain("Змін ще немає."));
+    await waitFor(() => expect(dialog.textContent).toContain("Змін ще немає"));
   });
 
   it("FIN-03@poc AC12: a transaction of another space (404) is «Сторінку не знайдено», nothing of it shown", async () => {
@@ -661,7 +674,7 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
     await loaded();
   });
 
-  it("S-047: a failed «Приховати транзакцію» shows «Не вдалося виконати дію» with «Код: …» in the details", async () => {
+  it("S-047: a failed «Приховати транзакцію» shows «Не вдалося приховати транзакцію» with «Код: …» in the details", async () => {
     open(
       handlers({
         "GET /v1/duplicate-proposals": { status: 200, body: { items: [PAIR], count: 1, more: false } },
@@ -672,14 +685,14 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
     await pick("Приховати транзакцію");
     const alert = await within(card()).findByRole("alert");
     expect(alert.textContent).toContain("✕ Помилка");
-    expect(alert.textContent).toContain("Не вдалося виконати дію. Спробуйте ще раз.");
+    expect(alert.textContent).toContain("Не вдалося приховати транзакцію. Спробуйте ще раз.");
     expect(alert.textContent).toContain(`Код: ${SUPPORT_ID}`);
     // The hide error is the page's own; the delete confirmation opens clean.
     await pick("Видалити");
     const confirm = screen.getByRole("alertdialog", {
       name: /^Видалити\s«Сільпо»,\s−42,80\s€\sвід\s2\sлистопада\?$/,
     });
-    expect(confirm.textContent).not.toContain("Не вдалося виконати дію");
+    expect(confirm.textContent).not.toContain("Не вдалося приховати транзакцію");
   });
 });
 
@@ -765,7 +778,7 @@ describe("FIN-03@poc FR 17, FR 39: «Об'єднати» of a «Можливий
     expect(api.calls.filter((c) => c.method === "POST" && c.path.endsWith("/merge"))).toHaveLength(1);
   });
 
-  it("FIN-03@poc FR 39: a merge the server refuses (409 TRANSACTION_PENDING) shows «Не вдалося виконати дію» with «Код: …»", async () => {
+  it("FIN-03@poc FR 39: a merge the server refuses (409 TRANSACTION_PENDING) shows «Не вдалося об’єднати транзакції» with «Код: …»", async () => {
     open(
       withPair(
         { source: "imported" },
@@ -775,7 +788,24 @@ describe("FIN-03@poc FR 17, FR 39: «Об'єднати» of a «Можливий
     await loaded();
     await act(async () => (await mergeButton())!.click());
     const alert = await within(card()).findByRole("alert");
-    expect(alert.textContent).toContain("Не вдалося виконати дію. Спробуйте ще раз.");
+    expect(alert.textContent).toContain("Не вдалося об’єднати транзакції. Спробуйте ще раз.");
     expect(alert.textContent).toContain(`Код: ${SUPPORT_ID}`);
+  });
+});
+
+describe("FIN-03@poc, guide 10.5: a failed action says what was not done, and whose fault an unknown answer is", () => {
+  it("a 500 on «Приховати транзакцію» names the action and says the cause is on our side", async () => {
+    open(
+      handlers({
+        "GET /v1/duplicate-proposals": { status: 200, body: { items: [PAIR], count: 1, more: false } },
+        [`POST /v1/transactions/${TX}/hide`]: problem(500, "INTERNAL"),
+      }),
+    );
+    await loaded();
+    await pick("Приховати транзакцію");
+    const alert = await within(card()).findByRole("alert");
+    expect(alert.textContent).toContain(
+      "Не вдалося приховати транзакцію. Причина на нашому боці. Спробуйте ще раз.",
+    );
   });
 });

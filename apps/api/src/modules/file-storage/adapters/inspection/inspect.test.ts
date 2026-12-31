@@ -245,3 +245,151 @@ describe("ceilings of a statement file (IMP-01@poc FR 13)", () => {
     UNPACK_TIMEOUT_MS,
   );
 });
+
+describe("CSV and TSV with text above the table (IMP-01@poc FR 3, FR 13; #2299)", () => {
+  const inspectLines = (lines: readonly string[], eol = "\n") =>
+    inspectFile(Buffer.from(lines.join(eol) + eol, "utf8"));
+  const rejectionOfLines = (lines: readonly string[]) => rejectionOf(Buffer.from(lines.join("\n") + "\n"));
+  const table = (d: string) => [
+    ["Date", "Description", "Amount"].join(d),
+    ["01.10.2026", "Coffee", "-4.50"].join(d),
+    ["02.10.2026", "Salary", "1000.00"].join(d),
+    ["03.10.2026", "Rent", "-300.00"].join(d),
+  ];
+
+  it("IMP-01@poc FR 3: a bank's name above a `;` table is accepted and counted by the table's delimiter", async () => {
+    await expect(
+      inspectLines([
+        "Example Bank statement",
+        "Date;Description;Amount",
+        "01.10.2026;Coffee;-4.50",
+        "02.10.2026;Salary;1000.00",
+        "03.10.2026;Rent;-300.00",
+      ]),
+    ).resolves.toMatchObject({ format: "csv", rows: 5, cells: 13 });
+  });
+
+  it("IMP-01@poc FR 3: several text and blank lines, TSV, `|`, a comma table, CRLF and BOM", async () => {
+    const above = ["Example Bank", "", "Account holder: Test Person", "Period October 2026", ""];
+    await expect(inspectLines([...above, ...table(";")])).resolves.toMatchObject({ format: "csv", rows: 7 });
+    await expect(inspectLines(["Example Bank", ...table("\t")])).resolves.toMatchObject({
+      format: "tsv",
+      rows: 5,
+      cells: 13,
+    });
+    for (const d of ["|", ","])
+      await expect(inspectLines(["Example Bank", ...table(d)])).resolves.toMatchObject({
+        format: "csv",
+        cells: 13,
+      });
+    await expect(inspectLines(["Example Bank", ...table(";")], "\r\n")).resolves.toMatchObject({ cells: 13 });
+    const bom = Buffer.concat([
+      Buffer.from([0xef, 0xbb, 0xbf]),
+      Buffer.from(["Example Bank", ...table(";")].join("\n")),
+    ]);
+    await expect(inspectFile(bom)).resolves.toMatchObject({ cells: 13 });
+  });
+
+  it("IMP-01@poc FR 3: a Windows-1251 title above the table, and a two-column table", async () => {
+    const title = Buffer.from([0xc1, 0xe0, 0xed, 0xea, 0x0a]); // «Банк»
+    await expect(
+      inspectFile(Buffer.concat([title, Buffer.from(table(";").join("\n"))])),
+    ).resolves.toMatchObject({ format: "csv", rows: 5, cells: 13 });
+    await expect(
+      inspectLines(["Example Bank", "Date;Amount", "01.10.2026;-4,50", "02.10.2026;1000,00"]),
+    ).resolves.toMatchObject({ format: "csv", rows: 4, cells: 7 });
+  });
+
+  it("IMP-01@poc FR 3: a comma in the first line does not decide the delimiter of the table below", async () => {
+    await expect(
+      inspectLines([
+        "Statement, December",
+        "Date;Description;Amount",
+        "01.12.2026;Coffee;-4,50",
+        "02.12.2026;Salary;1000,00",
+      ]),
+    ).resolves.toMatchObject({ format: "csv", rows: 4, cells: 10 });
+    await expect(inspectLines(["Statement, December", ...table("\t")])).resolves.toMatchObject({
+      format: "tsv",
+      cells: 13,
+    });
+  });
+
+  it("IMP-01@poc FR 3: a quoted line break inside a row does not hide the table", async () => {
+    await expect(
+      inspectLines(["Example Bank", 'Date;"Note"', '01.10.2026;"two', 'lines"', '02.10.2026;"a', 'b"']),
+    ).resolves.toMatchObject({ rows: 4, cells: 7 });
+  });
+
+  it("IMP-01@poc FR 13: a stray quote in the title does not swallow the file into one record", async () => {
+    await expect(inspectLines(['Statement "A', ...table(";")])).resolves.toMatchObject({
+      rows: 5,
+      cells: 13,
+    });
+  });
+
+  it("IMP-01@poc FR 13: the ceilings of rows and cells still refuse a titled file, counted by the table's delimiter", async () => {
+    for (const title of ["Example Bank", 'Statement "A', "Statement, December"]) {
+      const file = Buffer.from([title, ...table(";")].join("\n"));
+      const ceilings = { rows: 100, cells: 1000, xlsSheets: 1 };
+      await expect(inspectFile(file, { ...ceilings, rows: 4 })).rejects.toMatchObject({
+        code: "TOO_MANY_ROWS",
+      });
+      await expect(inspectFile(file, { ...ceilings, cells: 12 })).rejects.toMatchObject({
+        code: "TOO_MANY_CELLS",
+      });
+      await expect(inspectFile(file, { ...ceilings, rows: 5 })).resolves.toMatchObject({ rows: 5 });
+    }
+  });
+
+  it("IMP-01@poc FR 13: the table is looked for only in the bounded sample", async () => {
+    const prose = (n: number) => Array.from({ length: n }, () => "text");
+    expect(await rejectionOfLines([...prose(200), ...table(";")])).toBe("UNSUPPORTED_FORMAT");
+    expect(await rejectionOfLines(["x".repeat(64 * 1024), ...table(";")])).toBe("UNSUPPORTED_FORMAT");
+    await expect(inspectLines([...prose(190), ...table(";")])).resolves.toMatchObject({ rows: 194 });
+  });
+
+  it("IMP-01@poc FR 3: prose and source code are still «Формат не підтримується»", async () => {
+    for (const lines of [
+      ["Dear customer", "your statement is ready", "please log in to read it"],
+      ["Dear customer", "First, we checked, then we wrote to you.", "Thank you, and goodbye."],
+      ["Hello", "one, two", "three, four"],
+      ["// sample", "const total = 1;", "const count = 2;", "return total + count;"],
+    ])
+      expect(await rejectionOfLines(lines)).toBe("UNSUPPORTED_FORMAT");
+  });
+
+  it("IMP-01@poc FR 3: formats without a reader are refused at the start and behind a text line", async () => {
+    const lookalikes: readonly (readonly string[])[] = [
+      ["<html><body><table>", "<tr><td>a;b;c</td></tr>", "a;b;c", "d;e;f", "</table></body></html>"],
+      ["%PDF-1.7", "a;b;c", "d;e;f"],
+      ["[", '["date", "text", "amount"],', '["01.10.2026", "Coffee", "-4.50"]', "]"],
+      ['{"rows": [', '"a", "b", "c",', '"d", "e", "f"', "]}"],
+      ["!Type:Bank", "D10/01/2026", "T-4.50", "PCoffee, beans, milk", "PTea, cups, spoons", "^"],
+      [
+        ":20:STATEMENT1",
+        ":25:EXAMPLE/0001",
+        ":28C:1/1",
+        ":60F:C261001EUR1000,00",
+        ":61:2610011001D4,50NTRFNONREF",
+        ":86:Coffee; card; shop",
+        ":61:2610021002C10,00NTRFNONREF",
+        ":86:Refund; card; shop",
+        ":62F:C261002EUR1005,50",
+      ],
+      [
+        "OFXHEADER:100",
+        "DATA:OFXSGML",
+        "<OFX><BANKTRANLIST>",
+        "<STMTTRN><TRNTYPE>DEBIT",
+        "<MEMO>Coffee; card; shop",
+        "<MEMO>Tea; card; shop",
+        "</BANKTRANLIST></OFX>",
+      ],
+    ];
+    for (const lines of lookalikes) {
+      expect(await rejectionOfLines(lines), lines[0]).toBe("UNSUPPORTED_FORMAT");
+      expect(await rejectionOfLines(["Exported file", ...lines]), lines[0]).toBe("UNSUPPORTED_FORMAT");
+    }
+  });
+});

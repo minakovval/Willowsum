@@ -14,12 +14,11 @@ the API image build, the registry and how the image reaches the server (CICD-05 
 
 ## 5. DNS
 
-The record for `willowsum.mina.yachts` is in the `mina.yachts` zone at Spaceship, the owner's account (shared
-with another project). The agent never changes DNS: write a browser task for the owner's local session
+The record for `app.mirasum.com` is in the `mirasum.com` zone, the owner's account (the apex is for the landing). The agent never changes DNS: write a browser task for the owner's local session
 (`browser-task` skill, `docs/ops/browser-tasks/NN-<topic>.md`), update `docs/ops/integrations.md` in the same
 PR, and note that the owner changes production DNS himself, by hand (section 3). Do not touch other records of the zone.
 The record is one `A` record to the reserved public address of the server (`tofu output server_public_ip` in
-`infra/start-owner`, run by the owner); the task is `docs/ops/browser-tasks/09-dns-willowsum-mina-yachts.md`,
+`infra/start-owner`, run by the owner); the task is `docs/ops/browser-tasks/09-dns-app-mirasum-com.md`,
 the order of the steps `docs/ops/server-base.md`. No CDN stands in front (not planned).
 
 ## 6. Deploy
@@ -36,7 +35,7 @@ approval (CICD-08 FR3) and never read the production database, secrets or server
 ## 7. Post-deploy check
 
 PoC has no Grafana, no staging and no external alive-check (CICD-07@PoC FR4–5): open the
-app at `https://willowsum.mina.yachts` and look at the structured logs (one JSON line per record on standard
+app at `https://app.mirasum.com` and look at the structured logs (one JSON line per record on standard
 output, `WS_TELEMETRY=off`; kept 30 days, only the owner can read them). The owner learns of a failure by
 opening the app. An agent reads nothing in production; it uses lines the owner passes it, if they contain no
 personal data. **Перевірити, коли буде сервер:** where to open the logs on the host.

@@ -49,7 +49,33 @@ test("ACC-POC-05: «Створити за моїми витратами» gives 
     await expect(limit("Кафе і ресторани")).toHaveValue(/^250,00$/);
     await limit("Продукти").fill("1200");
     await limit("Кафе і ресторани").fill("260");
-    await page.getByRole("button", { name: "Далі" }).click();
+    // ux-guide 11.7, WCAG 2.4.11: the bar with «Далі» is on screen in a low window and covers no focused field.
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({ width: viewport.width, height: 500 });
+    const next = page.getByRole("button", { name: "Далі" });
+    await expect(next).toBeInViewport();
+    const last = page.getByRole("textbox", { name: /^Ліміт: / }).last();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await last.focus();
+    const bar = (await page.locator(".ws-action-bar").boundingBox())!;
+    const field = (await last.boundingBox())!;
+    expect(field.y + field.height).toBeLessThanOrEqual(bar.y);
+    // The error appears when the field is left and makes the row taller: it is not left behind the bar.
+    await last.evaluate((el) => el.scrollIntoView({ block: "end" }));
+    await last.fill("abc");
+    await page.keyboard.press("Shift+Tab");
+    await expect(last).toHaveAttribute("aria-invalid", "true");
+    const row = last.locator("xpath=ancestor::tr[1]");
+    await expect
+      .poll(async () => {
+        const box = (await row.boundingBox())!;
+        return box.y + box.height - (await page.locator(".ws-action-bar").boundingBox())!.y;
+      })
+      .toBeLessThanOrEqual(1);
+    await last.fill("");
+    await page.keyboard.press("Shift+Tab");
+    await page.setViewportSize(viewport);
+    await next.click();
     await expect(page.getByText(/^Можна витратити в \S+ ≈/)).toBeVisible();
     await page.getByRole("button", { name: "Створити бюджет" }).click();
     await expect(page).toHaveURL(/#\/planning\/budget$/);

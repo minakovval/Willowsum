@@ -52,11 +52,11 @@ const change = (tone: Change["tone"], direction: "up" | "down", amount: string, 
 
 describe("DS-01@poc AC25: the difference column against the average", () => {
   const rows: [string, string, Change, string][] = [
-    ["Продукти", "gain-soft", change("gain-soft", "down", "-50.00", "8.1"), "▼ 50,00 €"],
-    ["Кафе і ресторани", "gain", change("gain", "down", "-60.00", "15.0"), "▼ 60,00 €"],
-    ["Пальне", "loss-soft", change("loss-soft", "up", "10.00", "5.6"), "▲ 10,00 €"],
-    ["Транспорт", "loss", change("loss", "up", "10.00", "20.0"), "▲ 10,00 €"],
-    ["Рівно 10,0 %", "loss-soft", change("loss-soft", "up", "62.00", "10.0"), "▲ 62,00 €"],
+    ["Продукти", "gain-soft", change("gain-soft", "down", "-50.00", "8.1"), "▼ 50 €"],
+    ["Кафе і ресторани", "gain", change("gain", "down", "-60.00", "15.0"), "▼ 60 €"],
+    ["Пальне", "loss-soft", change("loss-soft", "up", "10.00", "5.6"), "▲ 10 €"],
+    ["Транспорт", "loss", change("loss", "up", "10.00", "20.0"), "▲ 10 €"],
+    ["Рівно 10,0 %", "loss-soft", change("loss-soft", "up", "62.00", "10.0"), "▲ 62 €"],
   ];
   it.each(rows)("DS-01@poc AC25: %s — arrow, amount and percent in the %s step", (_n, step, c, text) => {
     const { container } = ui(<ChangeCell change={c} />);

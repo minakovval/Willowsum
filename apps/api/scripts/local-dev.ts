@@ -73,6 +73,10 @@ import {
   parseLocalDevArgs,
   parsePidsFile,
   parsePrompt,
+  childExit,
+  placesDir,
+  placesDownload,
+  placesEnv,
   assertFreshAllowed,
   pickRolePorts,
   processIdentity,
@@ -271,7 +275,8 @@ interface Running {
 }
 const running: Running[] = [];
 
-function start(name: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): Running {
+/** `optional`: a helper the app does not need; its end stops nothing, a failure shows its last line. */
+function start(name: string, args: string[], cwd: string, env: NodeJS.ProcessEnv, optional = false): Running {
   const log = path.join(logDir, `${name}.log`);
   const out = createWriteStream(log, { mode: 0o600 });
   // Own process group: Ctrl+C reaches only this script, which stops the children in order. Each child watches
@@ -287,7 +292,9 @@ function start(name: string, args: string[], cwd: string, env: NodeJS.ProcessEnv
   const entry: Running = { name, child, log, exited: false };
   child.on("exit", (code) => {
     entry.exited = true;
-    if (!stopRequested) {
+    const meaning = childExit(code, optional, stopRequested);
+    if (meaning === "report") console.log(logTail(log).trim().split("\n").at(-1) ?? `${name} failed`);
+    else if (meaning === "stop") {
       console.error(`\n${name} stopped (exit ${code}); see ${shown(log)}`);
       void stop(1);
     }
@@ -560,6 +567,7 @@ try {
       kmsKeyFile: settings.kmsKeyFile,
       ...roleMailSink(role, settings),
       ...roleErasure(role, settings, devUrl),
+      placesDir: placesDir(settings.stateDir),
     });
     const entry = start(role, [path.join(apiDir, "src/main.ts"), "--role", role], apiDir, env);
     await waitReady(`http://${LOCAL_HOST}:${ports[role]}/health/ready`, entry);
@@ -576,6 +584,9 @@ try {
     webEnv(process.env, ports.api),
   );
   await waitReady(`${web}/v1/meta`, webEntry);
+  // BUD-14: the base of places comes in the background; the app neither waits for it nor needs it.
+  const places = placesDownload(process.env, repoDir, settings.stateDir);
+  if (places) start("places", places, repoDir, placesEnv(process.env), true);
 } catch (error) {
   console.error(`local:dev: ${(error as Error).message}`);
   await stop(1);

@@ -174,7 +174,7 @@ describe("BUD-19@poc S-143 «Борги»", () => {
     expect(within(summary).getByText("приблизно · Курс недоступний · 1")).toBeTruthy();
   });
 
-  it("BUD-19@poc AC9: «›» of the debt row opens that account's settings in «Гроші»; no «›» in the page heading", async () => {
+  it("BUD-19@poc AC9: «›» of the debt row opens the card of that account in «Гроші»; no «›» in the page heading", async () => {
     renderAt("#/planning/debts", withDebts([loan]).client);
     const row = (await screen.findByText("Автокредит")).closest("tr")!;
     expect(plain(within(row).getByText(/4 100,00/).textContent)).toBe("4 100,00 €");
@@ -184,14 +184,12 @@ describe("BUD-19@poc S-143 «Борги»", () => {
     expect(within(row).queryByRole("button", { name: "Ще дії" })).toBeNull();
     const open = within(row).getByRole("link", { name: "Відкрити рахунок «Автокредит»" });
     expect(open.textContent).toBe("Відкрити рахунок");
-    expect(open.getAttribute("href")).toBe(`#/money/accounts/${LOAN}/settings`);
+    expect(open.getAttribute("href")).toBe(`#/money/accounts/${LOAN}`);
     expect(heading().parentElement!.querySelector("a, button")).toBeNull();
     expect(within(screen.getByRole("main")).queryByText(/Активи/)).toBeNull();
     window.location.hash = open.getAttribute("href")!;
-    await waitFor(() => expect(heading().textContent).toBe("Налаштування рахунку"));
-    expect(
-      within(screen.getByRole("navigation", { name: "Хлібні крихти" })).getByText("Рахунки"),
-    ).toBeTruthy();
+    const crumbs = await screen.findByRole("navigation", { name: "Хлібні крихти" });
+    expect(within(crumbs).getByText("Рахунки")).toBeTruthy();
   });
 
   it.each([
@@ -219,6 +217,9 @@ describe("BUD-19@poc S-143 «Борги»", () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole("tablist")).toBeNull();
+    // ux-guide 11.9: the title says once that there are none; the page subtitle names what the page holds.
+    expect(screen.getByText("Кредити, кредитні картки й позики з «Гроші › Рахунки»")).toBeTruthy();
+    expect(screen.queryByText(/ще немає/)).toBeNull();
     const add = screen.getByRole("link", { name: "Додати рахунок" });
     expect(add.getAttribute("href")).toBe("#/money/accounts/new?type=loan");
     window.location.hash = add.getAttribute("href")!;
@@ -457,7 +458,7 @@ describe("BUD-19@poc S-144 «План погашення»", () => {
     expect(api.calls.find((c) => c.path === `/v1/debts/${VISA}/scenario`)?.body).toEqual({});
   });
 
-  it("BUD-19@poc FR 1: the debt has «Додатковий платіж / міс.», «Додати разовий платіж», «Як рахуємо» and the link to the account's settings", async () => {
+  it("BUD-19@poc FR 1: the debt has «Додатковий платіж / міс.», «Додати разовий платіж», «Як рахуємо» and the link to the card of the account", async () => {
     renderTab("plan", planApi().client);
     await screen.findByText("Погашення через 26 міс.");
     expect(field(/Додатковий платіж/)).toBeTruthy();
@@ -470,8 +471,8 @@ describe("BUD-19@poc S-144 «План погашення»", () => {
     fireEvent.click(how);
     expect(tip.hidden).toBe(false);
     expect(how.parentElement!.textContent).toContain("Результат");
-    expect(screen.getByRole("link", { name: "Налаштування рахунку" }).getAttribute("href")).toBe(
-      `#/money/accounts/${VISA}/settings`,
+    expect(screen.getByRole("link", { name: /^Відкрити рахунок «/ }).getAttribute("href")).toBe(
+      `#/money/accounts/${VISA}`,
     );
   });
 
@@ -503,6 +504,41 @@ describe("BUD-19@poc S-144 «План погашення»", () => {
     const chart = screen.getByRole("img", { name: /Графік залишку боргу/ });
     expect(chart.querySelectorAll("path")).toHaveLength(2);
     expect(api.calls.some((c) => c.method === "PUT" || c.method === "PATCH")).toBe(false);
+  });
+
+  it("BUD-19@poc FR 6, guide: a disabled «Додати до запланованих витрат» says why in visible text tied to it", async () => {
+    renderTab("plan", planApi().client);
+    await screen.findByText("Погашення через 26 міс.");
+    const planned = screen.getByRole("checkbox", { name: /Додати до запланованих витрат/ });
+    const reason = screen.getByText("Щоб увімкнути, вкажіть додатковий платіж на місяць.");
+    expect(planned.getAttribute("aria-describedby")).toBe(reason.id);
+    fireEvent.change(field(/Додатковий платіж/), { target: { value: "100" } });
+    await waitFor(() => expect((planned as HTMLInputElement).disabled).toBe(false));
+    expect(screen.queryByText("Щоб увімкнути, вкажіть додатковий платіж на місяць.")).toBeNull();
+    expect(planned.getAttribute("aria-describedby")).toBeNull();
+  });
+
+  it("BUD-19@poc FR 4: the legend names «Сценарій» only when that line is drawn", async () => {
+    const api = planApi({
+      [scenarioPath(VISA)]: (call: { body?: unknown }) => ({
+        status: 200,
+        body:
+          call.body && "extraMonthly" in (call.body as object)
+            ? {
+                base: visa.base,
+                scenario: calc(17, "2028-04", "946.99", [["2027-01", "4650.00"]]),
+                saving: { months: 9, interest: at("502.38") },
+              }
+            : { base: visa.base, scenario: visa.base, saving: null },
+      }),
+    });
+    renderTab("plan", api.client);
+    await screen.findByText("Погашення через 26 міс.");
+    const legend = () => document.querySelector<HTMLElement>(".debts-legend")!.textContent;
+    expect(legend()).not.toContain("Сценарій");
+    fireEvent.change(field(/Додатковий платіж/), { target: { value: "100" } });
+    await screen.findByText("Погашення через 17 міс.");
+    expect(legend()).toContain("Сценарій");
   });
 
   it("BUD-19@poc EC5: a one-off payment is sent as a month and a decimal string; a one-off above the balance is capped with a hint", async () => {

@@ -21,7 +21,7 @@ export {
   CategoryDisc,
   isCategoryIcon,
 } from "./icons/CategoryIcon.tsx";
-export type { CategoryIconName } from "./icons/CategoryIcon.tsx";
+export type { CategoryCard, CategoryIconName } from "./icons/CategoryIcon.tsx";
 export { BrandMark, Wordmark } from "./brand/Mark.tsx";
 export {
   ThemeProvider,
@@ -74,6 +74,7 @@ export { PartialDataBanner } from "./states/PartialDataBanner.tsx";
 export type { PartialDataBannerProps } from "./states/PartialDataBanner.tsx";
 export type { StateAction } from "./states/StateAction.tsx";
 export { Skeleton, SkeletonShapes } from "./skeleton/Skeleton.tsx";
+export { LoadingScope, useLoadingNotice } from "./skeleton/useLoadingNotice.tsx";
 export type { SkeletonProps, SkeletonVariant } from "./skeleton/Skeleton.tsx";
 export { ColumnPicker } from "./columns/ColumnPicker.tsx";
 export { ListToolbarControls, useStoredColumns } from "./toolbar/ListToolbarControls.tsx";
@@ -116,6 +117,8 @@ export type {
   DialogSize,
   DialogTone,
 } from "./dialog/Dialog.tsx";
+export { GuardedDialog } from "./dialog/GuardedDialog.tsx";
+export type { Unsaved } from "./dialog/GuardedDialog.tsx";
 export { FormDialog, FormMore } from "./dialog/FormDialog.tsx";
 export type {
   FormDialogField,
@@ -147,6 +150,11 @@ export { DecisionList } from "./decisions/DecisionList.tsx";
 export type { DecisionItem, DecisionListProps } from "./decisions/DecisionList.tsx";
 export { AmountField, Field } from "./field/Field.tsx";
 export { currencyPlaces } from "./field/amount.ts";
+export { findAmountInPaste, oneLine, readAmountText } from "./field/amountText.ts";
+export { amountErrorText, markedAmount, useAmountPaste } from "./field/amountPaste.ts";
+export { overLimit } from "./field/graphemes.ts";
+export { FieldError } from "./field/FieldError.tsx";
+export { parsePercent } from "./field/percent.ts";
 export { DateField } from "./field/DateField.tsx";
 export type { DateChip, DateFieldProps } from "./field/DateField.tsx";
 export type { AmountFieldProps, FieldProps } from "./field/Field.tsx";

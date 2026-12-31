@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useI18n } from "@willowsum/i18n";
-import { Dialog, Field, Segmented } from "@willowsum/ui";
+import { Dialog, Field, overLimit, Segmented } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
 import type { Recipe, RecipeProblem } from "./recipeModel.ts";
 import { saveTemplate, type Failed, type FormatSignature } from "./rulesApi.ts";
@@ -33,6 +33,7 @@ export function SaveTemplateDialog(props: {
   const save = async () => {
     const trimmed = name.trim();
     if (trimmed === "") return setEmpty(true);
+    if (overLimit(trimmed, NAME_MAX) > 0) return;
     setBusy(true);
     setFailure(null);
     const o = await settled(
@@ -102,6 +103,7 @@ export function SaveTemplateDialog(props: {
         />
         <Segmented
           legend={t("importRules.save.scope")}
+          legendVisible
           value={scope}
           onChange={(v) => setScope(v === "space" ? "space" : "account")}
           options={[

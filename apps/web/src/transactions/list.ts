@@ -1,7 +1,7 @@
+import { categoryIndex } from "../categories/look.ts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ApiClient, paths } from "@willowsum/api-contract";
 import {
-  isIconName,
   PAGE_SIZES,
   type PageSize,
   type TransactionCategory,
@@ -9,8 +9,8 @@ import {
   type TransactionSort,
 } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
-import { useReviewCount } from "./reviewCount.ts";
-import { rowCategoryId } from "./rowCategory.ts";
+import { useReviewWaiting } from "./reviewCount.ts";
+import { isRefund, rowCategoryId } from "./rowCategory.ts";
 import { filterParams, isTxFilters, NO_FILTERS, type FilterNames, type TxFilters } from "./filters.ts";
 
 /**
@@ -24,9 +24,6 @@ export type ListSummary = ListAnswer["summary"];
 export type SummaryTotal = ListSummary["income"];
 type Account =
   paths["/v1/accounts"]["get"]["responses"]["200"]["content"]["application/json"]["items"][number];
-type CategoryGroups =
-  paths["/v1/categories"]["get"]["responses"]["200"]["content"]["application/json"]["groups"];
-
 /** What the list keeps when the user leaves and comes back (DAT-01@PoC FR 7, AC1): page, size, sort, search, filters. */
 export interface ListView {
   page: number;
@@ -97,6 +94,8 @@ export interface ListRow {
   readonly item: TransactionItem;
   readonly category: TransactionCategory | null;
   readonly account: string | undefined;
+  /** An inflow in an expense category: the type reads «повернення» (FIN-03@PoC FR 13). */
+  readonly refund: boolean;
   /** IMP-04@main-flows AC12: a side of an open «Можливий дубль» pair — found by the search or stored by an import. */
   readonly possibleDuplicate: boolean;
 }
@@ -146,22 +145,6 @@ export async function accountNames(api: ApiClient): Promise<Map<string, string>>
   return names;
 }
 
-/** The category tree: a category's name, its icon and the tone of its group (the chart palette, 1–8). */
-export function categoryIndex(groups: CategoryGroups): Map<string, TransactionCategory> {
-  const out = new Map<string, TransactionCategory>();
-  groups.forEach((g, i) => {
-    const tone = g.kind === "service" ? "transfer" : (((i % 8) + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8);
-    for (const c of g.categories)
-      out.set(c.id, {
-        name: c.name,
-        icon: isIconName(c.icon) ? c.icon : undefined,
-        categoryIcon: c.icon,
-        tone,
-      });
-  });
-  return out;
-}
-
 /** The filter of the list as the server takes it: the search and the filters (also DAT-03 FR 1 «усі за фільтром»). */
 export function listFilter(view: Pick<ListView, "search" | "filters">): string[] {
   const query = view.search.trim();
@@ -201,6 +184,7 @@ export async function loadPage(api: ApiClient, view: ListView): Promise<Loaded<L
     return {
       item,
       category: id ? (index.get(id) ?? null) : null,
+      refund: isRefund(item, tree.data.groups),
       account: names.get(item.accountId),
       possibleDuplicate: doubtful.has(item.id),
     };
@@ -257,7 +241,7 @@ export function useTransactionsPage(view: ListView): {
 export function useTabCounts(): { review: number | null; pairs: number | null } {
   const api = useAuthApi();
   // BUD-12@PoC FR 2: the same number as on «Транзакції» of the side menu, changed by the actions of the queue.
-  const review = useReviewCount(false);
+  const review = useReviewWaiting(false);
   const [pairs, setPairs] = useState<number | null>(null);
   useEffect(() => {
     let live = true;

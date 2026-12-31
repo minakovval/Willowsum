@@ -1,9 +1,10 @@
 import { useCallback, useState } from "react";
 import { useT } from "@willowsum/i18n";
-import { Toast, type ToastTone } from "@willowsum/ui";
+import { type ToastTone } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
 import { UNDO_KEYS, useUndoToastKeys } from "../toast/useUndoToastKeys.ts";
 import { announceRestored, clearDeleted, restoreTransaction, useDeleted, useDeletedSeq } from "./deleted.ts";
+import { AppToast } from "../toast/AppToast.tsx";
 
 /**
  * DS-03@PoC AC10 (UI part; the server is #1091): «Транзакцію видалено» with the one action «Відмінити», which calls
@@ -43,7 +44,7 @@ export function DeletedToast() {
 
   if (deleted)
     return (
-      <Toast
+      <AppToast
         key={deleted.id + deleted.restorableUntil}
         text={t("tx.deleted.toast")}
         closeLabel={t("shell.close")}
@@ -58,7 +59,7 @@ export function DeletedToast() {
     );
   if (note)
     return (
-      <Toast
+      <AppToast
         key={note.key}
         text={note.text}
         tone={note.tone}

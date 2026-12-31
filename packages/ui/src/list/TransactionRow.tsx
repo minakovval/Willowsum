@@ -2,7 +2,7 @@ import { formatDate, useI18n, type Locale, type MessageKey, type Translate } fro
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import { Badge, type BadgeTone } from "../badge/Badge.tsx";
 import { Button } from "../button/Button.tsx";
-import { CategoryGlyph } from "../icons/CategoryIcon.tsx";
+import { CategoryDisc, CategoryGlyph, type CategoryCard } from "../icons/CategoryIcon.tsx";
 import { Icon, type IconName } from "../icons/Icon.tsx";
 import { IconButton } from "../icons/IconButton.tsx";
 import { useHideAmounts } from "../privacy/HideAmounts.tsx";
@@ -19,9 +19,13 @@ import {
   type RowOpen,
 } from "./rowParts.tsx";
 
-/** The category of a transaction: its name, an icon on a coloured circle (chart palette tone 1–8, or the service «Переказ»). */
+/**
+ * The category of a transaction: its name and its circle — `card`, the colour and icon of the category itself
+ * (BUD-01@PoC FR 10); without it (the gallery) an icon on a chart palette tone 1–8 or the service «Переказ».
+ */
 export interface TransactionCategory {
   name: string;
+  card?: CategoryCard | undefined;
   icon?: IconName | undefined;
   /** The category's icon name as the data has it (BUD-01@PoC FR 10); design v2 draws it. */
   categoryIcon?: string | undefined;
@@ -29,12 +33,13 @@ export interface TransactionCategory {
 }
 
 /** The type of a transaction as the list tags it. */
-export type TransactionType = "expense" | "income" | "transfer";
+export type TransactionType = "expense" | "income" | "transfer" | "refund";
 
 const TYPE_TEXT: Record<TransactionType, MessageKey> = {
   expense: "transactionRow.type.expense",
   income: "transactionRow.type.income",
   transfer: "transactionRow.type.transfer",
+  refund: "transactionRow.type.refund",
 };
 
 export interface TransactionRowProps extends RowOpen {
@@ -111,31 +116,35 @@ export function CategoryChip({ category }: { category: TransactionCategory | nul
   const { t } = useI18n();
   const nameRef = useRef<HTMLSpanElement>(null);
   const cut = useIsCut([nameRef], category?.name ?? "");
+  const { triggerProps, tooltip } = useTooltip(category?.name ?? "", cut);
   if (!category)
     return <span className="ws-tx-category ws-tx-category-none">{t("transactionRow.uncategorized")}</span>;
   const fallback = category.icon ?? "other";
-  // A cut chip lies above the row's link, for its title: a click on it is handed on to that link.
+  // A cut chip lies above the row's link, for its tooltip: a click on it is handed on to that link.
   const openRow = (e: MouseEvent<HTMLSpanElement>) => {
     if (e.currentTarget.closest(".ws-row-open")) return;
     const row = e.currentTarget.closest(".ws-dtable-row, .ws-tx-row");
     row?.querySelector(".ws-row-open")?.dispatchEvent(new window.MouseEvent("click", e.nativeEvent));
   };
   return (
-    <span
-      className="ws-tx-category"
-      title={cut ? category.name : undefined}
-      onClick={cut ? openRow : undefined}
-    >
-      <span className="ws-tx-category-dot" data-tone={category.tone ?? "transfer"} aria-hidden="true">
-        {category.categoryIcon === undefined ? (
-          <Icon name={fallback} size={16} />
-        ) : (
-          <CategoryGlyph category={category.categoryIcon} fallback={fallback} />
-        )}
-      </span>
+    <span {...triggerProps} className="ws-tx-category" onClick={cut ? openRow : undefined}>
+      {category.card ? (
+        <span className="ws-tx-category-dot" data-tone="card" aria-hidden="true">
+          <CategoryDisc {...category.card} />
+        </span>
+      ) : (
+        <span className="ws-tx-category-dot" data-tone={category.tone ?? "transfer"} aria-hidden="true">
+          {category.categoryIcon === undefined ? (
+            <Icon name={fallback} size={16} />
+          ) : (
+            <CategoryGlyph category={category.categoryIcon} fallback={fallback} />
+          )}
+        </span>
+      )}
       <span ref={nameRef} className="ws-tx-category-name">
         {category.name}
       </span>
+      {tooltip}
     </span>
   );
 }

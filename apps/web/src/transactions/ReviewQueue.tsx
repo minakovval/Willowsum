@@ -1,3 +1,4 @@
+import { cardOf } from "../categories/look.ts";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   formatDate,
@@ -22,7 +23,6 @@ import {
   IconButton,
   Progress,
   Skeleton,
-  Toast,
   type CategoryChoice,
   type ToastTone,
 } from "@willowsum/ui";
@@ -33,7 +33,7 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import type { Loaded, TransactionItem } from "./list.ts";
 import { QuickCategory } from "./NewTransactionDialog.tsx";
 import { loadRuleQuestion, RuleQuestion, type Question } from "./RuleQuestion.tsx";
-import { refreshReviewCount, useReviewCount, useReviewSum } from "./reviewCount.ts";
+import { refreshReviewCount, useDoubtfulCount, useReviewCount, useReviewSum } from "./reviewCount.ts";
 import {
   confirmCard,
   frequentFor,
@@ -64,6 +64,7 @@ import {
   type ReviewGroup,
   type ReviewGroups,
 } from "./review.ts";
+import { AppToast } from "../toast/AppToast.tsx";
 
 /**
  * BUD-12@PoC b) (wave 2, row 121): S-058 «До розбору», the tab of «Гроші → Транзакції» (canvas PocMoneyReview,
@@ -105,6 +106,7 @@ export function ReviewQueue() {
   const { t, locale } = useI18n();
   const api = useAuthApi();
   const count = useReviewCount(false);
+  const doubtful = useDoubtfulCount();
   const sum = useReviewSum();
   const [attempt, setAttempt] = useState(0);
   const [base, setBase] = useState<Loaded<Base>>({ kind: "loading" });
@@ -197,7 +199,7 @@ export function ReviewQueue() {
   const confirmed = (n: number) => setDone((d) => Math.max(0, d + n));
 
   const toastView = toast ? (
-    <Toast
+    <AppToast
       key={toast.key}
       text={toast.text}
       tone={toast.tone}
@@ -233,6 +235,15 @@ export function ReviewQueue() {
       onClose={() => setDecided(null)}
     />
   ) : null;
+
+  // BUD-12@PoC FR 13: nothing is «розібрано» while a doubtful pair still waits above.
+  if (left === 0 && doubtful > 0)
+    return (
+      <div className="review">
+        {questionView}
+        {toastView}
+      </div>
+    );
 
   if (left === 0)
     return (
@@ -398,16 +409,7 @@ export function choicesOf(
       title: g.name,
       categories: g.categories
         .filter((c) => !c.hidden)
-        .map((c) => {
-          const shown = categories.byId.get(c.id);
-          const tone = shown?.tone;
-          return {
-            value: c.id,
-            label: c.name,
-            color: typeof tone === "number" ? `chart-cat-${tone}` : "chart-transfer",
-            icon: shown?.icon ?? "budget",
-          };
-        }),
+        .map((c) => ({ value: c.id, label: c.name, card: cardOf(c) })),
     }));
 }
 

@@ -13,7 +13,14 @@ import {
 } from "@willowsum/ui";
 import { useAuthApi } from "../../auth/api.ts";
 import { AppLayout } from "../../pages/AppLayout.tsx";
-import { childPath, importPath, suggestionsOriginOf, TRANSACTIONS } from "../../routing/routes.ts";
+import {
+  childPath,
+  importPath,
+  rootOf,
+  sectionOf,
+  suggestionsOriginOf,
+  TRANSACTIONS,
+} from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
 import { useDocumentTitle } from "../../useDocumentTitle.ts";
 import { deleteHistoryFile } from "../history/api.ts";
@@ -56,7 +63,9 @@ export function SuggestionsPage() {
       <div className="sug-page">
         <nav className="ws-breadcrumbs" aria-label={t("shell.breadcrumbs")}>
           <ol>
-            <li>{t("shell.nav.money")}</li>
+            <li>
+              <a href={hrefFor(rootOf(sectionOf(TRANSACTIONS)).path)}>{t("shell.nav.money")}</a>
+            </li>
             <li>
               <a href={hrefFor(TRANSACTIONS.path)}>{t(TRANSACTIONS.label)}</a>
             </li>
@@ -221,7 +230,7 @@ function Body() {
     setDeleteError(undefined);
     const o = await deleteHistoryFile(api, run.batchId);
     setBusy(false);
-    if (!o.ok) return setDeleteError(t("rules.error.action"));
+    if (!o.ok) return setDeleteError(t("suggestions.history.delete.error"));
     setOpen({ kind: "none" });
     setTouched(new Map());
     setEdits(new Map());
@@ -332,7 +341,8 @@ function Body() {
                       variant={id === step ? "tonal" : "quiet"}
                       size="sm"
                       current={id === step ? "step" : undefined}
-                      label={`${i + 1} ${t(`suggestions.step.${id}`)} ${id === "confident" ? confident.length : unsure.length}`}
+                      // The step's number and, apart from it, how many rules it has.
+                      label={`${i + 1}. ${t(`suggestions.step.${id}`)} · ${counted(t, locale, "suggestions.rule", id === "confident" ? confident.length : unsure.length)}`}
                       onClick={() => setChosenStep(id)}
                     />
                   </li>

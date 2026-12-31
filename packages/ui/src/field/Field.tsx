@@ -4,24 +4,20 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ClipboardEvent,
   type FocusEvent,
   type InputHTMLAttributes,
   type ReactNode,
 } from "react";
 import { currencySymbolOf, formatNumber, translate, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Icon } from "../icons/Icon.tsx";
 import { ReasonLock } from "../icons/ReasonLock.tsx";
 import { useTooltip } from "../tooltip/Tooltip.tsx";
 import { formatCompactNumber } from "../amount/compact.ts";
-import {
-  currencyPlaces,
-  displayAmount,
-  editAmount,
-  amountInPlaces,
-  parseAmountInput,
-  type AmountProblem,
-} from "./amount.ts";
-import { limitName, nameLength } from "./graphemes.ts";
+import { currencyPlaces, displayAmount, editAmount, amountInPlaces, type AmountProblem } from "./amount.ts";
+import { amountErrorText } from "./amountPaste.ts";
+import { findAmountInPaste, oneLine, readAmountText } from "./amountText.ts";
+import { FieldError } from "./FieldError.tsx";
+import { nameLength, overLimit } from "./graphemes.ts";
 import { useCurrencyZone, type CurrencyChoice } from "./CurrencyZone.tsx";
 
 export interface FieldProps {
@@ -34,7 +30,7 @@ export interface FieldProps {
   placeholder?: string | undefined;
   /** What to enter («До 999 999 999,99»); also the reason beside a disabled field. Replaced by `error`. */
   hint?: ReactNode;
-  /** What to do, without the word «Помилка» (the field adds it): «Введіть число, наприклад 3 000,00.» */
+  /** What to do, without the word «Помилка» (the field adds it): «Введіть суму числом, наприклад 1 200,50.» */
   error?: string | null | undefined;
   /** «*» in `loss` after the label and the word «обов’язкове поле» for screen readers; `aria-required`. */
   required?: boolean | undefined;
@@ -51,9 +47,11 @@ export interface FieldProps {
   /** Inside the field on the right in `ink-muted`: the unit or currency. Read after the label. */
   suffix?: ReactNode;
   /**
-   * The field takes no more characters than this. With `counter` (names: 40) they are counted as the servers count
-   * them (code points, DS-03@PoC FR 13), and a character is never cut in half: a 41st is not added, a longer paste
-   * keeps its first 40. Without it the limit is a technical one (the 200 characters the server takes for a search) in UTF-16 units.
+   * The limit of the text. Nothing is ever cut (CMP-02@ds FR 15, DS-05@PoC FR 12): the field keeps the whole text
+   * and says it is too long, and the consumer does not send it. With `counter` (names: 40) the characters are counted
+   * as the servers count them (code points, DS-03@PoC FR 13), the counter shows the excess and the error says by how
+   * much to shorten. Without it the limit is a technical one (the 200 characters the server takes for a search) in
+   * UTF-16 units.
    */
   maxLength?: number | undefined;
   /** With `maxLength`: the counter «32 / 40» inside the field on the right. */
@@ -63,6 +61,10 @@ export interface FieldProps {
   /** The label is read, not shown: only for the search field of a list toolbar (CMP-60), whose placeholder says what it searches. */
   labelHidden?: boolean | undefined;
   className?: string | undefined;
+  /** A paste the field's owner handles itself calls `preventDefault`. */
+  onPaste?: ((e: ClipboardEvent<HTMLInputElement>) => void) | undefined;
+  /** A short line under the field, said politely: what the field took from a pasted text. */
+  note?: string | null | undefined;
 }
 
 interface ViewProps extends Omit<FieldProps, "value" | "onChange" | "onBlur"> {
@@ -163,6 +165,8 @@ function FieldView({
   labelHidden = false,
   className,
   zone,
+  onPaste,
+  note,
 }: ViewProps) {
   const { t, locale } = useI18n();
   const autoId = useId();
@@ -171,13 +175,26 @@ function FieldView({
   const { inputRef, probeRef, fits } = useFits(text, !editing && text !== "");
   const abbreviated = !fits && !!short;
   const { triggerProps, tooltip } = useTooltip(full ?? text, !fits);
-  const invalid = !!error;
+  const showCounter = counter && maxLength !== undefined;
+  const over = showCounter ? overLimit(text, maxLength) : 0;
+  const shownError =
+    error ||
+    (over > 0
+      ? t("field.error.over", { field: label, over: formatNumber(locale, String(over)) })
+      : maxLength !== undefined && !showCounter && text.length > maxLength
+        ? t("field.error.tooLong", {
+            field: label,
+            count: formatNumber(locale, String(text.length)),
+            max: formatNumber(locale, String(maxLength)),
+          })
+        : null);
+  const invalid = !!shownError;
   const state = disabled ? "disabled" : readOnly ? "readonly" : invalid ? "error" : "default";
 
   const messageId = `${id}-message`;
   const suffixId = `${id}-suffix`;
   const counterId = `${id}-counter`;
-  const showCounter = counter && maxLength !== undefined;
+  const noteId = `${id}-note`;
   const length = maxLength === undefined ? 0 : nameLength(text);
   const counterText =
     maxLength === undefined
@@ -266,7 +283,6 @@ function FieldView({
           placeholder={placeholder}
           autoComplete={autoComplete}
           inputMode={numeric ? "decimal" : inputMode}
-          maxLength={showCounter ? undefined : maxLength}
           disabled={disabled}
           readOnly={readOnly}
           data-numeric={numeric || undefined}
@@ -275,21 +291,16 @@ function FieldView({
           aria-invalid={invalid || undefined}
           aria-describedby={ids(
             (invalid || !!hint) && messageId,
+            !!note && noteId,
             !!suffix && suffixId,
             showCounter && counterId,
             triggerProps?.["aria-describedby"],
           )}
           onChange={(e) => {
-            // A counted name has no `maxlength` attribute: the browser counts UTF-16 units and would stop a name of
-            // flags at 10 (the servers count code points: 20).
-            const next =
-              maxLength === undefined
-                ? e.target.value
-                : showCounter
-                  ? limitName(text, e.target.value, maxLength)
-                  : e.target.value.slice(0, maxLength);
-            onText?.(next);
+            // No `maxlength` attribute: it would cut a paste, and the browser counts UTF-16 units.
+            onText?.(e.target.value);
           }}
+          onPaste={onPaste}
           onFocus={focus}
           onBlur={blur}
           onMouseEnter={triggerProps?.onMouseEnter}
@@ -318,13 +329,18 @@ function FieldView({
       )}
       {/* The error is announced at once when it appears; the region exists before it is filled. */}
       <div className="ws-field-live" aria-live="assertive">
-        {invalid && (
-          <span className="ws-field-error" id={messageId}>
-            <Icon name="warning" size={16} />
-            <span>{`${t("field.error.word")} ${error}`}</span>
-          </span>
-        )}
+        {invalid && <FieldError id={messageId}>{shownError}</FieldError>}
       </div>
+      {/* No `role="status"`: a screen's own status line stays the only one. */}
+      {note !== undefined && (
+        <div className="ws-field-live" aria-live="polite">
+          {note && (
+            <span className="ws-field-hint" id={noteId}>
+              {note}
+            </span>
+          )}
+        </div>
+      )}
       {!invalid && hint && (
         <span className="ws-field-hint" id={messageId}>
           {disabled && <ReasonLock />}
@@ -404,12 +420,15 @@ export function AmountField({
   const places = placesProp ?? currencyPlaces(currency);
   const [draft, setDraft] = useState<string | null>(initialText ?? null);
   const [problem, setProblem] = useState<AmountProblem | null>(() =>
-    initialText === undefined ? null : parseAmountInput(initialText, locale, places).problem,
+    initialText === undefined ? null : readAmountText(initialText, locale, places, currency).problem,
   );
+  /** «Взято зі вставленого: …» until the person changes the text. */
+  const [taken, setTaken] = useState<string | null>(null);
   // A new currency checks the amount again against its digits (FIN-01 FR 3): «1200,5» stops being valid for JPY,
   // «1,234» refused for EUR becomes valid for KWD, «1200.50» becomes «1200». The value never keeps the old digits.
   // The field's own state is adjusted during render; the consumer hears of it once, after the render.
-  const [checkedFor, setCheckedFor] = useState(places);
+  const unit = `${currency}:${places}`;
+  const [checkedFor, setCheckedFor] = useState(unit);
   const [recheck, setRecheck] = useState<{ value: string | null; problem: AmountProblem | null } | null>(
     null,
   );
@@ -417,10 +436,11 @@ export function AmountField({
   /** Whether the field has the focus, and the value it reported last (#392 N3). */
   const [focused, setFocused] = useState(false);
   const [said, setSaid] = useState<string | null | undefined>(undefined);
-  if (checkedFor !== places) {
-    setCheckedFor(places);
+  if (checkedFor !== unit) {
+    setCheckedFor(unit);
+    setTaken(null);
     if (draft !== null) {
-      const parsed = parseAmountInput(draft, locale, places);
+      const parsed = readAmountText(draft, locale, places, currency);
       if (parsed.problem === null && problem !== null) setDraft(null);
       setProblem(parsed.problem);
       setSaid(parsed.value);
@@ -452,6 +472,7 @@ export function AmountField({
   const [seen, setSeen] = useState(value);
   if (seen !== value) {
     setSeen(value);
+    if (value !== said) setTaken(null);
     if (!focused && value !== said && draft !== null) {
       setDraft(null);
       setProblem(null);
@@ -470,7 +491,7 @@ export function AmountField({
       if (leaving) setDraft(null);
       return !!(error ?? problem);
     }
-    const parsed = parseAmountInput(draft, locale, places);
+    const parsed = readAmountText(draft, locale, places, currency);
     setProblem(parsed.problem);
     if (parsed.problem === null && leaving) setDraft(null);
     report(parsed.value, parsed.problem);
@@ -491,9 +512,31 @@ export function AmountField({
           places: formatNumber(locale, String(places)),
           currency: named === nameKey ? currency : named,
         })
-      : problem === "invalid"
-        ? t("field.amount.error.number", { example: displayAmount(locale, "3000", places).text })
+      : problem
+        ? amountErrorText(t, locale, places, currency, problem)
         : null;
+
+  // CMP-02@ds FR 12: from a longer pasted text only the amount is taken; what cannot be told stays as pasted.
+  const paste = (e: ClipboardEvent<HTMLInputElement>) => {
+    if (rest.disabled || rest.readOnly) return;
+    const pasted = e.clipboardData.getData("text");
+    const found = findAmountInPaste(pasted, locale, places, currency);
+    if (!found) return;
+    e.preventDefault();
+    if (found.kind === "taken") {
+      const next = editAmount(locale, found.value, places);
+      setDraft(next);
+      setProblem(null);
+      setTaken(next);
+      report(found.value, null);
+    } else {
+      const next = found.kind === "currency" ? "currency" : "invalid";
+      setDraft(oneLine(pasted));
+      setProblem(next);
+      setTaken(null);
+      report(null, next);
+    }
+  };
 
   return (
     <FieldView
@@ -503,7 +546,10 @@ export function AmountField({
       short={short}
       suffix={currencyChoice ? undefined : (suffix ?? currencySymbolOf(locale, currency))}
       zone={zone.zone ? { button: zone.zone, panel: zone.panel, start: zone.start } : undefined}
-      error={error ?? ownError}
+      // A text the field cannot read is said as that, never as an empty required field (CMP-02@ds FR 11).
+      error={ownError ?? error}
+      onPaste={paste}
+      note={taken === null ? null : t("field.amount.pasted", { value: taken })}
       onFocus={() => {
         setFocused(true);
         if (draft !== null) return;
@@ -512,7 +558,8 @@ export function AmountField({
       }}
       onText={(next) => {
         setDraft(next);
-        const parsed = parseAmountInput(next, locale, places);
+        setTaken(null);
+        const parsed = readAmountText(next, locale, places, currency);
         if (parsed.problem === null) {
           setProblem(null);
           report(parsed.value, null);

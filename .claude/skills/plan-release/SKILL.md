@@ -23,7 +23,7 @@ that names it runs a scratchpad script over `--coverage-json` and the release sa
 
 The release DoR is only §4a; every other file links it. Single sources — link, never restate:
 `docs/requirements/STANDARD.md` (А, Б, В, Г: attributes, quality criteria, what is checked when),
-`docs/process/sp.md` (SP, blind estimate, SP price, forecast), the register `docs/plans/owner-questions-later.md`,
+`docs/process/sp.md` (SP, blind estimate, SP price), the register `docs/plans/owner-questions-later.md`,
 `docs/process/release-acceptance.md` (goal, acceptance scenarios and pass), `docs/process/defects-and-debt.md`
 (S1–S3, tech debt, wave reserves), NFR-18 (security gates), NFR-07 + GRID-00 (widths).
 
@@ -44,12 +44,12 @@ release's `--move` batch PR; the tag `req-baseline-<key>` when §4a has passed.
 
 1. Volume is in **story points**; blind P10/P50/P90 estimate per planned row before it starts, then frozen
    (`sp.md` §2). Item counts are only a rough guide.
-2. Capacity of a wave and the forecast of every release in waves at P50 and P80: `sp.md` §3–4.
+2. Capacity of a wave: `sp.md` §3–4. Releases get no forecast in waves or dates (owner, 2026-12-30).
 3. **One reserve**, from the token journal: the share of the limit that the classes «дизайн» and «вимоги» took in the
    last waves; no fixed percentages (owner, 2026-12-18, proposal 9). Defects and tech debt are taken from the same
    reserve (`defects-and-debt.md` §4).
-4. A release is cut by user value (usable on its own), not by size; the «Хвиль» column is a forecast, not a limit.
-   Split a release only when it has two independent user outcomes.
+4. A release is cut by user value (usable on its own), not by size. Split a release
+   only when it has two independent user outcomes.
 
 ## 3. Order the releases
 
@@ -137,7 +137,7 @@ The plan is not ready while it has functional questions only the owner can answe
 ## 6. Write the plan
 
 `docs/plans/releases.md` (Ukrainian): «Створено / Оновлено», source (`--coverage` run and date, SP price, capacity and
-reserve), the release table `| № | Ключ | Реліз | Що входить | Пунктів (орієнтир) | SP | Хвиль (P50 / P80) |`, a
+reserve), the release table `| № | Ключ | Реліз | Що входить | Пунктів (орієнтир) | SP |`, a
 separate row «До розбору», «Що додається до DoD» per release (widths, dark theme, WCAG 2.2 AA, languages, limits,
 security gates), «Зовнішні умови», «Кандидати після останнього релізу», «Питання власнику» (link to the register,
 counts by type). Archive replaced plans (`docs/plans/archive/`) and mark replaced decisions «Замінено». One docs-only
@@ -155,7 +155,7 @@ node tools/pr-rules/index.mjs local --title "<the PR title>" --body-file <scratc
    (after §4 step 6). The release table in `00-general.md` is generated from the requirements, not edited by hand.
 2. `plan-wave` takes the release. At the release's start, the tag `req-baseline-<key>` (§4a); changes after it:
    STANDARD.md Г2.
-3. Every wave ends with the light tag `wave-N` and the wave report: `plan-wave` §7. GitHub Releases exist only for
+3. A wave ends without a tag or report; a release ends with the summary of `plan-wave` §7. GitHub Releases exist only for
    `release-<key>`; its notes cover the PRs since the previous `release-*` tag (the first release: from the start of
    history). `tools/wave-notes` (run by `.github/workflows/tag-notes.yml`) knows two tag families (`wave-N` ordered by
    N, `release-<key>` ordered by `releases.md`) and looks for the previous tag only in the same family. The version in

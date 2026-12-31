@@ -9,6 +9,7 @@ import { makeRule, type Because, type Rule } from "../facts/rule.ts";
 import type { LedgerRecord } from "../ledger.ts";
 import type { ParsedNumber } from "../numbers/parse.ts";
 import { chainDoubts, rowOrder, type DateColumn } from "./chain.ts";
+import { sideOfType } from "./type-words.ts";
 import { sideOfHeader, sideOfWord, type Side, type WordSide } from "./words.ts";
 
 /** A column with more distinct values than this is not read as operation types: the table is read by its signs. */
@@ -193,6 +194,14 @@ function singleDrafts(input: DirectionInput, words: readonly Draft["word"][]): D
     return isMinus(cell.sign) ? "out" : "in";
   });
   const indicated = new Set(said.filter((side) => side !== null));
+  // Only what comes in is signed: an unsigned amount beside it is suggested as an expense. Without a balance only:
+  // where one is printed, the two readings of the whole table stay as they are.
+  const plusOnly =
+    input.opening === null &&
+    input.closing === null &&
+    input.rows.every((row) => row.balance === null) &&
+    cells.some((cell) => cell?.sign === "plus-sign") &&
+    cells.every((cell) => !cell || (cell.sign !== "minus" && cell.sign !== "parentheses"));
   const [only] = indicated;
   const plainSide = indicated.size === 1 ? other(only!) : null;
   // A minus repeats a mark only when every row of that mark has it; otherwise it may reverse the row.
@@ -211,6 +220,7 @@ function singleDrafts(input: DirectionInput, words: readonly Draft["word"][]): D
     if (!cell) draft.marks.push("direction-not-stated");
     else if (word === "neutral") draft.marks.push("check-side");
     else if (word === "unknown") draft.marks.push("unknown-word");
+    else if (!marked && plusOnly && cell.sign === null && !cell.value.isZero()) draft.side = "out";
     else if (!marked) draft.side = cell.value.isNegative() ? "out" : "in";
     else if (word === null) {
       draft.side = said[i] ?? plainSide;
@@ -532,7 +542,8 @@ function tableRule(
   const value = byChain ?? byEnds;
   // A source that rules the value out, a broken chain too, leaves the field open.
   const agreed = value !== null && (chain?.has(value) ?? true) && (ends?.includes(value) ?? true);
-  const likely = [...alive].length === 1 ? [...alive][0] : ends?.length === 1 ? ends[0] : "as-marked";
+  const named = expensesOnly(input, drafts) ? "reversed" : "as-marked";
+  const likely = [...alive].length === 1 ? [...alive][0] : ends?.length === 1 ? ends[0] : named;
   const order = likely === "reversed" ? (["reversed", "as-marked"] as const) : choices;
   const because: Because = input.headerContradicts ? "header-contradicts" : "no-proof";
   const proven = agreed
@@ -544,6 +555,16 @@ function tableRule(
     holds: alive.size > 0,
     byEnds: agreed && byEnds === value,
   };
+}
+
+/**
+ * One column of amounts without any sign or word under a header that names expenses: «reversed» is offered first. It only
+ * orders the two variants (FR 5).
+ */
+function expensesOnly(input: DirectionInput, drafts: readonly Draft[]): boolean {
+  if (input.headers.length !== 1) return false;
+  const side = input.headerSides ? input.headerSides[0] : sideOfHeader(input.headers[0]!);
+  return side === "out" && drafts.every((draft) => !draft.sign && !draft.word);
 }
 
 interface GroupVerdict {
@@ -796,6 +817,22 @@ function assertRows(input: DirectionInput): void {
     throw new DirectionError("DIRECTION_INPUT_INVALID");
 }
 
+/**
+ * Whether the balances prove the rows one by one while no side per type fits them: «Transfer» both ways. One answer for
+ * such a type would sign some of its rows against the printed balances, so the rows are read by the balances (FR 5).
+ */
+function typesHoldBothSides(input: DirectionInput, drafts: readonly Draft[]): boolean {
+  if (!hasChain(input)) return false;
+  const types = input.rows.map((row, i) => row.type?.trim() || ` ${i}`);
+  if (groupsByChain(input, drafts, types).holding.length > 0) return false;
+  const { holding } = groupsByChain(
+    input,
+    drafts,
+    drafts.map((_, row) => ` ${row}`),
+  );
+  return holding.length > 0 && holding.every(({ strong }) => strong);
+}
+
 /** The rows before any rule, and what the direction is read from. */
 function readRows(input: DirectionInput) {
   assertRows(input);
@@ -811,14 +848,15 @@ function readRows(input: DirectionInput) {
   const amounts = input.rows.flatMap((row) => row.cells[0] ?? []).filter((cell) => !cell.value.isZero());
   // Amounts that all have one sign: the sign tells no two rows apart.
   const alike = !pair && new Set(amounts.map((cell) => cell.value.isNegative())).size === 1;
+  const drafts = pair ? columnDrafts(input) : singleDrafts(input, words);
   const byType =
     !pair &&
     !marked &&
     values.size > 0 &&
     !typed &&
     values.size <= MAX_TYPE_VALUES &&
-    !amounts.some((cell) => cell.value.isNegative());
-  const drafts = pair ? columnDrafts(input) : singleDrafts(input, words);
+    !amounts.some((cell) => cell.value.isNegative()) &&
+    !typesHoldBothSides(input, drafts);
   checkTypeWords(input, drafts);
   return { pair, values, marked, alike, byType, drafts };
 }
@@ -937,7 +975,8 @@ export function decideDirection(input: DirectionInput): Direction {
       const byEnds = ends?.proven.get(name);
       const side = byChain ?? byEnds;
       const suggested = ends?.suggested.get(name);
-      const likely = side ?? chain.likely.get(name) ?? suggested ?? "out";
+      const hinted = sideOfType(name);
+      const likely = side ?? chain.likely.get(name) ?? suggested ?? hinted ?? "out";
       // Balances that nothing adds up to, or that give the other side, stop the chain's proof.
       const agreed =
         side !== undefined && ends?.fits !== 0 && (suggested ?? side) === side && chain.allows(name, side);

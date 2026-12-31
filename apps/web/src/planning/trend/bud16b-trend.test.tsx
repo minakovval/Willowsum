@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
-import { HideAmountsProvider } from "@willowsum/ui";
+import { HideAmountsProvider, colors } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../../auth/api.ts";
 import { fakeApi, plain, problem, resetAuthState, type Reply } from "../../auth/testing.tsx";
@@ -237,11 +237,34 @@ describe("BUD-06@poc FR 7: S-133 «Тренд»", () => {
     expect(document.querySelector("[data-chart-summary]")!.textContent).toBeTruthy();
   });
 
+  it("DS-04@poc FR 2: every amount of the trend table is in whole units, «Факт − план» too", async () => {
+    open({});
+    await bars();
+    const cells = within(screenTable()).getAllByRole("cell");
+    const amounts = cells.map((c) => plain(c.textContent)).filter((text) => text.includes("€"));
+    expect(amounts.length).toBeGreaterThan(0);
+    for (const text of amounts) expect(text).not.toMatch(/\d,\d/);
+  });
+
+  it("DS-04@poc FR 2: «Факт − план» below one unit reads «менше 1 €» with the direction, an exact zero «– 0 €»", async () => {
+    const spent: Record<string, string> = {
+      "2026-10": "3000.40",
+      "2026-09": "2999.60",
+      "2026-08": "3000.00",
+    };
+    open({ over: (p) => (spent[p] ? { spent: money(spent[p]) } : {}) });
+    const table = await screen.findByRole("table");
+    const row = (name: RegExp) => plain(within(table).getByRole("row", { name }).textContent);
+    expect(row(/Жовтень 2026/)).toContain("▲ менше 1 €зросло на менше 1 євро");
+    expect(row(/Вересень 2026/)).toContain("▼ менше 1 €знизилось на менше 1 євро");
+    expect(row(/Серпень 2026/)).toContain("– 0 €");
+  });
+
   it("BUD-06@poc FR 7: «Факт − план» shows the arrow and the amount, and «—» for a month without a plan", async () => {
     open({ over: (p) => (p === "2026-10" ? { plan: null } : {}) });
     await bars();
     const row = (name: RegExp) => within(screenTable()).getByRole("row", { name });
-    expect(plain(row(/Березень 2026/).textContent)).toContain("▼ 969,50 €");
+    expect(plain(row(/Березень 2026/).textContent)).toContain("▼ 970 €");
     expect(plain(row(/Жовтень 2026/).textContent)).toMatch(/—\s*—\s*5 500 €$|2 100 €——/);
   });
 });
@@ -447,5 +470,36 @@ describe("DS-01@poc AC35: the view button of the «Тренд» card", () => {
     expect(screen.getByRole("menu")).toBeTruthy();
     expect(view.getAttribute("aria-label")).toBe("Вигляд: Стовпчики");
     expect(await bars()).toHaveLength(12);
+  });
+});
+
+describe("BUD-01@PoC FR 10: the columns of one category are its colour", () => {
+  it("BUD-01@PoC FR 10: «Усі категорії» keeps the series colour, a chosen category takes the colour of its card", async () => {
+    const card = colors["chart-cat-1"].light;
+    const tree = structuredClone(TREE);
+    Object.assign(tree.groups[0]!.categories[0]!, { color: card });
+    const api = fakeApi({
+      "GET /v1/budget": { status: 200, body: BUDGET("2025-01") },
+      "GET /v1/categories": { status: 200, body: tree },
+      "GET /v1/budget/trend": (_call, url) => ({
+        status: 200,
+        body: trendOf(url.searchParams.get("from")!, url.searchParams.get("to")!),
+      }),
+    });
+    render(
+      <I18nProvider initialLocale="uk">
+        <HideAmountsProvider initialHidden={false}>
+          <AuthApiProvider value={api.client}>
+            <TrendScreen today="2026-11-19" />
+          </AuthApiProvider>
+        </HideAmountsProvider>
+      </I18nProvider>,
+    );
+    await bars();
+    const painted = () => document.querySelector(".ws-chart")!.innerHTML;
+    expect(painted()).not.toContain(card);
+    await screen.findByRole("option", { name: "Продукти" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Категорія" }), { target: { value: GROCERIES } });
+    await waitFor(() => expect(painted()).toContain(card));
   });
 });

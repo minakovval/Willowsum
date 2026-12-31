@@ -2,8 +2,9 @@ name: Tag notes
 
 # Owner decisions 2026-12-03 (planning hand-off, tag scheme; replaces the `poc-*` tags of
 # docs/decisions/log/2026-12-03-owner-versioning-and-waves.md): two tag families, no `poc-*` tags.
-# - `wave-N` closes every wave. A light tag: no GitHub Release; its notes (the titles of the PRs merged since the
-#   previous `wave-*` tag, grouped by requirement ID, tools/wave-notes) go to this run's summary for the wave report.
+# - `wave-N` is a light wave tag: no GitHub Release; its notes (the titles of the PRs merged since the previous `wave-*`
+#   tag, grouped by requirement ID, tools/wave-notes) go to this run's summary. A wave no longer ends with a tag or a
+#   report (owner decision 2026-12-30); the family still works for such tags.
 # - `release-<key>` closes a release of docs/plans/releases.md. It gets a GitHub Release whose notes cover the PRs since
 #   the previous `release-*` tag in the plan's release order (the first release: from the start of history).
 # It builds, deploys and publishes nothing else: no image, no environment, no secret beyond the job token.

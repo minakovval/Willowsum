@@ -221,8 +221,11 @@
   display: none;
 }
 
+/* DS-08@ds: a block inside a card is one step under the card's title. */
 .goal-links h3 {
   margin: 0;
+  font-size: var(--ws-text-body-size);
+  line-height: var(--ws-text-body-line);
 }
 
 .goal-history {
@@ -255,7 +258,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(calc(var(--ws-space-8) * 2.5), 1fr));
   gap: var(--ws-space-3);
-  margin: 0;
+  margin: var(--ws-space-4) 0 0;
   padding: 0;
   list-style: none;
   inline-size: 100%;
@@ -526,7 +529,8 @@
   gap: var(--ws-space-3);
 }
 
-.goal-projection h3 {
+.goal-projection h3,
+.goal-projection-answer {
   margin: 0;
 }
 

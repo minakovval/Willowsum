@@ -68,7 +68,7 @@ it.each([
   else {
     press("Видалити формат 1");
     const dialog = await screen.findByRole("alertdialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити формат" }));
   }
   await screen.findByText(REMOVED);
   expect(document.body.textContent).not.toMatch(UNTOUCHED);
@@ -267,3 +267,20 @@ it.each(["Кодування файлу", "Витрата чи надходже�
     await waitFor(() => expect(document.activeElement).toBe(first));
   },
 );
+
+it("ENG-09@engine FR 13: a press as soon as the page is drawn still moves the focus into the editor", async () => {
+  const { client } = api();
+  const label = "Змінити: Витрата чи надходження, Формат 1";
+  // The press comes between drawing the list and the effects of that drawing.
+  const seen = new MutationObserver(() => {
+    const button = document.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+    if (!button) return;
+    seen.disconnect();
+    button.click();
+  });
+  seen.observe(document.body, { childList: true, subtree: true });
+  renderAt(memory, client);
+  await waitFor(() => expect(document.querySelector(".acm-wide")).toBeTruthy());
+  const first = document.querySelector(".acm-wide")!.querySelector("select, input, button");
+  await waitFor(() => expect(document.activeElement).toBe(first));
+});

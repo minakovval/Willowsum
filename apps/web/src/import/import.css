@@ -461,11 +461,12 @@
 
 .imp-panel-title {
   margin: 0;
-  color: var(--ws-ink-muted);
-  font-size: var(--ws-text-label-size);
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  color: var(--ws-ink);
+  font-family: var(--ws-text-heading-3-family);
+  font-size: var(--ws-text-heading-3-size);
+  line-height: var(--ws-text-heading-3-line);
+  font-weight: var(--ws-text-heading-3-weight);
+  letter-spacing: var(--ws-text-heading-3-tracking);
 }
 
 .imp-counters {
@@ -671,6 +672,7 @@
 .imp-result-error-file {
   display: flex;
   flex-wrap: wrap;
+  padding-block: var(--ws-space-1);
   align-items: center;
   justify-content: space-between;
   gap: var(--ws-space-2);
@@ -1129,6 +1131,17 @@
   gap: var(--ws-space-1);
   align-items: center;
 }
+/* Guide 1.11, 17.3: nine columns at 1280 px — narrow cell padding leaves room for the words and the choice. */
+.imp-reimport-table .ws-dtable th,
+.imp-reimport-table .ws-dtable td {
+  padding-inline: var(--ws-space-2);
+}
+
+.imp-reimport-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .imp-reimport-status {
   margin: 0;
 }

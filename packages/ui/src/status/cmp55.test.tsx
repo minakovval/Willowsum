@@ -9,15 +9,37 @@ const norm = (s: string | null | undefined) => (s ?? "").replace(/[\u00a0\u202f]
 const wrap = (ui: React.ReactElement) => render(<I18nProvider initialLocale="uk">{ui}</I18nProvider>);
 
 describe("CMP-55@poc the usage bar of a budget row", () => {
-  it("CMP-55@poc AC1: 380 of 500 — the fill is 76 % wide in the scale colour at 76 %, «є залишок», «24 % ліміту», the remainder sum is not repeated under the bar", () => {
+  it("CMP-55@poc AC1: 380 of 500 — the fill is 76 % wide in the scale colour at 76 %, «є залишок», «використано 76 % ліміту», the remainder sum is not repeated under the bar", () => {
     const { container } = wrap(<UsageStatus spent="380" limit="500" />);
     const fill = container.querySelector<HTMLElement>(".ws-usage-fill")!;
     expect(parseFloat(fill.style.inlineSize)).toBe(76);
     expect(fill.style.backgroundColor).toBe(usageFill("76"));
     expect(container.querySelector(".ws-usage")!.getAttribute("data-state")).toBe("remaining");
     expect(norm(container.querySelector(".ws-status")!.textContent)).toContain("є залишок");
-    expect(norm(container.querySelector(".ws-usage-sub")!.textContent)).toBe("24 % ліміту");
+    expect(norm(container.querySelector(".ws-usage-sub")!.textContent)).toBe("використано 76 % ліміту");
     expect(norm(container.textContent)).not.toMatch(/120/);
+  });
+
+  const sub = (spent: string, limit = "100", locale: "uk" | "en" = "uk") => {
+    cleanup();
+    const { container } = render(
+      <I18nProvider initialLocale={locale}>
+        <UsageStatus spent={spent} limit={limit} />
+      </I18nProvider>,
+    );
+    return norm(container.querySelector(".ws-usage-sub")?.textContent);
+  };
+
+  it("CMP-55@poc AC1: the words and the bar tell the same — the share spent, in both languages", () => {
+    expect(sub("77")).toBe("використано 77 % ліміту");
+    expect(sub("77", "100", "en")).toBe("77% of limit used");
+  });
+
+  it("CMP-55@poc AC1: the share is rounded down, and is never «0 %» while something is spent", () => {
+    expect(sub("79.6")).toBe("використано 79 % ліміту");
+    expect(sub("2", "500")).toBe("використано 1 % ліміту");
+    expect(sub("0")).toBe("використано 0 % ліміту");
+    expect(sub("100")).toBe("використано 100 % ліміту");
   });
 
   it("CMP-55@poc AC2: 545 of 500 in an optional category with 3 000 optional limits — a full bar, a short tail of shade 1, «✕ перевищено», «9 % понад ліміт», no sum under the bar", () => {

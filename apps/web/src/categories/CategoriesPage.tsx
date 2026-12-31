@@ -12,7 +12,7 @@ import {
   MoreActions,
 } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
-import { EmptyState } from "../pages/SectionPage.tsx";
+import { UnbuiltState } from "../pages/SectionPage.tsx";
 import { CATEGORIES_SETTINGS_PATH } from "../routing/routes.ts";
 import { SettingsLayout } from "../settings/SettingsLayout.tsx";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
@@ -42,14 +42,14 @@ export function CategoriesPage() {
   const { state, reload } = useCategoryTree();
   return (
     <SettingsLayout current={CATEGORIES_SETTINGS_PATH} title={title}>
-      <p className="ws-muted">{t("categories.subtitle")}</p>
+      <p className="ws-muted ws-measure">{t("categories.subtitle")}</p>
       {state.kind === "loading" ? (
         // BUD-01@PoC «Стани»: the skeleton of the tree.
         <div className="ws-card cat-tree" aria-busy="true">
           <Skeleton variant="row" lines={8} />
         </div>
       ) : state.kind === "off" ? (
-        <EmptyState icon="settings" />
+        <UnbuiltState icon="settings" />
       ) : state.kind === "error" ? (
         <section className="ws-card cat-error" role="alert">
           <p>{t("categories.load.error")}</p>
@@ -245,7 +245,7 @@ function AddButton({
     <Button
       // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
       icon="plus"
-      variant={primary ? "primary" : "secondary"}
+      variant={primary ? "tonal" : "secondary"}
       label={label}
       onClick={onClick}
     />

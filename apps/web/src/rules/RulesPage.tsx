@@ -9,8 +9,8 @@ import {
   Icon,
   IconButton,
   Skeleton,
-  Toast,
   Link,
+  EmptyState,
 } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { IMPORT_WIZARD_PATH, childPath } from "../routing/routes.ts";
@@ -20,7 +20,9 @@ import { usePendingSuggestions } from "./suggestions/api.ts";
 import { MergeOffer } from "./merge/MergeOffer.tsx";
 import { RuleDialog, type Saved } from "./RuleDialog.tsx";
 import { RunNotice } from "./RunNotice.tsx";
+import { RULES_CHANGED, useAcceptedNotice } from "./suggestions/acceptedNotice.ts";
 import "./rules.css";
+import { AppToast } from "../toast/AppToast.tsx";
 
 /**
  * S-197 «Гроші › Транзакції › Правила» (BUD-14@PoC c), FR 4, 8, 10, 11, 15; canvas PocMoneyRules and its «Тексти»
@@ -30,9 +32,9 @@ import "./rules.css";
  * everything (it applies the first matching rule, keeps the order, writes the audit); the screen holds no money
  * logic. The heading and the tabs are the page header of «Транзакції».
  */
-export function RulesPanel() {
+export function RulesPanel({ onUploadOffered }: { onUploadOffered: (offered: boolean) => void }) {
   const t = useT();
-  return <RulesBody {...useRules()} title={t("rules.title")} />;
+  return <RulesBody {...useRules()} title={t("rules.title")} onUploadOffered={onUploadOffered} />;
 }
 
 /**
@@ -40,7 +42,13 @@ export function RulesPanel() {
  * (the one entry of the import wizard) as the primary action and «Нове правило» as the secondary. While the count is
  * unknown, or when there are transactions, «Нове правило» stays the only action (the «з файлу» state is a follow-up).
  */
-function EmptyRules({ onNew }: { onNew: () => void }) {
+function EmptyRules({
+  onNew,
+  onUploadOffered,
+}: {
+  onNew: () => void;
+  onUploadOffered: (offered: boolean) => void;
+}) {
   const t = useT();
   const api = useAuthApi();
   const [noTransactions, setNoTransactions] = useState(false);
@@ -55,23 +63,28 @@ function EmptyRules({ onNew }: { onNew: () => void }) {
       live = false;
     };
   }, [api]);
+  // ux-guide 11.9: while the upload entry stands here, the page header does not repeat it.
+  useEffect(() => {
+    onUploadOffered(noTransactions);
+    return () => onUploadOffered(false);
+  }, [noTransactions, onUploadOffered]);
+  const create = { label: t("rules.new"), onClick: onNew };
   return (
-    <>
-      <p>{t("rules.empty")}</p>
-      {noTransactions ? (
-        <div className="app-page-actions">
-          <Button
-            variant="primary"
-            icon="upload"
-            label={t("action.importStatement")}
-            href={hrefFor(IMPORT_WIZARD_PATH)}
-          />
-          <Button label={t("rules.new")} onClick={onNew} />
-        </div>
-      ) : (
-        <Button variant="primary" label={t("rules.new")} onClick={onNew} />
-      )}
-    </>
+    <EmptyState
+      icon="transactions"
+      title={t("rules.empty")}
+      text={t("rules.emptyBody")}
+      {...(noTransactions
+        ? {
+            primary: {
+              label: t("action.importStatement"),
+              icon: "upload",
+              href: hrefFor(IMPORT_WIZARD_PATH),
+            },
+            secondary: create,
+          }
+        : { primary: create })}
+    />
   );
 }
 
@@ -83,7 +96,13 @@ type Open =
 /** NFC, lower case: «кава» finds «Кава з собою». */
 const fold = (s: string) => s.normalize("NFC").toLocaleLowerCase("uk").trim();
 
-function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> & { title: string }) {
+function RulesBody({
+  rules,
+  refs,
+  reload,
+  title,
+  onUploadOffered,
+}: ReturnType<typeof useRules> & { title: string; onUploadOffered: (offered: boolean) => void }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
   const [query, setQuery] = useState("");
@@ -101,7 +120,21 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
   // the focus to the page; the same button of the same rule gets it back (the other one at the first or last place).
   const refocus = useRef<{ id: string; dir: "up" | "down" } | null>(null);
 
+  // BUD-21@main-flows FR 11: while the acceptance's toast tells its run, the bar does not say it a second time.
+  const accepted = useAcceptedNotice();
+  const told = run !== null && accepted?.notice.run?.id === run.id;
+
   const list = rules.kind === "ready" ? rules.data : [];
+  // ux-guide 7.1: with no rules the empty state holds the one «Нове правило».
+  const noRules = rules.kind === "ready" && list.length === 0;
+  // The button that opened the dialog of the first rule goes away with the empty state: the header one takes the focus.
+  const newRule = useRef<HTMLElement>(null);
+  const focusNewRule = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusNewRule.current || noRules) return;
+    focusNewRule.current = false;
+    newRule.current?.focus();
+  }, [noRules]);
   const say = (text: string) => setToast((prev) => ({ key: (prev?.key ?? 0) + 1, text }));
 
   /** One change at a time; a failure leaves the table as it was and says so. */
@@ -149,20 +182,26 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
   // read when the page opens (the server's 20 newest), not only the run this page started.
   useEffect(() => {
     let live = true;
-    void outcome(api.GET("/v1/category-rule-runs")).then((o) => {
-      if (!live || !o.ok) return;
-      const latest = [...o.data.items]
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .find(
-          (r) =>
-            r.status === "running" ||
-            r.status === "undoing" ||
-            (r.status === "completed" && r.undo.available),
-        );
-      if (latest) setRun((current) => current ?? latest);
-    });
+    const read = (take: (latest: Run | null) => void) =>
+      void outcome(api.GET("/v1/category-rule-runs")).then((o) => {
+        if (!live || !o.ok) return;
+        const latest = [...o.data.items]
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .find(
+            (r) =>
+              r.status === "running" ||
+              r.status === "undoing" ||
+              (r.status === "completed" && r.undo.available),
+          );
+        take(latest ?? null);
+      });
+    read((latest) => latest && setRun((current) => current ?? latest));
+    // The toast's «Відмінити» may have undone the run the bar holds: read it again.
+    const changed = () => read(setRun);
+    window.addEventListener(RULES_CHANGED, changed);
     return () => {
       live = false;
+      window.removeEventListener(RULES_CHANGED, changed);
     };
   }, [api]);
 
@@ -201,6 +240,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
 
   const saved = ({ duplicateOf, run: started, runError: refused }: Saved) => {
     setRunError(refused);
+    focusNewRule.current = noRules;
     setOpen({ kind: "none" });
     setDuplicate(duplicateOf);
     setRun(started);
@@ -219,7 +259,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
   return (
     <>
       <div className="rules-head">
-        <p className="ws-muted rules-head-text">{t("rules.subtitle")}</p>
+        <p className="ws-muted rules-head-text ws-measure">{t("rules.subtitle")}</p>
         {rules.kind === "off" ? null : (
           <div className="rules-head-actions" role="group" aria-label={title}>
             <a className="ws-button rules-suggestions" href={hrefFor(childPath("ruleSuggestions"))}>
@@ -228,11 +268,14 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
                 : t("suggestions.crumb")}
             </a>
             <Button label={t("rules.applyUncategorized")} onClick={() => void applyUncategorized()} />
-            <Button
-              variant="primary"
-              label={t("rules.new")}
-              onClick={() => setOpen({ kind: "edit", rule: null })}
-            />
+            {noRules ? null : (
+              <Button
+                ref={newRule}
+                variant="tonal"
+                label={t("rules.new")}
+                onClick={() => setOpen({ kind: "edit", rule: null })}
+              />
+            )}
           </div>
         )}
       </div>
@@ -249,7 +292,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
         </section>
       ) : list.length === 0 ? (
         <section className="ws-card rules-state">
-          <EmptyRules onNew={() => setOpen({ kind: "edit", rule: null })} />
+          <EmptyRules onNew={() => setOpen({ kind: "edit", rule: null })} onUploadOffered={onUploadOffered} />
         </section>
       ) : (
         <>
@@ -292,7 +335,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
                 </Link>
               </p>
             ) : null}
-            {run ? (
+            {run && !told ? (
               <RunNotice run={run} onChange={setRun} onReload={reload} onDismiss={() => setRun(null)} />
             ) : null}
           </div>
@@ -356,22 +399,22 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
       <ConfirmDialog
         open={open.kind === "delete"}
         onClose={() => setOpen({ kind: "none" })}
-        title={t("rules.deleteTitle")}
-        text={
+        title={
           open.kind === "delete"
-            ? t("rules.deleteText", { rule: ruleText(t, locale, open.rule, refs.accounts) })
+            ? t("rules.deleteTitle", { rule: ruleText(t, locale, open.rule, refs.accounts) })
             : ""
         }
+        text={t("rules.deleteText")}
         closeLabel={t("shell.close")}
         cancelLabel={t("dialog.form.cancel")}
-        confirmLabel={t("rules.delete")}
+        confirmLabel={t("rules.deleteConfirm")}
         busyLabel={t("rules.deleting")}
         busy={busy}
         error={failure ? t("rules.error.action") : undefined}
         onConfirm={() => open.kind === "delete" && remove(open.rule)}
       />
       {toast ? (
-        <Toast
+        <AppToast
           key={toast.key}
           text={toast.text}
           closeLabel={t("shell.close")}

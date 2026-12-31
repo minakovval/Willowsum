@@ -1,6 +1,6 @@
-# Перелік сторонніх ліцензій: шрифти й іконки інтерфейсу
+# Перелік сторонніх ліцензій: шрифти, іконки й дані
 
-**Створено:** 2026-12-20 · **Оновлено:** 2026-12-20
+**Створено:** 2026-12-20 · **Оновлено:** 2026-12-31
 
 Що інтерфейс Willowsum роздає користувачам разом зі своїм кодом: шрифти (з власного домену, CSP `font-src 'self'`) та
 іконки. Ліцензії перевірено за файлами ліцензій самих встановлених пакетів (`node_modules/<пакет>/LICENSE`), не з
@@ -12,6 +12,7 @@
 | `@fontsource/inter-tight` | 5.3.0 | шрифт Inter Tight 600 (дизайн v1; словесний знак логотипа в обох версіях) | SIL OFL 1.1 | Copyright 2022 The Inter Project Authors (https://github.com/rsms/inter-tight) |
 | `@fontsource/onest` | 5.3.2 | шрифт Onest 400, 500, 600 (дизайн v2, DS-08@ds) | SIL OFL 1.1 | Copyright 2021 The Onest Project Authors (https://github.com/simpals/onest) |
 | `lucide` (пакет прибрано, рядок C2b) | 1.59.0 | геометрія гліфів дизайну v1, скопійована в репозиторій: `packages/ui/src/icons/svg-v1/` і категорії `svg-category-v1/` | ISC; іконки, похідні від Feather, — MIT | Copyright (c) 2026 Lucide Icons and Contributors; Feather: Copyright (c) 2013-present Cole Bemis |
+| name-suggestion-index (не npm-залежність) | 9.0.20261121 | назви відомих брендів, перетворені на `known-shops.json` на сервері (BUD-14) | BSD-3-Clause | Copyright 2026 name-suggestion-index contributors |
 
 Умови, що стосуються продукту:
 
@@ -25,6 +26,20 @@
   Але гліфи дизайну v1 (`svg-v1/`) і гліфи категорій (`svg-category-v1/`) — це скопійована геометрія Lucide, тож
   повідомлення ISC і MIT нижче лишається, доки ці файли роздаються: до власних гліфів категорій (C2b, частина 2) і
   вилучення дизайну v1 (Q-096).
+
+## База місць (`tools/places`, BUD-14)
+
+По файлу на країну. У базі лише хеші згорнутих назв, клітинки 0,1° і коди категорій —
+ні назв, ні адрес, ні точних координат.
+
+| Джерело | Випуск | Ліцензія | Атрибуція |
+| --- | --- | --- | --- |
+| Overture Maps Places (публічний S3) | 2026-12-16.0 | CDLA-Permissive-2.0; усередині теми є записи Foursquare (Apache-2.0) і AllThePlaces (CC0-1.0) | Overture Maps Foundation, overturemaps.org |
+| Foursquare OS Places (відкрита копія source.coop/fused) | 2025-02-06 | Apache-2.0 | © Foursquare Labs, Inc.; повний NOTICE іде з базою |
+
+Разом із файлами бази поширюються [`places-base-NOTICE.txt`](places-base-NOTICE.txt) (NOTICE Foursquare, повідомлення про
+зміни, текст CDLA-Permissive-2.0) і повний текст [`Apache-2.0.txt`](Apache-2.0.txt): `tools/places publish` додає обидва
+в кожен реліз. Застосунок, коли читатиме базу, показує цю атрибуцію (PR 3).
 
 ## SIL Open Font License 1.1 (Inter, Inter Tight, Onest)
 
@@ -164,4 +179,34 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+## BSD 3-Clause License (name-suggestion-index)
+
+З `LICENSE.md` пакета `name-suggestion-index@9.0.20261121`.
+
+```text
+Copyright 2026, name-suggestion-index contributors
+
+Redistribution and use in source and binary forms, with or without modification, are permitted
+provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions
+and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions
+and the following disclaimer in the documentation and/or other materials provided with the
+distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse
+or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR
+IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR
+CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER
+IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF
+THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```

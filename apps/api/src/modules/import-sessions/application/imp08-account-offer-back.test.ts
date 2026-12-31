@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { StatementChecks } from "../../file-parsers/index.ts";
 import { joinFiles, overtakenDefaults } from "./account-join.ts";
 import { accountRows } from "./account-rows.ts";
+import { releaseJoined } from "./decisions.ts";
 import {
   checkDecision,
   readiness,
@@ -167,5 +168,82 @@ describe("IMP-08@main-flows FR 21: a saved default of files proven since answers
     ["the saved row", files, [byDefault(1), own(2, { action: "merge", intoFile: id(1) })]],
   ] as const)("IMP-08@main-flows FR 21: %s stays ready", (_, of, decisions) => {
     expect(asked(of, decisions).ready).toBe(true);
+  });
+});
+
+describe("IMP-08@main-flows FR 8: two files of one account ending the same day", () => {
+  const printed = review(2, ["2026-01-01", "2026-01-31"], [null, "180.00"]);
+  /** No printed closing balance: only the balance after its last row. */
+  const beside = (accountId: string | null = null): FileReview => {
+    const r = review(1, ["2026-01-01", "2026-01-31"], [null, null], accountId);
+    return { ...r, checks: { ...r.checks, bounds: { ...r.checks.bounds, closingOfRows: "1062" } } };
+  };
+  const joined = [create(1), own(2, { action: "merge", intoFile: id(1) })];
+
+  it.each([
+    ["the rows' file first", [beside(MINE), { ...printed, accountId: MINE }], []],
+    ["the printed file first", [{ ...printed, accountId: MINE }, beside(MINE)], []],
+    ["files put together by the person", [beside(), printed], joined],
+  ] as const)(
+    "IMP-08@main-flows FR 8: %s — the printed closing balance is offered",
+    (_, files, decisions) => {
+      const rows = accountRows(files, decisions, forms);
+      expect(rows.map((r) => r.suggestedBalance?.amount)).toEqual(["180.00"]);
+    },
+  );
+
+  // The other file may hold a «pending» row: its day is not in `bounds.end`, and the row is written to the account.
+  const silent = review(2, ["2026-01-10", "2026-01-31"], [null, null]);
+  const earlier = review(2, ["2026-01-10", "2026-01-20"], [null, null]);
+  it.each([
+    ["both end the same day", [beside(), silent], joined],
+    ["the other file ends earlier", [beside(), earlier], joined],
+    ["both are one account of the space", [beside(MINE), { ...silent, accountId: MINE }], []],
+  ] as const)(
+    "IMP-08@main-flows FR 8: %s and print no closing balance — nothing is offered for them together",
+    (_, files, decisions) => {
+      expect(accountRows([files[0]], [], forms)[0]!.suggestedBalance).toMatchObject({ amount: "1062" });
+      const rows = accountRows(files, decisions, forms);
+      expect(rows.map((r) => r.suggestedBalance)).toEqual([null]);
+    },
+  );
+
+  it("IMP-08@main-flows FR 8: the printed file leaves two others — its balance is not replaced by one file's rows", async () => {
+    const third = { ...silent, batchFileId: id(3) };
+    const stored: Decided[] = [
+      create(1, { balances: [{ currency: "EUR", amount: "180.00" }] }),
+      own(2, { action: "merge", intoFile: id(1) }),
+      own(3, { action: "merge", intoFile: id(1) }),
+    ];
+    const tx = {
+      decisions: async () => [...stored],
+      reviews: async () => [beside(), printed, third],
+      dropDecisions: async () => {},
+      upsertDecision: async (_: string, next: Decided) => {
+        stored.splice(0, stored.length, ...stored.filter((d) => d.slot !== next.slot), next);
+      },
+    };
+    await releaseJoined(tx as unknown as Parameters<typeof releaseJoined>[0], BATCH, id(2));
+    expect(stored.find((d) => d.fileId === id(1))!.decision).not.toHaveProperty("balances");
+  });
+
+  it("IMP-08@main-flows FR 8: the printed file leaves — the balance taken from the offer follows the rows'", async () => {
+    const stored: Decided[] = [
+      create(1, { balances: [{ currency: "EUR", amount: "180.00" }] }),
+      own(2, { action: "merge", intoFile: id(1) }),
+    ];
+    const tx = {
+      decisions: async () => [...stored],
+      reviews: async () => [beside(), printed],
+      dropDecisions: async (_: string, fileId: string) => {
+        stored.splice(0, stored.length, ...stored.filter((d) => d.fileId !== fileId));
+      },
+      upsertDecision: async (_: string, next: Decided) => {
+        stored.splice(0, stored.length, ...stored.filter((d) => d.slot !== next.slot), next);
+      },
+    };
+    await releaseJoined(tx as unknown as Parameters<typeof releaseJoined>[0], BATCH, id(2));
+    const head = stored.find((d) => d.fileId === id(1))!.decision;
+    expect(head).toMatchObject({ balances: [{ currency: "EUR", amount: "1062" }] });
   });
 });

@@ -159,7 +159,7 @@ afterEach(() => {
 });
 
 describe("FIN-12@poc d) the «…» menu of S-053", () => {
-  it("GRID-02@poc AC9: the heading has «…» «Ще дії» (a menu button) beside «Імпортувати виписку»; the gear is its first item «Налаштування рахунку» (UX-09 № 2) (BUD-11@poc FR 5)", async () => {
+  it("GRID-02@poc AC9: the heading has «…» «Ще дії» (a menu button) beside «Імпортувати виписку»; it leads to no empty settings page (BUD-11@poc FR 5)", async () => {
     renderAt(at, api().client);
     const more = await screen.findByRole("button", { name: "Ще дії" });
     expect(more.getAttribute("aria-haspopup")).toBe("menu");
@@ -168,9 +168,7 @@ describe("FIN-12@poc d) the «…» menu of S-053", () => {
     const actions = more.closest(".accounts-head-actions")!;
     expect(within(actions as HTMLElement).queryByRole("link", { name: "Налаштування рахунку" })).toBeNull();
     fireEvent.click(more);
-    expect(screen.getByRole("menuitem", { name: "Налаштування рахунку" }).getAttribute("href")).toMatch(
-      /\/settings$/,
-    );
+    expect(screen.queryByRole("menuitem", { name: "Налаштування рахунку" })).toBeNull();
     expect(within(actions as HTMLElement).getByRole("link", { name: "Додати дані з файлів" })).toBeTruthy();
   });
 
@@ -180,16 +178,15 @@ describe("FIN-12@poc d) the «…» menu of S-053", () => {
     const menu = screen.getByRole("menu", { name: "Ще дії" });
     const items = within(menu).getAllByRole("menuitem");
     expect(items.map((i) => plain(i.textContent))).toEqual([
-      "Налаштування рахунку",
       "Оновити залишок",
       "Об’єднати з іншим рахунком",
       "Закрити рахунок",
     ]);
-    expect(items[3]!.getAttribute("data-tone")).toBe("danger");
+    expect(items[2]!.getAttribute("data-tone")).toBe("danger");
     expect(within(menu).getByRole("separator")).toBeTruthy();
   });
 
-  it("FIN-12@poc FR 8 (screen): a closed account has the one named control «Налаштування рахунку» and no «…» — no «Оновити залишок» (FR 15) and nothing to close", async () => {
+  it("FIN-12@poc FR 8 (screen): a closed account has no «…» and no «Налаштування рахунку» — no «Оновити залишок» (FR 15) and nothing to close", async () => {
     renderAt(
       at,
       api({
@@ -201,7 +198,7 @@ describe("FIN-12@poc d) the «…» menu of S-053", () => {
     );
     await screen.findByText("Закритий");
     expect(screen.queryByRole("button", { name: "Ще дії" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Налаштування рахунку" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Налаштування рахунку" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Оновити залишок|Закрити рахунок|Об’єднати/ })).toBeNull();
   });
 });
@@ -310,7 +307,11 @@ describe("FIN-12@poc d) S-055a «Оновити залишок»", () => {
     const alert = await within(dialog).findByRole("alert");
     expect(plain(alert.textContent)).toContain("Помилка. Не вдалося оновити залишок. Спробуйте ще раз.");
     expect(plain(alert.textContent)).toContain(`Код: ${SUPPORT_ID}`);
+    // CMP-21@ds FR 6: the typed balance is not saved, so Esc asks first.
     fireEvent.keyDown(dialog, { key: "Escape" });
+    const question = screen.getByRole("alertdialog", { name: "Зберегти зміни?" });
+    fireEvent.click(within(question).getByRole("button", { name: "Не зберігати" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(more);
   });

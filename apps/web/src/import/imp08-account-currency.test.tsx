@@ -204,6 +204,31 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     expect(posted(calls, "/preview")).toHaveLength(0);
   });
 
+  it("ENG-05@engine FR 3: the codes of the column names are offered first, in the server's order, and none is selected", async () => {
+    const card = row("t1", "Картка", {
+      ...reading(null, false, "unknown"),
+      currency: null,
+      currencies: [],
+      currencyHints: ["UAH", "EUR"],
+    });
+    const { client } = api(() => [card], {
+      "GET /v1/space": () => ({ status: 200, body: { ...space, reportingCurrency: "CHF" } }),
+    });
+    renderAt(at, client);
+    const { dialog } = await openDialog("Картка", "Вказати");
+    const apply = () => dialog.getByRole("button", { name: "Перечитати файл з цим вибором" });
+    expect(closed(apply())).toBe(true);
+    pickOne(dialog);
+    expect(dialog.getByRole("button", { name: /^Валюта рахунку/ }).textContent).not.toMatch(/UAH|EUR|CHF/);
+    openCurrencies(dialog);
+    const codes = within(screen.getByRole("listbox"))
+      .getAllByRole("option")
+      .map((o) => o.textContent!.match(/\b[A-Z]{3}\b/)![0]);
+    expect(codes.slice(0, 3)).toEqual(["UAH", "EUR", "CHF"]);
+    expect(codes.filter((c) => c === "UAH")).toHaveLength(1);
+    expect(closed(apply())).toBe(true);
+  });
+
   it("IMP-08@main-flows FR 7: a currency of a row added to this one is among the file's in the dialog and in the row's line", async () => {
     const card = row("t1", "Картка", { ...reading(null, true, "column"), currencies: ["EUR"] });
     const added = row("t2", "Злоті", { currency: "PLN", currencies: ["PLN"], decision: "merge", into: "t1" });

@@ -34,11 +34,21 @@ G6 ч. 2: завдання `transactions.created` з `fileCategoryId` (кате�
 `applyImportCategories` у задачі `transactions.created` після правил (прапорець `categorization.import-categories`):
 остання ручна категорія мерчанта в просторі (за контрагентами мерчанта, індекс `transactions_by_counterparty`, без ліміту на кількість ручних змін), категорія
 банку зі стовпця виписки (`transactions.bank_category`, словник назв `domain/dictionary.ts`), код MCC (`transactions.mcc`)
-і ключові слова назви мерчанта; категорія — системна за стабільним ключем (об'єднана — її ціль). Не імпортована
+довідник відомих магазинів і сервісів і ключові слова назви мерчанта (MCC → довідник → ключові слова, усі «за словником»); категорія — системна за стабільним ключем (об'єднана — її ціль). Не імпортована
 (ручна) транзакція цих кроків не проходить. Далі: збіг категорії банку з власною (перейменованою чи створеною)
 категорією простору за назвою, стовпець «Категорія» без слова «банку» в заголовку, правила
 і перемикач «Застосувати до всіх…» (BUD-14, рядок 23; п. 5, AC2), пари переказів «Переказ» (п. 7, AC4 —
 `transfer-matching`), колонка й фільтр «Категорія» списку транзакцій, UI (рядок 118).
+
+BUD-14@main-flows FR 10, AC14–AC18 (довідник відомих магазинів): `keyOfMerchant(очищена назва, текст банку, сума,
+рахунок-кредит)` у `domain/known-shops.ts` — довідник, а якщо назва йому невідома, ключові слова (`domain/dictionary.ts`);
+довша ключова фраза перемагає коротшу назву довідника («Amazon Prime», «Carrefour gasolinera»). Довідник — лише витрати;
+збіг з повною назвою (числа не рахуються) або з її початком цілими словами, найдовший перемагає; назви з `exact` — лише
+повністю. Дані: `domain/known-shops.json` — генерує `pnpm --filter @willowsum/api shops:update [--from <nsi.min.json>]`
+(`scripts/lib/known-shops.ts`: типи, країни, винятки, перелік мереж, що збігаються з початком назви; закріплена версія
+name-suggestion-index, BSD-3-Clause, `docs/legal/third-party-licences.md`), руками не редагується;
+`domain/known-shops-hand.ts` — лише блокування (маркетплейси, універсальні магазини, магазини застосунків). API нічого не
+завантажує.
 
 BUD-14@poc b1) (хвиля 2, рядок 23 — серверна частина, перший зріз): п. 4 (серверна частина: правила в порядку
 пріоритету, «Застосовано: N», «Увімкнено», «Змінити правило», порядок «#» / «Вище» / «Нижче»), 5 (умови «Мерчант», «Опис»,
@@ -249,7 +259,7 @@ FIN-03@poc (issue #438 — серверна частина S-048, крок 2): �
     `createCategorizationServices({ …, flags })`; вимкнено — 404).
   - Рушій — `deriveSuggestions` (domain/history-derivation.ts): мерчанти, уточнення змішаного мерчанта (поріг суми,
     рахунок, слово опису — найчистіші групи), слова й фрази опису; рядки, пояснені раніше, далі не рахуються.
-- `createImportMerchants(merchants: Pick<MerchantDirectory, "knownMerchants">)` → `ImportMerchants { merchantsOf(householdId, descriptions) }` — BUD-14@poc п. 19 (рішення власника 2026-12-01): мерчант рядка імпорту з тексту опису за правилом історії (`rowMerchants`, BUD-21 п. 9; очищення — `knownMerchants` лише читання); null — порожній текст, нічого не лишилось після очищення чи загальна фраза. Викликає `import-sessions` через `apply.merchants`.
+- `createImportMerchants(merchants: Pick<MerchantDirectory, "knownMerchants">)` → `ImportMerchants { merchantsOf(householdId, descriptions, counterparties?) }` — BUD-14@poc п. 19 (рішення власника 2026-12-01): мерчант рядка імпорту з тексту опису за правилом історії (`rowMerchants`, BUD-21 п. 9; очищення — `knownMerchants` лише читання); null — порожній текст, нічого не лишилось після очищення чи загальна фраза. Викликає `import-sessions` через `apply.merchants`.
 - `createHistoryDerivations({ db, source, merchants, transfers, audit, newId, clock? })` → `{ start(householdId, actorId, batchId) }` —
   порт `HistoryServices.derivation` модуля import-sessions (`src/main.ts`): підтвердження файлу історії запускає
   виведення (AC7). `source` — `HistoryRowsSource` (`createHistoryDerivationRows` модуля import-sessions: категоризовані

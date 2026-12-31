@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { formatMoney, useI18n, useT } from "@willowsum/i18n";
-import { Badge, Button, IconButton, Link } from "@willowsum/ui";
+import { Badge, Button, IconButton, Link, UnsavedDialog } from "@willowsum/ui";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import type { Failure } from "../auth/failure.ts";
+import { useUnsavedGuard } from "../routing/useUnsavedGuard.ts";
 import { changeFailure } from "./api.ts";
 import { loadTagNames, saveAttributes, type TransactionDetail } from "./detail.ts";
 import { monthName } from "./format.ts";
@@ -56,7 +57,7 @@ export function AttributeRows({
   return (
     <>
       <TagsRow tags={transaction.tags} locked={locked} save={save} saving={saving} />
-      <NoteRow note={transaction.note} locked={locked} save={save} saving={saving} />
+      <NoteRow key={transaction.id} note={transaction.note} locked={locked} save={save} saving={saving} />
       {saving ? (
         <p className="ws-muted txd-attr-status" role="status">
           {t("tx.saving")}
@@ -242,10 +243,26 @@ function NoteRow({
     refocus.current = true;
     setEditing(false);
   };
+  const next = text.trim() === "" ? null : text;
+  const dirty = editing && next !== note;
+  // CMP-21@ds FR 6: «Скасувати», Esc, a link and «Назад» ask before the typed note is lost.
+  const guard = useUnsavedGuard(dirty);
+  const [failed, setFailed] = useState(false);
+  const discard = () => {
+    setText(note ?? "");
+    close();
+  };
   const submit = async () => {
-    const next = text.trim() === "" ? null : text;
     if (next === note) return close();
+    setFailed(false);
     if (await save({ note: next })) close();
+    else setFailed(true);
+  };
+  const saveAndLeave = async () => {
+    setFailed(false);
+    if (!(await save({ note: next }))) return setFailed(true);
+    close();
+    guard.proceed();
   };
 
   return (
@@ -267,8 +284,7 @@ function NoteRow({
                 if (e.key === "Escape") {
                   e.preventDefault();
                   e.stopPropagation();
-                  setText(note ?? "");
-                  close();
+                  guard.request(discard);
                 }
               }}
             />
@@ -278,10 +294,7 @@ function NoteRow({
                 label={t("newTx.cancel")}
                 size="sm"
                 variant="quiet"
-                onClick={() => {
-                  setText(note ?? "");
-                  close();
-                }}
+                onClick={() => guard.request(discard)}
               />
             </span>
           </span>
@@ -316,6 +329,20 @@ function NoteRow({
             {t("txDetail.note.add")}
           </Link>
         )}
+        <UnsavedDialog
+          open={guard.pending !== null && dirty}
+          subject="note"
+          canSave
+          busy={saving}
+          busyLabel={t("tx.saving")}
+          error={failed ? <p>{t("dialog.unsaved.saveError")}</p> : undefined}
+          onKeep={guard.keep}
+          onDiscard={() => {
+            discard();
+            guard.proceed();
+          }}
+          onSave={() => void saveAndLeave()}
+        />
       </dd>
     </div>
   );

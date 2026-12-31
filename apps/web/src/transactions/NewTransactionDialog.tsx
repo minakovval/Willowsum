@@ -1,6 +1,15 @@
+import { cardOf } from "../categories/look.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { newIdempotencyKey } from "@willowsum/api-contract";
-import { formatLocaleOf, formatNumber, useI18n, useT, type MessageKey } from "@willowsum/i18n";
+import {
+  formatDate,
+  formatLocaleOf,
+  formatMoney,
+  formatNumber,
+  useI18n,
+  useT,
+  type MessageKey,
+} from "@willowsum/i18n";
 import {
   AmountField,
   Button,
@@ -9,6 +18,7 @@ import {
   DateField,
   Dialog,
   Field,
+  GuardedDialog,
   merchantInitials,
   SearchSelect,
   Select,
@@ -39,6 +49,8 @@ import {
   receivedAtRate,
   saveTransaction,
   similarExists,
+  similarExpense,
+  type SimilarExpense,
   saveTransfer,
   tagNames,
   useFormChoices,
@@ -52,7 +64,12 @@ import {
   type TxStatus,
   type TxType,
 } from "./newTransaction.ts";
+import { counted } from "./format.ts";
 import "./newTransaction.css";
+
+const DESCRIPTION_MAX = 1000;
+const ACCOUNT_NAME_MAX = 80;
+const CATEGORY_NAME_MAX = 60;
 
 export interface NewTransactionDialogProps {
   open: boolean;
@@ -93,9 +110,6 @@ const firstChoice = (accounts: readonly Account[], preferred?: string) => {
   const currency = account?.currencies[0]?.currency;
   return account && currency ? choiceValue(account.id, currency) : "";
 };
-
-/** CMP-03 «Категорії»: the circle takes the palette tone of its group (the API's own shades are not tokens). */
-const GROUP_TONES = 8;
 
 function NewTransactionForm({
   onClose,
@@ -143,6 +157,7 @@ function NewTransactionForm({
   const [partial, setPartial] = useState<Transaction | null>(null);
   // BUD-11@PoC FR 3: saved, and a transaction of the same date, amount and category was there before it.
   const [similar, setSimilar] = useState<Transaction | null>(null);
+  const [match, setMatch] = useState<SimilarExpense | null>(null);
 
   const accounts = choices.accounts.kind === "ready" ? (choices.accounts.items ?? []) : [];
   // The given account, else the first one, until the user picks another (the board shows a filled «Рахунок»).
@@ -220,7 +235,8 @@ function NewTransactionForm({
   if (!dateOk) missing.push(t("newTx.date"));
   const valid = missing.length === 0;
   // The save waits for the quote: the credit and the warning must not change under a pressed button.
-  const canSave = valid && !(transfer && quoteLoading);
+  // A text over its limit stays in its field, which says so; nothing is saved with it (CMP-02@ds FR 15).
+  const canSave = valid && description.length <= DESCRIPTION_MAX && !(transfer && quoteLoading);
 
   // CMP-21@ds FR 6: something differs from what the form opened with (a value put back is not a change).
   const openedAccount = firstChoice(
@@ -349,6 +365,7 @@ function NewTransactionForm({
     setSent({ body, key });
     // BUD-11@PoC FR 3: asked before the save (so the new one is not its own match); the answer never stops the save.
     const hint = type === "expense" && (await similarExists(api, input));
+    setMatch(hint ? await similarExpense(api, input) : null);
     const result = await saveTransaction(api, input, key);
     setBusy(false);
     if (result.kind === "failed") {
@@ -397,12 +414,16 @@ function NewTransactionForm({
         text={t("newTx.similarSaved")}
         actions={[
           {
-            label: t("newTx.openTransaction"),
+            label: t("newTx.similarOpenAdded"),
             onClick: () => window.location.assign(hrefFor(transactionPath(similar.id))),
           },
           { label: t("newTx.done"), onClick: onClose, variant: "primary" },
         ]}
-      />
+      >
+        {match ? (
+          <SimilarDetail added={similar} match={match} accounts={accounts} groups={choices.groups} />
+        ) : null}
+      </Dialog>
     );
   }
 
@@ -484,7 +505,13 @@ function NewTransactionForm({
       }
     >
       <div className="newtx" hidden={asking || undefined} inert={asking || undefined}>
-        <Stepper steps={STEPS.map((s, i) => ({ label: t(s), state: stepState(i) }))} onSelect={go} />
+        <Stepper
+          steps={STEPS.map((s, i) => ({
+            label: t(s === "newTx.step.party" ? `${s}.${formType}` : s),
+            state: stepState(i),
+          }))}
+          onSelect={go}
+        />
         <div ref={stepsRef} className="ws-form-steps">
           {[0, 1, 2].map((i) => (
             <div
@@ -588,8 +615,9 @@ function NewTransactionForm({
                 </>
               ) : i === 1 ? (
                 <>
-                  <p className="newtx-hint">{t("newTx.hint.party")}</p>
+                  <p className="newtx-hint">{t(`newTx.hint.party.${formType}`)}</p>
                   <CounterpartyField
+                    label={t(transfer ? "newTx.counterparty" : `newTx.counterparty.${type}`)}
                     merchants={choices.merchants}
                     value={counterparty}
                     onChange={setCounterparty}
@@ -617,7 +645,7 @@ function NewTransactionForm({
                     value={description}
                     onChange={setDescription}
                     placeholder={t("newTx.description.placeholder")}
-                    maxLength={1000}
+                    maxLength={DESCRIPTION_MAX}
                   />
                   {transfer ? null : (
                     <>
@@ -778,7 +806,7 @@ export function CounterpartyField({
   value: string;
   onChange: (value: string) => void;
   count: (n: number) => string;
-  /** FIN-03@PoC FR 38: «Мерчант» in the details; «Контрагент» in the form. */
+  /** «Отримувач» of an expense, «Платник» of an income; both where the kind is not one of them. */
   label?: string;
 }) {
   const t = useT();
@@ -832,20 +860,12 @@ function CategoryField({
     () =>
       groups
         .filter((g) => g.kind === type)
-        .map((g, i) => ({
+        .map((g) => ({
           id: g.id,
           title: g.name,
           categories: g.categories
             .filter((c) => !c.hidden)
-            .map((c): CategoryChoice => ({
-              value: c.id,
-              label: c.name,
-              color:
-                type === "income"
-                  ? `chart-group-income-${(i % 2) + 1}`
-                  : `chart-cat-${(i % GROUP_TONES) + 1}`,
-              icon: "budget",
-            })),
+            .map((c): CategoryChoice => ({ value: c.id, label: c.name, card: cardOf(c) })),
         })),
     [groups, type],
   );
@@ -932,7 +952,7 @@ function QuickAccount({
     .join(", ");
 
   const save = async () => {
-    if (missing || balance === null || busy) return;
+    if (missing || balance === null || busy || name.length > ACCOUNT_NAME_MAX) return;
     setBusy(true);
     setError(null);
     const input = { kind, name, currency, balance, today };
@@ -951,7 +971,13 @@ function QuickAccount({
   };
 
   return (
-    <Dialog
+    <GuardedDialog
+      unsaved={{
+        dirty: name !== "" || balance !== null || kind !== "current" || currency !== "EUR",
+        canSave: !missing,
+        subject: "account",
+        onSave: () => void save(),
+      }}
       open
       onClose={onCancel}
       title={t("newTx.newAccount.title")}
@@ -966,7 +992,7 @@ function QuickAccount({
           label: t("newTx.newAccount.submit"),
           onClick: () => void save(),
           variant: "primary",
-          disabled: Boolean(missing),
+          disabled: Boolean(missing) || name.length > ACCOUNT_NAME_MAX,
         },
       ]}
     >
@@ -984,7 +1010,7 @@ function QuickAccount({
           value={name}
           onChange={setName}
           placeholder={t("newTx.newAccount.name.placeholder")}
-          maxLength={80}
+          maxLength={ACCOUNT_NAME_MAX}
         />
         <div className="newtx-pair">
           <AmountField
@@ -1003,7 +1029,7 @@ function QuickAccount({
           />
         </div>
       </div>
-    </Dialog>
+    </GuardedDialog>
   );
 }
 
@@ -1030,6 +1056,7 @@ export function QuickCategory({
   const api = useAuthApi();
   const [name, setName] = useState("");
   const [groupId, setGroupId] = useState(groups[0]?.id ?? "");
+  const [initialGroup] = useState(groupId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ReactNode>(null);
   const missing = [!name.trim() && t("newTx.newCategory.name"), !groupId && t("newTx.newCategory.group")]
@@ -1037,7 +1064,7 @@ export function QuickCategory({
     .join(", ");
 
   const save = async () => {
-    if (missing || busy) return;
+    if (missing || busy || name.length > CATEGORY_NAME_MAX) return;
     setBusy(true);
     setError(null);
     const o = await createCategory(api, { groupId, name });
@@ -1052,7 +1079,13 @@ export function QuickCategory({
   };
 
   return (
-    <Dialog
+    <GuardedDialog
+      unsaved={{
+        dirty: name !== "" || groupId !== initialGroup,
+        canSave: !missing,
+        subject: "category",
+        onSave: () => void save(),
+      }}
       open
       onClose={onCancel}
       title={t("newTx.newCategory.title")}
@@ -1067,12 +1100,18 @@ export function QuickCategory({
           label: t("newTx.newCategory.submit"),
           onClick: () => void save(),
           variant: "primary",
-          disabled: Boolean(missing),
+          disabled: Boolean(missing) || name.length > CATEGORY_NAME_MAX,
         },
       ]}
     >
       <div className="newtx-step">
-        <Field label={t("newTx.newCategory.name")} required value={name} onChange={setName} maxLength={60} />
+        <Field
+          label={t("newTx.newCategory.name")}
+          required
+          value={name}
+          onChange={setName}
+          maxLength={CATEGORY_NAME_MAX}
+        />
         <Select
           label={t("newTx.newCategory.group")}
           required
@@ -1081,7 +1120,7 @@ export function QuickCategory({
           options={groups.map((g) => ({ value: g.id, label: g.name }))}
         />
       </div>
-    </Dialog>
+    </GuardedDialog>
   );
 }
 
@@ -1163,5 +1202,59 @@ function TransferReceived({
         </p>
       ) : null}
     </>
+  );
+}
+
+/** Guide 9.5, 10.3: the expense just added and the earlier one like it, with the same fields, to compare. */
+function SimilarDetail({
+  added,
+  match: { item, more },
+  accounts,
+  groups,
+}: {
+  added: Transaction;
+  match: SimilarExpense;
+  accounts: readonly Account[];
+  groups: readonly CategoryGroup[];
+}) {
+  const { t, locale } = useI18n();
+  // The check matches by category, so both have the earlier one's; the saved answer may not carry it yet.
+  const category = groups.flatMap((g) => g.categories).find((c) => c.id === item.categoryId);
+  const block = (tx: Transaction | SimilarExpense["item"], label: string, extra?: ReactNode) => {
+    const name =
+      ["merchantName" in tx ? tx.merchantName : null, tx.counterparty, tx.description].find((text) =>
+        text?.trim(),
+      ) ??
+      category?.name ??
+      t("accountCard.tx.noCounterparty");
+    const account = accounts.find((a) => a.id === tx.accountId);
+    return (
+      <div className="ws-card newtx-similar" role="group" aria-label={label}>
+        <small className="ws-muted">{label}</small>
+        <Link href={hrefFor(transactionPath(tx.id))}>{name}</Link>
+        <span>
+          {[
+            formatMoney(locale, tx.amount.amount, tx.amount.currency),
+            formatDate(locale, tx.date),
+            account?.number
+              ? t("select.account.masked", { name: account.name, last4: account.number.last4 })
+              : account?.name,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+        {extra}
+      </div>
+    );
+  };
+  return (
+    <div className="newtx-similar-pair">
+      {block(added, t("newTx.similarAdded"))}
+      {block(
+        item,
+        t("newTx.similarEarlier"),
+        more > 0 ? <span className="ws-muted">{counted(t, locale, "newTx.similarMore", more)}</span> : null,
+      )}
+    </div>
   );
 }

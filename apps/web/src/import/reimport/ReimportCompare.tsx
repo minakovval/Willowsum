@@ -72,6 +72,9 @@ export function ReimportCompare(props: {
   const day = (iso: string | undefined) =>
     iso ? <span className="imp-reimport-date">{formatDate(locale, iso)}</span> : "—";
 
+  // Guide 1.11, 17.3: rows are told apart by their description, so it wraps and is read whole, never cut.
+  const words = (text: string) => <span className="imp-reimport-text">{text}</span>;
+
   const rows: TableRow[] = drawn.map((r) => {
     const tx = r.transactionId ? books.get(r.transactionId) : undefined;
     const booksText = tx ? (tx.counterparty ?? tx.description ?? "—") : "—";
@@ -95,11 +98,11 @@ export function ReimportCompare(props: {
           </span>
         ),
         sDate: day(r.sheet?.date),
-        sText: sheetText,
+        sText: words(sheetText),
         sAmount: money(r.sheet?.amount),
-        sCategory: r.sheet?.category ?? "—",
+        sCategory: words(r.sheet?.category ?? "—"),
         bDate: day(tx?.date),
-        bText: booksText,
+        bText: words(booksText),
         bAmount: money(tx?.amount),
         decision: decisionCell(r),
       },
@@ -168,33 +171,34 @@ export function ReimportCompare(props: {
             <EmptyState icon="check" title={t("reimport.empty")} text="" />
           ) : (
             <Table
+              className="imp-reimport-table"
               caption={t("reimport.title")}
               sides={[
                 { id: "sheet", label: t("reimport.side.sheet") },
                 { id: "books", label: t("reimport.side.books") },
               ]}
               columns={[
-                { key: "row", label: t("reimport.col.row"), width: "11%" },
-                { key: "sDate", label: t("reimport.col.date"), side: "sheet", width: "13%" },
-                { key: "sText", label: t("reimport.col.text"), side: "sheet", width: "10%" },
+                { key: "row", label: t("reimport.col.row"), width: "8%" },
+                { key: "sDate", label: t("reimport.col.date"), side: "sheet", width: "12%" },
+                { key: "sText", label: t("reimport.col.text"), side: "sheet", width: "14%" },
                 {
                   key: "sAmount",
                   label: t("reimport.col.amount"),
                   side: "sheet",
                   type: "amount",
-                  width: "10%",
+                  width: "9.5%",
                 },
-                { key: "sCategory", label: t("reimport.col.category"), side: "sheet", width: "11%" },
-                { key: "bDate", label: t("reimport.col.date"), side: "books", width: "13%" },
-                { key: "bText", label: t("reimport.col.text"), side: "books", width: "10%" },
+                { key: "sCategory", label: t("reimport.col.category"), side: "sheet", width: "9%" },
+                { key: "bDate", label: t("reimport.col.date"), side: "books", width: "12%" },
+                { key: "bText", label: t("reimport.col.text"), side: "books", width: "13%" },
                 {
                   key: "bAmount",
                   label: t("reimport.col.amount"),
                   side: "books",
                   type: "amount",
-                  width: "10%",
+                  width: "9.5%",
                 },
-                { key: "decision", label: t("reimport.col.take"), type: "decision", width: "12%" },
+                { key: "decision", label: t("reimport.col.take"), type: "decision", width: "13%" },
               ]}
               rows={rows}
             />

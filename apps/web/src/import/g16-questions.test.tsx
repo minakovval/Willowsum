@@ -30,13 +30,19 @@ interface Model {
   rows: number;
   states?: Partial<Record<"ok" | "needs-review" | "needs-clarification" | "error" | "excluded", number>>;
   signRows?: number;
+  /** The file row of the sign question's row, where the wide format makes it differ from the event number. */
+  signFileRow?: number;
+  /** The file has no currency column: its rows are read without a currency. */
+  noCurrency?: boolean;
   signAction?: string | null;
   dateOrder?: boolean;
   /** The row the date question's example stands in (its ISO date). */
-  duplicates?: { row: number; kind: string }[];
+  duplicates?: { row: number; kind: string; merge?: boolean }[];
   clarifying?: number[];
   errorRows?: number[];
   errorDetail?: string;
+  /** Laid over each row with an error. */
+  errorRow?: Record<string, unknown>;
   refusals?: unknown[];
   flags?: { code: string; severity?: string; difference?: string }[];
   decisions?: Record<string, unknown>[];
@@ -84,8 +90,8 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
     row: n,
     date: n === 118 ? "2024-04-03" : "2024-04-05",
     valueDate: null,
-    currency: "EUR",
-    legs: [{ amount: "-38.10", currency: "EUR" }],
+    currency: m.noCurrency ? null : "EUR",
+    legs: [{ amount: "-38.10", currency: m.noCurrency ? null : "EUR" }],
     fee: null,
     balance: null,
     original: null,
@@ -239,11 +245,13 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
               }),
             )
           : f === "error"
-            ? errors.map((n) => mk(n, { state: "error", issue: "unreadable", unread: m.errorDetail ?? null }))
+            ? errors.map((n) =>
+                mk(n, { state: "error", issue: "unreadable", unread: m.errorDetail ?? null, ...m.errorRow }),
+              )
             : f === "excluded"
               ? skipped.map((n) => mk(n, { state: "excluded" }))
               : f === "sign-unconfirmed" && m.signRows
-                ? [mk(14, { state: "needs-review", signUnconfirmed: true })]
+                ? [mk(14, { state: "needs-review", signUnconfirmed: true, fileRow: m.signFileRow ?? null })]
                 : [];
       return { status: 200, body: { items, nextCursor: null } };
     },
@@ -263,7 +271,7 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
           kind: d.kind,
           transactionIds: d.kind === "repeat" ? [] : [TX],
           batchId: null,
-          merge: false,
+          merge: d.merge ?? false,
         })),
         nextCursor: null,
         accountId: ACCOUNT,
@@ -417,7 +425,7 @@ describe("IMP-08@main-flows AC3 — duplicates", () => {
   it("IMP-08@main-flows AC3: 171 rows already in Willowsum, 5 doubtful: «Залишити по одній · 166» is chosen and «Порівняти пари» opens «Усі 171» and «Сумнівні 5»", async () => {
     const { client, calls } = api({ rows: 400, duplicates: items });
     show(client);
-    const group = await screen.findByRole("radiogroup", { name: /171\s+дублів/ });
+    const group = await screen.findByRole("radiogroup", { name: /Дублів:\s+171/ });
     const [one, both] = within(group).getAllByRole("radio");
     expect(plain(one!.textContent)).toContain("Залишити по одній · 166");
     expect(one!.getAttribute("aria-checked")).toBe("true");
@@ -504,7 +512,7 @@ describe("IMP-08@main-flows AC9 — the sign of a group", () => {
     const group = await screen.findByRole("radiogroup", { name: /Знак сум/ });
     const [keep, flip] = within(group).getAllByRole("radio");
     expect(keep!.getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText(/Не підтверджено знак у 14 рядків/)).toBeTruthy();
+    expect(screen.getByText(/Знак не підтверджено: 14 рядків/)).toBeTruthy();
     fireEvent.click(flip!);
     await waitFor(() =>
       expect(posted(calls)).toEqual([
@@ -594,6 +602,25 @@ describe("IMP-08@main-flows FR 12 — numbers and rows with an error", () => {
     expect(within(list).queryByText("немає дати")).toBeNull();
   });
 
+  it.each([
+    ["uk", "Назва колонки суми — USD, а валюта рядка — UAH. Змініть призначення колонок."],
+    ["en", "The amount column’s name says USD, and the row’s currency is UAH. Change the column assignment."],
+  ] as const)(
+    "IMP-02@PoC FR 10: two currencies that disagree are both named, with what to do (%s)",
+    async (locale, said) => {
+      const errorRow = {
+        issue: "currency",
+        unread: null,
+        flags: ["currency-ambiguous", "currency-missing"],
+        currencyMark: { text: "UAH", candidates: ["USD", "UAH"] },
+      };
+      const { client } = api({ rows: 100, errorRows: [10], errorRow, states: {} });
+      show(client, locale);
+      expect(await screen.findByText(said)).toBeTruthy();
+      expect(document.body.textContent).not.toContain("немає валюти");
+    },
+  );
+
   it("IMP-08@main-flows FR 12, IMP-05@main-flows FR 1, IMP-17@main-flows FR 2: a control-sum mismatch is a blocking question with the two ways to apply", async () => {
     const { client, calls } = api({
       rows: 100,
@@ -641,6 +668,75 @@ describe("IMP-17@main-flows FR 2: an answered mismatch offers only what the serv
   });
 });
 
+describe("IMP-08@main-flows AC9 — the sign question shows what it asks about", () => {
+  it("IMP-08@main-flows AC9: the rows of the sign question are shown with their date, name and amount", async () => {
+    const { client } = api({ rows: 300, signRows: 2 });
+    show(client);
+    const list = await screen.findByRole("list", { name: "Рядки з непідтвердженим знаком" });
+    await waitFor(() => expect(plain(list.textContent)).toContain("SILPO 14"));
+    expect(plain(list.textContent)).toContain("Рядок 14");
+    expect(plain(list.textContent)).toContain("5 квіт. 2024 р.");
+    expect(plain(list.textContent)).toMatch(/−38,10\s€/);
+    expect(screen.getByText(/Знак не підтверджено: 2 рядки\./)).toBeTruthy();
+    expect(screen.getByText(/Ще рядків: 1\./)).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows AC9: an amount without a currency keeps the digits it was read with", async () => {
+    const { client } = api({ rows: 300, signRows: 2, noCurrency: true });
+    show(client);
+    const list = await screen.findByRole("list", { name: "Рядки з непідтвердженим знаком" });
+    await waitFor(() => expect(plain(list.textContent)).toContain("SILPO 14"));
+    expect(plain(list.textContent)).toContain("−38,10");
+  });
+
+  it("IMP-08@main-flows AC9: in the wide format a row is named by its row in the file, not by its event number", async () => {
+    const { client } = api({ rows: 300, signRows: 2, signFileRow: 8 });
+    show(client);
+    const list = await screen.findByRole("list", { name: "Рядки з непідтвердженим знаком" });
+    await waitFor(() => expect(plain(list.textContent)).toContain("SILPO 14"));
+    expect(plain(list.textContent)).toContain("Рядок 8 ·");
+    expect(plain(list.textContent)).not.toContain("Рядок 14");
+  });
+
+  it("IMP-08@main-flows AC9: while the rows of the sign question are read, a loading state stands in their place", async () => {
+    const { client } = api(
+      { rows: 300, signRows: 2 },
+      { [`GET ${FILE}/rows`]: () => new Promise<Reply>(() => {}) },
+    );
+    show(client);
+    await screen.findByRole("radiogroup", { name: /Знак сум/ });
+    expect(document.querySelector(".ws-skeleton-region")).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Рядки з непідтвердженим знаком" })).toBeNull();
+  });
+
+  it("IMP-08@main-flows AC9: rows of the sign question that cannot be read are an error with a retry that shows them", async () => {
+    let lost = true;
+    const row = {
+      row: 14,
+      date: "2024-04-05",
+      currency: "EUR",
+      legs: [{ amount: "-38.10", currency: "EUR" }],
+      counterparty: "SILPO 14",
+      description: null,
+    };
+    const { client } = api(
+      { rows: 300, signRows: 2 },
+      {
+        [`GET ${FILE}/rows`]: () =>
+          lost ? problem(500, "INTERNAL") : { status: 200, body: { items: [row], nextCursor: null } },
+      },
+    );
+    show(client);
+    const failure = await screen.findByText("Не вдалося показати ці рядки.");
+    expect(screen.queryByRole("list", { name: "Рядки з непідтвердженим знаком" })).toBeNull();
+    lost = false;
+    const box = failure.closest(".ws-state") as HTMLElement | null;
+    fireEvent.click(within(box ?? document.body).getByRole("button", { name: /Спробувати/ }));
+    const list = await screen.findByRole("list", { name: "Рядки з непідтвердженим знаком" });
+    await waitFor(() => expect(plain(list.textContent)).toContain("SILPO 14"));
+  });
+});
+
 describe("IMP-05@main-flows FR 2, FR 4 — the history question and the marks that are not questions", () => {
   it("IMP-05@main-flows FR 2: a gap in the history is a question with «Записати так» chosen by the system and «Додати пропущений файл» that returns to «Файли»", async () => {
     const assign = vi.fn();
@@ -671,8 +767,28 @@ describe("IMP-05@main-flows FR 2, FR 4 — the history question and the marks th
       history: { status: "overlap", range: { from: "2026-09-01", to: "2026-09-30" } },
     });
     show(client);
-    expect(await screen.findByText("Розрив в історії.")).toBeTruthy();
+    expect(await screen.findByText("Періоди виписок перекриваються.")).toBeTruthy();
     expect(screen.queryByRole("radio", { name: /Додати пропущений файл/ })).toBeNull();
+    expect(screen.queryByText("Розрив в історії.")).toBeNull();
+    expect(plain(screen.getByText(/Спільний період/).textContent)).toContain(
+      "Спільний період: 1 вер. 2026 р. — 30 вер. 2026 р.",
+    );
+    expect(screen.queryByText(/Період без даних/)).toBeNull();
+  });
+
+  it("IMP-05@main-flows FR 2: rows the account already has are named beside «прочитано без сумнівів»; a repeat inside the file and a merge are written and not counted", async () => {
+    const { client } = api({
+      rows: 100,
+      duplicates: [
+        { row: 2, kind: "duplicate" },
+        { row: 3, kind: "already-imported" },
+        { row: 4, kind: "repeat" },
+        { row: 5, kind: "duplicate", merge: true },
+      ],
+    });
+    show(client);
+    const note = await screen.findByText(/Уже є в рахунку/);
+    expect(plain(note.textContent)).toBe("Уже є в рахунку, тож не додамо: 2 рядки.");
   });
 
   it("IMP-05@main-flows FR 4: «клітинки з формулами», «приховані аркуші» and «залишок не перевірявся» are not questions of «Перевірка»", async () => {
@@ -860,7 +976,7 @@ describe("IMP-18@main-flows FR 3 — the new pairs after a 409 (web, #1872)", ()
   it("IMP-18@main-flows FR 3: without a return from the apply there is no banner and the comparison stays closed", async () => {
     const { client } = api({ rows: 400, duplicates: items });
     show(client);
-    await screen.findByRole("radiogroup", { name: /171\s+дублів/ });
+    await screen.findByRole("radiogroup", { name: /Дублів:\s+171/ });
     expect(screen.queryByText(/Нові пари/)).toBeNull();
     expect(screen.queryByRole("region", { name: "Порівняння пар" })).toBeNull();
   });

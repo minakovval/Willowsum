@@ -1433,6 +1433,14 @@ async function walletsOfTargets(
   return walletsOf(ctx, ids);
 }
 
+const mutableHints = <T extends { readonly currencyHints?: readonly string[] }>({
+  currencyHints,
+  ...rest
+}: T) => ({
+  ...rest,
+  ...(currencyHints && { currencyHints: [...currencyHints] }),
+});
+
 /** Exported for the tests that check the step's rows against the route (IMP-02@main-flows FR 3). */
 export const accountRowSchema = z.object({
   parts: z.array(z.object({ fileId: z.uuid(), key: z.string().nullable() })),
@@ -1510,6 +1518,11 @@ export const accountRowSchema = z.object({
   multiCurrency: z.boolean().optional(),
   currencyBasis: z.enum(CURRENCY_BASES).meta({ "x-extensible-enum": true }).optional(),
   currencyBasisColumn: z.string().nullable().optional(),
+  /**
+   * ENG-05@engine FR 2, FR 3: with «unknown», the codes the names of the sum columns print, the likelier first. An order
+   * of the choices only: none is proven or selected. Absent — the names print none.
+   */
+  currencyHints: z.array(z.string()).optional(),
   /**
    * IMP-08@main-flows FR 21: set on one row of several files of one account (`parts`): «proven» — the balances agree at
    * every border; «offered» — the person joined them though something is not proven (`reasons`). `gaps`: days between
@@ -1612,7 +1625,7 @@ export const listImportAccountsRoute = defineRoute({
     return {
       accounts: r.map((a) => ({
         ...a,
-        ...currencyFieldsOf(a, readings, wallets),
+        ...mutableHints(currencyFieldsOf(a, readings, wallets)),
         parts: a.parts.map((p) => ({ ...p })),
         currencies: [...a.currencies],
         balances: a.balances.map((b) => ({ ...b })),
@@ -1887,7 +1900,7 @@ function presentCard(
 
 /**
  * The checks without `detected` and `userColumns`: each is its own field (`detected`, `historyFile`). The border-day
- * figures of `bounds` (IMP-08@main-flows FR 21) are the server's own: the schema is loose and would send them.
+ * figures of `bounds` (IMP-08@main-flows FR 21) and `closingOfRows` (FR 8) are the server's own: the schema is loose and would send them.
  */
 export function checksWithout(checks: FileReview["checks"]): unknown {
   const without = (of: object, keys: readonly string[]) =>
@@ -1902,6 +1915,7 @@ export function checksWithout(checks: FileReview["checks"]): unknown {
             "lastDayAmounts",
             "balanceUnclear",
             "closingEntered",
+            "closingOfRows",
           ]),
         }
       : {}),
@@ -2295,7 +2309,10 @@ export const applyImportBatchRoute = defineRoute({
             : {}),
           plan: (planDeps, request) => planImport(planDeps, householdId, request),
           ...(apply.merchants
-            ? { merchantsOf: (descriptions) => apply.merchants!.merchantsOf(householdId, descriptions) }
+            ? {
+                merchantsOf: (descriptions, counterparties) =>
+                  apply.merchants!.merchantsOf(householdId, descriptions, counterparties),
+              }
             : {}),
           ...(apply.cardPayments
             ? { ownSources: (lines) => apply.cardPayments!.ownSourceKeys(householdId, params.batchId, lines) }

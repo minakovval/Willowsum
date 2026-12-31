@@ -47,7 +47,7 @@
 | # | Задача | Залежить від | Примітка |
 | ---: | --- | --- | --- |
 | OW1 | Застосувати `infra/start-owner` (зарезервована публічна адреса сервера), [owner-infra-apply.md](../ops/owner-infra-apply.md) | C3 (злито) | за схваленням |
-| OW2 | Запис DNS `willowsum.mina.yachts` на адресу сервера, [browser-task-09](../ops/browser-tasks/09-dns-willowsum-mina-yachts.md) | OW1 | за схваленням; production DNS |
+| OW2 | Запис DNS `willowsum.mina.yachts` на адресу сервера, [browser-task-09](../ops/browser-tasks/09-dns-app-mirasum-com.md) | OW1 | за схваленням; production DNS |
 | OW3 | Запустити `infra/server/setup.sh` на сервері (Docker, безпекові оновлення, Caddy з TLS і HSTS), [server-base.md](../ops/server-base.md) | OW1, OW2 | за схваленням |
 | OW4 | Перевірка стану лише на читання: ліміт ключів HSM у Vault, ключ диска, IMDS v2, текст квоти (розбіжності 9 і 17 картки); нове `browser-task` пише агент у C1f | C1f | лише читання |
 | OW5 | Репетиція адаптера OCI Vault у справжній хмарі на сервері (ARC-06 п. 3): шифрування й розшифрування тестового ключа простору, ротація версії | OW3, C4 (злито) | за схваленням; результат — у PR C5d |

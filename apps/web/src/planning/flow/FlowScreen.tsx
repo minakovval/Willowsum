@@ -179,15 +179,23 @@ function FlowBody({ s, data, label, today }: { s: FlowState; data: FlowData; lab
 
   // BUD-08 FR 10: the running month says so, with the dates its numbers cover.
   const running = monthOf(today);
+  // Guide 19.5: «Помісячно» sums a period that is not over when the running month is one of its months (a year or a
+  // quarter also carries the months to come), so the note names the period.
+  const ongoing = monthly ? report.months.some((x) => x.month === running) : last?.month === running;
+  const range = ongoing && first ? formatPeriodRange(locale, `${first.month}-01`, today) : "";
+  // The hint under «Дохід» counts the months up to the running one: later months hold nothing yet (guide 19.5).
+  const counted = monthly && ongoing ? report.months.filter((x) => x.month <= running) : report.months;
+  const lastCounted = counted.at(-1);
 
   return (
     <div className="flow-body" data-view={report.view}>
-      {!monthly && report.months.at(-1)?.month === running ? (
+      {ongoing ? (
         <p className="flow-note flow-ongoing" data-note="in-progress">
-          {t("flow.ongoing.note", {
-            month: monthYear(t, running),
-            range: formatPeriodRange(locale, `${running}-01`, today),
-          })}
+          {!monthly
+            ? t("flow.ongoing.note", { month: monthYear(t, running), range })
+            : s.type === "quarter"
+              ? t("flow.ongoing.note", { month: label, range })
+              : t("flow.ongoing.note.year", { year: s.period, range })}
         </p>
       ) : null}
       <section className="ws-card flow-kpis" aria-label={label}>
@@ -199,11 +207,11 @@ function FlowBody({ s, data, label, today }: { s: FlowState; data: FlowData; lab
           }
           value={money(totals.income)}
           hint={
-            monthly && first && last
-              ? t("flow.kpi.months", {
+            monthly && first && lastCounted
+              ? t(counted.length === 1 ? "flow.kpi.months.single" : "flow.kpi.months", {
                   from: lower(locale, monthName(t, first.month)),
-                  to: lower(locale, monthName(t, last.month)),
-                  count: String(report.months.length),
+                  to: lower(locale, monthName(t, lastCounted.month)),
+                  count: String(counted.length),
                 })
               : undefined
           }
@@ -401,7 +409,7 @@ function MonthView({ data, label }: { data: FlowData; label: string }) {
         <section className="ws-card flow-card" aria-labelledby={`${group}-where`}>
           <div className="flow-card-head">
             <div>
-              <h2 id={`${group}-where`} className="ws-text-label flow-title">
+              <h2 id={`${group}-where`} className="ws-text-heading-3 flow-title">
                 {t("flow.where.title")}
               </h2>
               <p className="ws-muted flow-card-note">{label}</p>
@@ -413,7 +421,7 @@ function MonthView({ data, label }: { data: FlowData; label: string }) {
         </section>
         <section className="ws-card flow-card" aria-labelledby={`${group}-calc`}>
           <div>
-            <h2 id={`${group}-calc`} className="ws-text-label flow-title">
+            <h2 id={`${group}-calc`} className="ws-text-heading-3 flow-title">
               {t("flow.calc.title")}
             </h2>
             <p className="ws-muted flow-card-note">{t("flow.calc.subtitle")}</p>
@@ -428,7 +436,7 @@ function MonthView({ data, label }: { data: FlowData; label: string }) {
       {unpaired > 0 || uncategorized.count > 0 ? (
         <aside className="ws-card flow-card flow-side" aria-labelledby={`${group}-side`}>
           <div>
-            <h2 id={`${group}-side`} className="ws-text-label flow-title">
+            <h2 id={`${group}-side`} className="ws-text-heading-3 flow-title">
               {t("flow.side.title")}
             </h2>
             <p className="ws-muted flow-card-note">{label}</p>
@@ -586,7 +594,7 @@ function MonthlyView({ data, running }: { data: FlowData; running: string }) {
       <section className="ws-card flow-card" aria-labelledby={`${group}-net`}>
         <div className="flow-card-head">
           <div>
-            <h2 id={`${group}-net`} className="ws-text-label flow-title">
+            <h2 id={`${group}-net`} className="ws-text-heading-3 flow-title">
               {t("flow.net.title")}
             </h2>
             {netEnds ? (
@@ -635,7 +643,7 @@ function MonthlyView({ data, running }: { data: FlowData; running: string }) {
       </section>
       <section className="ws-card flow-card" aria-labelledby={`${group}-rate`}>
         <div>
-          <h2 id={`${group}-rate`} className="ws-text-label flow-title">
+          <h2 id={`${group}-rate`} className="ws-text-heading-3 flow-title">
             {t("flow.rate.title")}
           </h2>
           {rateEnds ? (
@@ -671,7 +679,7 @@ function MonthlyView({ data, running }: { data: FlowData; running: string }) {
       </section>
       <section className="ws-card flow-card" aria-labelledby={`${group}-table`}>
         <div>
-          <h2 id={`${group}-table`} className="ws-text-label flow-title">
+          <h2 id={`${group}-table`} className="ws-text-heading-3 flow-title">
             {t("flow.table.title")}
           </h2>
           <p className="ws-muted flow-card-note">{t("flow.table.hint")}</p>

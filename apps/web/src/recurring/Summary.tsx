@@ -29,7 +29,7 @@ export function Summary({ data }: { data: RecurringData }) {
   return (
     <section className="ws-card rec-card rec-summary" aria-labelledby="rec-sum-title">
       <div className="rec-section-head">
-        <h2 id="rec-sum-title" className="rec-label">
+        <h2 id="rec-sum-title" className="ws-text-heading-3">
           {t("recurring.summary.title")}
         </h2>
       </div>
@@ -61,7 +61,7 @@ export function Nearest({ data, today }: { data: RecurringData; today: string })
   return (
     <section className="ws-card rec-card rec-summary" aria-labelledby="rec-near-title">
       <div className="rec-section-head">
-        <h2 id="rec-near-title" className="rec-label">
+        <h2 id="rec-near-title" className="ws-text-heading-3">
           {t("recurring.nearest.title")}
         </h2>
         <p className="ws-muted rec-hint">{t("recurring.nearest.hint", { count: nearest.length })}</p>

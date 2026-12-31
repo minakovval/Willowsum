@@ -23109,6 +23109,7 @@ export interface operations {
                             /** @enum {string} */
                             currencyBasis?: "chosen" | "column" | "header" | "equal-amounts" | "account" | "unknown";
                             currencyBasisColumn?: string | null;
+                            currencyHints?: string[];
                             decision: ("existing" | "merge" | "skip" | "create") | null;
                             into: string | null;
                             joined: {
@@ -27654,6 +27655,10 @@ export interface operations {
                                 rateDate: string;
                             };
                             changed: boolean;
+                            currencyMark?: {
+                                candidates: string[];
+                                text: string;
+                            };
                             decision: {
                                 /** @enum {string} */
                                 action: "accept" | "flip-sign" | "exclude" | "include" | "import-anyway";

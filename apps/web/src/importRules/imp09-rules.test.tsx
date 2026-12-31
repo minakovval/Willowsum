@@ -482,6 +482,16 @@ describe("IMP-09@poc FR 5, AC3 — the panels", () => {
 });
 
 describe("IMP-09@poc FR 6, FR 10 — the live preview and the errors", () => {
+  it("IMP-09@poc FR 6: with roles given by the system only, the empty preview does not say there are no roles", async () => {
+    const { client } = api({ rows: { status: 200, body: liveBody({ columns: READ }) } });
+    await open(client);
+    expect(await screen.findByText("Ролі визначила система")).toBeTruthy();
+    expect(
+      screen.getByText("Щоб побачити тут результат, оберіть роль хоча б однієї колонки в таблиці вище."),
+    ).toBeTruthy();
+    expect(screen.queryByText("Ролей колонок ще немає")).toBeNull();
+  });
+
   it("IMP-09@poc FR 6: every change of a rule shows how the rows are read — state, date, amount, currency and description", async () => {
     const { client, calls } = api();
     await open(client);
@@ -622,6 +632,16 @@ describe("IMP-09@poc FR 8, AC7, AC8 — «Зберегти як шаблон»: 
     const dialog = await screen.findByRole("dialog", { name: "Зберегти як шаблон" });
     expect(within(dialog).getByRole("radio", { name: "Рахунок" })).toBeTruthy();
     expect(within(dialog).getByRole("radio", { name: "Простір" })).toBeTruthy();
+  });
+
+  it("IMP-09@poc FR 8, guide 6.2: the switch «Рахунок / Простір» has a visible label", async () => {
+    const { client } = api();
+    await open(client);
+    await screen.findByText("Показано 50 з 312 рядків");
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти як шаблон" }));
+    const dialog = await screen.findByRole("dialog", { name: "Зберегти як шаблон" });
+    const label = within(dialog).getByText("Область шаблону");
+    expect(label.classList.contains("ws-visually-hidden")).toBe(false);
   });
 
   it("IMP-09@poc AC7: a role is assigned and the template saved with the keyboard alone; Esc returns the focus to the button", async () => {
@@ -866,6 +886,14 @@ describe("UX-09@poc AC6 — «×» of the import wizard with unsaved changes on 
     await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Зберегти зміни?" })).toBeNull());
     expect(role("C").value).toBe("amount");
     expect(window.location.hash).toBe(`#${rulesPath(BATCH, F1)}`);
+  });
+
+  it("CMP-21@ds FR 6: the question of the rule editor names the parsing rules as not saved", async () => {
+    await edited();
+    close();
+    expect((await unsaved()).textContent).toContain(
+      "Правила розбору не збережено. Якщо не зберегти, введене зникне.",
+    );
   });
 
   it("UX-09@poc AC6: «Не зберігати» leaves the wizard without writing anything", async () => {

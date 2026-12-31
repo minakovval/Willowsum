@@ -29,6 +29,8 @@ async function openGoals(page: Page) {
   );
   await page.goto("/#/planning/goals");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Цілі");
+  // The heading shows before the space's date is known; then the page is built anew, and a field put in it is gone.
+  await expect(page.locator("main").getByRole("button", { name: "Нова ціль", exact: true })).toBeVisible();
 }
 
 /** A keydown on the focused element with the physical key and the character of the Ukrainian layout. */

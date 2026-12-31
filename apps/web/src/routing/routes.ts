@@ -428,9 +428,6 @@ const ACCOUNT_SETTINGS: ChildDef = {
   title: "page.accountSettings",
 };
 const ACCOUNT_SETTINGS_PATH = /^\/money\/accounts\/[0-9a-fA-F-]{36}\/settings$/;
-/** S-054 of one account: «›» of a debt row opens it (BUD-19@PoC FR 11, AC9). */
-export const accountSettingsPath = (accountId: string): string =>
-  ACCOUNT_SETTINGS.path.replace(":id", encodeURIComponent(accountId));
 
 /** ENG-09@engine FR 13: what is remembered about the statements of an account; it opens from the account's card. */
 const ACCOUNT_MEMORY: ChildDef = {

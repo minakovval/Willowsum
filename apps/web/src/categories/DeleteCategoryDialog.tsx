@@ -235,7 +235,10 @@ function DeleteForm({
       icon="trash"
       tone="danger"
       alert
-      text={effects.length > 0 ? effects.join(" ") : t("categories.delete.text")}
+      text={[
+        effects.length > 0 ? effects.join(" ") : t("categories.delete.text"),
+        t("categories.delete.irreversible"),
+      ].join(" ")}
       actions={[
         cancel,
         {

@@ -21,6 +21,7 @@ import {
   toneVar,
   useChartWidth,
   type ChartStateProps,
+  type ChartColour,
   type ChartTone,
   type MarkerShape,
   type TipRow,
@@ -56,7 +57,7 @@ export interface BarSeries {
   /** A decimal amount per category; null — no value (nothing is drawn). */
   values: readonly (string | null)[];
   /** A colour token; by default the order of CMP-47: brand, brand-2, ink-muted, border-control. */
-  tone?: ChartTone;
+  tone?: ChartColour;
   /** Stripes (3 px at 45°) instead of a fill; the fifth series «Інші · N» and a part such as «з цілей». */
   hatched?: boolean;
   /** A dot pattern in the series' colour: a part of the same whole, such as the spending «з цілей» (BUD-08@PoC FR 10). */
@@ -109,6 +110,9 @@ export interface BarChartProps extends ChartStateProps {
   /** The tooltip title suffix, e.g. «Δ м/м»: the change in the table is against the previous column. */
   changeLabel?: string;
 }
+
+/** A colour as a part of an element id: `url(#…)` takes no «#» or brackets inside. */
+const idPart = (tone: ChartColour) => tone.replace(/[^\w-]/g, "");
 
 const DEFAULT_TONES: readonly ChartTone[] = ["brand", "brand-2", "ink-muted", "border-control", "ink-muted"];
 const MAX_SERIES = 5;
@@ -188,7 +192,7 @@ function labelsFit(
 
 interface Segment {
   series: BarSeries;
-  tone: ChartTone;
+  tone: ChartColour;
   index: number;
   category: number;
   value: string;
@@ -248,7 +252,7 @@ function BarChartView({
 
   const series = useMemo(() => collapse(given, (n) => t("chart.other", { count: String(n) })), [given, t]);
   const kind = mode ?? (series.length > 1 ? "stacked" : "single");
-  const toneOf = (s: BarSeries, i: number): ChartTone => s.tone ?? DEFAULT_TONES[i] ?? "ink-muted";
+  const toneOf = (s: BarSeries, i: number): ChartColour => s.tone ?? DEFAULT_TONES[i] ?? "ink-muted";
   const n = categories.length;
   const plotW = Math.max(0, width - PAD.left - PAD.right);
   const band = n ? plotW / n : 0;
@@ -479,12 +483,16 @@ function BarChartView({
 
   const targetLabels = (() => {
     if (!target) return null;
-    const half = markHalf(barW, band);
+    const wide = markHalf(barW, band);
     const bare = (v: string) => {
       const text = wholeMoney(locale, v, currency);
       return symbol ? text.replace(symbol, "").trim() : text;
     };
-    const form = (amount: (v: string) => string, planLabel: (amount: string) => string = target.label) => {
+    const form = (
+      amount: (v: string) => string,
+      planLabel: (amount: string) => string = target.label,
+      half = wide,
+    ) => {
       const plan = categories.map((_c, i) => {
         const v = target.values[i];
         return v == null ? "" : planLabel(amount(v));
@@ -500,10 +508,16 @@ function BarChartView({
         left: PAD.left,
         right: PAD.left + plotW,
       });
-      return { plan, over, place };
+      return { half, plan, over, place };
     };
-    const full = form((v) => wholeMoney(locale, v, currency));
-    const fits = (f: typeof full) => f.place.plan === "beside" && f.place.over;
+    const signed = (v: string) => wholeMoney(locale, v, currency);
+    const fits = (f: ReturnType<typeof form>) => f.place.plan === "beside" && f.place.over;
+    // Shorter ends of the marks before a shorter label: the last plan keeps its currency sign at the right edge.
+    let full = form(signed);
+    for (let half = wide - 2; !fits(full) && half >= barW / 2 + 2; half -= 2) {
+      const tight = form(signed, target.label, half);
+      if (fits(tight)) full = tight;
+    }
     const short = fits(full) ? full : form(bare);
     // The currency sign stays where the long form still stands somewhere and the short one stands no better.
     let chosen = full.place.plan !== "none" && !fits(short) && full.place.over ? full : short;
@@ -518,9 +532,8 @@ function BarChartView({
       return texts.every((x) => labelWidth(x) <= barW - 4) ? texts : null;
     };
     return {
-      half,
       ...chosen,
-      inside: inside((v) => wholeMoney(locale, v, currency)) ?? inside(bare),
+      inside: inside(signed) ?? inside(bare),
     };
   })();
   const clickable = onBarClick !== undefined;
@@ -697,7 +710,7 @@ function BarChartView({
               {unfinishedTones.map((tone) => (
                 <pattern
                   key={tone}
-                  id={`${patternId}-unfinished-${tone}`}
+                  id={`${patternId}-unfinished-${idPart(tone)}`}
                   width="6"
                   height="6"
                   patternUnits="userSpaceOnUse"
@@ -784,7 +797,7 @@ function BarChartView({
               const running = isRunning(s);
               const patterned = s.series.hatched || s.series.dotted || running;
               const fill = running
-                ? `url(#${patternId}-unfinished-${s.tone})`
+                ? `url(#${patternId}-unfinished-${idPart(s.tone)})`
                 : patterned
                   ? `url(#${patternId}-${s.series.id})`
                   : toneVar(s.tone);

@@ -50483,6 +50483,12 @@
                               "null"
                             ]
                           },
+                          "currencyHints": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "joined": {
                             "anyOf": [
                               {
@@ -63242,6 +63248,25 @@
                               "type": "string",
                               "x-extensible-enum": true
                             }
+                          },
+                          "currencyMark": {
+                            "type": "object",
+                            "properties": {
+                              "text": {
+                                "type": "string"
+                              },
+                              "candidates": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "text",
+                              "candidates"
+                            ],
+                            "additionalProperties": false
                           },
                           "byRate": {
                             "type": "object",

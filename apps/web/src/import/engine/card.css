@@ -70,3 +70,53 @@
   margin: 0;
   text-align: end;
 }
+/* ENG-08@engine FR 2: the row of the file under its column names; a column the question is about is tinted and bold. */
+.imp-filerow {
+  display: grid;
+  gap: var(--ws-space-1);
+  min-width: 0;
+}
+.imp-filerow .imp-filerow-scroll {
+  overflow-x: auto;
+}
+.imp-filerow table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+.imp-filerow th,
+.imp-filerow td {
+  padding: var(--ws-space-2) var(--ws-space-3);
+  max-inline-size: 22em;
+  overflow-wrap: break-word;
+  text-align: start;
+  vertical-align: top;
+}
+.imp-filerow th {
+  background: var(--ws-surface-100);
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-caption-size);
+  font-weight: 400;
+}
+.imp-filerow .imp-filerow-sum {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.imp-filerow td.imp-filerow-sum {
+  white-space: nowrap;
+}
+.imp-filerow .imp-filerow-asked {
+  background: var(--ws-tint-warning);
+  color: var(--ws-ink);
+  font-weight: 700;
+}
+.imp-filerow-more {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+}
+.imp-filerow-more button {
+  margin-inline-start: calc(-1 * var(--ws-space-3));
+}
+.imp-filerow-more .imp-note {
+  color: var(--ws-ink-muted);
+}

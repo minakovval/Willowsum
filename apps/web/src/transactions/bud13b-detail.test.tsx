@@ -318,7 +318,7 @@ describe("BUD-13@poc b): attributes in S-047 «Деталь транзакції
     expect(within(card()).getByRole("textbox", { name: "Нотатка" })).toBeTruthy();
   });
 
-  it("S-047 keyboard: Escape closes the note field without saving, focus back on «Додайте нотатку»", async () => {
+  it("S-047 keyboard: Escape on a changed note asks, «Не зберігати» closes the field, focus back on «Додайте нотатку»", async () => {
     const state = { row: tx() };
     const api = open(handlers(() => state.row, { [ATTRS]: attributesServer(state) }));
     await loaded();
@@ -326,9 +326,36 @@ describe("BUD-13@poc b): attributes in S-047 «Деталь транзакції
     const area = within(card()).getByRole("textbox", { name: "Нотатка" });
     fireEvent.change(area, { target: { value: "чернетка" } });
     await act(async () => fireEvent.keyDown(area, { key: "Escape" }));
+    const question = screen.getByRole("alertdialog", { name: "Зберегти зміни?" });
+    await act(async () => within(question).getByRole("button", { name: "Не зберігати" }).click());
     expect(within(card()).queryByRole("textbox", { name: "Нотатка" })).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(button("Додайте нотатку")));
     expect(calls(api, ATTRS)).toHaveLength(0);
+  });
+
+  it("CMP-21@ds FR 6: a link away from a changed note asks; «Редагувати далі» keeps it, «Зберегти» saves and goes there", async () => {
+    const state = { row: tx() };
+    const api = open(handlers(() => state.row, { [ATTRS]: attributesServer(state) }));
+    await loaded();
+    await act(async () => button("Додайте нотатку").click());
+    const area = () => within(card()).getByRole<HTMLTextAreaElement>("textbox", { name: "Нотатка" });
+    fireEvent.change(area(), { target: { value: "гарантія 2 роки" } });
+    const here = window.location.hash;
+    const leave = () =>
+      act(async () => {
+        window.location.hash = "#/money/transactions";
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+    await leave();
+    const question = () => screen.getByRole("alertdialog", { name: "Зберегти зміни?" });
+    expect(question().textContent).toContain("Нотатку не збережено.");
+    expect(window.location.hash).toBe(here);
+    await act(async () => within(question()).getByRole("button", { name: "Редагувати далі" }).click());
+    expect(area().value).toBe("гарантія 2 роки");
+    await leave();
+    await act(async () => within(question()).getByRole("button", { name: "Зберегти" }).click());
+    await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
+    expect(calls(api, ATTRS)).toHaveLength(1);
   });
 
   it("FIN-03@poc FR 11: a merged duplicate's attributes cannot be changed — no «Додайте …», no «Розділити»", async () => {
@@ -544,7 +571,7 @@ describe("BUD-13@poc b): «Розділити» from S-047 and the split in the 
     expect(row("Розділення")).toBeTruthy();
   });
 
-  it("BUD-13@poc FR 10: «Схожі транзакції» opens «Транзакції» with the filter «Мерчант: <назва>»", async () => {
+  it("BUD-13@poc FR 10: «Схожі транзакції» opens «Транзакції» with the filter «Отримувач / платник: <назва>»", async () => {
     const state = { row: tx() };
     open(handlers(() => state.row));
     await loaded();

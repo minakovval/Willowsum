@@ -1,15 +1,18 @@
 // The steps of the engine after the file is cut into cells: each table searched, then the accounts over all of them,
 // then the status and the open fields of the file (ENG-08 FR 1, FR 6-FR 9; ENG-05 FR 5; ENG-07 FR 2).
+import { sideOfWord } from "../../domain/engine/direction/words.ts";
 import {
   AccountsError,
   columnLine,
   columnsBesideSum,
   columnsPerAccount,
+  confirmedLines,
   decideAccounts,
   figureLines,
   ENGINE_VERSION,
   fileStatusOf,
   newWork,
+  onlyInforms,
   type AccountsAnswers,
   type AccountsInput,
   type AccountsReading,
@@ -239,15 +242,18 @@ export function compose(
   );
   const figures = new Set(figureLines(cells, unread).map(({ record }) => record));
   const listed = new Set(unread.filter((record) => labelledWhole(cells[record]!, WHOLE)));
+  // ENG-07@engine FR 4: above the first column names, a credit limit and the like is compared with nothing.
+  const columnNames = tables[0]?.headerRecords[0] ?? 0;
   // A short whole number with words is told unless the words name a balance or a total.
   const outsideMoney = unread.filter(
     (record) =>
       source.told?.has(record) ||
-      printsMoney(source, record) ||
-      (!figures.has(record) &&
-        (looksUnsplit(cells[record]!) ||
-          labelledWhole(cells[record]!) ||
-          (listed.has(record) && (listed.has(record - 1) || listed.has(record + 1))))),
+      (!(record < columnNames && onlyInforms(cells[record]!)) &&
+        (printsMoney(source, record) ||
+          (!figures.has(record) &&
+            (looksUnsplit(cells[record]!) ||
+              labelledWhole(cells[record]!) ||
+              (listed.has(record) && (listed.has(record - 1) || listed.has(record + 1))))))),
   );
   // A dated line of money outside every table may be an operation nobody counted.
   const lost = outsideMoney.some((record) => !figures.has(record) && datedLine(cells[record]!));
@@ -259,7 +265,6 @@ export function compose(
     );
   });
   const halved = statements.flatMap((read) => [...twoSumRows(source, read), ...besideSumRows(source, read)]);
-  const unplaced = [...new Set([...outsideMoney, ...left, ...halved])].sort((a, b) => a - b);
   const replaced = range(0, cells.length).filter((record) =>
     cells[record]!.some((cell) => cell.includes("\ufffd")),
   );
@@ -299,6 +304,19 @@ export function compose(
   const groups = statements
     .flatMap((read) => tableGroups(cells, read, blocks, beside[reads.indexOf(read)]!.around))
     .map((group) => capped(group, doubt));
+  // ENG-07@engine FR 7: a balance line a check confirmed is no unrecognised record. With several tables or accounts
+  // it is unclear whose line it is.
+  const settled =
+    tables.length === 1 && groups.length === 1 && blocks.length <= 1
+      ? confirmedLines(
+          cells,
+          outsideMoney.filter((record) => record < columnNames),
+          groups[0]!,
+        )
+      : new Set<number>();
+  const unplaced = [...new Set([...outsideMoney, ...left, ...halved])]
+    .filter((record) => !settled.has(record))
+    .sort((a, b) => a - b);
 
   const open: EngineOpenField[] = [
     ...statements.flatMap((read) => openOf(read)),
@@ -609,7 +627,10 @@ function reportOf(
       (line.class === "operation" || line.class === "unrecognised"
         ? {
             text: shownWords(
-              cells[line.record]!.filter((_, column) => result.columns[column]?.value === "description"),
+              cells[line.record]!.filter(
+                (cell, column) =>
+                  result.columns[column]?.value === "description" || saysMore(result, column, cell),
+              ),
             ),
             cells: digests(cells[line.record]!),
           }
@@ -641,6 +662,11 @@ function withUnplaced(
   return [...report, ...rest];
 }
 
+/** A column of types may be the only words of the file: what is no mark of a direction stays in the description. */
+function saysMore(result: SearchResult, column: number, cell: string): boolean {
+  return result.columns[column]?.value === "direction" && sideOfWord(cell) === null;
+}
+
 /** The roles whose cells are words about the operation. */
 const WORDS = new Set<string | null>([null, "description", "unused"]);
 
@@ -665,6 +691,8 @@ function tableOf(
           into,
         }))
       : [];
+  const { direction } = result;
+  const plusOnly = direction?.oneSign && direction.rows.some(({ sign }) => sign === "plus-sign");
   const { looks, facts } = factsOf(source, result, read.kept, read.owed?.balanceMeans?.basis ?? null);
   return {
     ...(byRate.length > 0 && { byRate }),
@@ -682,12 +710,16 @@ function tableOf(
     })),
     roles: { amount: result.amount, balance: result.balance, date: result.mainDates?.column ?? null },
     facts,
+    ...(plusOnly && { plusOnly }),
     chronological: result.reading?.chronological ?? null,
     operations: (result.reading?.operations ?? []).map((operation) => ({
       ...operation,
       row: rowOf(operation.record),
       text: shownWords(
-        cells[operation.record]!.filter((_, column) => WORDS.has(result.columns[column]?.value ?? null)),
+        cells[operation.record]!.filter(
+          (cell, column) =>
+            WORDS.has(result.columns[column]?.value ?? null) || saysMore(result, column, cell),
+        ),
       ),
       cells: digests(cells[operation.record]!),
       block: blockOf.get(operation.record) ?? null,
@@ -737,39 +769,61 @@ function variantOf(table: number, kept: EngineTableAnswers, variant: Variant): E
   };
 }
 
-/** A row whose side only its own answer can give: neither a type nor a balance speaks for it. */
-function directionAsked(result: SearchResult) {
+/** A value that may hold a number, or looks like such a name itself, never leaves: it is named by a record that shows it. */
+const namedBy = (value: string, record: number): string =>
+  masked(value) === value && !BY_RECORD.test(value) ? value : `#${record}`;
+
+/** One question about a direction: the record it shows and the answers it takes. */
+interface DirectionAsked {
+  readonly record: number;
+  readonly answers: readonly DirectionAnswer[];
+}
+
+/**
+ * What can be answered where no one rule of the table is open: each open value of a column of types is a field of its own
+ * (ENG-03@engine FR 5), and after them a row that no table and no type speaks for is asked by itself.
+ */
+function directionAsked(result: SearchResult): readonly DirectionAsked[] {
   const { direction, directionRecords, money } = result;
-  if (!direction || result.balance !== null) return null;
+  // Beside a balance only a type is asked here: a column of types has no other question.
+  if (!direction || (result.balance !== null && direction.kind !== "type")) return [];
+  const sidesOf = (alive: readonly string[]) => {
+    const sides = alive.filter((side) => side === "in" || side === "out");
+    return sides.length > 0 ? sides : (["out", "in"] as const);
+  };
+  const types = direction.types.flatMap(({ value, example, rule }) => {
+    const at = direction.rows.findIndex((row) => row.rule === rule && row.amount === null && !!row.magnitude);
+    if (at < 0) return [];
+    const type = namedBy(value, directionRecords[example]!);
+    const answers: DirectionAnswer[] = sidesOf(rule.alive).map((side) => ({
+      field: "type",
+      type,
+      value: side,
+    }));
+    return [{ record: directionRecords[at]!, answers }];
+  });
+  if (types.length > 0) return types;
   const typable = new Set(money?.typable);
   const at = direction.rows.findIndex(
     (row, i) => row.amount === null && !!row.magnitude && !typable.has(directionRecords[i]!),
   );
-  if (at < 0) return null;
-  const sides = direction.rows[at]!.rule.alive.filter((side) => side === "in" || side === "out");
+  if (at < 0) return [];
   const record = directionRecords[at]!;
-  const answers: DirectionAnswer[] = (sides.length > 0 ? sides : (["out", "in"] as const)).map((value) => ({
+  const answers: DirectionAnswer[] = sidesOf(direction.rows[at]!.rule.alive).map((value) => ({
     field: "row",
     row: record,
     value,
   }));
-  return { record, answers };
+  return [{ record, answers }];
 }
 
 /** The variants of a field the search shows no ready answers for. */
-function plainVariants(
-  table: number,
-  kept: EngineTableAnswers,
-  field: OpenField,
-  result: SearchResult,
-): EngineVariant[] {
+function plainVariants(table: number, kept: EngineTableAnswers, field: OpenField): EngineVariant[] {
   const give = (more: EngineTableAnswers): EngineVariant => ({
     answers: { tables: { [table]: { ...kept, ...more } } },
   });
   if (field.field === "state") {
-    // A value that may hold a number, or looks like such a name itself, never leaves: it is answered by the record that shows it.
-    const whole = masked(field.value) === field.value && !BY_RECORD.test(field.value);
-    const value = whole ? field.value : `#${field.record}`;
+    const value = namedBy(field.value, field.record);
     return field.variants.map((meaning) => give({ states: [...(kept.states ?? []), { value, meaning }] }));
   }
   if (field.field === "record-class") {
@@ -777,12 +831,20 @@ function plainVariants(
       give({ recordClasses: [...(kept.recordClasses ?? []), { record: field.record, value }] }),
     );
   }
-  if (field.field === "direction" && field.variants === null) {
-    return (directionAsked(result)?.answers ?? []).map((answer) =>
-      give({ direction: [...(kept.direction ?? []), answer] }),
-    );
-  }
   return [];
+}
+
+/** The direction as the fields that can be answered, where the search shows no ready answers; none: as any field. */
+function directionFields(table: number, kept: EngineTableAnswers, result: SearchResult): EngineOpenField[] {
+  return directionAsked(result).map(({ record, answers }) =>
+    openField("direction", {
+      table,
+      variants: answers.map((answer) => ({
+        answers: { tables: { [table]: { ...kept, direction: [...(kept.direction ?? []), answer] } } },
+      })),
+      example: record,
+    }),
+  );
 }
 
 const exampleOf = (field: OpenField): number | null => {
@@ -808,21 +870,22 @@ function openOf(read: TableRead): EngineOpenField[] {
     : [];
   const rest = result.open
     .filter((field) => field.field !== "old-year" && !(asked && field.field === "direction"))
-    .map((field) => {
+    .flatMap((field) => {
       const own = shown.kind === "fields" ? shown.fields.find((one) => one.field === field.field) : undefined;
       const rows =
         shown.kind === "rows" ? shown.variants.filter((one) => one.settles.includes(field.field)) : [];
       const ready = own?.variants.length ? own.variants : rows;
+      if (field.field === "direction" && field.variants === null && ready.length === 0) {
+        const asked = directionFields(table, kept, result);
+        if (asked.length > 0) return asked;
+      }
       return openField(field.field, {
         table,
         variants: ready.length
           ? ready.map((variant) => variantOf(table, kept, variant))
-          : plainVariants(table, kept, field, result),
+          : plainVariants(table, kept, field),
         example:
           exampleOf(field) ??
-          (field.field === "direction" && field.variants === null
-            ? directionAsked(result)?.record
-            : undefined) ??
           own?.examples[0] ??
           (shown.kind === "rows" ? (shown.examples[0] ?? null) : null),
         unshown: own?.unshown ?? 0,

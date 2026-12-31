@@ -250,6 +250,15 @@ const unsureStep = async () => {
 };
 
 describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
+  it("UX-09@poc: the crumb «Гроші» is a link to the money section, as in the other breadcrumbs", async () => {
+    open(fake(serve([])));
+    await ready();
+    const crumbs = screen.getByRole("navigation", { name: "Хлібні крихти" });
+    expect(within(crumbs).getByRole("link", { name: "Гроші" }).getAttribute("href")).toBe(
+      "#/money/transactions",
+    );
+  });
+
   it("BUD-21@main-flows FR 8, FR 9, FR 10: two steps with their counts, rows grouped by category, a row shows its conditions, category, counts and total per currency, habit change, tag and conflict; the confident rules are ticked, the unsure are not; the file rows and the exceptions open under the row", async () => {
     const a = fake(
       serve([
@@ -309,8 +318,8 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
       ),
     ).toBeTruthy();
     const steps = screen.getByRole("list", { name: "Кроки" });
-    expect(plain(steps.textContent)).toContain("1 Впевнені 3");
-    expect(plain(steps.textContent)).toContain("2 Невпевнені 2");
+    expect(plain(steps.textContent)).toContain("1. Впевнені · 3 правила");
+    expect(plain(steps.textContent)).toContain("2. Невпевнені · 2 правила");
     expect(screen.queryByRole("group", { name: /Переказ/ })).toBeNull();
 
     // FR 9: the rows are grouped by category; the head of a group says its rules, transactions and total per currency.
@@ -419,7 +428,7 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     await findRow("Мерчант 1");
     expect(
       screen.getByText(
-        "Історія закоротка для перевірки: у пізніх 20 % транзакцій їх 40, а потрібно щонайменше 50. Правила показано без перевірки.",
+        "Історія закоротка для перевірки правил: перевіряємо на найновіших 20 % транзакцій, а це лише 40 (потрібно щонайменше 50). Правила показано без перевірки.",
       ),
     ).toBeTruthy();
   });
@@ -559,7 +568,7 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     fireEvent.click(acceptButton());
     expect(
       await screen.findByText(
-        `Прийнято правил: 40. Категорію отримали транзакції: 175. Пропущено через ручні зміни: 5. Скасувати можна до ${UNTIL}`,
+        `Прийнято правил: 40. Категорію отримали транзакції: 175. Пропущено через ручні зміни: 5. Відмінити можна до ${UNTIL}`,
       ),
     ).toBeTruthy();
   });
@@ -694,7 +703,7 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     fireEvent.click(acceptButton());
     expect(
       await screen.findByText(
-        `Прийнято правил: 37. Категорію отримали транзакції: 62. Пропущено через ручні зміни: 5. Скасувати можна до ${UNTIL}`,
+        `Прийнято правил: 37. Категорію отримали транзакції: 62. Пропущено через ручні зміни: 5. Відмінити можна до ${UNTIL}`,
       ),
     ).toBeTruthy();
     expect(window.location.hash).toBe(`#/import/${BATCH}/result`);
@@ -712,7 +721,7 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     fireEvent.click(acceptButton());
     expect(
       await screen.findByText(
-        `Прийнято правил: 37. Категорію отримали транзакції: 62. Пропущено через ручні зміни: 5. Скасувати можна до ${UNTIL}`,
+        `Прийнято правил: 37. Категорію отримали транзакції: 62. Пропущено через ручні зміни: 5. Відмінити можна до ${UNTIL}`,
       ),
     ).toBeTruthy();
     expect(window.location.hash).toBe("#/money/transactions/rules");
@@ -756,6 +765,48 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     await waitFor(() => expect(screen.queryByText("з історії")).toBeNull());
   });
 
+  it("BUD-21@main-flows FR 11, BUD-14@poc AC6: the accepted run is told once — one «Відмінити» (the toast); closing it brings the run's bar back", async () => {
+    const a = fake({
+      ...serve([suggestion(1)]),
+      [MATCHES]: { status: 200, body: { count: 180, withoutCategory: 200, transfers: 0, truncated: false } },
+      [ACCEPT]: { status: 201, body: accepted(1, { run: run() }) },
+      "GET /v1/category-rules": {
+        status: 200,
+        body: {
+          items: [
+            {
+              id: "a",
+              position: 1,
+              conditions: [merchant("Netflix")],
+              accountIds: [],
+              categoryId: FOOD,
+              enabled: true,
+              tags: [],
+              needsAttention: null,
+              appliedCount: 0,
+              origin: "history",
+            },
+          ],
+        },
+      },
+      "GET /v1/category-rule-runs": { status: 200, body: { items: [run()] } },
+    });
+    open(a);
+    await ready();
+    await screen.findByText(/прийняті правила підходять до 180 з них/);
+    fireEvent.click(acceptButton());
+    await screen.findByText(/^Прийнято правил: 1\./);
+    await waitFor(() => expect(a.of("GET", "/v1/category-rule-runs").length).toBeGreaterThan(0));
+    await act(async () => {});
+    expect(screen.getAllByRole("button", { name: "Відмінити" })).toHaveLength(1);
+    expect(document.querySelector(".rules-run")).toBeNull();
+    fireEvent.click(
+      within(document.querySelector<HTMLElement>(".ws-toast")!).getByRole("button", { name: /Закрити/ }),
+    );
+    await waitFor(() => expect(document.querySelector(".rules-run")).not.toBeNull());
+    expect(screen.getAllByRole("button", { name: "Відмінити" })).toHaveLength(1);
+  });
+
   it("BUD-21@poc AC 44: a suggestion of a file with an MCC column shows «MCC 4900 — 12 рядків» among its evidence; without the column no such line (evidence part)", async () => {
     const a = fake(
       serve([
@@ -771,7 +822,7 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     expect(plain(rowOf("Shell").textContent)).not.toContain("MCC");
   });
 
-  it("BUD-21@poc FR 22 and AC25: with «Застосувати до наявних» the run is shown with the 175 changed and the 5 skipped for manual changes, and «Скасувати застосування» undoes it; transactions a «Переказ» rule leaves untouched are counted (owner decision 2026-11-28)", async () => {
+  it("BUD-21@poc FR 22 and AC25: with «Застосувати до наявних» the run is shown with the 175 changed and the 5 skipped for manual changes, and «Відмінити застосування» undoes it; transactions a «Переказ» rule leaves untouched are counted (owner decision 2026-11-28)", async () => {
     const a = fake({
       ...serve([suggestion(1), suggestion(2, { action: "transfer", categoryId: TRANSFER, conflict: null })]),
       [MATCHES]: { status: 200, body: { count: 180, withoutCategory: 200, transfers: 4, truncated: false } },
@@ -789,7 +840,7 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     fireEvent.click(acceptButton());
     // AC25: the toast says how many a manual edit kept out, the transfers left alone and until when it can be undone.
     const notice = await screen.findByText(
-      `Прийнято правил: 2. Категорію отримали транзакції: 175. Пропущено через ручні зміни: 5. Пропущено через правила «Переказ»: 4. Скасувати можна до ${UNTIL}`,
+      `Прийнято правил: 2. Категорію отримали транзакції: 175. Пропущено через ручні зміни: 5. Пропущено через правила «Переказ»: 4. Відмінити можна до ${UNTIL}`,
     );
     expect(notice).toBeTruthy();
     expect(
@@ -884,6 +935,19 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     expect(a.writes().map((w) => `${w.method} ${w.path}`)).toEqual([
       `DELETE /v1/import/history-files/${BATCH}`,
     ]);
+  });
+
+  it("S-301 «Видалити файл», guide 10.5: a failed deletion says that the history file was not deleted", async () => {
+    const a = fake({
+      ...serve([suggestion(1)]),
+      [`DELETE /v1/import/history-files/${BATCH}`]: { status: 500, body: { code: "INTERNAL" } },
+    });
+    open(a);
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Видалити файл" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Видалити файл історії?" });
+    fireEvent.click(within(confirm).getByRole("button", { name: "Видалити файл" }));
+    expect(await screen.findByText(/Не вдалося видалити файл історії/)).toBeTruthy();
   });
 
   it("BUD-21@poc AC20: over the suggestions the coverage and the match are shown, counted together on the 900 rows of the latest 9 months, each month by the rules derived from every row before it; for a file of 40 rows an explanation takes the place of the numbers", async () => {

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatDate, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Banner, Button, ChangedValue, ConfirmDialog, Skeleton, WizardBar } from "@willowsum/ui";
+import { Banner, Button, ChangedValue, ConfirmDialog, Skeleton, WizardBar, EmptyState } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { NotFoundPage } from "../../pages/NotFoundPage.tsx";
 import { AppLayout } from "../../pages/AppLayout.tsx";
-import { ACCOUNTS, accountPath, memoryAccountIdOf } from "../../routing/routes.ts";
+import { ACCOUNTS, accountPath, IMPORT_WIZARD_PATH, memoryAccountIdOf } from "../../routing/routes.ts";
 import { hrefFor, useHashPath } from "../../routing/useHashPath.ts";
 import { useDocumentTitle } from "../../useDocumentTitle.ts";
 import { useAccount } from "../card.ts";
@@ -130,11 +130,12 @@ function Memory({ accountId }: { accountId: string }) {
   }, [read]);
 
   // The editor opened: focus goes to its first control; closed: back to the «Змінити» that opened it.
+  // Only when «open» changed: the effect of an earlier render would look before the editor is drawn and lose the focus.
   useEffect(() => {
     if (!focus.current) return;
     document.querySelector<HTMLElement>(focus.current)?.focus();
     focus.current = null;
-  });
+  }, [open]);
 
   if (load.kind === "missing" || account.state.kind === "missing") return <NotFoundPage />;
 
@@ -309,7 +310,14 @@ function Memory({ accountId }: { accountId: string }) {
           />
         ) : formats.length === 0 ? (
           notice ? null : (
-            <p className="ws-muted">{t("accountMemory.empty")}</p>
+            <div className="ws-card">
+              <EmptyState
+                icon="upload"
+                title={t("accountMemory.empty")}
+                text={t("accountMemory.emptyBody")}
+                primary={{ label: t("action.importStatement"), href: hrefFor(IMPORT_WIZARD_PATH) }}
+              />
+            </div>
           )
         ) : (
           formats.map((format) => (

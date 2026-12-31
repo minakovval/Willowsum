@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useT } from "@willowsum/i18n";
-import { AppShell, Toast } from "@willowsum/ui";
+import { AppShell } from "@willowsum/ui";
 import { useSignOut } from "../auth/signOut.ts";
 import { useProfileName } from "../settings/api.ts";
 import type { SectionId } from "../routing/routes.ts";
@@ -10,7 +10,8 @@ import { useSpaceName } from "../space/api.ts";
 import { NewTransactionDialog } from "../transactions/NewTransactionDialog.tsx";
 import { shellContent } from "./shellContent.ts";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
-import { useReviewCount } from "../transactions/reviewCount.ts";
+import { useReviewWaiting } from "../transactions/reviewCount.ts";
+import { AppToast } from "../toast/AppToast.tsx";
 
 /**
  * The user shell (UX-09@ds, CMP-69@ds): the five sections of the canvas in the header with the pages of the current
@@ -52,7 +53,7 @@ export function AppLayout({
   });
 
   // BUD-12@PoC FR 2, AC9: the number of «До розбору» on «Транзакції» of «Гроші»; none when the queue is empty.
-  const review = useReviewCount(sectionId === "money");
+  const review = useReviewWaiting(sectionId === "money");
 
   const content = shellContent(t, {
     href: hrefFor,
@@ -71,7 +72,7 @@ export function AppLayout({
       <NewTransactionDialog open={adding} onClose={() => setAdding(false)} />
       <ShortcutsDialog open={helping} onClose={() => setHelping(false)} />
       {signOutFailed > 0 ? (
-        <Toast
+        <AppToast
           key={signOutFailed}
           tone="error"
           text={t("shell.signOut.error")}

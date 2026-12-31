@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type FocusEvent } from "react";
 import { formatLocaleOf, formatMoneyWhole, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
 import { Decimal } from "@willowsum/domain-kernel";
 import {
@@ -15,7 +15,7 @@ import {
 } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { failureOf } from "../../auth/failure.ts";
-import { Icon, StatusMark } from "@willowsum/ui";
+import { ActionBar, Icon, StatusMark } from "@willowsum/ui";
 import { useLoad } from "../../recurring/data.ts";
 import { BUDGET, childPath, IMPORT_WIZARD_PATH } from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
@@ -24,6 +24,7 @@ import "./budget.css";
 import { budgetFailureKey, monthOf } from "./model.ts";
 import {
   DistributionStep,
+  LimitsFormulas,
   LimitsStrip,
   PLAN,
   SRC,
@@ -143,7 +144,10 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
   const incomeOptions = incomeCategories(tree);
   const spending = wizard.fromSpending;
   const [step, setStep] = useState(0);
-  const [method, setMethod] = useState<Method>(spending.available ? "spending" : "zero");
+  // «Почати з нуля» of the empty «Бюджет» names its way in the address (BUD-02@PoC FR 2); a reload keeps it.
+  const [method, setMethod] = useState<Method>(() =>
+    spending.available && !window.location.hash.endsWith("?method=zero") ? "spending" : "zero",
+  );
   const [startId, setStartId] = useState<Start["start"] | null>(null);
   const [incomes, setIncomes] = useState<readonly IncomeRow[]>([]);
   const [limits, setLimits] = useState<ReadonlyMap<string, string | null>>(new Map());
@@ -416,7 +420,7 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
           money={money}
         />
       )}
-      {step === 2 ? <LimitsStrip state={alloc} money={money} /> : null}
+      {step === 2 ? <LimitsFormulas state={alloc} money={money} /> : null}
       {step === 3 &&
       alloc.allocation !== null &&
       !alloc.pending &&
@@ -435,45 +439,50 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
           {t("planning.budget.wizard.error.create")}
         </p>
       ) : null}
-      <div className="bud-wiz-actions">
-        {step > 0 ? (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              dropRows(null);
-              setStep(step - 1);
-            }}
-            label={t("planning.budget.wizard.back")}
-          />
-        ) : null}
-        <span className="bud-wiz-grow" />
-        <Button variant="secondary" onClick={onClose} label={t("planning.budget.wizard.cancel")} />
-        {step < 3 ? (
-          <Button
-            variant="primary"
-            onClick={next}
-            reasonSide="before"
-            {...(step === 1 && periodBlocked
-              ? { disabled: true as const, disabledReason: t("planning.budget.wizard.period.choose") }
-              : step === 2 && problems.size > 0
-                ? { disabled: true as const, disabledReason: fixReason }
-                : step === 0 && baseState === "loading"
-                  ? { loading: true }
-                  : {})}
-            label={t("planning.budget.wizard.next")}
-          />
-        ) : (
-          <Button
-            variant="primary"
-            onClick={() => void submit()}
-            loading={busy}
-            reasonSide="before"
-            reasonInTooltip={alloc.pending}
-            {...(createBlock !== null ? { disabled: true as const, disabledReason: createBlock } : {})}
-            label={t("planning.budget.wizard.create")}
-          />
-        )}
-      </div>
+      {/* SCR-02 «Панель дій», ux-guide 11.7: pinned only under the long list of limits. One element on every step, so
+          the buttons are not remounted and keep the focus. */}
+      <ActionBar className={step === 2 ? "bud-wiz-bar" : "bud-wiz-bar bud-wiz-bar-flow"}>
+        <div className="bud-wiz-actions">
+          {step === 2 ? <LimitsStrip state={alloc} money={money} /> : null}
+          {step > 0 ? (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                dropRows(null);
+                setStep(step - 1);
+              }}
+              label={t("planning.budget.wizard.back")}
+            />
+          ) : null}
+          {step === 2 ? null : <span className="bud-wiz-grow" />}
+          <Button variant="secondary" onClick={onClose} label={t("planning.budget.wizard.cancel")} />
+          {step < 3 ? (
+            <Button
+              variant="primary"
+              onClick={next}
+              reasonSide="before"
+              {...(step === 1 && periodBlocked
+                ? { disabled: true as const, disabledReason: t("planning.budget.wizard.period.choose") }
+                : step === 2 && problems.size > 0
+                  ? { disabled: true as const, disabledReason: fixReason }
+                  : step === 0 && baseState === "loading"
+                    ? { loading: true }
+                    : {})}
+              label={t("planning.budget.wizard.next")}
+            />
+          ) : (
+            <Button
+              variant="primary"
+              onClick={() => void submit()}
+              loading={busy}
+              reasonSide="before"
+              reasonInTooltip={alloc.pending}
+              {...(createBlock !== null ? { disabled: true as const, disabledReason: createBlock } : {})}
+              label={t("planning.budget.wizard.create")}
+            />
+          )}
+        </div>
+      </ActionBar>
       <UnsavedDialog
         open={guard.pending !== null}
         subject="budget"
@@ -583,7 +592,7 @@ function MethodStep({
           />
           <span>
             <strong>{t("planning.budget.wizard.method.spending")}</strong>
-            <span className="ws-muted">
+            <span className="ws-muted ws-measure">
               {s.base
                 ? t("planning.budget.wizard.method.spending.body", {
                     months: rangeOf(t, locale, s.base, wizard.today),
@@ -592,7 +601,7 @@ function MethodStep({
                   })
                 : t("planning.budget.wizard.method.spending.none", { unit })}
             </span>
-            <span className="ws-muted">
+            <span className="ws-muted ws-measure">
               {s.available
                 ? plural("planning.budget.wizard.method.history", s.historyMonths)
                 : reason?.reason === "uncategorized"
@@ -614,7 +623,7 @@ function MethodStep({
           />
           <span>
             <strong>{t("planning.budget.wizard.method.zero")}</strong>
-            <span className="ws-muted">{t("planning.budget.wizard.method.zero.body")}</span>
+            <span className="ws-muted ws-measure">{t("planning.budget.wizard.method.zero.body")}</span>
           </span>
         </label>
       </div>
@@ -691,25 +700,29 @@ function PeriodStep({
       }),
     },
     proportional: {
-      title: t("planning.budget.wizard.start.proportional", {
-        from: String(Number((proportional?.from ?? "").slice(8, 10))),
-        to: String(Number((proportional?.to ?? "").slice(8, 10))),
-        month: params.month,
-        left: params.left,
-        all: params.all,
-      }),
+      // The last day of a month is one day, not a range.
+      title: t(
+        `planning.budget.wizard.start.proportional${proportional?.from === proportional?.to ? "Day" : ""}`,
+        {
+          from: String(Number((proportional?.from ?? "").slice(8, 10))),
+          to: String(Number((proportional?.to ?? "").slice(8, 10))),
+          month: params.month,
+          left: params.left,
+          all: params.all,
+        },
+      ),
       body: t("planning.budget.wizard.start.proportional.body", { left: params.left, all: params.all }),
     },
   };
   return (
-    <section aria-labelledby="bud-wiz-h">
+    <section aria-labelledby="bud-wiz-h" className="bud-wiz-step">
       <h2 id="bud-wiz-h" className="ws-text-heading-2">
         {t("planning.budget.wizard.period.title")}
       </h2>
-      <p className="ws-muted">{t("planning.budget.wizard.period.calendar")}</p>
+      <p className="ws-muted ws-measure">{t("planning.budget.wizard.period.calendar")}</p>
       {wizard.midPeriod ? (
         <>
-          <p>
+          <p className="ws-measure">
             {t(
               `planning.budget.wizard.period.mid.${rule === "zero" || rule === "two" ? "other" : rule}` as MessageKey,
               {
@@ -745,6 +758,21 @@ function PeriodStep({
     </section>
   );
 }
+
+/**
+ * A field says its error when it is left, and the row grows: the part that would end behind the action bar is scrolled
+ * into view. Nothing moves when the row is clear of the bar or wholly behind it (the user has scrolled elsewhere).
+ */
+const keepErrorClearOfBar = (e: FocusEvent) => {
+  const row = e.target.closest("tr");
+  if (!row) return;
+  requestAnimationFrame(() => {
+    const bar = document.querySelector(".bud-wiz-bar")?.getBoundingClientRect();
+    if (!bar || !row.querySelector('[aria-invalid="true"]')) return;
+    const { top, bottom } = row.getBoundingClientRect();
+    if (top < bar.top && bottom > bar.top) window.scrollBy(0, bottom - bar.top);
+  });
+};
 
 function LimitsStep({
   data,
@@ -816,11 +844,11 @@ function LimitsStep({
   };
   const NEW_INCOME = "__new";
   return (
-    <section aria-labelledby="bud-wiz-h">
+    <section aria-labelledby="bud-wiz-h" className="bud-wiz-step" onBlur={keepErrorClearOfBar}>
       <h2 id="bud-wiz-h" className="ws-text-heading-2">
         {t("planning.budget.wizard.limits.title")}
       </h2>
-      <p className="ws-muted">
+      <p className="ws-muted ws-measure">
         {spending && base
           ? t("planning.budget.wizard.limits.spending", {
               months: rangeOf(t, locale, base, data.wizard.today, "genitive"),
@@ -884,7 +912,7 @@ function LimitsStep({
           </div>
         )}
         {incomes.length > 0 ? (
-          <table className="bud-wiz-table">
+          <table className="bud-wiz-table ws-sticky-head">
             <thead>
               <tr>
                 <th scope="col">{t("planning.budget.wizard.limits.col.category")}</th>
@@ -952,7 +980,7 @@ function LimitsStep({
           />
         </div>
       ) : null}
-      <table className="bud-wiz-table">
+      <table className="bud-wiz-table ws-sticky-head">
         <thead>
           <tr>
             <th scope="col">{t("planning.budget.wizard.limits.col.category")}</th>
@@ -1021,7 +1049,7 @@ function LimitsStep({
           </tbody>
         ))}
       </table>
-      <p className="ws-muted">{t("planning.budget.wizard.limits.outside")}</p>
+      <p className="ws-muted ws-measure">{t("planning.budget.wizard.limits.outside")}</p>
       {actions.dialogs}
     </section>
   );

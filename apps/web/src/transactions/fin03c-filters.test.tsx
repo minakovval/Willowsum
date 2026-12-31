@@ -326,7 +326,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
       "Сума",
       "Стан",
       "Теги",
-      "Мерчант",
+      "Отримувач / платник",
     ]);
     const shown = [...panel().querySelectorAll<HTMLButtonElement>(".ws-filter-row__button")];
     expect(shown.map((b) => b.getAttribute("aria-label"))).toEqual([
@@ -337,7 +337,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
       "Сума: Будь-яка",
       "Стан: Будь-який",
       "Теги: Будь-які",
-      "Мерчант: Будь-який",
+      "Отримувач / платник: Будь-який",
     ]);
     expect(shown.every((b) => b.hasAttribute("data-unset"))).toBe(true);
     expect(within(panel()).queryByText(/Умова/)).toBeNull();
@@ -384,7 +384,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     typeIn("Сума", { від: "5,5", до: "18" });
     check("Стан", "Розділені");
     check("Теги", "родина", "відпустка");
-    typeIn("Мерчант", { містить: " Мерчант " });
+    typeIn("Отримувач / платник", { містить: " Мерчант " });
     apply();
     await waitFor(() =>
       expect(lastFilters()).toEqual([
@@ -403,7 +403,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
       "Сума: 5,5 – 18",
       "Стан: розділені",
       "Теги: 2",
-      "Мерчант: Мерчант",
+      "Отримувач / платник: Мерчант",
     ]);
     expect(
       screen
@@ -412,6 +412,19 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     ).toContain("Прибрати фільтр: Період — 5 лист. 2026 р. – 20 лист. 2026 р.");
     // «Розділені» (n 7) and «родина» (n 8) never meet: the server joins the filters by AND.
     expect(await screen.findByRole("heading", { name: "Нічого не знайдено" })).toBeTruthy();
+  });
+
+  it("CMP-02@ds FR 15: a merchant over 200 characters is not sent — the panel stays open", async () => {
+    const { lastFilters, lists } = open();
+    await loaded();
+    const before = lists().length;
+    fireEvent.click(filtersButton());
+    typeIn("Отримувач / платник", { містить: "x".repeat(201) });
+    apply();
+    expect(panel()).toBeTruthy();
+    await act(async () => new Promise((done) => setTimeout(done, 50)));
+    expect(lists().length).toBe(before);
+    expect(lastFilters()).toEqual([]);
   });
 
   it("filter panel: an amount the server cannot take is not sent — «Застосувати» keeps the panel open and the field says why", async () => {
@@ -424,10 +437,50 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     expect(panel()).toBeTruthy();
     fireEvent.click(rowButton("Сума"));
     expect(plain(panel().querySelector(".ws-field-error")?.textContent)).toBe(
-      "Помилка. Введіть суму числом, наприклад 25,50",
+      "Помилка. Введіть суму числом, наприклад 1 200,50.",
     );
     expect(lists().length).toBe(before);
     expect(lastFilters()).toEqual([]);
+  });
+
+  it("CMP-02@ds AC31: «Сума від» takes only the amount from a pasted text, whatever its currency, says so and filters by it (FR 17)", async () => {
+    const { lastFilters } = open();
+    await loaded();
+    fireEvent.click(filtersButton());
+    fireEvent.click(rowButton("Сума"));
+    const from = within(panel()).getByRole<HTMLInputElement>("textbox", { name: "від" });
+    fireEvent.paste(from, { clipboardData: { getData: () => "Разом 1 250,00 грн з ПДВ 20%" } });
+    expect(from.value).toBe("1250,00");
+    expect(plain(panel().textContent)).toContain("Взято зі вставленого: 1 250,00");
+    apply();
+    await waitFor(() => expect(lastFilters()).toEqual(["amount.gte:1250.00"]));
+  });
+
+  it.each(["1 250,00 грн", "1 250,00 €", "€1 250,00"])(
+    "CMP-02@ds AC31: «Сума від» takes a pasted «%s» as the amount field does (FR 17)",
+    async (text) => {
+      const { lastFilters } = open();
+      await loaded();
+      fireEvent.click(filtersButton());
+      fireEvent.click(rowButton("Сума"));
+      const from = within(panel()).getByRole<HTMLInputElement>("textbox", { name: "від" });
+      fireEvent.paste(from, { clipboardData: { getData: () => text } });
+      expect(from.value).toBe("1250,00");
+      apply();
+      await waitFor(() => expect(lastFilters()).toEqual(["amount.gte:1250.00"]));
+    },
+  );
+
+  it("CMP-02@ds AC32: a text without one amount stays in «Сума від» with the error (FR 17)", async () => {
+    open();
+    await loaded();
+    fireEvent.click(filtersButton());
+    fireEvent.click(rowButton("Сума"));
+    const from = within(panel()).getByRole<HTMLInputElement>("textbox", { name: "від" });
+    fireEvent.paste(from, { clipboardData: { getData: () => "12,50 € та 3,00 €" } });
+    expect(from.value).toBe("12,50 € та 3,00 €");
+    expect(from.getAttribute("aria-invalid")).toBe("true");
+    expect(plain(panel().textContent)).toContain("Введіть суму числом");
   });
 
   it("filter panel: «Скинути все» removes every filter at once; the panel closes", async () => {
@@ -450,7 +503,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     const { lastFilters } = open();
     await loaded();
     fireEvent.click(filtersButton());
-    typeIn("Мерчант", { містить: "ikea" });
+    typeIn("Отримувач / платник", { містить: "ikea" });
     apply();
     const title = await screen.findByRole("heading", { name: "Нічого не знайдено" });
     const state = title.closest("section")!;
@@ -459,7 +512,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     );
     expect(screen.queryByText("Транзакцій ще немає")).toBeNull();
     expect(within(state).queryAllByRole("button")).toEqual([]);
-    expect(chips()).toEqual(["Мерчант: ikea"]);
+    expect(chips()).toEqual(["Отримувач / платник: ikea"]);
     expect(lastFilters()).toEqual([expect.anything()]);
   });
 });
@@ -488,10 +541,10 @@ describe("FIN-03@poc FR 34, DAT-01@poc FR 7: filters from a link and back", () =
     await waitFor(() => expect(lastFilters()).toEqual([]));
   });
 
-  it("FIN-03@poc FR 34: «Схожі транзакції» opens this page with «Мерчант: <назва>»", async () => {
+  it("FIN-03@poc FR 34: «Схожі транзакції» opens this page with «Отримувач / платник: <назва>»", async () => {
     const { lastFilters } = open(`#${filteredTransactionsPath({ merchant: "Сільпо" })}`);
     await waitFor(() => expect(lastFilters()).toEqual(["counterparty.has:Сільпо"]));
-    await waitFor(() => expect(chips()).toEqual(["Мерчант: Сільпо"]));
+    await waitFor(() => expect(chips()).toEqual(["Отримувач / платник: Сільпо"]));
     await waitFor(() => expect(range()).toBe("1–6 з 6"));
   });
 

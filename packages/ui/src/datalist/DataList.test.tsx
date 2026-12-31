@@ -218,6 +218,19 @@ describe("DAT-01@accounts saved views", () => {
     ).toBeTruthy();
   });
 
+  it("DS-05@poc FR 12: a view name longer than 60 characters stays in the field, is not saved and the field says how much to remove", () => {
+    const c = controller();
+    render(<Harness controller={c} initial={{ filters: { kind: ["wine"] } }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти вигляд" }));
+    const dialog = screen.getByRole("dialog");
+    const input = within(dialog).getByLabelText<HTMLInputElement>(/Назва вигляду/);
+    fireEvent.change(input, { target: { value: "в".repeat(63) } });
+    expect(input.value).toHaveLength(63);
+    expect(within(dialog).getByText(/Приберіть зайві символи: 3\./)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти вигляд" }));
+    expect(c.onSave).not.toHaveBeenCalled();
+  });
+
   it("DAT-01@accounts FR 7: an opened view is applied, then makeDefault, rename and delete work", async () => {
     const view = controller().views[0]!;
     const c = controller({ active: view });
@@ -233,8 +246,22 @@ describe("DAT-01@accounts saved views", () => {
     await waitFor(() => expect(c.onRename).toHaveBeenCalledWith("v1", "Нове"));
     fireEvent.click(screen.getAllByRole("button", { name: "Ще дії" })[0]!);
     fireEvent.click(screen.getByRole("menuitem", { name: "Видалити" }));
-    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Видалити" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Видалити вигляд" }));
     await waitFor(() => expect(c.onDelete).toHaveBeenCalledWith("v1"));
+  });
+
+  it("CMP-21@ds FR 6: a typed view name is asked about before the name dialog closes", () => {
+    const c = controller();
+    render(<Harness controller={c} initial={{ filters: { kind: ["wine"] } }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти вигляд" }));
+    fireEvent.change(screen.getByLabelText(/Назва вигляду/), { target: { value: "Мої вина" } });
+    fireEvent.click(screen.getByRole("button", { name: "Закрити" }));
+    const question = screen.getByRole("alertdialog", { name: "Зберегти зміни?" });
+    expect(question.textContent).toContain("Назву вигляду не збережено.");
+    fireEvent.click(within(question).getByRole("button", { name: "Не зберігати" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(c.onSave).not.toHaveBeenCalled();
   });
 
   it("DAT-01@accounts FR 7: opening a view from the menu applies it", () => {

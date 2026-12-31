@@ -26,8 +26,40 @@ const CLOSING = [
 ];
 const known = new Set([...BALANCE_PHRASES, ...addedWords("balance")]);
 // Labels of figure lines only: unlike the dictionaries they say nothing of the records of a table.
-const OPENING_LABELS = ["saldo awal", "alter saldo", "eröffnungssaldo", "sold iniţial"];
-const CLOSING_LABELS = ["saldo akhir", "schlusssaldo", "neuer saldo", "slotsaldo"];
+// «Balance at the end (of the period)»: every form of the joining words, since a phrase is matched as a whole.
+const balanceAt = (ends: readonly string[]) =>
+  ends.flatMap((end) =>
+    ["at", "at the", "as of", "as of the", "as at", "as at the"].map((joint) => `balance ${joint} ${end}`),
+  );
+// prettier-ignore
+const OPENING_LABELS = [
+  "saldo awal", "alter saldo", "eröffnungssaldo", "sold iniţial", ...balanceAt(["beginning", "start"]),
+  "баланс на початок", "залишок коштів на початок", "saldo zu beginn", "kontostand zu beginn",
+  "saldo al inicio", "saldo al inicio del periodo", "solde au début", "saldo na początek",
+  "saldo na początek okresu",
+];
+// prettier-ignore
+const CLOSING_LABELS = [
+  "saldo akhir", "schlusssaldo", "neuer saldo", "slotsaldo", ...balanceAt(["end"]),
+  "баланс на кінець", "залишок коштів на кінець", "saldo am ende", "kontostand am ende",
+  "saldo al final", "saldo al final del periodo", "solde à la fin", "saldo na koniec", "saldo na koniec okresu",
+];
+/**
+ * Lines that only inform: their numbers are compared with nothing (ENG-07 FR 4). The whole label must be one of these,
+ * with a date after one of `AS_OF_PHRASES` and a currency at most.
+ */
+// prettier-ignore
+export const INFORMATIONAL_PHRASES = [
+  "credit limit", "available balance", "available funds", "indebtedness", "кредитний ліміт", "доступний залишок",
+  "доступний баланс", "доступні кошти", "заборгованість", "сума заборгованості", "kreditlimit",
+  "verfügbarer saldo", "verfügbarer betrag", "limite de crédit", "solde disponible", "límite de crédito",
+  "saldo disponible", "limit kredytowy", "saldo dostępne", "dostępne środki", "zadłużenie", "limite di credito",
+  "saldo disponibile", "saldo disponível",
+];
+// prettier-ignore
+export const AS_OF_PHRASES = [
+  "as of", "as at", "on", "станом на", "на", "am", "au", "al", "na dzień", "em",
+];
 /** Only phrases the dictionaries have, and the labels of figure lines. */
 export const OPENING_PHRASES = [...OPENING.filter((phrase) => known.has(phrase)), ...OPENING_LABELS];
 export const CLOSING_PHRASES = [...CLOSING.filter((phrase) => known.has(phrase)), ...CLOSING_LABELS];

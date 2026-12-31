@@ -1,7 +1,6 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { useT } from "@willowsum/i18n";
+import { type CSSProperties, type ReactNode } from "react";
 import { DelayedShapes, SkeletonShapes } from "../skeleton/Skeleton.tsx";
-import { useSkeletonSlow } from "../skeleton/useSkeletonSlow.ts";
+import { useLoadingNotice } from "../skeleton/useLoadingNotice.tsx";
 
 /** What an area of the page holds: the skeleton draws the form of it (CMP-22 «Вміст»). */
 export type LayoutShape =
@@ -149,20 +148,12 @@ export function PageLayoutSkeleton({
   slow?: boolean | undefined;
   className?: string | undefined;
 }) {
-  const t = useT();
-  const [announce, setAnnounce] = useState(false);
-  const late = useSkeletonSlow();
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setAnnounce(true));
-    return () => cancelAnimationFrame(frame);
-  }, []);
+  const { status, line } = useLoadingNotice(slow);
   return (
     <div className="ws-layout-skeleton">
-      <span role="status" className="ws-visually-hidden">
-        {announce ? t("skeleton.loading") : ""}
-      </span>
+      {status}
       <Grid layout={layout} className={className} busy render={(area) => <AreaShape shape={area.shape} />} />
-      {(slow ?? late) && <p className="ws-skeleton-slow ws-text-body-sm ws-muted">{t("skeleton.slow")}</p>}
+      {line}
     </div>
   );
 }

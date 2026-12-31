@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { newIdempotencyKey } from "@willowsum/api-contract";
 import { useI18n } from "@willowsum/i18n";
-import { Button, Dialog, Field, SearchSelect, type SearchGroup } from "@willowsum/ui";
+import {
+  Button,
+  Field,
+  GuardedDialog,
+  SearchSelect,
+  type SearchGroup,
+  type UnsavedSubject,
+} from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import {
   ACTION_NAME,
@@ -116,6 +123,11 @@ export function BulkDialog({
           : null;
 
   if (action === null) return null;
+  // The component stays mounted between runs: what was chosen is forgotten when its dialog goes.
+  const forget = () => {
+    setCategoryId("");
+    setTagsText("");
+  };
   const categoryName =
     groups?.flatMap((g) => g.options).find((o) => o.value === categoryId)?.label ?? undefined;
 
@@ -126,8 +138,15 @@ export function BulkDialog({
       body={params ? { action: ACTION_NAME[action], selection, params } : null}
       trackedLabel={categoryName}
       summary={(preview) => <Summary preview={preview} names={names} />}
-      onClose={onClose}
-      onStarted={onStarted}
+      unsaved={{ dirty: categoryId !== "" || tagsText.trim() !== "", subject: "bulk" }}
+      onClose={() => {
+        forget();
+        onClose();
+      }}
+      onStarted={(report) => {
+        forget();
+        onStarted(report);
+      }}
     >
       {action === "setCategory" ? (
         <SearchSelect
@@ -163,6 +182,7 @@ export function BulkRunDialog({
   trackedLabel,
   summary,
   limitText,
+  unsaved,
   children,
   onClose,
   onStarted,
@@ -175,6 +195,8 @@ export function BulkRunDialog({
   /** The message of 422 LIMIT_REACHED, when the list has no filter to narrow. */
   limitText?: ((limit: number) => string) | undefined;
   children?: ReactNode;
+  /** The value chosen in `children` is lost on closing: ask first (CMP-21@ds FR 6). */
+  unsaved?: { dirty: boolean; subject: UnsavedSubject } | undefined;
   onClose: () => void;
   onStarted: (report: BulkReport) => void;
 }) {
@@ -235,7 +257,13 @@ export function BulkRunDialog({
   ) : undefined;
 
   return (
-    <Dialog
+    <GuardedDialog
+      unsaved={{
+        dirty: unsaved?.dirty ?? false,
+        subject: unsaved?.subject ?? "changes",
+        canSave: ready !== null,
+        onSave: start,
+      }}
       open
       onClose={onClose}
       title={title}
@@ -257,7 +285,7 @@ export function BulkRunDialog({
       ) : ready ? (
         summary(ready)
       ) : null}
-    </Dialog>
+    </GuardedDialog>
   );
 }
 

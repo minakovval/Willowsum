@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { Badge, Button, Dialog, IconButton, Toast } from "@willowsum/ui";
+import { Badge, Button, Dialog, IconButton } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { UNDO_KEYS, useUndoToastKeys } from "../../toast/useUndoToastKeys.ts";
 import { categoryOf, codeOf, conditionText, counted, ruleText, type Refs, type Rule } from "../api.ts";
 import { useMergeGroups, type MergeGroup } from "./api.ts";
+import { AppToast } from "../../toast/AppToast.tsx";
 
 /**
  * BUD-14@main-flows FR 4–FR 6 (AC2, AC4–AC8): above the table of «Правила категорій» the line «Можна об'єднати: N груп
@@ -208,7 +209,7 @@ export function MergeOffer({
         </ul>
       </Dialog>
       {notice ? (
-        <Toast
+        <AppToast
           key={notice.key}
           text={notice.text}
           tone={notice.error ? "error" : "success"}

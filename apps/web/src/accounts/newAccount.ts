@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { operations } from "@willowsum/api-contract";
 import type { MessageKey } from "@willowsum/i18n";
 import { currencyInfo, knownCurrencies } from "@willowsum/domain-kernel";
-import { amountInPlaces } from "@willowsum/ui";
+import { amountInPlaces, parsePercent } from "@willowsum/ui";
 import { outcome, type useAuthApi } from "../auth/api.ts";
 
 /**
@@ -213,18 +213,8 @@ export function numberProblem(text: string): MessageKey | null {
   return ACCOUNT_RE.test(n) ? null : "newAccount.error.number";
 }
 
-const RATE_RE = /^\d{1,3}(?:\.\d{1,2})?$/;
-
-/** «Ставка, % річних»: 0–100 with at most two decimals, the comma read as the point; the canonical text or null. */
-export function parseRate(text: string): string | null {
-  const t = text.replace(/\s/g, "").replace(",", ".");
-  if (!RATE_RE.test(t)) return null;
-  const [whole = "0", fraction = ""] = t.split(".");
-  const value = Number.parseInt(whole, 10);
-  // A percent, not an amount: compared as whole and fraction digits, never as a float.
-  if (value > 100 || (value === 100 && /[1-9]/.test(fraction))) return null;
-  return fraction ? `${String(value)}.${fraction}` : String(value);
-}
+/** «Ставка, % річних»: 0–100 with at most two decimals, «%» and a comma allowed; the canonical text or null. */
+export const parseRate = (text: string): string | null => parsePercent(text, 2);
 
 /** «Пільговий період, днів»: a whole number 0–365, or null. */
 export function parseGrace(text: string): number | null {

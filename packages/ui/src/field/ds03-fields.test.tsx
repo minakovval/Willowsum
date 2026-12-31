@@ -67,19 +67,20 @@ afterEach(() => {
 });
 
 describe("DS-03@poc б) name and amount fields", () => {
-  it("DS-03@poc AC8: the 41st character of an account name is not added and the counter shows 40 of 40", () => {
+  it("DS-03@poc AC8: the 41st character of an account name stays, the counter shows 41 of 40 and the error says how much to remove", () => {
     render(wrap(<AccountName initial={"Рахунок ".repeat(5)} />));
     const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Назва рахунку" });
     expect(input.value).toHaveLength(40);
     expect(counterOf(input)).toBe("40 / 40");
-    // Typed at the end: not added.
+    // A space around the name is not a character too many.
+    expect(input.getAttribute("aria-invalid")).toBeNull();
     fireEvent.change(input, { target: { value: `${input.value}ж` } });
-    expect(input.value).toBe("Рахунок ".repeat(5));
-    expect(counterOf(input)).toBe("40 / 40");
-    // Typed in the middle: not added either, and the end of the name is not cut off instead.
-    fireEvent.change(input, { target: { value: `Ж${input.value}` } });
-    expect(input.value).toBe("Рахунок ".repeat(5));
-    expect(counterOf(input)).toBe("40 / 40");
+    expect(input.value).toBe(`${"Рахунок ".repeat(5)}ж`);
+    expect(counterOf(input)).toBe("41 / 40");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(description(input)).toContain("Приберіть зайві символи: 1.");
+    fireEvent.change(input, { target: { value: "Рахунок" } });
+    expect(input.getAttribute("aria-invalid")).toBeNull();
   });
 
   it("DS-03@poc FR 13: a name is limited to 40 characters as the server counts them (code points), never cut inside a flag or a family emoji, and the counter is read with the field", () => {
@@ -95,8 +96,7 @@ describe("DS-03@poc б) name and amount fields", () => {
     fireEvent.change(input, { target: { value: forty } });
     expect(input.value).toBe(forty);
     expect(counterOf(input)).toBe("40 / 40");
-    fireEvent.change(input, { target: { value: forty + flag } });
-    expect(input.value).toBe(forty);
+    expect(input.getAttribute("aria-invalid")).toBeNull();
     // The counter is part of the field's description, and reaching the limit is said politely once.
     expect(description(input)).toContain("40 / 40");
     const live = fieldOf(input).querySelector<HTMLElement>(".ws-field-counter-live")!;
@@ -105,14 +105,11 @@ describe("DS-03@poc б) name and amount fields", () => {
     fireEvent.change(input, { target: { value: "Картка" } });
     expect(counterOf(input)).toBe("6 / 40");
     expect(live.textContent).toBe("");
-    // No unbounded input: one letter with many combining marks is not one character of 40; nothing is cut in half.
-    fireEvent.change(input, { target: { value: "" } });
-    fireEvent.change(input, { target: { value: `Рахунок ${"а" + "\u0301".repeat(10000)}` } });
-    expect(input.value).toBe("Рахунок ");
-    // A family emoji that does not fit whole is left out, not split.
-    fireEvent.change(input, { target: { value: "" } });
-    fireEvent.change(input, { target: { value: "а".repeat(37) + family } });
-    expect(input.value).toBe("а".repeat(37));
+    // Past the limit nothing is cut: a flag too many stays whole and the error counts its code points.
+    fireEvent.change(input, { target: { value: forty + flag } });
+    expect(input.value).toBe(forty + flag);
+    expect(counterOf(input)).toBe("42 / 40");
+    expect(description(input)).toContain("Приберіть зайві символи: 2.");
   });
 
   it("DS-03@poc AC3: «3 000,005» for euro shows on leaving «Помилка. …» about 2 decimal places with the marker in place of the hint, the loss state, and saves nothing", () => {
@@ -153,7 +150,7 @@ describe("DS-03@poc б) name and amount fields", () => {
     expect(screen.getByTestId("state").textContent).toBe("12345678901234567.89");
   });
 
-  it("DS-03@poc AC4: letters in the amount show on submitting the form «Помилка. Введіть число, наприклад 3 000,00.», announced at once with the field's name", () => {
+  it("DS-03@poc AC4: letters in the amount show on submitting the form «Помилка. Введіть суму числом, наприклад 1 200,50.», announced at once with the field's name", () => {
     const spy = vi.fn();
     const submitted = vi.fn();
     render(
@@ -170,11 +167,11 @@ describe("DS-03@poc б) name and amount fields", () => {
     // Enter in the field submits without leaving it.
     fireEvent.submit(input.form!);
     const error = fieldOf(input).querySelector(".ws-field-error")!;
-    expect(norm(error.textContent)).toBe("Помилка. Введіть число, наприклад 3 000,00.");
+    expect(norm(error.textContent)).toBe("Помилка. Введіть суму числом, наприклад 1 200,50.");
     expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(description(input)).toBe("Помилка. Введіть число, наприклад 3 000,00. €");
+    expect(description(input)).toBe("Помилка. Введіть суму числом, наприклад 1 200,50. €");
     // Announced at once: the assertive live region is filled with the text that starts with the error word.
-    expect(norm(live.textContent)).toBe("Помилка. Введіть число, наприклад 3 000,00.");
+    expect(norm(live.textContent)).toBe("Помилка. Введіть суму числом, наприклад 1 200,50.");
     // The consumer's submit handler already knows the amount is not valid.
     expect(submitted).toHaveBeenCalledWith([null, "invalid"]);
     expect(screen.getByTestId("state").textContent).toBe("");
@@ -184,7 +181,7 @@ describe("DS-03@poc б) name and amount fields", () => {
     save.focus();
     fireEvent.submit(input.form!);
     expect(document.activeElement).toBe(input);
-    expect(screen.getByRole("textbox", { name: "Сума", description: /^Помилка\. Введіть число/ })).toBe(
+    expect(screen.getByRole("textbox", { name: "Сума", description: /^Помилка\. Введіть суму числом/ })).toBe(
       input,
     );
   });
@@ -223,24 +220,21 @@ describe("DS-03@poc б) name and amount fields", () => {
     fireEvent.change(input, { target: { value: "abc" } });
     fireEvent.submit(input.form!);
     expect(norm(fieldOf(input).querySelector(".ws-field-error")!.textContent)).toBe(
-      "Error. Enter a number, for example 3,000.00.",
+      "Error. Enter the amount as a number, for example 1,200.50.",
     );
   });
 });
 
 describe("DS-05@poc FR 12 name field", () => {
-  it("DS-05@poc FR 12: a pasted name longer than 40 characters is kept to its first 40, the field does not grow and the counter sits inside it", () => {
+  it("DS-05@poc FR 12: a pasted name longer than 40 characters stays whole, the field does not grow, the counter inside it shows the excess and the error says how much to remove", () => {
     render(wrap(<AccountName />));
     const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Назва рахунку" });
     expect(counterOf(input)).toBe("0 / 40");
     const long = "Спільний рахунок для витрат на ремонт квартири у Львові";
     fireEvent.change(input, { target: { value: long } });
-    expect(input.value).toBe(long.slice(0, 40));
-    expect(counterOf(input)).toBe("40 / 40");
+    expect(input.value).toBe(long);
+    expect(counterOf(input)).toBe(`${long.length} / 40`);
     expect(fieldOf(input).querySelector(".ws-field-box .ws-field-counter")).not.toBeNull();
-    // A flag cut at 40 is kept whole or not at all, never half a surrogate pair.
-    fireEvent.change(input, { target: { value: "" } });
-    fireEvent.change(input, { target: { value: `${"а".repeat(38)}\u{1F1FA}\u{1F1E6}\u{1F1FA}\u{1F1E6}` } });
-    expect(input.value).toBe(`${"а".repeat(38)}\u{1F1FA}\u{1F1E6}`);
+    expect(description(input)).toContain(`Приберіть зайві символи: ${long.length - 40}.`);
   });
 });
