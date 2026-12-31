@@ -21,7 +21,7 @@ describe("DS-09@ds FR 2: 24 px inside a card", () => {
     ["settings/settings.css", ".settings-section"],
     ["space/space.css", ".space-card"],
   ])(
-    "DS-09@ds FR 2: %s %s has 24 px on every side, from a space token the U1 check sees",
+    "DS-09@ds FR 2: %s %s has the space-5 inset on every side, from a space token the U1 check sees",
     (file, selector) => {
       const paddings = [...rule(read(file), selector).matchAll(/(?:^|[ ;])padding\s*:\s*([^;]+);/g)];
       expect(paddings.map((m) => m[1])).toEqual(["var(--ws-space-5)"]);
@@ -46,7 +46,7 @@ describe("DS-09@ds FR 2: 24 px inside a card", () => {
     expect(rule(read(file), selector)).toContain(declaration);
   });
 
-  it("DS-09@ds FR 2: the rows of a list card (debts) start and end 24 px from its edges", () => {
+  it("DS-09@ds FR 2: the rows of a list card (debts) start and end one space-5 from its edges", () => {
     const css = shared();
     expect(rule(css, `${V2} .ws-list-card .ws-list-row`)).toContain(
       "padding-inline-start: var(--ws-space-5)",
@@ -148,7 +148,7 @@ describe("UX-09: the screen review of #2832", () => {
       ".settings-section .value-row-action, .space-card .value-row-action",
       "margin-block-end: calc(var(--ws-space-3) * -1)",
     ],
-  ])("DS-09@ds FR 2: %s adds nothing to the 24 px of the card", (selector, declaration) => {
+  ])("DS-09@ds FR 2: %s adds nothing to the space-5 inset of the card", (selector, declaration) => {
     expect(rule(read("settings/settings.css"), selector)).toContain(declaration);
   });
 
