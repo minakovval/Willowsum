@@ -628,7 +628,11 @@ export const en: Messages = {
   "field.currency.option": "{symbol} · {code} · {name}",
   "field.currency.all": "All currencies",
   "field.amount.approx": "≈ {value}",
-  "field.amount.error.number": "Enter a number, for example {example}.",
+  "field.amount.error.number": "Enter the amount as a number, for example {example}.",
+  "field.amount.error.currency":
+    "This amount is in another currency. Enter the amount in {currency}, for example {example}.",
+  "field.amount.pasted": "Taken from the pasted text: {value}",
+  "field.error.tooLong": "The text is too long: {count} of {max} characters. Shorten it.",
   "field.amount.error.places": "Use up to {places} decimal places for {currency}.",
 
   "page.newTransaction": "New transaction",
@@ -2899,7 +2903,6 @@ export const en: Messages = {
 
   "select.placeholder": "Choose…",
   "select.required": "required",
-  "select.errorMark": "✕",
   "select.error": "Error. {message}",
   "select.search": "Search",
   "select.nothingFound": "Nothing found",
@@ -6533,6 +6536,15 @@ export const en: Messages = {
   "importCard.memory.text":
     "Here we took what the file itself shows. Check the rows after you answer the questions.",
   "importCard.inFile": "In the file:",
+  "importCard.fileRow.asked": "the question is about this column",
+  "importCard.fileRow.caption": "Row {row} of the file",
+  "importCard.fileRow.failed": "Could not show the row of the file.",
+  "importCard.fileRow.hide": "Collapse the row",
+  "importCard.fileRow.more.few": "{count} more columns",
+  "importCard.fileRow.more.many": "{count} more columns",
+  "importCard.fileRow.more.one": "{count} more column",
+  "importCard.fileRow.more.other": "{count} more columns",
+  "importCard.fileRow.show": "Show the whole row",
   "importCard.mark.as-previous": "as in the previous file",
   "importCard.mark.format-changed": "the file looks different",
   "importCard.mark.conflict": "the file says otherwise",

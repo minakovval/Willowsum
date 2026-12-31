@@ -193,7 +193,7 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-shell-header-height: 68px;
   --ws-shell-row-height: 48px;
   --ws-shell-inset: 40px;
-  --ws-shell-row-inset: 34px;
+  --ws-shell-row-inset: 28px;
   --ws-shell-main-top: 26px;
   --ws-shell-header-gap: 36px;
   --ws-shell-nav-gap: 30px;
@@ -1850,7 +1850,7 @@ exports[`design tokens > snapshot of every token (a change here must be a delibe
     "shell-panel-width": 400,
     "shell-pill-height": 32,
     "shell-row-height": 48,
-    "shell-row-inset": 34,
+    "shell-row-inset": 28,
     "shell-search-width": 300,
     "tab-gap": 28,
     "tab-indicator": 2,

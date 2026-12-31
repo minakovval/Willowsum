@@ -1,8 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useI18n } from "@willowsum/i18n";
 import { Badge, Banner, Button, ChoiceCard, ChoiceGroup } from "@willowsum/ui";
-import { useAuthApi } from "../../auth/api.ts";
-import { loadOriginal, ORIGINAL_PAGE_ROWS } from "../originalApi.ts";
 import { rowsText } from "../model.ts";
 import type { Failure } from "../useReviewStep.ts";
 import { mergedAnswers, type CardField, type CardModel, type Option, type Sentence } from "./cardModel.ts";
@@ -10,6 +8,7 @@ import type { Answers, Reading } from "./readingApi.ts";
 import "./card.css";
 import { AnswerFailed } from "./AnswerNotes.tsx";
 import { Contradicted } from "./Contradicted.tsx";
+import { FileRow } from "./FileRow.tsx";
 
 export interface CardFailure {
   /** The file was read again meanwhile (409): the card shows the new reading. */
@@ -40,36 +39,6 @@ const Lines = ({ option }: { option: Pick<Option, "lines"> }) => (
     ))}
   </span>
 );
-
-/** «У файлі: …»: the original cells of one row, as the file prints them. */
-export function FileRow({ batchId, fileId, row }: { batchId: string; fileId: string; row: number }) {
-  const { t } = useI18n();
-  const api = useAuthApi();
-  const [cells, setCells] = useState<readonly string[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    void loadOriginal(api, batchId, fileId, Math.ceil(row / ORIGINAL_PAGE_ROWS)).then((o) => {
-      // The card stands without the line: «Відкрити файл» shows the same row and says what went wrong.
-      if (live && o.ok) setCells(o.data.rows.find((r) => r.row === row)?.cells ?? null);
-    });
-    return () => {
-      live = false;
-    };
-  }, [api, batchId, fileId, row]);
-  if (!cells) return null;
-  const parts = cells.filter((c) => c.trim() !== "");
-  return (
-    <p className="imp-note">
-      {t("importCard.inFile")}{" "}
-      {parts.map((c, i) => (
-        <span key={i}>
-          {i > 0 ? " · " : null}
-          <bdi>{c}</bdi>
-        </span>
-      ))}
-    </p>
-  );
-}
 
 /**
  * ENG-08@engine FR 1–3, FR 8, FR 14; IMP-08@engine FR 3: the one confirmation card of a file read by the new engine —
@@ -220,7 +189,14 @@ export function ConfirmCard(props: {
       {model.examples
         .filter((row) => !model.fields.some((f) => f.row === row))
         .map((row) => (
-          <FileRow key={row} batchId={batchId} fileId={fileId} row={row} />
+          <FileRow
+            key={row}
+            batchId={batchId}
+            fileId={fileId}
+            row={row}
+            reading={props.reading}
+            asked={model.fields.map((f) => f.key)}
+          />
         ))}
       {model.fields.map((f) => (
         <div key={f.key} id={`engine:${fileId}:${f.key}`} className="imp-card-field">
@@ -229,7 +205,9 @@ export function ConfirmCard(props: {
               {f.heading}
             </h4>
           ) : null}
-          {f.row !== null ? <FileRow batchId={batchId} fileId={fileId} row={f.row} /> : null}
+          {f.row !== null ? (
+            <FileRow batchId={batchId} fileId={fileId} row={f.row} reading={props.reading} asked={[f.key]} />
+          ) : null}
           {f.reopened ? <Badge tone="attention" label={t("importCard.again")} /> : null}
           {f.remembered && f.remembered.mark !== "as-previous" ? markOf(f) : null}
           {body(f)}
