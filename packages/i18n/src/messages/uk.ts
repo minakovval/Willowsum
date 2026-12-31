@@ -4287,7 +4287,7 @@ export const uk = {
     "Витрати на подорожі, відпустки й довгі поїздки до родичів за кордон і ПодорожіДужеДовгаНазваБезПробілів",
   "planning.compare.title": "Порівняння",
   "planning.compare.subtitle":
-    "Витрати й доходи рахунків бюджету за категоріями · у валюті простору {currency}",
+    "Витрати й доходи рахунків бюджету за категоріями · у валюті простору {currency} · суми округлено до цілих",
   "planning.compare.picker.type": "Тип періоду",
   "planning.compare.type.month": "Місяць",
   "planning.compare.type.quarter": "Квартал",

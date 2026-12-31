@@ -60,7 +60,7 @@ export function UsageStatus({
     : undefined;
   const tip = state === "over" ? overTip : undefined;
   // The second line says what the bar shows. «майже вичерпано · N %» already names the share, so it has none.
-  const whole = (value: Decimal, rounding: Decimal.Rounding) =>
+  const whole = (value: Decimal, rounding: Parameters<Decimal["toDecimalPlaces"]>[1]) =>
     formatPercent(locale, value.toDecimalPlaces(0, rounding).toFixed(0));
   const sub =
     state === "over"

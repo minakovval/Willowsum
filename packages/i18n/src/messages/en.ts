@@ -4312,7 +4312,7 @@ export const en: Messages = {
     "Spending on trips, holidays and long journeys to relatives abroad and TripsVeryLongNameWithoutSpaces",
   "planning.compare.title": "Comparison",
   "planning.compare.subtitle":
-    "Spending and income of the budget accounts by category · in the space currency {currency}",
+    "Spending and income of the budget accounts by category · in the space currency {currency} · amounts are rounded to whole units",
   "planning.compare.picker.type": "Period type",
   "planning.compare.type.month": "Month",
   "planning.compare.type.quarter": "Quarter",

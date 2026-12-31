@@ -483,12 +483,16 @@ function BarChartView({
 
   const targetLabels = (() => {
     if (!target) return null;
-    const half = markHalf(barW, band);
+    const wide = markHalf(barW, band);
     const bare = (v: string) => {
       const text = wholeMoney(locale, v, currency);
       return symbol ? text.replace(symbol, "").trim() : text;
     };
-    const form = (amount: (v: string) => string, planLabel: (amount: string) => string = target.label) => {
+    const form = (
+      amount: (v: string) => string,
+      planLabel: (amount: string) => string = target.label,
+      half = wide,
+    ) => {
       const plan = categories.map((_c, i) => {
         const v = target.values[i];
         return v == null ? "" : planLabel(amount(v));
@@ -504,10 +508,16 @@ function BarChartView({
         left: PAD.left,
         right: PAD.left + plotW,
       });
-      return { plan, over, place };
+      return { half, plan, over, place };
     };
-    const full = form((v) => wholeMoney(locale, v, currency));
-    const fits = (f: typeof full) => f.place.plan === "beside" && f.place.over;
+    const signed = (v: string) => wholeMoney(locale, v, currency);
+    const fits = (f: ReturnType<typeof form>) => f.place.plan === "beside" && f.place.over;
+    // Shorter ends of the marks before a shorter label: the last plan keeps its currency sign at the right edge.
+    let full = form(signed);
+    for (let half = wide - 2; !fits(full) && half >= barW / 2 + 2; half -= 2) {
+      const tight = form(signed, target.label, half);
+      if (fits(tight)) full = tight;
+    }
     const short = fits(full) ? full : form(bare);
     // The currency sign stays where the long form still stands somewhere and the short one stands no better.
     let chosen = full.place.plan !== "none" && !fits(short) && full.place.over ? full : short;
@@ -522,9 +532,8 @@ function BarChartView({
       return texts.every((x) => labelWidth(x) <= barW - 4) ? texts : null;
     };
     return {
-      half,
       ...chosen,
-      inside: inside((v) => wholeMoney(locale, v, currency)) ?? inside(bare),
+      inside: inside(signed) ?? inside(bare),
     };
   })();
   const clickable = onBarClick !== undefined;

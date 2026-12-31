@@ -268,6 +268,14 @@ describe("BUD-06@poc FR 1: the table of categories", () => {
     expect(css).toMatch(/\.cmp-percent \{\s*display: block;/);
   });
 
+  it("BUD-06@poc FR 1: the line under the tabs says the amounts are rounded to whole units", async () => {
+    open(api());
+    await screen.findByRole("table", { name: "Витрати" });
+    expect(plain(document.querySelector(".cmp-subtitle")!.textContent)).toMatch(
+      /у валюті простору EUR · суми округлено до цілих$/,
+    );
+  });
+
   it("BUD-06@poc AC9: «План» of a category with a limit and «± до плану» in the strong red; a category without a limit has «–»", async () => {
     open(api());
     const expenses = await screen.findByRole("table", { name: "Витрати" });
