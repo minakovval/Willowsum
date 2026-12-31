@@ -149,7 +149,7 @@ export type {
 } from "./dates/column.ts";
 export { printedPeriod } from "./dates/period.ts";
 export { DATE_ORDERS, parseDate, type DateOrder, type ParsedDate } from "./dates/parse.ts";
-export { exists, isoDate } from "./dates/calendar.ts";
+export { epochDay, exists, isoDate } from "./dates/calendar.ts";
 export { headerKind, mentionOf, minorDigits } from "./currency/mention.ts";
 export type { HeaderKind, Mention, MentionPlace } from "./currency/mention.ts";
 export {

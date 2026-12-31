@@ -28,6 +28,7 @@ import {
   type FormatSigns,
   wordingOf,
   rowsOfTwoSums,
+  epochDay,
   exists,
   isoDate,
   parseDate,
@@ -846,29 +847,46 @@ function directionAsked(result: SearchResult): readonly DirectionAsked[] {
   return [{ record, answers }];
 }
 
+/** Two neighbouring rows of one statement further apart than this, read in one year, are rows of two years. */
+const MAX_GAP_IN_ONE_YEAR_DAYS = 183;
+
 /**
  * The years dates without one may be of: the upload's and the one before, each only where it dates no row after the
- * upload. Rows that hold both December and January are of no single year.
+ * upload. Rows that cross a new year are of no single year. Each column is read in its decided order of day and month,
+ * or while that is open in each order still alive.
  */
 function yearsOffered(
   cells: Source["cells"],
   table: FoundTable,
+  result: SearchResult,
   columns: readonly number[],
   uploadedOn: string,
 ): number[] {
-  const dates = range(table.firstRecord, table.lastRecord + 1).flatMap((record) =>
-    columns.flatMap((column) => {
+  const records = range(table.firstRecord, table.lastRecord + 1);
+  const uploaded = Number(uploadedOn.slice(0, 4));
+  const readings = columns.map((column) => {
+    const rule = result.dates?.columns[result.dateColumns.indexOf(column)]?.rule;
+    const orders = rule?.value ? [rule.value] : (rule?.alive ?? []);
+    const dates = records.flatMap((record) => {
       const found = parseDate(cells[record]?.[column] ?? "")?.candidates.filter(({ year }) => year === null);
       return found?.length ? [found] : [];
-    }),
-  );
-  const months = new Set(dates.flatMap((found) => found.map(({ month }) => month)));
-  if (months.has(12) && months.has(1)) return [];
-  const uploaded = Number(uploadedOn.slice(0, 4));
+    });
+    // A cell that tells its own date, or the same one both ways, has no reading in the order of the column.
+    return orders.map((order) => dates.map((found) => found.find((one) => one.order === order) ?? found[0]!));
+  });
+  const fits = (dates: (typeof readings)[number][number], year: number): boolean => {
+    const months = new Set(dates.map(({ month }) => month));
+    if (months.has(12) && months.has(1)) return false;
+    if (!dates.every(({ month, day }) => exists(year, month, day))) return false;
+    const days = dates.map(({ month, day }) => epochDay(isoDate(year, month, day)));
+    return days.every(
+      (day, at) =>
+        day <= epochDay(uploadedOn) &&
+        (at === 0 || Math.abs(day - days[at - 1]!) <= MAX_GAP_IN_ONE_YEAR_DAYS),
+    );
+  };
   return [uploaded, uploaded - 1].filter((year) =>
-    dates.every((found) =>
-      found.some(({ month, day }) => exists(year, month, day) && isoDate(year, month, day) <= uploadedOn),
-    ),
+    readings.every((orders) => orders.some((dates) => fits(dates, year))),
   );
 }
 
@@ -948,6 +966,7 @@ function openOf(read: TableRead, source: Source, uploadedOn: string): EngineOpen
               yearsOffered(
                 source.cells,
                 source.tables.find(({ firstRecord }) => firstRecord === table)!,
+                result,
                 columns,
                 uploadedOn,
               ),

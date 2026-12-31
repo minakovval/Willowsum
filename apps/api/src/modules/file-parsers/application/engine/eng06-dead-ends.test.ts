@@ -1,5 +1,7 @@
 // A blocking question always has a way out, and a pair of columns is one answer (ENG-06@engine, ENG-08@engine FR 2).
 // Every file here is invented.
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { zlibUnzip } from "../../adapters/excel/unzip.ts";
@@ -71,6 +73,27 @@ describe("the year of dates that print none", () => {
     const across = ["Date;Description;Amount", "30.12.;Kiosk;-4.50", "02.01.;Bakery;-2.10"];
     expect(open(answered(across), "year")?.variants).toEqual([]);
   });
+
+  const years = (rows: readonly string[], uploadedOn: string) =>
+    open(answered(["Date;Description;Amount", ...rows], uploadedOn), "year")?.variants.map(
+      ({ answers }) => answers.tables?.[1]?.year,
+    );
+
+  it("ENG-08@engine FR 2: rows from November to February cross a new year without December or January", () => {
+    const rows = ["20.11.;Kiosk;-4.50", "28.11.;Bakery;-2.10", "15.02.;Refund;3.00", "20.02.;Kiosk;-7.00"];
+    expect(years(rows, "2026-03-01")).toEqual([]);
+    expect(years([...rows].reverse(), "2026-03-01")).toEqual([]);
+  });
+
+  it("ENG-08@engine FR 2: a proven order of day and month tells which rows a year puts after the upload", () => {
+    const rows = ["25.06.;Kiosk;-4.50", "05.11.;Bakery;-2.10", "28.06.;Refund;3.00"];
+    expect(years(rows, "2026-08-01")).toEqual([2025]);
+  });
+
+  it("ENG-08@engine FR 2: the twelfth of January is no December once the order is proven", () => {
+    const rows = ["12.01.;Kiosk;-4.50", "15.01.;Bakery;-2.10", "18.01.;Refund;3.00"];
+    expect(years(rows, "2026-06-01")).toEqual([2026, 2025]);
+  });
 });
 
 describe("a debit and a credit column", () => {
@@ -97,6 +120,39 @@ describe("a debit and a credit column", () => {
       "6741.6",
       "1415.52",
     ]);
+  });
+
+  it("ENG-06@engine FR 11: each direction of the pair is a variant of its own, so neither is taken unseen", () => {
+    const lines = [
+      "Дата;Номер;Призначення;Дебет;Кредит",
+      "28.10.2025;R1;Зарплата;;132190,08",
+      "30.10.2025;R2;Кава;1297,44;",
+      "03.11.2025;R3;Ліки;1477,44;",
+      "18.11.2025;R4;Переказ;;6741,60",
+      "Обороти;;;2774,88;138931,68",
+    ];
+    const pairs = open(read(lines), "amount")!
+      .variants.map(({ answers }) => answers.tables![1]!)
+      .filter(({ roles }) => typeof roles?.amount === "object");
+    expect(pairs.map(({ direction }) => direction)).toEqual([
+      [{ field: "table", value: "as-marked" }],
+      [{ field: "table", value: "reversed" }],
+    ]);
+  });
+
+  it("ENG-06@engine FR 11: columns filled together in most rows are offered as no pair", () => {
+    const lines = [
+      "Date;Text;Debit;Credit;Points",
+      "02.03.2026;Kiosk;18,40;;7",
+      "03.03.2026;Refund;;1500,00;3",
+      "04.03.2026;Bakery;20,00;5,00;9",
+      "25.03.2026;Cafe;7,00;60,00;1",
+      "26.03.2026;Shop;8,00;61,00;2",
+    ];
+    const amounts = open(read(lines), "amount")!.variants.map(
+      ({ answers }) => answers.tables![1]!.roles!.amount,
+    );
+    expect(amounts).toEqual([2, 3, 4]);
   });
 });
 
@@ -134,5 +190,17 @@ describe("a sign printed only beside money in", () => {
     const reading = read(lines, field!.variants[0]!.answers);
     expect(reading.open.filter((item) => item.blocks)).toEqual([]);
     expect(operations(reading).map(([, amount]) => amount)).toEqual(amounts.map(String));
+  });
+});
+
+describe("the delimiter", () => {
+  it("ENG-06@engine FR 1: only a delimiter that leads to operations or to a question is offered", () => {
+    const lines = readFileSync(
+      new URL("../../../../../import-corpus/files/id-db-cr-no-year.csv", import.meta.url),
+      "utf8",
+    ).split("\n");
+    const reading = read(lines);
+    expect(open(reading, "delimiter")?.variants).toEqual([{ answers: { delimiter: "," } }]);
+    expect(reading.status.status).not.toBe("verified");
   });
 });
