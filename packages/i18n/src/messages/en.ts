@@ -2030,7 +2030,7 @@ export const en: Messages = {
   "clearData.word": "DELETE",
   "clearData.dialog.title": "Clear all data?",
   "clearData.dialog.text":
-    "Accounts, transactions, imports, files, categories and rules will be gone for good. Your Willowsum account and sign-in stay. To confirm, type the word {word}. Then we will ask for your current password.",
+    "Accounts, transactions, imports, files, categories and rules will be gone for good. Your user account and sign-in stay. To confirm, type the word {word}. Then we will ask for your current password.",
   "clearData.dialog.label": "Confirmation word",
   "clearData.dialog.hint": "Type exactly {word}",
   "clearData.dialog.cancel": "Cancel",
