@@ -408,7 +408,7 @@ describe("BUD-13@poc b): «Розділити транзакцію» (S-049)", (
     expect(plain(screen.getByRole("button", { name: /Зберігаємо/ }).textContent)).toBe("Зберігаємо…");
     const alert = await screen.findByRole("alert");
     expect(plain(alert.textContent)).toMatch(
-      /^Помилка Не вдалося розділити транзакцію\. Рахунок закрито: його транзакції лише для читання\. Код: /,
+      /^Помилка\. Не вдалося розділити транзакцію\. Рахунок закрито: його транзакції лише для читання\. Код: /,
     );
     expect(screen.getByRole("dialog")).toBeTruthy();
   });

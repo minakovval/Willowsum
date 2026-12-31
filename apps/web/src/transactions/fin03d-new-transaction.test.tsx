@@ -206,7 +206,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("FIN-03@poc d): «Нова транзакція» (S-048)", () => {
-  it("FIN-03@poc FR 29: three steps «1 Основне · 2 Контрагент і категорія · 3 Додатково», every required field on step 1, «Скасувати · Далі · Додати транзакцію»; «Назад» from step 2 (types «Списання», «Надходження» and «Переказ між рахунками»)", async () => {
+  it("FIN-03@poc FR 29: three steps «1 Основне · 2 Отримувач і категорія · 3 Додатково», every required field on step 1, «Скасувати · Далі · Додати транзакцію»; «Назад» from step 2 (types «Списання», «Надходження» and «Переказ між рахунками»)", async () => {
     open();
     await accountReady();
     const steps = within(dialog()).getByRole("list", { name: "Кроки форми" });
@@ -217,7 +217,7 @@ describe("FIN-03@poc d): «Нова транзакція» (S-048)", () => {
       ),
     ).toEqual([
       "Крок 1: Основне — поточний",
-      "Крок 2: Контрагент і категорія — ще недоступний",
+      "Крок 2: Отримувач і категорія — ще недоступний",
       "Крок 3: Додатково — ще недоступний",
     ]);
     expect(steps.querySelector('[aria-current="step"]')!.textContent).toContain("Крок 1: Основне — поточний");
@@ -244,7 +244,7 @@ describe("FIN-03@poc d): «Нова транзакція» (S-048)", () => {
     await typeAmount("42,80");
     expect(disabled("Додати транзакцію")).toBe(false);
     press("Далі");
-    expect(dialog().textContent).toContain("Необов’язково · категорію підставить правило контрагента.");
+    expect(dialog().textContent).toContain("Необов’язково · категорію підставить правило для отримувача.");
     expect(within(steps).getByRole("button", { name: "Крок 1: Основне — заповнено" })).toBeTruthy();
     expect(
       within(dialog())
@@ -286,7 +286,7 @@ describe("FIN-03@poc d): «Нова транзакція» (S-048)", () => {
     await accountReady();
     await typeAmount("45,50");
     press("Далі");
-    await choose(/^Контрагент/, /^Сільпо/);
+    await choose(/^Отримувач/, /^Сільпо/);
     await choose(/^Категорія/, "Продукти");
     press("Далі");
     await act(async () =>
@@ -313,7 +313,7 @@ describe("FIN-03@poc d): «Нова транзакція» (S-048)", () => {
     await accountReady();
     await typeAmount("45,50");
     press("Далі");
-    await choose(/^Контрагент/, /^Сільпо/);
+    await choose(/^Отримувач/, /^Сільпо/);
     await choose(/^Категорія/, "Продукти");
     press("Далі");
     const description = within(dialog()).getByRole<HTMLTextAreaElement>("textbox", { name: "Опис" });
@@ -655,7 +655,7 @@ describe("FIN-03@poc d): «Нова транзакція» (S-048)", () => {
     await accountReady();
     await typeAmount("7");
     press("Далі");
-    await act(async () => button(/^Контрагент/).click());
+    await act(async () => button(/^Отримувач/).click());
     const list = within(dialog()).getByRole("listbox");
     expect(within(list).getByRole("group", { name: "Відомі контрагенти" })).toBeTruthy();
     expect(plain(within(list).getByRole("option", { name: /^Сільпо/ }).textContent)).toContain(
@@ -668,7 +668,7 @@ describe("FIN-03@poc d): «Нова транзакція» (S-048)", () => {
     await act(async () =>
       within(dialog()).getByRole("option", { name: "Додати «Кава» як нового контрагента" }).click(),
     );
-    expect(button(/^Контрагент/).textContent).toContain("Кава");
+    expect(button(/^Отримувач/).textContent).toContain("Кава");
     press("Додати транзакцію");
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect((calls.find((c) => c.method === "POST")?.body as { counterparty: string }).counterparty).toBe(

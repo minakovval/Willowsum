@@ -9,6 +9,7 @@ import { Icon } from "../icons/Icon.tsx";
 import { MenuButton, type MenuItem } from "../shell/MenuButton.tsx";
 import { RowActions } from "../shell/MoreActions.tsx";
 import type { DataListState } from "./dataListModel.ts";
+import { overLimit } from "../field/graphemes.ts";
 
 /** A saved view as the list needs it: the name, the state it keeps and whether it opens by default. */
 export interface SavedViewItem {
@@ -144,6 +145,8 @@ export function SavedViewsBar({
     : [];
 
   const submit = () => {
+    // DS-05@PoC FR 12: a longer name is kept whole, and not sent; the field says by how much to shorten it.
+    if (overLimit(trimmed, NAME_MAX) > 0) return;
     if (dialog?.kind === "save")
       void run(() => c.onSave(trimmed, state), t("datalist.views.saved", { name: trimmed }));
     else if (dialog?.kind === "rename")
