@@ -13,7 +13,7 @@ import {
   type StoredTransactionCategory,
 } from "../../application/index.ts";
 import { CATEGORY_SOURCES } from "../../domain/index.ts";
-import { rulesTx } from "../db/rules.ts";
+import { lockRulesWithin, rulesTx } from "../db/rules.ts";
 import { categorizationTx } from "../db/store.ts";
 import { derivationsRoutes } from "./derivations.ts";
 import { reviewRuleRoutes } from "./review-rule.ts";
@@ -204,15 +204,17 @@ export const setTransactionCategoryRoute = defineRoute({
       (await services.rulesEnabled(householdId))
         ? services.rules
         : null;
+    // Before the hold: it reads through module transactions, and a change that holds a connection of that pool while it
+    // waits for another one would, with a few at once, leave every space without connections until the timeout.
+    const about = rules && (await merchantSubject(rules.deps, householdId, params.transactionId));
     // Decision 9 of #674: the transaction's row is held while the change is checked and written, so a rollback of its
     // import batch either waits for the change (and keeps it as «змінено після імпорту») or runs first (404 here).
     const result = await deps.transactions.holding(householdId, [params.transactionId], async (facts) => {
       const refused = await checkChange(deps, householdId, facts.get(params.transactionId), body.categoryId);
       if (refused !== null) return refused;
-      const about = rules && (await merchantSubject(rules.deps, householdId, params.transactionId));
       return ctx.inHousehold(async (q) => {
         // The rules' lock first: the category and the rule are one change, and two requests at once make one rule.
-        if (about) await rulesTx(q).lockRules(householdId);
+        if (about) await lockRulesWithin(q);
         const set = await setCategory(categorizationTx(q), {
           householdId,
           actorAccountId: ctx.principal.userId,
@@ -276,6 +278,8 @@ export const makeTransactionMerchantRuleRoute = defineRoute({
     const about = await merchantSubject(rules.deps, householdId, params.transactionId);
     const rule = about
       ? await ctx.inHousehold(async (q) => {
+          // The lock first: the category is read as it is when the rule is made.
+          await rulesTx(q).lockRules(householdId);
           const current = await categoryOf(categorizationTx(q), householdId, params.transactionId);
           return current.source === "manual" && current.categoryId !== null
             ? makeMerchantRule(rulesTx(q), rules.deps, {

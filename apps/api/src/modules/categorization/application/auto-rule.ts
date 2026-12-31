@@ -102,10 +102,13 @@ export async function makeMerchantRule(
   const { householdId, actorAccountId, merchant, categoryId, mode } = input;
   await tx.lockRules(householdId);
   const rules = await tx.rules(householdId);
-  const simple = rules.filter((r) => isMerchantRule(r, merchant));
+  const lookups = memoized(deps);
+  // BUD-21 FR 16: a rule «Переказ» only flags — it is never the merchant's category rule and never rewritten.
+  const simple: StoredRule[] = [];
+  for (const r of rules)
+    if (isMerchantRule(r, merchant) && !(await flagsOnly(lookups, householdId, r))) simple.push(r);
   const current = simple.find((r) => r.enabled) ?? simple[0];
   if (mode === "auto") {
-    const lookups = memoized(deps);
     const winner = await firstRule(
       rules,
       input.subject,

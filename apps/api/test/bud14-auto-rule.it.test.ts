@@ -467,10 +467,8 @@ describe("BUD-14@poc FR 20: the merchant's rule is made by itself after a change
   it("BUD-14@poc FR 20, SEC: a viewer and a scoped member make no rule; another space's rules are never seen or changed", async () => {
     const { space, groceries, home, id } = await setup();
     for (const principal of [{ role: "viewer" }, { role: "viewer", scoped: true }]) {
-      expect((await setCategory(space, id, groceries, "auto", principal)).statusCode).toBeGreaterThanOrEqual(
-        403,
-      );
-      expect((await makeFromStored(space, id, principal)).statusCode).toBeGreaterThanOrEqual(403);
+      expect((await setCategory(space, id, groceries, "auto", principal)).statusCode).toBe(403);
+      expect((await makeFromStored(space, id, principal)).statusCode).toBe(403);
     }
     expect(await listRules(space)).toEqual([]);
 
@@ -483,5 +481,43 @@ describe("BUD-14@poc FR 20: the merchant's rule is made by itself after a change
     expect((await makeFromStored(other, id)).statusCode).toBe(404);
     expect((await changed(space, id, home)).result).toBe("created");
     expect(await listRules(other)).toMatchObject([{ id: theirs.id }]);
+  });
+
+  it.each(["auto", "always"] as const)(
+    "BUD-14@poc FR 20: a rule «Переказ» of the merchant is not rewritten (%s) — a category rule is added",
+    async (mode) => {
+      const { space, groceries, home, id } = await setup();
+      const made = await createRule(space, { conditions: [merchantIs(MERCHANT)], categoryId: home });
+      const directory = createCategoryDirectory({
+        db: db.databases.for("categories"),
+        audit,
+        newId: randomUUID,
+      });
+      const transfer = (await directory.serviceCategory(space.householdId, "transfer"))!.id;
+      // Only an accepted suggestion writes such a rule; the editor refuses the service category.
+      await db.owner.query(
+        `UPDATE categorization.rules SET category_id = $3 WHERE household_id = $1 AND id = $2`,
+        [space.householdId, made.id, transfer],
+      );
+      expect((await changed(space, id, groceries, mode)).result).toBe("created");
+      expect(await listRules(space)).toMatchObject([
+        { id: made.id, categoryId: transfer },
+        { categoryId: groceries },
+      ]);
+    },
+  );
+
+  it("BUD-14@poc AC31: «Відмінити» gives a changed rule its previous category", async () => {
+    const { space, groceries, home, id } = await setup();
+    const made = await createRule(space, { conditions: [merchantIs(MERCHANT)], categoryId: home });
+    const rule = await changed(space, id, groceries);
+    const undone = await call(space, "PATCH", `/v1/category-rules/${made.id}`, {
+      categoryId: rule.change!.previousCategoryId,
+      enabled: rule.change!.previousEnabled,
+      ifVersion: rule.change!.version,
+    });
+    expect(undone.statusCode, undone.body).toBe(200);
+    expect(await listRules(space)).toMatchObject([{ id: made.id, categoryId: home, enabled: true }]);
+    expect(await categoryOf(space, id)).toMatchObject({ categoryId: groceries });
   });
 });
