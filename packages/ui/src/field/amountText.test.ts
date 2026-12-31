@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findAmountInPaste, readAmountText } from "./amountText.ts";
+import { findAmountInPaste, readAmountText, oneLine } from "./amountText.ts";
 
 const read = (text: string, currency = "EUR", locale: "uk" | "en" = "uk") =>
   readAmountText(text, locale, 2, currency);
@@ -271,8 +271,49 @@ describe("CMP-02@ds: rare ways to write a multiplier and a line break", () => {
     }
   });
   it("CMP-02@ds FR 12: two cells split by another line separator are not one number", () => {
-    for (const split of ["\u2028", "\u2029", "\v"]) {
+    for (const split of ["\u2028", "\u2029", "\v", "\f"]) {
+      expect(findAmountInPaste(`Рахунок 48${split}250,00 €`, "uk", 2, "EUR")).toEqual({
+        kind: "taken",
+        value: "250.00",
+      });
       expect(findAmountInPaste(`48${split}250,00 €`, "uk", 2, "EUR")).toEqual({ kind: "none" });
     }
+  });
+});
+
+describe("CMP-02@ds: a field with no currency of its own (a filter)", () => {
+  it("CMP-02@ds FR 17: takes one amount in any currency, by the same rules", () => {
+    const paste = (text: string) => findAmountInPaste(text, "uk", 2, null);
+    expect(paste("Сума 1 250,00 грн")).toEqual({ kind: "taken", value: "1250.00" });
+    expect(paste("Разом 100,00 USDT")).toEqual({ kind: "taken", value: "100.00" });
+    expect(readAmountText("$.50", "uk", 2, null)).toEqual({ value: "0.50", problem: null });
+    for (const text of ["€1.25 M", "10–20 €", "48\t250,00 €", "10,00 € та 12,00 $"]) {
+      expect(paste(text), text).toEqual({ kind: "none" });
+    }
+  });
+});
+
+describe("CMP-02@ds FR 12: line breaks between cells", () => {
+  it("CMP-02@ds AC23: a long run of blank lines or spaces is read in linear time", () => {
+    const started = performance.now();
+    oneLine(`1${"\n".repeat(100_000)}a`);
+    oneLine(`1${" ".repeat(100_000)}\n`);
+    findAmountInPaste(`1${"\n".repeat(100_000)}a`, "uk", 2, "EUR");
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it.each([
+    ["48\n250", "48 / 250"],
+    ["48 \r\n\r\n -250", "48  /  -250"],
+    ["48,\t.5", "48, / .5"],
+    ["1\n \n2", "1 /   2"],
+    ["грн\n250", "грн 250"],
+  ])("CMP-02@ds AC23: «%j» keeps two cells apart", (text, line) => {
+    expect(oneLine(text)).toBe(line);
+  });
+
+  it("CMP-02@ds AC31: with any currency «all» and «top» are words, not lek and paʻanga (FR 17)", () => {
+    for (const text of ["Order 48 all items 12.50", "Total 48 top 12.50"])
+      expect(findAmountInPaste(text, "en", 2, null), text).toEqual({ kind: "taken", value: "12.50" });
   });
 });

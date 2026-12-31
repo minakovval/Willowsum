@@ -761,6 +761,25 @@ describe("IMP-08@poc FR 9 — the banners of the batch", () => {
     expect(text).toContain("Різниця — 300,00 €.");
   });
 
+  it("IMP-05@poc FR 3: an overlapping period has its own title and range, not the words of a gap", async () => {
+    const server = new Server([row(1)]);
+    server.history = {
+      status: "overlap",
+      range: { from: "2026-04-01", to: "2026-04-14" },
+      previousClosing: null,
+      newOpening: null,
+      difference: null,
+      currency: "EUR",
+    };
+    const { client } = api(server);
+    renderAt(at(), client);
+    const banner = await screen.findByRole("region", { name: "Періоди виписок перекриваються." });
+    const text = plain(banner.textContent);
+    expect(text).toContain("Спільний період: 1 квіт. 2026 р. — 14 квіт. 2026 р.");
+    expect(text).not.toContain("Період без даних");
+    expect(screen.queryByRole("region", { name: "Розрив в історії." })).toBeNull();
+  });
+
   it("IMP-05@poc FR 2: when every check passes the step says «Підсумки виписки збігаються»", async () => {
     const { client } = api(new Server([row(1)]));
     renderAt(at(), client);

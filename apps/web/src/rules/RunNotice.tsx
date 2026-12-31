@@ -41,6 +41,13 @@ export function RunNotice({
   const [refused, setRefused] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
   const bulk = isBulkRun(run);
+  // A run over the uncategorized has no rule to name, so its texts say what is counted: transactions.
+  const progress = t(bulk ? "rules.run.progressAll" : "rules.run.progress", {
+    done: run.processed,
+    total: run.count,
+  });
+  // Nothing was found to change, so there is nothing to undo.
+  const nothing = bulk && run.count === 0;
   const active = run.status === "running" || run.status === "undoing";
 
   useEffect(() => {
@@ -78,7 +85,7 @@ export function RunNotice({
     if (o.ok) {
       onChange(o.data);
       onReload();
-    } else setRefused(UNDO_REFUSED[codeOf(o) ?? ""] ?? "rules.run.error");
+    } else setRefused(UNDO_REFUSED[codeOf(o) ?? ""] ?? "rules.run.undoError");
   };
 
   const until = run.undo.until ? formatDate(locale, localDay(run.undo.until)) : null;
@@ -87,25 +94,23 @@ export function RunNotice({
       <div className="rules-run-body">
         {active ? (
           <Progress
-            label={t(run.status === "undoing" ? "rules.run.undoing" : "rules.run.progress", {
-              done: run.processed,
-              total: run.count,
-            })}
+            label={run.status === "undoing" ? t("rules.run.undoing") : progress}
             value={run.processed}
             max={run.count}
             state="running"
-            text={
-              run.status === "undoing"
-                ? t("rules.run.undoing")
-                : t("rules.run.progress", { done: run.processed, total: run.count })
-            }
+            text={run.status === "undoing" ? t("rules.run.undoing") : progress}
           />
         ) : run.status === "undone" ? (
-          <p>{t("rules.run.undone", { restored: run.undo.restored, notRestored: run.undo.notRestored })}</p>
+          <p>
+            {t(bulk ? "rules.run.undoneAll" : "rules.run.undone", {
+              restored: run.undo.restored,
+              notRestored: run.undo.notRestored,
+            })}
+          </p>
         ) : (
           <>
             <p>
-              {bulk && run.count === 0
+              {nothing
                 ? t("rules.run.noneAll")
                 : t(bulk ? "rules.run.doneAll" : "rules.run.done", {
                     changed: run.changed,
@@ -118,7 +123,7 @@ export function RunNotice({
             {run.skipped.unavailable > 0 ? (
               <p>{t("rules.run.skipped.unavailable", { count: run.skipped.unavailable })}</p>
             ) : null}
-            {run.undo.available && until ? (
+            {run.undo.available && until && !nothing ? (
               <p className="ws-muted">{t("rules.run.undoUntil", { date: until })}</p>
             ) : null}
           </>
@@ -130,7 +135,7 @@ export function RunNotice({
         ) : null}
       </div>
       <div className="rules-run-actions">
-        {run.status === "completed" && run.undo.available ? (
+        {run.status === "completed" && run.undo.available && !nothing ? (
           <Button label={t("rules.run.undo")} loading={busy} onClick={() => void undo()} />
         ) : null}
         {!active ? <IconButton icon="close" label={t("rules.run.dismiss")} onClick={onDismiss} /> : null}

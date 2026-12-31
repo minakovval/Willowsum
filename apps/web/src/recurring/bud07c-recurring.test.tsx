@@ -1,13 +1,15 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { colors, contrastRatio } from "@willowsum/ui";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { colors, contrastRatio, HideAmountsProvider } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
-import { createAuthClient } from "../auth/api.ts";
+import { AuthApiProvider, createAuthClient } from "../auth/api.ts";
+import { CHILDREN } from "../routing/routes.ts";
+import { NewRecurringPaymentPage } from "./NewRecurringPaymentPage.tsx";
 import { dateText, dateTrigger, pickDate } from "../testing/pickDate.ts";
 import { amountChangeMark, chargeMark } from "./status.tsx";
-import { BRAND_NAME, translate, type Translate } from "@willowsum/i18n";
+import { BRAND_NAME, I18nProvider, translate, type Translate } from "@willowsum/i18n";
 import {
   fakeApi,
   plain,
@@ -490,6 +492,83 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     } finally {
       window.history.pushState({}, "", "/");
     }
+  });
+
+  it("CMP-02@ds AC31, AC32: «Сума» takes only the amount from a pasted text and says so; a text without one stays with the error and its example (FR 17)", async () => {
+    const { client } = api();
+    renderAt(FORM, client);
+    await screen.findByRole("combobox", { name: "Рахунок" });
+    const amount = screen.getByRole<HTMLInputElement>("textbox", { name: /^Сума/ });
+    const paste = (text: string) => fireEvent.paste(amount, { clipboardData: { getData: () => text } });
+    const under = () => plain(amount.closest(".auth-field")!.textContent);
+    paste("Абонплата 250,00 € щомісяця");
+    expect(amount.value).toBe("250,00");
+    expect(under()).toContain("Взято зі вставленого: 250,00");
+    paste("Абонплата за 2 місяці");
+    expect(amount.value).toBe("Абонплата за 2 місяці");
+    expect(under()).toContain("Помилка. Введіть суму числом, наприклад 1 200,50.");
+    expect(amount.getAttribute("aria-invalid")).toBe("true");
+    // Two pasted cells stay apart: never 48 250,00.
+    paste("48\t250,00");
+    expect(amount.value).toBe("48 / 250,00");
+    // Typed words are said the same way on saving.
+    fireEvent.change(amount, { target: { value: "сто" } });
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+    expect(under()).toContain("Введіть суму числом, наприклад 1 200,50.");
+  });
+
+  it("CMP-02@ds AC32: with no currency chosen «Сума» takes nothing from a pasted text, so hryvnias are never saved as euros (FR 12, FR 17)", async () => {
+    const { client, calls } = api({
+      "POST /v1/recurring/payments": { status: 201, body: payment({ id: "p5", name: "Абонплата" }) },
+    });
+    renderAt(FORM, client);
+    await screen.findByRole("combobox", { name: "Рахунок" });
+    const amount = screen.getByRole<HTMLInputElement>("textbox", { name: /^Сума/ });
+    const currency = screen.getByRole("textbox", { name: /^Валюта/ });
+    const text = "Абонплата 250,00 грн щомісяця";
+    fireEvent.change(screen.getByRole("textbox", { name: /^Назва/ }), { target: { value: "Абонплата" } });
+    fireEvent.change(currency, { target: { value: "" } });
+    // Not handled by the field: the browser puts the text in as it is.
+    if (fireEvent.paste(amount, { clipboardData: { getData: () => text } }))
+      fireEvent.change(amount, { target: { value: text } });
+    fireEvent.change(currency, { target: { value: "EUR" } });
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+    await waitFor(() => expect(amount.getAttribute("aria-invalid")).toBe("true"));
+    expect(amount.value).toBe(text);
+    expect(calls.filter((c) => c.method === "POST")).toEqual([]);
+    // Two pasted cells stay apart here too: never 48 250,00.
+    fireEvent.change(currency, { target: { value: "" } });
+    fireEvent.paste(amount, { clipboardData: { getData: () => "48\t250,00" } });
+    expect(amount.value).toBe("48 / 250,00");
+  });
+
+  it("CMP-02@ds AC31: in English «Amount» takes «1,250.00 €» without grouping and saves it; the note is read with the field (FR 17)", async () => {
+    const { client, calls } = api({
+      "POST /v1/recurring/payments": { status: 201, body: payment({ id: "p5", name: "Rent" }) },
+    });
+    window.location.hash = FORM;
+    render(
+      <I18nProvider initialLocale="en">
+        <HideAmountsProvider initialHidden={false}>
+          <AuthApiProvider value={client}>
+            <NewRecurringPaymentPage child={CHILDREN.find((c) => c.id === "newRecurring")!} />
+          </AuthApiProvider>
+        </HideAmountsProvider>
+      </I18nProvider>,
+    );
+    await screen.findByRole("combobox", { name: "Account" });
+    const amount = screen.getByRole<HTMLInputElement>("textbox", { name: /^Amount/ });
+    fireEvent.change(screen.getByRole("textbox", { name: /^Name/ }), { target: { value: "Rent" } });
+    fireEvent.paste(amount, { clipboardData: { getData: () => "Total 1,250.00 € per month" } });
+    expect(amount.value).toBe("1250.00");
+    const said = (amount.getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent)
+      .join(" ");
+    expect(said).toContain("1,250.00");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(1));
+    expect(JSON.stringify(calls.find((c) => c.method === "POST"))).toContain("1250.00");
   });
 
   it("BUD-07@poc FR 6: «Додати вручну» sends name, amount, frequency, anchor date, category, account, end date, type, «Підписка», «Змінна сума»", async () => {

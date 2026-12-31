@@ -97,7 +97,7 @@ describe("a direction question takes every variant it offers", () => {
     expect(fields.map(({ variants }) => variants.map((v) => v.answers.tables!["1"]!.direction))).toEqual(
       [
         ["Purchase", "out", "in"],
-        ["Refund", "out", "in"],
+        ["Refund", "in", "out"],
         ["Payment", "out", "in"],
       ].map(([type, first, second]) => [
         [{ field: "type", type, value: first }],

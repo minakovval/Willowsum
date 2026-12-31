@@ -65,7 +65,7 @@ test("ACC-POC-03: the account is found from the file, the batch creates the file
     // The same file again: every row is a duplicate and nothing is created.
     await upload(page, FILE, file);
     // G16: the review step asks about the duplicates: «N дублів» (every row of the file matches a transaction).
-    await expect(page.getByRole("heading", { name: `${transactions} дублів` })).toBeVisible();
+    await expect(page.getByRole("heading", { name: `Дублів: ${transactions}` })).toBeVisible();
     await apply(page);
     expect(await count()).toBe(transactions);
     // TEMPORARY, as above (#1158, #1191): back to 30 s when #1191 lands.

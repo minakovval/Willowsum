@@ -1,6 +1,6 @@
 import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
 import { enqueueJob } from "../../../../platform/queue/index.ts";
-import type { ItemRule, RunCounts, RunItem, RunRow, RunsTx } from "../../application/index.ts";
+import type { ImportSource, ItemRule, RunCounts, RunItem, RunRow, RunsTx } from "../../application/index.ts";
 import type { CategorySource, RunStatus } from "../../domain/index.ts";
 import { RULE_RUN_PART_JOB } from "../queue/job.ts";
 
@@ -38,6 +38,7 @@ interface ItemDbRow {
   tags_after: string[] | null;
   before_tag_rule_id: string | null;
   rule_id: string | null;
+  category_source: ImportSource | null;
   category_id: string | null;
   tag_rule_id: string | null;
   item_tags: string[] | null;
@@ -49,8 +50,8 @@ const RUN_COLUMNS = `id, rule_id, actor_account_id, undo_actor_account_id, categ
                      item_count, created_at, ended_at, derivation_id, uncategorized`;
 const ITEM_COLUMNS = `ordinal, transaction_id, result, category_changed, before_category_id, before_source,
                       before_rule_id, after_version, tags_changed, tags_before, tags_after, before_tag_rule_id,
-                      rule_id, category_id, tag_rule_id, tags AS item_tags, tags_intent,
-                      undo_intent`;
+                      rule_id, category_source, category_id, tag_rule_id, tags AS item_tags,
+                      tags_intent, undo_intent`;
 
 const run = (r: RunDbRow): RunRow => ({
   id: r.id,
@@ -83,9 +84,15 @@ const item = (r: ItemDbRow): RunItem => ({
   tagsAfter: r.tags_after,
   beforeTagRuleId: r.before_tag_rule_id,
   rule:
-    r.rule_id === null || r.category_id === null
+    (r.rule_id === null && r.category_source === null) || r.category_id === null
       ? null
-      : { ruleId: r.rule_id, categoryId: r.category_id, tagRuleId: r.tag_rule_id, tags: r.item_tags ?? [] },
+      : {
+          ruleId: r.rule_id,
+          source: r.category_source,
+          categoryId: r.category_id,
+          tagRuleId: r.tag_rule_id,
+          tags: r.item_tags ?? [],
+        },
   tagsIntent: r.tags_intent,
   undoIntent: r.undo_intent,
 });
@@ -119,14 +126,15 @@ export function runsTx(q: HouseholdQueryRunner): RunsTx {
            SELECT $1, $2, o.n, o.id FROM unnest($3::uuid[]) WITH ORDINALITY AS o(id, n)`,
           [householdId, r.id, transactionIds],
         );
-      // BUD-21 FR 22: each record with its own rules (an acceptance's run).
+      // BUD-21 FR 22, BUD-14 FR 18: each record with its own rules, or the source its category comes from.
       else
         await q.query(
-          `INSERT INTO rule_run_items (household_id, run_id, ordinal, transaction_id, rule_id, category_id, tag_rule_id,
-                                       tags)
-           SELECT $1, $2, o.n, o.transaction_id, o.rule_id, o.category_id, o.tag_rule_id, o.tags
+          `INSERT INTO rule_run_items (household_id, run_id, ordinal, transaction_id, rule_id, category_source,
+                                       category_id, tag_rule_id, tags)
+           SELECT $1, $2, o.n, o.transaction_id, o.rule_id, o.category_source, o.category_id, o.tag_rule_id, o.tags
              FROM jsonb_to_recordset($3::jsonb)
-                  AS o(n int, transaction_id uuid, rule_id uuid, category_id uuid, tag_rule_id uuid, tags text[])`,
+                  AS o(n int, transaction_id uuid, rule_id uuid, category_source text, category_id uuid,
+                       tag_rule_id uuid, tags text[])`,
           [
             householdId,
             r.id,
@@ -135,6 +143,7 @@ export function runsTx(q: HouseholdQueryRunner): RunsTx {
                 n: i + 1,
                 transaction_id: id,
                 rule_id: rules[i]!.ruleId,
+                category_source: rules[i]!.source ?? null,
                 category_id: rules[i]!.categoryId,
                 tag_rule_id: rules[i]!.tagRuleId,
                 tags: rules[i]!.tags,

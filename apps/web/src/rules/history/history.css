@@ -35,6 +35,7 @@
 }
 
 .hist-strong {
+  overflow-wrap: anywhere;
   font-weight: 600;
 }
 

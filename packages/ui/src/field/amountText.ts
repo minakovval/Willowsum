@@ -63,10 +63,13 @@ interface Marks {
   /** Matches any way of writing any currency we know, the longest first. */
   any: string;
   own: (mark: string) => boolean;
+  /** The field has a currency of its own. */
+  one: boolean;
 }
 
-function marksOf(currency: string): Marks {
-  const own = wordsOf(currency);
+/** A field with no currency of its own (a «from–to» filter) takes a number written with any. */
+function marksOf(currency: string | null): Marks {
+  const own = currency === null ? [] : wordsOf(currency);
   const all = new Set([...own, ...SYMBOLS, ...Object.keys(USUAL).flatMap(wordsOf)]);
   const words = [...all].sort((a, b) => b.length - a.length).map(pattern);
   const lower = new Set(own.map((w) => w.toLowerCase()));
@@ -74,7 +77,8 @@ function marksOf(currency: string): Marks {
     // Any other ISO code is written in capitals («SEK»); «all» and «top» are words, not currencies.
     // A currency sign we do not list («₾», «฿») is still a sign of another currency.
     any: `(?:${words.join("|")}|\\p{Sc})`,
-    own: (mark) => lower.has(mark.toLowerCase()),
+    own: (mark) => currency === null || lower.has(mark.toLowerCase()),
+    one: currency !== null,
   };
 }
 
@@ -100,7 +104,7 @@ function markBeside(before: string, after: string, marks: Marks): string | undef
     (code) =>
       code !== undefined &&
       isCurrencyCode(code.toUpperCase()) &&
-      (code === code.toUpperCase() || (!own && code === code.toLowerCase())),
+      (code === code.toUpperCase() || (marks.one && !own && code === code.toLowerCase())),
   );
   const prefix = prev?.[1]?.startsWith("$") ? /(?<!\p{L})[A-Z]{1,3}$/u.exec(restBefore)?.[0] : undefined;
   const found = [...beside, ...codes, ...(prefix === undefined ? [] : [`${prefix}$`])];
@@ -158,15 +162,24 @@ function withoutOwnMark(text: string, marks: Marks): string | null {
 
 const NUMBER =
   /(?<![\d.,])(?:\d{1,3}(?:[ \u00a0\u202f'\u2019\u02bc]\d{3})+(?![\d])(?:[.,]\d+)?|\d+(?:[.,]\d+)*)/g;
-/** A digit and then a line or column break and a number: two cells, never one grouped number. */
-const CELLS = /(?<=\d[.,]?[^\S\r\n\t\v\u2028\u2029]*)[\r\n\t\v\u2028\u2029]+(?=\s*[-\u2212]?[.,]?\d)/g;
+/**
+ * A digit, the space after it and a number; with a line or column break in that space these are two cells, never one
+ * grouped number. The space is one run, so the search stays linear.
+ */
+const CELLS = /(\d[.,]?)(\s+)(?=[-+\u2212]?[.,]?\d)/g;
+const BREAKS = /[\r\n\t\v\f\u2028\u2029]+/;
 
-/** A refused paste as the field keeps it: one line, with two cells still apart, so it is never re-read as one number. */
-export const oneLine = (pasted: string) =>
+const hasCells = (text: string) => [...text.matchAll(CELLS)].some((m) => BREAKS.test(m[2] ?? ""));
+
+/**
+ * A refused paste as the field keeps it: one line, with two cells still apart, so it is never re-read as one number.
+ * A calculator field passes its own `apart`: « / » would divide there.
+ */
+export const oneLine = (pasted: string, apart = " / ") =>
   pasted
     .trim()
-    .replace(CELLS, " / ")
-    .replace(/[\r\n\t]+/g, " ");
+    .replace(CELLS, (_, digit: string, space: string) => digit + space.replace(BREAKS, apart))
+    .replace(/[\r\n\t\v\f\u2028\u2029]+/g, " ");
 
 /** «31.12» may be the 31st of December. */
 const DAY_MONTH = /^(?:0?[1-9]|[12]\d|3[01])\.(?:0[1-9]|1[0-2])$/;
@@ -221,7 +234,12 @@ function hasOtherCurrency(text: string, marks: Marks): boolean {
  * code or usual word of the field's own currency («12,50 €», «1 250,00 грн»). A number with another currency is the
  * «currency» problem: it is never taken for the field's.
  */
-export function readAmountText(text: string, locale: Locale, places: number, currency: string): ParsedAmount {
+export function readAmountText(
+  text: string,
+  locale: Locale,
+  places: number,
+  currency: string | null,
+): ParsedAmount {
   const trimmed = text.trim();
   const plain = parseAmountInput(trimmed, locale, places);
   if (plain.problem !== "invalid" || trimmed.length > LONGEST) return plain;
@@ -247,16 +265,16 @@ export function findAmountInPaste(
   pasted: string,
   locale: Locale,
   places: number,
-  currency: string,
+  currency: string | null,
 ): PastedAmount | null {
   // Every space is one the number pattern knows; two lines or columns are never one grouped number.
   const text = pasted
-    .replace(/[\r\n\t]+/g, "  ")
+    .replace(/[\r\n\t\v\f\u2028\u2029]+/g, "  ")
     .replace(/\s/g, " ")
     .trim();
   if (!/\d/.test(text)) return null;
   // Pasted as it is, two cells would be read as one number: nothing is taken instead.
-  const asIs: PastedAmount | null = pasted.trim().search(CELLS) === -1 ? null : { kind: "none" };
+  const asIs: PastedAmount | null = hasCells(pasted.trim()) ? { kind: "none" } : null;
   if (/^[-\u2212]?[\d\s.,]+$/.test(text)) return asIs;
   if (pasted.length > LONGEST) return { kind: "none" };
   const whole = readAmountText(text, locale, places, currency);
