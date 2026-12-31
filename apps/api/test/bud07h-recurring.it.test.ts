@@ -151,7 +151,8 @@ const eur = (amount: string) => ({ amount, currency: "EUR" });
 async function runWorker(householdId: string): Promise<void> {
   const worker = createWorker({ ...workerQueues(db.databases), households: async () => [householdId] });
   try {
-    await worker.tick();
+    // Until nothing is left: a merge is a chain (the event, the module's job, the audit hand-off), one link a pass.
+    for (let pass = 0; pass < 20 && (await worker.tick()) > 0; pass += 1) await worker.idle();
     await worker.idle();
   } finally {
     await worker.stop();
@@ -408,7 +409,7 @@ describe("BUD-07@poc FR 23: «Змінити платіж» through the API", ()
     expect(
       (await call(space, "POST", `/v1/categories/${source}/merge`, { targetId: target })).statusCode,
     ).toBe(200);
-    for (let tick = 0; tick < 3; tick += 1) await runWorker(space.householdId);
+    await runWorker(space.householdId);
     expect(
       await n(
         "recurring.payment_terms WHERE household_id = $1 AND category_id = $2",
@@ -440,5 +441,186 @@ describe("BUD-07@poc FR 23: «Змінити платіж» through the API", ()
     await expect(elsewhere).rejects.toMatchObject({ code: "42501" });
     await createRecurringErasure(recurringDb).eraseHousehold(space.householdId);
     expect(await n("recurring.payment_terms WHERE household_id = $1", space.householdId)).toBe(0);
+  });
+});
+
+describe("BUD-07@poc FR 23: security review of «Змінити платіж»", () => {
+  it("BUD-07@poc FR 23, BUD-01@poc FR 8: a merge that meets an edit in flight leaves no former terms of the merged category", async () => {
+    const space = await newSpace();
+    const source = randomUUID(),
+      target = randomUUID();
+    const { id } = await gym(space);
+    await db.owner.query(`UPDATE recurring.payments SET category_id=$2 WHERE household_id=$1`, [
+      space.householdId,
+      source,
+    ]);
+    const rdb = db.databases.for("recurring");
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let ready!: () => void;
+    const written = new Promise<void>((r) => (ready = r));
+    const edit = rdb.inHousehold(space.householdId, async (q) => {
+      const t = recurringTx(q);
+      const p = (await t.lockPayment(space.householdId, id))!;
+      const { type, frequency, expected, variable, anchorDate, endDate, categoryId } = p;
+      await t.updatePayment(
+        space.householdId,
+        { ...p, expected: p.expected },
+        {
+          id: randomUUID(),
+          until: "2026-11-15",
+          type,
+          frequency,
+          expected,
+          variable,
+          anchorDate,
+          endDate,
+          categoryId,
+        },
+      );
+      ready();
+      await gate;
+    });
+    await written;
+    const merge = rdb.inHousehold(space.householdId, (q) =>
+      recurringTx(q).moveCategory(space.householdId, source, target),
+    );
+    await new Promise((r) => setTimeout(r, 700));
+    release();
+    await edit;
+    await merge;
+    const { rows } = await db.owner.query(
+      `SELECT (SELECT category_id FROM recurring.payments WHERE household_id=$1) p, (SELECT category_id FROM recurring.payment_terms WHERE household_id=$1) t`,
+      [space.householdId],
+    );
+    expect(rows[0]).toEqual({ p: target, t: target });
+  });
+
+  it("BUD-07@poc FR 23: one payment's former terms are never another's", async () => {
+    const space = await newSpace();
+    const { id } = await gym(space);
+    const body = {
+      name: "Інший",
+      type: "expense",
+      frequency: "month",
+      amount: eur("10.00"),
+      anchorDate: "2026-11-16",
+    };
+    expect((await call(space, "POST", "/v1/recurring/payments", body)).statusCode).toBe(201);
+    const { version } = await payment(space, id);
+    expect((await patch(space, id, { version, amount: eur("45") })).statusCode).toBe(200);
+    const list = await db.databases
+      .for("recurring")
+      .inHousehold(space.householdId, (q) => recurringTx(q).payments(space.householdId));
+    expect(list.map((p) => [p.name, p.former!.length]).sort()).toEqual([
+      ["Інший", 0],
+      ["Спортзал", 1],
+    ]);
+  });
+
+  it("BUD-07@poc FR 23: another space's category and account read as unknown ones; former terms count as use", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const custom = async (s: Space, name: string) => {
+      const groups = (await call(s, "GET", "/v1/categories")).json().groups as { id: string; name: string }[];
+      const groupId = groups.find((g) => g.name === "Житло")!.id;
+      const res = await call(s, "POST", "/v1/categories", { groupId, name });
+      expect(res.statusCode, res.body).toBe(201);
+      return res.json().id as string;
+    };
+    const [own, next, foreign] = [
+      await custom(space, "Синтетична перша"),
+      await custom(space, "Синтетична друга"),
+      await custom(other, "Синтетична чужа"),
+    ];
+    const foreignAccount = await createAccount(other);
+    const { id } = await gym(space, { categoryId: own });
+    const { version } = await payment(space, id);
+    const errors = async (body: object) => {
+      const res = await patch(space, id, { version, ...body });
+      expect(res.statusCode, res.body).toBe(400);
+      return res.json().errors;
+    };
+    expect(await errors({ categoryId: foreign })).toEqual(await errors({ categoryId: randomUUID() }));
+    expect(await errors({ accountId: foreignAccount })).toEqual(await errors({ accountId: randomUUID() }));
+    expect(await errors({ type: "income" })).toMatchObject([{ path: "categoryId", issue: "kind" }]);
+    expect((await patch(space, id, { version, categoryId: next })).statusCode).toBe(200);
+    const usage = createRecurringCategoryUsage(db.databases.for("recurring"));
+    expect(await usage.holds!(space.householdId, own)).toEqual({ recurringPayments: 1 });
+  });
+});
+
+describe("BUD-07@poc FR 23: a merge's audit entry and the payments «Змінити платіж» meets", () => {
+  it("BUD-07@poc FR 23, BUD-01@poc FR 8: a merge that moves former terms alone does not report the payment's category changed", async () => {
+    const space = await newSpace();
+    const groups = (await call(space, "GET", "/v1/categories")).json().groups as {
+      id: string;
+      name: string;
+    }[];
+    const custom = async (name: string) => {
+      const res = await call(space, "POST", "/v1/categories", {
+        groupId: groups.find((g) => g.name === "Житло")!.id,
+        name,
+      });
+      expect(res.statusCode, res.body).toBe(201);
+      return res.json().id as string;
+    };
+    const [source, target, other] = [
+      await custom("Синтетичний зал"),
+      await custom("Синтетичний спорт"),
+      await custom("Синтетичний басейн"),
+    ];
+    const { id } = await gym(space, { categoryId: source });
+    const { version } = await payment(space, id);
+    expect((await patch(space, id, { version, categoryId: other })).statusCode).toBe(200);
+    expect(
+      (await call(space, "POST", `/v1/categories/${source}/merge`, { targetId: target })).statusCode,
+    ).toBe(200);
+    await runWorker(space.householdId);
+    const { rows } = await db.owner.query<{ changes: unknown }>(
+      `SELECT changes FROM audit.entries WHERE household_id = $1 AND entity_type = 'recurring.payment' AND actor_kind = 'system'`,
+      [space.householdId],
+    );
+    expect(rows.map((r) => r.changes)).toEqual([
+      [{ field: "formerCategoryId", before: source, after: target, masked: false }],
+    ]);
+  });
+
+  it.each(["pause", "cancel"])(
+    "BUD-07@poc FR 23, FR 13: a payment after «%s» can be changed, and the hold stays",
+    async (action) => {
+      const space = await newSpace();
+      const { id } = await gym(space);
+      const held = await call(space, "POST", `/v1/recurring/payments/${id}/${action}`, {});
+      expect(held.statusCode, held.body).toBe(200);
+      const before = held.json() as { holds: unknown[]; version: number };
+      const res = await patch(space, id, { version: before.version, amount: eur("45") });
+      expect(res.statusCode, res.body).toBe(200);
+      expect(res.json()).toMatchObject({ expectedAmount: { amount: "45" }, holds: before.holds });
+    },
+  );
+
+  it("BUD-07@poc FR 23, ACC-06@accounts AC6: the kept amount of a withdrawn currency lets another field change", async () => {
+    const space = await newSpace();
+    const { id } = await gym(space, { anchorDate: "2022-09-10" });
+    await db.owner.query(
+      `UPDATE recurring.payments SET expected_currency = 'HRK' WHERE household_id = $1 AND id = $2`,
+      [space.householdId, id],
+    );
+    const { version } = await payment(space, id);
+    const hrk = (amount: string) => ({ amount, currency: "HRK" });
+    const renamed = await patch(space, id, { version, name: "Зал", amount: hrk("40.00") });
+    expect(renamed.statusCode, renamed.body).toBe(200);
+    const next = (renamed.json() as { version: number }).version;
+    for (const [body, path] of [
+      [{ amount: hrk("41.00") }, "amount"],
+      [{ anchorDate: "2022-10-10", amount: hrk("40.00") }, "amount"],
+    ] as const) {
+      const res = await patch(space, id, { version: next, ...body });
+      expect(res.statusCode, res.body).toBe(400);
+      expect(res.json().errors).toMatchObject([{ path }]);
+    }
+    const untouched = await patch(space, id, { version: next, name: "Басейн" });
+    expect(untouched.statusCode, untouched.body).toBe(200);
   });
 });

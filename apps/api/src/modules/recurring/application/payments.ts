@@ -66,8 +66,15 @@ export interface RecurringTx {
   /** Serialises the decisions on one merchant's proposals until the commit (a confirm and a reject at once). */
   lockMerchant(householdId: string, merchantId: string): Promise<void>;
   insertRejection(householdId: string, rejection: StoredRejection): Promise<void>;
-  /** BUD-01 FR 8: the payments of `sourceId` get `targetId`; returns the payments moved. */
-  moveCategory(householdId: string, sourceId: string, targetId: string): Promise<StoredPayment[]>;
+  /**
+   * BUD-01 FR 8: the payments of `sourceId` get `targetId`; returns those moved: `present` — the category of the payment
+   * now, `former` (FR 23) — that of terms it had before.
+   */
+  moveCategory(
+    householdId: string,
+    sourceId: string,
+    targetId: string,
+  ): Promise<{ readonly id: string; readonly present: boolean; readonly former: boolean }[]>;
   categoriesInUse(householdId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
   /** BUD-01@PoC AC 23: how many regular payments of the space have the category. */
   categoryPayments(householdId: string, categoryId: string): Promise<number>;
@@ -370,14 +377,18 @@ export async function applyCategoryMerge(
   householdId: string,
   merge: { readonly sourceId: string; readonly targetId: string },
 ): Promise<void> {
-  for (const before of await tx.moveCategory(householdId, merge.sourceId, merge.targetId))
+  const move = { before: merge.sourceId, after: merge.targetId };
+  for (const moved of await tx.moveCategory(householdId, merge.sourceId, merge.targetId))
     await tx.enqueueHandOff({
       entity: "recurring.payment",
-      entityId: before.id,
+      entityId: moved.id,
       actorAccountId: null,
       action: "update",
       changeId: newId(),
-      changes: [{ field: "categoryId", before: merge.sourceId, after: merge.targetId }],
+      changes: [
+        ...(moved.present ? [{ field: "categoryId", ...move }] : []),
+        ...(moved.former ? [{ field: "formerCategoryId", ...move }] : []),
+      ],
     });
 }
 

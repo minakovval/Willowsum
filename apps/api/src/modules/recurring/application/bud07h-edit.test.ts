@@ -1,7 +1,7 @@
 import { Money } from "@willowsum/domain-kernel";
 import { describe, expect, it, vi } from "vitest";
-import type { PaymentFields } from "../domain/index.ts";
-import { updatePayment } from "./index.ts";
+import { editPayment, type PaymentFields } from "../domain/index.ts";
+import { trackSpace, updatePayment } from "./index.ts";
 import type { RecurringTx, StoredPayment } from "./payments.ts";
 import type { TrackingDeps } from "./tracking.ts";
 
@@ -40,19 +40,22 @@ const fields: PaymentFields = {
   variable: false,
 };
 
-function setup() {
+function setup(history: Awaited<ReturnType<TrackingDeps["history"]["matching"]>> = [], row = gym) {
   const tx = {
-    lockPayment: vi.fn(async (_h: string, id: string) => (id === gym.id ? gym : null)),
-    payments: async () => [gym],
+    lockPayment: vi.fn(async (_h: string, id: string) => (id === gym.id ? row : null)),
+    payments: async () => [row],
     marks: async () => [],
     holds: async () => [],
-    updatePayment: vi.fn(async (_h: string, p: StoredPayment) => ({ ...p, version: p.version + 1 })),
+    setCurrentAmount: vi.fn(async () => true),
+    updatePayment: vi.fn<RecurringTx["updatePayment"]>(async (_h, p) => ({ ...p, version: p.version + 1 })),
     enqueueHandOff: vi.fn(async () => {}),
   };
   let id = 0;
   const deps: TrackingDeps = {
-    history: { matching: async () => [] },
-    merchants: { shownMerchants: async () => new Map() },
+    history: { matching: async () => history },
+    merchants: {
+      shownMerchants: async (_h, ids) => new Map(ids.map((i) => [i, { id: i, name: "Синтетичний зал" }])),
+    },
     categories: { categoriesOf: async () => new Map() },
     convert: async (amounts) => amounts.map(() => null),
     today: async () => "2026-11-16",
@@ -101,5 +104,113 @@ describe("BUD-07@poc FR 23: saving the page «Змінити платіж»", ()
         ],
       }),
     );
+  });
+
+  it("BUD-07@poc FR 23, FR 11: an amount not sent stays the one learnt meanwhile, not the one read before the lock", async () => {
+    // The charge of 20 October was paid with 44: the charges make 44 the expected amount.
+    const paid = {
+      id: "t1",
+      accountId: "a1",
+      date: "2026-10-20",
+      amount: "-44.00",
+      currency: "EUR",
+      counterparty: "m1",
+    };
+    const row = { ...gym, merchantId: "m1", anchorDate: "2026-09-20", createdOn: "2026-10-01" };
+    const { tx, save } = setup([paid], row);
+    tx.lockPayment.mockResolvedValueOnce({ ...row, current: Money.of("44", "EUR") });
+    await save(3, { frequency: "week" });
+    expect(tx.updatePayment.mock.calls[0]![1].expected.equals(Money.of("44", "EUR"))).toBe(true);
+  });
+
+  it("BUD-07@poc FR 23, FR 11: an amount not sent is the one the charges give now, written by the system first", async () => {
+    const paid = {
+      id: "t1",
+      accountId: "a1",
+      date: "2026-10-20",
+      amount: "-44.00",
+      currency: "EUR",
+      counterparty: "m1",
+    };
+    const row = { ...gym, merchantId: "m1", anchorDate: "2026-09-20", createdOn: "2026-10-01" };
+    const { tx, save } = setup([paid], row);
+    const done = await save(3, { name: "Зал", anchorDate: "2026-09-20" });
+    expect(tx.setCurrentAmount).toHaveBeenCalledTimes(1);
+    expect(tx.updatePayment.mock.calls[0]![2]).toBeNull();
+    expect(tx.updatePayment.mock.calls[0]![1].current?.equals(Money.of("44", "EUR"))).toBe(true);
+    expect(done).toMatchObject({
+      handOffs: [
+        { actorAccountId: null, changes: [{ field: "expectedAmount", before: "40", after: "44" }] },
+        { actorAccountId: "u1", changes: [{ field: "name", before: "Спортзал", after: "Зал" }] },
+      ],
+    });
+  });
+});
+
+/**
+ * FR 23 «Уже сплачені лишаться як були» — of every payment: a change of one does not take the transaction that paid
+ * another's charge. Gym B (category c1) is paid on the 10th; payment A is changed on 10 December to take after it.
+ */
+describe("BUD-07@poc FR 23: a changed payment takes transactions after the others", () => {
+  const DAY = "2026-12-10";
+  const history = ["2026-09-10", "2026-10-10", "2026-11-10", DAY].map((date) => ({
+    id: `t-${date}`,
+    accountId: "a1",
+    date,
+    amount: "-40.00",
+    currency: "EUR",
+    counterparty: null,
+  }));
+  const deps: TrackingDeps = {
+    history: { matching: async () => history },
+    merchants: { shownMerchants: async () => new Map() },
+    categories: { categoriesOf: async (_h, ids) => new Map(ids.map((i) => [i, "c1"])) },
+    convert: async (amounts) =>
+      amounts.map(({ amount }) => ({ value: Money.of(amount.toDecimalString(), "EUR"), approximate: true })),
+    today: async () => DAY,
+    newId: () => "id",
+  };
+  const make = (id: string, createdOn: string, more: Partial<StoredPayment> = {}): StoredPayment => ({
+    ...gym,
+    id,
+    createdOn,
+    anchorDate: "2026-09-10",
+    categoryId: "c1",
+    ...more,
+  });
+  const changed = (p: StoredPayment, to: Partial<PaymentFields>, day = DAY): StoredPayment => ({
+    ...p,
+    ...editPayment(p, { ...p, ...to }, [], day).payment,
+  });
+  const chargesOf = async (payments: StoredPayment[], id: string) =>
+    (await trackSpace(deps, "h1", payments, [])).byPayment
+      .get(id)!
+      .charges.map((c) => [c.dueOn, c.status, c.transactionId]);
+
+  const differs: [string, Partial<StoredPayment>][] = [
+    ["category", { categoryId: "c2" }],
+    ["currency", { expected: Money.of("400", "USD") }],
+    ["type", { type: "income", categoryId: "c1" }],
+  ];
+  for (const [what, terms] of differs)
+    for (const [order, a, b] of [
+      ["older", "2026-09-01", "2026-10-01"],
+      ["newer", "2026-10-01", "2026-09-01"],
+    ] as const)
+      it(`BUD-07@poc FR 23: ${what} of an ${order} payment becomes another's: that one's charges stay`, async () => {
+        const A = make("a", a, terms);
+        const B = make("b", b);
+        const before = await chargesOf([A, B], "b");
+        expect(before.filter((c) => c[1] === "paid")).not.toHaveLength(0);
+        const patched = changed(A, { categoryId: "c1", type: "expense", expected: Money.of("40", "EUR") });
+        expect(await chargesOf([patched, B], "b")).toEqual(before);
+      });
+
+  it("BUD-07@poc FR 23: both changed, the one changed earlier keeps its transactions", async () => {
+    const A = make("a", "2026-09-01", { categoryId: "c2" });
+    const B = changed(make("b", "2026-10-01"), { variable: true }, "2026-11-01");
+    const before = await chargesOf([A, B], "b");
+    expect(before).toContainEqual([DAY, "paid", `t-${DAY}`]);
+    expect(await chargesOf([changed(A, { categoryId: "c1" }), B], "b")).toEqual(before);
   });
 });

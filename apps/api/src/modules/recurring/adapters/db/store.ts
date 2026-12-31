@@ -177,18 +177,29 @@ export function recurringTx(q: HouseholdQueryRunner): RecurringTx {
       );
     },
     async moveCategory(householdId, sourceId, targetId) {
-      // FR 23: the former terms move too; a payment moved in either is returned once (one audit entry).
-      const { rows } = await q.query<PaymentRow>(
+      // FR 23: an edit in flight may be adding former terms of this category: wait for it, then the next statement sees them.
+      await q.query(
+        `SELECT 1 FROM payments WHERE household_id = $1 AND category_id = $2 ORDER BY id FOR UPDATE`,
+        [householdId, sourceId],
+      );
+      // FR 23: the former terms move too; a payment moved in either is returned once (one audit entry), with what
+      // moved. `before` reads the rows as they were: RETURNING of the update sees only the new values.
+      const { rows } = await q.query<PaymentRow & { present_moved: boolean; former_moved: boolean }>(
         `WITH moved AS (
            UPDATE payment_terms SET category_id = $3 WHERE household_id = $1 AND category_id = $2
-           RETURNING payment_id)
+           RETURNING payment_id),
+         before AS (
+           SELECT id AS payment_id, category_id IS NOT DISTINCT FROM $2::uuid AS present_moved,
+             id IN (SELECT payment_id FROM moved) AS former_moved
+           FROM payments WHERE household_id = $1)
          UPDATE payments SET category_id = CASE WHEN category_id = $2 THEN $3 ELSE category_id END,
            version = version + 1, updated_at = now()
-         WHERE household_id = $1 AND (category_id = $2 OR id IN (SELECT payment_id FROM moved))
-         RETURNING ${PAYMENT_COLUMNS}`,
+         FROM before
+         WHERE household_id = $1 AND before.payment_id = payments.id AND (before.present_moved OR before.former_moved)
+         RETURNING ${PAYMENT_COLUMNS}, before.present_moved, before.former_moved`,
         [householdId, sourceId, targetId],
       );
-      return rows.map(payment);
+      return rows.map((r) => ({ id: r.id, present: r.present_moved, former: r.former_moved }));
     },
     async categoriesInUse(householdId, ids) {
       const { rows } = await q.query<{ category_id: string }>(

@@ -13,6 +13,7 @@ import {
   type PaymentFields,
   type TrackedCharge,
   type Tracking,
+  termsSince,
 } from "../domain/index.ts";
 import {
   changedFields,
@@ -84,7 +85,9 @@ const typeOf = (c: MatchingCharge) => (c.amount.startsWith("-") ? "expense" : "i
 
 /**
  * FR 8: the space's payments matched to its transactions. A transaction pays one charge of one payment: the user's
- * («Зарахувати») first, then the payments of a merchant, then the others, oldest first.
+ * («Зарахувати») first, then the payments of a merchant, then the others, oldest first. FR 23: the present terms of a
+ * changed payment take after all others — from the day they rule, not the day it was added —, so that a change never
+ * takes the transaction that paid another payment's charge; its former terms keep their place.
  */
 export async function trackSpace(
   deps: TrackingDeps,
@@ -111,12 +114,13 @@ export async function trackSpace(
     found.length === 0 ? new Map() : await deps.categories.categoriesOf(householdId, [...history.keys()]);
 
   const marksOf = new Map<string, Map<string, ChargeMark>>();
-  const taken = new Set<string>();
+  /** Each transaction taken → the payment that took it. */
+  const taken = new Map<string, string>();
   for (const m of marks) {
     const own = marksOf.get(m.paymentId) ?? new Map<string, ChargeMark>();
     own.set(m.dueOn, m);
     marksOf.set(m.paymentId, own);
-    if (m.kind === "settled") taken.add(m.transactionId);
+    if (m.kind === "settled") taken.set(m.transactionId, m.paymentId);
   }
 
   const holdsOf = new Map<string, Hold[]>();
@@ -126,18 +130,33 @@ export async function trackSpace(
       { kind: h.kind, from: h.from, until: h.until },
     ]);
 
-  const order = [...payments].sort(
-    (a, b) =>
-      Number(a.merchantId === null) - Number(b.merchantId === null) ||
-      a.createdOn.localeCompare(b.createdOn) ||
-      a.id.localeCompare(b.id),
-  );
+  // FR 23: a changed payment has two turns — its former terms at its place, its present ones from the day they rule.
+  const turns = payments
+    .flatMap((p) => {
+      const since = termsSince(p.former);
+      return since === null
+        ? [{ p, present: true, date: p.createdOn, changed: false }]
+        : [
+            { p, present: false, date: p.createdOn, changed: false },
+            { p, present: true, date: since, changed: true },
+          ];
+    })
+    .sort(
+      (a, b) =>
+        Number(a.p.merchantId === null) - Number(b.p.merchantId === null) ||
+        a.date.localeCompare(b.date) ||
+        Number(a.changed) - Number(b.changed) ||
+        a.p.createdOn.localeCompare(b.p.createdOn) ||
+        a.p.id.localeCompare(b.p.id),
+    );
   // FR 8: a transaction of a payment's merchant is that payment's — never another payment's by the category.
   const paymentMerchants = new Set(payments.flatMap((p) => (p.merchantId === null ? [] : [p.merchantId])));
   // FR 12: every transaction in another currency than a payment's, converted once per currency of a payment — one
   // call (one query of rates) per currency, never one per transaction.
   const converted = new Map<string, { value: Money; approximate: boolean } | null>();
-  const currencies = payments.flatMap((p) => [p, ...(p.former ?? [])].map((t) => t.expected.currency));
+  const currencies = payments.flatMap((p) =>
+    [p, ...(p.former ?? []).filter((t) => t.until >= from)].map((t) => t.expected.currency),
+  );
   for (const currency of new Set(currencies)) {
     const foreign = found.filter((h) => h.currency !== currency);
     if (foreign.length === 0) continue;
@@ -149,15 +168,21 @@ export async function trackSpace(
   }
   const byPayment = new Map<string, Tracking>();
   const used = new Map<string, string>();
-  for (const p of order) {
+  for (const { p, present } of turns) {
     const own = marksOf.get(p.id) ?? new Map<string, ChargeMark>();
     const settled = new Set(
       [...own.values()].flatMap((m) => (m.kind === "settled" ? [m.transactionId] : [])),
     );
     // FR 23: each span of terms the payment had is matched by its own type, category and currency.
+    // Spans alike in these three share one list: many changes of the amount cost one pass over the transactions.
+    const lists = new Map<string, Candidate[]>();
     const candidatesOf = (terms: Pick<StoredPayment, "type" | "categoryId" | "expected">): Candidate[] => {
       const currency = terms.expected.currency;
+      const key = `${terms.type}:${terms.categoryId}:${currency}`;
+      const known = lists.get(key);
+      if (known) return known;
       const candidates: Candidate[] = [];
+      lists.set(key, candidates);
       for (const h of found) {
         if (typeOf(h) !== terms.type) continue;
         const ofMerchant: string | undefined =
@@ -168,7 +193,9 @@ export async function trackSpace(
           (ofMerchant === undefined || !paymentMerchants.has(ofMerchant)) &&
           terms.categoryId !== null &&
           categories.get(h.id) === terms.categoryId;
-        if (!settled.has(h.id) && (taken.has(h.id) || (!merchant && !category))) continue;
+        // Its own earlier turn does not keep a transaction from it: the same terms choose the same again.
+        const another = (taken.get(h.id) ?? p.id) !== p.id;
+        if (!settled.has(h.id) && (another || (!merchant && !category))) continue;
         const amount = Money.of(h.amount.replace(/^-/, ""), h.currency);
         let value: Money | null = amount;
         let approximate = false;
@@ -201,16 +228,21 @@ export async function trackSpace(
       base: p.expected,
       variable: p.variable,
       marks: own,
-      candidates: candidatesOf(p),
-      former: (p.former ?? []).map((terms) => ({ ...terms, candidates: candidatesOf(terms) })),
+      candidates: present ? candidatesOf(p) : [],
+      // A span that ended before the transactions read has no charge to match.
+      former: (p.former ?? []).flatMap((terms) =>
+        terms.until < from ? [] : [{ ...terms, candidates: candidatesOf(terms) }],
+      ),
       from,
       today,
     });
-    for (const id of tracking.used) {
-      taken.add(id);
-      used.set(id, p.id);
+    if (present) {
+      // What the former terms' turn held and the whole payment does not use is free again.
+      for (const [id, owner] of taken) if (owner === p.id && !settled.has(id)) taken.delete(id);
+      for (const id of tracking.used) used.set(id, p.id);
+      byPayment.set(p.id, tracking);
     }
-    byPayment.set(p.id, tracking);
+    for (const id of tracking.used) taken.set(id, p.id);
   }
   return { byPayment, used, history };
 }
@@ -513,10 +545,15 @@ export async function updatePayment(
   if (payment.version !== edit.version) return { kind: "conflict", version: payment.version };
   const today = await deps.today(caller.householdId);
   const tracked = await trackLocked(deps, tx, caller.householdId);
-  const fields = edit.amountSent ? edit.fields : { ...edit.fields, expected: currentAmount(payment) };
-  const next = editPayment(payment, fields, tracked.byPayment.get(paymentId)!.charges, today);
-  const changes = changedFields(payment, next.payment);
-  if (changes.length === 0) return { kind: "done", result: payment, handOffs: [] };
+  const own = tracked.byPayment.get(paymentId)!;
+  // FR 11: an amount not sent is the one the charges give now; one they changed since it was written is written first,
+  // by the system, so that the user's entry does not claim it.
+  const learnt = edit.amountSent ? [] : await recordAmounts(deps, tx, caller.householdId, [payment], tracked);
+  const read = edit.amountSent ? payment : { ...payment, current: own.expected };
+  const fields = edit.amountSent ? edit.fields : { ...edit.fields, expected: own.expected };
+  const next = editPayment(read, fields, own.charges, today);
+  const changes = changedFields(read, next.payment);
+  if (changes.length === 0) return { kind: "done", result: read, handOffs: learnt };
   const result = await tx.updatePayment(
     caller.householdId,
     next.payment,
@@ -531,7 +568,7 @@ export async function updatePayment(
     changes,
   };
   await tx.enqueueHandOff(handOff);
-  return { kind: "done", result, handOffs: [handOff] };
+  return { kind: "done", result, handOffs: [...learnt, handOff] };
 }
 
 export type PaymentUpdate =

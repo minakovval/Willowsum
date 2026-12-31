@@ -214,4 +214,18 @@ describe("BUD-07@poc FR 23: the paid charges stay as they were", () => {
       ["2027-01-31", "expected", "40"],
     ]);
   });
+
+  it("BUD-07@poc FR 23: a charge paid late today stays paid when the date moves to today", () => {
+    const candidates = [...PAID_40.slice(0, 3), tx("2026-12-31", "40")];
+    const p = edit(gym, { anchorDate: "2026-12-31" }, candidates);
+    expect(rows(track(p, candidates))[3]).toEqual(["2026-12-10", "paid-late", "40"]);
+  });
+
+  it("BUD-07@poc FR 23: a second change does not move a late payment to a later span", () => {
+    const quarterly: EditablePayment = { ...gym, frequency: "quarter", anchorDate: "2026-09-01" };
+    const weekly = edit(quarterly, { frequency: "week", anchorDate: "2026-10-05" }, [], "2026-10-01");
+    const paid = [tx("2026-10-19", "40"), tx("2026-10-20", "40")];
+    const p = edit(weekly, { expected: eur("41") }, paid, "2026-10-21");
+    expect(rows(track(p, paid, "2026-10-21"))[0]).toEqual(["2026-09-01", "paid-late", "40"]);
+  });
 });

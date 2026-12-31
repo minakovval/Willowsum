@@ -431,11 +431,13 @@ export function trackPayment(input: TrackInput): Tracking {
   };
 
   // FR 23: a payment dated before a change stays with the terms of that day before the new ones are matched.
+  const earlier: Slot[] = [];
   for (const group of groups) {
     for (const slot of group) onTime(slot);
+    earlier.push(...group);
     const through = group[0]?.span.former?.until;
     if (through !== undefined)
-      for (const slot of group) late(slot, through < input.today ? through : input.today);
+      for (const slot of earlier) late(slot, through < input.today ? through : input.today);
   }
   for (const slot of all) late(slot, input.today);
 

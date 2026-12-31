@@ -51,7 +51,7 @@ export interface PaymentEdit<P> {
 export function editPayment<P extends EditablePayment>(
   payment: P,
   fields: PaymentFields,
-  charges: readonly Pick<TrackedCharge, "dueOn" | "status">[],
+  charges: readonly Pick<TrackedCharge, "dueOn" | "status" | "paidOn">[],
   today: string,
 ): PaymentEdit<P> {
   const shown = payment.current ?? payment.expected;
@@ -65,9 +65,12 @@ export function editPayment<P extends EditablePayment>(
     fields.variable !== payment.variable;
   if (!matched) return { payment: { ...payment, ...fields, expected: payment.expected }, added: null };
 
+  // A charge paid late by a transaction of today keeps it: the new terms start the day after that transaction.
   const paidAhead = charges
-    .filter((c) => c.dueOn >= today && (c.status === "paid" || c.status === "paid-late"))
-    .reduce<string | null>((last, c) => (last === null || c.dueOn > last ? c.dueOn : last), null);
+    .filter((c) => c.status === "paid" || c.status === "paid-late")
+    .map((c) => (c.status === "paid-late" && c.paidOn! > c.dueOn ? c.paidOn! : c.dueOn))
+    .filter((d) => d >= today)
+    .reduce<string | null>((last, d) => (last === null || d > last ? d : last), null);
   const since = termsSince(payment.former);
   const starts = [today, paidAhead === null ? today : addDays(paidAhead, 1), since ?? today].sort().at(-1)!;
   // A second change before the present terms ruled any day: they are replaced, no empty span.
