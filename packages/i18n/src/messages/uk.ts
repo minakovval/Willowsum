@@ -327,7 +327,9 @@ export const uk = {
   "tx.corrected.text": "За запитом «{query}» нічого не знайдено. Показано результати для «{corrected}».",
   "tx.corrected.reset": "Скинути пошук",
   "tx.noResults.title": "Нічого не знайдено",
-  "tx.noResults.search": "Немає транзакцій «{query}». Спробуйте змінити або скинути фільтри.",
+  "tx.noResults.search": "За запитом «{query}» транзакцій немає. Перевірте написання або скиньте пошук.",
+  "tx.noResults.searchFiltered":
+    "За запитом «{query}» транзакцій немає. Перевірте написання і фільтри або скиньте пошук.",
   "tx.error.title": "✕ Помилка",
   "tx.error.body": "Не вдалося завантажити транзакції.",
   "tx.error.tooMany":

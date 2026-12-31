@@ -6,7 +6,7 @@ import { clearDeleted } from "./deleted.ts";
 
 /**
  * DS-03@poc AC6, AC10 (UI part; the server is #1091): «Відмінити» in the toast after «Видалити» puts the transaction
- * back, «Скасувати» in the dialog changes nothing, «Нічого не знайдено» has no action button. Synthetic data only.
+ * back, «Скасувати» in the dialog changes nothing, «Нічого не знайдено» after a search offers «Скинути пошук». Synthetic data only.
  */
 const ACC = "00000000-0000-4000-8000-000000000001";
 const TX = "00000000-0000-4000-8000-0000000000aa";
@@ -222,7 +222,7 @@ describe("DS-03@poc AC10: «Відмінити» after «Видалити»", ()
 });
 
 describe("DS-03@poc AC6: «Нічого не знайдено»", () => {
-  it("DS-03@poc AC6: a filter with no results shows «Нічого не знайдено» with the hint to change the filters and no action button", async () => {
+  it("DS-03@poc AC6, CMP-23@poc AC2: a search with no results shows «Нічого не знайдено» with the advice to check the spelling and one action «Скинути пошук»", async () => {
     open(handlers(), LIST);
     await screen.findByRole("link", { name: /^Сільпо,/ });
     fireEvent.change(
@@ -232,8 +232,15 @@ describe("DS-03@poc AC6: «Нічого не знайдено»", () => {
       },
     );
     const state = (await screen.findByRole("region", { name: "Нічого не знайдено" })) as HTMLElement;
-    expect(state.textContent).toContain("Спробуйте змінити або скинути фільтри.");
-    expect(within(state).queryAllByRole("button")).toEqual([]);
+    expect(state.textContent).toContain(
+      "За запитом «ikea» транзакцій немає. Перевірте написання або скиньте пошук.",
+    );
+    expect(state.textContent).not.toContain("фільтри");
+    expect(
+      within(state)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Скинути пошук"]);
     expect(within(state).queryAllByRole("link")).toEqual([]);
     expect(screen.queryByText("Скинути фільтри")).toBeNull();
   });

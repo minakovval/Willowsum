@@ -89,7 +89,7 @@ beforeEach(() => {
   installMatchMedia();
   localStorage.clear();
   sessionStorage.clear();
-  endSession();
+  endSession("signed-out");
   resetNavigationSession();
   resetAuthState();
 });
@@ -142,7 +142,10 @@ describe("FIN-03@poc FR 43: «Транзакції», a search with a typo", () 
   it("FIN-03@poc AC40: without a correction the «Нічого не знайдено» state stays", async () => {
     open();
     await type("zzzz");
-    expect(await screen.findByRole("region", { name: "Нічого не знайдено" })).toBeTruthy();
+    const none = await screen.findByRole("region", { name: "Нічого не знайдено" });
+    fireEvent.click(within(none).getByRole("button", { name: "Скинути пошук" }));
+    await waitFor(() => expect(field().value).toBe(""));
+    expect(document.activeElement).toBe(field());
     expect(screen.queryByText(/Показано результати для/)).toBeNull();
   });
 });
