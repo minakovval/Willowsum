@@ -5,7 +5,7 @@ description: Run one Willowsum PR from task to merge — author, reviews for a f
 
 # PR pipeline
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-30
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-31
 
 For the thread that leads a PR. Rules: AGENTS.md «Process». The thread runs on Opus and leads; Sonnet writes the code.
 
@@ -68,11 +68,13 @@ check; a waiting thread wakes itself (token economy); from 85 % of the weekly li
   news. A console task for the owner → `browser-task`; never ask for a key in chat.
 - Ask only real product questions (AGENTS.md «Ambiguity»), with options and your advice. Questions of a later release:
   a row in `docs/plans/owner-questions-later.md`.
-- **Owner's decision**: a file `docs/decisions/log/YYYY-MM-DD-<slug>.md` with the owner's words, and the body line
-  `Рішення власника (YYYY-MM-DD): …`.
+- **Owner's decision**: the body line `Рішення власника (YYYY-MM-DD): …`. A file
+  `docs/decisions/log/YYYY-MM-DD-<slug>.md` with the owner's words only for a standing permission or a product decision,
+  and where AGENTS.md asks for one (a change of requirements or agent rules).
 - **Your decision** on a small detail: a line in the PR body
   `Рішення ведучого (YYYY-MM-DD; власник не схвалював; вага: гроші|дані|обсяг|дрібне; <ID або PR>): <що>; <чому>.`
-  Decisions of weight `гроші` or `дані` are named in the next message to the owner.
+  In the usual message about the merge name only the decisions that change amounts the owner already sees or how the
+  product behaves; the rest stay in the PR body.
 - **Critical technical decision** (infrastructure, deploy, sign-in, encryption, data migration, anything costly to undo)
   that changes no product behaviour: the independent reviewer approves it, recorded as
   `Технічне рішення (YYYY-MM-DD; схвалено незалежним рецензентом, review <id>): <що>; <чому>.`

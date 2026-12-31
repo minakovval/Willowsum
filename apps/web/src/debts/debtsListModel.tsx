@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { formatPercent, type Locale, type Translate } from "@willowsum/i18n";
 import type { DataListField, DataListRecord } from "@willowsum/ui";
-import { accountSettingsPath } from "../routing/routes.ts";
+import { accountPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import type { Debt } from "./api.ts";
 import { formatMonth, money } from "./format.ts";
@@ -41,7 +41,7 @@ const sortable = (amount: string): string => {
 export function debtRecord(t: Translate, locale: Locale, debt: Debt, payoff: ReactNode): DataListRecord {
   const card = debt.kind === "credit-card";
   const amount = card ? debt.cardMonthlyAmount : debt.monthlyPayment;
-  const href = hrefFor(accountSettingsPath(debt.accountId));
+  const href = hrefFor(accountPath(debt.accountId));
   const rate = card || debt.annualRate === null ? "—" : formatPercent(locale, debt.annualRate, { digits: 1 });
   return {
     id: debt.accountId,

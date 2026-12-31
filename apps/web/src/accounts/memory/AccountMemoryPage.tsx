@@ -130,11 +130,12 @@ function Memory({ accountId }: { accountId: string }) {
   }, [read]);
 
   // The editor opened: focus goes to its first control; closed: back to the «Змінити» that opened it.
+  // Only when «open» changed: the effect of an earlier render would look before the editor is drawn and lose the focus.
   useEffect(() => {
     if (!focus.current) return;
     document.querySelector<HTMLElement>(focus.current)?.focus();
     focus.current = null;
-  });
+  }, [open]);
 
   if (load.kind === "missing" || account.state.kind === "missing") return <NotFoundPage />;
 

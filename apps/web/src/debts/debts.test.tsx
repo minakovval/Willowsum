@@ -174,7 +174,7 @@ describe("BUD-19@poc S-143 «Борги»", () => {
     expect(within(summary).getByText("приблизно · Курс недоступний · 1")).toBeTruthy();
   });
 
-  it("BUD-19@poc AC9: «›» of the debt row opens that account's settings in «Гроші»; no «›» in the page heading", async () => {
+  it("BUD-19@poc AC9: «›» of the debt row opens the card of that account in «Гроші»; no «›» in the page heading", async () => {
     renderAt("#/planning/debts", withDebts([loan]).client);
     const row = (await screen.findByText("Автокредит")).closest("tr")!;
     expect(plain(within(row).getByText(/4 100,00/).textContent)).toBe("4 100,00 €");
@@ -184,14 +184,12 @@ describe("BUD-19@poc S-143 «Борги»", () => {
     expect(within(row).queryByRole("button", { name: "Ще дії" })).toBeNull();
     const open = within(row).getByRole("link", { name: "Відкрити рахунок «Автокредит»" });
     expect(open.textContent).toBe("Відкрити рахунок");
-    expect(open.getAttribute("href")).toBe(`#/money/accounts/${LOAN}/settings`);
+    expect(open.getAttribute("href")).toBe(`#/money/accounts/${LOAN}`);
     expect(heading().parentElement!.querySelector("a, button")).toBeNull();
     expect(within(screen.getByRole("main")).queryByText(/Активи/)).toBeNull();
     window.location.hash = open.getAttribute("href")!;
-    await waitFor(() => expect(heading().textContent).toBe("Налаштування рахунку"));
-    expect(
-      within(screen.getByRole("navigation", { name: "Хлібні крихти" })).getByText("Рахунки"),
-    ).toBeTruthy();
+    const crumbs = await screen.findByRole("navigation", { name: "Хлібні крихти" });
+    expect(within(crumbs).getByText("Рахунки")).toBeTruthy();
   });
 
   it.each([
@@ -457,7 +455,7 @@ describe("BUD-19@poc S-144 «План погашення»", () => {
     expect(api.calls.find((c) => c.path === `/v1/debts/${VISA}/scenario`)?.body).toEqual({});
   });
 
-  it("BUD-19@poc FR 1: the debt has «Додатковий платіж / міс.», «Додати разовий платіж», «Як рахуємо» and the link to the account's settings", async () => {
+  it("BUD-19@poc FR 1: the debt has «Додатковий платіж / міс.», «Додати разовий платіж», «Як рахуємо» and the link to the card of the account", async () => {
     renderTab("plan", planApi().client);
     await screen.findByText("Погашення через 26 міс.");
     expect(field(/Додатковий платіж/)).toBeTruthy();
@@ -470,8 +468,8 @@ describe("BUD-19@poc S-144 «План погашення»", () => {
     fireEvent.click(how);
     expect(tip.hidden).toBe(false);
     expect(how.parentElement!.textContent).toContain("Результат");
-    expect(screen.getByRole("link", { name: "Налаштування рахунку" }).getAttribute("href")).toBe(
-      `#/money/accounts/${VISA}/settings`,
+    expect(screen.getByRole("link", { name: /^Відкрити рахунок «/ }).getAttribute("href")).toBe(
+      `#/money/accounts/${VISA}`,
     );
   });
 

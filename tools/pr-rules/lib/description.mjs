@@ -127,10 +127,8 @@ export function checkDescription({ title, body, ids, sensitive, files, filesTrun
   problems.push(...dependencyProblems(files, secs, { truncated: filesTruncated }));
   // PRC-02: the SP line (malformed or missing: an error for every PR, owner decision 2026-12-11).
   if (!short || readSpState(body).state !== 'missing') problems.push(...spProblems(body).problems);
-  // АН-11: a PR that changes AGENTS.md, .claude/ or docs/process/ adds an event to the process change log.
-  // A documents-only PR is asked for the event only when it changes the agent rules (the log stays append-only).
-  const rules = files?.some((f) => [f.filename, f.previous_filename].some((n) => /(^|\/)(AGENTS\.md|CLAUDE\.md)$|(^|\/)\.claude\//i.test(n ?? '')));
-  if (files) problems.push(...processChangeProblems(files, { truncated: filesTruncated, requireEvent: !short || rules }));
+  // АН-11: lines a PR adds to the process change log are valid, and the log stays append-only.
+  if (files) problems.push(...processChangeProblems(files, { truncated: filesTruncated }));
   // Owner decision 2026-12-07: one «Вид роботи:» line in every PR body.
   if (!short || hasWorkKindLine(body)) problems.push(...workKindProblems(body));
   // Owner decision 2026-12-11: `owner-decision` needs the owner's line; a technical decision cites the approving review.

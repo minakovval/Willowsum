@@ -42,7 +42,10 @@ afterEach(cleanup);
 
 describe("GRID-04@poc page grids of «Планування»", () => {
   it("GRID-04@poc FR 1, AC1: «Бюджет» — the header, three blocks of 4 columns, the categories on 12", async () => {
-    renderAt("#/planning/budget", fakeApi({}).client);
+    renderAt(
+      "#/planning/budget",
+      fakeApi({ "GET /v1/budget": () => new Promise<never>(() => undefined) }).client,
+    );
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Бюджет");
     // The grid comes once the space's «сьогодні» is known (ARC-03@poc FR 7).
     await waitFor(() => expect(regions("budget")).not.toEqual([]));
@@ -54,20 +57,26 @@ describe("GRID-04@poc page grids of «Планування»", () => {
     ]);
   });
 
-  it("GRID-04@poc FR 1: the three blocks are empty slots of one height — they stretch in one row", async () => {
+  it("GRID-04@poc EC1: without a budget there are no empty cards, only the empty state", async () => {
     renderAt("#/planning/budget", noBudget());
-    await waitFor(() => expect(regions("budget")).not.toEqual([]));
-    const slots = document.querySelectorAll("[data-plan-page='budget'] > [data-empty='true']");
-    expect([...slots].map((e) => e.getAttribute("data-plan-region"))).toEqual([
-      "spendable",
-      "income",
-      "recurring",
-    ]);
-    // The page is not blank until its screen comes: its own empty state shows (EC1).
     expect(await screen.findByRole("heading", { level: 2, name: "Бюджету ще немає" })).toBeTruthy();
+    expect(regions("budget")).toEqual([["categories", "12"]]);
+    expect(document.querySelectorAll(".plan-slot")).toHaveLength(0);
     expect(css).toContain("align-items: stretch;");
     expect(css).toContain("grid-template-columns: repeat(var(--ws-columns), minmax(0, 1fr));");
     expect(css).toContain("gap: var(--ws-gutter);");
+  });
+
+  it("GRID-04@poc EC1: a budget that fails to load shows one message with «Спробувати ще раз» and no empty cards", async () => {
+    renderAt(
+      "#/planning/budget",
+      fakeApi({ "GET /v1/budget": { status: 500, body: { code: "INTERNAL" } } }).client,
+    );
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(regions("budget")).toEqual([["categories", "12"]]);
+    expect(document.querySelectorAll(".plan-slot")).toHaveLength(0);
   });
 
   it("GRID-04@poc FR 3, AC1: «Цілі» — the list on 4 columns, the detail with the projection and the links on 8", async () => {

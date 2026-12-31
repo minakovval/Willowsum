@@ -120,10 +120,10 @@
     "cn-gbk-alipay.csv": {
       "group": "working",
       "silent": {},
-      "ending": "not-read",
-      "unproven": 0,
-      "other": 0,
-      "transforms": [],
+      "ending": "several",
+      "unproven": 12,
+      "other": 12,
+      "transforms": ["encoding"],
       "verified": false
     },
     "cn-wechat-yuan.csv": {
@@ -854,9 +854,10 @@
         "extra": 12
       },
       "unproven": 29,
-      "other": 345,
+      "other": 427,
       "transforms": {
-        "column-order": 3,
+        "column-order": 4,
+        "delimiter": 1,
         "encoding": 3
       }
     }
@@ -996,10 +997,10 @@
         "cn-gbk-alipay.csv": {
           "group": "working",
           "silent": {},
-          "ending": "not-read",
-          "unproven": 0,
-          "other": 0,
-          "transforms": [],
+          "ending": "one-tap",
+          "unproven": 13,
+          "other": 61,
+          "transforms": ["encoding"],
           "verified": false
         },
         "cn-wechat-yuan.csv": {
@@ -1715,10 +1716,11 @@
         "old-held-out": {
           "files": 21,
           "silent": {},
-          "unproven": 67,
-          "other": 742,
+          "unproven": 68,
+          "other": 869,
           "transforms": {
-            "column-order": 4,
+            "column-order": 5,
+            "delimiter": 1,
             "encoding": 3
           }
         }
