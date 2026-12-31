@@ -527,6 +527,57 @@ describe("ENG-08@engine: the words of a card", () => {
   );
 });
 
+describe("ENG-08@engine FR 2: the only question is the sign of the sums", () => {
+  const variants = variantsOf(["dmy"], ["as-marked", "reversed"]);
+  const sign = (over: Parameters<typeof readingOf>[1] = {}) =>
+    readingOf([{ field: "direction", variants }], over);
+  const said = (reading: ReturnType<typeof readingOf>, over: Partial<CardContext> = {}) => {
+    const model = cardOf(reading, { ...context(reading), ...over })!;
+    const [field] = model.fields;
+    return {
+      sign: model.sign,
+      heading: plain(field!.heading),
+      options: field!.options.map((o) => plain(o.label)),
+      answers: field!.options.map((o) => o.answers),
+    };
+  };
+
+  it("ENG-08@engine FR2: asks about the sum of the example row and names the two answers, in the order sent", () => {
+    expect(said(sign())).toEqual({
+      sign: true,
+      heading: "−12,50 €: це витрата чи надходження?",
+      options: ["Витрата 12,50 €", "Надходження 12,50 €"],
+      answers: variants.map((v) => v.answers),
+    });
+    expect(said(sign(), { locale: "en" })).toMatchObject({
+      heading: "−€12.50: expense or income?",
+      options: ["Expense €12.50", "Income €12.50"],
+    });
+  });
+
+  it("ENG-08@engine FR2: with the currency unknown the sums stand without its sign", () => {
+    const bare = variants.map((v) => ({ ...v, reads: v.reads!.map((r) => ({ ...r!, currency: null })) }));
+    expect(said(readingOf([{ field: "direction", variants: bare }]), { currency: null })).toMatchObject({
+      heading: "−12,5: це витрата чи надходження?",
+      options: ["Витрата 12,5", "Надходження 12,5"],
+    });
+  });
+
+  it("ENG-08@engine FR2: two rows, the sign of one row or of a word of the file keep the rows in words", () => {
+    const two = variants.map((v) => ({ ...v, reads: [...v.reads!, { ...v.reads![0]!, record: 2 }] }));
+    const by = (item: { field: "row"; row: number } | { field: "type"; type: string }) =>
+      (["out", "in"] as const).map((value, i) => ({
+        ...variants[i]!,
+        answers: { tables: { "0": { direction: [{ ...item, value }] } } },
+      }));
+    for (const other of [two, by({ field: "row", row: 2 }), by({ field: "type", type: "Продаж" })]) {
+      const got = said(readingOf([{ field: "direction", variants: other }]));
+      expect(got.sign).toBe(false);
+      expect(got.heading).toBe("Як правильно прочитати цей рядок?");
+    }
+  });
+});
+
 describe("ENG-08@engine FR 8: a remembered column is said in words", () => {
   const table = (headers: readonly (string | null)[]) => ({
     tables: [
