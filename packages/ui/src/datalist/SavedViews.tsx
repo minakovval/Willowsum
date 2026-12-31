@@ -221,7 +221,7 @@ export function SavedViewsBar({
         title={t("datalist.views.deleteTitle", { name: dialog?.kind === "delete" ? dialog.view.name : "" })}
         text={t("datalist.views.deleteText")}
         cancelLabel={t("dialog.form.cancel")}
-        confirmLabel={t("datalist.views.delete")}
+        confirmLabel={t("datalist.views.deleteConfirm")}
         busy={busy}
         error={problem ? problem : undefined}
         onConfirm={() => {

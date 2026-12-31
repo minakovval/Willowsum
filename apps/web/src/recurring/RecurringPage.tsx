@@ -140,15 +140,23 @@ function Header({ title, today, data }: { title: string; today: string; data: Re
         <h1>{title}</h1>
         <p className="ws-muted">{subtitle}</p>
       </div>
-      {data && data.payments.length > 0 ? <AddLink /> : null}
+      {data && data.payments.length > 0 ? (
+        <div className="app-page-actions">
+          <AddLink header />
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function AddLink() {
+/** UX-09 (ux-guide 7.2): light at the top of the page, primary where it is the empty state's one action. */
+function AddLink({ header = false }: { header?: boolean }) {
   const { t } = useI18n();
   return (
-    <a className="ws-button ws-button-primary" href={hrefFor(childPath("newRecurring"))}>
+    <a
+      className={header ? "ws-button ws-button-tonal" : "ws-button ws-button-primary"}
+      href={hrefFor(childPath("newRecurring"))}
+    >
       <Icon name="plus" size={16} />
       <span>{t("recurring.add")}</span>
     </a>

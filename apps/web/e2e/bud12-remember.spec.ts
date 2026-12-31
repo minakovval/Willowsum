@@ -6,14 +6,14 @@ import { eur, worldToday, World } from "./world.ts";
 
 /**
  * BUD-12@poc FR 14, FR 6, AC8, AC12 in a real browser at 1280 px: in the opened group of «До розбору» «Запам'ятати» makes
- * the rule and confirms the group, the toast says how many, and «Скасувати» brings them back. The real API, worker and
+ * the rule and confirms the group, the toast says how many, and «Відмінити» brings them back. The real API, worker and
  * PostgreSQL; the file is made here from synthetic rows (a long description among them).
  */
 test.use({ viewport: { width: 1280, height: 800 } });
 
 const LONG = "Синтетичний-постачальник-із-дуже-довгою-назвою-для-перевірки-переносу-тексту-в-групі-черги";
 
-test("BUD-12@poc FR 14 e2e: «Запам'ятати» in an opened group confirms it with a toast, «Скасувати» brings the group back, at 1280 px", async ({
+test("BUD-12@poc FR 14 e2e: «Запам'ятати» in an opened group confirms it with a toast, «Відмінити» brings the group back, at 1280 px", async ({
   browser,
 }) => {
   test.setTimeout(600_000);
@@ -78,7 +78,7 @@ test("BUD-12@poc FR 14 e2e: «Запам'ятати» in an opened group confirm
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
     ).toBe(0);
-    await toast.getByRole("button", { name: "Скасувати" }).click();
+    await toast.getByRole("button", { name: "Відмінити" }).click();
     await expect(page.locator(".ws-toast")).toContainText("Скасовано");
     await expect(queue.getByRole("button", { name: /групу «Сільпо/ })).toBeVisible();
     await expect

@@ -9,7 +9,7 @@ import { ReviewQueue } from "./ReviewQueue.tsx";
 import { resetReviewCount } from "./reviewCount.ts";
 
 /**
- * BUD-12@poc b): «Запам'ятати: <мерчант> → <категорія>» of an opened group and its «Скасувати» (FR 14, FR 6, AC8,
+ * BUD-12@poc b): «Запам'ятати: <мерчант> → <категорія>» of an opened group and its «Відмінити» (FR 14, FR 6, AC8,
  * AC12) on `POST …/merchant-groups/{groupId}/remember` and `POST …/rule-runs/{runId}/undo` of the merged server part. Only `ReviewQueue` is rendered, with a fake API that
  * answers as the server does. Synthetic data only.
  */
@@ -263,18 +263,18 @@ describe("BUD-12@poc b): «Запам'ятати: <мерчант> → <кате
     expect(screen.queryByRole("checkbox", { name: /^Запам/ })).toBeNull();
   });
 
-  it("BUD-12@poc AC12: «Скасувати» of the toast calls undo of the run, the 18 are back in the queue, progress shows the previous values", async () => {
+  it("BUD-12@poc AC12: «Відмінити» of the toast calls undo of the run, the 18 are back in the queue, progress shows the previous values", async () => {
     const { api } = space({ n: 18, total: 103 });
     open(api);
     await remember();
-    await act(async () => screen.getByRole("button", { name: "Скасувати" }).click());
+    await act(async () => screen.getByRole("button", { name: "Відмінити" }).click());
     await waitFor(() => expect(progress()).toBe("0 з 103 · лишилось 103"));
     expect(undoCalls(api)).toHaveLength(1);
-    expect(toastText()).toBe("Скасовано: 18 транзакцій знову в черзі, правило прибрано");
+    expect(toastText()).toBe("Відмінено: 18 транзакцій знову в черзі, правило прибрано");
     await screen.findByRole("button", { name: /групу «Сільпо»/ });
   });
 
-  it("BUD-12@poc AC12: when the API says `undo.available` = ні, the toast has no «Скасувати»", async () => {
+  it("BUD-12@poc AC12: when the API says `undo.available` = ні, the toast has no «Відмінити»", async () => {
     const { api } = space({
       n: 18,
       total: 103,
@@ -283,10 +283,10 @@ describe("BUD-12@poc b): «Запам'ятати: <мерчант> → <кате
     open(api);
     await remember();
     expect(toastText()).toContain("Підтверджено 18 транзакцій");
-    expect(screen.queryByRole("button", { name: "Скасувати" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Відмінити" })).toBeNull();
   });
 
-  it("BUD-12@poc FR 6: after `undo.until` «Скасувати» calls nothing and «Дію не виконано» shows; progress stays", async () => {
+  it("BUD-12@poc FR 6: after `undo.until` «Відмінити» calls nothing and «Дію не виконано» shows; progress stays", async () => {
     const { api } = space({
       n: 18,
       total: 103,
@@ -295,31 +295,31 @@ describe("BUD-12@poc b): «Запам'ятати: <мерчант> → <кате
     open(api);
     await remember();
     vi.setSystemTime(NOW + 25 * 3600_000);
-    await act(async () => screen.getByRole("button", { name: "Скасувати" }).click());
+    await act(async () => screen.getByRole("button", { name: "Відмінити" }).click());
     await waitFor(() => expect(toastText()).toContain("Дію не виконано"));
     expect(undoCalls(api)).toHaveLength(0);
     expect(progress()).toBe("18 з 103 · лишилось 85");
   });
 
-  it("BUD-12@poc FR 6: when the API refuses «Скасувати» (409 RULE_RUN_UNDO_EXPIRED) the error pattern shows with its code and progress stays", async () => {
+  it("BUD-12@poc FR 6: when the API refuses «Відмінити» (409 RULE_RUN_UNDO_EXPIRED) the error pattern shows with its code and progress stays", async () => {
     const { api } = space({ n: 18, total: 103, undoReply: problem(409, "RULE_RUN_UNDO_EXPIRED") });
     open(api);
     await remember();
-    await act(async () => screen.getByRole("button", { name: "Скасувати" }).click());
+    await act(async () => screen.getByRole("button", { name: "Відмінити" }).click());
     await waitFor(() => expect(toastText()).toContain(`Дію не виконано · Код: ${SUPPORT_ID}`));
     expect(progress()).toBe("18 з 103 · лишилось 85");
   });
 
-  it("BUD-12@poc FR 6: when «Скасувати» fails on the network the error toast shows and nothing comes back", async () => {
+  it("BUD-12@poc FR 6: when «Відмінити» fails on the network the error toast shows and nothing comes back", async () => {
     const { api } = space({ n: 18, total: 103, undoReply: "network" });
     open(api);
     await remember();
-    await act(async () => screen.getByRole("button", { name: "Скасувати" }).click());
+    await act(async () => screen.getByRole("button", { name: "Відмінити" }).click());
     await waitFor(() => expect(toastText()).toBe("Дію не виконано"));
     expect(progress()).toBe("18 з 103 · лишилось 85");
   });
 
-  it("BUD-12@poc FR 6: «не відновлено» of the API is told in the toast after «Скасувати»", async () => {
+  it("BUD-12@poc FR 6: «не відновлено» of the API is told in the toast after «Відмінити»", async () => {
     const { api } = space({
       n: 18,
       total: 103,
@@ -327,8 +327,8 @@ describe("BUD-12@poc b): «Запам'ятати: <мерчант> → <кате
     });
     open(api);
     await remember();
-    await act(async () => screen.getByRole("button", { name: "Скасувати" }).click());
-    await waitFor(() => expect(toastText()).toBe("Скасовано: 15 транзакцій знову в черзі, не відновлено 3"));
+    await act(async () => screen.getByRole("button", { name: "Відмінити" }).click());
+    await waitFor(() => expect(toastText()).toBe("Відмінено: 15 транзакцій знову в черзі, не відновлено 3"));
   });
 
   it("BUD-12@poc «Стани інтерфейсу»: when «Запам'ятати» fails the error shows in the group, there is no toast and no change in progress, and a retry works", async () => {
@@ -385,11 +385,11 @@ describe("BUD-12@poc b): «Запам'ятати: <мерчант> → <кате
     expect(rememberCalls(api)).toHaveLength(1);
   });
 
-  it("BUD-12@poc FR 6: pressing «Скасувати» closes the toast and the focus does not stay on the removed toast", async () => {
+  it("BUD-12@poc FR 6: pressing «Відмінити» closes the toast and the focus does not stay on the removed toast", async () => {
     const { api } = space({ n: 18, total: 103 });
     open(api);
     await remember();
-    const undo = screen.getByRole("button", { name: "Скасувати" });
+    const undo = screen.getByRole("button", { name: "Відмінити" });
     undo.focus();
     await act(async () => undo.click());
     await waitFor(() => expect(undoCalls(api)).toHaveLength(1));
@@ -398,7 +398,7 @@ describe("BUD-12@poc b): «Запам'ятати: <мерчант> → <кате
     expect(active).toBe(document.querySelector("h1"));
   });
 
-  it("BUD-12@poc FR 14: Ctrl+Z reaches «Скасувати» of the toast like the other undo toasts", async () => {
+  it("BUD-12@poc FR 14: Ctrl+Z reaches «Відмінити» of the toast like the other undo toasts", async () => {
     const { api } = space({ n: 18, total: 103 });
     open(api);
     await remember();
@@ -408,7 +408,7 @@ describe("BUD-12@poc b): «Запам'ятати: <мерчант> → <кате
     await waitFor(() => expect(undoCalls(api)).toHaveLength(1));
   });
 
-  it("BUD-12@poc FR 14: the texts are in English too (the action, the toast and its «Cancel»)", async () => {
+  it("BUD-12@poc FR 14: the texts are in English too (the action, the toast and its «Undo», ux-guide 7.5)", async () => {
     const { api } = space({ n: 18, total: 103 });
     open(api, "en");
     const row = await screen.findByRole("button", { name: "Expand the group “Сільпо”" });
@@ -417,6 +417,6 @@ describe("BUD-12@poc b): «Запам'ятати: <мерчант> → <кате
     await act(async () => action.click());
     await waitFor(() => expect(document.querySelector(".ws-toast")).not.toBeNull());
     expect(toastText()).toBe("Remembered: Сільпо → Продукти. Confirmed 18 transactions");
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
   });
 });
