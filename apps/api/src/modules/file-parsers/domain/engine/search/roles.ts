@@ -360,9 +360,9 @@ function refundColumn(
 }
 
 /**
- * The column of types in words of a type or a direction: every value is one, or a few repeating values are and most rows
- * say one, so that an unknown word among them is asked about too (ENG-03 FR 5). Beside a balance a column that holds a
- * direction word stays with the readers of the marks against the balances (ENG-06 FR 3).
+ * The column of types in words of a type or a direction: every value is one, or a few repeating values are and at least
+ * half of the rows say one, so that an unknown word among them is asked about too (ENG-03 FR 5). Beside a balance a
+ * column that holds a direction word stays with the readers of the marks against the balances (ENG-06 FR 3).
  */
 function typeColumn(
   cells: readonly (readonly string[])[],
@@ -379,7 +379,7 @@ function typeColumn(
     return (
       distinct.size <= MAX_REFUND_TYPES &&
       distinct.size * 2 <= values.length &&
-      values.filter(isTypeWord).length * 2 > values.length
+      values.filter(isTypeWord).length * 2 >= values.length
     );
   });
   return found ?? null;

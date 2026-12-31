@@ -134,6 +134,12 @@ describe("a type column in plain words", () => {
     expect(amounts(finish(bytes, 1))).not.toContain(null);
   });
 
+  it("ENG-03@engine FR 5: one known word of two is enough, the unknown one is a field too", () => {
+    const { fields } = directionCard(typed(["Зняття", "Прихідний"]));
+    expect(asked(fields).map(([, word]) => word)).toEqual(["Зняття", "Прихідний"]);
+    expect(asked(fields)[0]![2]).toBe("out");
+  });
+
   it("ENG-03@engine FR 5: a column of descriptions with a type word in it is no type column", () => {
     const bytes = typed(["Netflix", "Payment", "Coffee", "Netflix", "Rent", "Coffee"]);
     const { fields } = directionCard(bytes);

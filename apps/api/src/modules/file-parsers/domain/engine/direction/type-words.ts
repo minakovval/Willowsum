@@ -7,7 +7,7 @@ import { sideOfWord, type Side } from "./words.ts";
 const TYPE_WORDS: Readonly<Record<Side | "either", readonly string[]>> = {
   in: [
     // uk
-    "дохід", "доходи", "поповнення", "повернення", "кешбек",
+    "дохід", "доходи", "поповнення", "повернення", "кешбек", "зачислення", "зарахування",
     // en
     "deposit", "incomes", "refund", "refunds", "return", "returns", "top up", "top-up", "cashback",
     // fr, de, es, pt, it
