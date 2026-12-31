@@ -571,7 +571,7 @@ describe("BUD-13@poc b): «Розділити» from S-047 and the split in the 
     expect(row("Розділення")).toBeTruthy();
   });
 
-  it("BUD-13@poc FR 10: «Схожі транзакції» opens «Транзакції» with the filter «Мерчант: <назва>»", async () => {
+  it("BUD-13@poc FR 10: «Схожі транзакції» opens «Транзакції» with the filter «Отримувач / платник: <назва>»", async () => {
     const state = { row: tx() };
     open(handlers(() => state.row));
     await loaded();

@@ -711,3 +711,12 @@ describe("BUD-17@poc: the lock of an extra payment row", () => {
     expect(link.getAttribute("href")).toContain("/planning/debts/plan");
   });
 });
+
+describe("BUD-17@poc, guide 5.3: the currency of the grid's amounts", () => {
+  it("the sticky first header cell names the currency of the plan", async () => {
+    show(api().client);
+    const head = within(await screen.findByRole("table")).getAllByRole("columnheader")[0]!;
+    expect(head.classList.contains("plan-name")).toBe(true);
+    expect(plain(head.textContent)).toBe("Рядок плану, €");
+  });
+});

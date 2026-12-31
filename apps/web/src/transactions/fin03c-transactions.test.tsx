@@ -739,7 +739,7 @@ describe("FIN-03@poc c): header, tabs and toolbar", () => {
     fireEvent.change(search, { target: { value: long } });
     expect(search.value).toBe(long);
     expect(search.getAttribute("aria-invalid")).toBe("true");
-    expect(within(toolbar()).getByText(/Задовгий текст: 309 з 200 символів/)).toBeTruthy();
+    expect(within(toolbar()).getByText(/Поле «Пошук транзакцій» задовге: 309 з 200 символів/)).toBeTruthy();
     // Longer than the search delay: the text would have gone by now.
     await act(async () => new Promise((done) => setTimeout(done, 450)));
     expect(first.lastQuery().get("filter") ?? "").not.toContain("Мерчант 3");

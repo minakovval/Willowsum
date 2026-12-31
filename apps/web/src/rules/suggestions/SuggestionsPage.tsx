@@ -230,7 +230,7 @@ function Body() {
     setDeleteError(undefined);
     const o = await deleteHistoryFile(api, run.batchId);
     setBusy(false);
-    if (!o.ok) return setDeleteError(t("rules.error.action"));
+    if (!o.ok) return setDeleteError(t("suggestions.history.delete.error"));
     setOpen({ kind: "none" });
     setTouched(new Map());
     setEdits(new Map());
@@ -341,7 +341,8 @@ function Body() {
                       variant={id === step ? "tonal" : "quiet"}
                       size="sm"
                       current={id === step ? "step" : undefined}
-                      label={`${i + 1} ${t(`suggestions.step.${id}`)} ${id === "confident" ? confident.length : unsure.length}`}
+                      // The step's number and, apart from it, how many rules it has.
+                      label={`${i + 1}. ${t(`suggestions.step.${id}`)} · ${counted(t, locale, "suggestions.rule", id === "confident" ? confident.length : unsure.length)}`}
                       onClick={() => setChosenStep(id)}
                     />
                   </li>

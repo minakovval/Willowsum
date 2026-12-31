@@ -5,7 +5,7 @@ description: Deploy Willowsum to Oracle Cloud (OCI) — prerequisites, secrets, 
 
 # Deploy to Oracle Cloud (OCI)
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-19
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-31
 
 > **Partly set up.** The server exists (manual; base: `docs/ops/server-base.md`), but the application is not deployed
 > and the deploy pipeline is not written. A step marked **«перевірити, коли буде сервер»** is a placeholder: do not
@@ -13,7 +13,7 @@ description: Deploy Willowsum to Oracle Cloud (OCI) — prerequisites, secrets, 
 > skill in the same PR.
 
 Sources: `infra/start/` (OpenTofu, `README.md`, `owner-setup.md`), CICD-04, CICD-05, CICD-07, CICD-08 and CICD-12 in
-`docs/requirements/cicd/`, ADR-0008, `docs/ops/integrations.md`. App host: `willowsum.mina.yachts`. Only one
+`docs/requirements/cicd/`, ADR-0008, `docs/ops/integrations.md`. App host: `app.mirasum.com`. Only one
 environment exists: production; no staging (CICD-07@PoC).
 
 ## 1. Prerequisites
@@ -59,7 +59,8 @@ environment exists: production; no staging (CICD-07@PoC).
 `tofu apply`): that start is the approval. A PR that changes such workflows, trust settings (OIDC, production secrets
 store) or infrastructure code needs no approval on the PR while nothing runs on merge (owner decision 2026-12-19);
 code under `infra/start/**` keeps it, because `infra.yml` plans it with cloud credentials on push; agents never start
-such a workflow (`gh workflow run`, the dispatch API, a re-run) and never run `tofu apply`: only the owner does;
+such a workflow (`gh workflow run`, the dispatch API, a re-run) and never run `tofu apply`: only the owner does,
+or, for the first launch alone, the [first-launch agent](../../references/first-launch-agent.md);
 anything that would act on the cloud automatically on merge or push needs the owner's approval on the PR, in the form
 of [merge rules](../../references/merge-rules.md) (ADR-0008). `security-review` stays on all of them. If the owner commented «stop» or asked a question, do not
 merge or deploy until they answer. Do not ask the owner to confirm a merge once the conditions hold.
@@ -75,4 +76,4 @@ The production web build, DNS, the deploy itself, the post-deploy check and roll
 - Touch resources of the wealth platform or of any other project (the shared domain's other records, other tenancies'
   resources).
 - Start a workflow that acts on the cloud or production, apply infrastructure or deploy yourself: only the owner starts
-  them (§3).
+  them; the one exception is the first-launch agent (§3).

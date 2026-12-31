@@ -112,7 +112,7 @@ export const en: Messages = {
   "space.name.submit": "Rename",
   "space.name.saving": "Saving…",
   "space.name.saved": "Name saved",
-  "space.error.save": "Could not complete the action. Try again",
+  "space.error.save": "Could not save the space name: the problem is on our side. Try again",
   "space.error.network": "Could not connect. Try again",
   "space.error.code": "Code: {code}",
   "space.load.error.title": "✕ Error",
@@ -343,7 +343,7 @@ export const en: Messages = {
   "tx.filter.state": "Status",
   "tx.filter.categories": "Categories",
   "tx.filter.tags": "Tags",
-  "tx.filter.merchant": "Merchant",
+  "tx.filter.merchant": "Payee / payer",
   "tx.filter.any.period": "Any",
   "tx.filter.any.accounts": "All",
   "tx.filter.any.accountsOption": "All accounts",
@@ -380,7 +380,7 @@ export const en: Messages = {
   "tx.filter.chip.categories": "Categories: {count}",
   "tx.filter.chip.tag": "Tag: {name}",
   "tx.filter.chip.tags": "Tags: {count}",
-  "tx.filter.chip.merchant": "Merchant: {name}",
+  "tx.filter.chip.merchant": "Payee / payer: {name}",
   "tx.filter.range.both": "{from} – {to}",
   "tx.filter.range.from": "from {from}",
   "tx.filter.range.to": "to {to}",
@@ -632,16 +632,21 @@ export const en: Messages = {
   "field.amount.error.currency":
     "This amount is in another currency. Enter the amount in {currency}, for example {example}.",
   "field.amount.pasted": "Taken from the pasted text: {value}",
-  "field.error.tooLong": "The text is too long: {count} of {max} characters. Shorten it.",
+  "field.error.tooLong": "The “{field}” field is too long: {count} of {max} characters. Shorten it.",
+  "field.error.over": "The “{field}” field is too long. Characters to remove: {over}.",
   "field.amount.error.places": "Use up to {places} decimal places for {currency}.",
 
   "page.newTransaction": "New transaction",
   "newTx.title": "New transaction",
   "newTx.step.main": "Basics",
-  "newTx.step.party": "Payee and category",
+  "newTx.step.party.expense": "Payee and category",
+  "newTx.step.party.income": "Payer and category",
+  "newTx.step.party.transfer": "Payee / payer",
   "newTx.step.more": "More",
   "newTx.hint.required": "Fields marked * are required.",
-  "newTx.hint.party": "Optional · the payee’s rule fills in the category.",
+  "newTx.hint.party.expense": "Optional · the payee’s rule fills in the category.",
+  "newTx.hint.party.income": "Optional · the payer’s rule fills in the category.",
+  "newTx.hint.party.transfer": "Optional.",
   "newTx.hint.more": "Optional · description, tags and status.",
   "newTx.type": "Transaction type",
   "newTx.type.expense": "Expense",
@@ -660,9 +665,11 @@ export const en: Messages = {
   "newTx.date.today": "Today",
   "newTx.date.yesterday": "Yesterday",
   "newTx.date.limit": "Future dates are not available — planned payments go to “Recurring payments”.",
-  "newTx.counterparty": "Payee",
-  "newTx.counterparty.placeholder": "No payee",
-  "newTx.counterparty.search": "Find or type a payee",
+  "newTx.counterparty": "Payee / payer",
+  "newTx.counterparty.expense": "Payee",
+  "newTx.counterparty.income": "Payer",
+  "newTx.counterparty.placeholder": "Not set",
+  "newTx.counterparty.search": "Find or type a name",
   "newTx.counterparty.known": "Known payees",
   "newTx.counterparty.add": "Add “{name}” as a new payee",
   "newTx.counterparty.count.one": "{count} transaction",
@@ -841,7 +848,15 @@ export const en: Messages = {
   "txDetail.source.dictionary": "by keywords",
   "txDetail.error.body": "Could not load the transaction. Check your connection and try again.",
   "txDetail.panel.missing": "This transaction is gone. Close the panel and refresh the list.",
-  "txDetail.action.error": "Could not complete the action. Please try again.",
+  "txDetail.action.error.hide": "Could not hide the transaction.",
+  "txDetail.action.error.show": "Could not show the transaction.",
+  "txDetail.action.error.delete": "Could not delete the transaction.",
+  "txDetail.action.error.unmerge": "Could not separate the transactions.",
+  "txDetail.action.error.unsplit": "Could not join the parts back.",
+  "txDetail.action.error.merge": "Could not merge the transactions.",
+  "txDetail.action.error.unmergeMerchant": "Could not separate the merchants.",
+  "txDetail.action.error.ours": "The problem is on our side.",
+  "txDetail.action.error.again": "Try again.",
   "txDetail.delete.title": "Delete “{name}”, {amount} of {date}?",
   "txDetail.delete.title.unnamed": "Delete {amount} of {date}?",
   "txDetail.delete.text":
@@ -924,6 +939,7 @@ export const en: Messages = {
   "flow.kpi.rate.noIncome": "no income — the rate is not counted",
   "flow.kpi.period": "{name} · {period}",
   "flow.kpi.months": "{from}–{to} · {count} mo.",
+  "flow.kpi.months.single": "{from} · {count} mo.",
   "flow.kpi.fromGoals": "of which from goals {amount}",
   "flow.kpi.average": "average of the monthly rates {rate}",
   "flow.where.title": "Where the income went",
@@ -957,6 +973,7 @@ export const en: Messages = {
   "flow.ongoing": "in progress",
   "flow.ongoing.name": "{period} · in progress",
   "flow.ongoing.note": "{month} is in progress: data for {range}",
+  "flow.ongoing.note.year": "{year} is in progress: data for {range}",
   "flow.net.title": "Net flow",
   "flow.net.note": "highest — {high} ({highAmount}), lowest — {low} ({lowAmount})",
   "flow.net.label": "Net flow by month",
@@ -1062,6 +1079,7 @@ export const en: Messages = {
   "debts.plan.addPlanned": "Add to planned expenses",
   "debts.plan.addPlannedHint":
     "The extra payment each month as a planned expense until the payoff month · reduces “Safe to spend”",
+  "debts.plan.addPlannedOff": "To turn it on, enter an extra monthly payment.",
   "debts.plan.save": "Save plan",
   "debts.plan.saved": "Plan saved",
   "debts.plan.savedBadge": "Saved plan",
@@ -1161,7 +1179,7 @@ export const en: Messages = {
   "planning.plan.card.hint":
     "income, expenses, goals and savings, debts · “Unallocated” = income − everything else",
   "planning.plan.table": "Plan by month",
-  "planning.plan.col.row": "Plan row",
+  "planning.plan.col.row": "Plan row, {currency}",
   "planning.plan.col.month": "{month} {year}",
   "planning.plan.month.01": "Jan.",
   "planning.plan.month.02": "Feb.",
@@ -1278,6 +1296,7 @@ export const en: Messages = {
   "planning.budget.wizard.start.next": "From next month ({next})",
   "planning.budget.wizard.start.next.body": "{month} is not counted.",
   "planning.budget.wizard.start.proportional": "Pro rata for {month} {from}–{to} ({left}/{all})",
+  "planning.budget.wizard.start.proportionalDay": "Pro rata for {month} {to} ({left}/{all})",
   "planning.budget.wizard.start.proportional.body":
     "Limits, income plan and savings × {left}/{all}. From next month — the full amounts.",
   "planning.budget.wizard.limits.title": "Category limits",
@@ -1646,6 +1665,34 @@ export const en: Messages = {
   "planning.goals.projection.plan": "Plan",
   "planning.goals.projection.forecast": "Forecast at the pace",
   "planning.goals.projection.label": "Projection of the goal “{name}”",
+  "planning.goals.projection.answer.onTime":
+    "On track: at the current pace {target} will be collected on {forecast}, in time for the goal date of {date}.",
+  "planning.goals.projection.answer.late":
+    "Behind: at the current pace {target} will be collected on {forecast}, later than the planned {date}.",
+  "planning.goals.projection.answer.none":
+    "No forecast at the pace yet: {collected} of {target} collected, and the full amount is needed by {date}.",
+  "planning.goals.projection.answer.nonePassed":
+    "No forecast at the pace yet: {collected} of {target} collected, and the full amount was needed by {date}.",
+  "planning.goals.projection.answer.stalled.one":
+    "No forecast yet, because the collected amount has not grown in the last {count} month: {collected} of {target} is collected, and the full amount is needed by {date}.",
+  "planning.goals.projection.answer.stalled.few":
+    "No forecast yet, because the collected amount has not grown in the last {count} months: {collected} of {target} is collected, and the full amount is needed by {date}.",
+  "planning.goals.projection.answer.stalled.many":
+    "No forecast yet, because the collected amount has not grown in the last {count} months: {collected} of {target} is collected, and the full amount is needed by {date}.",
+  "planning.goals.projection.answer.stalled.other":
+    "No forecast yet, because the collected amount has not grown in the last {count} months: {collected} of {target} is collected, and the full amount is needed by {date}.",
+  "planning.goals.projection.answer.stalledPassed.one":
+    "No forecast yet, because the collected amount has not grown in the last {count} month: {collected} of {target} is collected, and the full amount was needed by {date}.",
+  "planning.goals.projection.answer.stalledPassed.few":
+    "No forecast yet, because the collected amount has not grown in the last {count} months: {collected} of {target} is collected, and the full amount was needed by {date}.",
+  "planning.goals.projection.answer.stalledPassed.many":
+    "No forecast yet, because the collected amount has not grown in the last {count} months: {collected} of {target} is collected, and the full amount was needed by {date}.",
+  "planning.goals.projection.answer.stalledPassed.other":
+    "No forecast yet, because the collected amount has not grown in the last {count} months: {collected} of {target} is collected, and the full amount was needed by {date}.",
+  "planning.goals.projection.answer.stalledNew":
+    "No forecast yet, because the collected amount has not grown since the goal was created: {collected} of {target} is collected, and the full amount is needed by {date}.",
+  "planning.goals.projection.answer.stalledNewPassed":
+    "No forecast yet, because the collected amount has not grown since the goal was created: {collected} of {target} is collected, and the full amount was needed by {date}.",
   "planning.goals.pace": "Pace",
   "planning.goals.none": "—",
   "planning.goals.contribute": "Contribute",
@@ -1852,7 +1899,8 @@ export const en: Messages = {
   "auth.error.network": "Could not connect. Try again",
   "auth.error.tooMany": "Too many attempts. Try again later",
   "auth.error.unavailable": "Sign-up and sign-in are not available right now. Try again later",
-  "auth.error.generic": "Something went wrong. Try again",
+  "auth.error.generic":
+    "Could not complete the request: the problem is on our side. Try again in a few minutes",
   "auth.error.captcha": "Complete the CAPTCHA check and try again",
   "auth.busy": "Please wait…",
   "auth.password.show": "Show password",
@@ -2040,6 +2088,8 @@ export const en: Messages = {
   "clearData.open": "Clear all data",
   "clearData.word": "DELETE",
   "clearData.dialog.title": "Clear all data?",
+  "clearData.dialog.goes": "Will be deleted permanently: {items}.",
+  "clearData.dialog.stays": "Will stay: {items}.",
   "clearData.dialog.text": "To confirm, type the word {word}. Then we will ask for your current password.",
   "clearData.dialog.label": "Confirmation word",
   "clearData.dialog.hint": "Type exactly {word}",
@@ -2784,7 +2834,7 @@ export const en: Messages = {
   "recurring.action.cancel": "Mark as cancelled",
   "recurring.cancel.title": "Mark “{name}” as cancelled?",
   "recurring.cancel.text":
-    "The mark applies only in {brand}. We do not cancel the subscription at {name}; that is done with the provider.",
+    "The mark applies only in {brand}. We do not cancel the subscription itself; that is done with the provider.",
   "recurring.cancel.effect":
     "The amount leaves the plan from the current period. The payment history stays; you can restore the payment at any time.",
   "recurring.cancel.close": "Close",
@@ -2800,7 +2850,11 @@ export const en: Messages = {
   "recurring.legend.charge": "Charge status",
   "recurring.legend.change": "Amount change",
   "recurring.legend.state": "Payment state",
-  "recurring.legend.date": "date",
+  "recurring.legend.paid": "Paid",
+  "recurring.legend.paidLate": "Paid late",
+  "recurring.legend.overdue": "Overdue",
+  "recurring.legend.received": "Received",
+  "recurring.legend.missing": "Income not received",
   "recurring.legend.rose": "amount rose",
   "recurring.legend.fell": "fell",
   "recurring.summary.title": "Summary",
@@ -2831,7 +2885,6 @@ export const en: Messages = {
   "recurring.form.save": "Save",
   "recurring.form.cancel": "Cancel",
   "recurring.form.required": "required",
-  "recurring.form.error.word": "Error",
   "recurring.form.error.name": "Enter a name of up to 60 characters.",
   "recurring.form.error.amount": "Enter an amount above zero with at most two decimal places.",
   "recurring.form.error.currency": "Enter a three-letter currency code, for example EUR.",
@@ -3800,7 +3853,7 @@ export const en: Messages = {
   "review.dialog.label": "Category",
   // BUD-12@PoC E-3 (#1499): the texts of the ScreenReview board; the rest is an agent's variant pending approval.
   "review.progress.onSum": "worth",
-  "review.col.merchant": "Merchant",
+  "review.col.merchant": "Payee / payer",
   "review.col.category": "Category",
   "review.col.amount": "Amount",
   "review.group.expand": "Expand the group “{merchant}”",
@@ -4034,7 +4087,8 @@ export const en: Messages = {
   "rules.load.error": "Could not load the rules",
   "rules.retry": "Try again",
   "rules.code": "Code: {code}",
-  "rules.error.action": "The action failed. Try again.",
+  "rules.error.action":
+    "Could not reorder or delete the rule. Reload the page, check the list and try again.",
   "rules.error.toggle": "Error: could not change the rule. Try again.",
   "rules.saved": "Rule saved",
   "rules.deleted": "Rule deleted",
@@ -5520,7 +5574,10 @@ export const en: Messages = {
   "pairs.empty.text":
     "No new pairs of transfers or exchanges found. The search runs after every import; you can run it again.",
   "pairs.error.title": "Error. Could not load pairs",
-  "pairs.action.error": "Error. The action on the pair failed. Try again.",
+  "pairs.action.error":
+    "Error. Could not save your decision on these transactions. Reload the page, check them and try again.",
+  "pairs.action.error.server":
+    "Error. Could not save your decision on these transactions: the problem is on our side. Reload the page, check them and try again.",
   "pairs.bulk.select": "Select: {name}",
   "pairs.bulk.selectAll": "Select all",
   "pairs.bulk.sum": "Total",
@@ -5811,7 +5868,7 @@ export const en: Messages = {
   "suggestions.check.split":
     "On your transactions from {from} to {to} the rules would have set a category for {coverage} % of them, and for {match} % the same one you did.",
   "suggestions.check.splitShort":
-    "The history is too short to check: the latest 20 % holds {count} transactions and at least {minimum} are needed. The rules are shown without a check.",
+    "The history is too short to check the rules: the check uses the newest 20 % of transactions, and that is only {count} (at least {minimum} are needed). The rules are shown without a check.",
   "suggestions.steps": "Steps",
   "suggestions.step.confident": "Confident",
   "suggestions.step.unsure": "Unsure",
@@ -5943,6 +6000,8 @@ export const en: Messages = {
     "The rule's category was deleted: nothing was created. Change the category with the pencil.",
   "suggestions.accept.changed": "The rules have changed: the list was read again.",
   "suggestions.accept.error": "Could not accept the rules. Nothing was created, try again.",
+  "suggestions.history.delete.error":
+    "Could not delete the history file. Reload the page, check the list and try again.",
   "rules.suggestions.link": "Learn from history · {count}",
   "rules.origin.history": "from history",
   "rules.origin.history.title": "The rule was created from a history file",
