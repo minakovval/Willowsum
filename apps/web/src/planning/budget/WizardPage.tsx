@@ -887,7 +887,7 @@ function LimitsStep({
           </div>
         )}
         {incomes.length > 0 ? (
-          <table className="bud-wiz-table">
+          <table className="bud-wiz-table ws-sticky-head">
             <thead>
               <tr>
                 <th scope="col">{t("planning.budget.wizard.limits.col.category")}</th>
@@ -955,7 +955,7 @@ function LimitsStep({
           />
         </div>
       ) : null}
-      <table className="bud-wiz-table">
+      <table className="bud-wiz-table ws-sticky-head">
         <thead>
           <tr>
             <th scope="col">{t("planning.budget.wizard.limits.col.category")}</th>

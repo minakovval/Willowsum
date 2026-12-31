@@ -598,9 +598,10 @@ describe("DAT-01@poc FR 1: a transaction in the shared CMP-26 Table", () => {
     ).toEqual(["Отримувач / платник", "Категорія", "Рахунок", "Дата і час", "Тип", "Сума"]);
     const widths = [...table.querySelectorAll("col")].map((c) => (c as HTMLElement).style.width);
     expect(widths).toEqual(["26%", "17%", "13%", "15%", "11%", "18%"]);
-    expect(screen.getByRole("button", { name: /^Отримувач \/ платник/ }).title).toBe(
-      "Сортувати за: отримувач / платник",
-    );
+    const merchant = screen.getByRole("button", { name: /^Отримувач \/ платник/ });
+    fireEvent.mouseEnter(merchant);
+    expect(screen.getByRole("tooltip").textContent).toBe("Сортувати за: отримувач / платник");
+    expect(merchant.hasAttribute("title")).toBe(false);
     expect(screen.getByRole("columnheader", { name: /^Дата і час/ }).getAttribute("aria-sort")).toBe(
       "descending",
     );

@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { useI18n } from "@willowsum/i18n";
 import { IconSvg } from "../icons/Icon.tsx";
+import { Tooltip } from "../tooltip/Tooltip.tsx";
 
 export type SortDirection = "asc" | "desc";
 
@@ -43,19 +44,20 @@ export function SortHeader({ label, direction, onSort, title, state, className, 
   const icon = iconOf(direction);
   return (
     <th scope="col" className={className} aria-sort={ariaSortOf(direction)} {...rest}>
-      <button
-        type="button"
-        className="ws-sort-header"
-        data-sort={direction ?? "none"}
-        data-state={state}
-        title={title}
-        onClick={() => onSort(nextDirection(direction))}
-      >
-        <span>{label}</span>
-        <span className="ws-sort-header-arrow" aria-hidden="true" data-icon={icon}>
-          <IconSvg name={icon} px={12} />
-        </span>
-      </button>
+      <Tooltip text={title ?? ""}>
+        <button
+          type="button"
+          className="ws-sort-header"
+          data-sort={direction ?? "none"}
+          data-state={state}
+          onClick={() => onSort(nextDirection(direction))}
+        >
+          <span>{label}</span>
+          <span className="ws-sort-header-arrow" aria-hidden="true" data-icon={icon}>
+            <IconSvg name={icon} px={12} />
+          </span>
+        </button>
+      </Tooltip>
     </th>
   );
 }
