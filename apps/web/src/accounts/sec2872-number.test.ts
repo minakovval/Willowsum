@@ -1,7 +1,7 @@
 // CMP-02@ds FR 17: a card number is never taken for an IBAN. Published or computed test numbers only.
 import { describe, expect, it } from "vitest";
 import { ibanValid, luhnValid } from "./newAccount.ts";
-import { findAccountNumberInPaste } from "./numberPaste.ts";
+import { cardNumbersIn, findAccountNumberInPaste } from "./numberPaste.ts";
 
 describe("CMP-02@ds FR 17: a card number is no IBAN", () => {
   it.each(["VISA", "VI", "Card No"])("a card after «%s» that passes the IBAN check by chance", (printed) => {
@@ -68,5 +68,33 @@ describe("CMP-02@ds FR 17: an account number is not cut to four digits of a card
     "41111111 11111111",
   ])("but the card «%s» is", (text) => {
     expect(findAccountNumberInPaste(text)).toMatchObject({ kind: "card" });
+  });
+});
+
+describe("CMP-02@ds FR 17: digits before a dashed card do not hide it", () => {
+  const card = "4111 - 1111 - 1111 - 1111";
+
+  it.each(["2 - ", "1. ", "№ 1. ", "12/27 - ", "1227 - ", "01.12.2026 - ", "0501234567 - ", "Картка 2 - "])(
+    "«%s»",
+    (before) => {
+      expect(cardNumbersIn(before + card)).toEqual(["4111111111111111"]);
+      expect(findAccountNumberInPaste(before + card)).toEqual({ kind: "card", last4: "1111" });
+    },
+  );
+
+  it("nor does an IBAN written with spaced dashes", () => {
+    expect(cardNumbersIn(`UA21 - 3223 - 1300 - 0002 - 6007 - 2335 - 6600 - 1 - ${card}`)).toEqual([
+      "4111111111111111",
+    ]);
+  });
+
+  it("a dashed number that fails the card check stays an account number", () => {
+    expect(findAccountNumberInPaste("4111 - 1111 - 1111 - 1112")).toBeNull();
+  });
+
+  it("a dashed card of 19 digits is found", () => {
+    const digits = [...Array(10).keys()].map((n) => `400000000000000100${n}`).find(luhnValid) ?? "";
+    expect(luhnValid(digits.slice(0, 16))).toBe(false);
+    expect(cardNumbersIn((digits.match(/.{1,4}/g) ?? []).join(" - "))).toEqual([digits]);
   });
 });

@@ -86,17 +86,14 @@ function cardsBeside({ valid, broken, rest }: ReturnType<typeof withoutIbans>, t
 
 /** 16 first: the usual card, so that a date or a code typed after it is not read as part of the number. */
 const CARD_LENGTHS = [16, 15, 19, 18, 17, 14, 13];
-/** How a card is printed: 4-4-4-4(-3), 4-6-5, 4-6-4, or its digits together. */
-const PRINTED = /^(?:4,4,4,4(?:,3)?|4,6,[45]|1[3-9])$/;
+/** How a card is printed in groups: 4-4-4-4(-3), 4-6-5, 4-6-4. */
+const PRINTED = /^(?:4,4,4,4(?:,3)?|4,6,[45])$/;
 /** A Polish account number without «PL»: «61 1090 1014 …». Groups of it may pass the card check by chance. */
 const POLISH_ACCOUNT = "2,4,4,4,4,4,4";
 const BETWEEN = "[ .\\-\\u00a0\\u2010-\\u2015\\u2212\\u202f]";
-/** «4111 - 1111 - 1111 - 1111»: wider gaps only in a printed card, never after «305299 - » or «UA21 - ». */
-const SPREAD_CARD = new RegExp(
-  `(?<!\\d|\\d${BETWEEN}{2,3})(?:\\d{4}(?:${BETWEEN}{1,3}\\d{4}){3}|\\d{4}${BETWEEN}{1,3}\\d{6}${BETWEEN}{1,3}\\d{4,5})(?!\\d)`,
-  "gu",
-);
 const RUN = new RegExp(`\\d(?:${BETWEEN}?\\d)*`, "gu");
+/** «4111 - 1111 - 1111 - 1111»: digits with wider gaps, where only a printed card is taken. */
+const WIDE_RUN = new RegExp(`\\d(?:${BETWEEN}{0,3}\\d)*`, "gu");
 
 function cardsOf(rest: string): string[] {
   const found = new Set<string>();
@@ -116,7 +113,7 @@ function cardsOf(rest: string): string[] {
       let digits = "";
       for (let j = i; j < groups.length && digits.length < 19; j++) {
         digits += groups[j];
-        if (short || PRINTED.test(lengths.slice(i, j + 1).join())) ends.set(digits.length, j);
+        if (short || j === i || PRINTED.test(lengths.slice(i, j + 1).join())) ends.set(digits.length, j);
       }
       const length = CARD_LENGTHS.find((n) => ends.has(n) && luhnValid(digits.slice(0, n)));
       if (length === undefined) continue;
@@ -124,10 +121,28 @@ function cardsOf(rest: string): string[] {
       i = ends.get(length) ?? i;
     }
   }
-  for (const [spread] of rest.matchAll(SPREAD_CARD)) {
-    const digits = spread.replace(/\D/g, "");
-    // With single gaps the run above has already decided.
-    if (new RegExp(`${BETWEEN}{2}`, "u").test(spread) && luhnValid(digits)) found.add(digits);
+  for (const m of rest.matchAll(WIDE_RUN)) {
+    const groups = m[0].match(/\d+/g) ?? [];
+    const lengths = groups.map((g) => g.length);
+    // «UA21 - 3223 - 1300 - …»: the digits of an IBAN are not a card; what follows them may be one.
+    const country = /(?<![A-Z0-9])[A-Z]{2}$/.exec(rest.slice(Math.max(0, m.index - 3), m.index))?.[0] ?? "";
+    let iban = lengths[0] === 2 ? (IBAN_LENGTHS[country] ?? 2) - 2 : 0;
+    for (let i = 0; i < groups.length; i++) {
+      if (iban > 0) {
+        iban -= lengths[i] ?? 0;
+        continue;
+      }
+      if (lengths.slice(i, i + 7).join() === POLISH_ACCOUNT) {
+        i += 6;
+        continue;
+      }
+      const size = [4, 5, 3].find(
+        (n) => PRINTED.test(lengths.slice(i, i + n).join()) && luhnValid(groups.slice(i, i + n).join("")),
+      );
+      if (size === undefined) continue;
+      found.add(groups.slice(i, i + size).join(""));
+      i += size - 1;
+    }
   }
   return [...found];
 }
