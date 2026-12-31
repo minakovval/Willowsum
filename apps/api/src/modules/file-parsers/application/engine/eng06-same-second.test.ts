@@ -10,8 +10,8 @@ const INPUT: EngineInput = {
   uploadedOn: "2026-07-01",
   account: { id: "acc-1", currency: null, holds: "money" },
 };
-const read = (lines: readonly string[], answers: EngineAnswers = {}): EngineReading =>
-  readEngineFile(new TextEncoder().encode(lines.join("\n")), INPUT, answers, zlibUnzip);
+const read = (lines: readonly string[], answers: EngineAnswers = {}, input = INPUT): EngineReading =>
+  readEngineFile(new TextEncoder().encode(lines.join("\n")), input, answers, zlibUnzip);
 
 const money = (cents: number) => (cents / 100).toFixed(2);
 
@@ -329,8 +329,13 @@ describe("ENG-06@engine: what rows of one printed second may not prove", () => {
       "04.05.2026 10:04:00;S4-2;-32.50;955.00",
       "03.05.2026 10:03:00;S3-0;-27.00;944.50",
     ];
-    const reading = read(lines, { tables: { "1": { roles: { amount: 2, balance: 3 } } } });
-    expect(asked(reading)).toContain("direction");
+    const answers = { tables: { "1": { roles: { amount: 2, balance: 3 } } } };
+    // Where the two signs may not close the direction it is asked about: the balances prove nothing.
+    expect(asked(read(lines, answers, { ...INPUT, askSigns: true }))).toContain("direction");
+    // ENG-03@engine FR 5: taken from the two signs without a question, still not proven.
+    const reading = read(lines, answers);
+    expect(reading.tables[0]!.bySign).toBe(true);
+    expect(reading.status.status.startsWith("verified")).toBe(false);
   });
 
   it("ENG-06@engine, edge case 10: a break right after a run of one second keeps the columns open", () => {
