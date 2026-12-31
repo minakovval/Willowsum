@@ -179,7 +179,7 @@ describe("FLW-41@poc FR 2: the pencil «Змінити мерчанта», «О�
       target: { value: "Сільпо" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
-    expect(await within(dialog).findByText(/Не вдалося виконати дію/)).toBeTruthy();
+    expect(await within(dialog).findByText(/Не вдалося виконати запит: причина на нашому боці/)).toBeTruthy();
     expect(screen.getByRole("dialog", { name: "Змінити мерчанта" })).toBeTruthy();
   });
 
@@ -233,6 +233,6 @@ describe("FLW-41@poc FR 2: the pencil «Змінити мерчанта», «О�
       { [`POST /v1/merchants/${M2}/unmerge`]: () => problem(403, "FORBIDDEN") },
     );
     fireEvent.click(await menuItem("Роз’єднати"));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/Не вдалося виконати дію/);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Не вдалося роз’єднати мерчантів/);
   });
 });
