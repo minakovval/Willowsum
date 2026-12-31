@@ -211,111 +211,39 @@ export function keyOfBankCategory(label: string | null | undefined): string | nu
 }
 
 /**
- * Keywords of a merchant's name (the dictionary of FR 4 beside the codes), by category key: entries are split by «|»
- * and read by the same rule as the text (`wordsOf`), so «H&M» or «Нова» match as printed. An entry is one word or a
- * phrase of whole words, never a part of a word («Silpo» is not «Silpotech»); of the entries in a text the longest
- * phrase wins («Uber Eats» over «Uber»), then the earlier entry. A shop that sells everything (a marketplace, a variety
- * store, a big tech brand) is left out: the product does not guess.
+ * Keywords of a merchant's name (the dictionary of FR 4 beside the codes): a word of the text decides, the first
+ * entry that is in the text wins. Words, not substrings, so «Silpo» does not match «Silpotech».
  */
 const KEYWORDS: readonly (readonly [string, string])[] = [
-  [
-    "groceries",
-    `silpo|сільпо|atb|атб|novus|новус|супермаркет
-    |varus|варус|auchan|ашан|metro cash|метро кеш|фора|eko market|eco market|ekomarket|еко маркет|екомаркет
-    |vostorg|восторг|kaufland|кауфланд
-    |mercadona|меркадона|carrefour|карфур|lidl|лідл|alcampo|eroski|hipercor|supercor|ahorramas|bonpreu|aldi|condis
-    |dia supermercado|supermercado dia|supermercados dia|supermercado consum|consum cooperativa`,
-  ],
-  ["pharmacy", "аптека|pharmacy|farmacia"],
-  [
-    "fuel",
-    "okko|окко|wog|вог|азс|upg|socar|сокар|укрнафта|ukrnafta|repsol|cepsa|galp|petronor|ballenoil|plenoil|shell station|carrefour gasolinera",
-  ],
-  [
-    "transport",
-    "uber|убер|bolt|ubertrip|uklon|уклон|cabify|freenow|free now|renfe|metro de madrid|метрополітен|emt madrid|tmb barcelona|укрзалізниця|ukrzaliznytsia|flixbus|blablacar",
-  ],
-  [
-    "food-delivery",
-    "glovo|глово|uber eats|uber eat|ubereats|убер ітс|bolt food|boltfood|болт фуд|just eat|deliveroo",
-  ],
-  [
-    "subscriptions",
-    `netflix|spotify|youtube|ютуб|apple com bill|icloud|google one|openai|chatgpt|amazon prime|prime video
-    |disney plus|disneyplus|microsoft 365|office 365|hbo max|megogo|мегого|sweet tv|deezer|dropbox|adobe`,
-  ],
-  ["mobile", "kyivstar|київстар|vodafone|водафон|lifecell|лайфселл|movistar|yoigo|pepephone|orange espana"],
-  [
-    "cafes",
-    `ресторан|кав'ярня|cafe|coffee|mcdonald's|mcdonalds|mc donald's|макдональдз|макдональдс|макдоналдз
-    |kfc|кфс|starbucks|старбакс|burger king|бургер кінг|пузата хата|puzata hata|aroma kava|арома кава
-    |domino's pizza|dominos pizza|telepizza|tim hortons`,
-  ],
-  [
-    "utilities",
-    "iberdrola|endesa|naturgy|aigues de barcelona|canal de isabel ii|yasno|дтек|dtek|нафтогаз|naftogaz|київводоканал",
-  ],
-  ["beauty", "watsons|ватсонс|sephora|сефора|druni|eva beauty"],
-  ["clothing", "primark|h&m|nike|найк|adidas|адідас|bershka|uniqlo|lc waikiki|massimo dutti|zara com"],
-  ["sport", "decathlon|декатлон|sport life|спортлайф|basic fit"],
-  [
-    "home",
-    "ikea|ікеа|jysk|comfy|комфі|foxtrot|фокстрот|mediamarkt|media markt|leroy merlin|леруа мерлен|епіцентр|epicentr|epicentrk|zara home",
-  ],
-  [
-    "travel",
-    "booking com|airbnb|ryanair|wizz|wizzair|wizz air|easyjet|vueling|air europa|lufthansa|expedia|trip com",
-  ],
-  [
-    "entertainment",
-    "playstation|xbox|nintendo|steamgames|steam games|steam purchase|multiplex|мультиплекс|планета кіно|planeta kino|cinesa|yelmo cines|ticketmaster",
-  ],
+  ["silpo", "groceries"],
+  ["сільпо", "groceries"],
+  ["atb", "groceries"],
+  ["атб", "groceries"],
+  ["novus", "groceries"],
+  ["новус", "groceries"],
+  ["супермаркет", "groceries"],
+  ["аптека", "pharmacy"],
+  ["pharmacy", "pharmacy"],
+  ["okko", "fuel"],
+  ["wog", "fuel"],
+  ["азс", "fuel"],
+  ["uber", "transport"],
+  ["bolt", "transport"],
+  ["netflix", "subscriptions"],
+  ["spotify", "subscriptions"],
+  ["kyivstar", "mobile"],
+  ["київстар", "mobile"],
+  ["vodafone", "mobile"],
+  ["lifecell", "mobile"],
+  ["ресторан", "cafes"],
+  ["кав'ярня", "cafes"],
+  ["cafe", "cafes"],
+  ["coffee", "cafes"],
   // IMP-01 FR 17: the bank's own interest operation of a loan (or a card) — an expense in «Відсотки за кредитами».
-  ["loan-interest", "відсотки|відсотків|interest"],
+  ["відсотки", "loan-interest"],
+  ["відсотків", "loan-interest"],
+  ["interest", "loan-interest"],
 ];
-
-/**
- * Words that are also everyday words or people's names («Eva López», «orange juice»): they name the shop only when
- * they are the whole text apart from purely numeric words («DIA 3421»). Elsewhere only a phrase above matches them.
- */
-const WHOLE_NAMES: readonly (readonly [string, string])[] = [
-  ["groceries", "dia|consum|fora"],
-  ["beauty", "eva|єва"],
-  ["mobile", "orange"],
-  ["fuel", "shell|bp"],
-  ["clothing", "zara|зара"],
-  ["travel", "booking"],
-  ["entertainment", "steam"],
-  ["subscriptions", "disney"],
-];
-
-/** The category keys the names give: each must be in module categories' catalogue. */
-export const KEYWORD_CATEGORY_KEYS: readonly string[] = [...KEYWORDS, ...WHOLE_NAMES].map(([key]) => key);
-
-/** The words of a text as the dictionary compares them; «H&M» stays one word (the initials «H M» are not the shop). */
-function wordsOf(text: string): string[] {
-  return dictionaryText(text)
-    .replace(/(?<![\p{L}\p{N}])h&m(?![\p{L}\p{N}])/gu, "handm")
-    .split(/[^\p{L}\p{N}']+/u)
-    .filter((w) => w !== "");
-}
-
-/** Phrase (words joined by one space) to its key and its place in the table. */
-function phrases(
-  table: readonly (readonly [string, string])[],
-): ReadonlyMap<string, { key: string; at: number }> {
-  const out = new Map<string, { key: string; at: number }>();
-  for (const [key, entries] of table)
-    for (const entry of entries.split("|")) {
-      const phrase = wordsOf(entry).join(" ");
-      if (phrase !== "" && !out.has(phrase)) out.set(phrase, { key, at: out.size });
-    }
-  return out;
-}
-
-const PHRASES = phrases(KEYWORDS);
-const WHOLE = phrases(WHOLE_NAMES);
-const LONGEST_PHRASE = Math.max(...[...PHRASES.keys()].map((p) => p.split(" ").length));
 
 /** The key of the interest of a loan: only a charge (a negative amount) is one; a credited interest is income. */
 export const LOAN_INTEREST_KEY = "loan-interest";
@@ -323,17 +251,8 @@ export const LOAN_INTEREST_KEY = "loan-interest";
 /** BUD-01 FR 4: the system category key of a keyword of the merchant's text; null — none. */
 export function keyOfKeyword(text: string | null | undefined): string | null {
   if (text === null || text === undefined) return null;
-  const words = wordsOf(text);
-  const whole = WHOLE.get(words.filter((w) => !/^\p{N}+$/u.test(w)).join(" "));
-  if (whole !== undefined) return whole.key;
-  for (let length = Math.min(LONGEST_PHRASE, words.length); length > 0; length--) {
-    let found: { key: string; at: number } | undefined;
-    for (let from = 0; from + length <= words.length; from++) {
-      const match = PHRASES.get(words.slice(from, from + length).join(" "));
-      if (match !== undefined && (found === undefined || match.at < found.at)) found = match;
-    }
-    if (found !== undefined) return found.key;
-  }
+  const words = new Set(dictionaryText(text).split(/[^\p{L}\p{N}']+/u));
+  for (const [word, key] of KEYWORDS) if (words.has(word)) return key;
   return null;
 }
 
