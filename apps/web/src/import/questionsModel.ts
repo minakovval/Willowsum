@@ -51,6 +51,8 @@ export interface SignQuestion extends Base {
   readonly kind: "sign";
   readonly selected: SignAction;
   readonly rows: number;
+  /** The first rows asked about. */
+  readonly sample: readonly number[];
 }
 export interface DuplicatesQuestion extends Base {
   readonly kind: "duplicates";
@@ -161,6 +163,8 @@ export interface FileData {
   /** The file's row the date question's example stands in, if found. */
   readonly dateRow: number | null;
   readonly firstSign: number | null;
+  /** The rows with an unconfirmed sign (a page), shown in the question. */
+  readonly signRows: readonly number[];
   readonly decisions: readonly DecisionInput[];
 }
 
@@ -325,6 +329,7 @@ export function questionsOf(
         blocking: false,
         selected: review.signGroup.action === "flip-sign" ? "flip-sign" : "accept",
         rows: review.signGroup.rows,
+        sample: d.signRows,
       });
     const kept = d.duplicates.filter((x) => x.kind !== "repeat");
     if (kept.length > 0) {

@@ -49,6 +49,7 @@ import { ErrorRows } from "./errorRows.tsx";
 import { FilledRows, FillDialog, FillOffer } from "./FillAmount.tsx";
 import { fillChoiceOf } from "./fillAmount.ts";
 import { LeaveOutErrors, type LeaveOutHandle } from "./leaveOut.tsx";
+import { SignRows } from "./SignRows.tsx";
 import { TypedRowDialog, type TypingRow } from "./TypedRowDialog.tsx";
 import type { TypedRow } from "./typedFields.ts";
 import { TypedRows } from "./TypedRows.tsx";
@@ -570,15 +571,18 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         return frame(
           isolating(t, "importQ.sign.title", { file }, ["file"]),
           t("importQ.sign.text", { rows: rowsText(t, locale, q.rows) }),
-          group(
-            t("importQ.sign.title", { file }),
-            q.selected,
-            [
-              { value: "accept", label: t("importQ.sign.accept"), system: true },
-              { value: "flip-sign", label: t("importQ.sign.flip") },
-            ],
-            (v) => answer([decisionOf.sign(q.fileId, v as SignAction)]),
-          ),
+          <>
+            <SignRows batchId={batchId} fileId={q.fileId} sample={q.sample} asked={q.rows} />
+            {group(
+              t("importQ.sign.title", { file }),
+              q.selected,
+              [
+                { value: "accept", label: t("importQ.sign.accept"), system: true },
+                { value: "flip-sign", label: t("importQ.sign.flip") },
+              ],
+              (v) => answer([decisionOf.sign(q.fileId, v as SignAction)]),
+            )}
+          </>,
         );
       case "duplicates":
         return frame(

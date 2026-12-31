@@ -504,7 +504,7 @@ describe("IMP-08@main-flows AC9 — the sign of a group", () => {
     const group = await screen.findByRole("radiogroup", { name: /Знак сум/ });
     const [keep, flip] = within(group).getAllByRole("radio");
     expect(keep!.getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText(/Не підтверджено знак у 14 рядків/)).toBeTruthy();
+    expect(screen.getByText(/Знак не підтверджено: 14 рядків/)).toBeTruthy();
     fireEvent.click(flip!);
     await waitFor(() =>
       expect(posted(calls)).toEqual([
@@ -638,6 +638,20 @@ describe("IMP-17@main-flows FR 2: an answered mismatch offers only what the serv
     await waitFor(() => expect(within(group).getAllByRole("radio")).toHaveLength(count));
     expect(within(group).getByRole("radio", { name: /без оновлення залишку/ })).toBeTruthy();
     expect(within(group).queryAllByRole("radio", { name: /й оновити залишок/ })).toHaveLength(count - 1);
+  });
+});
+
+describe("IMP-08@main-flows AC9 — the sign question shows what it asks about", () => {
+  it("IMP-08@main-flows AC9: the rows of the sign question are shown with their date, name and amount", async () => {
+    const { client } = api({ rows: 300, signRows: 2 });
+    show(client);
+    const list = await screen.findByRole("list", { name: "Рядки з непідтвердженим знаком" });
+    await waitFor(() => expect(plain(list.textContent)).toContain("SILPO 14"));
+    expect(plain(list.textContent)).toContain("Рядок 14");
+    expect(plain(list.textContent)).toContain("5 квіт. 2024 р.");
+    expect(plain(list.textContent)).toMatch(/−38,10\s€/);
+    expect(screen.getByText(/Знак не підтверджено: 2 рядки\./)).toBeTruthy();
+    expect(screen.getByText(/Ще рядків: 1\./)).toBeTruthy();
   });
 });
 
