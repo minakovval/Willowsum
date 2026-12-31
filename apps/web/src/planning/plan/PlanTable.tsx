@@ -1,5 +1,6 @@
 import { useCallback, useId, useRef, useState } from "react";
 import {
+  currencySymbolOf,
   formatMoneyWhole,
   formatNumber,
   useI18n,
@@ -99,7 +100,8 @@ export function PlanTable({
         <thead>
           <tr>
             <th scope="col" className="plan-name">
-              {t("planning.plan.col.row")}
+              {/* Guide 5.3: the cells have no sign of their own; this cell stays in view while the grid scrolls. */}
+              {t("planning.plan.col.row", { currency: currencySymbolOf(locale, view.currency) })}
             </th>
             {view.months.map((m) => (
               <th

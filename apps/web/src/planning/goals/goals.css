@@ -529,7 +529,8 @@
   gap: var(--ws-space-3);
 }
 
-.goal-projection h3 {
+.goal-projection h3,
+.goal-projection-answer {
   margin: 0;
 }
 

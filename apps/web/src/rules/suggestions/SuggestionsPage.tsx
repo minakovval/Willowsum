@@ -230,7 +230,7 @@ function Body() {
     setDeleteError(undefined);
     const o = await deleteHistoryFile(api, run.batchId);
     setBusy(false);
-    if (!o.ok) return setDeleteError(t("rules.error.action"));
+    if (!o.ok) return setDeleteError(t("suggestions.history.delete.error"));
     setOpen({ kind: "none" });
     setTouched(new Map());
     setEdits(new Map());
