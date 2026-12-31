@@ -1,7 +1,15 @@
 import { cardOf } from "../categories/look.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { newIdempotencyKey } from "@willowsum/api-contract";
-import { formatLocaleOf, formatNumber, useI18n, useT, type MessageKey } from "@willowsum/i18n";
+import {
+  formatDate,
+  formatLocaleOf,
+  formatMoney,
+  formatNumber,
+  useI18n,
+  useT,
+  type MessageKey,
+} from "@willowsum/i18n";
 import {
   AmountField,
   Button,
@@ -41,6 +49,8 @@ import {
   receivedAtRate,
   saveTransaction,
   similarExists,
+  similarExpense,
+  type SimilarExpense,
   saveTransfer,
   tagNames,
   useFormChoices,
@@ -54,6 +64,7 @@ import {
   type TxStatus,
   type TxType,
 } from "./newTransaction.ts";
+import { counted } from "./format.ts";
 import "./newTransaction.css";
 
 export interface NewTransactionDialogProps {
@@ -142,6 +153,7 @@ function NewTransactionForm({
   const [partial, setPartial] = useState<Transaction | null>(null);
   // BUD-11@PoC FR 3: saved, and a transaction of the same date, amount and category was there before it.
   const [similar, setSimilar] = useState<Transaction | null>(null);
+  const [match, setMatch] = useState<SimilarExpense | null>(null);
 
   const accounts = choices.accounts.kind === "ready" ? (choices.accounts.items ?? []) : [];
   // The given account, else the first one, until the user picks another (the board shows a filled «Рахунок»).
@@ -348,6 +360,7 @@ function NewTransactionForm({
     setSent({ body, key });
     // BUD-11@PoC FR 3: asked before the save (so the new one is not its own match); the answer never stops the save.
     const hint = type === "expense" && (await similarExists(api, input));
+    setMatch(hint ? await similarExpense(api, input) : null);
     const result = await saveTransaction(api, input, key);
     setBusy(false);
     if (result.kind === "failed") {
@@ -401,7 +414,9 @@ function NewTransactionForm({
           },
           { label: t("newTx.done"), onClick: onClose, variant: "primary" },
         ]}
-      />
+      >
+        {match ? <SimilarDetail match={match} accounts={accounts} groups={choices.groups} /> : null}
+      </Dialog>
     );
   }
 
@@ -1167,5 +1182,41 @@ function TransferReceived({
         </p>
       ) : null}
     </>
+  );
+}
+
+/** Guide 9.5: which expense the hint speaks of — its name (a link to it), amount, date and account. */
+function SimilarDetail({
+  match: { item, more },
+  accounts,
+  groups,
+}: {
+  match: SimilarExpense;
+  accounts: readonly Account[];
+  groups: readonly CategoryGroup[];
+}) {
+  const { t, locale } = useI18n();
+  const category = groups.flatMap((g) => g.categories).find((c) => c.id === item.categoryId);
+  const name =
+    [item.merchantName, item.counterparty, item.description].find((text) => text?.trim()) ??
+    category?.name ??
+    t("accountCard.tx.noCounterparty");
+  const account = accounts.find((a) => a.id === item.accountId);
+  return (
+    <div className="newtx-similar">
+      <Link href={hrefFor(transactionPath(item.id))}>{name}</Link>
+      <span>
+        {[
+          formatMoney(locale, item.amount.amount, item.amount.currency),
+          formatDate(locale, item.date),
+          account?.number
+            ? t("select.account.masked", { name: account.name, last4: account.number.last4 })
+            : account?.name,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </span>
+      {more > 0 ? <span className="ws-muted">{counted(t, locale, "newTx.similarMore", more)}</span> : null}
+    </div>
   );
 }

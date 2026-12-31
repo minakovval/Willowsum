@@ -200,6 +200,66 @@ describe("BUD-11@poc FR 3: «Схожа витрата вже є» on save", () 
     expect(onClose).toHaveBeenCalled();
   });
 
+  const earlier = (id: string, over: Record<string, unknown> = {}) => ({
+    ...created({ accountId: WALLET, amount: eur("-25.00") }),
+    id,
+    counterparty: "Кав’ярня «Синтетична»",
+    categoryId: CAFES,
+    ...over,
+  });
+  const listed = (items: unknown[]): Reply => ({ status: 200, body: { items, count: items.length } });
+
+  async function hintWith(list: Reply) {
+    const api = fakeApi({
+      ...handlers({ status: 200, body: { similar: true } }),
+      "GET /v1/transactions": list,
+    });
+    render(
+      <I18nProvider initialLocale="uk">
+        <AuthApiProvider value={api.client}>
+          <NewTransactionDialog open onClose={vi.fn()} today={TODAY} />
+        </AuthApiProvider>
+      </I18nProvider>,
+    );
+    await addCafe();
+    const hint = await screen.findByRole("dialog", { name: "Схожа витрата вже є" });
+    return { hint, calls: api.calls, text: hint.textContent!.replace(/\s/g, " ") };
+  }
+
+  it("BUD-11@poc FR 3: the hint names the earlier expense — name linking to it, amount, date, account — read before the save", async () => {
+    const { hint, calls, text } = await hintWith(listed([earlier("earlier-1")]));
+    const link = within(hint).getByRole("link", { name: "Кав’ярня «Синтетична»" });
+    expect(link.getAttribute("href")).toBe("#/money/transactions/earlier-1");
+    expect(text).toContain("-25,00 € · 2 лист. 2026 р. · Гаманець".replace("-", "−"));
+    expect(text).not.toContain("і ще");
+    const read = calls.findIndex((c) => c.method === "GET" && c.path === "/v1/transactions");
+    expect(read).toBeGreaterThanOrEqual(0);
+    expect(read).toBeLessThan(calls.findIndex((c) => c.method === "POST"));
+  });
+
+  it("BUD-11@poc FR 3: several matches — the first and how many more; without a name, its category; rows the check does not count are left out", async () => {
+    const { hint, text } = await hintWith(
+      listed([
+        earlier("hidden", { hidden: true }),
+        earlier("other-currency", { amount: { amount: "-25.00", currency: "USD" } }),
+        earlier("earlier-1", { counterparty: null }),
+        earlier("earlier-2"),
+        earlier("earlier-3"),
+      ]),
+    );
+    expect(within(hint).getByRole("link", { name: "Кафе і ресторани" }).getAttribute("href")).toBe(
+      "#/money/transactions/earlier-1",
+    );
+    expect(text).toContain("і ще 2 такі витрати");
+  });
+
+  it("BUD-11@poc FR 3: when the list cannot be read or does not find it, the hint is as before", async () => {
+    const { hint, text } = await hintWith({ status: 503, body: { code: "MODULE_UNAVAILABLE" } });
+    expect(text).toContain("Транзакцію додано. Перевірте, чи це не повтор.");
+    expect(within(hint).queryByRole("link")).toBeNull();
+    expect(within(hint).getByRole("button", { name: "Відкрити транзакцію" })).toBeTruthy();
+  });
+
   it("BUD-11@poc EC1: the query carries the same date, amount and category the expense is saved with; no hint when the check fails — the save is never blocked", async () => {
     const seen: URL[] = [];
     const api = fakeApi({
