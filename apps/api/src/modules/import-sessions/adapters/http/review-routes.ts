@@ -112,6 +112,8 @@ const reviewRowSchema = z.object({
   bankStatus: z.enum(BANK_STATUSES).nullable(),
   /** IMP-02@import FR 10: the parser's flags of the row (`currency-withdrawn`, …); empty — none. */
   flags: z.array(z.string().meta(extensible)),
+  /** IMP-02 FR 10: the two currencies of a row that disagree, codes; absent — none. */
+  currencyMark: z.object({ text: z.string(), candidates: z.array(z.string()) }).optional(),
   /** ENG-06@engine FR 9: «≈ за курсом на <дата>» — the sum was calculated at this rate date from `original`. */
   byRate: z
     .object({
@@ -154,6 +156,9 @@ function presentRow(r: ReviewRow): z.input<typeof reviewRowSchema> {
     unread: r.issueDetail === "fee-basis" ? null : r.issueDetail,
     bankStatus: r.bankStatus,
     flags: [...r.flags],
+    ...(r.currencyMark
+      ? { currencyMark: { text: r.currencyMark.text, candidates: [...r.currencyMark.candidates] } }
+      : {}),
     accountPending: r.accountPending,
     account: r.account,
     fileRow: r.fileRow,
