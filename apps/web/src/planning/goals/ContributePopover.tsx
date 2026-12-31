@@ -41,6 +41,7 @@ export function ContributeButton({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [dateRefused, setDateRefused] = useState(false);
   const currency = goal.collected.currency;
 
   const close = () => {
@@ -52,12 +53,16 @@ export function ContributeButton({
     setDate(today);
   };
   // CMP-21@ds FR 6: an amount or another day typed here is asked about before the popover goes.
-  const dirty = open && (amount !== null || date !== today);
-  useBeforeUnload(dirty);
-  const requestClose = () => (dirty ? setAsking(true) : close());
-  const after = amount !== null ? afterContribution(goal, amount) : null;
-
   const dates = useRefusedDates();
+  const dirty = open && (amount !== null || date !== today || dates.any);
+  useBeforeUnload(dirty);
+  const requestClose = () => {
+    if (!dirty) return close();
+    // The popover goes while the question stands, and its date field with it: remember that a typed date was refused.
+    setDateRefused(dates.held());
+    setAsking(true);
+  };
+  const after = amount !== null ? afterContribution(goal, amount) : null;
 
   const submit = async () => {
     setTouched(true);
@@ -146,7 +151,7 @@ export function ContributeButton({
       <UnsavedDialog
         open={asking}
         subject="contribution"
-        canSave={amount !== null}
+        canSave={amount !== null && !dateRefused}
         busy={busy}
         error={failed ? <p>{t("planning.goals.contribute.error")}</p> : undefined}
         onKeep={() => setAsking(false)}
