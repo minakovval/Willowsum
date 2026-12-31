@@ -219,6 +219,8 @@
 
 .imr-grid thead th,
 .imr-grid thead td {
+  /* No cap of the original's cells here: the column grows to its role list. */
+  max-inline-size: none;
   position: static;
   background: var(--ws-surface-300);
 }

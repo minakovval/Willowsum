@@ -241,6 +241,10 @@ test("IMP-06@main-flows FR 1: the role list shows the chosen part of the date wh
     return short;
   });
   expect(cut, "pixels of the selected role that do not fit").toBeLessThanOrEqual(1);
+  const over = await select.evaluate(
+    (e) => e.getBoundingClientRect().right - e.closest("th, td")!.getBoundingClientRect().right,
+  );
+  expect(over, "pixels the role list runs out of its column").toBeLessThanOrEqual(0);
   await page.screenshot({ path: shot("part-1280") });
 });
 
