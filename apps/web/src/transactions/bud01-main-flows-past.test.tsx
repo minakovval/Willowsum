@@ -167,7 +167,7 @@ const pickFood = async (dialog: HTMLElement) => {
 };
 
 const box = (dialog: HTMLElement) =>
-  within(dialog).getByRole("checkbox", { name: /Змінити й у .*\sуже розібраних/ }) as HTMLInputElement;
+  within(dialog).getByRole("checkbox", { name: /Змінити й у .*\sуже розібран/ }) as HTMLInputElement;
 const remember = (dialog: HTMLElement) => within(dialog).getByRole("checkbox", { name: /Запам’ятати/ });
 
 describe("BUD-01@main-flows FR 3: «Змінити й у N уже розібраних»", () => {
@@ -416,6 +416,18 @@ describe("BUD-01@main-flows FR 3: what the N already sorted transactions are", (
     await showList(dialog);
     expect(rowsOf(dialog)).toHaveLength(100);
     expect(within(dialog).getByText(/Показано 100\sнайновіших із 137/)).toBeTruthy();
+  });
+
+  it.each([
+    [1, /Змінити й у 1\sуже розібраній транзакції «Сільпо»/, "Зараз у неї така категорія:"],
+    [2, /Змінити й у 2\sуже розібраних транзакціях «Сільпо»/, "Зараз у них такі категорії:"],
+    [5, /Змінити й у 5\sуже розібраних транзакціях «Сільпо»/, "Зараз у них такі категорії:"],
+    [21, /Змінити й у 21\sуже розібраній транзакції «Сільпо»/, "Зараз у них такі категорії:"],
+  ])("BUD-01@main-flows FR 3: the words agree with N = %i", async (n, label, now) => {
+    show(detail(), { [MATCHES]: found([[HOME, n]]) });
+    const dialog = await openDialog();
+    expect(await within(dialog).findByRole("checkbox", { name: label })).toBeTruthy();
+    expect(within(dialog).getByRole("list", { name: now })).toBeTruthy();
   });
 
   it("BUD-01@main-flows FR 3: no others — no summary and no list", async () => {
