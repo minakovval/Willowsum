@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { layers } from "../tokens/elevation.ts";
 import {
   asDesignV1,
   colorValue,
@@ -159,6 +160,16 @@ describe("CMP-20@ds Toast", () => {
     // design v1: still bottom left, with the popover shadow.
     expect(rule(".ws-toast", v1)["inset-inline-start"]).toBeDefined();
     expect(rule(".ws-toast", v1)["box-shadow"]).toBe("var(--ws-shadow-popover)");
+  });
+
+  it("CMP-20@ds FR 4, AC11: in the stack the success stands above an open error, whichever was raised first", () => {
+    expect(rule('.ws-toast-stack > .ws-toast[data-tone="error"]')["order"]).toBe("1");
+  });
+
+  it("CMP-20@ds FR 5 (issue 2719): while a popover is open the messages lie under its layer", () => {
+    expect(rule(":root:has(.ws-popover) .ws-toast-stack")["z-index"]).toBe("var(--ws-layer-sticky)");
+    expect(layers["layer-sticky"]).toBeLessThan(layers["layer-tooltip"]);
+    expect(rule(".ws-popover")["z-index"]).toBe("var(--ws-layer-tooltip)");
   });
 
   it("CMP-20@ds FR2: an 18 px symbol without a circle; the action has no underline, weight 500", () => {

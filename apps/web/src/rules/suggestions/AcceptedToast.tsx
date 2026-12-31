@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { formatDate, useI18n } from "@willowsum/i18n";
-import { Toast } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { POLL_MS } from "../../transactions/bulk.ts";
 import { UNDO_KEYS, useUndoToastKeys } from "../../toast/useUndoToastKeys.ts";
 import type { Run } from "../api.ts";
 import { announceAccepted, RULES_CHANGED, useAcceptedNotice, type AcceptedNotice } from "./acceptedNotice.ts";
+import { AppToast } from "../../toast/AppToast.tsx";
 
 /**
  * BUD-21@main-flows FR 11, AC13, AC14: the toast after «Прийняти N правил» — how many rules were accepted and how many
@@ -108,7 +108,7 @@ function Shown({ notice }: { notice: AcceptedNotice }) {
                 : []),
             ].join(" ");
   return (
-    <Toast
+    <AppToast
       text={text}
       tone={failed ? "error" : "success"}
       closeLabel={t("shell.close")}

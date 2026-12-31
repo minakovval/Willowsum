@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, type RefObject } from "react";
+import { isReplacingUnfocused } from "./AppToast.tsx";
 
 /** Shortcuts of «Відмінити» (CMP-20 «Клавіатура», DS-03@PoC AC10, WCAG 2.1.1): Ctrl/Cmd+Z undoes, F6 moves the focus to the toast. */
 export const UNDO_KEYS = "Control+Z Meta+Z";
@@ -27,6 +28,7 @@ export function useUndoToastKeys(active: boolean): UndoToastKeys {
   const returnTo = useRef<HTMLElement | null>(null);
   /** Gives the focus back after the toast closes, if it was on the toast (or the page lost it). */
   const giveFocusBack = useCallback(() => {
+    if (isReplacingUnfocused()) return;
     const active = document.activeElement;
     const inToast = active instanceof HTMLElement && active.closest(".ws-toast") !== null;
     const lost = active === null || active === document.body;

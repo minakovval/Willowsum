@@ -7,7 +7,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Banner, Button, PeriodPicker, Skeleton, StatusMark, Toast, useDesign } from "@willowsum/ui";
+import { Banner, Button, PeriodPicker, Skeleton, StatusMark, useDesign } from "@willowsum/ui";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { PlanEmpty } from "./PlanEmpty.tsx";
@@ -34,6 +34,7 @@ import {
   type Money,
 } from "./budget/model.ts";
 import { pageFrame, WithSpaceToday } from "../space/today.tsx";
+import { AppToast } from "../toast/AppToast.tsx";
 
 const subscribe = (onChange: () => void) => {
   window.addEventListener("hashchange", onChange);
@@ -210,7 +211,7 @@ function BudgetPageBody({ today }: { today: string }) {
         </PlanGrid>
       </BudgetShell>
       {toast ? (
-        <Toast
+        <AppToast
           key={toast.key}
           text={toast.text}
           tone={toast.tone}
