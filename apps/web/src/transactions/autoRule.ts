@@ -81,6 +81,16 @@ export const announceAutoRule = (notice: AutoRuleNotice | null): void => {
   current = notice ? { notice, serial: ++serial } : null;
   listeners.forEach((l) => l());
 };
+
+/** Counts the ended sessions: an answer that comes after the end belongs to the previous account. */
+let session = 0;
+export const autoRuleSession = (): number => session;
+/** A session ended (ACC-04@PoC AC3, FR 3): the message names a merchant and a category of the ended session. */
+export function forgetAutoRule(): void {
+  session += 1;
+  announceAutoRule(null);
+}
+
 export const useAutoRuleNotice = () =>
   useSyncExternalStore(
     (l) => {

@@ -150,12 +150,15 @@ export function ReviewQueue() {
     if (groups.kind === "ready")
       setBase((b) => (b.kind === "ready" ? { kind: "ready", data: { ...b.data, groups: groups.data } } : b));
   }, [api]);
+  /** The categories as last read: a confirmation started before «Нова категорія» still names the new one. */
+  const lastRead = useRef<Categories | null>(null);
   const reloadCategories = useCallback(async () => {
     const categories = await loadCategories(api);
-    if (categories.kind === "ready")
-      setBase((b) =>
-        b.kind === "ready" ? { kind: "ready", data: { ...b.data, categories: categories.data } } : b,
-      );
+    if (categories.kind !== "ready") return;
+    lastRead.current = categories.data;
+    setBase((b) =>
+      b.kind === "ready" ? { kind: "ready", data: { ...b.data, categories: categories.data } } : b,
+    );
   }, [api]);
 
   const reloadCount = useCallback(() => void reloadGroups(), [reloadGroups]);
@@ -170,7 +173,9 @@ export function ReviewQueue() {
       autoRuleText(
         t,
         made,
-        (base.kind === "ready" ? base.data.categories.byId.get(made.change.categoryId)?.name : null) ?? "—",
+        lastRead.current?.byId.get(made.change.categoryId)?.name ??
+          (base.kind === "ready" ? base.data.categories.byId.get(made.change.categoryId)?.name : null) ??
+          "—",
       ),
     [t, base],
   );
@@ -371,7 +376,8 @@ export function ReviewQueue() {
                   if (Date.now() >= undoable.until) return show(t("bulk.error.title"), undefined, "error");
                   const back = await undoBulk(api, undoable.ids);
                   if (back.restored > 0) confirmed(-back.restored);
-                  const ruleKept = made !== null && !(await undoAutoRule(api, made));
+                  // The rule goes back only with the decision: after a failed undo the category stays, and its rule too.
+                  const ruleKept = made !== null && !back.failure && !(await undoAutoRule(api, made));
                   await reloadGroups();
                   // The first undo passed and a later one failed: the group is back, its category is not.
                   if (back.failure && back.undone > 0)
@@ -729,7 +735,9 @@ function GroupItem({
     if (!confirmedAll.ok) {
       // The rule is already there: say so even though the group was not confirmed.
       if (made) onRule(made);
-      return fail(confirmedAll);
+      fail(confirmedAll);
+      if (limit) setError(`${failureText(t, confirmedAll)}. ${t("autoRule.limit")}`);
+      return;
     }
     const changed = confirmedAll.data.reduce((n, r) => n + r.changed, 0);
     await onConfirmed(changed, [...setReports, ...confirmedAll.data], { made, limit });
@@ -1213,8 +1221,9 @@ function CardsView({
       );
       return;
     }
-    // The rule is already made even when the confirmation is refused below.
+    // The rule is already made (or refused at the limit) even when the confirmation is refused below.
     if (made) onRule(made);
+    else if (limit) show(t("autoRule.limit"));
     if (o.kind === "problem" && o.problem.code === "VERSION_CONFLICT") {
       // FR 7, AC5: refused; the card shows what the transaction is now, and «Транзакцію змінено, перевірте ще раз».
       const fresh = await reloadCard(api, card);

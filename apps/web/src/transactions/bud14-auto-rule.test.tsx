@@ -267,6 +267,48 @@ describe("BUD-14@poc FR 20: the transaction details", () => {
     expect(button.getAttribute("aria-disabled")).not.toBe("true");
   });
 
+  it("BUD-14@poc FR 20: a rule «Переказ» of the merchant is not its category rule, even when switched off", async () => {
+    const TRANSFER = "00000000-0000-4000-8000-0000000000c5";
+    const categories = JSON.parse(JSON.stringify(CATEGORIES)) as {
+      status: 200;
+      body: { groups: unknown[] };
+    };
+    categories.body.groups.push({
+      id: "g2",
+      systemKey: null,
+      kind: "service",
+      name: "Службові",
+      renamed: false,
+      tone: colors["chart-cat-1"].light,
+      categories: [{ ...cat(TRANSFER, "Переказ"), groupId: "g2", kind: "service", systemKey: "transfer" }],
+    });
+    const conditions = [{ field: "merchant", operator: "contains", value: "Сільпо" }];
+    const api = await open([{ id: RULE, conditions, categoryId: TRANSFER, accountIds: [], enabled: false }], {
+      "GET /v1/categories": categories,
+    });
+    await pick(/Продукти/);
+    expect(await screen.findByText(HINT)).toBeTruthy();
+    expect(calls(api, "POST", "/v1/category-rules/matches")[0]!.body).toEqual({
+      conditions: [{ field: "merchant", operator: "equals", value: "Сільпо" }],
+    });
+  });
+
+  it("BUD-14@poc FR 20: with no name of the merchant known here the server is still asked for its rule", async () => {
+    const api = fakeApi({
+      "GET /v1/categories": CATEGORIES,
+      [`PUT /v1/transactions/${TX}/category`]: put(),
+    });
+    const nameless = { ...detail, transaction: { ...detail.transaction, counterparty: null } };
+    wrap(api, <Card data={nameless} reload={() => undefined} replace={() => undefined} />);
+    fireEvent.click(screen.getByRole("button", { name: "Змінити категорію" }));
+    fireEvent.click(within(await pick(/Продукти/)).getByRole("button", { name: "Зберегти" }));
+    await waitFor(() =>
+      expect(calls(api, "PUT", `/v1/transactions/${TX}/category`).map((c) => c.body)).toEqual([
+        { categoryId: FOOD, merchantRule: "auto" },
+      ]),
+    );
+  });
+
   it("BUD-14@poc FR 20: a long merchant is cut to 40 characters with «…» in the message", async () => {
     const long = "Крамниця господарчих та садових товарів біля вокзалу номер сім";
     await save(made("created", long));
@@ -302,7 +344,7 @@ describe("BUD-14@poc AC32: the pencil of «До розбору»", () => {
     undo: { available: true, until: "2099-01-01T00:00:00Z" },
   });
 
-  function groups() {
+  function groups(over: Parameters<typeof fakeApi>[0] = {}) {
     return fakeApi({
       "GET /v1/categories": CATEGORIES,
       "GET /v1/accounts": { status: 200, body: { items: [] } },
@@ -345,8 +387,73 @@ describe("BUD-14@poc AC32: the pencil of «До розбору»", () => {
       },
       [`POST /v1/transactions/${TX}/category-rule`]: { status: 200, body: { autoRule: made() } },
       [`DELETE /v1/category-rules/${RULE}`]: { status: 200, body: { deleted: true } },
+      ...over,
     });
   }
+
+  const pickForGroup = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: /Сільпо/, expanded: false }));
+    fireEvent.click(await screen.findByRole("button", { name: "Змінити категорію" }));
+    await pick(/Продукти/);
+  };
+
+  it("BUD-14@poc AC32: a failed «Відмінити» of a group keeps the rule with the category it left", async () => {
+    const api = groups({ "POST /v1/bulk-actions/b2/undo": { status: 500, body: {} } });
+    wrap(api, <ReviewQueue />);
+    await pickForGroup();
+    await waitFor(() => expect(toastText()).toContain("Створено правило"));
+    const reads = () => calls(api, "GET", "/v1/transaction-review/merchant-groups").length;
+    const before = reads();
+    fireEvent.click(undoButton());
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    await waitFor(() => expect(document.querySelector(".ws-toast")).toBeTruthy());
+    expect(calls(api, "DELETE", `/v1/category-rules/${RULE}`)).toHaveLength(0);
+  });
+
+  it("BUD-14@poc AC33: a group whose confirmation failed still says the rule was not made at the limit", async () => {
+    const api = groups({
+      "POST /v1/bulk-actions": (call) => {
+        const { action } = call.body as { action: string };
+        return action === "transactions.set-category"
+          ? { status: 201, body: report(action) }
+          : { status: 500, body: {} };
+      },
+      [`POST /v1/transactions/${TX}/category-rule`]: {
+        status: 200,
+        body: { autoRule: { result: "limit", ruleId: null, change: null } },
+      },
+    });
+    wrap(api, <ReviewQueue />);
+    await pickForGroup();
+    expect(await screen.findByText(/але правило не створено/)).toBeTruthy();
+  });
+
+  it("BUD-14@poc AC33: a card whose confirmation failed still says the rule was not made at the limit", async () => {
+    const api = fakeApi({
+      "GET /v1/categories": CATEGORIES,
+      "GET /v1/accounts": { status: 200, body: { items: [] } },
+      "GET /v1/transaction-review": { status: 200, body: { count: 1 } },
+      "GET /v1/transaction-review/merchant-groups": { status: 404, body: { code: "FEATURE_DISABLED" } },
+      "GET /v1/transactions": {
+        status: 200,
+        body: { items: [{ ...item, category: null }], nextCursor: null },
+      },
+      [`GET /v1/transactions/${TX}/category`]: {
+        status: 200,
+        body: { transactionId: TX, categoryId: HOME, source: "dictionary" },
+      },
+      [`PUT /v1/transactions/${TX}/category`]: put({
+        result: "limit",
+        ruleId: null,
+        change: null,
+      }) as Exclude<Reply, "network">,
+      [`POST /v1/transactions/${TX}/review/confirm`]: { status: 500, body: {} },
+    });
+    wrap(api, <ReviewQueue />);
+    fireEvent.click(await screen.findByRole("button", { name: "Змінити категорію" }));
+    await pick(/Продукти/);
+    await waitFor(() => expect(toastText()).toContain("але правило не створено"));
+  });
 
   it("BUD-14@poc AC32: a group — one rule for its merchant, one message and one «Відмінити» that takes back both", async () => {
     const api = groups();
@@ -407,5 +514,48 @@ describe("BUD-14@poc AC32: the pencil of «До розбору»", () => {
       { categoryId: HOME },
     ]);
     expect(calls(api, "POST", `/v1/transactions/${TX}/review/reopen`)).toHaveLength(1);
+  });
+  it("BUD-14@poc FR 20: a category created in the pencil is named in the message", async () => {
+    const NEW = "00000000-0000-4000-8000-0000000000c9";
+    let created = false;
+    const card = { ...item, category: null };
+    const rule = { ...made(), change: { ...made().change, categoryId: NEW } };
+    const api = fakeApi({
+      "GET /v1/categories": () => {
+        const c = JSON.parse(JSON.stringify(CATEGORIES)) as {
+          status: 200;
+          body: { groups: { categories: unknown[] }[] };
+        };
+        if (created) c.body.groups[0]!.categories.push(cat(NEW, "Нова"));
+        return c;
+      },
+      "POST /v1/categories": () => {
+        created = true;
+        return { status: 201, body: cat(NEW, "Нова") };
+      },
+      "GET /v1/accounts": { status: 200, body: { items: [] } },
+      "GET /v1/transaction-review": { status: 200, body: { count: 1 } },
+      "GET /v1/transaction-review/merchant-groups": { status: 404, body: { code: "FEATURE_DISABLED" } },
+      "GET /v1/transactions": { status: 200, body: { items: [card], nextCursor: null } },
+      [`GET /v1/transactions/${TX}/category`]: {
+        status: 200,
+        body: { transactionId: TX, categoryId: HOME, source: "dictionary" },
+      },
+      [`PUT /v1/transactions/${TX}/category`]: {
+        status: 200,
+        body: { transactionId: TX, categoryId: NEW, source: "manual", autoRule: rule },
+      },
+      [`POST /v1/transactions/${TX}/review/confirm`]: { status: 200, body: { ...item, version: 2 } },
+    });
+    wrap(api, <ReviewQueue />);
+    fireEvent.click(await screen.findByRole("button", { name: "Змінити категорію" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(await waitFor(() => dialog.querySelector<HTMLElement>("button[aria-haspopup]")!));
+    fireEvent.click(await screen.findByText(/Нова категорія/));
+    const form = await screen.findByRole("dialog");
+    fireEvent.change(within(form).getAllByRole("textbox")[0]!, { target: { value: "Нова" } });
+    fireEvent.click(within(form).getByRole("button", { name: /Створити|Зберегти|Додати/ }));
+    await waitFor(() => expect(toastText()).toContain("Створено правило"));
+    expect(toastText()).toContain("Сільпо → Нова");
   });
 });

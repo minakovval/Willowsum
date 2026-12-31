@@ -15,7 +15,13 @@ import {
 import type { ApiClient } from "@willowsum/api-contract";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import type { ConditionIn } from "../rules/api.ts";
-import { announceAutoRule, madeRule, rulesChanged, type AutoRuleNotice } from "./autoRule.ts";
+import {
+  announceAutoRule,
+  autoRuleSession,
+  madeRule,
+  rulesChanged,
+  type AutoRuleNotice,
+} from "./autoRule.ts";
 import { changeFailure, type Transaction } from "./api.ts";
 import { CategoryPast, type PastMatches } from "./CategoryPast.tsx";
 import type { CategorySource } from "./detail.ts";
@@ -262,7 +268,7 @@ export function MerchantDialog({
 
 /**
  * «Змінити категорію» (BUD-01@PoC FR 5, BUD-14@PoC FR 20; rule 6): the picker of «До розбору». The server makes the
- * merchant's rule by itself after a change (a message with «Скасувати»); «Змінити й у N уже розібраних»
+ * merchant's rule by itself after a change (a message with «Відмінити»); «Змінити й у N уже розібраних»
  * (BUD-01@main-flows FR 3) applies that rule to the past too — the server skips the manual and «з файлу» ones; undo in
  * 7 days.
  */
@@ -299,6 +305,8 @@ export function CategoryChangeDialog({
   const close = () => (saved ? finish() : onClose());
   /** The message of the rule waits for the dialog to close: behind a modal it could not be reached. */
   const notice = useRef<AutoRuleNotice | null>(null);
+  /** The dialog's session: an answer that comes after its end is not told to the next account. */
+  const [session] = useState(autoRuleSession);
   /**
    * The other transactions of the merchant the rule matches (BUD-01@main-flows FR 3): their number N and what they are;
    * "loading" and "error" — not known, so nothing is said about them.
@@ -376,7 +384,7 @@ export function CategoryChangeDialog({
       : ((typeof categories === "string" ? undefined : categories.byId.get(id)?.name) ?? "—");
 
   const finish = () => {
-    if (notice.current) announceAutoRule(notice.current);
+    if (notice.current && session === autoRuleSession()) announceAutoRule(notice.current);
     notice.current = null;
     onSaved();
   };
@@ -391,7 +399,8 @@ export function CategoryChangeDialog({
         // The switch is an explicit choice: the merchant's rule is made or changed even when the category stays.
         body: {
           categoryId: chosen,
-          ...(rulesOn && merchant ? { merchantRule: past ? "always" : "auto" } : {}),
+          // Also with no name known here (the merchant not read): the server knows the merchant, if there is one.
+          ...(rulesOn ? { merchantRule: past ? "always" : "auto" } : {}),
         },
       }),
     );
@@ -557,13 +566,20 @@ async function merchantRuleNow(
   api: ApiClient,
   merchant: string,
 ): Promise<{ readonly conditions: ConditionIn[]; readonly off: boolean } | null> {
-  const o = await outcome(api.GET("/v1/category-rules"));
-  if (!o.ok) return null;
+  const [o, categories] = await Promise.all([outcome(api.GET("/v1/category-rules")), loadCategories(api)]);
+  if (!o.ok || categories.kind !== "ready") return null;
+  // BUD-21 FR 16: a rule «Переказ» only flags; the server never takes it for the merchant's category rule.
+  const transfer = new Set(
+    categories.data.groups
+      .filter((g) => g.kind === "service")
+      .flatMap((g) => g.categories.filter((c) => c.systemKey === "transfer").map((c) => c.id)),
+  );
   const fold = (s: string) => s.trim().toLocaleLowerCase("uk");
   const own = o.data.items.filter((r) => {
     const [c, ...more] = r.conditions;
     return (
       r.accountIds.length === 0 &&
+      !transfer.has(r.categoryId) &&
       more.length === 0 &&
       c?.field === "merchant" &&
       (c.operator === "equals" || c.operator === "contains") &&
