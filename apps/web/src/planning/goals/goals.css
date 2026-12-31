@@ -118,7 +118,7 @@
   gap: var(--ws-space-3);
 }
 
-/* «Видалити» stands apart from «Закрити без витрати» (#2736). */
+/* «Видалити» stands apart from «Закрити без витрати». */
 .goal-card-head > :last-child {
   margin-inline-start: var(--ws-space-4);
 }
