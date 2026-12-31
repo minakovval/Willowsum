@@ -449,7 +449,7 @@ describe("BUD-14@poc FR 7, EC5 (#504): a part that rolled back after its tags �
     expect((await runs(space))[0]).toMatchObject({ status: "undone", undo: { notRestored: 1 } });
   });
 
-  it("BUD-14@poc FR 7, FR 18, EC5 (#504): «Застосувати правила до транзакцій без категорії» — a part that rolled back, then a category set by hand: «Відмінити» takes the tags off", async () => {
+  it("BUD-14@poc FR 7, FR 18, EC5 (#504): «Поставити категорії транзакціям без категорії» — a part that rolled back, then a category set by hand: «Відмінити» takes the tags off", async () => {
     const { space, ids } = await threePurchases();
     await createRule(space, "Synth Fragile", ["крихке"]);
     stop.add = 1;
