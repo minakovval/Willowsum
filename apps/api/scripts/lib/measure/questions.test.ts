@@ -13,23 +13,25 @@ import {
   checkQuestions,
   isPrinted,
   measureQuestions,
+  pack,
   questionsOf,
   rewriteQuestions,
   textOf,
   totalsLine,
+  unpack,
   walk,
   type Ask,
   type FileQuestions,
   type Question,
-  type QuestionsBaseline,
   type Step,
+  type StoredEntry,
   type Walked,
 } from "./questions.ts";
 import type { ReadOperation } from "./reading.ts";
 
 const corpus = fileURLToPath(new URL("../../../import-corpus/", import.meta.url));
 const baselinePath = `${corpus}questions-baseline.json`;
-const WRITE = process.env.WS_QUESTIONS_BASELINE === "write";
+const WRITE = !process.env.CI && process.env.WS_QUESTIONS_BASELINE === "write";
 
 const openSet = (): Walked[] =>
   checkCorpus(`${corpus}files`)
@@ -222,16 +224,19 @@ const synthetic = (): Walked[] =>
     input: { accountKind: "current", previousStatement: null, memory: null, uploadDate: "2026-04-10" },
   }));
 
-type Sets = Readonly<Record<"open" | "synthetic", QuestionsBaseline>>;
+type Sets = Readonly<Record<"open" | "synthetic", Readonly<Record<string, StoredEntry>>>>;
 const stored = (): Sets => JSON.parse(readFileSync(baselinePath, "utf8")) as Sets;
+const each = <A, B>(of: Readonly<Record<string, A>>, to: (a: A) => B): Record<string, B> =>
+  Object.fromEntries(Object.entries(of).map(([file, a]) => [file, to(a)]));
 
 async function against(set: keyof Sets, files: readonly Walked[]): Promise<string[]> {
   const now = await measureQuestions(files);
   console.log(totalsLine(set, now));
   const base = stored();
-  if (!WRITE) return checkQuestions(base[set], now);
-  const { refused, written } = rewriteQuestions(base[set], now);
-  if (refused.length === 0) writeFileSync(baselinePath, prettyJson({ ...base, [set]: written }));
+  const known = each(base[set], unpack);
+  if (!WRITE) return checkQuestions(known, now);
+  const { refused, written } = rewriteQuestions(known, now);
+  if (refused.length === 0) writeFileSync(baselinePath, prettyJson({ ...base, [set]: each(written, pack) }));
   return [...refused];
 }
 
@@ -350,6 +355,23 @@ describe("the checker of the questions, on fake engines", () => {
       written: { "a.csv": { ...now, rows: "№18" } },
     });
     expect(rewriteQuestions({ "a.csv": now }, { "a.csv": was }).refused).toEqual(["a.csv: questions 1 → 2"]);
+  });
+
+  it("ENG-12@engine FR 4: the baseline holds only what differs from the default", () => {
+    const full = {
+      questions: 2,
+      contradicted: ["amount"],
+      currency: "not-first" as const,
+      noAnswer: ["delimiter"],
+      wrong: ["date" as const],
+      notRead: true,
+      rows: "№18",
+    };
+    expect(pack(good)).toEqual({ questions: 0 });
+    expect(unpack(pack(good))).toEqual(good);
+    expect(pack(full)).toEqual(full);
+    expect(unpack(pack(full))).toEqual(full);
+    expect(() => unpack({ questions: 0, wrnog: ["date"] } as StoredEntry)).toThrow("no key «wrnog»");
   });
 
   it("ENG-12@engine FR 4: a known defect names its plan row", () => {

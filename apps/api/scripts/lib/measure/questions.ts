@@ -213,6 +213,33 @@ export interface Entry extends FileQuestions {
 
 export type QuestionsBaseline = Readonly<Record<string, Entry>>;
 
+/** An entry as the baseline file holds it: the count, and only what differs from a file with nothing to tell. */
+export type StoredEntry = Pick<Entry, "questions"> & Partial<Omit<Entry, "questions">>;
+
+const EMPTY: Omit<Entry, "questions" | "rows"> = {
+  contradicted: [],
+  currency: null,
+  noAnswer: [],
+  wrong: [],
+  notRead: false,
+};
+
+export function pack(entry: Entry): StoredEntry {
+  const told = Object.entries(entry).filter(
+    ([key, value]) =>
+      key === "questions" || JSON.stringify(value) !== JSON.stringify(EMPTY[key as keyof typeof EMPTY]),
+  );
+  return Object.fromEntries(told) as unknown as StoredEntry;
+}
+
+/** The defaults filled back in. A key the entry does not have throws: a typo must not read as «no defect». */
+export function unpack(stored: StoredEntry): Entry {
+  for (const key of Object.keys(stored))
+    if (key !== "questions" && key !== "rows" && !Object.hasOwn(EMPTY, key))
+      throw new Error(`the baseline knows no key «${key}»`);
+  return { ...EMPTY, ...stored };
+}
+
 /** A file not read asks nothing: it is kept in the baseline and needs no plan row here. */
 export const hasDefect = (e: FileQuestions): boolean =>
   e.currency !== null || e.contradicted.length + e.noAnswer.length + e.wrong.length > 0;
