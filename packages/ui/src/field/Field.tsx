@@ -16,7 +16,7 @@ import { formatCompactNumber } from "../amount/compact.ts";
 import { currencyPlaces, displayAmount, editAmount, amountInPlaces, type AmountProblem } from "./amount.ts";
 import { findAmountInPaste, oneLine, readAmountText } from "./amountText.ts";
 import { FieldError } from "./FieldError.tsx";
-import { limitName, nameLength } from "./graphemes.ts";
+import { nameLength, overLimit } from "./graphemes.ts";
 import { useCurrencyZone, type CurrencyChoice } from "./CurrencyZone.tsx";
 
 export interface FieldProps {
@@ -46,11 +46,11 @@ export interface FieldProps {
   /** Inside the field on the right in `ink-muted`: the unit or currency. Read after the label. */
   suffix?: ReactNode;
   /**
-   * The limit of the text. With `counter` (names: 40) the characters are counted as the servers count them (code
-   * points, DS-03@PoC FR 13), and a character is never cut in half: a 41st is not added, a longer paste keeps its
-   * first 40. Without it the limit is a technical one (the 200 characters the server takes for a search) in UTF-16
-   * units: nothing is cut (CMP-02@ds FR 15) — the field keeps the whole text and says it is too long, and the
-   * consumer does not send it.
+   * The limit of the text. Nothing is ever cut (CMP-02@ds FR 15, DS-05@PoC FR 12): the field keeps the whole text
+   * and says it is too long, and the consumer does not send it. With `counter` (names: 40) the characters are counted
+   * as the servers count them (code points, DS-03@PoC FR 13), the counter shows the excess and the error says by how
+   * much to shorten. Without it the limit is a technical one (the 200 characters the server takes for a search) in
+   * UTF-16 units.
    */
   maxLength?: number | undefined;
   /** With `maxLength`: the counter «32 / 40» inside the field on the right. */
@@ -175,14 +175,18 @@ function FieldView({
   const abbreviated = !fits && !!short;
   const { triggerProps, tooltip } = useTooltip(full ?? text, !fits);
   const showCounter = counter && maxLength !== undefined;
+  const over = showCounter ? overLimit(text, maxLength) : 0;
   const shownError =
     error ||
-    (maxLength !== undefined && !showCounter && text.length > maxLength
-      ? t("field.error.tooLong", {
-          count: formatNumber(locale, String(text.length)),
-          max: formatNumber(locale, String(maxLength)),
-        })
-      : null);
+    (over > 0
+      ? t("field.error.over", { field: label, over: formatNumber(locale, String(over)) })
+      : maxLength !== undefined && !showCounter && text.length > maxLength
+        ? t("field.error.tooLong", {
+            field: label,
+            count: formatNumber(locale, String(text.length)),
+            max: formatNumber(locale, String(maxLength)),
+          })
+        : null);
   const invalid = !!shownError;
   const state = disabled ? "disabled" : readOnly ? "readonly" : invalid ? "error" : "default";
 
@@ -292,9 +296,8 @@ function FieldView({
             triggerProps?.["aria-describedby"],
           )}
           onChange={(e) => {
-            // A counted name has no `maxlength` attribute: the browser counts UTF-16 units and would stop a name of
-            // flags at 10 (the servers count code points: 20).
-            onText?.(showCounter ? limitName(text, e.target.value, maxLength) : e.target.value);
+            // No `maxlength` attribute: it would cut a paste, and the browser counts UTF-16 units.
+            onText?.(e.target.value);
           }}
           onPaste={onPaste}
           onFocus={focus}
@@ -418,7 +421,7 @@ export function AmountField({
   const [problem, setProblem] = useState<AmountProblem | null>(() =>
     initialText === undefined ? null : readAmountText(initialText, locale, places, currency).problem,
   );
-  /** «Взято з вставленого: …» until the person changes the text. */
+  /** «Взято зі вставленого: …» until the person changes the text. */
   const [taken, setTaken] = useState<string | null>(null);
   // A new currency checks the amount again against its digits (FIN-01 FR 3): «1200,5» stops being valid for JPY,
   // «1,234» refused for EUR becomes valid for KWD, «1200.50» becomes «1200». The value never keeps the old digits.

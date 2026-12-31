@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { useI18n } from "@willowsum/i18n";
 import { AmountField, Button, DateField, Field, Icon, IconButton, Select } from "@willowsum/ui";
@@ -84,6 +84,7 @@ function ScenarioPanel({
   const currency = debt.balance.currency;
   const result: Scenario | null = calc.kind === "ready" ? calc.data : calc.kind === "idle" ? null : calc.last;
   const busy = calc.kind === "loading";
+  const whyOffId = useId();
   const hasExtra = a.extra !== null && new Decimal(a.extra).gt(0);
   const card = isCard(debt);
   // A card's own amount is its base: a new amount alone is no scenario beside it (the server's base takes it too).
@@ -205,6 +206,7 @@ function ScenarioPanel({
                 type="checkbox"
                 checked={a.addPlanned && hasExtra}
                 disabled={!hasExtra}
+                aria-describedby={hasExtra ? undefined : whyOffId}
                 onChange={(e) => set({ addPlanned: e.target.checked })}
               />
               <span>
@@ -212,6 +214,11 @@ function ScenarioPanel({
                 <span className="ws-muted debts-small">{t("debts.plan.addPlannedHint")}</span>
               </span>
             </label>
+            {hasExtra ? null : (
+              <p id={whyOffId} className="ws-muted debts-small debts-check-off">
+                {t("debts.plan.addPlannedOff")}
+              </p>
+            )}
             <div className="debts-actions">
               {canSave ? (
                 <Button

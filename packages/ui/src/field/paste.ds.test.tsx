@@ -68,10 +68,10 @@ describe("CMP-02@ds: amounts typed and pasted", () => {
     paste(input, "Сума 1 250,00 грн, договір № 48".replace("грн", "€"));
     expect(spy).toHaveBeenLastCalledWith("1250.00");
     expect(norm(input.value)).toBe("1 250,00");
-    expect(norm(screen.getByText(/Взято з вставленого/).textContent)).toBe("Взято з вставленого: 1 250,00");
+    expect(norm(screen.getByText(/Взято зі вставленого/).textContent)).toBe("Взято зі вставленого: 1 250,00");
     expect(input.getAttribute("aria-describedby")).toContain("note");
     fireEvent.change(input, { target: { value: "1 251,00" } });
-    expect(screen.queryByText(/Взято з вставленого/)).toBeNull();
+    expect(screen.queryByText(/Взято зі вставленого/)).toBeNull();
   });
 
   it("CMP-02@ds AC22: pasted «100 USD» changes nothing and is said to be another currency", () => {
@@ -164,6 +164,6 @@ describe("CMP-02@ds: amounts typed and pasted", () => {
     fireEvent.change(input, { target: { value: "абвгдежзиклм" } });
     expect(input.value).toBe("абвгдежзиклм");
     expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(errorOf(input)).toBe("Помилка. Задовгий текст: 12 з 10 символів. Скоротіть його.");
+    expect(errorOf(input)).toBe("Помилка. Поле «Пошук» задовге: 12 з 10 символів. Скоротіть його.");
   });
 });

@@ -9,7 +9,7 @@ import {
   type TransactionSort,
 } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
-import { useReviewCount } from "./reviewCount.ts";
+import { useReviewWaiting } from "./reviewCount.ts";
 import { isRefund, rowCategoryId } from "./rowCategory.ts";
 import { filterParams, isTxFilters, NO_FILTERS, type FilterNames, type TxFilters } from "./filters.ts";
 
@@ -241,7 +241,7 @@ export function useTransactionsPage(view: ListView): {
 export function useTabCounts(): { review: number | null; pairs: number | null } {
   const api = useAuthApi();
   // BUD-12@PoC FR 2: the same number as on «Транзакції» of the side menu, changed by the actions of the queue.
-  const review = useReviewCount(false);
+  const review = useReviewWaiting(false);
   const [pairs, setPairs] = useState<number | null>(null);
   useEffect(() => {
     let live = true;

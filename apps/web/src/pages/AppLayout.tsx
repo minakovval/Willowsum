@@ -10,7 +10,7 @@ import { useSpaceName } from "../space/api.ts";
 import { NewTransactionDialog } from "../transactions/NewTransactionDialog.tsx";
 import { shellContent } from "./shellContent.ts";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
-import { useReviewCount } from "../transactions/reviewCount.ts";
+import { useReviewWaiting } from "../transactions/reviewCount.ts";
 import { AppToast } from "../toast/AppToast.tsx";
 
 /**
@@ -53,7 +53,7 @@ export function AppLayout({
   });
 
   // BUD-12@PoC FR 2, AC9: the number of «До розбору» on «Транзакції» of «Гроші»; none when the queue is empty.
-  const review = useReviewCount(sectionId === "money");
+  const review = useReviewWaiting(sectionId === "money");
 
   const content = shellContent(t, {
     href: hrefFor,

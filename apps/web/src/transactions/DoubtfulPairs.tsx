@@ -4,6 +4,7 @@ import { Badge, Button } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
 import { dismissPair, mergePair, useDoubtful, type DoubtfulPair } from "./doubtful.ts";
 import { pairFailure } from "./pairs.ts";
+import { refreshReviewCount } from "./reviewCount.ts";
 import { Side } from "./PairsPanel.tsx";
 import "./pairs.css";
 
@@ -66,8 +67,10 @@ function Card({
     setFailure(null);
     const o = await (kind === "merge" ? mergePair(api, p) : dismissPair(api, p));
     setBusy(null);
-    if (o.ok) onDone();
-    else setFailure(pairFailure(o));
+    if (o.ok) {
+      onDone();
+      void refreshReviewCount(api);
+    } else setFailure(pairFailure(o));
   };
   const diff = p.amountDifference;
   return (
