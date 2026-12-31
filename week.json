@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "level": "week",
-  "builtAt": "2026-12-31T12:16:47.335Z",
+  "builtAt": "2026-12-31T12:37:24.490Z",
   "blocks": [
     {
       "id": "d21-product",
@@ -947,7 +947,7 @@
       "question": "Чи виконуються правила?",
       "owner": "розробка",
       "href": "#week",
-      "value": 56891,
+      "value": 57030,
       "unit": "знаків",
       "threshold": 62000,
       "over": false,
@@ -1185,7 +1185,7 @@
       "question": "Ліміт і прогноз",
       "owner": "розробка",
       "href": "#week",
-      "value": 18.6,
+      "value": 19.3,
       "unit": "%",
       "parts": [
         "вичерпається: 2027-01-02",
@@ -1222,7 +1222,7 @@
         "capital-2: +49 дн.",
         "capital-3: +56 дн.",
         "capital-4: +56 дн.",
-        "capital-5: +56 дн.",
+        "capital-5: +63 дн.",
         "analytics: +63 дн.",
         "beta: +63 дн.",
         "ocr-ltr: +63 дн.",
@@ -1267,7 +1267,7 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 6,
+      "value": 3,
       "unit": "хв",
       "threshold": 120,
       "over": false,
@@ -1279,7 +1279,7 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 12975,
+      "value": 12995,
       "unit": "хв",
       "threshold": 1560,
       "over": true,
