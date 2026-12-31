@@ -736,7 +736,9 @@ describe("BUD-21@poc g) S-299 states", () => {
       ),
     });
     open(a);
-    expect(await screen.findByText("Файл не вдалося прочитати: Файл пошкоджено")).toBeTruthy();
+    expect(
+      await screen.findByText("Файл «istoriya-2025.xlsx» не вдалося прочитати: Файл пошкоджено"),
+    ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Видалити файл" })).toBeTruthy();
   });
 
@@ -1032,6 +1034,7 @@ describe("BUD-21@poc FR 30: the read and the derivation never stay without a vis
     });
     open(a);
     expect(await screen.findByText("Невдала")).toBeTruthy();
+    expect(screen.getByText("Файл «istoriya-2025.xlsx» не прочитано")).toBeTruthy(); // which file (UX-guide 8.6)
     expect(
       screen.getByText("Читання файлу зупинила внутрішня помилка. Прочитайте файл ще раз або видаліть його."),
     ).toBeTruthy();

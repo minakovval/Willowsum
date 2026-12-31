@@ -5686,7 +5686,7 @@ export const uk = {
   "history.error.stale":
     "Файл перечитано, поки ви відповідали. Перевірте розпізнавання ще раз і підтвердьте.",
   "history.error.delete": "Не вдалося видалити файл. Спробуйте ще раз.",
-  "history.error.refused": "Файл не вдалося прочитати: {reason}",
+  "history.error.refused": "Файл «{name}» не вдалося прочитати: {reason}",
   "history.loading.reread": "Перечитуємо рядки з новим форматом",
   "history.loading.derive": "Виводимо правила · оброблено {done} з {total} рядків",
   "history.loading.deriveName": "Виведення правил",
@@ -5698,6 +5698,7 @@ export const uk = {
   "history.upload.failed":
     "Не вдалося завантажити файл через внутрішню помилку. Файл не збережено — завантажте його ще раз.",
   "history.upload.retry": "Завантажити ще раз",
+  "history.failed.file": "Файл «{name}» не прочитано",
   "history.failed.status": "Невдала",
   "history.failed.READ_FAILED":
     "Читання файлу зупинила внутрішня помилка. Прочитайте файл ще раз або видаліть його.",

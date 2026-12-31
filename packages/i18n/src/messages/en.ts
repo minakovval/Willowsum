@@ -5740,7 +5740,7 @@ export const en: Messages = {
   "history.error.stale":
     "The file was read again while you were answering. Check the recognition once more and confirm.",
   "history.error.delete": "Could not delete the file. Try again.",
-  "history.error.refused": "The file could not be read: {reason}",
+  "history.error.refused": "The file “{name}” could not be read: {reason}",
   "history.loading.reread": "Reading the rows again with the new format",
   "history.loading.derive": "Deriving rules · {done} of {total} rows processed",
   "history.loading.deriveName": "Deriving rules",
@@ -5752,6 +5752,7 @@ export const en: Messages = {
   "history.upload.failed":
     "The file could not be uploaded because of an internal error. It was not saved — upload it again.",
   "history.upload.retry": "Upload again",
+  "history.failed.file": "The file “{name}” was not read",
   "history.failed.status": "Failed",
   "history.failed.READ_FAILED":
     "An internal error stopped reading the file. Read the file again or delete it.",

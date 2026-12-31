@@ -393,6 +393,7 @@ function ReviewBody({
       <>
         {head}
         <FailedCard
+          title={t("history.failed.file", { name: view.batch.fileName })}
           text={t(`history.failed.${readFailure}`)}
           retryLabel={t("history.read.retry")}
           retrying={busy === "retry"}
@@ -411,6 +412,7 @@ function ReviewBody({
         <section className="ws-card hist-card" role="alert">
           <p>
             {t("history.error.refused", {
+              name: view.batch.fileName,
               reason: view.parse.refusal
                 ? view.parse.refusal.message[locale === "uk" ? "uk" : "en"]
                 : t("history.upload.error.read"),
