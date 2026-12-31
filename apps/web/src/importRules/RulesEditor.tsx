@@ -278,7 +278,11 @@ function Loaded({
         errors={errors}
       />
 
-      <LivePreview state={live.state} onRetry={live.retry} />
+      <LivePreview
+        state={live.state}
+        systemRoles={reading?.columns.some((c) => c.role !== "ignore" || c.part !== null) ?? false}
+        onRetry={live.retry}
+      />
 
       <WizardBarFrame>
         <Button label={t("importRules.cancel")} variant="secondary" onClick={onBack} />
