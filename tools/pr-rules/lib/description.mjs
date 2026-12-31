@@ -128,7 +128,7 @@ export function checkDescription({ title, body, ids, sensitive, files, filesTrun
   // PRC-02: the SP line (malformed or missing: an error for every PR, owner decision 2026-12-11).
   if (!short || readSpState(body).state !== 'missing') problems.push(...spProblems(body).problems);
   // АН-11: lines a PR adds to the process change log are valid, and the log stays append-only.
-  if (files) problems.push(...processChangeProblems(files));
+  if (files) problems.push(...processChangeProblems(files, { truncated: filesTruncated }));
   // Owner decision 2026-12-07: one «Вид роботи:» line in every PR body.
   if (!short || hasWorkKindLine(body)) problems.push(...workKindProblems(body));
   // Owner decision 2026-12-11: `owner-decision` needs the owner's line; a technical decision cites the approving review.

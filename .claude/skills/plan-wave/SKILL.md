@@ -68,7 +68,7 @@ do not change requirements (`change-requirement`) or write code. Planning runs o
   (size rule: AGENTS.md step 5).
 - **Old money and data follow-ups** #493, #582, #674, #683 (they block the PoC exit): the first rows of the next wave;
   check each issue's state before the row is written.
-- **Count**: PRs per section and in total (with the sweeps) and the number of Ч PRs; SP: §3a.
+- **Count**: PRs per section and in total (with the sweeps and follow-up PRs) and the number of Ч PRs; SP: §3a.
 
 ## 3a. Size in SP and fit the week
 
@@ -96,10 +96,11 @@ details you decide are «Рішення ведучого» (format: `pr-pipeline
 
 ## 4a. During the wave: scope change
 
-An item found during the wave (an owner request, a new plan row) goes to the queue. An urgent one (blocker, money, data,
-security, owner's explicit request) may enter the current wave. Either way it gets a row in the plan of its release or
-package, and the PR names that row («Рядок плану: wave-N.md №R»). The row is the whole record: no separate scope-change
-table (owner, 2026-12-30). No weekly scope freeze.
+An item found during the wave (a follow-up or tech-debt issue, an owner request, a new plan row) goes to the queue; a
+follow-up or debt issue about money, data or security gets its row in the queue of the next wave or package plan. An
+urgent one (blocker, money, data, security, owner's explicit request) may enter the current wave. Either way it gets a
+row in the plan of its release or package, and the PR names that row («Рядок плану: wave-N.md №R»). The row is the whole
+record: no separate scope-change table (owner, 2026-12-30). No weekly scope freeze.
 
 ## 5. Write `docs/plans/wave-N.md`
 
@@ -146,7 +147,8 @@ one sentence. Then report to the owner in Ukrainian: the estimate, the first PRs
 
 No tag and no report at the end of a wave (owner, 2026-12-30). When a release or a package outside releases ends:
 1. **Summary** to the owner in chat, Ukrainian, and the same lines in the plan's `## Підсумок`: SP planned and actual;
-   money; our own defects apart from the planned work; what is left and where it went.
+   money; our own defects apart from the planned work; SP of defects and tech debt spent against the reserve; from beta also
+   the top `feedback` themes; what is left and where it went.
 2. **Owner check**: one short request, what to click to see the result. A release also goes through its acceptance and
    gets `release-<key>`: `plan-release` §7.
 3. The unmerged rows and the queue start the next plan (§1).

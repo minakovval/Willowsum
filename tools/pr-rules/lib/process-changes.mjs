@@ -78,7 +78,7 @@ const addedLines = (file) => patchLines(file, '+');
  * Problems of a PR's change to the log: it removes, renames or rewrites lines, or a line it adds is invalid.
  * @returns {string[]}
  */
-export function processChangeProblems(files) {
+export function processChangeProblems(files, { truncated = false } = {}) {
   const problems = [];
   // The log is append-only: removing or renaming it, or changing or removing a line, would drop or rewrite an event.
   const gone = (files ?? []).some(
@@ -86,7 +86,12 @@ export function processChangeProblems(files) {
   );
   if (gone) problems.push(`${LOG_FILE} is append-only: the PR removes or renames it.`);
   const logFile = gone ? undefined : (files ?? []).find((f) => f.filename === LOG_FILE);
-  if (!logFile) return problems;
+  if (!logFile) {
+    if (truncated && !gone) problems.push(`${LOG_FILE}: the file list is truncated, so the append-only rule cannot be checked.`);
+    return problems;
+  }
+  // GitHub omits the patch of a binary or very large file (`git diff` prints no hunk): a rewrite would be invisible.
+  if (!/^@@/m.test(logFile.patch ?? '')) problems.push(`${LOG_FILE}: the patch cannot be read, so the append-only rule cannot be checked.`);
   const removed = patchLines(logFile, '-');
   if (removed.length) problems.push(`${LOG_FILE} is append-only: the PR changes or removes ${removed.length} existing line(s); add new lines instead.`);
   for (const [i, line] of addedLines(logFile).entries()) {
