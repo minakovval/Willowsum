@@ -309,11 +309,12 @@ function TrendScreenBody({ today }: { today: string }) {
 
 /**
  * «Факт − план» of a month: the arrow and the amount, the colour is the meaning, not the direction — spending above
- * the plan is a loss, below it a gain (DS-04 FR 14; the arrow and the spoken name carry it without the colour).
+ * the plan is a loss, below it a gain (DS-04 FR 14; the arrow and the spoken name carry it without the colour). Whole
+ * units like the other columns of the table (DS-04 FR 2), also when the change is below one unit.
  */
 function Overshoot({ value, currency }: { value: string; currency: string }) {
   const { locale } = useI18n();
-  const { text, direction, label } = formatDelta(locale, { amount: { value, currency, digits: 2 } });
+  const { text, direction, label } = formatDelta(locale, { amount: { value, currency, digits: 0 } });
   const tone = direction === "up" ? "ws-loss" : direction === "down" ? "ws-gain" : "ws-muted";
   return (
     <span className={`ws-tabular ${tone}`} data-direction={direction}>

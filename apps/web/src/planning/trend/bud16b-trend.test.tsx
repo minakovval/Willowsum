@@ -237,11 +237,20 @@ describe("BUD-06@poc FR 7: S-133 «Тренд»", () => {
     expect(document.querySelector("[data-chart-summary]")!.textContent).toBeTruthy();
   });
 
+  it("DS-04@poc FR 2: every amount of the trend table is in whole units, «Факт − план» too", async () => {
+    open({});
+    await bars();
+    const cells = within(screenTable()).getAllByRole("cell");
+    const amounts = cells.map((c) => plain(c.textContent)).filter((text) => text.includes("€"));
+    expect(amounts.length).toBeGreaterThan(0);
+    for (const text of amounts) expect(text).not.toMatch(/\d,\d/);
+  });
+
   it("BUD-06@poc FR 7: «Факт − план» shows the arrow and the amount, and «—» for a month without a plan", async () => {
     open({ over: (p) => (p === "2026-10" ? { plan: null } : {}) });
     await bars();
     const row = (name: RegExp) => within(screenTable()).getByRole("row", { name });
-    expect(plain(row(/Березень 2026/).textContent)).toContain("▼ 969,50 €");
+    expect(plain(row(/Березень 2026/).textContent)).toContain("▼ 970 €");
     expect(plain(row(/Жовтень 2026/).textContent)).toMatch(/—\s*—\s*5 500 €$|2 100 €——/);
   });
 });

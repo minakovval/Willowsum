@@ -3907,7 +3907,7 @@ export const uk = {
   "status.yi.transfer": "переказ",
   "status.yi.unpaired": "Перекази без пари · {count}",
   "status.prefix": "Статус: {status}",
-  "status.usage.ofLimit": "{percent} ліміту",
+  "status.usage.ofLimit": "використано {percent} ліміту",
   "status.usage.overLimit": "{percent} понад ліміт",
   "status.usage.spoken": "{name}: витрачено {spent} з {limit}, залишилось {amount}",
   "status.usage.spokenOver": "{name}: витрачено {spent} з {limit}, перевищено на {amount}",

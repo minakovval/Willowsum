@@ -253,7 +253,8 @@ describe("DS-23@poc FR 4: the usage scale", () => {
     expect(fill.style.backgroundColor).toContain("usage-95");
     expect(container.querySelector(".ws-status")!.getAttribute("data-ink")).toBe("on-warning");
     expect(visible(container)).toContain("! майже вичерпано · 86 %");
-    expect(norm(container.querySelector(".ws-usage-sub")!.textContent)).toBe("14 % ліміту");
+    // «майже вичерпано · 86 %» already names the share: no second line repeats it.
+    expect(container.querySelector(".ws-usage-sub")).toBeNull();
   });
 
   it("DS-23@poc EC2: a mandatory category at its limit is grey «✓ ліміт вичерпано»; over the limit it is «перевищено»", () => {
@@ -276,10 +277,10 @@ describe("DS-23@poc FR 4: the usage scale", () => {
     );
   });
 
-  it("DS-23@poc FR 4: «не почато» has an empty bar and «100 % ліміту» under it; «вичерпано» of an optional category is `over-1`", () => {
+  it("DS-23@poc FR 4: «не почато» has an empty bar and «використано 0 % ліміту» under it; «вичерпано» of an optional category is `over-1`", () => {
     const empty = wrap(<UsageStatus spent="0" limit="100" />);
     expect(empty.container.querySelector(".ws-usage-fill")).toBeNull();
-    expect(norm(empty.container.querySelector(".ws-usage-sub")!.textContent)).toBe("100 % ліміту");
+    expect(norm(empty.container.querySelector(".ws-usage-sub")!.textContent)).toBe("використано 0 % ліміту");
     cleanup();
     const full = wrap(<UsageStatus spent="100" limit="100" />);
     expect(full.container.querySelector<HTMLElement>(".ws-usage-fill")!.style.backgroundColor).toBe(

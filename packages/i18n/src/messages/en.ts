@@ -3934,7 +3934,7 @@ export const en: Messages = {
   "status.yi.transfer": "transfer",
   "status.yi.unpaired": "Transfers without a pair · {count}",
   "status.prefix": "Status: {status}",
-  "status.usage.ofLimit": "{percent} of the limit",
+  "status.usage.ofLimit": "{percent} of limit used",
   "status.usage.overLimit": "{percent} over the limit",
   "status.usage.spoken": "{name}: spent {spent} of {limit}, {amount} left",
   "status.usage.spokenOver": "{name}: spent {spent} of {limit}, over by {amount}",
