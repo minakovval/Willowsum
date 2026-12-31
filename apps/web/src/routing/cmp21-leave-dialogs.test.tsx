@@ -21,6 +21,7 @@ import {
   TypeDialog,
 } from "../transactions/DetailEdits.tsx";
 import { QuickCategory } from "../transactions/NewTransactionDialog.tsx";
+import { SplitDialog } from "../transactions/SplitDialog.tsx";
 
 /**
  * CMP-21@ds FR 6 in the short dialogs of the web app: closing with something entered asks, without it closes at once.
@@ -220,6 +221,45 @@ describe("CMP-21@ds FR 6: dialogs of one transaction", () => {
     type(/Назва/, "Сад");
     press("Скасувати");
     asksThenDiscards("Категорію не збережено.", THREE, onCancel);
+  });
+
+  const split = (onClose: () => void, onSave = vi.fn()) =>
+    mount(
+      <SplitDialog
+        transaction={transaction}
+        summary="Крамниця · −120,00 €"
+        categories={[{ id: "c1", name: "Ремонт", kind: "expense" } as never]}
+        today={TODAY}
+        onSave={onSave}
+        onSaved={vi.fn()}
+        onClose={onClose}
+      />,
+    );
+
+  it("CMP-21@ds FR 6: «Розділити транзакцію» unchanged closes at once by «✕», «Скасувати» and Esc", () => {
+    const onClose = vi.fn();
+    split(onClose);
+    press("Скасувати");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("CMP-21@ds FR 6: «Розділити транзакцію» with a typed part asks with two actions; «Редагувати далі» keeps it and its focus", () => {
+    const onClose = vi.fn();
+    split(onClose);
+    const amount = screen.getAllByRole<HTMLInputElement>("textbox")[0]!;
+    fireEvent.change(amount, { target: { value: "20" } });
+    amount.focus();
+    fireEvent.keyDown(amount, { key: "Escape" });
+    expect(question().textContent).toContain("Поділ транзакції не збережено.");
+    expect(actions()).toEqual(TWO);
+    press("Редагувати далі");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(amount.value).toContain("20");
+    expect(document.activeElement).toBe(amount);
+    press("Скасувати");
+    asksThenDiscards("Поділ транзакції не збережено.", TWO, onClose);
   });
 
   it("CMP-21@ds FR 6: a mass change with a typed value asks; an empty one closes at once", async () => {

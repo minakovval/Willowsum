@@ -1,7 +1,15 @@
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { formatLocaleOf, formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, DateField, Icon, IconButton, Link } from "@willowsum/ui";
+import { Button, DateField, Icon, IconButton, Link, UnsavedDialog, useBeforeUnload } from "@willowsum/ui";
 import type { Outcome } from "../auth/api.ts";
 import type { Failure } from "../auth/failure.ts";
 import { EXPRESSION_MAX_LENGTH, evaluate } from "./calc.ts";
@@ -133,6 +141,29 @@ export function SplitDialog({
   else if (shares === null) reason = "tx.split.reason.tooSmall";
   else if (monthCategory === "") reason = "tx.split.reason.monthCategory";
 
+  // CMP-21@ds FR 6: what was entered is compared with what the dialog opened with.
+  const entered = JSON.stringify([
+    mode,
+    rows.map((r) => [r.categoryId, r.text]),
+    start,
+    monthsText,
+    monthCategory,
+  ]);
+  const [opened] = useState(entered);
+  const dirty = entered !== opened;
+  useBeforeUnload(dirty);
+  const [asking, setAsking] = useState(false);
+  // Hiding the form drops the focus, so the field it was in is remembered for «Редагувати далі».
+  const left = useRef<HTMLElement | null>(null);
+  const requestClose = () => {
+    if (!dirty) return onClose();
+    left.current = document.activeElement as HTMLElement | null;
+    setAsking(true);
+  };
+  useEffect(() => {
+    if (!asking) left.current?.focus();
+  }, [asking]);
+
   const signed = (v: Decimal) => (negative ? v.neg() : v).toFixed();
   const save = async () => {
     if (reason !== null || saving) return;
@@ -177,7 +208,7 @@ export function SplitDialog({
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape") {
       e.stopPropagation();
-      onClose();
+      requestClose();
       return;
     }
     if (e.key !== "Tab") return;
@@ -213,200 +244,218 @@ export function SplitDialog({
   );
 
   return (
-    <div className="tx-scrim">
-      <div
-        ref={dialogRef}
-        className="tx-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onKeyDown={onKeyDown}
-      >
-        <IconButton icon="close" label={t("tx.split.close")} onClick={onClose} className="tx-dialog-close" />
-        <div className="tx-dialog-body">
-          <h2 id={titleId} className="tx-dialog-title">
-            {t("tx.split.title")}
-          </h2>
-          <p className="tx-dialog-summary">{summary}</p>
-          <p className="tx-dialog-explain">
-            {t(mode === "categories" ? "tx.split.explain.categories" : "tx.split.explain.months")}
-          </p>
-          <fieldset className="tx-segmented">
-            <legend className="ws-visually-hidden">{t("tx.split.how")}</legend>
-            {(["categories", "months"] as const).map((m) => (
-              <label key={m} className="tx-segment">
-                <input
-                  type="radio"
-                  name={`${titleId}-mode`}
-                  checked={mode === m}
-                  onChange={() => setMode(m)}
-                />
-                <span>{t(m === "categories" ? "tx.split.mode.categories" : "tx.split.mode.months")}</span>
-              </label>
-            ))}
-          </fieldset>
+    <>
+      <div className="tx-scrim" hidden={asking}>
+        <div
+          ref={dialogRef}
+          className="tx-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          onKeyDown={onKeyDown}
+        >
+          <IconButton
+            icon="close"
+            label={t("tx.split.close")}
+            onClick={requestClose}
+            className="tx-dialog-close"
+          />
+          <div className="tx-dialog-body">
+            <h2 id={titleId} className="tx-dialog-title">
+              {t("tx.split.title")}
+            </h2>
+            <p className="tx-dialog-summary">{summary}</p>
+            <p className="tx-dialog-explain">
+              {t(mode === "categories" ? "tx.split.explain.categories" : "tx.split.explain.months")}
+            </p>
+            <fieldset className="tx-segmented">
+              <legend className="ws-visually-hidden">{t("tx.split.how")}</legend>
+              {(["categories", "months"] as const).map((m) => (
+                <label key={m} className="tx-segment">
+                  <input
+                    type="radio"
+                    name={`${titleId}-mode`}
+                    checked={mode === m}
+                    onChange={() => setMode(m)}
+                  />
+                  <span>{t(m === "categories" ? "tx.split.mode.categories" : "tx.split.mode.months")}</span>
+                </label>
+              ))}
+            </fieldset>
 
-          {mode === "categories" ? (
-            <>
-              <ol className="tx-parts">
-                {rows.map((row, i) => (
-                  <li key={row.key} className="tx-part">
-                    <span className="tx-part-index" aria-hidden="true">
-                      {i + 1}
-                    </span>
-                    <select
-                      className="auth-input tx-part-category"
-                      aria-label={t("tx.split.part.category", { n: String(i + 1) })}
-                      value={row.categoryId}
-                      onChange={(e) => setRow(row.key, { categoryId: e.target.value })}
-                    >
-                      {options}
-                    </select>
-                    <span className="tx-part-amount">
-                      <input
-                        className="auth-input"
-                        inputMode="decimal"
-                        autoComplete="off"
-                        aria-label={t("tx.split.part.amount", { n: String(i + 1) })}
-                        aria-describedby={`${titleId}-calc`}
-                        aria-invalid={(row.text !== "" && values[i] === null) || undefined}
-                        maxLength={EXPRESSION_MAX_LENGTH}
-                        value={row.text}
-                        onChange={(e) => setRow(row.key, { text: e.target.value, exact: null })}
-                        onBlur={() => settle(row)}
-                        onKeyDown={(e) => {
-                          if (e.key === "=" || e.key === "Enter") {
-                            e.preventDefault();
-                            settle(row);
-                          }
+            {mode === "categories" ? (
+              <>
+                <ol className="tx-parts">
+                  {rows.map((row, i) => (
+                    <li key={row.key} className="tx-part">
+                      <span className="tx-part-index" aria-hidden="true">
+                        {i + 1}
+                      </span>
+                      <select
+                        className="auth-input tx-part-category"
+                        aria-label={t("tx.split.part.category", { n: String(i + 1) })}
+                        value={row.categoryId}
+                        onChange={(e) => setRow(row.key, { categoryId: e.target.value })}
+                      >
+                        {options}
+                      </select>
+                      <span className="tx-part-amount">
+                        <input
+                          className="auth-input"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          aria-label={t("tx.split.part.amount", { n: String(i + 1) })}
+                          aria-describedby={`${titleId}-calc`}
+                          aria-invalid={(row.text !== "" && values[i] === null) || undefined}
+                          maxLength={EXPRESSION_MAX_LENGTH}
+                          value={row.text}
+                          onChange={(e) => setRow(row.key, { text: e.target.value, exact: null })}
+                          onBlur={() => settle(row)}
+                          onKeyDown={(e) => {
+                            if (e.key === "=" || e.key === "Enter") {
+                              e.preventDefault();
+                              settle(row);
+                            }
+                          }}
+                        />
+                        <span className="tx-part-currency" aria-hidden="true">
+                          {currency}
+                        </span>
+                      </span>
+                      <IconButton
+                        icon="close"
+                        label={t("tx.split.part.remove", { n: String(i + 1) })}
+                        aria-disabled={rows.length <= PARTS_MIN ? true : undefined}
+                        onClick={() => {
+                          if (rows.length > PARTS_MIN) setRows((old) => old.filter((r) => r.key !== row.key));
                         }}
                       />
-                      <span className="tx-part-currency" aria-hidden="true">
-                        {currency}
-                      </span>
-                    </span>
-                    <IconButton
-                      icon="close"
-                      label={t("tx.split.part.remove", { n: String(i + 1) })}
-                      aria-disabled={rows.length <= PARTS_MIN ? true : undefined}
-                      onClick={() => {
-                        if (rows.length > PARTS_MIN) setRows((old) => old.filter((r) => r.key !== row.key));
-                      }}
-                    />
-                  </li>
-                ))}
-              </ol>
-              <p id={`${titleId}-calc`} className="tx-hint">
-                {t("tx.split.calcHint")}
-              </p>
-              <Link
-                // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
-                icon="plus"
-                className="tx-link-button"
-                disabled={rows.length >= PARTS_MAX}
-                onClick={() =>
-                  setRows((old) => [
-                    ...old,
-                    { key: nextKey.current++, categoryId: "", text: "", exact: null },
-                  ])
-                }
-              >
-                {t("tx.split.addPart")}
-              </Link>
-              <Note done={rest.isZero()}>
-                {rest.isZero() ? (
-                  <>
-                    <b>{t("tx.split.done", { amount: money(allotted), total: money(total) })}</b>{" "}
-                    {t("tx.split.canSave")}
-                  </>
-                ) : (
-                  <>
-                    <b>
-                      {rest.gt(0)
-                        ? t("tx.split.left", { amount: money(rest) })
-                        : t("tx.split.over", { amount: money(rest.abs()) })}
-                    </b>{" "}
-                    {t("tx.split.allotted", { amount: money(allotted), total: money(total) })}
-                  </>
-                )}
-              </Note>
-            </>
-          ) : (
-            <>
-              <div className="tx-month-fields">
-                <WithSpaceToday today={today}>
-                  {(day) => (
-                    <DateField
-                      className="tx-month-start"
-                      label={t("tx.split.start")}
-                      required
-                      today={day}
-                      mode="month"
-                      value={start}
-                      onChange={setStart}
-                    />
+                    </li>
+                  ))}
+                </ol>
+                <p id={`${titleId}-calc`} className="tx-hint">
+                  {t("tx.split.calcHint")}
+                </p>
+                <Link
+                  // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+                  icon="plus"
+                  className="tx-link-button"
+                  disabled={rows.length >= PARTS_MAX}
+                  onClick={() =>
+                    setRows((old) => [
+                      ...old,
+                      { key: nextKey.current++, categoryId: "", text: "", exact: null },
+                    ])
+                  }
+                >
+                  {t("tx.split.addPart")}
+                </Link>
+                <Note done={rest.isZero()}>
+                  {rest.isZero() ? (
+                    <>
+                      <b>{t("tx.split.done", { amount: money(allotted), total: money(total) })}</b>{" "}
+                      {t("tx.split.canSave")}
+                    </>
+                  ) : (
+                    <>
+                      <b>
+                        {rest.gt(0)
+                          ? t("tx.split.left", { amount: money(rest) })
+                          : t("tx.split.over", { amount: money(rest.abs()) })}
+                      </b>{" "}
+                      {t("tx.split.allotted", { amount: money(allotted), total: money(total) })}
+                    </>
                   )}
-                </WithSpaceToday>
-                <Field label={t("tx.split.months")} required narrow>
-                  {(id) => (
-                    <input
-                      id={id}
-                      className="auth-input tx-num"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      value={monthsText}
-                      onChange={(e) => setMonthsText(e.target.value)}
-                      aria-required="true"
-                      aria-invalid={!monthsOk || undefined}
-                    />
-                  )}
-                </Field>
-                <Field label={t("tx.split.category")}>
-                  {(id) => (
-                    <select
-                      id={id}
-                      className="auth-input"
-                      value={monthCategory}
-                      onChange={(e) => setMonthCategory(e.target.value)}
-                    >
-                      {options}
-                    </select>
-                  )}
-                </Field>
-              </div>
-              <Schedule shares={shares} money={money} />
-            </>
-          )}
+                </Note>
+              </>
+            ) : (
+              <>
+                <div className="tx-month-fields">
+                  <WithSpaceToday today={today}>
+                    {(day) => (
+                      <DateField
+                        className="tx-month-start"
+                        label={t("tx.split.start")}
+                        required
+                        today={day}
+                        mode="month"
+                        value={start}
+                        onChange={setStart}
+                      />
+                    )}
+                  </WithSpaceToday>
+                  <Field label={t("tx.split.months")} required narrow>
+                    {(id) => (
+                      <input
+                        id={id}
+                        className="auth-input tx-num"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        value={monthsText}
+                        onChange={(e) => setMonthsText(e.target.value)}
+                        aria-required="true"
+                        aria-invalid={!monthsOk || undefined}
+                      />
+                    )}
+                  </Field>
+                  <Field label={t("tx.split.category")}>
+                    {(id) => (
+                      <select
+                        id={id}
+                        className="auth-input"
+                        value={monthCategory}
+                        onChange={(e) => setMonthCategory(e.target.value)}
+                      >
+                        {options}
+                      </select>
+                    )}
+                  </Field>
+                </div>
+                <Schedule shares={shares} money={money} />
+              </>
+            )}
 
-          {failure ? (
-            <p className="auth-field-error" role="alert">
-              <Icon name="warning" size={16} />
-              <span>
-                <b>{t("recurring.form.error.word")}</b> {t("tx.split.error")} {t(failure.key)}
-                {failure.code ? ` ${t("recurring.error.code", { code: failure.code })}` : ""}
-              </span>
-            </p>
-          ) : null}
-        </div>
-        <div className="tx-dialog-foot">
-          {reason ? (
-            <p className="ws-disabled-reason tx-reason" id={`${titleId}-reason`}>
-              {t(reason, reasonParams)}
-            </p>
-          ) : null}
-          <div className="tx-dialog-actions">
-            <Button label={t("tx.split.cancel")} onClick={onClose} />
-            <Button
-              variant="primary"
-              label={saving ? t("tx.saving") : t("tx.split.save")}
-              disabled={reason !== null || saving}
-              describedBy={reason ? `${titleId}-reason` : undefined}
-              onClick={() => void save()}
-            />
+            {failure ? (
+              <p className="auth-field-error" role="alert">
+                <Icon name="warning" size={16} />
+                <span>
+                  <b>{t("recurring.form.error.word")}</b> {t("tx.split.error")} {t(failure.key)}
+                  {failure.code ? ` ${t("recurring.error.code", { code: failure.code })}` : ""}
+                </span>
+              </p>
+            ) : null}
+          </div>
+          <div className="tx-dialog-foot">
+            {reason ? (
+              <p className="ws-disabled-reason tx-reason" id={`${titleId}-reason`}>
+                {t(reason, reasonParams)}
+              </p>
+            ) : null}
+            <div className="tx-dialog-actions">
+              <Button label={t("tx.split.cancel")} onClick={requestClose} />
+              <Button
+                variant="primary"
+                label={saving ? t("tx.saving") : t("tx.split.save")}
+                disabled={reason !== null || saving}
+                describedBy={reason ? `${titleId}-reason` : undefined}
+                onClick={() => void save()}
+              />
+            </div>
           </div>
         </div>
       </div>
-    </div>
+      <UnsavedDialog
+        open={asking}
+        subject="split"
+        canSave={reason === null}
+        busy={saving}
+        busyLabel={t("tx.saving")}
+        error={failure ? <p>{t("dialog.unsaved.saveError")}</p> : undefined}
+        onKeep={() => setAsking(false)}
+        onDiscard={onClose}
+        onSave={() => void save()}
+      />
+    </>
   );
 }
 

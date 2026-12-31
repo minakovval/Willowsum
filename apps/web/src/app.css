@@ -2013,6 +2013,11 @@ code {
  * BUD-13@PoC b), FIN-03@PoC e) (wave 2, row 117): «Розділити транзакцію» (S-049; boards PocMoneySplit,
  * PocMoneySplitMonths).
  */
+/* The split dialog steps aside, its input kept, while the unsaved question is asked. */
+.tx-scrim[hidden] {
+  display: none;
+}
+
 .tx-scrim {
   position: fixed;
   inset: 0;

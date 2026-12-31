@@ -118,6 +118,18 @@ const PROFILE = {
   timeZone: "Europe/Kyiv",
 };
 
+const BUDGET = {
+  budget: {
+    id: "b0000000-0000-4000-8000-000000000001",
+    currency: "EUR",
+    firstPeriod: "2026-11",
+    incomePlan: eur("5600.00"),
+    limits: [],
+    createdOn: "2026-11-01",
+    proportional: null,
+    version: 1,
+  },
+};
 const HANDLERS: Record<string, Reply> = {
   "GET /v1/accounts": ok({ items: [ACCOUNT], nextCursor: null }),
   "GET /v1/merchants": ok({ items: [] }),
@@ -498,6 +510,48 @@ describe("CMP-21@ds FR 6: «Новий регулярний платіж»", () 
     await open(FORM);
     await type(await textbox(/^Назва/), "Воля");
     await type(await textbox(/^Назва/), "");
+    await leaveTo(START);
+    await at(START);
+    noQuestion();
+  });
+});
+
+describe("CMP-21@ds FR 6: «Налаштування бюджету»", () => {
+  const FORM = "#/planning/budget/settings/accounts";
+  const toggle = () => screen.findByRole("switch", { name: "У бюджеті: Поточний" });
+  const over = { "GET /v1/budget": ok(BUDGET) };
+
+  it("CMP-21@ds AC26, AC27: a switch changed — leaving asks and names the settings; the other tab does not ask", async () => {
+    await open(FORM, over);
+    await act(async () => void fireEvent.click(await toggle()));
+    await act(async () => void fireEvent.click(screen.getByRole("tab", { name: "Загальне" })));
+    await at("#/planning/budget/settings/general");
+    noQuestion();
+    await leaveTo(START);
+    const dialog = await question();
+    expect(dialog.textContent).toContain("Налаштування бюджету не збережено.");
+    expect(names(dialog)).toEqual(BOTH);
+    await press(dialog, "Не зберігати");
+    await at(START);
+  });
+
+  it("CMP-21@ds AC29: a refused save from the question keeps the person on the page with the draft", async () => {
+    await open(FORM, { ...over, [`PUT /v1/budget/accounts/${ACC}`]: problem(403, "FORBIDDEN") });
+    await act(async () => void fireEvent.click(await toggle()));
+    await leaveTo(START);
+    const dialog = await question();
+    await press(dialog, "Зберегти");
+    await waitFor(() => expect(within(dialog).getByRole("alert").textContent).toContain("Помилка"));
+    expect(hash()).toBe(FORM);
+    await press(dialog, "Редагувати далі");
+    expect(((await toggle()) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("CMP-21@ds AC11: a switch put back leaves at once", async () => {
+    await open(FORM, over);
+    await act(async () => void fireEvent.click(await toggle()));
+    await act(async () => void fireEvent.click(await toggle()));
+    expect(tabAsks()).toBe(false);
     await leaveTo(START);
     await at(START);
     noQuestion();
