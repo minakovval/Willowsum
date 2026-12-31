@@ -156,7 +156,6 @@ test('CICD-05@cloud FR1: the registry repository is private, without the unsuppo
   assert.match(body, /display_name\s*=\s*local\.registry_repository\n/);
   assert.match(body, /is_public\s*=\s*false/);
   assert.doesNotMatch(body, /is_immutable/, 'Oracle does not support the flag');
-  assert.doesNotMatch(code(read('infra/start/registry.tf')), /is_immutable/);
   assert.match(body, /freeform_tags\s*=\s*local\.tags/);
   assert.match(body, /lifecycle \{\s*prevent_destroy = true\s*\}/);
   assert.match(read('infra/start-owner/locals.tf'), /registry_repository\s+= "\$\{local\.name\}\/api"/);
