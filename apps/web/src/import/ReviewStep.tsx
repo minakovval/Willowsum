@@ -46,6 +46,7 @@ import { rowsText } from "./model.ts";
 import { useReviewStep, type Failure } from "./useReviewStep.ts";
 import { stepHref, useWizardRow } from "./useStepRow.ts";
 import { armApply } from "./applyIntent.ts";
+import { currencyConflict } from "./questionsModel.ts";
 import "./import.css";
 
 type StateKey = "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
@@ -1017,14 +1018,16 @@ function RowDetail({ view, step }: { view: RowView; step: Step }) {
       {row.issue ? (
         <p>
           <b>{t("importReview.issue.title")}</b>{" "}
-          {t(
-            // #703: «fee» whose fee reads but whose place in the amount the balances do not tell.
-            row.issueDetail === "fee-basis"
-              ? "importReview.issue.fee-basis"
-              : row.issue in ISSUE
-                ? ISSUE[row.issue as keyof typeof ISSUE]
-                : "importReview.issue.other",
-          )}
+          {row.issue === "currency" && currencyConflict(row)
+            ? t("importQ.errors.currencyConflict", currencyConflict(row)!)
+            : t(
+                // #703: «fee» whose fee reads but whose place in the amount the balances do not tell.
+                row.issueDetail === "fee-basis"
+                  ? "importReview.issue.fee-basis"
+                  : row.issue in ISSUE
+                    ? ISSUE[row.issue as keyof typeof ISSUE]
+                    : "importReview.issue.other",
+              )}
         </p>
       ) : null}
       {row.state === "excluded" ? <p>{t("importReview.excluded.text")}</p> : null}

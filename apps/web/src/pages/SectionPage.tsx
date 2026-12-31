@@ -1,22 +1,30 @@
 import type { ReactNode } from "react";
 import { useT } from "@willowsum/i18n";
-import { Icon, type IconName } from "@willowsum/ui";
-import { rootOf, sectionOf, type ChildDef, type PageDef, type SectionDef } from "../routing/routes.ts";
+import { EmptyState, type IconName } from "@willowsum/ui";
+import {
+  rootOf,
+  sectionOf,
+  START_PATH,
+  type ChildDef,
+  type PageDef,
+  type SectionDef,
+} from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { AppLayout } from "./AppLayout.tsx";
 
 /** The empty state of a page whose screen is not built yet (DS-01 item 7). */
-export function EmptyState({ icon }: { icon: IconName }) {
+export function UnbuiltState({ icon }: { icon: IconName }) {
   const t = useT();
   return (
-    <section className="app-empty" aria-labelledby="app-empty-title">
-      <Icon name={icon} size={40} tone="muted" />
-      <h2 id="app-empty-title" className="ws-text-heading-3">
-        {t("shell.empty.title")}
-      </h2>
-      <p className="ws-muted">{t("shell.empty.body")}</p>
-    </section>
+    <div className="ws-card">
+      <EmptyState
+        icon={icon}
+        title={t("shell.empty.title")}
+        text={t("shell.empty.body")}
+        primary={{ label: t("notFound.home"), href: hrefFor(START_PATH) }}
+      />
+    </div>
   );
 }
 
@@ -28,7 +36,7 @@ export function SectionPage({ section, page }: { section: SectionDef; page: Page
   return (
     <AppLayout sectionId={section.id} pageId={page.id}>
       <PageHeader title={title} />
-      <EmptyState icon={page.icon} />
+      <UnbuiltState icon={page.icon} />
     </AppLayout>
   );
 }
@@ -72,7 +80,7 @@ export function ChildPage({ section, child }: { section: SectionDef; child: Chil
   return (
     <AppLayout sectionId={section.id} pageId={child.parent.id}>
       <ChildHeader child={child} title={title} />
-      <EmptyState icon={child.parent.icon} />
+      <UnbuiltState icon={child.parent.icon} />
     </AppLayout>
   );
 }

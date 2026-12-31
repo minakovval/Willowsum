@@ -24,7 +24,7 @@ import {
   type MenuItem,
   MoreActions,
 } from "@willowsum/ui";
-import { useAuthApi } from "../auth/api.ts";
+import { useAuthApi, type Outcome } from "../auth/api.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { NotFoundPage } from "../pages/NotFoundPage.tsx";
 import {
@@ -97,6 +97,29 @@ export function TransactionDetailPage() {
   // Another transaction is a fresh page: nothing of the previous one stays on screen while the next one loads.
   return <Detail key={transactionId} transactionId={transactionId} />;
 }
+
+/** A failed action of the screen: which one, and whether the server's answer was unknown (guide 10.5: our side). */
+interface ActionFailure {
+  readonly what: DetailAction | "merge" | "unmergeMerchant";
+  readonly ours: boolean;
+  readonly supportId?: string | undefined;
+}
+
+const failedAction = (
+  what: ActionFailure["what"],
+  o: Exclude<Outcome<unknown>, { ok: true }>,
+): ActionFailure => ({
+  what,
+  ours: o.kind === "problem" && o.problem.status >= 500,
+  supportId: o.kind === "problem" ? o.supportId : undefined,
+});
+
+const actionErrorText = (t: ReturnType<typeof useI18n>["t"], f: ActionFailure): string =>
+  [
+    t(`txDetail.action.error.${f.what}`),
+    ...(f.ours ? [t("txDetail.action.error.ours")] : []),
+    t("txDetail.action.error.again"),
+  ].join(" ");
 
 function Detail({ transactionId }: { transactionId: string }) {
   const t = useT();
@@ -233,7 +256,7 @@ export function Card({
   const titleId = useId();
   const [open, setOpen] = useState<Open>("none");
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<{ supportId?: string } | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const tx = data.transaction;
   // ARC-03@PoC FR 7: the year of «сьогодні» is the space's, for the date in the delete question.
   const spaceDay = useSpaceToday();
@@ -252,7 +275,7 @@ export function Card({
     const o = await runAction(api, tx.id, action);
     setBusy(false);
     if (!o.ok) {
-      setFailure(o.kind === "problem" && o.supportId ? { supportId: o.supportId } : {});
+      setFailure(failedAction(action, o));
       return;
     }
     // FIN-03@PoC FR 16, AC10: a deleted transaction is gone; the list is where the user goes back to.
@@ -273,7 +296,7 @@ export function Card({
     const o = await mergeDuplicate(api, tx.id, duplicateId);
     setBusy(false);
     if (!o.ok) {
-      setFailure(o.kind === "problem" && o.supportId ? { supportId: o.supportId } : {});
+      setFailure(failedAction("merge", o));
       return;
     }
     if (o.data.id === tx.id) reload();
@@ -325,7 +348,7 @@ export function Card({
     const ok = await unmergeMerchant(api, joined.id);
     setBusy(false);
     if (ok) merchantRead.reload();
-    else setFailure({});
+    else setFailure({ what: "unmergeMerchant", ours: false });
   };
   const similar = tx.counterparty ? hrefFor(filteredTransactionsPath({ merchant: tx.counterparty })) : null;
 
@@ -416,7 +439,7 @@ export function Card({
       {failure && open === "none" ? (
         <div className="txd-error" role="alert">
           <p className="txd-error-title">{t("tx.error.title")}</p>
-          <p>{t("txDetail.action.error")}</p>
+          <p>{actionErrorText(t, failure)}</p>
           {failure.supportId ? (
             <p className="ws-muted">{t("tx.error.code", { code: failure.supportId })}</p>
           ) : null}
@@ -556,7 +579,7 @@ export function Card({
           failure ? (
             <span>
               {/* CMP-21@PoC «Стани»: a failed action inside the dialog starts with «Помилка». */}
-              <strong>{t("field.error.word")}</strong> {t("txDetail.action.error")}
+              <strong>{t("field.error.word")}</strong> {actionErrorText(t, failure)}
               {failure.supportId ? ` ${t("tx.error.code", { code: failure.supportId })}` : ""}
             </span>
           ) : undefined

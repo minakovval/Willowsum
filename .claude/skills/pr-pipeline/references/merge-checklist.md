@@ -1,6 +1,6 @@
 # Merge checklist (step 6)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-23
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-31
 
 Read when `mq.sh` refuses a PR or the branch needs a sync. Conditions: [merge rules](../../../references/merge-rules.md).
 
@@ -15,7 +15,8 @@ Read when `mq.sh` refuses a PR or the branch needs a sync. Conditions: [merge ru
 ## Sync only when needed
 
 A sync (`sync-branch`: merge, never rebase) is needed when the PR conflicts, GitHub refuses the merge, or
-`merge-ready.mjs` prints `sync: <file> (<reason>)`; `no sync needed` → merge even when the branch is behind.
+`merge-ready.mjs` prints `sync: <file> (<reason>)`; `no sync needed` → merge even when the branch is behind. The text
+catalogues (`uk.ts`, `en.ts`) alone need none when they merge cleanly and their keys hold (`lib/texts-merge.mjs`).
 
 After a sync a light PR needs nothing but green CI. A full PR needs Ready on the new head:
 - **The lead confirms a sync itself**: `merge-ready.mjs <PR> --sync-confirm` (`automerge.mjs` and `mq.sh` take it too)

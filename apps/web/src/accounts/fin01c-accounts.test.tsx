@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within, act } from "@testing-library/react";
 import { contrastRatio, colors, layout } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { createAuthClient } from "../auth/api.ts";
@@ -669,6 +669,14 @@ describe("FIN-01@poc c) S-050 «Рахунки»", () => {
     expect(await screen.findByRole("dialog", { name: "Додати рахунок" })).toBeTruthy();
   });
 
+  it("FIN-01@poc FR 22, ux-guide 11.9: no accounts at all — no search and no «Фільтри» over the empty state", async () => {
+    renderAt("#/money/accounts", api([]).client);
+    await screen.findByRole("region", { name: "Рахунків ще немає" });
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Фільтри/ })).toBeNull();
+  });
+
   it("FIN-01@poc «Права доступу»: Owner sees the accounts and balances, and «Додати рахунок» is active", async () => {
     renderAt("#/money/accounts", api([current, hryvnia]).client);
     await screen.findByText("Скарбничка");
@@ -800,7 +808,9 @@ describe("GRID-02@poc «Рахунки» page grid", () => {
     const head = heading().closest(".accounts-head")!;
     const actions = [...head.querySelectorAll("a, button")].map((b) => plain(b.textContent));
     expect(actions).toEqual(["Додати дані з файлів", "Додати рахунок"]);
-    expect(head.querySelector(".ws-button-primary")?.textContent).toBe("Додати рахунок");
+    // UX-09 (ux-guide 7.2): the main action of the header is tonal, not a second dark button.
+    expect(head.querySelector(".ws-button-tonal")?.textContent).toBe("Додати рахунок");
+    expect(head.querySelector(".ws-button-primary")).toBeNull();
   });
 
   it("GRID-02@poc FR 10, AC6: the list's columns are fixed — its own set, no «Колонки» button and no «Змінити порядок»", async () => {

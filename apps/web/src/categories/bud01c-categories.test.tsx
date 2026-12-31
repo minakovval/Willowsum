@@ -338,7 +338,7 @@ describe("BUD-01@poc S-196 «Категорії»", () => {
     expect(items(menu).at(-1)).toBe("Видалити");
     fireEvent.click(item);
     const dialog = await screen.findByRole("alertdialog", { name: "Видалити категорію «Кава з собою»?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити категорію" }));
     await waitFor(() => expect(screen.queryByText("Кава з собою")).toBeNull());
     expect(sent(calls, "DELETE").map((c) => c.path)).toEqual([`/v1/categories/${id}`]);
   });
@@ -384,7 +384,7 @@ describe("BUD-01@poc S-196 «Категорії»", () => {
     expect(plain(dialog.textContent)).not.toMatch(/Ліміт|60/);
     expect(within(dialog).getByRole("button", { name: "Приховати" })).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Об’єднати з іншою" })).toBeTruthy();
-    expect(within(dialog).queryByRole("button", { name: "Видалити" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Видалити категорію" })).toBeNull();
     expect(sent(calls, "DELETE")).toHaveLength(0);
   });
 
@@ -407,11 +407,11 @@ describe("BUD-01@poc S-196 «Категорії»", () => {
     await screen.findByText("Кава");
     fireEvent.click(within(openMenu("Кава з собою")).getByRole("menuitem", { name: "Видалити" }));
     const dialog = (await screen.findByText("Видалити категорію «Кава з собою»?")).closest("dialog")!;
-    await waitFor(() => within(dialog).getByRole("button", { name: "Видалити" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
+    await waitFor(() => within(dialog).getByRole("button", { name: "Видалити категорію" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити категорію" }));
     expect(await within(dialog).findByText("1 транзакція")).toBeTruthy();
     expect(plain(dialog.textContent)).toContain(reasons);
-    expect(within(dialog).queryByRole("button", { name: "Видалити" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Видалити категорію" })).toBeNull();
     expect(gets(calls)).toHaveLength(1);
     expect(screen.getByText("Кава з собою")).toBeTruthy();
   });
@@ -438,7 +438,7 @@ describe("BUD-01@poc S-196 «Категорії»", () => {
     fireEvent.click(within(openMenu("Кава з собою")).getByRole("menuitem", { name: "Видалити" }));
     const dialog = (await screen.findByText("Видалити категорію «Кава з собою»?")).closest("dialog")!;
     await waitFor(() => expect(plain(dialog.textContent)).toContain("Ліміт 30,00 € теж буде видалено."));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити категорію" }));
     await waitFor(() => expect(seen).toEqual(["?confirmLimit=true"]));
     await waitFor(() => expect(gets(calls)).toHaveLength(2));
   });

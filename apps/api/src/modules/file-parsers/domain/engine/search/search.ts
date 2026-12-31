@@ -228,6 +228,7 @@ export interface SearchOperation {
   readonly currency: string | null;
   /** The purchase, beside the amount of the account and never in its place. */
   readonly original: RowMoney["original"];
+  readonly columnCurrency?: RowMoney["columnCurrency"];
   /**
    * `fee-unchecked`: «комісію не звірено»; `state-unplaced`: a state printed beside may be of this row. Both ask for
    * the row to be looked at. With them the marks of the date in the main column (ENG-04 FR 3, FR 7).

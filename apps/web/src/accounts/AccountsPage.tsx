@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useT, type MessageKey } from "@willowsum/i18n";
 import {
   Button,
@@ -11,13 +11,14 @@ import {
   ListPanelTemplate,
   SkeletonShapes,
   useRestoredListState,
+  EmptyState,
 } from "@willowsum/ui";
 import { leave } from "../routing/origin.ts";
 import { ACCOUNTS, childPath, IMPORT_WIZARD_PATH } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
-import { EmptyState } from "../pages/SectionPage.tsx";
+import { UnbuiltState } from "../pages/SectionPage.tsx";
 import { WithSpaceToday } from "../space/today.tsx";
 import { AddAccountDialog } from "./AddAccountDialog.tsx";
 import { NewAccountDialog } from "./NewAccountDialog.tsx";
@@ -82,6 +83,9 @@ export function AccountsPage({ creating = false, today }: { creating?: boolean; 
   const summary = useAccountsSummary();
   // The rows and the cards above them are on screen: the page is tall enough for the saved position.
   if (!loaded && accounts.state.kind === "ready" && summary.state.kind !== "loading") setLoaded(true);
+  // Once a row was read the space has accounts: «Показати закриті» is switched off without a new check.
+  const [seenAny, setSeenAny] = useState(false);
+  if (!seenAny && accounts.state.kind === "ready" && accounts.state.data.length > 0) setSeenAny(true);
   const favourite = useFavourite(accounts.patch);
   const add = () => setAdding(true);
   const off = accounts.state.kind === "off";
@@ -103,25 +107,27 @@ export function AccountsPage({ creating = false, today }: { creating?: boolean; 
         )}
       </div>
       {off ? (
-        <EmptyState icon={ACCOUNTS.icon} />
+        <UnbuiltState icon={ACCOUNTS.icon} />
       ) : accounts.state.kind === "loading" ? (
         <AccountsLoading />
       ) : accounts.state.kind === "error" ? (
         <AccountsError supportId={accounts.state.supportId} retry={accounts.retry} />
       ) : none ? (
-        <div className="accounts-grid">
-          {/* FR 22: closed accounts stay reachable through «Показати закриті» even when no account is active. */}
-          <Toolbar
-            showClosed={showClosed}
-            onShowClosed={setShowClosed}
-            filters={filters}
-            onFilters={setFilters}
-            query={query}
-            onQuery={setQuery}
-            accounts={[]}
-          />
-          <AccountsEmpty onAdd={add} />
-        </div>
+        <NoActive
+          seenAny={seenAny}
+          onAdd={add}
+          toolbar={
+            <Toolbar
+              showClosed={showClosed}
+              onShowClosed={setShowClosed}
+              filters={filters}
+              onFilters={setFilters}
+              query={query}
+              onQuery={setQuery}
+              accounts={[]}
+            />
+          }
+        />
       ) : accounts.state.kind === "ready" ? (
         <div className="accounts-grid">
           {summary.state.kind === "ready" && summary.state.data.moneyTogether.staleRateCount > 0 ? (
@@ -450,26 +456,40 @@ function AccountsError({ supportId, retry }: { supportId: string | undefined; re
 }
 
 /** Empty: «Рахунків ще немає» with «Додати дані з файлів» and «Додати рахунок вручну» (GRID-02@main-flows AC1, EC1). */
+/**
+ * No active account. FR 22: closed accounts stay reachable through «Показати закриті», so the toolbar stands when the
+ * space has any account; with none at all there is nothing to search or filter (ux-guide 11.9).
+ */
+function NoActive({ seenAny, onAdd, toolbar }: { seenAny: boolean; onAdd: () => void; toolbar: ReactNode }) {
+  const view = (withToolbar: boolean) => (
+    <div className="accounts-grid">
+      {withToolbar ? toolbar : null}
+      <AccountsEmpty onAdd={onAdd} />
+    </div>
+  );
+  return seenAny ? view(true) : <ProbeClosed view={view} />;
+}
+
+/** Reads the closed accounts too; a failed read keeps the toolbar. */
+function ProbeClosed({ view }: { view: (withToolbar: boolean) => ReactNode }) {
+  const { state } = useAccounts(true);
+  if (state.kind === "loading") return <AccountsLoading />;
+  return view(!(state.kind === "ready" && state.data.length === 0));
+}
+
 function AccountsEmpty({ onAdd }: { onAdd: () => void }) {
   const t = useT();
   return (
-    <section className="ws-card accounts-empty" aria-labelledby="accounts-empty-title">
-      <Icon name="accounts" size={40} tone="muted" />
-      <h2 id="accounts-empty-title" className="ws-text-heading-3">
-        {t("accounts.empty.title")}
-      </h2>
-      <p className="ws-muted">{t("accounts.empty.body")}</p>
-      <div className="accounts-head-actions">
-        {/* GRID-02@main-flows AC1: «Додати дані з файлів» is the main action, «Додати рахунок вручну» the second one. */}
-        <Button
-          variant="primary"
-          label={t("action.importStatement")}
-          icon="upload"
-          href={hrefFor(IMPORT_WIZARD_PATH)}
-        />
-        <Button label={t("accounts.empty.manual")} onClick={onAdd} />
-      </div>
-    </section>
+    <div className="ws-card accounts-empty">
+      {/* GRID-02@main-flows AC1: «Додати дані з файлів» is the main action, «Додати рахунок вручну» the second one. */}
+      <EmptyState
+        icon="accounts"
+        title={t("accounts.empty.title")}
+        text={t("accounts.empty.body")}
+        primary={{ label: t("action.importStatement"), icon: "upload", href: hrefFor(IMPORT_WIZARD_PATH) }}
+        secondary={{ label: t("accounts.empty.manual"), onClick: onAdd }}
+      />
+    </div>
   );
 }
 
@@ -479,7 +499,7 @@ function AddButton({ primary = false, onClick }: { primary?: boolean; onClick: (
     <Button
       // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
       icon="plus"
-      variant={primary ? "primary" : "secondary"}
+      variant={primary ? "tonal" : "secondary"}
       label={t("accounts.add")}
       onClick={onClick}
     />
