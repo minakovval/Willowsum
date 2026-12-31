@@ -149,7 +149,12 @@ export function placesReader(dir: string): PlacesPort & { close(): Promise<void>
     return found;
   }
   return {
-    cities: () => (gazetteer ??= readCities()),
+    // A read that failed is not kept: the next look-up reads again.
+    cities: () =>
+      (gazetteer ??= readCities().catch((error: unknown) => {
+        gazetteer = undefined;
+        throw error;
+      })),
     async find(name, countries, cells) {
       // Twice: a new release closes the files of the old base under the look-ups that still read them.
       for (let attempt = 0; attempt < 2; attempt++) {

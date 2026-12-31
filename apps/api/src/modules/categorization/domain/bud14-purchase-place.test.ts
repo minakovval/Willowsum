@@ -32,7 +32,7 @@ const cities = (name: string) => FOLDED.get(name) ?? [];
 const row = (counterparty: string, more: Partial<PlaceRow> = {}): PlaceRow => ({
   date: "2026-05-10",
   amount: "-10.00",
-  currency: "UAH",
+  currency: "EUR",
   originalCurrency: null,
   counterparty,
   bankDescription: null,
@@ -53,7 +53,7 @@ describe("BUD-14@main-flows AC25: the city a row names itself", () => {
     ])
       expect(own(text), text).toEqual({ city: MADRID, name: "ZIELONY KOSZYK" });
     expect(own("ZIELONY KOSZYK SAN SEBASTIAN")).toEqual({ city: SAN_SEBASTIAN, name: "ZIELONY KOSZYK" });
-    expect(own("Зелений Кошик М.Київ UA")).toEqual({ city: KYIV, name: "Зелений Кошик" });
+    expect(own("Зелений Кошик М.Київ", { currency: "UAH" })).toEqual({ city: KYIV, name: "Зелений Кошик" });
   });
 
   it("or a segment of its own between commas or double spaces", () => {
@@ -66,7 +66,25 @@ describe("BUD-14@main-flows AC25: the city a row names itself", () => {
 
   it("in the counterparty, else in the bank's text", () => {
     expect(own("ZIELONY KOSZYK", { bankDescription: "CARD ZIELONY KOSZYK LVIV UA" })?.city).toBe(LVIV);
-    expect(own("ZIELONY KOSZYK KYIV", { bankDescription: "X LVIV" })?.city).toBe(KYIV);
+    expect(own("ZIELONY KOSZYK KYIV", { currency: "UAH", bankDescription: "X LVIV" })?.city).toBe(KYIV);
+  });
+
+  it("country codes and words with digits stay in the name; only words with no letter leave its end", () => {
+    for (const [text, name] of [
+      ["CASA DE TOLEDO ES", "CASA DE"],
+      ["PIZZA IN MADRID", "PIZZA IN"],
+      ["7-ELEVEN MADRID", "7-ELEVEN"],
+      ["H2O MADRID", "H2O"],
+      ["BAR 1900 MADRID", "BAR"],
+      ["ZIELONY KOSZYK MADRID T1234", "ZIELONY KOSZYK"],
+    ] as const)
+      expect(own(text)?.name, text).toBe(name);
+  });
+
+  it("among segments only the last eight are looked at", () => {
+    const after = (n: number) => `ZIELONY KOSZYK, MADRID${", X".repeat(n)}`;
+    expect(own(after(7))?.city).toBe(MADRID);
+    expect(own(after(8))).toBeNull();
   });
 
   it("a city with no name before it, or a word in the middle of a text, names none", () => {
@@ -89,17 +107,21 @@ describe("BUD-14@main-flows AC26: cities of one name", () => {
     expect(own("X MADRID US")).toBeNull();
   });
 
-  it("else the countries of the account's currency", () => {
-    expect(own("X TOLEDO", { currency: "EUR" })?.city).toBe(TOLEDO_ES);
+  it("else the countries of the account's currency; a city elsewhere is no city at all", () => {
+    expect(own("X TOLEDO")?.city).toBe(TOLEDO_ES);
     expect(own("X TOLEDO", { currency: "USD" })?.city).toBe(TOLEDO_US);
+    for (const text of ["X MADRID", "X VALENCIA"]) expect(own(text, { currency: "UAH" }), text).toBeNull();
+    // A code in the text or a printed currency is stronger than the account's.
+    expect(own("X MADRID ES", { currency: "UAH" })?.city).toBe(MADRID);
+    expect(own("X MADRID", { currency: "UAH", originalCurrency: "EUR" })?.city).toBe(MADRID);
   });
 
-  it("else the largest, only five times larger than the next; else no city", () => {
-    expect(own("X TOLEDO")).toBeNull();
-    const big = city("PH", 10_000);
-    const small = city("US", 2000);
-    expect(cityOfRow(row("X BIG"), () => [small, big])?.city).toBe(big);
-    expect(cityOfRow(row("X BIG"), () => [city("US", 2001), big])).toBeNull();
+  it("among them the largest, only five times larger than the next; else no city", () => {
+    const big = city("US", 10_000);
+    const small = city("EC", 2000);
+    const usd = row("X BIG", { currency: "USD" });
+    expect(cityOfRow(usd, () => [small, big])?.city).toBe(big);
+    expect(cityOfRow(usd, () => [city("EC", 2001), big])).toBeNull();
   });
 });
 
@@ -113,24 +135,28 @@ describe("BUD-14@main-flows AC27: a row that names no city", () => {
       near("A MADRID ES", "2026-05-07"),
       near("B TOLEDO ES", "2026-05-13"),
       near("C MADRID", "2026-05-11"),
-      near("D LVIV", "2026-05-14"),
-      near("E KYIV", "2026-05-06"),
+      near("D LVIV UA", "2026-05-14"),
+      near("E KYIV UA", "2026-05-06"),
     ];
     expect(place(others)).toEqual([MADRID, TOLEDO_ES]);
   });
 
   it("else the usual city: over half of those with a city within 45 days, three at least", () => {
-    const usual = (cities: readonly string[]) => cities.map((c) => near(`A ${c}`, "2026-04-20"));
+    const usual = (cities: readonly string[]) => cities.map((c) => near(`A ${c} UA`, "2026-04-20"));
     expect(place(usual(["KYIV", "KYIV", "KYIV", "LVIV", "LVIV"]))).toEqual([KYIV]);
     expect(place(usual(["KYIV", "KYIV", "LVIV"]))).toEqual([]);
     expect(place(usual(["KYIV", "KYIV", "KYIV", "LVIV", "LVIV", "LVIV"]))).toEqual([]);
-    expect(place(["KYIV", "KYIV", "KYIV"].map((c) => near(`A ${c}`, "2026-03-25")))).toEqual([]);
+    expect(place(["KYIV", "KYIV", "KYIV"].map((c) => near(`A ${c} UA`, "2026-03-25")))).toEqual([]);
   });
 
   it("a city of a country that does not pay in the printed currency is dropped", () => {
-    const others = [near("A KYIV", "2026-05-10"), near("B MADRID", "2026-05-10")];
+    const others = [near("A KYIV UA", "2026-05-10"), near("B MADRID", "2026-05-10")];
     expect(place(others, { originalCurrency: "EUR" })).toEqual([MADRID]);
-    expect(place([near("A KYIV", "2026-05-10")], { originalCurrency: "EUR" })).toEqual([]);
+    expect(place([near("A KYIV UA", "2026-05-10")], { originalCurrency: "EUR" })).toEqual([]);
+  });
+
+  it("a neighbour whose city does not use its account's currency proves nothing", () => {
+    expect(place([near("IVAN MADRID", "2026-05-10", { currency: "UAH" })], { currency: "UAH" })).toEqual([]);
   });
 
   it("income, money moved and online purchases are no proof", () => {

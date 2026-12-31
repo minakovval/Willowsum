@@ -1,3 +1,4 @@
+import type * as NodeFs from "node:fs/promises";
 import {
   mkdirSync,
   mkdtempSync,
@@ -10,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { writePlacesBase } from "../../../../test/places-base.ts";
 import { shopKey } from "../domain/known-shop-key.ts";
 import { placesReader } from "./places.ts";
@@ -142,6 +143,29 @@ describe("BUD-14@main-flows AC19: many imported rows asked at once", () => {
       rmSync(next, { recursive: true });
       const answers = await Promise.all([...before, ...twenty()]);
       expect(answers).toEqual(Array.from({ length: 40 }, () => all));
+    }
+  });
+});
+
+describe("BUD-14@main-flows AC26: cities that could not be read", () => {
+  it("a failed read is not kept: the next look-up reads again", async () => {
+    vi.resetModules();
+    let fail = true;
+    vi.doMock("node:fs/promises", async (original) => {
+      const fs = await original<typeof NodeFs>();
+      return {
+        ...fs,
+        readFile: (...args: Parameters<typeof fs.readFile>) =>
+          fail ? Promise.reject(new Error("no file")) : fs.readFile(...args),
+      };
+    });
+    try {
+      const reader = (await import("./places.ts")).placesReader("/absent");
+      await expect(reader.cities()).rejects.toThrow("no file");
+      fail = false;
+      expect((await reader.cities())(shopKey("Madrid")).length).toBeGreaterThan(0);
+    } finally {
+      vi.doUnmock("node:fs/promises");
     }
   });
 });

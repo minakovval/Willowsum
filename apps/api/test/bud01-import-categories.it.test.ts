@@ -1099,6 +1099,41 @@ describe("BUD-14@main-flows: the base of places at import", () => {
       expect(await on(space, "Zielony Koszyk", "2026-08-20")).toMatchObject(cafes);
       expect(await on(space, "Zielony Koszyk", "2026-12-01")).toMatchObject(none);
     });
+
+    it("BUD-14@main-flows AC27: a manual, hidden or merged row and a side of a transfer prove no city, nor does another space", async () => {
+      const space = await newSpace("UAH");
+      // The first imported row is hidden and lives on as a copy entered by hand.
+      const excluded = ["hidden = true", "hidden = true", "merged_into = $3", "transfer_id = $3"];
+      await spent(
+        space,
+        cityDir,
+        excluded.map((_, i) => [`1${i}.10.2026`, `Sklep ${"ABCD"[i]} MADRID ES`] as const),
+      );
+      const inputs = createTransactionRuleInputs(db.databases.for("transactions"));
+      const at = { id: randomUUID(), date: "2026-10-11" };
+      const around = async (householdId: string) =>
+        (await inputs.around(householdId, [{ ...at, accountId: space.account }], 45, 100)).get(at.id) ?? [];
+      expect(await around(space.householdId)).toHaveLength(4);
+      expect(await around((await newSpace("UAH")).householdId)).toEqual([]);
+      await db.owner.query(
+        `INSERT INTO transactions.transactions
+           (household_id, id, account_id, subaccount_id, amount, currency, occurred_on, counterparty, source)
+         SELECT household_id, $3, account_id, subaccount_id, amount, currency, occurred_on, counterparty, 'manual'
+           FROM transactions.transactions WHERE household_id = $1 AND account_id = $2 AND counterparty = $4`,
+        [space.householdId, space.account, randomUUID(), "Sklep A MADRID ES"],
+      );
+      for (const [i, change] of excluded.entries()) {
+        const { rowCount } = await db.owner.query(
+          `UPDATE transactions.transactions SET ${change}
+            WHERE household_id = $1 AND account_id = $2 AND counterparty = $4 AND source = 'imported' AND $3::uuid IS NOT NULL`,
+          [space.householdId, space.account, randomUUID(), `Sklep ${"ABCD"[i]} MADRID ES`],
+        );
+        expect(rowCount).toBe(1);
+      }
+      expect(await around(space.householdId)).toEqual([]);
+      await spent(space, cityDir, [["11.10.2026", "Zielony Koszyk"]]);
+      expect(await on(space, "Zielony Koszyk", "2026-10-11")).toMatchObject(none);
+    });
   });
 
   it("BUD-14@main-flows AC23: without a base, or with a broken one, the import is applied and the row stays «Без категорії»", async () => {

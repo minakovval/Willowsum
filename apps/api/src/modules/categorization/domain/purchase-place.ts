@@ -69,8 +69,18 @@ function provesPlace(row: PlaceRow): boolean {
   );
 }
 
-/** Numbers, punctuation and a bare «м.» are no part of a name or a city. */
-const isNoise = (word: string) => /\p{N}/u.test(word) || !/\p{L}/u.test(word) || /^[мmг]\.$/iu.test(word);
+/** A word with no letter, or the bare «м.» before a city. */
+const isBare = (word: string) => !/\p{L}/u.test(word) || /^[мmг]\.$/iu.test(word);
+
+/** After a city, a word with a digit in it is a terminal's or a payment's number too; in a name it stays. */
+const isNoise = (word: string) => /\p{N}/u.test(word) || isBare(word);
+
+/** The words before a city as a name: only bare words leave its end, a country code may be a word of it. */
+function nameOf(words: readonly string[]): string {
+  let end = words.length;
+  while (end > 0 && isBare(words[end - 1]!)) end--;
+  return words.slice(0, end).join(" ");
+}
 
 const wordsOf = (text: string) => text.split(/[\s,;]+/u).filter(Boolean);
 
@@ -86,8 +96,9 @@ function trimEnd(words: readonly string[]): { words: readonly string[]; code: st
   return { words: words.slice(0, end), code };
 }
 
-/** The most words of a city's name looked for at the end of a text. */
+/** The most words of a city's name looked for at the end of a text, and the most segments of a text looked at. */
 const CITY_WORDS = 4;
+const LAST_SEGMENTS = 8;
 
 interface Read {
   /** What is left of the text before the city. */
@@ -101,24 +112,24 @@ function readCity(text: string, gazetteer: Gazetteer): Read | null {
   const whole = trimEnd(wordsOf(spaced));
   const found = (
     city: readonly string[],
-    before: readonly string[],
+    before: () => readonly string[],
     code: string | undefined,
   ): Read | null => {
     const cities = city.length === 0 ? [] : gazetteer(shopKey(city.join(" ")));
     if (cities.length === 0) return null;
-    const name = trimEnd(before).words.join(" ");
+    const name = nameOf(before());
     return /\p{L}/u.test(name) ? { name, cities, code: code ?? whole.code } : null;
   };
   // A segment of its own first: a street at the end may carry another city's name.
   const segments = spaced.split(/[,;\t]| {2,}/u).map(wordsOf);
-  for (let i = segments.length - 1; i > 0; i--) {
+  for (let i = segments.length - 1; i > 0 && i >= segments.length - LAST_SEGMENTS; i--) {
     const { words, code } = trimEnd(segments[i]!);
     const start = words.findIndex((word) => !isNoise(word));
-    const read = start < 0 ? null : found(words.slice(start), segments.slice(0, i).flat(), code);
+    const read = start < 0 ? null : found(words.slice(start), () => segments.slice(0, i).flat(), code);
     if (read) return read;
   }
   for (let n = Math.min(CITY_WORDS, whole.words.length - 1); n > 0; n--) {
-    const read = found(whole.words.slice(-n), whole.words.slice(0, -n), whole.code);
+    const read = found(whole.words.slice(-n), () => whole.words.slice(0, -n), whole.code);
     if (read) return read;
   }
   return null;
@@ -144,10 +155,8 @@ function meant(
     // The printed currency is surer than two capitals at the end of a text.
     if (!printed || coded.length > 0) among = coded;
   }
-  if (!printed && code === undefined) {
-    const own = among.filter(paying(row.currency));
-    if (own.length > 0) among = own;
-  }
+  // Two words of a person's or a shop's name are often a city abroad: with no other sign, the account's currency only.
+  else if (!printed) among = among.filter(paying(row.currency));
   const [first, second] = [...among].sort((a, b) => b.population - a.population);
   if (!first || (second && first.population < FAR_LARGER * second.population)) return null;
   return first;
