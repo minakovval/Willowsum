@@ -127,26 +127,26 @@ test.describe("DS-06@poc AC2: contrast of every route, light theme, 1280 px", ()
     await expectNoContrastProblems(page);
   });
 
-  test("DS-06@poc AC2: sign-in with «Невірний email або пароль» and with «Спершу підтвердіть email»", async ({
+  test("DS-06@poc AC2: sign-in with «Пошта або пароль не підійшли — перевірте й введіть ще раз» and with «Спершу підтвердіть пошту»", async ({
     page,
     stack,
   }) => {
     const who = stack.person();
     await signIn(page, who.email, who.password);
-    await expect(page.getByText("Невірний email або пароль")).toBeVisible();
+    await expect(page.getByText("Пошта або пароль не підійшли — перевірте й введіть ще раз")).toBeVisible();
     await expectNoContrastProblems(page);
 
     await signUp(page, who);
     await signIn(page, who.email, who.password);
-    await expect(page.getByText("Спершу підтвердіть email.")).toBeVisible();
+    await expect(page.getByText("Спершу підтвердіть пошту")).toBeVisible();
     await expectNoContrastProblems(page);
   });
 
-  test("DS-06@poc AC2: «Email підтверджено» of a real confirmation link", async ({ page, stack }) => {
+  test("DS-06@poc AC2: «Пошту підтверджено» of a real confirmation link", async ({ page, stack }) => {
     const who = stack.person();
     await signUp(page, who);
     await page.goto(await stack.confirmationLink(who.email));
-    await expect(h1(page)).toHaveText("Email підтверджено");
+    await expect(h1(page)).toHaveText("Пошту підтверджено");
     await expectNoContrastProblems(page);
   });
 });
@@ -264,7 +264,7 @@ test.describe("DS-06@poc AC2: «Налаштування», «Профіль» a
 
     await dialog.getByLabel(/^Новий пароль/).fill("synthetic-new-password");
     await dialog.getByRole("button", { name: "Змінити пароль" }).click();
-    await expect(dialog.getByText("Пароль неправильний")).toBeVisible();
+    await expect(dialog.getByText("Пароль не підійшов — введіть його ще раз")).toBeVisible();
     await expectConfirmIdle(dialog);
     await expectNoContrastProblems(page);
 

@@ -126,7 +126,7 @@ describe("ACC-07@accounts AC1, FR 1: the block lists what goes and what stays, w
       "Борги",
     ])
       expect(within(block).getByText(w)).toBeTruthy();
-    for (const w of ["Обліковий запис", "Вхід і наявні сесії", "Профіль і мова"])
+    for (const w of ["Акаунт", "Вхід і наявні сесії", "Профіль і мова"])
       expect(within(block).getByText(w)).toBeTruthy();
     expect(within(block).getByText(/не можна відмінити/)).toBeTruthy();
     fireEvent.click(within(block).getByRole("button", { name: "Очистити всі дані" }));
@@ -195,7 +195,7 @@ describe("ACC-07@accounts AC2, FR 5: a wrong word keeps the button disabled; a s
     expect(text).toContain(
       "Буде видалено назавжди: рахунки, транзакції, імпорти, файли, категорії, правила, бюджет, цілі, регулярні платежі, борги.",
     );
-    expect(text).toContain("Лишиться: обліковий запис, вхід і наявні сесії, профіль і мова.");
+    expect(text).toContain("Лишиться: акаунт, вхід і наявні сесії, профіль і мова.");
     expect(text).toContain("Щоб підтвердити, введіть слово ВИДАЛИТИ.");
   });
 
@@ -312,7 +312,7 @@ describe("ACC-07@accounts AC3, FR 5: step-up first, nothing sent before it, then
     await openAndType();
     fireEvent.click(confirmButton());
     enterPassword();
-    await within(stepUpDialog()).findByText("Пароль неправильний");
+    await within(stepUpDialog()).findByText("Пароль не підійшов — введіть його ще раз");
     expect(posts(calls, "/v1/space/clear-data")).toEqual([]);
   });
 
@@ -567,14 +567,14 @@ describe("ACC-07@accounts AC7, AC10 (security review #1311): a failed clearing i
 });
 
 describe("CMP-21@ds AC12, FR 7: a wrong password in step-up", () => {
-  it("shows «Пароль неправильний» under the field with no hint, keeps the focus there and announces it", async () => {
+  it("shows «Пароль не підійшов — введіть його ще раз» under the field with no hint, keeps the focus there and announces it", async () => {
     await open({
       "POST /v1/session/step-up": () => problem(403, "STEP_UP_PASSWORD_INVALID"),
     });
     await openAndType();
     fireEvent.click(confirmButton());
     enterPassword();
-    const message = await within(stepUpDialog()).findByText(/Пароль неправильний/);
+    const message = await within(stepUpDialog()).findByText(/Пароль не підійшов — введіть його ще раз/);
     const field = within(stepUpDialog()).getByLabelText(/^Поточний пароль/);
     expect(document.activeElement).toBe(field);
     expect(field.getAttribute("autocomplete")).toBe("current-password");

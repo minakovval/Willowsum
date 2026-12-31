@@ -18,7 +18,7 @@ test("ACC-POC-01: sign up, confirm, first sign-in, wrong password, sign out, sig
   const who = stack.person();
   await signUp(page, who);
   await page.goto(await stack.confirmationLink(who.email));
-  await expect(h1(page)).toHaveText("Email підтверджено");
+  await expect(h1(page)).toHaveText("Пошту підтверджено");
 
   // The first sign-in: the space «Родина <Прізвище>» and «Гроші → Транзакції» (UX-09@main-flows FR 1).
   await signIn(page, who.email, who.password);
@@ -40,7 +40,7 @@ test("ACC-POC-01: sign up, confirm, first sign-in, wrong password, sign out, sig
   const out = await page.request.delete("/v1/session", { headers: { origin } });
   expect(out.status()).toBe(200);
   await signIn(page, who.email, `${who.password} wrong`);
-  await expect(page.getByText("Невірний email або пароль")).toBeVisible();
+  await expect(page.getByText("Пошта або пароль не підійшли — перевірте й введіть ще раз")).toBeVisible();
   await signIn(page, who.email, who.password);
   await expect(page).toHaveURL(/#\/money\/transactions$/);
 
@@ -49,7 +49,7 @@ test("ACC-POC-01: sign up, confirm, first sign-in, wrong password, sign out, sig
   await page.goto("/#/login");
   await page.getByRole("link", { name: "Забули пароль?" }).click();
   await expect(h1(page)).toHaveText("Відновлення пароля");
-  await page.getByRole("textbox", { name: /^Email/ }).fill(who.email);
+  await page.getByRole("textbox", { name: /^Пошта/ }).fill(who.email);
   await page.getByRole("button", { name: "Надіслати посилання" }).click();
   await expect(h1(page)).toHaveText("Перевірте пошту");
   const token = randomBytes(32).toString("base64url");
@@ -81,7 +81,7 @@ test("ACC-POC-01: sign up, confirm, first sign-in, wrong password, sign out, sig
 
   // The old password no longer works; the new one opens the same space with the same account.
   await signIn(page, who.email, who.password);
-  await expect(page.getByText("Невірний email або пароль")).toBeVisible();
+  await expect(page.getByText("Пошта або пароль не підійшли — перевірте й введіть ще раз")).toBeVisible();
   await signIn(page, who.email, fresh);
   await expect(page).toHaveURL(/#\/money\/transactions$/);
   await page.goto("/#/money/accounts");

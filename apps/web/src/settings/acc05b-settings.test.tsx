@@ -168,7 +168,7 @@ describe("GRID-05@poc S-186 «Налаштування»", () => {
     const links = screen.getAllByRole("link", { name: /^Змінити/ });
     expect(links.map((l) => l.getAttribute("aria-label"))).toEqual(["Змінити — Ім’я", "Змінити — Пароль"]);
     expect(links.every((l) => l.getAttribute("href") === "#/settings/profile")).toBe(true);
-    expect(screen.queryByRole("link", { name: /Email/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Пошта/ })).toBeNull();
     expect(screen.getByRole("link", { name: "Перейменувати — Назва простору" }).getAttribute("href")).toBe(
       "#/settings/household",
     );
@@ -228,7 +228,7 @@ describe("GRID-05@accounts: the four pages of «Налаштування» share
 });
 
 describe("ACC-05@poc S-187 «Профіль»", () => {
-  it("ACC-05@poc FR 1, AC6: initials, the name, the email read-only, «Змінити пароль» and «Зберегти»; no photo, phone or «Змінити email»", async () => {
+  it("ACC-05@poc FR 1, AC6: initials, the name, the email read-only, «Змінити пароль» and «Зберегти»; no photo, phone or «Змінити пошту»", async () => {
     await openProfile();
     expect(h1()).toBe("Профіль");
     const crumbs = screen.getByRole("navigation", { name: "Хлібні крихти" });
@@ -241,7 +241,7 @@ describe("ACC-05@poc S-187 «Профіль»", () => {
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Зберегти" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Змінити пароль" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Змінити email/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Змінити пошту/ })).toBeNull();
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.queryByText(/Телефон/)).toBeNull();
   });
@@ -335,7 +335,7 @@ describe("ACC-05@poc FR 5 password change with the current password in one dialo
     const d = dialog();
     expect(d.getAttribute("aria-describedby")).toBeTruthy();
     expect(d.textContent).toContain("всі інші сесії буде завершено");
-    expect(d.textContent).toContain("на email надійде безпековий лист");
+    expect(d.textContent).toContain("на пошту надійде безпековий лист");
     const inputs = [...d.querySelectorAll("input")];
     expect(inputs.map((i) => i.getAttribute("autocomplete"))).toEqual(["current-password", "new-password"]);
     // Both fields have «показати»; there is no repeat of the new password.
@@ -371,13 +371,13 @@ describe("ACC-05@poc FR 5 password change with the current password in one dialo
     expect(await focusWhenShown).toBe(screen.getByRole("button", { name: "Змінити пароль" }));
   });
 
-  it("CMP-21@poc AC26, ACC-05@poc FR 5: a wrong current password shows only «Пароль неправильний» under the field; the field is cleared and focused, announced without hints, the new password stays", async () => {
+  it("CMP-21@poc AC26, ACC-05@poc FR 5: a wrong current password shows only «Пароль не підійшов — введіть його ще раз» under the field; the field is cleared and focused, announced without hints, the new password stays", async () => {
     const { calls } = await openProfile({
       "POST /v1/profile/password": problem(403, "STEP_UP_PASSWORD_INVALID"),
     });
     await startPasswordChange();
     save("wrong-password");
-    await within(dialog()).findByText("Пароль неправильний");
+    await within(dialog()).findByText("Пароль не підійшов — введіть його ще раз");
     const field = within(dialog()).getByLabelText(/^Поточний пароль/);
     expect(field).toHaveProperty("value", "");
     expect(document.activeElement).toBe(field);
@@ -387,7 +387,7 @@ describe("ACC-05@poc FR 5 password change with the current password in one dialo
       .split(" ")
       .map((id) => document.getElementById(id)?.textContent ?? "")
       .join(" ");
-    expect(described.replace(/\s+/g, " ").trim()).toBe("Помилка. Пароль неправильний");
+    expect(described.replace(/\s+/g, " ").trim()).toBe("Помилка. Пароль не підійшов — введіть його ще раз");
     expect(dialog().textContent).not.toMatch(/спроб|залиш|attempt|\d+ з/);
     expect(within(dialog()).getByLabelText(/^Новий пароль/)).toHaveProperty("value", NEW_PASSWORD);
     expect(callsTo(calls, "/v1/profile/password")).toHaveLength(1);

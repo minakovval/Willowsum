@@ -75,16 +75,16 @@ describe("ACC-04@poc «Це був не я»", () => {
     expect(screen.getByRole("link", { name: "Повернутися до входу" }).getAttribute("href")).toBe("#/login");
   });
 
-  it("ACC-04@poc AC7: a used link or one older than 7 days shows «Посилання недійсне»", async () => {
+  it("ACC-04@poc AC7: a used link or one older than 7 days shows «Посилання не працює»", async () => {
     const { client } = fakeApi({ "POST /v1/not-me-links/check": problem(410, "NOT_ME_LINK_INVALID") });
     renderAt(`#/not-me?token=${TOKEN}`, client);
-    expect(await screen.findByRole("heading", { level: 1, name: "Посилання недійсне" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Посилання не працює" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Змінити пароль" }).getAttribute("href")).toBe(
       "#/password/reset",
     );
   });
 
-  it("ACC-04@poc AC7: a link used meanwhile (in another tab) shows «Посилання недійсне» on confirming", async () => {
+  it("ACC-04@poc AC7: a link used meanwhile (in another tab) shows «Посилання не працює» on confirming", async () => {
     const { client } = fakeApi({
       "POST /v1/not-me-links/check": VALID,
       "POST /v1/not-me-links/confirm": problem(410, "NOT_ME_LINK_INVALID"),
@@ -92,13 +92,13 @@ describe("ACC-04@poc «Це був не я»", () => {
     renderAt(`#/not-me?token=${TOKEN}`, client);
     await screen.findByRole("heading", { level: 1, name: "Це були не ви?" });
     fireEvent.click(secureButton());
-    expect(await screen.findByRole("heading", { level: 1, name: "Посилання недійсне" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Посилання не працює" })).toBeTruthy();
   });
 
-  it("ACC-04@poc AC7: a link without a token or with a malformed one asks nothing and shows «Посилання недійсне»", () => {
+  it("ACC-04@poc AC7: a link without a token or with a malformed one asks nothing and shows «Посилання не працює»", () => {
     const { client, calls } = fakeApi({});
     renderAt("#/not-me?token=short", client);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Посилання недійсне");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Посилання не працює");
     expect(calls).toEqual([]);
   });
 

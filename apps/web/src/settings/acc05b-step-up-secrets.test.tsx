@@ -92,7 +92,7 @@ describe("PR #364 security (ACC-05@poc FR 5; NFR-01@poc FR 12): both passwords s
       "POST /v1/profile/password": problem(403, "STEP_UP_PASSWORD_INVALID"),
     });
     confirm();
-    await within(dialog()).findByText("Пароль неправильний");
+    await within(dialog()).findByText("Пароль не підійшов — введіть його ще раз");
     expect(within(dialog()).getByLabelText(/^Поточний пароль/)).toHaveProperty("value", "");
     expectNoSecretOutsideMemory();
     expect(calls.filter((c) => c.path === "/v1/profile/password")).toHaveLength(1);

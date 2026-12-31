@@ -23,7 +23,7 @@ const submit = () => screen.getByRole("button", { name: /Створити ака
 
 function fillValid() {
   type(/^Ім’я/, "Олена Коваль");
-  type(/^Email/, "olena@example.com");
+  type(/^Пошта/, "olena@example.com");
   type(/^Пароль/, TYPED);
   passCaptcha();
 }
@@ -52,7 +52,7 @@ describe("sec93: the confirmation link token", () => {
         <App />
       </AuthApiProvider>,
     );
-    await waitFor(() => expect(h1()).toBe("Email підтверджено"));
+    await waitFor(() => expect(h1()).toBe("Пошту підтверджено"));
     expect(window.history.length).toBe(entries);
     expect(window.location.href).not.toContain(TOKEN);
   });
@@ -79,7 +79,7 @@ describe("sec93: the confirmation link token", () => {
       });
     }) as typeof fetch);
     renderAt(`#/verify?token=${TOKEN}`, client);
-    await waitFor(() => expect(h1()).toBe("Email підтверджено"));
+    await waitFor(() => expect(h1()).toBe("Пошту підтверджено"));
     expect(methods).toEqual(["POST"]);
     expect(urls).toEqual([`${window.location.origin}/v1/email-confirmations`]);
   });
@@ -89,7 +89,7 @@ describe("sec93: the confirmation link token", () => {
       "POST /v1/email-confirmations": { status: 200, body: { result: "confirmed" } },
     });
     renderAt(`#/verify?token=${TOKEN}`, client);
-    await waitFor(() => expect(h1()).toBe("Email підтверджено"));
+    await waitFor(() => expect(h1()).toBe("Пошту підтверджено"));
     await act(async () => {
       window.location.hash = `#/verify?token=${OTHER}`;
       window.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -163,7 +163,7 @@ describe("sec93: no server or link text is rendered", () => {
     const markup = "%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E";
     const { client } = fakeApi({});
     renderAt(`#/verify?token=${markup}`, client);
-    expect(h1()).toBe("Посилання недійсне");
+    expect(h1()).toBe("Посилання не працює");
     expect(document.body.innerHTML).not.toContain("onerror");
     expect(document.querySelector("img")).toBeNull();
   });

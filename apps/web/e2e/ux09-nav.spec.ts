@@ -10,7 +10,7 @@ test("UX-09@ds AC15, AC17: «Налаштування» from the profile menu; �
   const who = stack.person();
   await signUp(page, who);
   await page.goto(await stack.confirmationLink(who.email));
-  await expect(h1(page)).toHaveText("Email підтверджено");
+  await expect(h1(page)).toHaveText("Пошту підтверджено");
   await signIn(page, who.email, who.password);
   await expect(page).toHaveURL(/#\/money\/transactions$/);
 

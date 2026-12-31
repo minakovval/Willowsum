@@ -7,13 +7,13 @@ import { expect, h1, signIn, signUp, test } from "./fixtures.ts";
  * API process and database behind the web app's origin, Chromium at 1280 px. Synthetic people only (`example.test`).
  */
 test.describe("FLW-01@poc: the sign-up form and the screen «Перевірте пошту»", () => {
-  test("FLW-01@poc FR 1: «Реєстрація» is a narrow card with «Ім'я», «Email» and «Пароль» (strength, «Показати пароль») and the CAPTCHA — email and password only", async ({
+  test("FLW-01@poc FR 1: «Реєстрація» is a narrow card with «Ім'я», «Пошта» and «Пароль» (strength, «Показати пароль») and the CAPTCHA — email and password only", async ({
     page,
   }) => {
     await page.goto("/#/signup");
     await expect(h1(page)).toHaveText("Створити акаунт");
     const name = page.getByLabel(/^Ім’я/);
-    const email = page.getByRole("textbox", { name: /^Email/ });
+    const email = page.getByRole("textbox", { name: /^Пошта/ });
     const password = page.getByLabel(/^Пароль/).first();
     await expect(name).toBeVisible();
     await expect(email).toBeVisible();
@@ -48,7 +48,7 @@ test.describe("FLW-01@poc: the sign-up form and the screen «Перевірте 
     await expect(page.getByRole("link", { name: /Google|Apple/ })).toHaveCount(0);
   });
 
-  test("FLW-01@poc FR 2: «Створити акаунт» always answers «Перевірте пошту» — the address, 24 hours, «Увійти можна лише після підтвердження email» and «Змінити email» that returns to the filled form", async ({
+  test("FLW-01@poc FR 2: «Створити акаунт» always answers «Перевірте пошту» — the address, 24 hours, «Увійти можна лише після підтвердження email» and «Змінити пошту» that returns to the filled form", async ({
     page,
     stack,
   }) => {
@@ -62,11 +62,11 @@ test.describe("FLW-01@poc: the sign-up form and the screen «Перевірте 
     // No session yet: signing in is possible only after the confirmation.
     expect((await page.request.get("/v1/session")).status()).toBe(401);
 
-    // «Змінити email» returns to the form with the name and the address, without the password.
-    await page.getByRole("button", { name: "Змінити email" }).click();
+    // «Змінити пошту» returns to the form with the name and the address, without the password.
+    await page.getByRole("button", { name: "Змінити пошту" }).click();
     await expect(h1(page)).toHaveText("Створити акаунт");
     await expect(page.getByLabel(/^Ім’я/)).toHaveValue(who.name);
-    await expect(page.getByRole("textbox", { name: /^Email/ })).toHaveValue(who.email);
+    await expect(page.getByRole("textbox", { name: /^Пошта/ })).toHaveValue(who.email);
     await expect(page.getByLabel(/^Пароль/).first()).toHaveValue("");
   });
 });
@@ -86,7 +86,7 @@ for (const locale of ["en-US", "de-DE", "ja-JP"]) {
       await expect(page.getByLabel(/валют/i)).toHaveCount(0);
       await signUp(page, who);
       await page.goto(await stack.confirmationLink(who.email));
-      await expect(h1(page)).toHaveText("Email підтверджено");
+      await expect(h1(page)).toHaveText("Пошту підтверджено");
       await signIn(page, who.email, who.password);
       await expect(page).toHaveURL(/#\/money\/transactions$/);
 
@@ -121,7 +121,7 @@ test.describe("FLW-02@poc: the sign-in page", () => {
   }) => {
     await page.goto("/#/login");
     await expect(h1(page)).toHaveText("Вхід");
-    await expect(page.getByRole("textbox", { name: /^Email/ })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: /^Пошта/ })).toBeVisible();
     await expect(page.getByLabel(/^Пароль/).first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Показати пароль" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Забули пароль?" })).toBeVisible();

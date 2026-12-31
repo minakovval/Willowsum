@@ -98,7 +98,7 @@ test("DS-11@ds AC4, FR 8, FR 7, EC2 / ACC-05@ds AC16, AC17: «Темна» in «
   const who = stack.person();
   await signUp(page, who);
   await page.goto(await stack.confirmationLink(who.email));
-  await expect(h1(page)).toHaveText("Email підтверджено");
+  await expect(h1(page)).toHaveText("Пошту підтверджено");
   await signIn(page, who.email, who.password);
   await expect(page).toHaveURL(/#\/money\/transactions$/);
   await page.goto("/#/settings/profile");

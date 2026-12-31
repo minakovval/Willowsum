@@ -7,7 +7,7 @@ import { BRAND_NAME } from "@willowsum/i18n";
 /** ACC-01@poc S-004 «Вхід» (canvas PocSignIn, PocSignInLocked, PocSignInUnconfirmed): AC7, AC13–AC15, FR 5, FR 12. */
 const signInButton = () => screen.getByRole("button", { name: /^Увійти/ });
 const password = () => screen.getByLabelText(/^Пароль/, { selector: "input" }) as HTMLInputElement;
-const email = () => screen.getByRole("textbox", { name: /^Email/ }) as HTMLInputElement;
+const email = () => screen.getByRole("textbox", { name: /^Пошта/ }) as HTMLInputElement;
 const captchaBox = () => screen.queryByRole("checkbox", { name: "Я не робот" });
 
 function fill(address = "olena@example.com", secret = "correct horse battery") {
@@ -77,14 +77,14 @@ describe("ACC-01@poc S-004 sign-in", () => {
     ]);
   });
 
-  it("AC13: a wrong email or password — the one message «Невірний email або пароль»; the email stays (FLW-02@poc AC2)", async () => {
+  it("AC13: a wrong email or password — the one message «Пошта або пароль не підійшли — перевірте й введіть ще раз»; the email stays (FLW-02@poc AC2)", async () => {
     const { client } = fakeApi({ "POST /v1/sessions": problem(401, "INVALID_CREDENTIALS") });
     renderAt("#/login", client);
     fill();
     fireEvent.click(signInButton());
     const alert = await screen.findByRole("alert");
     expect(alert.querySelector(".auth-notice-text")!.firstChild!.textContent).toBe("Помилка. ");
-    expect(plain(alert.textContent)).toContain("Невірний email або пароль");
+    expect(plain(alert.textContent)).toContain("Пошта або пароль не підійшли — перевірте й введіть ще раз");
     expect(alert.querySelector(".auth-notice-code")!.textContent).toBe(`Код: ${SUPPORT_ID}`);
     expect(email().value).toBe("olena@example.com");
     expect(password().value).toBe("");
@@ -119,7 +119,7 @@ describe("ACC-01@poc S-004 sign-in", () => {
     });
     expect(signInButton().textContent).toBe("Увійти");
     expect(screen.getByText("Для входу пройдіть перевірку CAPTCHA.").closest('[role="status"]')).toBeTruthy();
-    expect(screen.queryByText("Вхід тимчасово заблоковано.")).toBeNull();
+    expect(screen.queryByText("Вхід тимчасово заблоковано")).toBeNull();
     expect(signInButton().getAttribute("aria-disabled")).toBeNull();
     fireEvent.click(signInButton());
     await waitFor(() => expect(window.location.hash).toBe("#/planning/budget"));
@@ -142,13 +142,15 @@ describe("ACC-01@poc S-004 sign-in", () => {
     expect(screen.getByText("Щоб продовжити, пройдіть перевірку CAPTCHA")).toBeTruthy();
     fireEvent.click(captchaBox()!);
     fireEvent.click(signInButton());
-    expect(plain((await screen.findByRole("alert")).textContent)).toContain("Невірний email або пароль");
+    expect(plain((await screen.findByRole("alert")).textContent)).toContain(
+      "Пошта або пароль не підійшли — перевірте й введіть ще раз",
+    );
     expect(calls[1]!.body).toMatchObject({ captchaToken: SYNTHETIC_CAPTCHA_TOKEN });
     // The token was used: the check has to be passed again.
     expect((captchaBox() as HTMLInputElement).checked).toBe(false);
   });
 
-  it("AC7, FR 5: an unconfirmed account — «Спершу підтвердіть email» and «Надіслати лист ще раз», no session (FLW-01@poc AC6; FLW-02@poc AC5)", async () => {
+  it("AC7, FR 5: an unconfirmed account — «Спершу підтвердіть пошту» and «Надіслати лист ще раз», no session (FLW-01@poc AC6; FLW-02@poc AC5)", async () => {
     const { client, calls } = fakeApi({
       "POST /v1/sessions": {
         status: 200,
@@ -159,9 +161,9 @@ describe("ACC-01@poc S-004 sign-in", () => {
     renderAt("#/login", client);
     fill();
     fireEvent.click(signInButton());
-    const notice = await screen.findByText("Спершу підтвердіть email.");
+    const notice = await screen.findByText("Спершу підтвердіть пошту");
     expect(plain(notice.parentElement!.textContent)).toBe(
-      "Спершу підтвердіть email. Ми надіслали посилання на olena@example.com. Без підтвердження увійти не можна.",
+      "Спершу підтвердіть пошту. Ми надіслали посилання на olena@example.com. Без підтвердження увійти не можна.",
     );
     expect(window.location.hash).toBe("#/login");
     fireEvent.click(screen.getByRole("button", { name: "Надіслати лист ще раз" }));
@@ -250,7 +252,7 @@ describe("ACC-01@poc S-004 sign-in: review of #95 (security follow-ups 1 and 2)"
     expect(calls[2]!.body).toMatchObject({ captchaToken: SYNTHETIC_CAPTCHA_TOKEN });
   });
 
-  it("AC7, FR 5: on «Спершу підтвердіть email» the typed password is cleared; the email stays", async () => {
+  it("AC7, FR 5: on «Спершу підтвердіть пошту» the typed password is cleared; the email stays", async () => {
     const { client } = fakeApi({
       "POST /v1/sessions": {
         status: 200,
@@ -260,7 +262,7 @@ describe("ACC-01@poc S-004 sign-in: review of #95 (security follow-ups 1 and 2)"
     renderAt("#/login", client);
     fill();
     fireEvent.click(signInButton());
-    await screen.findByText("Спершу підтвердіть email.");
+    await screen.findByText("Спершу підтвердіть пошту");
     expect(password().value).toBe("");
     expect(email().value).toBe("olena@example.com");
   });

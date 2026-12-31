@@ -1868,7 +1868,7 @@ export const en: Messages = {
   "notFound.body": "The address may have a typo.",
   "notFound.home": "Go to Budget",
 
-  "browser.unsupported.title": "This browser is not supported.",
+  "browser.unsupported.title": "This browser is not supported",
   "browser.unsupported.body":
     "{brand} works in Chrome, Edge and Safari on a computer, in versions released in the last 3 months. Some things may look or work wrong here, but you can still sign in.",
 
@@ -1933,11 +1933,11 @@ export const en: Messages = {
   "auth.verify.confirmedBody": "You can now sign in with your email and password.",
   "auth.verify.signIn": "Sign in",
   "auth.verify.retry": "Try again",
-  "auth.linkInvalid.title": "The link is not valid",
+  "auth.linkInvalid.title": "The link does not work",
   "auth.linkInvalid.expiredBody":
     "The confirmation link has expired or was already used. We will send a new one to the address you signed up with; it works for 24 hours.",
   "auth.linkInvalid.invalidBody":
-    "The confirmation link is wrong. Open the link from the latest letter or sign up again.",
+    "The confirmation link does not work. Open the link from the latest letter or sign up again.",
   "auth.linkInvalid.resend": "Send again",
   "auth.linkInvalid.sent": "A new link is on its way. Check your email; earlier links no longer work.",
   "auth.linkInvalid.backToSignIn": "Back to sign-in",
@@ -1945,12 +1945,12 @@ export const en: Messages = {
   "auth.signIn.title": "Sign in",
   "auth.signIn.submit": "Sign in",
   "auth.signIn.submitIn": "Sign in · {time}",
-  "auth.signIn.invalid": "Wrong email or password",
-  "auth.signIn.lockedTitle": "Sign-in is temporarily locked.",
+  "auth.signIn.invalid": "The email or password did not match — check them and enter again",
+  "auth.signIn.lockedTitle": "Sign-in is temporarily locked",
   "auth.signIn.lockedBody":
     "Too many failed attempts. Try again in 15 min; after that every attempt needs a CAPTCHA check.",
   "auth.signIn.captchaNow": "Complete the CAPTCHA check to sign in.",
-  "auth.signIn.unconfirmedTitle": "Confirm your email first.",
+  "auth.signIn.unconfirmedTitle": "Confirm your email first",
   "auth.signIn.unconfirmedBody": "We sent a link to {email}. You cannot sign in without confirming it.",
   "auth.signIn.resend": "Send the letter again",
   "auth.signIn.resendIn": "Send the letter again · {time}",
@@ -1960,10 +1960,10 @@ export const en: Messages = {
   "auth.signIn.forgot": "Forgot your password?",
   "auth.signIn.resetRequired":
     "First change your password with the link we sent to your email. Until it is changed, you cannot sign in.",
-  "auth.sessionEnded.idleTitle": "Your session ended after a period of inactivity.",
+  "auth.sessionEnded.idleTitle": "Your session ended after a period of inactivity",
   "auth.sessionEnded.idleBody":
     "15 minutes passed without any action. Sign in again; unsaved form changes are lost.",
-  "auth.sessionEnded.elsewhereTitle": "Your session was ended from another device.",
+  "auth.sessionEnded.elsewhereTitle": "Your session was ended from another device",
   "auth.sessionEnded.elsewhereBody": "Sign in again; unsaved form changes are lost.",
   "auth.reset.title": "Reset password",
   "auth.reset.intro": "We will send a single-use link that is valid for 60 minutes.",
@@ -1972,7 +1972,7 @@ export const en: Messages = {
     "If the account exists, we sent an email to {email}. The link is valid for 60 minutes; a new request cancels the previous link.",
   "auth.reset.newTitle": "New password",
   "auth.reset.newPassword": "New password",
-  "auth.reset.endsSessionsTitle": "Changing the password ends every session.",
+  "auth.reset.endsSessionsTitle": "Changing the password ends every session",
   "auth.reset.endsSessionsBody": "Sign in again with the new password on each device.",
   "auth.reset.save": "Save password",
   "auth.reset.changedTitle": "Password changed",
@@ -2060,7 +2060,7 @@ export const en: Messages = {
   "stepUp.confirm": "Confirm",
   "stepUp.cancel": "Cancel",
   "stepUp.close": "Close",
-  "stepUp.invalid": "The password is wrong",
+  "stepUp.invalid": "The password did not match — enter it again",
   "stepUp.locked": "Sign-in is temporarily locked. Try again in {minutes} min",
   "clearData.title": "Clear all data",
   "clearData.intro":

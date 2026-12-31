@@ -12,7 +12,7 @@ const passCaptcha = () => fireEvent.click(screen.getByRole("checkbox", { name: "
 
 function fillValid(password = "correcthorse") {
   type(/^Ім’я/, "Олена Коваль");
-  type(/^Email/, "olena@example.com");
+  type(/^Пошта/, "olena@example.com");
   type(/^Пароль/, password);
   passCaptcha();
 }
@@ -33,14 +33,14 @@ describe("ACC-01@poc S-001 sign-up", () => {
     renderAt("#/signup", client);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Створити акаунт");
     expect(submit().getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByText("Щоб продовжити, виправте: Ім’я, Email, Пароль")).toBeTruthy();
+    expect(screen.getByText("Щоб продовжити, виправте: Ім’я, Пошта, Пароль")).toBeTruthy();
     // The reason is tied to the button for screen readers.
     const summary = screen.getByText(/Щоб продовжити/);
     expect(submit().getAttribute("aria-describedby")).toBe(summary.id);
     // Pressing the inactive button shows every field's reason and sends nothing.
     fireEvent.click(submit());
     expect(screen.getByText("Введіть ім’я")).toBeTruthy();
-    expect(screen.getByText("Введіть email")).toBeTruthy();
+    expect(screen.getByText("Введіть пошту")).toBeTruthy();
     expect(screen.getByText("Введіть пароль")).toBeTruthy();
     expect(calls).toEqual([]);
   });
@@ -49,7 +49,7 @@ describe("ACC-01@poc S-001 sign-up", () => {
     const { client } = fakeApi({});
     renderAt("#/signup", client);
     type(/^Ім’я/, "Олена");
-    type(/^Email/, "olena@example.com");
+    type(/^Пошта/, "olena@example.com");
     type(/^Пароль/, "elevenchars");
     passCaptcha();
     const input = field(/^Пароль/);
@@ -67,18 +67,18 @@ describe("ACC-01@poc S-001 sign-up", () => {
   it("AC2: a malformed email shows its reason after leaving the field", () => {
     const { client } = fakeApi({});
     renderAt("#/signup", client);
-    type(/^Email/, "olena@");
-    expect(screen.queryByText("Введіть email у форматі name@example.com")).toBeNull();
-    fireEvent.blur(field(/^Email/));
-    expect(screen.getByText("Введіть email у форматі name@example.com")).toBeTruthy();
-    expect(field(/^Email/).getAttribute("aria-invalid")).toBe("true");
+    type(/^Пошта/, "olena@");
+    expect(screen.queryByText("Введіть пошту у форматі name@example.com")).toBeNull();
+    fireEvent.blur(field(/^Пошта/));
+    expect(screen.getByText("Введіть пошту у форматі name@example.com")).toBeTruthy();
+    expect(field(/^Пошта/).getAttribute("aria-invalid")).toBe("true");
   });
 
   it("FR 12: without the CAPTCHA the button stays inactive and says so (FLW-01@poc AC8)", () => {
     const { client } = fakeApi({});
     renderAt("#/signup", client);
     type(/^Ім’я/, "Олена");
-    type(/^Email/, "olena@example.com");
+    type(/^Пошта/, "olena@example.com");
     type(/^Пароль/, "correcthorse");
     expect(submit().getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByText("Щоб продовжити, пройдіть перевірку CAPTCHA")).toBeTruthy();
@@ -163,7 +163,7 @@ describe("ACC-01@poc S-001 sign-up", () => {
     const alert = await screen.findByRole("alert");
     expect(plain(alert.textContent)).toContain("Помилка. Не вдалося з’єднатися. Спробуйте ще раз");
     expect((field(/^Ім’я/) as HTMLInputElement).value).toBe("Олена Коваль");
-    expect((field(/^Email/) as HTMLInputElement).value).toBe("olena@example.com");
+    expect((field(/^Пошта/) as HTMLInputElement).value).toBe("olena@example.com");
     expect((field(/^Пароль/) as HTMLInputElement).value).toBe("");
     // The CAPTCHA token was used: the check has to be passed again.
     expect((screen.getByRole("checkbox", { name: "Я не робот" }) as HTMLInputElement).checked).toBe(false);
@@ -214,7 +214,7 @@ describe("ACC-01@poc S-001 sign-up", () => {
       "name",
     );
     expect(
-      screen.getByRole("textbox", { name: "Email, обов’язкове поле" }).getAttribute("autocomplete"),
+      screen.getByRole("textbox", { name: "Пошта, обов’язкове поле" }).getAttribute("autocomplete"),
     ).toBe("email");
     expect(field(/^Пароль/).getAttribute("autocomplete")).toBe("new-password");
     for (const input of screen.getAllByRole("textbox"))

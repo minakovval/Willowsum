@@ -17,7 +17,7 @@ test.describe("NFR-07@poc: sign-up and sign-in end to end", () => {
 
     const link = await stack.confirmationLink(who.email);
     await page.goto(link);
-    await expect(h1(page)).toHaveText("Email підтверджено");
+    await expect(h1(page)).toHaveText("Пошту підтверджено");
     // The single-use token leaves the address bar once read.
     expect(page.url()).not.toContain("token=");
     expect((await page.request.get("/v1/session")).status()).toBe(401);
@@ -38,14 +38,15 @@ test.describe("NFR-07@poc: sign-up and sign-in end to end", () => {
     await expect(page).toHaveURL(/#\/planning\/budget$/);
   });
 
-  test("ACC-01@poc AC7: an unconfirmed account — «Спершу підтвердіть email», no session; «Надіслати лист ще раз» sends a new link and the earlier one stops working (FLW-01@poc AC6; FLW-02@poc AC5)", async ({
+  test("ACC-01@poc AC7: an unconfirmed account — «Спершу підтвердіть пошту», no session; «Надіслати лист ще раз» sends a new link and the earlier one stops working (FLW-01@poc AC6; FLW-02@poc AC5)", async ({
     page,
     stack,
   }) => {
     const who = stack.person();
     await signUp(page, who);
     await signIn(page, who.email, who.password);
-    await expect(page.getByText("Спершу підтвердіть email.")).toBeVisible();
+    await expect(page.getByText("Спершу підтвердіть пошту")).toBeVisible();
+    await page.screenshot({ path: "test-results/acc01-sign-in-unconfirmed-1280.png" });
     await expect(page).toHaveURL(/#\/login$/);
     expect((await page.request.get("/v1/session")).status()).toBe(401);
     // The link of the first letter, then «Надіслати лист ще раз»: a new letter, and the earlier link no longer works.
@@ -55,31 +56,32 @@ test.describe("NFR-07@poc: sign-up and sign-in end to end", () => {
     await page.getByRole("button", { name: /^Надіслати лист ще раз/ }).click();
     await expect(page.getByText("Лист надіслано. Попередні посилання більше не діють.")).toBeVisible();
     await page.goto(earlier);
-    await expect(h1(page)).toHaveText("Посилання недійсне");
+    await expect(h1(page)).toHaveText("Посилання не працює");
     // The new letter's link confirms the email.
     await page.goto(await stack.confirmationLink(who.email));
-    await expect(h1(page)).toHaveText("Email підтверджено");
+    await expect(h1(page)).toHaveText("Пошту підтверджено");
   });
 
-  test("ACC-01@poc AC13: a wrong password — the one message «Невірний email або пароль»", async ({
+  test("ACC-01@poc AC13: a wrong password — the one message «Пошта або пароль не підійшли — перевірте й введіть ще раз»", async ({
     page,
     stack,
   }) => {
     const who = stack.person();
     await signUp(page, who);
     await page.goto(await stack.confirmationLink(who.email));
-    await expect(h1(page)).toHaveText("Email підтверджено");
+    await expect(h1(page)).toHaveText("Пошту підтверджено");
     await signIn(page, who.email, `${who.password} wrong`);
-    await expect(page.getByText("Невірний email або пароль")).toBeVisible();
-    await expect(page.getByRole("textbox", { name: /^Email/ })).toHaveValue(who.email);
+    await expect(page.getByText("Пошта або пароль не підійшли — перевірте й введіть ще раз")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: /^Пошта/ })).toHaveValue(who.email);
+    await page.screenshot({ path: "test-results/acc01-sign-in-wrong-1280.png" });
     expect((await page.request.get("/v1/session")).status()).toBe(401);
   });
 
-  test("S-003: an unknown confirmation link reads «Посилання недійсне» with the ways back", async ({
+  test("S-003: an unknown confirmation link reads «Посилання не працює» with the ways back", async ({
     page,
   }) => {
     await page.goto(`/#/verify?token=${"A".repeat(43)}`);
-    await expect(h1(page)).toHaveText("Посилання недійсне");
+    await expect(h1(page)).toHaveText("Посилання не працює");
     await expect(page.getByRole("link", { name: "Повернутися до входу" })).toBeVisible();
   });
 });

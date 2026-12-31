@@ -54,7 +54,7 @@ describe("NFR-07@poc EC1: unsupported-browser notice", () => {
     });
     renderAt("#/login", client);
     expect(screen.getByText(/Цей браузер не підтримується/)).toBeTruthy();
-    fireEvent.change(screen.getByRole("textbox", { name: /^Email/ }), {
+    fireEvent.change(screen.getByRole("textbox", { name: /^Пошта/ }), {
       target: { value: "olena@example.com" },
     });
     fireEvent.change(screen.getByLabelText(/^Пароль/, { selector: "input" }), {
