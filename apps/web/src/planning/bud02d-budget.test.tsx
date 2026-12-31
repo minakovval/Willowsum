@@ -381,9 +381,12 @@ describe("BUD-02@poc d) «Стани інтерфейсу»", () => {
 
   it("BUD-02@poc FR 2: the empty state offers «Створити за моїми витратами» and «Почати з нуля»; both open the wizard (FLW-34@poc FR 3)", async () => {
     renderAt(PAGE, api({ "GET /v1/budget": { status: 200, body: { budget: null } } }).client);
-    for (const name of ["Створити за моїми витратами", "Почати з нуля"]) {
+    for (const [name, to] of [
+      ["Створити за моїми витратами", "#/planning/budget/new"],
+      ["Почати з нуля", "#/planning/budget/new?method=zero"],
+    ] as const) {
       const link = await screen.findByRole("link", { name });
-      expect(link.getAttribute("href")).toBe("#/planning/budget/new");
+      expect(link.getAttribute("href")).toBe(to);
     }
   });
 

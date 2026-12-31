@@ -180,15 +180,17 @@ test.describe("with debts", () => {
     await expect(main().getByText(/Погашення через \d+ міс\./)).toHaveCount(0);
   });
 
-  test("FLW-44@poc AC7, FR 3: the rate of the scenario overridden to 12 % — the account «Налаштування рахунку» still has 18 %, and so does the API", async () => {
+  test("FLW-44@poc AC7, FR 3: the rate of the scenario overridden to 12 % — the account still has 18 %, and so does the API", async () => {
     await open("/planning/debts/plan");
     await main().getByLabel("Ставка річних").fill("12");
     await expect(main()).toContainText(/відсотки за весь строк/);
     const shortened = payoff(500_000n, 12n, 30_000n);
     await expect(main()).toContainText(`Погашення через ${shortened.months} міс.`);
-    await main().getByRole("link", { name: "Налаштування рахунку" }).click();
+    await main()
+      .getByRole("link", { name: /^Відкрити рахунок «Автокредит»$/ })
+      .click();
     await expect(p).toHaveURL(/#\/money\/accounts\//);
-    // The screen of the account's settings is a placeholder yet («Тут поки нічого немає»): the rate is read from the list and the API.
+    // The card of the account does not show the rate: it is read from the list and the API.
     const accounts = await world.api<{ items: { name: string; loan: { annualRate: string } | null }[] }>(
       "GET",
       "/v1/accounts",

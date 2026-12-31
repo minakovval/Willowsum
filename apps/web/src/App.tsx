@@ -143,6 +143,7 @@ function appPage(route: Exclude<Route, { kind: "gallery" }>) {
       if (route.child.id === "accountMemory") return <AccountMemoryPage />;
       // FIN-01@PoC c2): S-052 «Новий рахунок» over S-050 «Рахунки».
       if (route.child.id === "newAccount") return <AccountsPage creating />;
+      if (route.child.id === "newGoal") return <GoalsPage creating />;
       // BUD-02@PoC f): S-128 «Рахунки бюджету» and S-288 «Загальне».
       if (route.child.id === "budgetAccounts" || route.child.id === "budgetGeneral")
         return <BudgetSettingsPage tab={route.child.id === "budgetAccounts" ? "accounts" : "general"} />;

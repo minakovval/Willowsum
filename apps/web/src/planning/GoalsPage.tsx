@@ -3,7 +3,9 @@ import { formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
 import { Button, ChoiceCard, ChoiceGroup, Icon, Skeleton, SkeletonShapes, Toast } from "@willowsum/ui";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { PlanEmpty } from "./PlanEmpty.tsx";
-import { GOALS } from "../routing/routes.ts";
+import { childPath, GOALS } from "../routing/routes.ts";
+import { hrefFor } from "../routing/useHashPath.ts";
+import { leave, replaceRoute } from "../routing/origin.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { failureOf } from "../auth/failure.ts";
 import { useLoad } from "../recurring/data.ts";
@@ -31,11 +33,12 @@ const readHash = () => window.location.hash;
  * projection (BUD-05@PoC AC 8; an empty slot is hidden) and the links («Де лежать гроші», the history). Without goals the page
  * shows its own empty state (#541, GRID-04 EC2) with the templates. «Нова ціль» and «Змінити ціль» (S-138, FR 2) open
  * the form dialog; «Витратити» (S-139) is row 129; there is no pause, archive, «Відстає» or auto-contribution in the PoC.
+ * `creating` is the address of «+ Додати → Ціль» (UX-09@PoC FR 14): the same form, open over the page.
  */
-export function GoalsPage({ today }: { today?: string }) {
+export function GoalsPage({ today, creating = false }: { today?: string; creating?: boolean }) {
   return (
     <WithSpaceToday today={today} frame={pageFrame(GOALS.sectionId, GOALS.id, GOALS.label)}>
-      {(day) => <GoalsPageBody today={day} />}
+      {(day) => <GoalsPageBody today={day} atNewGoal={creating} />}
     </WithSpaceToday>
   );
 }
@@ -87,7 +90,9 @@ function GoalsDetailSkeleton() {
   );
 }
 
-function GoalsPageBody({ today }: { today: string }) {
+const newGoalForm = { own: (path: string) => path === childPath("newGoal") };
+
+function GoalsPageBody({ today, atNewGoal }: { today: string; atNewGoal: boolean }) {
   const { t, locale } = useI18n();
   const title = t(GOALS.label);
   useDocumentTitle(title);
@@ -137,16 +142,19 @@ function GoalsPageBody({ today }: { today: string }) {
           </div>
         ) : null}
       </div>
-      {data && creating ? (
+      {data && (creating || atNewGoal) ? (
         <GoalDialog
           goals={goals}
           today={today}
           template={creating?.template}
           fallbackCurrency={goals[0]?.target.currency ?? "UAH"}
-          onClose={() => setCreating(null)}
+          onClose={() => (atNewGoal ? leave(GOALS.path, newGoalForm) : setCreating(null))}
           onSaved={(id) => {
             setCreating(null);
-            window.location.hash = `${GOALS.path}?goal=${id}`;
+            // The saved goal opens in place of the address of the form, so «Назад» does not open an empty form again.
+            const saved = `${GOALS.path}?goal=${id}`;
+            if (atNewGoal) replaceRoute(hrefFor(saved));
+            else window.location.hash = saved;
             reload();
             saySaved();
           }}

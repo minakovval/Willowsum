@@ -14,7 +14,6 @@ import {
 import {
   ACCOUNTS,
   accountIdOf,
-  accountSettingsPath,
   importForAccountPath,
   RECURRING,
   rootOf,
@@ -83,7 +82,7 @@ function balanceDay(locale: Locale, isoDate: string): string {
 
 /**
  * S-053 «Картка рахунку» (FIN-12@PoC c), GRID-02@PoC FR 2, FR 15, FR 19; canvas PocMoneyAccount): breadcrumbs
- * «Гроші › Рахунки › <назва>», the heading with the gear «Налаштування рахунку» and «Імпортувати виписку», then on
+ * «Гроші › Рахунки › <назва>», the heading with «…» and «Імпортувати виписку», then on
  * the 12 columns: «Баланс» 8 + «Інформація» 4, «Транзакції» 8 + «Регулярні платежі» and «Цілі» 4. An account of another space
  * is «Не знайдено» without its name (FIN-12@PoC AC6). A closed account is read only: no import (FR 8).
  */
@@ -265,8 +264,7 @@ function Crumbs({ current }: { current: string }) {
 
 /**
  * The heading (GRID-02@PoC FR 15): the name with «Закритий» when closed, under it the institution, the masked number
- * and the currencies; «…» with «Налаштування рахунку» (UX-09 № 2: no gear) and
- * «Імпортувати виписку».
+ * and the currencies; «…» (UX-09 № 2: no gear) and «Імпортувати виписку».
  */
 function Head({ account: a, onOpen }: { account: AccountDetail; onOpen: (dialog: Open) => void }) {
   const t = useT();
@@ -285,7 +283,8 @@ function Head({ account: a, onOpen }: { account: AccountDetail; onOpen: (dialog:
         {under ? <p className="ws-muted">{under}</p> : null}
       </div>
       <div className="accounts-head-actions">
-        <MoreMenu onOpen={onOpen} closed={closed} settingsHref={hrefFor(accountSettingsPath(a.id))} />
+        {/* FIN-12@PoC FR 8: a closed account is read only — nothing to change, merge or close. */}
+        {closed ? null : <MoreMenu onOpen={onOpen} />}
         {/* FIN-12@PoC FR 8: a closed account takes no new transactions. */}
         {closed ? null : (
           <Button
@@ -301,49 +300,34 @@ function Head({ account: a, onOpen }: { account: AccountDetail; onOpen: (dialog:
 }
 
 /**
- * «…» «Ще дії» (GRID-02@PoC FR 15, AC9; CMP-61 «Кнопка «…»»; canvas PocMoneyAccount): «Оновити залишок» (S-055a) and
+ * «…» «Ще дії» (GRID-02@PoC FR 15, AC9; CMP-61 «Кнопка «…»»; canvas PocMoneyAccount): «Оновити залишок» (S-055a),
  * «Об'єднати з іншим рахунком» (FIN-12@PoC FR 12) and «Закрити рахунок» (S-055), the dangerous one last after a
- * separator. «Об'єднати» is also meant for the account settings (S-054), which have no page yet (PR body). A closed
- * account has the settings only: a button with that name, not a menu (CMP-61 AC11).
+ * separator. «Налаштування рахунку» (S-054) is not offered while it has no screen (UX-09@PoC FR 14).
  */
-function MoreMenu({
-  onOpen,
-  closed,
-  settingsHref,
-}: {
-  onOpen: (dialog: Open) => void;
-  closed: boolean;
-  settingsHref: string;
-}) {
+function MoreMenu({ onOpen }: { onOpen: (dialog: Open) => void }) {
   const t = useT();
   return (
     <MoreActions
       items={[
-        { id: "settings", label: t("accountCard.settings"), icon: "settings", href: settingsHref },
-        // FIN-12@PoC FR 8, FR 15: a closed account is read only — no «Оновити залишок», nothing to merge or close.
-        ...(closed
-          ? []
-          : ([
-              {
-                id: "balance",
-                label: t("accountCard.menu.balance"),
-                icon: "edit",
-                onSelect: () => onOpen("balance"),
-              },
-              {
-                id: "merge",
-                label: t("accountCard.menu.merge"),
-                icon: "accounts",
-                onSelect: () => onOpen("merge"),
-              },
-              {
-                id: "close",
-                label: t("accountCard.menu.close"),
-                icon: "lock",
-                danger: true,
-                onSelect: () => onOpen("close"),
-              },
-            ] as const)),
+        {
+          id: "balance",
+          label: t("accountCard.menu.balance"),
+          icon: "edit",
+          onSelect: () => onOpen("balance"),
+        },
+        {
+          id: "merge",
+          label: t("accountCard.menu.merge"),
+          icon: "accounts",
+          onSelect: () => onOpen("merge"),
+        },
+        {
+          id: "close",
+          label: t("accountCard.menu.close"),
+          icon: "lock",
+          danger: true,
+          onSelect: () => onOpen("close"),
+        },
       ]}
     />
   );
@@ -469,8 +453,8 @@ function NoBalance({
 }
 
 /**
- * «Інформація» (4 columns, GRID-02@PoC FR 19): the pencil «Редагувати» in the heading opens the account settings (S-054);
- * no text link «Змінити». Rows: type, institution, number (masked, DS-04 FR 13), currency, source.
+ * «Інформація» (4 columns, GRID-02@PoC FR 19): read only while the account settings (S-054) have no screen, so no
+ * pencil and no text link «Змінити» (UX-09@PoC FR 14). Rows: type, institution, number (masked, DS-04 FR 13), currency, source.
  */
 function InfoCard({ account: a }: { account: AccountDetail }) {
   const t = useT();
@@ -489,12 +473,6 @@ function InfoCard({ account: a }: { account: AccountDetail }) {
         <h2 id={titleId} className="ws-label">
           {t("accountCard.info.title")}
         </h2>
-        <IconLink
-          icon="edit"
-          label={t("accountCard.info.edit")}
-          name={t("accountCard.info.editName")}
-          href={hrefFor(accountSettingsPath(a.id))}
-        />
       </header>
       <dl className="acard-facts">
         {rows.map(([key, value]) => (

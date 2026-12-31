@@ -307,7 +307,7 @@ describe("FIN-12@poc c) S-053 «Картка рахунку»", () => {
     expect(css).toContain("grid-template-columns: repeat(var(--ws-columns), minmax(0, 1fr));");
   });
 
-  it("FLW-17@main-flows FR 2, GRID-02@main-flows FR 2, GRID-02@main-flows AC2, DS-01@poc FR 20, S-053 heading: breadcrumbs «Гроші › Рахунки › <назва>», institution, masked number and currency, «…» with «Налаштування рахунку» instead of a gear (UX-09 № 2) and «Додати дані з файлів»; GRID-02@main-flows AC2", async () => {
+  it("FLW-17@main-flows FR 2, GRID-02@main-flows FR 2, GRID-02@main-flows AC2, DS-01@poc FR 20, S-053 heading: breadcrumbs «Гроші › Рахунки › <назва>», institution, masked number and currency, no «Налаштування рахунку» and no gear while there is no settings page and «Додати дані з файлів»; GRID-02@main-flows AC2", async () => {
     renderAt(at, api().client);
     await screen.findByRole("heading", { level: 1, name: "Щоденний" });
     const crumbs = screen.getByRole("navigation", { name: "Хлібні крихти" });
@@ -322,8 +322,7 @@ describe("FIN-12@poc c) S-053 «Картка рахунку»", () => {
     expect(screen.getByText(/Ощадбанк · ··4417 · EUR/)).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Налаштування рахунку" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
-    const gear = screen.getByRole("menuitem", { name: "Налаштування рахунку" });
-    expect(gear.getAttribute("href")).toBe(`#/money/accounts/${ACCOUNT_ID}/settings`);
+    expect(screen.queryByRole("menuitem", { name: "Налаштування рахунку" })).toBeNull();
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     // FLW-17@poc FR 3: the wizard opens with this account put in.
     expect(screen.getByRole("link", { name: "Додати дані з файлів" }).getAttribute("href")).toBe(
@@ -332,13 +331,11 @@ describe("FIN-12@poc c) S-053 «Картка рахунку»", () => {
     expect(document.title).toContain("Щоденний");
   });
 
-  it("DS-01@poc FR 18, DS-01@poc AC11, GRID-02@poc FR 19: «Інформація» has the pencil «Редагувати» that opens the account settings and no text link «Змінити»", async () => {
+  it("DS-01@poc FR 18, DS-01@poc AC11, GRID-02@poc FR 19: «Інформація» has no pencil and no text link «Змінити» while nothing in it can be edited", async () => {
     renderAt(at, api().client);
     const info = await screen.findByRole("region", { name: "Інформація" });
-    const pencil = within(info).getByRole("link", { name: "Редагувати інформацію про рахунок" });
-    expect(pencil.getAttribute("href")).toBe(`#/money/accounts/${ACCOUNT_ID}/settings`);
-    fireEvent.focus(pencil);
-    expect(plain((await screen.findByRole("tooltip")).textContent)).toBe("Редагувати");
+    expect(within(info).queryByRole("link", { name: "Редагувати інформацію про рахунок" })).toBeNull();
+    expect(document.querySelector('a[href$="/settings"][href*="/accounts/"]')).toBeNull();
     expect(within(info).queryByText("Змінити")).toBeNull();
     const facts = within(info)
       .getAllByRole("term")
@@ -678,9 +675,9 @@ describe("FIN-12@poc c) S-053 «Картка рахунку»", () => {
     expect(plain(h1.textContent)).toContain("Щоденний");
     expect(within(h1).getByText("Закритий")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Додати дані з файлів" })).toBeNull();
-    // UX-09 № 2, CMP-61: a closed account keeps the settings only, one named control without «…» (read only).
+    // A closed account is read only: nothing to change, so no «…» either.
     expect(screen.queryByRole("button", { name: "Ще дії" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Налаштування рахунку" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Налаштування рахунку" })).toBeNull();
   });
 
   it("S-053 route: `/money/accounts/<id>` is the card, `/money/accounts/new` and the settings path are not", () => {

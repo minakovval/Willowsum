@@ -126,7 +126,8 @@ function BudgetPageBody({ today }: { today: string }) {
           ) : null}
           {data?.kind === "ready" && settled && data.period.mode === "past" ? (
             <PeriodSummary key={data.period.period} period={data.period.period} />
-          ) : (
+          ) : loading || (data?.kind === "ready" && settled) ? (
+            // UX-09@PoC FR 14: without a budget or after a failed read there are no cards to fill, so no empty ones.
             <>
               {data?.kind === "ready" && settled && data.period.mode === "current" ? (
                 <SpendableCard period={data.period.period} />
@@ -146,7 +147,7 @@ function BudgetPageBody({ today }: { today: string }) {
                     <RecurringCard view={data} />
                   </PlanRegion>
                 </>
-              ) : loading ? (
+              ) : (
                 <>
                   <PlanRegion name="income" span={4} card>
                     <CardSkeleton title={t("planning.budget.income.title")} />
@@ -155,14 +156,9 @@ function BudgetPageBody({ today }: { today: string }) {
                     <CardSkeleton title={t("shell.nav.recurring")} />
                   </PlanRegion>
                 </>
-              ) : (
-                <>
-                  <PlanRegion name="income" span={4} />
-                  <PlanRegion name="recurring" span={4} />
-                </>
               )}
             </>
-          )}
+          ) : null}
           <PlanRegion name="categories" span={12}>
             {result.state === "error" ? (
               <BudgetError failure={result.failure} onRetry={reload} />
@@ -187,7 +183,7 @@ function BudgetPageBody({ today }: { today: string }) {
                   />
                   <Button
                     variant="secondary"
-                    href={hrefFor(childPath("budgetNew"))}
+                    href={hrefFor(`${childPath("budgetNew")}?method=zero`)}
                     label={t("planning.budget.wizard.method.zero")}
                   />
                 </div>
