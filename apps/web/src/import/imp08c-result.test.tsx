@@ -481,6 +481,8 @@ describe("FLW-10@poc AC2 — «Завантажити файл помилок» 
     renderAt(at, client);
     const section = await screen.findByRole("region", { name: "Файли помилок" });
     expect(within(section).getAllByRole("button")).toHaveLength(2);
+    // The counts are unknown, so no total of rows not taken is said.
+    expect(plain(section.textContent)).not.toContain("Не взято рядків");
     fireEvent.click(within(section).getByRole("button", { name: `Завантажити файл помилок: ${NAME1}` }));
     expect((await within(section).findByRole("alert")).textContent).toBe(
       `У файлі ${NAME1} немає рядків з помилками.`,

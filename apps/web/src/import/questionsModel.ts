@@ -52,7 +52,7 @@ export interface SignQuestion extends Base {
   readonly selected: SignAction;
   readonly rows: number;
   /** The first rows asked about. */
-  readonly sample: readonly number[];
+  readonly sample: FileData["signRows"];
 }
 export interface DuplicatesQuestion extends Base {
   readonly kind: "duplicates";
@@ -164,7 +164,7 @@ export interface FileData {
   readonly dateRow: number | null;
   readonly firstSign: number | null;
   /** The rows with an unconfirmed sign (a page), shown in the question. */
-  readonly signRows: readonly number[];
+  readonly signRows: readonly Pick<ReviewRow, "row" | "fileRow">[];
   readonly decisions: readonly DecisionInput[];
 }
 

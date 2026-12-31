@@ -281,7 +281,7 @@ export function useQuestionsStep(batchId: string) {
                 errorRows: errorItems,
                 dateRow: await dateRow(f.fileId, review.data),
                 firstSign: signs.ok ? (signs.data.items[0]?.row ?? null) : null,
-                signRows: signs.ok ? signs.data.items.map((r) => r.row) : [],
+                signRows: signs.ok ? signs.data.items : [],
                 decisions: d.data,
               },
             ];

@@ -30,10 +30,14 @@ interface Model {
   rows: number;
   states?: Partial<Record<"ok" | "needs-review" | "needs-clarification" | "error" | "excluded", number>>;
   signRows?: number;
+  /** The file row of the sign question's row, where the wide format makes it differ from the event number. */
+  signFileRow?: number;
+  /** The file has no currency column: its rows are read without a currency. */
+  noCurrency?: boolean;
   signAction?: string | null;
   dateOrder?: boolean;
   /** The row the date question's example stands in (its ISO date). */
-  duplicates?: { row: number; kind: string }[];
+  duplicates?: { row: number; kind: string; merge?: boolean }[];
   clarifying?: number[];
   errorRows?: number[];
   errorDetail?: string;
@@ -84,8 +88,8 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
     row: n,
     date: n === 118 ? "2024-04-03" : "2024-04-05",
     valueDate: null,
-    currency: "EUR",
-    legs: [{ amount: "-38.10", currency: "EUR" }],
+    currency: m.noCurrency ? null : "EUR",
+    legs: [{ amount: "-38.10", currency: m.noCurrency ? null : "EUR" }],
     fee: null,
     balance: null,
     original: null,
@@ -243,7 +247,7 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
             : f === "excluded"
               ? skipped.map((n) => mk(n, { state: "excluded" }))
               : f === "sign-unconfirmed" && m.signRows
-                ? [mk(14, { state: "needs-review", signUnconfirmed: true })]
+                ? [mk(14, { state: "needs-review", signUnconfirmed: true, fileRow: m.signFileRow ?? null })]
                 : [];
       return { status: 200, body: { items, nextCursor: null } };
     },
@@ -263,7 +267,7 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
           kind: d.kind,
           transactionIds: d.kind === "repeat" ? [] : [TX],
           batchId: null,
-          merge: false,
+          merge: d.merge ?? false,
         })),
         nextCursor: null,
         accountId: ACCOUNT,
@@ -653,6 +657,61 @@ describe("IMP-08@main-flows AC9 — the sign question shows what it asks about",
     expect(screen.getByText(/Знак не підтверджено: 2 рядки\./)).toBeTruthy();
     expect(screen.getByText(/Ще рядків: 1\./)).toBeTruthy();
   });
+
+  it("IMP-08@main-flows AC9: an amount without a currency keeps the digits it was read with", async () => {
+    const { client } = api({ rows: 300, signRows: 2, noCurrency: true });
+    show(client);
+    const list = await screen.findByRole("list", { name: "Рядки з непідтвердженим знаком" });
+    await waitFor(() => expect(plain(list.textContent)).toContain("SILPO 14"));
+    expect(plain(list.textContent)).toContain("−38,10");
+  });
+
+  it("IMP-08@main-flows AC9: in the wide format a row is named by its row in the file, not by its event number", async () => {
+    const { client } = api({ rows: 300, signRows: 2, signFileRow: 8 });
+    show(client);
+    const list = await screen.findByRole("list", { name: "Рядки з непідтвердженим знаком" });
+    await waitFor(() => expect(plain(list.textContent)).toContain("SILPO 14"));
+    expect(plain(list.textContent)).toContain("Рядок 8 ·");
+    expect(plain(list.textContent)).not.toContain("Рядок 14");
+  });
+
+  it("IMP-08@main-flows AC9: while the rows of the sign question are read, a loading state stands in their place", async () => {
+    const { client } = api(
+      { rows: 300, signRows: 2 },
+      { [`GET ${FILE}/rows`]: () => new Promise<Reply>(() => {}) },
+    );
+    show(client);
+    await screen.findByRole("radiogroup", { name: /Знак сум/ });
+    expect(document.querySelector(".ws-skeleton-region")).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Рядки з непідтвердженим знаком" })).toBeNull();
+  });
+
+  it("IMP-08@main-flows AC9: rows of the sign question that cannot be read are an error with a retry that shows them", async () => {
+    let lost = true;
+    const row = {
+      row: 14,
+      date: "2024-04-05",
+      currency: "EUR",
+      legs: [{ amount: "-38.10", currency: "EUR" }],
+      counterparty: "SILPO 14",
+      description: null,
+    };
+    const { client } = api(
+      { rows: 300, signRows: 2 },
+      {
+        [`GET ${FILE}/rows`]: () =>
+          lost ? problem(500, "INTERNAL") : { status: 200, body: { items: [row], nextCursor: null } },
+      },
+    );
+    show(client);
+    const failure = await screen.findByText("Не вдалося показати ці рядки.");
+    expect(screen.queryByRole("list", { name: "Рядки з непідтвердженим знаком" })).toBeNull();
+    lost = false;
+    const box = failure.closest(".ws-state") as HTMLElement | null;
+    fireEvent.click(within(box ?? document.body).getByRole("button", { name: /Спробувати/ }));
+    const list = await screen.findByRole("list", { name: "Рядки з непідтвердженим знаком" });
+    await waitFor(() => expect(plain(list.textContent)).toContain("SILPO 14"));
+  });
 });
 
 describe("IMP-05@main-flows FR 2, FR 4 — the history question and the marks that are not questions", () => {
@@ -701,6 +760,7 @@ describe("IMP-05@main-flows FR 2, FR 4 — the history question and the marks th
         { row: 2, kind: "duplicate" },
         { row: 3, kind: "already-imported" },
         { row: 4, kind: "repeat" },
+        { row: 5, kind: "duplicate", merge: true },
       ],
     });
     show(client);
