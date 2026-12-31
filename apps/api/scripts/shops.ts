@@ -5,10 +5,11 @@
  * downloads: only this script, run by hand.
  *
  * Usage: node scripts/shops.ts [--from <nsi.min.json>] [--as-of YYYY-MM-DD]
- * Without --from it downloads the pinned release (`NSI_URL`); the file is read as data only.
+ * Without --from it downloads the pinned release (`NSI_URL`) and refuses a file whose SHA-256 is not `NSI_SHA256`; the
+ * file is read as data only.
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { buildKnownShops, formatKnownShops, NSI_URL } from "./lib/known-shops.ts";
+import { buildKnownShops, formatKnownShops, isPinnedSource, NSI_URL } from "./lib/known-shops.ts";
 
 const FILE = new URL("../src/modules/categorization/domain/known-shops.json", import.meta.url);
 const USAGE = "Usage: node scripts/shops.ts [--from <nsi.min.json>] [--as-of YYYY-MM-DD]";
@@ -33,7 +34,12 @@ else {
     console.error(`name-suggestion-index: HTTP ${response.status}`);
     process.exit(1);
   }
-  text = await response.text();
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (!isPinnedSource(bytes)) {
+    console.error("name-suggestion-index: the downloaded file does not match the pinned SHA-256");
+    process.exit(1);
+  }
+  text = new TextDecoder().decode(bytes);
 }
 
 const { file, dropped } = buildKnownShops(

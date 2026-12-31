@@ -106,6 +106,17 @@ describe("BUD-14@main-flows AC16: banks, marketplaces, universal stores, app sto
     ...["Depot 5 rent", "Stark Tony", "Roller skates", "Ticket office", "Element of surprise"],
     ...["Edition one", "Practical course", "Forever young", "Five stars", "Hooks and lines", "Stadium tour"],
     ...["Kind regards", "Gamma ray", "Pause cafeteria"],
+    ...["Rossmann Anna", "Marionnaud Claire", "Misako Tanaka"],
+    ...["El Rincon de Pepe", "El Jamon Iberico Bar", "La Despensa Restaurante", "Il Forno Pizzeria"],
+    ...["The Space Coworking", "The Works Barbershop", "The Stone Masonry", "U Store Self Storage"],
+    ...["Biedronka Anna", "Kik Tomasz", "Hunkemoller Jan", "Brocard Marie", "Sklavenitis Nikos"],
+    ...[
+      "Van Dal Peter",
+      "Louis Vuitton Martin",
+      "Dr Martens Praxis",
+      "Four Seasons Landscaping",
+      "New Balance 100 EUR",
+    ],
   ])("a transfer or a plain phrase «%s» gets no category", (text) => expect(of(text)).toBeNull());
 
   it("a one-word name outside the chains counts when it is the whole merchant name, numbers aside", () => {
@@ -171,7 +182,6 @@ describe("BUD-14@main-flows FR 10: the shipped directory file", () => {
       "kfc",
       "h&m",
       "c&a",
-      "kik",
       "ksd",
       "ксд",
       "tgb",

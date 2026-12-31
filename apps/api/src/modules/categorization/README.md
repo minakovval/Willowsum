@@ -40,14 +40,6 @@ G6 ч. 2: завдання `transactions.created` з `fileCategoryId` (кате�
 і перемикач «Застосувати до всіх…» (BUD-14, рядок 23; п. 5, AC2), пари переказів «Переказ» (п. 7, AC4 —
 `transfer-matching`), колонка й фільтр «Категорія» списку транзакцій, UI (рядок 118).
 
-BUD-14@main-flows FR 10, AC14–AC18 (довідник відомих магазинів): `keyOfKnownShop(тексти, сума)` у `domain/known-shops.ts`
-— лише витрати; мерчант, очищений модулем merchants, потім текст банку; збіг з повною назвою або з її початком
-цілими словами, найдовший перемагає; назви з `exact` — лише повністю. Дані: `domain/known-shops.json` — генерує
-`pnpm --filter @willowsum/api shops:update [--from <nsi.min.json>]` (`scripts/lib/known-shops.ts`: типи, країни,
-винятки; закріплена версія name-suggestion-index, BSD-3-Clause, `docs/legal/third-party-licences.md`), руками не
-редагується; `domain/known-shops-hand.ts` — сервіси й мережі, яких там немає, і блокування (маркетплейси, магазини
-застосунків, гіпермаркети). API нічого не завантажує.
-
 BUD-14@main-flows FR 10, AC14–AC18 (довідник відомих магазинів): `keyOfMerchant(очищена назва, текст банку, сума,
 рахунок-кредит)` у `domain/known-shops.ts` — довідник, а якщо назва йому невідома, ключові слова (`domain/dictionary.ts`);
 довша ключова фраза перемагає коротшу назву довідника («Amazon Prime», «Carrefour gasolinera»). Довідник — лише витрати;

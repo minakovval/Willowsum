@@ -1,4 +1,11 @@
-import { NSI_URL, buildKnownShops, formatKnownShops, transliterate, type NsiItem } from "./known-shops.ts";
+import {
+  NSI_URL,
+  buildKnownShops,
+  formatKnownShops,
+  transliterate,
+  type NsiItem,
+  isPinnedSource,
+} from "./known-shops.ts";
 
 /** BUD-14@main-flows FR 10: the generator of the directory of known shops, on invented entries. */
 const item = (name: string, include: string[] = ["ua"], tags: Record<string, string> = {}): NsiItem => ({
@@ -109,5 +116,15 @@ describe("BUD-14@main-flows FR 10: the official Latin transliteration (resolutio
     expect(transliterate("Lidl")).toBeNull();
     expect(transliterate("Пятёрочка")).toBeNull();
     expect(transliterate("Ђорђе")).toBeNull();
+  });
+});
+
+describe("BUD-14@main-flows FR 10: the source file is pinned by content", () => {
+  const abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+
+  it("accepts only the bytes with the pinned digest", () => {
+    expect(isPinnedSource(new TextEncoder().encode("abc"), abc)).toBe(true);
+    expect(isPinnedSource(new TextEncoder().encode("abd"), abc)).toBe(false);
+    expect(isPinnedSource(new TextEncoder().encode("abc"))).toBe(false);
   });
 });

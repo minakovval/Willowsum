@@ -4,11 +4,19 @@
  * read as data by scripts/shops.ts. Which types, countries and names count is written here; how a row is looked up is
  * `keyOfKnownShop` (domain).
  */
+import { createHash } from "node:crypto";
 import { shopKey } from "../../src/modules/categorization/domain/known-shop-key.ts";
 
 /** The pinned release of the source (`shops:update` without `--from` downloads exactly it). */
 export const NSI_VERSION = "9.0.20261121";
 export const NSI_URL = `https://cdn.jsdelivr.net/npm/name-suggestion-index@${NSI_VERSION}/dist/json/nsi.min.json`;
+/** SHA-256 of the file at `NSI_URL`: changes together with `NSI_VERSION`. */
+export const NSI_SHA256 = "3ee52cb76f1058cd47198310f098bc20c08af1ca765d1de599d0da0139235c32";
+
+/** Whether the downloaded bytes are exactly the pinned file. */
+export function isPinnedSource(bytes: Uint8Array, sha256: string = NSI_SHA256): boolean {
+  return createHash("sha256").update(bytes).digest("hex") === sha256;
+}
 
 const TYPES_OF: Readonly<Record<string, string>> = {
   groceries:
@@ -145,35 +153,57 @@ const PLAIN_PHRASES = new Set(
     mix markt|mini mix|good beer|family bakery|family cash|farmers milk|economy cash|food basics|market basket
     super c|star mart|my gym|fashion market|second cup|coffee time|clean park|total wash|best hotels|design hotels
     peter hahn|bruno banani|jack wills|tara jarmon|kurt geiger|room mate|royal hideaway|the coffee|upper crust
-    la place|plus vision|no plus|tea shop|block house|well booked|bud zdorov|будь здоров|dobroho dnia|доброго дня|біле сухе|bile sukhe|вина світу|vyna svitu`.split(
-      /\||\n/u,
-    ),
+    la place|plus vision|no plus|tea shop|block house|well booked|bud zdorov|будь здоров|dobroho dnia|доброго дня|біле сухе|bile sukhe|вина світу|vyna svitu
+    el rincon|el jamon|la despensa|il forno|the space|the works|the stone|u store|das macht sinn
+    alexander mcqueen|anna van toor|armand thiery|ben sherman|bram ladage|brandy melville|cabrera medina|camille albane
+    claudia strater|clas ohlson|cole haan|emil reimann|emilio adani|eric bompard|eric kayser|franck provost|franco manca
+    freddy fresh|fritz berger|georg jos kaes|gina laura|gina tricot|hans anders|harald nyborg|harry corry|harry ramsdens
+    heinrich von allworden|von allworden|helly hansen|herman miller|j m weston|jack wolfskin|jan linders|johnny rocket
+    julius meinl|kate spade|laura todd|lila backer|loro piana|louis vuitton|madame coco|marc opolo|martin auer|massimo dutti
+    max fashion|max rischart|pascal coste|patrizia pepe|peter pane|r m williams|rolf benz|s oliver|agnes b|sadaharu aoki|sam 73
+    serge blanco|simon levelt|stuart weitzman|t hansen|thom browne|ulla popken|van dal|van graaf|van heusen|van laack|de fursac
+    walther konig|yves saint laurent|yves thuries|dr martens|doc martens|doc marten|doctor martens|doctor marten|dr max|д р стефанов|der beck
+    agent provocateur|america today|american golf|american vintage|au bureau|b eat|big star|blue style|buenas migas|call it spring
+    camp david|carre blanc|carry out|chilli beans|christian tour|citta del sole|la citta del sole|cotton club|cotton on|d and g
+    day today|de beren|der mann|die grenze|die lohners|din din|din x|dis car|du pareil au meme|duzy ben|e center|eat happy
+    el ganso|endlich ohne|english home|erster wiener|ese o ese|executive residency|fat face|first day|five oclock|flight club
+    four seasons|fox in a box|free people|french connection|gato preto|goraco polecam|gut gebucht|help net|il fornaio|il gigante
+    il pane quotidiano|just over the top|koh i noor|la boucherie|la doi pasi|la halle|la martina|la romana|la sirena
+    la vie claire|la vie en rose|le five|le temps des cerises|leau vive|let koeb|let køb|liberty woman|life among people
+    magic form|market in|meli melo|monkey town|name it|new balance|new look|new style|next level|nur hier|office 1|okay city
+    old wild west|orange center|pan pacific|panta rhei|park plaza|pavilion 24|phase eight|pink woman|point vert|prix quality
+    real pont|red wing|river island|rock point|rock up|runners need|saint laurent|saint regis|st regis|san marina|si con te
+    simply basic|simply city|street one|studio 6|sud express|sunset boulevard|super 8|super cut|the barn|the body shop|the gap
+    the hoxton|the ivy|the range|the ritz|the social hub|the sting|top secret|u express|u save|urban air|we fashion|white stuff
+    world class|wyjatkowy prezent|moi sam|мои сам|nash krai|наш краи|равно поле|чистыи дом|1 sotsialna|1 соціальна
+    bazhaiemo zdorovia|бажаємо здоровя`.split(/\||\n/u),
   ].map((name) => shopKey(name)),
 );
 
 /**
  * The one-word names that may be followed by a city or a street in a statement: distinctive chains only, never a
  * surname, a first name or an everyday word of uk, en, es, de or pl — a transfer to «Novak Ivan» is not a shop. Every
- * other one-word name counts only as the whole merchant name (numbers aside).
+ * other one-word name counts only as the whole merchant name (numbers aside). Kept although someone's surname or name
+ * too, because statements of these chains carry a city: lidl, aldi, mcdonalds, starbucks, okko, sephora, nandos.
  */
 const CHAINS = new Set(
   `atb атб ashan billa delvi kulinichi kulinychy kulynychi кулиничі kyivkhlib киівхліб marketopt маркетопт
   novus новус okwine optovychok оптовичок poltavpyvo poltavpivo полтавпиво roshen рошен silpo sylpo сільпо сильпо
   vaintaim ваинтаим varus варус velmart велмарт winetime wineworld yelika єліка білла ашан
   okko окко wog вог socar ukrnafta укрнафта upg юпг brsm брсм glusco avantage7 avantazh7 авантаж7
-  mcdonalds макдональдз yevraziia curaprox shyk&blysk шик&блиск brocard brokard брокард ikea
+  mcdonalds макдональдз curaprox shyk&blysk шик&блиск ikea
   intertop інтертоп megasport мегаспорт esotiq synevo sinevo синево сінево eskulab ескулаб luxoptica liuksoptyka
   люксоптика nikolab ніколаб decathlon dekatlon декатлон masterzoo zoobonus ksd ксд
   mercadona lidl aldi ahorramas alimerka bonpreu caprabo coaliment condis coviran dialprix eroski hiperber hipercor
   hiperdino masymas panishop primaprix santagloria supeco supercor superdino superspar superverd unide vomfass
   levaduramadre macxipa
-  repsol cepsa galp petronor petroprix petrocat plenoil plenergy ballenoil dyneff esclatoil eurowag meroil moeve
+  repsol cepsa galp petronor petroprix petrocat plenoil plenergy ballenoil esclatoil eurowag meroil moeve
   q8italia tamoil agip
-  abercrombie&fitch brooksfield chaussea cortefiel hunkemoller ikks koroshi lululemon merkal misako okaidi pepco
-  pimkie undiz yamamay primark bershka oysho uniqlo sinsay h&m c&a takko kik calzedonia
+  abercrombie&fitch brooksfield chaussea cortefiel ikks koroshi lululemon merkal okaidi pepco
+  pimkie undiz yamamay primark bershka oysho uniqlo sinsay h&m c&a takko calzedonia
   intimissimi tezenis kiabi
   ace&tate audika multiopticas quironprevencion soloptical visionlab vitaldent specsavers
-  amorino autogrill brewdog cigkoftem exki kebhouze llaollao masqmenos otacos pans&co pans&company pizzaexpress
+  autogrill brewdog cigkoftem exki kebhouze llaollao masqmenos otacos pans&co pans&company pizzaexpress
   pokawa smooy sushisom tgb wingstop xiaolongkan starbucks kfc telepizza vapiano dunkin popeyes nandos wagamama
   anantara iberostar travelodge kyriad sercotel grupotel novotel sofitel scandic europcar
   anicura kiwoko fressnapf
@@ -181,11 +211,11 @@ const CHAINS = new Set(
   bricorama conforama hagebau hagebaumarkt maxcolchon ofiprix jysk castorama
   xxxlutz
   warhammer empik interflora cinesa kinepolis megarama cinemaxx
-  rossmann confortauto euromaster glassdrive norauto druni equivalenza laserum marionnaud nomasvello sephora
+  confortauto euromaster glassdrive norauto druni equivalenza laserum nomasvello sephora
   nocibe juguettos suavinex
-  kaufland biedronka rewe franprix monoprix carrefour alcampo auchan
+  kaufland rewe franprix monoprix carrefour alcampo auchan
   interspar eurospar despar conad esselunga eurospin migros nahkauf marktkauf konzum plodine
-  minipreco sklavenitis jack&jones peek&cloppenburg kastner&ohler`
+  minipreco jack&jones peek&cloppenburg kastner&ohler`
     .split(/\s+/u)
     .filter(Boolean)
     .map(shopKey),
