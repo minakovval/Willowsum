@@ -60,6 +60,61 @@ const body = (ledger: RecordLedger) =>
 const at = (ledger: RecordLedger, index: number) => ledger.records[index]!;
 const values = (ledger: RecordLedger) => ledger.balances.map(({ value }) => value?.toFixed(2));
 
+// ENG-06@engine FR 3: rows of one printed moment may be listed in another order than the balance column follows.
+describe("ENG-06@engine FR 3: a wordless sum beside rows of one moment", () => {
+  const moments = (...records: readonly number[]) =>
+    new Map(records.map((record) => [record, "05.05 10:00"]));
+  const lines = [
+    BALANCED,
+    "2026-05-01;Opening balance;;1000",
+    "2026-05-02;Shop A;10;1010",
+    "2026-05-03;Shop B;5;1015",
+    "2026-05-05;Shop C;15;1015",
+  ];
+  const found = (given: ReadonlyMap<number, string>) =>
+    at(read(lines, { ...withBalance, moments: given }), 4);
+
+  it("ENG-06@engine FR 3: a record sharing its moment with a neighbour is no total by its balance", () => {
+    expect(found(moments(3, 4))).toMatchObject({ class: "operation", marks: ["possible-total"] });
+  });
+
+  it("ENG-06@engine FR 3: without a moment, or beside another one, the total is still found", () => {
+    expect(found(new Map())).toMatchObject({ class: "total" });
+    expect(found(moments(4))).toMatchObject({ class: "total" });
+    expect(found(new Map([...moments(3), [4, "06.05 10:00"]]))).toMatchObject({ class: "total" });
+    expect(found(moments(2, 3))).toMatchObject({ class: "total" });
+  });
+
+  // From 1000: -5, +5, +10, -5 end at 1005; listed with the first row of time last, the last link still holds at 1010.
+  const shuffled = [
+    BALANCED,
+    "2026-05-05;Shop A;-5;1005",
+    "2026-05-05;Shop B;-5;995",
+    "2026-05-05;Shop C;5;1000",
+    "2026-05-05;Shop D;10;1010",
+  ];
+  const run = { ...withBalance, moments: moments(1, 2, 3, 4) };
+
+  it("ENG-06@engine FR 3: the balance a shuffled run ends on proves no total after it", () => {
+    const ledger = read([...shuffled, "2026-05-06;Shop E;5;1010"], run);
+    expect(at(ledger, 5).class).toBe("operation");
+    expect(at(ledger, 5).marks).toContain("possible-total");
+  });
+
+  it("ENG-06@engine FR 3: a link that holds after the run proves totals again", () => {
+    const ledger = read(
+      [...shuffled, "2026-05-06;Shop E;1;1011", "2026-05-07;Shop F;2;1013", "2026-05-08;Shop G;8;1013"],
+      run,
+    );
+    expect(at(ledger, 7)).toMatchObject({ class: "total" });
+  });
+
+  it("ENG-06@engine FR 3: the balance a shuffled run ends on names no balance line by itself", () => {
+    const ledger = read([...shuffled, "2026-05-06;New balance;1010;"], run);
+    expect(at(ledger, 5).reason).toBe("balance-or-operation");
+  });
+});
+
 describe("ENG-02@engine FR 6: words of balances and totals", () => {
   it("ENG-02@engine FR 6: the whole description must be the word-mark, a total may name direction, currency, period", () => {
     for (const text of [

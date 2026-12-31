@@ -168,6 +168,13 @@ export {
   type UndoReviewRuleResult,
 } from "./review-rule.ts";
 export {
+  isMerchantRule,
+  makeMerchantRule,
+  merchantSubject,
+  type MerchantRuleOutcome,
+  type MerchantSubject,
+} from "./auto-rule.ts";
+export {
   answerUnsureQuestion,
   createLearningMemo,
   unsureQuestion,

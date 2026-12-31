@@ -41,6 +41,8 @@ export interface TableLayout {
   readonly operationRecords?: ReadonlySet<number>;
   /** The dates the reader gives are not all true: they tell no order of the rows. */
   readonly orderUnknown?: boolean;
+  /** ENG-06 FR 3: the printed date and time of a record, by record, where it has one (`momentsOf`). */
+  readonly moments?: ReadonlyMap<number, string>;
   /** The date as an ISO calendar date. */
   readonly readDate: (cell: string) => CellReading<string>;
   /** An amount or a balance; the column lets the caller apply its direction. */
