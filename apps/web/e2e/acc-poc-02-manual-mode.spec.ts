@@ -48,7 +48,7 @@ test("ACC-POC-02: «Гаманець» 800 €, three expenses, the same one aga
     // The same expense again: the hint, and the save is not blocked.
     await addExpense(p, "25,00", "Продукти");
     const hint = p.getByRole("dialog", { name: "Схожа витрата вже є" });
-    await expect(hint.getByText("Транзакцію додано. Перевірте, чи це не повтор.")).toBeVisible();
+    await expect(hint.getByText("Витрату додано. Перевірте, чи це не повтор.")).toBeVisible();
     await p.getByRole("button", { name: "Готово", exact: true }).click();
 
     const items = (
