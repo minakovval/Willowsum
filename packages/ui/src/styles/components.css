@@ -3733,6 +3733,13 @@ stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must 
   border-block-start: 1px solid var(--ws-line);
 }
 
+/* A form on a page has the same bar without the dialog's surface and side padding: its card gives both. */
+.ws-dialog-foot.ws-dialog-foot[data-page] {
+  padding-inline: 0;
+  padding-block-end: 0;
+  background: transparent;
+}
+
 /* The bar of a form: «Скасувати» at the start; «Назад», «Далі» and the main action at the end, each its own width. */
 .ws-dialog-actions[data-bar="form"] {
   display: flex;

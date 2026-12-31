@@ -4,6 +4,7 @@
 import type { Decimal } from "@willowsum/domain-kernel";
 
 import { checkBalanceChain, type Check } from "../facts/checks.ts";
+import { timeOrder } from "../facts/ties.ts";
 import type { AccountsInput, AccountsTable } from "./input.ts";
 import { sortedTables, type Part } from "./parts.ts";
 
@@ -33,6 +34,13 @@ function endsOf(input: AccountsInput, part: Part, printed: AccountsTable | undef
   if (part.codes.size > 1 || chainOf(input, part, part.records)?.state === "failed") return null;
   const records = part.records.map((index) => input.ledger.records[index]!);
   if (part.order === "newest-first") records.reverse();
+  // The operations of one printed moment in the order the chain has just been checked in.
+  const inTime = timeOrder(
+    input.ledger.records,
+    records.map((record) => record.index),
+    "after",
+    "money",
+  ).sequence.map((index) => input.ledger.records[index]!);
   const dates = records.flatMap((record) => record.date ?? []).sort();
   const [first, last] = [dates[0], dates.at(-1)];
   if (!first || !last) return null;
@@ -41,7 +49,7 @@ function endsOf(input: AccountsInput, part: Part, printed: AccountsTable | undef
   let sum: Decimal | null = null;
   // With a proven order: back from the first printed balance, on from the last one.
   if (part.order) {
-    for (const { amount, balance } of records) {
+    for (const { amount, balance } of inTime) {
       sum = sum ? sum.plus(amount!) : amount!;
       if (closing) closing = closing.plus(amount!);
       if (!balance) continue;
