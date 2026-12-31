@@ -73,7 +73,9 @@ describe("GRID-05@poc S-186 «Налаштування»", () => {
     renderAt("#/settings", api.client);
     expect(h1()).toBe("Налаштування");
     const nav = screen.getByRole("navigation", { name: "Розділи налаштувань" });
-    expect(within(nav).getByRole("link", { name: "Загальне" }).getAttribute("aria-current")).toBe("page");
+    expect(within(nav).getByRole("link", { name: "Усі налаштування" }).getAttribute("aria-current")).toBe(
+      "page",
+    );
     expect(within(nav).getByRole("link", { name: "Профіль" }).getAttribute("href")).toBe(
       "#/settings/profile",
     );
@@ -171,9 +173,9 @@ describe("GRID-05@poc S-186 «Налаштування»", () => {
     expect(screen.getByRole("link", { name: "Перейменувати — Назва простору" }).getAttribute("href")).toBe(
       "#/settings/household",
     );
-    expect(screen.getByRole("link", { name: "Імпортувати — Імпорт виписок" }).getAttribute("href")).toBe(
-      "#/import",
-    );
+    expect(
+      screen.getByRole("link", { name: "Додати дані з файлів — Імпорт виписок" }).getAttribute("href"),
+    ).toBe("#/import");
   });
 
   it("ACC-05@poc «Стани інтерфейсу»: loading placeholders, then an error with «Спробувати ще раз» and the code", async () => {
@@ -203,7 +205,7 @@ describe("GRID-05@poc S-186 «Налаштування»", () => {
 
 describe("GRID-05@accounts: the four pages of «Налаштування» share one layout", () => {
   const PAGES = [
-    ["#/settings", "Загальне"],
+    ["#/settings", "Усі налаштування"],
     ["#/settings/profile", "Профіль"],
     ["#/settings/household", "Простір"],
     ["#/settings/categories", "Категорії"],

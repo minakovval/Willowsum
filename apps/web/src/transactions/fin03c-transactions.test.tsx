@@ -716,13 +716,13 @@ describe("FIN-03@poc c): header, tabs and toolbar", () => {
     expect(screen.queryByRole("toolbar")).toBeNull();
   });
 
-  it("FIN-03@poc FR 13: one row above the table holds the search «Пошук за мерчантом, описом»; no «Колонки», no «Картки / Таблиця»; the page header has no «…» for its two rare actions (CMP-61; BUD-14@poc FR 4, UX-09 № 32: «Правила» is a tab)", async () => {
+  it("FIN-03@poc FR 13: one row above the table holds the search «Пошук за отримувачем, платником, описом»; no «Колонки», no «Картки / Таблиця»; the page header has no «…» for its two rare actions (CMP-61; BUD-14@poc FR 4, UX-09 № 32: «Правила» is a tab)", async () => {
     open();
     await loaded();
     const bar = toolbar();
     expect(bar.compareDocumentPosition(table()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(bar).getByRole("searchbox", { name: "Пошук транзакцій" }).getAttribute("placeholder")).toBe(
-      "Пошук за мерчантом, описом",
+      "Пошук за отримувачем, платником, описом",
     );
     expect(within(bar).queryByRole("button", { name: "Колонки" })).toBeNull();
     expect(within(bar).queryByRole("radiogroup")).toBeNull();

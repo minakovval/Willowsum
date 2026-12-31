@@ -35,7 +35,7 @@ describe("owner decision 2026-12-03: version and commit in the web app's footer"
       window.history.replaceState(null, "", `/${hash}`);
       const { container, unmount } = render(<App />);
       expect(container.querySelector("footer.app-build, footer")).toBeNull();
-      expect(document.body.textContent).not.toMatch(/Версія .* · коміт/);
+      expect(document.body.textContent).not.toMatch(/Версія .* · номер збірки/);
       unmount();
     }
   });
