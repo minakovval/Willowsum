@@ -595,7 +595,8 @@ describe("ENG-08@engine FR 16: no return to the old reading", { timeout: 30_000 
       expect(readiness([first.review], [looked]).ready).toBe(false);
 
       const { file, asked } = await answered(bytes);
-      expect(asked).toEqual(["amount", "direction"]);
+      // ENG-06@engine FR 11: a pair whose headers name the sides is taken with its direction in one answer.
+      expect(asked).toEqual(["amount"]);
       expect(file.checks.accounts).toBeUndefined();
       expect(file.events.map((e) => e.row)).toEqual(ROWS);
       expect(file.events.every((e) => e.account === undefined && e.legs.length === 1)).toBe(true);

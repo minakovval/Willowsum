@@ -143,7 +143,11 @@ describe("marks on an overdrawn account", () => {
     const lines = new TextDecoder().decode(marked(BLACK, "D", "C")).replace(";100.00;C;", ";100.00;D;");
     const reading = read(new TextEncoder().encode(lines));
     expect(asked(reading)).toEqual(["direction"]);
-    expect(reading.open[0]!.variants).toEqual([]);
+    // ENG-08@engine FR 2: the row is asked with ready variants of its own side.
+    expect(reading.open[0]!.variants.map(({ answers }) => answers.tables![1]!.direction![0]!.field)).toEqual([
+      "row",
+      "row",
+    ]);
   });
 });
 
@@ -255,7 +259,10 @@ describe("marks that only some rows contradict", () => {
     expect(asked(before)).toEqual(["direction"]);
     expect(amounts(before).every(([, amount]) => amount === null)).toBe(true);
     // Most links refute the marks of the overdrawn one: the whole table can be told.
-    expect(before.open[0]!.variants).toHaveLength(start < 0 ? 2 : 0);
+    // The whole table where it can be told, else the first such row (ENG-08@engine FR 2).
+    expect(before.open[0]!.variants.map(({ answers }) => answers.tables![1]!.direction![0]!.field)).toEqual(
+      start < 0 ? ["table", "table"] : ["row", "row"],
+    );
     if (start > 0) return;
     const whole = read(file, taken("as-marked"));
     unturned(whole);

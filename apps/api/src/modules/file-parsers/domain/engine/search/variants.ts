@@ -401,6 +401,24 @@ function variantOf(
   return variant;
 }
 
+/**
+ * A pair of columns whose headers name opposite sides is taken with its direction in the same answer (ENG-06 FR 11):
+ * each direction the columns admit is a variant of its own, so neither is taken unseen. Any other amount stays as read.
+ */
+function withDirections(run: Run, leaf: Leaf, prepared: Prepared): (Leaf | "spent")[] {
+  const amount = leaf.answers.roles?.amount;
+  const direction = leaf.result.open.find((open) => open.field === "direction");
+  if (typeof amount !== "object" || !direction) return [leaf];
+  const [first, second] = columnsOfAmount(amount).map((column) =>
+    sideOfHeader(prepared.table.headers[column]!),
+  );
+  if (!first || !second || first === second) return [leaf];
+  const taken = picks(direction, leaf.result, leaf.answers).flatMap(
+    (answers) => run(answers, "direction", ["amount"]) ?? [],
+  );
+  return taken.length > 0 ? taken : [leaf];
+}
+
 /** One field on its own, the other fields left as they are. */
 function fieldShown(
   run: Run,
@@ -413,15 +431,21 @@ function fieldShown(
   const groups = new Map<string, Leaf[]>();
   let unrun = 0;
   all.slice(0, MAX_FIELD_VARIANTS).forEach((answers, i) => {
-    const leaf = run(answers, open.field, []);
-    if (leaf === "spent") unrun++;
-    if (!leaf || leaf === "spent") return;
-    // Readings that show no money cannot be told to be the same.
-    const money = [...leaf.rows.values()].some((row) => row.magnitude);
-    const key = money ? signature(leaf) : `#${i}`;
-    const group = groups.get(key);
-    if (group) group.push({ ...leaf, rows: new Map() });
-    else groups.set(key, [leaf]);
+    const read = run(answers, open.field, []);
+    if (read === "spent") unrun++;
+    if (!read || read === "spent") return;
+    for (const leaf of open.field === "amount" ? withDirections(run, read, prepared) : [read]) {
+      if (leaf === "spent") {
+        unrun++;
+        continue;
+      }
+      // Readings that show no money cannot be told to be the same.
+      const money = [...leaf.rows.values()].some((row) => row.magnitude);
+      const key = money ? signature(leaf) : `#${i}`;
+      const group = groups.get(key);
+      if (group) group.push({ ...leaf, rows: new Map() });
+      else groups.set(key, [leaf]);
+    }
   });
   const found = [...groups.values()];
   const examples = found.length > 0 ? examplesOf(found.map((group) => group[0]!)) : [];

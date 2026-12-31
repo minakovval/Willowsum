@@ -109,7 +109,8 @@ describe("ENG-12@engine FR 9: the engine as the product calls it", () => {
   });
 
   it("ENG-12@engine FR 9: nothing is offered where a question of the card has no variant", async () => {
-    const reading = await nextEngine().read(bytesOf("defects/d2491-empty-charge.csv"), INPUT);
+    // The amounts carry a currency sign no reading takes: the amount question has no variant.
+    const reading = await nextEngine().read(bytesOf("files/py-guaranies.csv"), INPUT);
     expect(reading.offered).toEqual([]);
   });
 });

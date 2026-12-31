@@ -203,9 +203,14 @@ describe("ENG-08@engine FR 16: the flag of the new engine", () => {
     const refusing = (refused: string) => async () => ({ refused }) as EngineReading;
     for (const [reason, code] of [
       ["password-protected", "ENCRYPTED"],
-      ["loan-schedule", "NO_TRANSACTIONS"],
+      ["loan-schedule", "LOAN_SCHEDULE"],
+      ["investment-statement", "INVESTMENT_STATEMENT"],
+      ["investment-without-money", "INVESTMENT_STATEMENT"],
+      ["no-transactions", "NO_TRANSACTIONS"],
+      ["old-excel", "FORMAT_NOT_PARSED"],
+      ["unsupported-encoding", "ENCODING_UNSUPPORTED"],
       ["too-many-cells", "TOO_MANY_CELLS"],
-      ["web-page", "UNSUPPORTED_FORMAT"],
+      ["web-page", "WEB_PAGE"],
     ] as const) {
       const on = await run({ flag: true, read: refusing(reason) });
       expect(on.parse).toMatchObject({ state: "failed", refusalCode: code, rowsSealed: null });

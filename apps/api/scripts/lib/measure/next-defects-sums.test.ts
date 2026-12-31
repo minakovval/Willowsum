@@ -108,7 +108,7 @@ describe("ENG-12@engine FR 15: which column and which number is the sum", () => 
   it("ENG-12@engine FR 15 #2427: an unread sum is replaced by a transfer number", async () => {
     // «฿» is not read as a currency: the operations carry none.
     await expectOperations("defects/d2427-unread-sum.csv", ["2026-03-02 -450 ·", "2026-03-03 900 ·"], {
-      asks: ["amount", "direction"],
+      asks: ["amount"],
     });
   });
 

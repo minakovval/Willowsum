@@ -17,7 +17,7 @@ describe("ENG-12@engine FR 15: the sign, the sides and the rows that are operati
     await expectOperations(
       "defects/d2283-credit-debit-amount.csv",
       ["2026-03-02 1900 ·", "2026-03-03 -5000 ·", "2026-03-04 3800 ·"],
-      { asks: ["amount", "direction"] },
+      { asks: ["amount"] },
     );
   });
 
@@ -59,7 +59,7 @@ describe("ENG-12@engine FR 15: the sign, the sides and the rows that are operati
       "defects/d1124-turnover-rows.csv",
       ["2026-03-02 -150 \u00b7", "2026-03-03 2000 \u00b7", "2026-03-04 -90 \u00b7"],
       {
-        asks: ["amount", "date-order", "direction", "money-or-debt"],
+        asks: ["amount", "date-order", "money-or-debt"],
       },
     );
   });
@@ -78,7 +78,7 @@ describe("ENG-12@engine FR 15: the sign, the sides and the rows that are operati
       ["2026-03-02 500 \u00b7", "2026-03-05 -42.1 \u00b7"],
       {
         // «Data contabile» holds dates, so it names no account (ENG-05 FR 8): the file does not ask about accounts.
-        asks: ["amount", "date-order", "direction", "primary-date"],
+        asks: ["amount", "date-order", "primary-date"],
       },
     );
   });
@@ -88,7 +88,7 @@ describe("ENG-12@engine FR 15: the sign, the sides and the rows that are operati
       "defects/d2432-both-sides-row.csv",
       ["2026-03-02 -310 \u00b7", "2026-03-03 1500 \u00b7", "2026-03-04 \u00b7 \u00b7"],
       {
-        asks: ["amount", "direction"],
+        asks: ["amount"],
       },
     );
   });

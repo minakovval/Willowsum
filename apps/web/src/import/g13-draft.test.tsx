@@ -254,7 +254,7 @@ describe("G13: «Транзакції» without transactions", () => {
     expect(within(empty).getByRole("button", { name: "Додати вручну" })).toBeTruthy();
     expect(screen.getAllByRole("link", { name: "Додати дані з файлів" })).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Нова транзакція" })).toBeNull();
-    expect(empty.textContent).toContain("CSV, XLSX, XLS · кілька файлів одразу");
+    expect(empty.textContent).toContain("CSV, XLSX · кілька файлів одразу");
   });
 
   it("IMP-08@main-flows AC23, FIN-03@main-flows AC10, FIN-03@main-flows AC11: an empty list with a draft keeps the inactive header entry with its hint (board «Незавершений імпорт»); the banner is the way in", async () => {

@@ -52,7 +52,7 @@ describe("ENG-12@engine FR 15: the currency of each operation", () => {
     await expectOperations(
       "defects/d2435-debit-credit-currency.csv",
       ["2026-03-02 -180 EUR", "2026-03-03 70 USD"],
-      { asks: ["amount", "currency", "direction"] },
+      { asks: ["amount", "currency"] },
     );
   });
 
@@ -66,7 +66,7 @@ describe("ENG-12@engine FR 15: the currency of each operation", () => {
 
   it("ENG-12@engine FR 15 #2459: «Money out»/«Money in» beside «Transaction Currency» take the account's currency", async () => {
     await expectOperations("defects/d2459-money-out-in.csv", ["2026-03-02 -140 EUR", "2026-03-03 65 USD"], {
-      asks: ["amount", "currency", "direction"],
+      asks: ["amount", "currency"],
     });
   });
 
