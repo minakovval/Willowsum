@@ -2900,6 +2900,7 @@ export const en: Messages = {
   "recurring.form.cancel": "Cancel",
   "recurring.form.required": "required",
   "recurring.form.error.name": "Enter a name of up to 60 characters.",
+  "recurring.form.error.nameEmpty": "Enter a name.",
   "recurring.form.error.amount": "Enter an amount above zero with at most two decimal places.",
   "recurring.form.error.currency": "Enter a three-letter currency code, for example EUR.",
   "recurring.form.error.date": "Enter a date.",
