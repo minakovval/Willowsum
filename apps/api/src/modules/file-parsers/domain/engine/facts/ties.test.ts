@@ -57,6 +57,18 @@ describe("ENG-06@engine FR 3: the order inside one printed second", () => {
     expect([...found.doubtful].sort()).toEqual([1, 2, 3]);
   });
 
+  it("ENG-06@engine FR 3: open sides stay open where another order than the listed one gives other sides", () => {
+    // As listed: -10 -30 +20. As 80, 90, 60: -20 +10 -30.
+    const found = ordered([first, open(10, 90), open(30, 60), open(20, 80)]);
+    expect([...found.doubtful].sort()).toEqual([1, 2, 3]);
+  });
+
+  it("ENG-06@engine FR 3: equal figures that would take two sides leave the order open", () => {
+    // 90 -> 100 -> 110 -> 100: the two rows «10, 100» read once as +10 and once as -10.
+    const rows = [row(90, 90, "1.05.2026 09:00:00"), open(10, 110), open(10, 100), open(10, 100)];
+    expect([...ordered(rows).doubtful].sort()).toEqual([1, 2, 3]);
+  });
+
   it("ENG-06@engine FR 3: a moment needs a time of day that is not the same everywhere", () => {
     const dates = ["1.05.2026", "1.05.2026"];
     expect(momentsOf(2, [dates])).toEqual([undefined, undefined]);
@@ -85,4 +97,23 @@ describe("ENG-06@engine FR 3: the order inside one printed second", () => {
       () => ordered(large),
     );
   });
+
+  it(
+    "ENG-06@engine FR 3: thousands of rows of one second with open sides stay linear",
+    { timeout: 60_000 },
+    () => {
+      // The balances take turns, so many rows with the same figures leave each value.
+      const run = (pairs: number) => [
+        first,
+        ...Array.from({ length: pairs }, () => open(10, 110)),
+        ...Array.from({ length: pairs }, () => open(10, 100)),
+      ];
+      const [small, large] = [run(2_000), run(16_000)];
+      expectLinearGrowth(
+        8,
+        () => ordered(small),
+        () => ordered(large),
+      );
+    },
+  );
 });

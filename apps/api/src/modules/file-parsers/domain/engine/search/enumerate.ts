@@ -335,7 +335,11 @@ function walk(
     if (printed === null || printed === undefined) continue;
     if (ends !== null && !unknown) {
       // Which of them the run ended on is not told: the link breaks nothing while one of them fits, and counts nowhere.
-      if (![...ends].some((end) => moves(printed - end, pending, fee, budget))) {
+      // No sum of the amounts is longer than their total: told once, not for every end, else the work is a product.
+      const most = pending.reduce((all, { amount }) => all + amount, fee);
+      if (
+        ![...ends].some((end) => size(printed - end) <= most && moves(printed - end, pending, fee, budget))
+      ) {
         const [from, to] = [table.data[at]!, table.data[row]!].sort((a, b) => a - b);
         broken ??= { from: from!, to: to! };
         atBreak ??= { change: printed - [...ends][0]!, sum };

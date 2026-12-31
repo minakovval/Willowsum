@@ -258,6 +258,98 @@ describe("ENG-06@engine FR 3: two lines of one second with one balance", () => {
   });
 });
 
+describe("ENG-06@engine FR 3: unsigned amounts of one second whose balances hold in two orders", () => {
+  const shop = (amounts: readonly number[]) => {
+    let balance = 100000;
+    const lines = amounts.map((amount, at) => {
+      balance += amount;
+      return `${10 + at}.05.2026 10:00:0${at};Shop ${at};${money(Math.abs(amount))};${money(balance)}`;
+    });
+    return { lines, balance };
+  };
+  const ORDINARY = [-1010, -520, 10030, -2040, -750, 1560, -370, -880, -1290, 4400];
+
+  /** Ordinary rows, then one second: its operations in the order of time, listed in `order`. */
+  function statementOf(amounts: readonly number[], order: readonly number[]) {
+    const { lines, balance: start } = shop(ORDINARY);
+    let balance = start;
+    const run = amounts.map((amount, at) => {
+      balance += amount;
+      return `25.05.2026 12:00:00;Tied ${at};${money(Math.abs(amount))};${money(balance)}`;
+    });
+    return [
+      "Opening balance;;;1000.00",
+      "Date and time;Description;Amount;Balance",
+      ...lines,
+      ...order.map((at) => run[at]!),
+      `Closing balance;;;${money(balance)}`,
+    ];
+  }
+  const answered: EngineAnswers = {
+    tables: { "2": { direction: [{ field: "row", row: 2, value: "out" }] } },
+  };
+
+  it("ENG-06@engine FR 3: a sign that differs between two orders of one second is never verified", () => {
+    // In time -20, +10, -30, +10. Listed so, the same balances also read as -10, -30, +20, -10 with the same end.
+    const reading = read(statementOf([-2000, 1000, -3000, 1000], [1, 2, 0, 3]), answered);
+    expect(reading.status.status).not.toBe("verified");
+    expect(reading.open.length).toBeGreaterThan(0);
+  });
+
+  it("ENG-06@engine FR 3: no wrong sign is settled and nothing is a mismatch where a second order holds", () => {
+    // In time -200, +100, -300; listed as the second, the third, the first.
+    const amounts = [-20000, 10000, -30000];
+    const lines = statementOf(amounts, [1, 2, 0]);
+    for (const answers of [{}, answered]) {
+      const reading = read(lines, answers);
+      expect(reading.status.status).not.toBe("mismatch");
+      expect(reading.status.status).not.toBe("verified");
+      expect(reading.open.length).toBeGreaterThan(0);
+      const unsettled = reading.open.some(({ field }) => field === "amount" || field === "direction");
+      for (const operation of reading.tables.flatMap((table) => table.operations)) {
+        const tiedRow = /^Tied (\d)$/.exec(operation.text ?? "");
+        if (!tiedRow || unsettled) continue;
+        expect(Number(operation.amount) * 100).toBe(amounts[Number(tiedRow[1])]);
+      }
+    }
+  });
+});
+
+describe("ENG-06@engine: what rows of one printed second may not prove", () => {
+  const HEADER = "Date and time;Description;Amount;Balance";
+
+  it("ENG-06@engine FR 4: links of reordered rows do not prove the direction", () => {
+    const lines = [
+      HEADER,
+      "05.05.2026 10:05:00;S5-0;23.00;978.00",
+      "05.05.2026 10:05:00;S5-2;-6.50;948.50",
+      "05.05.2026 10:05:00;S5-1;-23.00;955.00",
+      "04.05.2026 10:04:00;S4-1;18.50;987.50",
+      "04.05.2026 10:04:00;S4-0;24.50;969.00",
+      "04.05.2026 10:04:00;S4-2;-32.50;955.00",
+      "03.05.2026 10:03:00;S3-0;-27.00;944.50",
+    ];
+    const reading = read(lines, { tables: { "1": { roles: { amount: 2, balance: 3 } } } });
+    expect(asked(reading)).toContain("direction");
+  });
+
+  it("ENG-06@engine, edge case 10: a break right after a run of one second keeps the columns open", () => {
+    const lines = [
+      "Opening balance;;;1000.00",
+      HEADER,
+      "02.05.2026 10:02:00;S2-0;-33.50;966.50",
+      "03.05.2026 10:03:00;S3-0;-26.00;940.50",
+      "04.05.2026 10:04:00;S4-0;-28.50;912.00",
+      "05.05.2026 10:05:00;S5-0;-31.50;880.50",
+      "06.05.2026 10:06:00;S6-0;6.50;887.00",
+      "06.05.2026 10:06:00;S6-1;15.50;902.50",
+      "06.05.2026 10:06:00;S6-2;12.50;915.00",
+      "Closing balance;;;909.00",
+    ];
+    expect(asked(read(lines))).toContain("amount");
+  });
+});
+
 /** A small seeded generator (mulberry32), so a failure repeats. */
 function random(seed: number) {
   let state = seed >>> 0;

@@ -658,6 +658,7 @@ function groupsByChain(
     let untold = false;
     let part: string | null = null;
     const free = tied(input, placed, placed.sequence, drafts, null);
+    if (free.doubtful.size > 0) untold = true;
     for (const row of free.sequence) {
       const { balance } = input.rows[row]!;
       if (partOf(input, row) !== part) {

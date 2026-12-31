@@ -106,19 +106,22 @@ function path(run: readonly TiedRow[], start: string): readonly number[] | null 
  */
 function forced(run: readonly TiedRow[], previous: Decimal | null): readonly number[] | "open" | null {
   const froms = run.map((row) => new Set(row.changes.map((change) => keyOf(row.balance!.minus(change)))));
-  const leaving = new Map<string, number[]>();
+  // Rows with the same printed figures, and the change each was given: they have to read the same.
+  const figures = run.map((row) => `${keyOf(row.balance!)} ${row.changes.map(keyOf).sort().join(" ")}`);
+  // By the value a row may leave, then by its figures: a queue in file order, each used row passed over once.
+  const leaving = new Map<string, Map<string, { readonly rows: number[]; head: number }>>();
   froms.forEach((values, i) => {
     for (const value of values) {
-      const rows = leaving.get(value);
-      if (rows) rows.push(i);
-      else leaving.set(value, [i]);
+      let groups = leaving.get(value);
+      if (!groups) leaving.set(value, (groups = new Map()));
+      const group = groups.get(figures[i]!);
+      if (group) group.rows.push(i);
+      else groups.set(figures[i]!, { rows: [i], head: 0 });
     }
   });
   const used = new Set<number>();
   const order: number[] = [];
   let at = previous === null ? null : keyOf(previous);
-  // Rows with the same printed figures, and the change each was given: they have to read the same.
-  const figures = run.map((row) => `${keyOf(row.balance!)} ${row.changes.map(keyOf).sort().join(" ")}`);
   const given = new Map<string, string>();
   let alike = true;
   const take = (row: number) => {
@@ -142,12 +145,17 @@ function forced(run: readonly TiedRow[], previous: Decimal | null): readonly num
     take(firsts[0]!);
   }
   while (order.length < run.length) {
-    const rows = (leaving.get(at!) ?? []).filter((row) => !used.has(row));
-    leaving.set(at!, rows);
-    if (rows.length === 0) return null;
-    // Only rows with the same figures may take each other's place.
-    if (rows.some((row) => figures[row] !== figures[rows[0]!])) return "open";
-    take(rows[0]!);
+    const groups = leaving.get(at!);
+    let next: number | null = null;
+    for (const [own, group] of groups ?? []) {
+      while (group.head < group.rows.length && used.has(group.rows[group.head]!)) group.head++;
+      if (group.head === group.rows.length) groups!.delete(own);
+      // Only rows with the same figures may take each other's place.
+      else if (next !== null) return "open";
+      else next = group.rows[group.head]!;
+    }
+    if (next === null) return null;
+    take(next);
   }
   // The same figures given two sides: which description took which cannot be told.
   return alike ? order : "open";
@@ -160,13 +168,17 @@ function orderOfRun(
   next: () => readonly string[],
 ): readonly number[] | "open" | null {
   const signed = run.every((row) => row.changes.length === 1);
+  if (!signed) {
+    // Sides are open: the listed order proves them only where no other order holds too (FR 3).
+    const found = forced(run, previous);
+    return found === "open" || !holds(run, previous) ? found : null;
+  }
   if (holds(run, previous)) {
     // A closed circuit with nothing before it may start anywhere: it starts where the next link demands.
-    if (previous !== null || !signed || openStart(run) !== null) return null;
+    if (previous !== null || openStart(run) !== null) return null;
     const wanted = next();
     if (wanted.includes(keyOf(run.at(-1)!.balance!))) return null;
   }
-  if (!signed) return forced(run, previous);
   let start = previous === null ? openStart(run) : keyOf(previous);
   if (start === null) {
     const own = new Set(run.map(before));
