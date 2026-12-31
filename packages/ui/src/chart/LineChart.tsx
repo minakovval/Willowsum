@@ -203,15 +203,23 @@ function dayMonth(locale: Locale, date: string): string {
   }).format(new Date(`${date}T00:00:00Z`));
 }
 
-function axisLabel(locale: Locale, step: TimeStep, end: string): string {
+function axisLabel(locale: Locale, step: TimeStep, end: string, withYear = false): string {
   const fmt = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(formatLocaleOf(locale), { ...options, timeZone: "UTC" }).format(
-      new Date(`${end}T00:00:00Z`),
-    );
+    new Intl.DateTimeFormat(formatLocaleOf(locale), { ...options, timeZone: "UTC" })
+      .format(new Date(`${end}T00:00:00Z`))
+      .replace(/\s*р\.$/, "");
   if (step === "year") return end.slice(0, 4);
-  if (step === "quarter" || step === "month")
-    return fmt({ month: "short", ...(end.slice(5, 7) === "12" ? { year: "numeric" } : {}) });
-  return fmt({ day: "numeric", month: "short" });
+  const year: Intl.DateTimeFormatOptions = withYear ? { year: "numeric" } : {};
+  if (step === "quarter" || step === "month") {
+    if (withYear || end.slice(5, 7) !== "12") return fmt({ month: "short", ...year });
+    // A December label of a one-year axis is written as it always was.
+    return new Intl.DateTimeFormat(formatLocaleOf(locale), {
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(`${end}T00:00:00Z`));
+  }
+  return fmt({ day: "numeric", month: "short", ...year });
 }
 
 /** The space two neighbouring date labels of the time axis keep between them. */
@@ -228,6 +236,35 @@ function apart<T extends { x: number; text: string }>(labels: readonly T[]): T[]
     if (kept.every((k) => Math.abs(k.x - l.x) >= (labelWidth(k.text) + labelWidth(l.text)) / 2 + AXIS_GAP))
       kept.push(l);
   return labels.filter((l) => kept.includes(l));
+}
+
+/**
+ * UX guide 19.2: on an axis of more than one calendar year the first label and the first label of each new year name the
+ * year. A year makes a label wider, so the labels are measured again with it; a label with a year never starts left of the
+ * plot. An axis of one year is left as it is.
+ */
+function timeAxis(
+  locale: Locale,
+  step: TimeStep,
+  ticks: readonly { end: string; x: number }[],
+): { end: string; x: number; text: string }[] {
+  const oneYear = ticks[0]?.end.slice(0, 4) === ticks.at(-1)?.end.slice(0, 4);
+  const dated = new Set<string>();
+  for (;;) {
+    const kept = apart(
+      ticks.map((b) => {
+        const text = axisLabel(locale, step, b.end, dated.has(b.end));
+        return { end: b.end, text, x: dated.has(b.end) ? Math.max(b.x, labelWidth(text) / 2) : b.x };
+      }),
+    );
+    if (oneYear || step === "year") return kept;
+    // Only grows, so the loop ends.
+    const missing = kept.filter(
+      (l, i) => l.end.slice(0, 4) !== kept[i - 1]?.end.slice(0, 4) && !dated.has(l.end),
+    );
+    if (missing.length === 0) return kept;
+    for (const l of missing) dated.add(l.end);
+  }
 }
 
 /**
@@ -314,11 +351,16 @@ function LineChartView({
       // series' next forecast point, or the line ends at today when the series has no forecast.
       const todayEnd = forecast && !s.plan ? stepEnd(forecast.today, step) : null;
       const hasForecast = forecast !== undefined && !s.plan && sorted.some((p) => p.date > forecast.today);
+      // A `legendEnd` line stops on its own last date: its end marker stands there, not at the end of the axis.
+      const last = s.legendEnd ? sorted.at(-1) : undefined;
+      const ownEnd = last ? stepEnd(last.date, step) : null;
       const row = ends.map((end) => {
         const hit = own.get(end);
         if (hit) {
           carried = hit.value;
           late = hit.ahead;
+        } else if (ownEnd !== null && end > ownEnd) {
+          carried = null;
         } else if (todayEnd !== null && carried !== null && !late && end > todayEnd) {
           if (hasForecast) late = true;
           else carried = null;
@@ -482,10 +524,10 @@ function LineChartView({
       : null;
   const tickEvery = Math.max(1, Math.ceil(buckets.length / Math.max(1, Math.floor(plotW / 70))));
 
-  const timeLabels = apart(
-    buckets
-      .filter((_b, k) => k % tickEvery === 0)
-      .map((b) => ({ end: b.end, x: b.x, text: axisLabel(locale, step, b.end) })),
+  const timeLabels = timeAxis(
+    locale,
+    step,
+    buckets.filter((_b, k) => k % tickEvery === 0),
   );
 
   const legendItems = series.map((s, i) => ({ s, st: styleOf(s, i), i }));

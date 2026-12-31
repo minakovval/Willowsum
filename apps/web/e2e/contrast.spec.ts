@@ -334,7 +334,9 @@ test.describe("DS-06@poc AC2: «Простір» (S-200) in its states", () => {
     await pencil.click();
     await field.fill("Інша назва");
     await save.click();
-    await expect(dialog.getByRole("alert")).toContainText("Не вдалося виконати дію. Спробуйте ще раз");
+    await expect(dialog.getByRole("alert")).toContainText(
+      "Не вдалося зберегти назву простору: причина на нашому боці. Спробуйте ще раз",
+    );
     await expectNoContrastProblems(page);
   });
 });
