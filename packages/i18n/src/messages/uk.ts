@@ -3524,6 +3524,10 @@ export const uk = {
   "newAccount.error.date": "Вкажіть дату залишку.",
   "newAccount.error.date.early": "Дата не може бути раніше 01.01.1900.",
   "newAccount.error.number": "Введіть останні 4 символи, IBAN або номер рахунку (5–34 символи).",
+  "newAccount.number.pasted.card":
+    "Взято зі вставленого: останні 4 цифри картки {last4}. Повний номер не зберігаємо.",
+  "newAccount.error.number.pasted":
+    "Не вдалося вибрати один номер. Введіть IBAN або лише останні 4 цифри картки.",
   "newAccount.error.number.card": "Повний номер картки не зберігаємо — введіть лише останні 4 цифри.",
   "newAccount.error.rate": "Введіть ставку від 0 до 100, до двох знаків після коми.",
   "newAccount.error.monthly": "Платіж має бути більшим за 0.",
