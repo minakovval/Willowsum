@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { vi } from "vitest";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../../auth/api.ts";
 import { fakeApi, plain, problem, resetAuthState, type Reply } from "../../auth/testing.tsx";
@@ -412,6 +413,24 @@ describe("BUD-06@poc FR 1: the table of categories", () => {
       "Кафе і ресторани: ▲ 240 € до середнього, на 6 транзакцій більше",
       "Продукти: ▲ 36 € до середнього",
     ]);
+  });
+});
+
+describe("BUD-06@poc FR 1: the columns of «Порівняння» on a wide screen", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("BUD-06@poc FR 1: an amount wider than its column does not turn the income and expenses tables into cards", async () => {
+    // jsdom has no layout: every amount cell needs more than it has, the case that asks `Table` for cards.
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(80);
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(120);
+    open(api(), "#/planning/budget/compare?type=ytd&period=2026");
+    for (const name of ["Доходи", "Витрати"]) {
+      const table = await screen.findByRole("table", { name });
+      expect(table.closest(".ws-dtable-frame")!.getAttribute("data-cards")).not.toBe("true");
+      // Its own box scrolls when the columns are wider, and the keyboard reaches it.
+      expect(screen.getByRole("region", { name }).contains(table)).toBe(true);
+      expect(screen.getByRole("region", { name }).getAttribute("tabindex")).toBe("0");
+    }
   });
 });
 

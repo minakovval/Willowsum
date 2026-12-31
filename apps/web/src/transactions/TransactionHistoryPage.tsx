@@ -9,7 +9,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { ChangedValue, Skeleton } from "@willowsum/ui";
+import { ChangedValue, Skeleton, EmptyState } from "@willowsum/ui";
 import type { ReactNode } from "react";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { NotFoundPage } from "../pages/NotFoundPage.tsx";
@@ -214,7 +214,9 @@ function Entries({ data }: { data: DetailData }) {
         retry={retry}
       />
     );
-  if (state.data.items.length === 0) return <p className="ws-muted">{t("txHistory.empty")}</p>;
+  // The way back is the link in the header of the page, so the state has no action of its own.
+  if (state.data.items.length === 0)
+    return <EmptyState icon="transactions" title={t("txHistory.empty")} text={t("txHistory.emptyBody")} />;
   return (
     <>
       {state.data.truncated ? (

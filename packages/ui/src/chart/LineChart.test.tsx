@@ -276,6 +276,42 @@ describe("CMP-42@poc LineChart", () => {
     expect(legend).toContain("на 15 квітня 2027");
   });
 
+  it("CMP-42@poc: a `legendEnd` line ends on its own last date, not carried to the end of the axis", () => {
+    const { container } = chart({
+      forecast: { today: "2026-08-10", legend: false },
+      series: [
+        {
+          id: "p",
+          name: "План",
+          plan: true,
+          shape: "linear",
+          points: [
+            { date: "2026-08-10", value: "620.00" },
+            { date: "2027-04-15", value: "1200.00" },
+            { date: "2027-07-01", value: "1500.00" },
+          ],
+        },
+        {
+          id: "f",
+          name: "Прогноз за темпом",
+          legendEnd: true,
+          shape: "linear",
+          points: [
+            { date: "2026-08-10", value: "620.00" },
+            { date: "2027-04-15", value: "1500.00" },
+          ],
+        },
+      ],
+    });
+    const endX = (id: string) =>
+      Math.max(
+        ...[...container.querySelectorAll(`[data-series="${id}"] path[stroke-linecap]`)].flatMap((path) =>
+          [...(path.getAttribute("d") ?? "").matchAll(/[ML]([\d.]+) /g)].map((m) => Number(m[1])),
+        ),
+      );
+    expect(endX("f")).toBeLessThan(endX("p"));
+  });
+
   it("CMP-42@poc AC7: with a week step, a hover on 10–16 August 2026 shows the dotted line, a marker on each of three series and the table «на <дата>», «Δ т/т», «%»", () => {
     const daily = (id: string, name: string, base: number): LineSeries => ({
       id,
@@ -343,8 +379,8 @@ describe("CMP-42@poc: the dates of the time axis", () => {
         expect(b.x - a.x).toBeGreaterThanOrEqual(((a.text.length + b.text.length) / 2) * 5.5);
       }
       const texts = labels.map((l) => l.text);
-      expect(texts[0]).toBe("5 вер.");
-      expect(texts.at(-1)).toBe("30 черв.");
+      expect(texts[0]).toBe("5 вер. 2026");
+      expect(texts.at(-1)).toBe(width === 640 ? "30 черв." : "30 черв. 2027");
       expect(texts).not.toContain("22 груд.");
       expect(texts).toContain("30 груд.");
       cleanup();

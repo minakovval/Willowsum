@@ -822,7 +822,7 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     expect(plain(rowOf("Shell").textContent)).not.toContain("MCC");
   });
 
-  it("BUD-21@poc FR 22 and AC25: with «Застосувати до наявних» the run is shown with the 175 changed and the 5 skipped for manual changes, and «Скасувати застосування» undoes it; transactions a «Переказ» rule leaves untouched are counted (owner decision 2026-11-28)", async () => {
+  it("BUD-21@poc FR 22 and AC25: with «Застосувати до наявних» the run is shown with the 175 changed and the 5 skipped for manual changes, and «Відмінити застосування» undoes it; transactions a «Переказ» rule leaves untouched are counted (owner decision 2026-11-28)", async () => {
     const a = fake({
       ...serve([suggestion(1), suggestion(2, { action: "transfer", categoryId: TRANSFER, conflict: null })]),
       [MATCHES]: { status: 200, body: { count: 180, withoutCategory: 200, transfers: 4, truncated: false } },
@@ -935,6 +935,19 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     expect(a.writes().map((w) => `${w.method} ${w.path}`)).toEqual([
       `DELETE /v1/import/history-files/${BATCH}`,
     ]);
+  });
+
+  it("S-301 «Видалити файл», guide 10.5: a failed deletion says that the history file was not deleted", async () => {
+    const a = fake({
+      ...serve([suggestion(1)]),
+      [`DELETE /v1/import/history-files/${BATCH}`]: { status: 500, body: { code: "INTERNAL" } },
+    });
+    open(a);
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Видалити файл" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Видалити файл історії?" });
+    fireEvent.click(within(confirm).getByRole("button", { name: "Видалити файл" }));
+    expect(await screen.findByText(/Не вдалося видалити файл історії/)).toBeTruthy();
   });
 
   it("BUD-21@poc AC20: over the suggestions the coverage and the match are shown, counted together on the 900 rows of the latest 9 months, each month by the rules derived from every row before it; for a file of 40 rows an explanation takes the place of the numbers", async () => {

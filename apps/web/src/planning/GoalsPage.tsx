@@ -52,7 +52,7 @@ export function GoalsPage({ today, creating = false }: { today?: string; creatin
 function GoalsEmpty({ onPick }: { onPick: (template?: Goal["template"]) => void }) {
   const { t } = useI18n();
   return (
-    <PlanEmpty icon={GOALS.icon} page="goals" wide>
+    <PlanEmpty icon={GOALS.icon} page="goals">
       <ChoiceGroup mode="action" label={t("planning.goals.new.templates")}>
         <ul className="goal-templates">
           {TEMPLATES.map((x) => (
@@ -134,7 +134,7 @@ function GoalsPageBody({ today, atNewGoal }: { today: string; atNewGoal: boolean
         {data && goals.length > 0 ? (
           <div className="app-page-actions">
             <Button
-              variant="primary"
+              variant="tonal"
               // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
               icon="plus"
               label={t("planning.goals.new.open")}

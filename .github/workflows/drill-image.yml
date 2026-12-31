@@ -11,7 +11,7 @@
 # `registry`, the same way as `api-push` of image-build.yml (same secret and variables, no new stored credential). It
 # pushes into the one API repository (the only one the server may read) under the tag `drill-<run id>-<attempt>`: never
 # a release tag (7 hex characters, the only thing infra/server/deploy accepts) and never a tag used before (the
-# repository keeps tags immutable). Until the owner sets OCI_REGISTRY_HOST the push job is skipped. The full reference
+# run id and attempt make it new each time). Until the owner sets OCI_REGISTRY_HOST the push job is skipped. The full reference
 # by digest, for WS_DRILL_IMAGE on the server, is in the run summary. The build job has no environment, no OIDC token
 # and no secret. Structure: tools/pr-rules/test/cicd12-secrets.test.mjs.
 name: drill-image
