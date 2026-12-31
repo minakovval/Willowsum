@@ -20,6 +20,7 @@ export function Segmented({
   onChange,
   variant = "default",
   radiogroup = false,
+  legendVisible = false,
 }: {
   legend: string;
   options: readonly SegmentedOption[];
@@ -27,12 +28,16 @@ export function Segmented({
   onChange: (value: string) => void;
   variant?: "default" | "quiet";
   radiogroup?: boolean;
+  /** The legend is shown as the field's label (a switch inside a form); else it is only the group's name. */
+  legendVisible?: boolean;
 }) {
   const asRadiogroup = radiogroup || variant === "quiet";
   const name = useId();
   return (
     <fieldset className="ws-segmented" role={asRadiogroup ? "radiogroup" : undefined} data-variant={variant}>
-      <legend className="ws-segmented-legend ws-visually-hidden">{legend}</legend>
+      <legend className={legendVisible ? "ws-segmented-legend" : "ws-segmented-legend ws-visually-hidden"}>
+        {legend}
+      </legend>
       <div className="ws-segmented-options">
         {options.map((o) => (
           <label key={o.value} className="ws-segmented-option">
