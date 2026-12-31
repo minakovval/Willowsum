@@ -2872,6 +2872,7 @@ export const uk = {
   "recurring.form.cancel": "Скасувати",
   "recurring.form.required": "обов’язкове поле",
   "recurring.form.error.name": "Вкажіть назву до 60 символів.",
+  "recurring.form.error.nameEmpty": "Вкажіть назву.",
   "recurring.form.error.amount": "Вкажіть суму більше нуля, не більше двох знаків після коми.",
   "recurring.form.error.currency": "Вкажіть код валюти з трьох латинських літер, наприклад EUR.",
   "recurring.form.error.date": "Вкажіть дату.",
