@@ -100,6 +100,7 @@ import { looksOf } from "../status/looks.ts";
 import { brokenStatus, markOf, placeOfBreak, statusOf, type ReadingStatusInput } from "../status/reading.ts";
 import { fileStatusOf, type FileStatus, type PreviousStatement } from "../status/decide.ts";
 import { reportOf, type ReportRow } from "./report.ts";
+import { namesPurchase } from "../owed/decide.ts";
 import { belowZero, markedSides, marksAgainstBalance } from "./overdrawn.ts";
 import { besideOf, directionCell, mayBeMoney, namesFee, namesMoney, readTable, type Table } from "./roles.ts";
 import { splitOf } from "./split.ts";
@@ -158,6 +159,8 @@ export interface SearchInput {
   readonly formats?: FormatSigns;
   /** What the printed balance counts; null: the chain proves no direction. */
   readonly balanceMeans: BalanceMeaning | null;
+  /** The person chose an account with money and no line of the file speaks of a debt (FR 5). */
+  readonly signCloses?: boolean;
   /** The account line and the file header above the table. */
   readonly lines?: readonly string[];
   /** Currency of the account the person chose. */
@@ -1246,12 +1249,22 @@ function directionOf(context: Context, chosen: Chosen, withEnds = true): Directi
   // A format that cannot be told may hide the signs: nothing is proven (ENG-13 edge case 7).
   const columns = [...columnsOfAmount(read.set.amount), read.set.balance];
   const hidden = columns.some((column) => column !== null && context.input.formats?.unknown.has(column));
-  let direction = decideAny(
-    read.overdrawn ? marksAlone(read.overdrawn) : safe && !hidden ? read.direction : unproven,
-  );
+  // Marks printed beside balances are a question of their own: the sign does not answer it.
+  const closes =
+    context.input.signCloses === true &&
+    read.clean &&
+    !hidden &&
+    !read.overdrawn &&
+    !read.sides &&
+    !uncheckedBalance(context, read) &&
+    !purchasesComeIn(context, read);
+  const taken = (input: DirectionInput) => decideAny(closes ? { ...input, signCloses: true } : input);
+  let direction = read.overdrawn
+    ? decideAny(marksAlone(read.overdrawn))
+    : taken(safe && !hidden ? read.direction : unproven);
   // Whoever has told a row has told the signs: the answer is held against the proof.
   const told = context.input.answers?.direction?.some((answer) => answer.field === "row");
-  if (!told && !read.overdrawn && againstSigns(read.direction, direction)) direction = decideAny(unproven);
+  if (!told && !read.overdrawn && againstSigns(read.direction, direction)) direction = taken(unproven);
   if (read.sides && !read.overdrawn) direction = askAgainstMarks(direction, read.sides);
   for (const answer of context.input.answers?.direction ?? []) {
     // A row outside the direction takes its answer where its amount is signed.
@@ -1260,6 +1273,32 @@ function directionOf(context: Context, chosen: Chosen, withEnds = true): Directi
       answer.field === "row" ? answerRow(direction, read, answer) : answerDirection(direction, answer);
   }
   return direction;
+}
+
+/**
+ * FR 5: the file prints a balance that the chosen columns do not hold the signs against: a line of one, or a column
+ * headed as one that is in no role.
+ */
+function uncheckedBalance({ table, figureLines }: Context, { set }: Read): boolean {
+  const lines = figureLines.some(
+    ({ kind }) => kind === "opening" || kind === "closing" || kind === "balanceOn",
+  );
+  const spare = [...table.figures.values()].some(
+    ({ column, hint }) => hint.balance && !hint.amount && column !== set.balance,
+  );
+  return lines || (set.balance === null && spare);
+}
+
+/** FR 5: half or more of the rows that name a purchase have a plus: the file may write its expenses so. */
+function purchasesComeIn({ input, table }: Context, read: Read): boolean {
+  const bought = read.operations.flatMap((record, row) => {
+    const { cells, type } = read.direction.rows[row]!;
+    const value = cells[0]?.value;
+    const words = [...table.texts.map((column) => input.cells[record.index]![column] ?? ""), type ?? ""];
+    return value && !value.isZero() && namesPurchase(words.join(" ")) ? [value] : [];
+  });
+  const plus = bought.filter((value) => !value.isNegative()).length;
+  return bought.length > 0 && plus * 2 >= bought.length;
 }
 
 /** The rows with their marks and no balance to prove them: the whole table is one question, «as marked» first. */

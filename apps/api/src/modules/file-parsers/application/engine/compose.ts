@@ -165,6 +165,7 @@ export function compose(
     return { above, around, period: printed };
   });
 
+  let signsClose = !input.askSigns;
   const readAt = (at: number, previous: PreviousStatement | null, oldYear?: number) => {
     const table = tables[at]!;
     const own = answers.tables?.[String(table.firstRecord)] ?? {};
@@ -188,6 +189,7 @@ export function compose(
         table,
         holds: account?.holds ?? input.newAccountHolds ?? null,
         texts,
+        signsClose,
         oldYear,
       },
       own,
@@ -219,6 +221,19 @@ export function compose(
   }
 
   const accounts = accountsOf(source, input, answers, reads, rejected);
+  // The chosen account says nothing of what another account of the file holds, so its rows are asked about.
+  const chosen = account ? account.id : null;
+  if (
+    // With the sum column still asked, its variants are read the same way the reading after the answer will be.
+    reads.some((read) => bySign(read.result) || read.result?.open.some(({ field }) => field === "amount")) &&
+    signsClose &&
+    accounts &&
+    (accounts.reading.blocks.length > 1 ||
+      accounts.reading.blocks.some(({ owner }) => owner.value !== chosen))
+  ) {
+    signsClose = false;
+    reads = reads.map((_, at) => readAt(at, previous, yearOf(at)));
+  }
   const blocks = accounts?.reading.blocks ?? [];
   // The statement before belongs to one account: with another owner or several accounts it proves nothing.
   if (previous && !(blocks.length === 1 && blocks[0]!.owner.value === account?.id)) {
@@ -307,7 +322,12 @@ export function compose(
         ? "meaning-unknown"
         : null;
   const groups = statements
-    .flatMap((read) => tableGroups(cells, read, blocks, beside[reads.indexOf(read)]!.around).map(shownBreaks))
+    .flatMap((read) =>
+      tableGroups(cells, read, blocks, beside[reads.indexOf(read)]!.around).map((group) =>
+        // ENG-03@engine FR 5: a direction taken from the two signs proves nothing.
+        capped(shownBreaks(group), bySign(read.result) ? "meaning-unknown" : null),
+      ),
+    )
     .map((group) => capped(group, doubt));
   // ENG-07@engine FR 7: a balance line a check confirmed is no unrecognised record. With several tables or accounts
   // it is unclear whose line it is.
@@ -711,6 +731,8 @@ function saysMore(result: SearchResult, column: number, cell: string): boolean {
   return result.columns[column]?.value === "direction" && sideOfWord(cell) === null;
 }
 
+const bySign = (result: SearchResult | null): boolean => result?.direction?.rule?.because === "both-signs";
+
 /** The roles whose cells are words about the operation. */
 const WORDS = new Set<string | null>([null, "description", "unused"]);
 
@@ -755,6 +777,7 @@ function tableOf(
     roles: { amount: result.amount, balance: result.balance, date: result.mainDates?.column ?? null },
     facts,
     ...(plusOnly && { plusOnly }),
+    ...(bySign(result) && { bySign: true as const }),
     chronological: result.reading?.chronological ?? null,
     operations: (result.reading?.operations ?? []).map((operation) => ({
       ...operation,

@@ -71,7 +71,7 @@ export function fileTableOf(table: EngineTable): FileTable {
  * A file as memory is searched with it: a date order or decimal mark the person chose is the value of a field, not the
  * look of the file, so their correction does not say that the bank changed the column (FR 2).
  */
-function searchedTable(table: EngineTable): FileTable {
+export function searchedTable(table: EngineTable): FileTable {
   const { headed, columns } = fileTableOf(table);
   const chosen = (fact: { readonly basis: string; readonly columns: readonly number[] } | undefined) =>
     new Set(fact?.basis === "person" ? fact.columns : []);
