@@ -698,3 +698,15 @@ describe("FIN-12@poc d) S-055a a negative debt (#454, reviewer patch of #445)", 
     expect(plain(dialog.textContent)).not.toContain("Не вдалося оновити залишок");
   });
 });
+
+describe("CMP-21@poc: «Оновити залишок» closes like the other windows", () => {
+  it("CMP-21@poc: «Оновити залишок» has the close cross «Закрити», which closes it and sends nothing", async () => {
+    const fake = api();
+    renderAt(at, fake.client);
+    await openMenuItem("Оновити залишок");
+    const dialog = screen.getByRole("dialog", { name: "Оновити залишок" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Закрити" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(posts(fake.sent, "/balance")).toEqual([]);
+  });
+});

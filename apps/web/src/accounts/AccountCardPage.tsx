@@ -242,8 +242,14 @@ function Card({
   );
 }
 
-/** UX-09@PoC item 8: «Гроші › Рахунки › <назва рахунку>». */
-function Crumbs({ current }: { current: string }) {
+/** UX-09@PoC item 8: «Гроші › Рахунки › <назва рахунку>»; a page of the account adds itself after it. */
+export function Crumbs({
+  current,
+  trail = [],
+}: {
+  current: string;
+  trail?: { label: string; href: string }[];
+}) {
   const t = useT();
   const money = SECTIONS.find((s) => s.id === "money")!;
   return (
@@ -255,6 +261,11 @@ function Crumbs({ current }: { current: string }) {
         <li>
           <a href={hrefFor(ACCOUNTS.path)}>{t(ACCOUNTS.label)}</a>
         </li>
+        {trail.map((c) => (
+          <li key={c.href}>
+            <a href={c.href}>{c.label}</a>
+          </li>
+        ))}
         <li aria-current="page">{current}</li>
       </ol>
     </nav>

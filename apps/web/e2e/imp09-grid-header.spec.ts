@@ -145,7 +145,9 @@ const measure = (page: Page, column: number) =>
       head: { top: head.top, bottom: head.bottom },
       letter: box(th.querySelector(".imr-col-letter")!).toJSON() as DOMRect,
       name: box(th.querySelector(".imr-col-name")!).toJSON() as DOMRect,
-      select: box(document.querySelectorAll(".imr-grid thead select")[c - 1]!).toJSON() as DOMRect,
+      select: box(
+        document.querySelectorAll(".imr-grid thead .imr-role .ws-select-control")[c - 1]!,
+      ).toJSON() as DOMRect,
       corner: box(document.querySelector(".imr-grid thead .imp-orig-corner")!).toJSON() as DOMRect,
       through,
     };

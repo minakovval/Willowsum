@@ -140,13 +140,12 @@ test("DS-24@ui-base FR 1: the date triggers of the filter popup, the recurring f
     await form
       .getByRole("textbox", { name: /^Назва/ })
       .fill("Дуже довга назва регулярного платежу для перевірки");
-    for (const [label, text] of [
-      ["Категорія", LONG_CATEGORY],
-      ["Рахунок", LONG_ACCOUNT],
-    ] as const) {
-      const value = await form.getByLabel(label).locator("option", { hasText: text }).getAttribute("value");
-      await form.getByLabel(label).selectOption(value!);
-    }
+    // The category list is long, so it is the shared select «з пошуком» (CMP-03 AC4); the accounts are a short list.
+    await form.getByRole("button", { name: /^Категорія/ }).click();
+    await p.getByRole("option", { name: LONG_CATEGORY }).click();
+    const accounts = form.getByLabel("Рахунок");
+    const value = await accounts.locator("option", { hasText: LONG_ACCOUNT }).getAttribute("value");
+    await accounts.selectOption(value!);
     await expect(p.getByRole("textbox", { name: /^Дата прив’язки/ })).toBeVisible();
     await p.getByRole("textbox", { name: /^Дата завершення/ }).click();
     await p

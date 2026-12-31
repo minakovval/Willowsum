@@ -619,7 +619,11 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
       /^Дата: було 1 лист\. 2026.* → стало 2 лист\. 2026/,
     );
     answer = { items: [], truncated: false };
-    await act(async () => within(dialog).getByRole("link", { name: "Назад до транзакції" }).click());
+    await act(async () =>
+      within(screen.getByRole("navigation", { name: "Хлібні крихти" }))
+        .getByRole("link", { name: "Сільпо" })
+        .click(),
+    );
     await waitFor(() => expect(window.location.hash).toBe(DETAIL));
     await loaded();
     dialog = await historyPage();
@@ -812,5 +816,19 @@ describe("FIN-03@poc, guide 10.5: a failed action says what was not done, and wh
     expect(alert.textContent).toContain(
       "Не вдалося приховати транзакцію. Причина на нашому боці. Спробуйте ще раз.",
     );
+  });
+});
+
+describe("UX-09@poc: the way back from «Історія змін»", () => {
+  it("UX-09@poc: only the breadcrumbs lead back, no second link", async () => {
+    open(
+      handlers({
+        [`GET /v1/transactions/${TX}/history`]: { status: 200, body: { items: [], truncated: false } },
+      }),
+    );
+    await loaded();
+    await historyPage();
+    expect(screen.getByRole("navigation", { name: "Хлібні крихти" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Назад до транзакції" })).toBeNull();
   });
 });

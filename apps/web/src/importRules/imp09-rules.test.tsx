@@ -8,6 +8,7 @@ import { fakeApi, problem, renderAt, resetAuthState, type Call, type Reply } fro
 import { rulesPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
 import {
+  COLUMN_ROLES,
   columnOfPath,
   countValidDates,
   countValidNumbers,
@@ -17,6 +18,7 @@ import {
   parseDelimited,
   withRole,
 } from "./recipeModel.ts";
+import { uk } from "../../../../packages/i18n/src/messages/uk.ts";
 
 /**
  * IMP-09@poc (wave 2, row 141): the rule editor (S-172) on the server's raw-table window (#878), the live preview (#882),
@@ -207,9 +209,27 @@ async function open(client: ReturnType<typeof api>["client"], template?: string)
   renderAt(`#${rulesPath(BATCH, F1, template)}`, client);
   return await screen.findByRole("heading", { level: 1, name: "Правила розбору" });
 }
-const role = (column: string) =>
-  screen.getByRole("combobox", { name: `Роль колонки ${column}` }) as HTMLSelectElement;
-const pick = (column: string, value: string) => fireEvent.change(role(column), { target: { value } });
+// The role list of a column is the shared select «з пошуком» (CMP-03): a button that opens a panel.
+const roleLabel = (value: string) =>
+  value === "" ? "Оберіть роль" : uk[`importRules.role.${value}` as keyof typeof uk];
+const role = (column: string) => screen.getByRole("button", { name: new RegExp(`^Роль колонки ${column} `) });
+const shownRole = (column: string) => role(column).querySelector(".ws-select-value")!.textContent;
+const roleValue = (column: string) =>
+  ["", ...COLUMN_ROLES].find((value) => roleLabel(value) === shownRole(column));
+function roleOptions(column: string) {
+  fireEvent.click(role(column));
+  const list = screen.getByRole("listbox", { name: `Роль колонки ${column}` });
+  const labels = within(list)
+    .getAllByRole("option")
+    .map((o) => o.textContent);
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Пошук" }), { key: "Escape" });
+  return labels;
+}
+function pick(column: string, value: string) {
+  fireEvent.click(role(column));
+  const list = screen.getByRole("listbox", { name: `Роль колонки ${column}` });
+  fireEvent.click(within(list).getByRole("option", { name: roleLabel(value) }));
+}
 const lastRows = (calls: Call[]) => bodyOf(posts(calls, "reparse/rows").at(-1)!).recipe;
 const isOff = (el: HTMLElement) =>
   el.getAttribute("aria-disabled") === "true" || (el as HTMLButtonElement).disabled;
@@ -220,6 +240,16 @@ beforeEach(() => {
   resetNavigationSession();
 });
 afterEach(() => vi.restoreAllMocks());
+
+describe("CMP-03@poc: the role of a column is the shared select", () => {
+  it("CMP-03@poc AC4: the long list of roles is the «з пошуком» variant, never the native one", async () => {
+    await open(api().client);
+    await screen.findByText("Показано 50 з 312 рядків");
+    const button = screen.getByRole("button", { name: /^Роль колонки A / });
+    expect(button.className).toContain("ws-select-trigger");
+    expect(document.querySelector(".imr-grid select")).toBeNull();
+  });
+});
 
 describe("IMP-09@poc FR 1 — the entry from the review step", () => {
   it("IMP-09@poc FR 1: «Виправити правила» of the step «Перевірка розпізнавання» opens the editor of that file", () => {
@@ -303,9 +333,7 @@ describe("IMP-09@poc FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
     const { client } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
-    const labels = within(role("A"))
-      .getAllByRole("option")
-      .map((o) => o.textContent);
+    const labels = roleOptions("A");
     expect(labels).toEqual([
       "Оберіть роль",
       "Дата",
@@ -334,7 +362,7 @@ describe("IMP-09@poc FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
       "Ігнорувати",
     ]);
     pick("E", "ignore");
-    expect(role("E").value).toBe("ignore");
+    expect(roleValue("E")).toBe("ignore");
     expect(role("E").closest("td")!.hasAttribute("data-ignored")).toBe(true);
     expect(role("A").closest("td")!.hasAttribute("data-ignored")).toBe(false);
   });
@@ -649,11 +677,13 @@ describe("IMP-09@poc FR 8, AC7, AC8 — «Зберегти як шаблон»: 
     const { client, calls } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
-    // the role list: focused, then changed by its keys (a native select)
+    // the role list: focused, opened, searched and chosen by the keys alone
     role("C").focus();
     expect(document.activeElement).toBe(role("C"));
-    await user.selectOptions(role("C"), "amount");
-    expect(role("C").value).toBe("amount");
+    await user.keyboard("{ArrowDown}");
+    await user.keyboard("Сума{ArrowDown}{Enter}");
+    expect(roleValue("C")).toBe("amount");
+    expect(document.activeElement).toBe(role("C"));
     // the opener is reached by Tab alone and opened by Enter
     const opener = screen.getByRole("button", { name: "Зберегти як шаблон" });
     for (let i = 0; i < 400 && document.activeElement !== opener; i++) await user.tab();
@@ -781,7 +811,7 @@ describe("IMP-09@poc FR 9, AC6 — «Формат змінився»", () => {
     await screen.findByText("Показано 50 з 312 рядків");
     // The editor opens with the template's rules (read once from the import-recipes route).
     expect(calls.some((c) => c.method === "GET" && c.path === `/v1/import/recipes/${TPL}`)).toBe(true);
-    expect(role("A").value).toBe("date");
+    expect(roleValue("A")).toBe("date");
     fireEvent.click(screen.getByRole("button", { name: "Перевірити на всьому файлі" }));
     const dialog = await screen.findByRole("dialog", { name: "Перевірка на всьому файлі" });
     await within(dialog).findByText("Змінено: 12");
@@ -884,7 +914,7 @@ describe("UX-09@poc AC6 — «×» of the import wizard with unsaved changes on 
     expect(window.location.hash).toBe(`#${rulesPath(BATCH, F1)}`);
     fireEvent.click(within(dialog).getByRole("button", { name: "Редагувати далі" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Зберегти зміни?" })).toBeNull());
-    expect(role("C").value).toBe("amount");
+    expect(roleValue("C")).toBe("amount");
     expect(window.location.hash).toBe(`#${rulesPath(BATCH, F1)}`);
   });
 
@@ -950,9 +980,9 @@ describe("UX-09@poc AC6 — «×» of the import wizard with unsaved changes on 
     const { client } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
-    const before = role("C").value;
+    const before = roleValue("C");
     pick("C", "amount");
-    pick("C", before);
+    pick("C", before!);
     close();
     await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
   });
@@ -968,9 +998,8 @@ describe("UX-09@poc AC6 — «×» of the import wizard with unsaved changes on 
       </I18nProvider>,
     );
     await screen.findByText("Showing 50 of 312 rows");
-    fireEvent.change(screen.getByRole("combobox", { name: "Role of column C" }), {
-      target: { value: "amount" },
-    });
+    fireEvent.click(screen.getByRole("button", { name: /^Role of column C / }));
+    fireEvent.click(screen.getByRole("option", { name: "Amount" }));
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Save changes?" });
     expect(within(dialog).getByRole("button", { name: "Keep editing" })).toBeTruthy();
@@ -1018,9 +1047,7 @@ describe("IMP-09@main-flows FR 2, AC1 — the role list and the account in the l
     const { client, calls } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
-    const labels = within(role("B"))
-      .getAllByRole("option")
-      .map((o) => o.textContent);
+    const labels = roleOptions("B");
     for (const l of ["Категорія", "Підкатегорія", "Позначка переказу", "Нотатка", "Теги"])
       expect(labels).toContain(l);
     pick("B", "note");
@@ -1094,9 +1121,7 @@ describe("IMP-09@main-flows FR 3, AC2 — the bank statement's roles in the role
     await open(client);
     await screen.findByText("Курс");
     for (const c of ["A", "H"]) {
-      const labels = within(role(c))
-        .getAllByRole("option")
-        .map((o) => o.textContent);
+      const labels = roleOptions(c);
       for (const l of BANK) expect(labels).toContain(l);
     }
     const codes = ["fee", "original-amount", "original-currency", "exchange-rate", "bank-category", "mcc"];
@@ -1110,11 +1135,8 @@ describe("IMP-09@main-flows FR 3, AC2 — the bank statement's roles in the role
     const { client, calls } = api({ table: statement });
     await open(client);
     await screen.findByText("Курс");
-    const above = role("F");
     expect(HEAD[5]).toBe("Курс");
-    const labels = within(above)
-      .getAllByRole("option")
-      .map((o) => o.textContent);
+    const labels = roleOptions("F");
     for (const l of BANK) expect(labels).toContain(l);
     pick("A", "date");
     pick("B", "amount");
@@ -1158,9 +1180,9 @@ describe("IMP-06@main-flows FR 1 — the roles the engine detected are shown, an
     const { client } = api({ rows: { status: 200, body: liveBody({ columns: READ }) } });
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
-    await waitFor(() => expect(role("A").value).toBe("date"));
-    expect(role("B").value).toBe("description");
-    expect(role("C").value).toBe("amount");
+    await waitFor(() => expect(roleValue("A")).toBe("date"));
+    expect(roleValue("B")).toBe("description");
+    expect(roleValue("C")).toBe("amount");
     const block = screen.getByRole("region", { name: /Як система прочитала колонки/ });
     expect(within(block).getAllByText("визначила система")).toHaveLength(5);
     expect(within(block).getByText("Частина дати: день")).toBeTruthy();
@@ -1184,7 +1206,7 @@ describe("IMP-06@main-flows FR 1 — the roles the engine detected are shown, an
     pick("A", "date");
     await waitFor(() => expect(posts(calls, "reparse/rows").length).toBeGreaterThan(before));
     expect(lastRows(calls).columns).toEqual([{ column: 1, role: "date" }]);
-    expect(role("A").value).toBe("date");
+    expect(roleValue("A")).toBe("date");
     expect(screen.getAllByText("ваш вибір")).toHaveLength(1);
   });
 });
@@ -1204,10 +1226,7 @@ describe("IMP-06@main-flows FR 1, IMP-09@main-flows FR 2 — the select above a 
     await open(client);
     const block = await screen.findByRole("region", { name: /Як система прочитала колонки/ });
     await within(block).findByText("Частина дати: день");
-    const shown = (letter: string) => {
-      const s = role(letter);
-      return s.options[s.selectedIndex]!.textContent;
-    };
+    const shown = shownRole;
     expect(shown("B")).toBe("Частина дати: день (визначила система)");
     expect(shown("C")).toBe("Частина дати: місяць (визначила система)");
     expect(shown("D")).toBe("Частина дати: рік (визначила система)");
@@ -1217,7 +1236,7 @@ describe("IMP-06@main-flows FR 1, IMP-09@main-flows FR 2 — the select above a 
     pick("B", "note");
     await waitFor(() => expect(lastRows(calls).columns).toEqual([{ column: 2, role: "note" }]));
     expect(shown("B")).toBe("Нотатка");
-    expect(Array.from(role("B").options).some((o) => o.value.startsWith("part-"))).toBe(false);
+    expect(roleOptions("B").some((label) => label!.startsWith("Частина дати"))).toBe(false);
   });
 
   it("IMP-09@main-flows FR 2: the date column is the source and the three parts only a fallback — the select says «Дата» and the note says so", async () => {
@@ -1226,7 +1245,7 @@ describe("IMP-06@main-flows FR 1, IMP-09@main-flows FR 2 — the select above a 
     expect((await screen.findByTestId("date-from-parts")).textContent).toBe(
       "Дату беруть з колонки E; де її немає — складають з Day, Month, Year.",
     );
-    expect(role("E").value).toBe("date");
+    expect(roleValue("E")).toBe("date");
     const block = screen.getByRole("region", { name: /Як система прочитала колонки/ });
     expect(within(block).getByText("Дата")).toBeTruthy();
   });

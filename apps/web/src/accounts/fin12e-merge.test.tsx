@@ -170,9 +170,7 @@ describe("FIN-12@poc FR 12 S-055 «Об'єднати рахунки»", () => {
     );
     const dialog = await openMerge();
     await within(dialog).findByText("Немає іншого активного рахунку тієї ж групи й типу.");
-    expect(within(dialog).getByRole("button", { name: "Об’єднати" }).getAttribute("aria-disabled")).toBe(
-      "true",
-    );
+    expect(within(dialog).queryByRole("button", { name: "Об’єднати" })).toBeNull();
   });
 
   it("FIN-12@poc FR 12: «Об'єднати» without a chosen account sends nothing and asks to choose", async () => {
@@ -331,5 +329,22 @@ describe("FIN-12@poc FR 12 S-055 «Об'єднати рахунки»", () => {
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(more));
+  });
+});
+
+describe("FIN-12@poc FR 12: nothing to merge with", () => {
+  it("FIN-12@poc FR 12: with no account to merge with the dialog says what is missing and what to do, and does not explain merging", async () => {
+    renderAt(
+      at,
+      api({
+        "GET /v1/accounts": { status: 200, body: { items: [row(KEPT_ID, "Поточний")], nextCursor: null } },
+      }).client,
+    );
+    const dialog = await openMerge();
+    await within(dialog).findByText(/виберіть «Закрити рахунок» у меню «…»/);
+    expect(plain(dialog.textContent)).toContain("Немає іншого активного рахунку тієї ж групи й типу.");
+    expect(plain(dialog.textContent)).not.toContain("Можна об’єднати лише");
+    expect(plain(dialog.textContent)).not.toContain("Перекази між");
+    expect(within(dialog).queryByRole("button", { name: "Об’єднати" })).toBeNull();
   });
 });

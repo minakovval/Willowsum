@@ -241,8 +241,19 @@
 
 .rules-cond-amount {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(calc(var(--ws-space-8) * 3), 1fr) auto;
   gap: var(--ws-space-2);
+}
+
+/* An amount takes a line of its own under «Сума · дорівнює»: «1 234 567,89» and its currency are seen whole. */
+.rules-cond > .rules-cond-amount {
+  grid-column: 1 / 4;
+  grid-row: 2;
+}
+
+.rules-cond > .rules-cond-amount + * {
+  grid-column: 4;
+  grid-row: 1;
 }
 
 .rules-cond-foot {

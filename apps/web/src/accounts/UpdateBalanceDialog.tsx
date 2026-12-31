@@ -117,6 +117,7 @@ export function UpdateBalanceDialog({
       open
       onClose={onCancel}
       title={t("accountBalance.title")}
+      closeLabel={t("accountBalance.closeLabel")}
       align="start"
       actions={[
         { label: t("accountBalance.cancel"), onClick: onCancel },

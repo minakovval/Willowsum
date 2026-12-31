@@ -3235,6 +3235,7 @@ export const uk = {
   "accountCard.chart.label": "Баланс, {currency}, {period}",
   "accountMemory.title": "Як ми читаємо файли цього рахунку",
   "accountMemory.back": "Повернутися до картки рахунку",
+  "accountMemory.crumb": "Рахунок",
   "accountMemory.format": "Формат {number}",
   "accountMemory.confirmed": "Підтверджено {date} · колонок: {count}",
   "accountMemory.intro":
@@ -3412,6 +3413,8 @@ export const uk = {
   "accountMerge.pick": "Рахунок, з яким об’єднати",
   "accountMerge.row": "{institution} · {currencies} · {balance}",
   "accountMerge.none": "Немає іншого активного рахунку тієї ж групи й типу.",
+  "accountMerge.none.instead":
+    "Якщо цей рахунок вам не потрібен, закрийте цей діалог і виберіть «Закрити рахунок» у меню «…».",
   "accountMerge.error.pick": "Оберіть рахунок, з яким об’єднати.",
   "accountMerge.duplicates":
     "Транзакції обох рахунків стануть одним списком. Дублі за датою, сумою й описом не повторяться.",
@@ -3459,6 +3462,7 @@ export const uk = {
   "accountOpening.error.failed": "Помилка. Не вдалося вказати залишок: {reason}",
   "accountOpening.error.network": "перевірте з’єднання і спробуйте ще раз.",
   "accountBalance.title": "Оновити залишок",
+  "accountBalance.closeLabel": "Закрити",
   "accountBalance.currency": "Валюта",
   "accountBalance.now": "Зараз у {brand} · на {date}",
   "accountBalance.field": "Поточний залишок",
@@ -5670,6 +5674,7 @@ export const uk = {
   "history.format.encoding": "Кодування: {encoding}",
   "history.format.delimiter": "Роздільник: {delimiter}",
   "history.format.header": "Рядок заголовка: {row}",
+  "history.format.details": "Технічні подробиці файлу",
   "history.format.numbers": "Формат чисел: {format}",
   "history.format.sign": "Знак: {sign}",
   "history.format.numbers.comma": "1 234,56",

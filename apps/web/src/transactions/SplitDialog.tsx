@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
-import { formatLocaleOf, formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
+import { currencySymbolOf, formatLocaleOf, formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
 import {
   amountErrorText,
   Button,
@@ -24,6 +24,7 @@ import {
   Link,
   UnsavedDialog,
   useBeforeUnload,
+  Select,
 } from "@willowsum/ui";
 import type { Outcome } from "../auth/api.ts";
 import type { Failure } from "../auth/failure.ts";
@@ -256,6 +257,8 @@ export function SplitDialog({
   // Escape closes; Tab stays inside the dialog (aria-modal).
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape") {
+      // An open list of a select takes the key first: it closes, the dialog stays.
+      if (e.defaultPrevented) return;
       e.stopPropagation();
       requestClose();
       return;
@@ -281,16 +284,7 @@ export function SplitDialog({
     }
   };
 
-  const options = (
-    <>
-      <option value="">{t("tx.split.categoryPick")}</option>
-      {choices.map((c) => (
-        <option key={c.id} value={c.id}>
-          {c.name}
-        </option>
-      ))}
-    </>
-  );
+  const options = choices.map((c) => ({ value: c.id, label: c.name }));
 
   return (
     <>
@@ -298,6 +292,7 @@ export function SplitDialog({
         <div
           ref={dialogRef}
           className="tx-dialog"
+          data-panel-layer=""
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
@@ -340,14 +335,15 @@ export function SplitDialog({
                       <span className="tx-part-index" aria-hidden="true">
                         {i + 1}
                       </span>
-                      <select
-                        className="auth-input tx-part-category"
-                        aria-label={t("tx.split.part.category", { n: String(i + 1) })}
+                      <Select
+                        className="tx-part-category"
+                        label={t("tx.split.part.category", { n: String(i + 1) })}
+                        labelHidden
+                        placeholder={t("tx.split.categoryPick")}
+                        options={options}
                         value={row.categoryId}
-                        onChange={(e) => setRow(row.key, { categoryId: e.target.value })}
-                      >
-                        {options}
-                      </select>
+                        onChange={(categoryId) => setRow(row.key, { categoryId })}
+                      />
                       <span className="tx-part-amount">
                         <input
                           className="auth-input"
@@ -376,7 +372,7 @@ export function SplitDialog({
                           }}
                         />
                         <span className="tx-part-currency" aria-hidden="true">
-                          {currency}
+                          {currencySymbolOf(locale, currency)}
                         </span>
                       </span>
                       <IconButton
@@ -468,18 +464,14 @@ export function SplitDialog({
                       />
                     )}
                   </Field>
-                  <Field label={t("tx.split.category")}>
-                    {(id) => (
-                      <select
-                        id={id}
-                        className="auth-input"
-                        value={monthCategory}
-                        onChange={(e) => setMonthCategory(e.target.value)}
-                      >
-                        {options}
-                      </select>
-                    )}
-                  </Field>
+                  <Select
+                    className="tx-month-category"
+                    label={t("tx.split.category")}
+                    placeholder={t("tx.split.categoryPick")}
+                    options={options}
+                    value={monthCategory}
+                    onChange={setMonthCategory}
+                  />
                 </div>
                 <Schedule shares={shares} money={money} />
               </>
