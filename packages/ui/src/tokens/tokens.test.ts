@@ -215,7 +215,7 @@ describe("exact DS values", () => {
       ["shell-header-height", 68],
       ["shell-row-height", 48],
       ["shell-inset", 40],
-      ["shell-row-inset", 34],
+      ["shell-row-inset", 28],
       ["shell-main-top", 26],
       ["shell-mark", 26],
       ["shell-avatar", 36],

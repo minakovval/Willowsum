@@ -54,7 +54,7 @@ export const layout = {
   "shell-header-height": 68,
   "shell-row-height": 48,
   "shell-inset": 40,
-  "shell-row-inset": 34,
+  "shell-row-inset": 28,
   "shell-main-top": 26,
   "shell-header-gap": 36,
   "shell-nav-gap": 30,
