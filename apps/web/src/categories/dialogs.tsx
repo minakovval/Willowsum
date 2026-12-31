@@ -7,6 +7,7 @@ import {
   Dialog,
   Field,
   FormDialog,
+  GuardedDialog,
   SearchSelect,
   Select,
   type FormDialogField,
@@ -300,7 +301,14 @@ function AppearanceForm({
     );
 
   return (
-    <Dialog
+    <GuardedDialog
+      unsaved={{
+        dirty: changed,
+        canSave: true,
+        subject: "appearance",
+        busyLabel: t("categories.form.saving"),
+        onSave: save,
+      }}
       open
       onClose={onClose}
       title={t("categories.appearance.title", { name: category.name })}
@@ -366,7 +374,7 @@ function AppearanceForm({
           })}
         </div>
       </fieldset>
-    </Dialog>
+    </GuardedDialog>
   );
 }
 

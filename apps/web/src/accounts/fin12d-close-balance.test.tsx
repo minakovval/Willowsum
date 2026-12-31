@@ -307,7 +307,11 @@ describe("FIN-12@poc d) S-055a «Оновити залишок»", () => {
     const alert = await within(dialog).findByRole("alert");
     expect(plain(alert.textContent)).toContain("Помилка. Не вдалося оновити залишок. Спробуйте ще раз.");
     expect(plain(alert.textContent)).toContain(`Код: ${SUPPORT_ID}`);
+    // CMP-21@ds FR 6: the typed balance is not saved, so Esc asks first.
     fireEvent.keyDown(dialog, { key: "Escape" });
+    const question = screen.getByRole("alertdialog", { name: "Зберегти зміни?" });
+    fireEvent.click(within(question).getByRole("button", { name: "Не зберігати" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(more);
   });

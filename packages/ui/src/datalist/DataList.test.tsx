@@ -237,6 +237,20 @@ describe("DAT-01@accounts saved views", () => {
     await waitFor(() => expect(c.onDelete).toHaveBeenCalledWith("v1"));
   });
 
+  it("CMP-21@ds FR 6: a typed view name is asked about before the name dialog closes", () => {
+    const c = controller();
+    render(<Harness controller={c} initial={{ filters: { kind: ["wine"] } }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти вигляд" }));
+    fireEvent.change(screen.getByLabelText(/Назва вигляду/), { target: { value: "Мої вина" } });
+    fireEvent.click(screen.getByRole("button", { name: "Закрити" }));
+    const question = screen.getByRole("alertdialog", { name: "Зберегти зміни?" });
+    expect(question.textContent).toContain("Назву вигляду не збережено.");
+    fireEvent.click(within(question).getByRole("button", { name: "Не зберігати" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(c.onSave).not.toHaveBeenCalled();
+  });
+
   it("DAT-01@accounts FR 7: opening a view from the menu applies it", () => {
     const c = controller();
     render(<Harness controller={c} />);

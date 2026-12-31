@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { formatMoney, useI18n } from "@willowsum/i18n";
-import { AmountField, Button, DateField, Popover } from "@willowsum/ui";
+import { AmountField, Button, DateField, Popover, UnsavedDialog, useBeforeUnload } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { afterContribution, type Goal } from "./model.ts";
 
@@ -31,15 +31,21 @@ export function ContributeButton({
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [asking, setAsking] = useState(false);
   const currency = goal.collected.currency;
 
   const close = () => {
     setOpen(false);
+    setAsking(false);
     setAmount(null);
     setTouched(false);
     setFailed(false);
     setDate(today);
   };
+  // CMP-21@ds FR 6: an amount or another day typed here is asked about before the popover goes.
+  const dirty = open && (amount !== null || date !== today);
+  useBeforeUnload(dirty);
+  const requestClose = () => (dirty ? setAsking(true) : close());
   const after = amount !== null ? afterContribution(goal, amount) : null;
 
   const submit = async () => {
@@ -70,11 +76,11 @@ export function ContributeButton({
         // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
         icon="plus"
         variant={quiet ? "secondary" : "primary"}
-        onClick={() => (open ? close() : setOpen(true))}
+        onClick={() => (open ? requestClose() : setOpen(true))}
       />
       <Popover
-        open={open}
-        onClose={close}
+        open={open && !asking}
+        onClose={requestClose}
         label={t("planning.goals.contribute.title", { name: goal.name })}
         anchor={anchor}
         align="start"
@@ -114,7 +120,7 @@ export function ContributeButton({
           ) : null}
           {failed ? <p role="alert">{t("planning.goals.contribute.error")}</p> : null}
           <div className="goal-contribute-actions">
-            <Button label={t("planning.goals.contribute.cancel")} onClick={close} />
+            <Button label={t("planning.goals.contribute.cancel")} onClick={requestClose} />
             <Button
               label={t("planning.goals.contribute.submit")}
               variant="primary"
@@ -124,6 +130,16 @@ export function ContributeButton({
           </div>
         </form>
       </Popover>
+      <UnsavedDialog
+        open={asking}
+        subject="contribution"
+        canSave={amount !== null}
+        busy={busy}
+        error={failed ? <p>{t("planning.goals.contribute.error")}</p> : undefined}
+        onKeep={() => setAsking(false)}
+        onDiscard={close}
+        onSave={() => void submit()}
+      />
     </span>
   );
 }

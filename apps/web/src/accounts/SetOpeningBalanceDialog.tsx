@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatLocaleOf, useI18n } from "@willowsum/i18n";
-import { AmountField, Dialog } from "@willowsum/ui";
+import { AmountField, GuardedDialog } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
 import type { AccountDetail } from "./card.ts";
 import { maskedNumber } from "./format.ts";
@@ -78,7 +78,15 @@ export function SetOpeningBalanceDialog({
   };
 
   return (
-    <Dialog
+    <GuardedDialog
+      unsaved={{
+        dirty: value !== null,
+        canSave: value !== null,
+        failed: refused,
+        subject: "balance",
+        busyLabel: t("accountOpening.busy"),
+        onSave: () => void submit(),
+      }}
       open
       onClose={onCancel}
       title={t("accountOpening.title")}
@@ -129,6 +137,6 @@ export function SetOpeningBalanceDialog({
         }}
       />
       <p className="abal-note ws-muted">{t("accountOpening.explain")}</p>
-    </Dialog>
+    </GuardedDialog>
   );
 }

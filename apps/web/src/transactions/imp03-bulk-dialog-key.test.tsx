@@ -90,7 +90,10 @@ describe("DAT-03@poc: the run of a bulk action", () => {
     expect(d.onClose).not.toHaveBeenCalled();
     answer(problem(500, "INTERNAL"));
     await screen.findByRole("button", { name: "Спробувати ще раз" });
+    // CMP-21@ds FR 6: the typed tags are not applied, so Esc asks first.
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(d.onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Не зберігати" }));
     expect(d.onClose).toHaveBeenCalledTimes(1);
   });
 });
