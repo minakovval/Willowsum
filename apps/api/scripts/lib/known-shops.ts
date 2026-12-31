@@ -1,8 +1,8 @@
 /**
  * The generator of the directory of known shops (BUD-14@main-flows): name-suggestion-index (BSD-3-Clause,
  * docs/legal/third-party-licences.md) → one sorted list of folded names per system category. Pure: the file is only
- * read as data by scripts/shops.ts. Which types, countries and names count is written here; how a row is looked up is
- * `keyOfKnownShop` (domain).
+ * read as data by scripts/shops.ts. Which types, countries and names count is written here; a name is folded by
+ * `shopKey` (domain).
  */
 import { createHash } from "node:crypto";
 import { shopKey } from "../../src/modules/categorization/domain/known-shop-key.ts";
