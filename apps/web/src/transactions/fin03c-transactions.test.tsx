@@ -740,6 +740,9 @@ describe("FIN-03@poc c): header, tabs and toolbar", () => {
     expect(search.value).toBe(long);
     expect(search.getAttribute("aria-invalid")).toBe("true");
     expect(within(toolbar()).getByText(/Задовгий текст: 309 з 200 символів/)).toBeTruthy();
+    // Longer than the search delay: the text would have gone by now.
+    await act(async () => new Promise((done) => setTimeout(done, 450)));
+    expect(first.lastQuery().get("filter") ?? "").not.toContain("Мерчант 3");
     fireEvent.change(search, { target: { value: "Мерчант 3" + "x".repeat(191) } });
     await waitFor(() => expect(first.lastQuery().get("filter")).toMatch(/^search\.has:Мерчант 3x+$/));
     expect(first.lastQuery().get("filter")!.length).toBe("search.has:".length + 200);

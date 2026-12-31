@@ -308,6 +308,22 @@ describe("FIN-03@poc d): «Нова транзакція» (S-048)", () => {
     expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: TX }));
   });
 
+  it("CMP-02@ds FR 15: a description over 1000 characters is kept, and no transaction is saved with it", async () => {
+    const { calls } = open();
+    await accountReady();
+    await typeAmount("45,50");
+    press("Далі");
+    await choose(/^Контрагент/, /^Сільпо/);
+    await choose(/^Категорія/, "Продукти");
+    press("Далі");
+    const description = within(dialog()).getByRole<HTMLTextAreaElement>("textbox", { name: "Опис" });
+    await act(async () => fireEvent.change(description, { target: { value: "x".repeat(1001) } }));
+    const save = within(dialog()).getByRole<HTMLButtonElement>("button", { name: "Додати транзакцію" });
+    await act(async () => fireEvent.click(save));
+    expect(description.value).toHaveLength(1001);
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
   it("FIN-03@poc FR 2: «Надходження» is saved with plus; «Очікує» and tags go with it", async () => {
     const { calls, onClose } = open();
     await accountReady();

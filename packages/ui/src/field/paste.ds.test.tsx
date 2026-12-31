@@ -83,6 +83,28 @@ describe("CMP-02@ds: amounts typed and pasted", () => {
     expect(errorOf(input)).toBe("Помилка. Це сума в іншій валюті. Введіть суму в EUR, наприклад 1 200,50.");
   });
 
+  it("CMP-02@ds AC22: «12,50 €» stops being an amount when the currency becomes another one", () => {
+    const spy = vi.fn();
+    const at = (currency: string) =>
+      wrap(<AmountField label="Сума" currency={currency} value={null} onChange={spy} />);
+    const { rerender } = render(at("EUR"));
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Сума" });
+    fireEvent.focus(input);
+    paste(input, "12,50 €");
+    expect(spy.mock.lastCall?.[0]).toBe("12.50");
+    rerender(at("UAH"));
+    expect(spy).toHaveBeenLastCalledWith(null, "currency");
+  });
+
+  it("CMP-02@ds AC22: a refused paste reports no value at once, before the field is left", () => {
+    const spy = vi.fn();
+    render(wrap(<AmountField label="Сума" currency="EUR" value="5.00" onChange={spy} />));
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Сума" });
+    fireEvent.focus(input);
+    paste(input, "100 USD");
+    expect(spy).toHaveBeenLastCalledWith(null, "currency");
+  });
+
   it("CMP-02@ds AC23: two amounts in a pasted text — nothing is guessed, the text stays", () => {
     const { input, spy } = setup();
     paste(input, "Разом 10,00 €, знижка 2,00 €");
@@ -90,6 +112,15 @@ describe("CMP-02@ds: amounts typed and pasted", () => {
     expect(input.value).toBe("Разом 10,00 €, знижка 2,00 €");
     expect(spy).toHaveBeenLastCalledWith(null);
     expect(errorOf(input)).toContain("Введіть суму числом");
+  });
+
+  it("CMP-02@ds EC1, FR 11: pasted «1.250 €» is never taken as 1,25 — the text stays with the digits error", () => {
+    const { input, spy } = setup();
+    paste(input, "1.250 €");
+    fireEvent.blur(input);
+    expect(input.value).toBe("1.250 €");
+    expect(spy).not.toHaveBeenCalledWith("1.25");
+    expect(errorOf(input)).toContain("знаків після коми");
   });
 
   it("CMP-02@ds AC24: an error has one warning icon beside its word and text", () => {

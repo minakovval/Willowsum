@@ -60,7 +60,8 @@ interface Values {
 function amountOf(v: Values, locale: Locale): string | null {
   const plain = v.amount.replace(/\s/g, "");
   if (AMOUNT.test(plain)) return /^[0.,]+$/.test(plain) ? null : plain.replace(",", ".");
-  if (!CURRENCY.test(v.currency)) return null;
+  // A bare number the field's own rule refused («1.250») is not read a second way.
+  if (/^[\d.,]+$/.test(plain) || !CURRENCY.test(v.currency)) return null;
   const { value } = readAmountText(v.amount, locale, 2, v.currency);
   return value !== null && AMOUNT.test(value) && !/^[0.]+$/.test(value) ? value : null;
 }
