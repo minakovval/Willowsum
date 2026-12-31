@@ -53,7 +53,6 @@ import {
   reopenCard,
   runBulk,
   setCategory,
-  makeMerchantRule,
   undoableReports,
   undoBulk,
   undoRuleRun,
@@ -66,7 +65,6 @@ import {
   type ReviewGroups,
 } from "./review.ts";
 import { AppToast } from "../toast/AppToast.tsx";
-import { autoRuleText, madeRule, rulesChanged, undoAutoRule, type MadeRule } from "./autoRule.ts";
 
 /**
  * BUD-12@PoC b) (wave 2, row 121): S-058 «До розбору», the tab of «Гроші → Транзакції» (canvas PocMoneyReview,
@@ -97,12 +95,6 @@ interface ToastState {
   readonly undo?: (() => void) | undefined;
   /** The action's label when it is not «Відмінити» (FR 14: «Скасувати» of «Запам'ятати»). */
   readonly undoLabel?: MessageKey | undefined;
-}
-
-/** BUD-14@poc FR 20: what a manual change of the queue did with the merchant's rule. */
-interface RuleOutcome {
-  readonly made: MadeRule | null;
-  readonly limit: boolean;
 }
 
 interface Base {
@@ -150,15 +142,12 @@ export function ReviewQueue() {
     if (groups.kind === "ready")
       setBase((b) => (b.kind === "ready" ? { kind: "ready", data: { ...b.data, groups: groups.data } } : b));
   }, [api]);
-  /** The categories as last read: a confirmation started before «Нова категорія» still names the new one. */
-  const lastRead = useRef<Categories | null>(null);
   const reloadCategories = useCallback(async () => {
     const categories = await loadCategories(api);
-    if (categories.kind !== "ready") return;
-    lastRead.current = categories.data;
-    setBase((b) =>
-      b.kind === "ready" ? { kind: "ready", data: { ...b.data, categories: categories.data } } : b,
-    );
+    if (categories.kind === "ready")
+      setBase((b) =>
+        b.kind === "ready" ? { kind: "ready", data: { ...b.data, categories: categories.data } } : b,
+      );
   }, [api]);
 
   const reloadCount = useCallback(() => void reloadGroups(), [reloadGroups]);
@@ -166,33 +155,6 @@ export function ReviewQueue() {
     (text: string, undo?: () => void, tone: ToastTone = "success", undoLabel?: MessageKey) =>
       setToast((prev) => ({ key: (prev?.key ?? 0) + 1, text, tone, undo, undoLabel })),
     [],
-  );
-  /** BUD-14@poc FR 20: the message of a rule, alone: its «Відмінити» takes back the rule only. */
-  const ruleText = useCallback(
-    (made: MadeRule) =>
-      autoRuleText(
-        t,
-        made,
-        lastRead.current?.byId.get(made.change.categoryId)?.name ??
-          (base.kind === "ready" ? base.data.categories.byId.get(made.change.categoryId)?.name : null) ??
-          "—",
-      ),
-    [t, base],
-  );
-  const showRule = useCallback(
-    (made: MadeRule, text?: string) =>
-      show(
-        text ?? ruleText(made),
-        () => {
-          void undoAutoRule(api, made).then((ok) =>
-            ok
-              ? show(t(made.result === "created" ? "autoRule.undone" : "autoRule.undoneChange"))
-              : show(t("autoRule.undoFailed"), undefined, "error"),
-          );
-        },
-        "success",
-      ),
-    [api, t, show, ruleText],
   );
   // CMP-20 keyboard (#1273): Ctrl/Cmd+Z and F6 reach «Відмінити» of the toast, as for «Транзакцію видалено».
   const { actionRef, giveFocusBack } = useUndoToastKeys(toast?.undo !== undefined);
@@ -361,41 +323,34 @@ export function ReviewQueue() {
           onDecided={decide}
           show={show}
           reloadCount={reloadCount}
-          onRule={showRule}
-          ruleText={ruleText}
-          onConfirmed={async (n, reports, { made, limit }) => {
+          onConfirmed={async (n, reports) => {
             confirmed(n);
             // FR 6, AC12: «Відмінити» only while the API says `undo.available`, and not after its `undo.until`.
             const undoable = undoableReports(reports);
-            const text = [
+            show(
               t("review.toast.group", { transactions: plural(t, locale, "bulk.tx", n) }),
-              ...(made ? [ruleText(made)] : limit ? [t("autoRule.limit")] : []),
-            ].join(". ");
-            const undoGroup = undoable
-              ? async () => {
-                  if (Date.now() >= undoable.until) return show(t("bulk.error.title"), undefined, "error");
-                  const back = await undoBulk(api, undoable.ids);
-                  if (back.restored > 0) confirmed(-back.restored);
-                  // The rule goes back only with the decision: after a failed undo the category stays, and its rule too.
-                  const ruleKept = made !== null && !back.failure && !(await undoAutoRule(api, made));
-                  await reloadGroups();
-                  // The first undo passed and a later one failed: the group is back, its category is not.
-                  if (back.failure && back.undone > 0)
-                    show(
-                      back.notRestored > 0
-                        ? t("review.undo.partialCount", { notRestored: back.notRestored })
-                        : t("review.undo.partial"),
-                      undefined,
-                      "error",
-                    );
-                  else if (back.failure) show(failureText(t, back.failure), undefined, "error");
-                  else if (ruleKept) show(t("autoRule.undoFailed"), undefined, "error");
-                }
-              : null;
-            // One message, one undo (FR 20): the decision and the rule it made go back together.
-            if (undoGroup) show(text, () => void undoGroup(), "success");
-            else if (made) showRule(made, text);
-            else show(text);
+              undoable
+                ? () => {
+                    void (async () => {
+                      if (Date.now() >= undoable.until)
+                        return show(t("bulk.error.title"), undefined, "error");
+                      const back = await undoBulk(api, undoable.ids);
+                      if (back.restored > 0) confirmed(-back.restored);
+                      await reloadGroups();
+                      // The first undo passed and a later one failed: the group is back, its category is not.
+                      if (back.failure && back.undone > 0)
+                        show(
+                          back.notRestored > 0
+                            ? t("review.undo.partialCount", { notRestored: back.notRestored })
+                            : t("review.undo.partial"),
+                          undefined,
+                          "error",
+                        );
+                      else if (back.failure) show(failureText(t, back.failure), undefined, "error");
+                    })();
+                  }
+                : undefined,
+            );
             await reloadGroups();
           }}
           reloadCategories={reloadCategories}
@@ -432,8 +387,6 @@ export function ReviewQueue() {
           onConfirmed={confirmed}
           onDecided={decide}
           show={show}
-          ruleText={ruleText}
-          onRule={showRule}
           reloadCategories={reloadCategories}
           reloadCount={reloadCount}
         />
@@ -551,8 +504,6 @@ function GroupsView({
   ungrouped,
   categories,
   onConfirmed,
-  onRule,
-  ruleText,
   onCardConfirmed,
   onDecided,
   show,
@@ -564,9 +515,7 @@ function GroupsView({
   /** The transactions without a merchant: no group, the cards one by one after the groups. */
   ungrouped: ReviewGroups["ungrouped"] | null;
   categories: Categories;
-  onConfirmed: (count: number, reports: BulkReport[], rule: RuleOutcome) => Promise<void>;
-  onRule: (made: MadeRule) => void;
-  ruleText: (made: MadeRule) => string;
+  onConfirmed: (count: number, reports: BulkReport[]) => Promise<void>;
   onCardConfirmed: (n: number) => void;
   onDecided: (transactionId: string, question: Question | null) => void;
   show: (text: string, undo?: () => void, tone?: ToastTone) => void;
@@ -607,7 +556,6 @@ function GroupsView({
                 truncated={groups.truncated}
                 categories={categories}
                 onConfirmed={onConfirmed}
-                onRule={onRule}
                 onDecided={onDecided}
                 reloadCategories={reloadCategories}
                 onRemembered={onRemembered}
@@ -637,8 +585,6 @@ function GroupsView({
             onConfirmed={onCardConfirmed}
             onDecided={onDecided}
             show={show}
-            ruleText={ruleText}
-            onRule={onRule}
             reloadCategories={reloadCategories}
             reloadCount={reloadCount}
           />
@@ -658,7 +604,6 @@ function GroupItem({
   truncated,
   categories,
   onConfirmed,
-  onRule,
   onDecided,
   reloadCategories,
   onRemembered,
@@ -668,8 +613,7 @@ function GroupItem({
   onToggle: () => void;
   truncated: boolean;
   categories: Categories;
-  onConfirmed: (count: number, reports: BulkReport[], rule: RuleOutcome) => Promise<void>;
-  onRule: (made: MadeRule) => void;
+  onConfirmed: (count: number, reports: BulkReport[]) => Promise<void>;
   onDecided: (transactionId: string, question: Question | null) => void;
   reloadCategories: () => Promise<void>;
   onRemembered: (toastText: string, run: RuleRun) => Promise<void>;
@@ -712,35 +656,17 @@ function GroupItem({
     // A category chosen with the pencil, or a group with different categories: the category goes to all of them first
     // (lead decision 2026-11-17 in #491: the client sets the suggestion on the whole group before it confirms it).
     let setReports: BulkReport[] = [];
-    let made: MadeRule | null = null;
-    let limit = false;
     if (target && (override !== undefined || group.mixedCategories)) {
       const set = await runBulk(api, "transactions.set-category", ids, { categoryId: target });
       if (!set.ok) return fail(set);
       setReports = set.data;
-      // BUD-14@poc FR 20: a category chosen with the pencil is a manual change — one rule for the group's merchant,
-      // before the question below is read. The category is saved, so a failure here does not stop the confirmation.
-      if (override !== undefined && override !== suggested) {
-        const rule = await makeMerchantRule(api, ids[0]!);
-        if (rule.ok) {
-          made = madeRule(rule.data.autoRule);
-          limit = rule.data.autoRule.result === "limit";
-          if (made) rulesChanged();
-        }
-      }
     }
     // FR 13: the server answers only for a transaction still in the queue, so the question is read before confirming.
     const question = await loadRuleQuestion(api, ids[0]!, target ?? null);
     const confirmedAll = await runBulk(api, "transactions.confirm-category", ids, {});
-    if (!confirmedAll.ok) {
-      // The rule is already there: say so even though the group was not confirmed.
-      if (made) onRule(made);
-      fail(confirmedAll);
-      if (limit) setError(`${failureText(t, confirmedAll)}. ${t("autoRule.limit")}`);
-      return;
-    }
+    if (!confirmedAll.ok) return fail(confirmedAll);
     const changed = confirmedAll.data.reduce((n, r) => n + r.changed, 0);
-    await onConfirmed(changed, [...setReports, ...confirmedAll.data], { made, limit });
+    await onConfirmed(changed, [...setReports, ...confirmedAll.data]);
     onDecided(ids[0]!, question);
     setBusy(false);
   };
@@ -1055,8 +981,6 @@ function CardsView({
   onConfirmed,
   onDecided,
   show,
-  ruleText,
-  onRule,
   reloadCategories,
   reloadCount,
 }: {
@@ -1065,9 +989,7 @@ function CardsView({
   categories: Categories;
   onConfirmed: (n: number) => void;
   onDecided: (transactionId: string, question: Question | null) => void;
-  show: (text: string, undo?: () => void, tone?: ToastTone, undoLabel?: MessageKey) => void;
-  ruleText: (made: MadeRule) => string;
-  onRule: (made: MadeRule) => void;
+  show: (text: string, undo?: () => void, tone?: ToastTone) => void;
   reloadCategories: () => Promise<void>;
   reloadCount: () => void;
 }) {
@@ -1165,23 +1087,12 @@ function CardsView({
     if (busy) return;
     setBusy(true);
     setError(null);
-    let made: MadeRule | null = null;
-    let limit = false;
     if (previous !== undefined) {
-      // BUD-14@poc FR 20: the pencil's other category is a manual change.
-      const set = await setCategory(
-        api,
-        card.item.id,
-        categoryId,
-        categoryId !== previous ? "auto" : undefined,
-      );
+      const set = await setCategory(api, card.item.id, categoryId);
       if (!set.ok) {
         setBusy(false);
         return setError(failureText(t, set));
       }
-      made = madeRule(set.data.autoRule);
-      limit = set.data.autoRule?.result === "limit";
-      if (made) rulesChanged();
     }
     // FR 13: the server answers only for a transaction still in the queue, so the question is read before confirming.
     const question = await loadRuleQuestion(api, card.item.id, categoryId);
@@ -1198,32 +1109,18 @@ function CardsView({
         categoryId: previous !== undefined ? previous : card.categoryId,
         account: card.account,
       };
-      const text = [
-        t(previous !== undefined ? "review.toast.changed" : "review.toast.confirmed"),
-        ...(made ? [ruleText(made)] : limit ? [t("autoRule.limit")] : []),
-      ].join(". ");
-      // One message, one undo (FR 20): the decision and the rule it made go back together.
-      show(
-        text,
-        () => {
-          void (async () => {
-            const back = await reopenCard(api, after);
-            if (!back.ok) return show(failureText(t, back), undefined, "error");
-            if (previous !== undefined) await setCategory(api, card.item.id, previous);
-            const ruleKept = made !== null && !(await undoAutoRule(api, made));
-            backOnTop({ ...was, item: back.data as TransactionItem });
-            onConfirmed(-1);
-            reloadCount();
-            if (ruleKept) show(t("autoRule.undoFailed"), undefined, "error");
-          })();
-        },
-        "success",
-      );
+      show(t(previous !== undefined ? "review.toast.changed" : "review.toast.confirmed"), () => {
+        void (async () => {
+          const back = await reopenCard(api, after);
+          if (!back.ok) return show(failureText(t, back), undefined, "error");
+          if (previous !== undefined) await setCategory(api, card.item.id, previous);
+          backOnTop({ ...was, item: back.data as TransactionItem });
+          onConfirmed(-1);
+          reloadCount();
+        })();
+      });
       return;
     }
-    // The rule is already made (or refused at the limit) even when the confirmation is refused below.
-    if (made) onRule(made);
-    else if (limit) show(t("autoRule.limit"));
     if (o.kind === "problem" && o.problem.code === "VERSION_CONFLICT") {
       // FR 7, AC5: refused; the card shows what the transaction is now, and «Транзакцію змінено, перевірте ще раз».
       const fresh = await reloadCard(api, card);

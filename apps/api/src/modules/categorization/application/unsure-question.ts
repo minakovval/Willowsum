@@ -22,7 +22,6 @@ import {
   type RuleInputRow,
   type RulesTx,
 } from "./rules.ts";
-import { isMerchantRule } from "./auto-rule.ts";
 import type { TransactionFactsPort } from "./transaction-categories.ts";
 
 /**
@@ -210,9 +209,7 @@ async function candidateOf(
   const key = conditionKey(fieldsOf(merchant, categoryId));
   const covering = await ports.inTx(
     async (rules) =>
-      (await rules.rules(householdId)).find(
-        (r) => r.enabled && (conditionKey(r) === key || isMerchantRule(r, merchant)),
-      )?.id ?? null,
+      (await rules.rules(householdId)).find((r) => r.enabled && conditionKey(r) === key)?.id ?? null,
   );
   return {
     question: {
