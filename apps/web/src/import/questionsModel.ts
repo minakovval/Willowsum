@@ -68,6 +68,7 @@ export type ErrorReason =
   | "no-date-amount"
   | "currency"
   | "currency-unfit"
+  | "currency-conflict"
   | "fee"
   | "fee-basis"
   | "fee-other"
@@ -76,12 +77,30 @@ export type ErrorReason =
   | "text"
   | "unknown";
 
-export function reasonOf(row: Pick<ReviewRow, "issue" | "issueDetail" | "unread" | "flags">): ErrorReason {
+type ReasonRow = Pick<ReviewRow, "issue" | "issueDetail" | "unread" | "flags" | "currencyMark">;
+
+/**
+ * IMP-02 FR 10 (#2411): the currency of the row and the one its column's name writes disagree — both, to be named. The
+ * API marks it with a code as `text` among `candidates`; a sign several currencies print is no code.
+ */
+export function currencyConflict(
+  row: Pick<ReviewRow, "flags" | "currencyMark">,
+): { readonly named: string; readonly own: string } | null {
+  const mark = row.currencyMark;
+  if (!mark || !row.flags.includes("currency-ambiguous") || !/^[A-Z]{3}$/.test(mark.text)) return null;
+  const named = mark.candidates.filter((code) => code !== mark.text);
+  return named.length > 0 && mark.candidates.includes(mark.text)
+    ? { named: named.join(", "), own: mark.text }
+    : null;
+}
+
+export function reasonOf(row: ReasonRow): ErrorReason {
   const detail: string | null = row.issueDetail;
   switch (row.issue as string | null) {
     case "unreadable":
       return row.unread ?? (detail === null ? "unreadable" : "unknown");
     case "currency":
+      if (currencyConflict(row)) return "currency-conflict";
       // A currency that is there but does not suit the account is not «немає валюти».
       return row.flags.includes("currency-missing") ? "currency" : "currency-unfit";
     case "fee":

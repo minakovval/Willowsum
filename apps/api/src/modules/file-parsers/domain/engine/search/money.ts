@@ -27,6 +27,7 @@ import {
   type HeaderKind,
   type Mention,
 } from "../currency/mention.ts";
+import { headerCurrencies, sideCurrencies } from "../../debited.ts";
 import { COMMON_CODES } from "../currency/words.ts";
 import { exists } from "../dates/calendar.ts";
 import { makeRule, type Rule } from "../facts/rule.ts";
@@ -67,6 +68,12 @@ export interface RowMoney {
   readonly currency: string | null;
   readonly original: Purchase | null;
   readonly marks: readonly AmountMark[];
+  /** IMP-02 FR 9: the amount's own column names `named`, the row would be in `row`: its currency is left open. */
+  readonly columnCurrency?: {
+    readonly named: string;
+    readonly codes: readonly string[];
+    readonly row: string;
+  };
   /** Informational: the typed sum was calculated at the rate of this date. It asks for no review. */
   readonly rateDate?: string;
 }
@@ -263,6 +270,12 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
   const kind = headerKind(header);
   const sideOf = (record: number) => own.find((c) => c.values(record) !== null) ?? own[0]!;
   const amountOf = (record: number) => sideOf(record).values(record);
+  // Two columns of one amount whose names write different money («Debit (UAH),Credit (USD)»): each holds its own rows.
+  const sideNames = own.map((c) => sideCurrencies(c.header));
+  const sidesDiffer = new Set(sideNames.map((codes) => codes?.join())).size > 1;
+  // The side the money moved on: the zero of the other one («0.00» beside «7.00») names nothing.
+  const movedOn = (record: number) => own.find((c) => c.values(record)?.isZero() === false) ?? sideOf(record);
+  const namedOf = (record: number) => (sidesDiffer ? sideNames[own.indexOf(movedOn(record))]! : null);
   const besideA = (record: number) => said(sideOf(record).beside(record));
 
   const taken = new Set(own.map((c) => table.figures.get(c.column)!.sameAs));
@@ -833,9 +846,25 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
       if (off) marks.push("rate-mismatch");
     }
     const rateDate = rateDates.get(record);
+    // A sum the person typed is in no column of the file.
+    const named = typed.has(record) || amountOf(record) === null ? null : namedOf(record);
+    let columnCurrency: RowMoney["columnCurrency"];
+    if (named !== null && currency !== null && !named.includes(currency)) {
+      // The screen is told the usual currencies of a sign, not every one that prints it.
+      const usual = headerCurrencies(movedOn(record).header);
+      const codes = usual?.length ? usual : named;
+      columnCurrency = { named: codes[0]!, codes, row: currency };
+    }
+    if (columnCurrency && !marks.includes("row-code-differs")) marks.push("row-code-differs");
     rows.set(
       record,
-      Object.freeze({ currency, original, marks: Object.freeze(marks), ...(rateDate && { rateDate }) }),
+      Object.freeze({
+        currency: columnCurrency ? null : currency,
+        original,
+        marks: Object.freeze(marks),
+        ...(rateDate && { rateDate }),
+        ...(columnCurrency && { columnCurrency }),
+      }),
     );
   }
 
