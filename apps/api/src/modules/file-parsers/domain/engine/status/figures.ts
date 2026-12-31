@@ -35,7 +35,7 @@ export interface FigureLine {
   readonly above?: number;
 }
 
-const wordsOf = (text: string): string[] =>
+export const wordsOf = (text: string): string[] =>
   stripInvisible(text)
     .normalize("NFKC")
     .toLowerCase()
@@ -207,7 +207,7 @@ interface RowRead {
   readonly dateFirst: boolean;
 }
 
-function readRow(row: readonly string[]): RowRead {
+export function readRow(row: readonly string[]): RowRead {
   const pieces: Piece[] = [];
   const days: (string | null)[] = [];
   let dateFirst = false;
