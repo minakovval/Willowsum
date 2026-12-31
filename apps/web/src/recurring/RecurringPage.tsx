@@ -518,7 +518,7 @@ function PaymentActions({
         overdue.length > 1
           ? t("recurring.action.skip.dated", { date: shortDate(locale, charge.dueOn) })
           : t("recurring.action.skip"),
-      icon: "check",
+      icon: "minus",
       onSelect: () =>
         void run(
           outcome(
@@ -543,7 +543,7 @@ function PaymentActions({
     items.push({
       id: "keep",
       label: t("recurring.action.keep"),
-      icon: "check",
+      icon: "recurring",
       onSelect: () =>
         void run(
           outcome(
