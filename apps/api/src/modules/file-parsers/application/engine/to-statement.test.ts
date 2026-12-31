@@ -573,3 +573,18 @@ describe("ENG-06@engine FR 9: a calculated sum in the variants", () => {
     expect(given.flatMap((answers) => answers?.debited ?? [])).toEqual([]);
   });
 });
+
+describe("IMP-08@main-flows FR 8: a file with no balance anywhere is said to have none", () => {
+  const noBalance = [
+    "Date;Description;Amount",
+    ...AMOUNTS.map((amount, at) => `${13 + at}.05.2026;Shop ${at};${(amount / 100).toFixed(2)}`),
+  ];
+
+  it("IMP-08@main-flows FR 8: no balance column and no printed balance", () => {
+    expect(both(encode(noBalance)).made.parsed.checks.bounds).toMatchObject({ noBalances: true });
+  });
+
+  it("IMP-08@main-flows FR 8: a file that prints balances is not said to have none", () => {
+    expect(both(encode(PROVEN)).made.parsed.checks.bounds?.noBalances).toBeUndefined();
+  });
+});

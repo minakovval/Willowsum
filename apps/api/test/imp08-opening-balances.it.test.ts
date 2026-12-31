@@ -345,21 +345,21 @@ describe("FIN-01@main-flows FR 2, AC1; IMP-08@main-flows FR 8: the balance for t
     expect(counts["accounts-without-balance"]).toBeUndefined();
   });
 
-  it("IMP-08@main-flows FR 8: an account made with no balance is counted «without balance» and shows «Вказати залишок» (no opening event)", async () => {
+  it("IMP-08@main-flows FR 8: an account made with no balance holds the sum of its operations and asks nothing (no opening event)", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "odyn.csv", bytes: SINGLE }], false);
     const file = batch.fileIds[0]!;
     await decide(space, batch.batchId, [create(file, "own", { name: "Мій рахунок" }), flag(file)]);
     expect((await apply(space, batch.batchId)).statusCode).toBe(200);
     const [made] = await accountsOfSpace(space.householdId);
-    expect((await balancesOf(space, made!.id)).EUR!.set).toBe(false);
+    expect((await balancesOf(space, made!.id)).EUR).toEqual({ amount: -75, set: true });
     expect(await openingEntries(made!.id)).toBe(0);
     const counts = await resultCounts(space, batch.batchId);
     expect(counts["accounts-without-balance"]).toBe(1);
     expect(counts["balances-set"]).toBeUndefined();
   });
 
-  it("IMP-08@main-flows FR 8: of a file with several accounts each account gets its own balance; a skipped balance leaves that account without", async () => {
+  it("IMP-08@main-flows FR 8: of a file with several accounts each account gets its own balance; an account without one holds the sum of its operations", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
     const file = batch.fileIds[0]!;
@@ -372,7 +372,7 @@ describe("FIN-01@main-flows FR 2, AC1; IMP-08@main-flows FR 8: the balance for t
     const mono = made.find((a) => a.name === "Моно")!;
     const cash = made.find((a) => a.name !== "Моно")!;
     expect((await balancesOf(space, mono.id)).EUR).toEqual({ amount: 500, set: true });
-    expect((await balancesOf(space, cash.id)).EUR!.set).toBe(false);
+    expect((await balancesOf(space, cash.id)).EUR).toEqual({ amount: -150.5, set: true });
     expect((await resultCounts(space, batch.batchId))["accounts-without-balance"]).toBe(1);
   });
 

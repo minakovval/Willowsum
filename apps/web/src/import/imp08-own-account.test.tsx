@@ -66,6 +66,7 @@ const own = (over: Record<string, unknown> = {}) => ({
   mergedFrom: [],
   reissuedOf: [],
   balanceMissing: false,
+  balanceAbsent: false,
   previousAccountId: null,
   ...over,
 });

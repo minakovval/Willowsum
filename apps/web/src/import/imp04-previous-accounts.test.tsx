@@ -51,6 +51,7 @@ const row = (key: string, name: string, over: Record<string, unknown> = {}) => (
   mergedFrom: [],
   reissuedOf: [],
   balanceMissing: false,
+  balanceAbsent: false,
   previousAccountId: null,
   ...over,
 });

@@ -84,10 +84,12 @@ interface SubaccountRow {
   balance_date: string;
   statement_balance: string | null;
   statement_balance_on: string | null;
+  balance_from_operations: boolean;
 }
 
 const SUBACCOUNT_COLUMNS = `id, account_id, currency, position, ledger_account_id, balance_date::text AS balance_date,
-  statement_balance, statement_balance_on::text AS statement_balance_on`;
+  statement_balance, statement_balance_on::text AS statement_balance_on,
+  balance_from_operations`;
 
 function subaccount(r: SubaccountRow): StoredSubaccount {
   return {
@@ -99,6 +101,7 @@ function subaccount(r: SubaccountRow): StoredSubaccount {
     balanceDate: r.balance_date,
     statementBalance: r.statement_balance,
     statementBalanceOn: r.statement_balance_on,
+    balanceFromOperations: r.balance_from_operations,
   };
 }
 
@@ -190,9 +193,19 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
     },
     async insertSubaccount(householdId, s) {
       const written = await q.query(
-        `INSERT INTO subaccounts (household_id, id, account_id, currency, position, ledger_account_id, balance_date)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [householdId, s.id, s.accountId, s.currency, s.position, s.ledgerAccountId, s.balanceDate],
+        `INSERT INTO subaccounts (household_id, id, account_id, currency, position, ledger_account_id, balance_date,
+           balance_from_operations)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          householdId,
+          s.id,
+          s.accountId,
+          s.currency,
+          s.position,
+          s.ledgerAccountId,
+          s.balanceDate,
+          s.balanceFromOperations ?? false,
+        ],
       );
       await netWorthChanged(written, householdId, s.accountId);
     },

@@ -4557,7 +4557,6 @@ export const uk = {
   "importAccounts.joined.name.few": "Рахунок з {count} файлів",
   "importAccounts.joined.name.many": "Рахунок з {count} файлів",
   "importAccounts.joined.name.other": "Рахунок з {count} файлів",
-  "importAccounts.joined.balance": "Залишок із виписки, на {date}",
   "importAccounts.joined.proven":
     "Залишок наприкінці кожного файлу дорівнює залишку на початку наступного, тож це один рахунок за різні періоди.",
   "importAccounts.joined.byYou": "Об’єднано вами. Без підтвердження не об’єднували: {reasons}.",
@@ -4589,15 +4588,14 @@ export const uk = {
   "importAccounts.transfers":
     "Перекази між цими рахунками позначимо після застосування. Рахунки можна злити і пізніше, у «Рахунках».",
   "importAccounts.status": "Буде створено рахунків: {count}",
-  "importAccounts.status.lacking": "Буде створено рахунків: {count} · без залишку: {lacking}",
   "importAccounts.card": "картка ··{tail}",
-  "importAccounts.balance.label": "Залишок на сьогодні, {currency}, для рахунку {name}",
-  "importAccounts.balance.title": "Залишок на сьогодні",
-  "importAccounts.balance.optional":
-    "Необов’язково. Без залишку баланс рахунку буде неповним; його можна додати пізніше.",
-  "importAccounts.balance.titleCurrency": "Залишок на сьогодні, {currency}",
+  "importAccounts.balance.file": "Залишок {amount} на {date}",
+  "importAccounts.balance.file.text": "З файлу. Якщо він інший, виправте його потім на сторінці рахунку.",
+  "importAccounts.balance.computed": "Залишок порахуємо з операцій",
+  "importAccounts.balance.computed.text": "Якщо сума не та, виправте її потім на сторінці рахунку.",
+  "importAccounts.balance.computed.absent":
+    "У файлі залишків немає. Якщо сума не та, виправте її потім на сторінці рахунку.",
   "importAccounts.count.unknown": "кількість невідома",
-  "importAccounts.balance.fromFile": "З виписки, на {date}",
   "importAccounts.balance.multi":
     "Кілька валют: {currencies}. Буде створено один рахунок із залишком у кожній.",
   "importAccounts.balance.multiCreate": "Буде створено один рахунок із залишком у кожній валюті.",
@@ -4689,7 +4687,8 @@ export const uk = {
   "importAccounts.status.in": "Буде створено рахунок {currency}",
   "importAccounts.status.one": "Буде створено рахунок",
   "importAccounts.engine.line": "Новий рахунок {currency}",
-  "importAccounts.engine.line.balance": "залишок {amount} з файлу",
+  "importAccounts.engine.line.balance": "залишок {amount} на {date}",
+  "importAccounts.engine.line.computed": "залишок порахуємо з операцій",
   "importAccounts.engine.answer": "Ваша відповідь:",
   "importAccounts.engine.suggestion": "Пропозиція:",
   "importAccounts.engine.change": "Змінити: {name}",
@@ -4795,7 +4794,7 @@ export const uk = {
   "importAccounts.refused.iban": "IBAN у файлі інший, ніж у вибраного рахунку",
   "importAccounts.refused.addCurrency": "вибрану валюту не можна додати до цього рахунку",
   "importAccounts.refused.currencyOfAccount": "у наявного рахунку інша валюта, і замінити її тут не можна",
-  "importAccounts.refused.balance": "залишок на сьогодні записано неправильно — перевірте суму",
+  "importAccounts.refused.balance": "залишок із файлу записано неправильно",
   "importAccounts.refused.other": "це рішення не підходить до файлу — виберіть інше",
   "importAccounts.saveBusy": "Файл ще читається. Спробуйте ще раз за мить.",
   "importAccounts.saveFailed.text":

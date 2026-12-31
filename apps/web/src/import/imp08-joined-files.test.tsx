@@ -86,6 +86,7 @@ function server(setup: Setup = {}) {
       reissuedOf: [],
       addCurrencies: [],
       balanceMissing: false,
+      balanceAbsent: false,
       previousAccountId: null,
       joined: null as unknown,
       offer: null as unknown,
@@ -244,9 +245,10 @@ describe("IMP-08@main-flows FR 21: files of one account on «Рахунки»", 
       ),
     ).toBeTruthy();
     expect(table().getByText("Рахунок з 3 файлів")).toBeTruthy();
-    // The bank under the name; where the balance comes from, under its field.
+    // The bank under the name; the balance with its date is said, not asked.
     expect(table().getByText("Мостобанк")).toBeTruthy();
-    expect(table().getByText(/^Залишок із виписки, на/).className).toBe("ws-field-hint");
+    expect(table().getByText(/^Залишок 300,00\s₴ на /)).toBeTruthy();
+    expect(table().queryAllByRole("textbox")).toEqual([]);
     expect(screen.queryByText(/synthetic-export/)).toBeNull();
     expect(screen.getByText(/Рахунків у файлах: 1\./)).toBeTruthy();
     expect(screen.getByText("Буде створено рахунків: 1")).toBeTruthy();
@@ -278,7 +280,8 @@ describe("IMP-08@main-flows FR 21: files of one account on «Рахунки»", 
     expect(table().getByText("Мостобанк ··0000 UAH")).toBeTruthy();
     // The bank is in the name already, so no line repeats it.
     expect(table().queryByText("Мостобанк")).toBeNull();
-    expect(table().getByText(/^Залишок із виписки, на/).className).toBe("ws-field-hint");
+    expect(table().getByText(/^Залишок 300,00\s₴ на /)).toBeTruthy();
+    expect(table().queryAllByRole("textbox")).toEqual([]);
     fireEvent.click(table().getByRole("button", { name: "Показати файли" }));
     expect(
       table().getByText(/synthetic-export-1\.csv · 2\sсіч\.\s2017\sр\. – 30\sгруд\.\s2019\sр\./),
@@ -572,18 +575,6 @@ describe("IMP-08@main-flows FR 21: files of one account on «Рахунки»", 
     expect([...s.own.values()].map((d) => d.byDefault)).toEqual([true, true, true]);
   });
 
-  it("IMP-08@main-flows FR 21: a balance typed on a row is the person's answer — only the untouched rows are saved as defaults", async () => {
-    const s = server({ group: "offered", reasons: ["zero-balance"] });
-    await open(s);
-    const field = table().getAllByRole("textbox", { name: "Залишок на сьогодні" })[0]!;
-    fireEvent.change(field, { target: { value: "5,00" } });
-    fireEvent.blur(field);
-    await waitFor(() => expect(s.own.size).toBe(1));
-    fireEvent.click(nextButton());
-    await waitFor(() => expect(s.own.size).toBe(3));
-    expect(s.ids.map((id) => s.own.get(id)!.byDefault)).toEqual([undefined, true, true]);
-  });
-
   it("IMP-08@main-flows FR 21: a save of the defaults that failed is sent again still as defaults", async () => {
     const s = server({ group: "offered", reasons: ["zero-balance"] });
     const path = `POST /v1/import/batches/${BATCH}/decisions`;
@@ -597,34 +588,6 @@ describe("IMP-08@main-flows FR 21: files of one account on «Рахунки»", 
     fireEvent.click(nextButton());
     await waitFor(() => expect(s.own.size).toBe(3));
     expect([...s.own.values()].map((d) => d.byDefault)).toEqual([true, true, true]);
-  });
-
-  it("IMP-08@main-flows FR 21: passing through a balance field without a change is no answer", async () => {
-    const s = server({ group: "offered", reasons: ["zero-balance"] });
-    await open(s);
-    const field = table().getAllByRole("textbox", { name: "Залишок на сьогодні" })[0]!;
-    fireEvent.focus(field);
-    fireEvent.blur(field);
-    fireEvent.click(nextButton());
-    await waitFor(() => expect(s.own.size).toBe(3));
-    expect([...s.own.values()].map((d) => d.byDefault)).toEqual([true, true, true]);
-  });
-
-  it("IMP-08@main-flows FR 21: a typed balance whose save failed is sent again when the field is left again", async () => {
-    const s = server({ group: "offered", reasons: ["zero-balance"] });
-    const path = `POST /v1/import/batches/${BATCH}/decisions`;
-    const accept = s.routes[path]!;
-    let failures = 1;
-    s.routes[path] = (c) => (failures-- > 0 ? { status: 500, body: {} } : accept(c));
-    await open(s);
-    const field = table().getAllByRole("textbox", { name: "Залишок на сьогодні" })[0]!;
-    fireEvent.change(field, { target: { value: "5,00" } });
-    fireEvent.blur(field);
-    await screen.findByRole("alert");
-    fireEvent.focus(field);
-    fireEvent.blur(field);
-    await waitFor(() => expect(s.own.size).toBe(1));
-    expect(s.own.get(s.ids[0]!)!.balances).toEqual([{ currency: "UAH", amount: "5.00" }]);
   });
 
   it("IMP-08@main-flows FR 21: «Розділити» sends no currency for files whose currency nobody knows", async () => {
