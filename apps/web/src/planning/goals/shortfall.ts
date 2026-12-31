@@ -21,9 +21,11 @@ export interface ReduceOption {
   readonly by: Money;
   readonly start: Money;
   readonly after: Money;
+  /** What the account will still lack after this step: shortfall − `by`; zero when the goal covers all of it. */
+  readonly left: Money;
 }
 
-const isEnvelopeOn = (g: Goal, accountId: string, currency: string) =>
+export const isEnvelopeOn = (g: Goal, accountId: string, currency: string) =>
   g.part.kind === "envelope" && g.part.accountId === accountId && g.target.currency === currency;
 
 /**
@@ -57,6 +59,7 @@ export function shortfallOf(goal: Goal, goals: readonly Goal[]): Shortfall | nul
       by: fixed(by),
       start: g.part.startAmount,
       after: fixed(start.minus(by)),
+      left: fixed(new Decimal(missing.amount).minus(by)),
     });
   }
   return { amount: fixed(missing.amount), accountId, options };
