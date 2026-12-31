@@ -157,9 +157,12 @@ export function valueTick(locale: Locale, tick: number, currency: string): strin
 /** Where a tick label starts, past the end of the plot. */
 export const AXIS_LABEL_OFFSET = 8;
 
-/** The room right of the plot: `least`, or more when a tick label would not fit in it (a long currency sign). */
+/**
+ * The room right of the plot: `least`, or more when a tick label would not fit in it (a long currency sign). The
+ * estimate is widened: Cyrillic letters such as «м» are wider in the font than `labelWidth` counts them.
+ */
 export const axisRoom = (least: number, labels: readonly string[]): number =>
-  Math.max(least, ...labels.map((text) => AXIS_LABEL_OFFSET + Math.ceil(labelWidth(text)) + 2));
+  Math.max(least, ...labels.map((text) => AXIS_LABEL_OFFSET + Math.ceil(labelWidth(text) * 1.12) + 2));
 
 /** The width of a 12 px label, close to the font's own and never less: jsdom and the first paint measure nothing. */
 export function labelWidth(text: string): number {

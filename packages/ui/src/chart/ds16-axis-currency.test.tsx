@@ -2,7 +2,7 @@ import { cleanup, render } from "@testing-library/react";
 import { I18nProvider, type Locale } from "@willowsum/i18n";
 import { BarChart } from "./BarChart.tsx";
 import { LineChart } from "./LineChart.tsx";
-import { labelWidth, PERCENT } from "./shared.tsx";
+import { AXIS_LABEL_OFFSET, axisRoom, labelWidth, PERCENT } from "./shared.tsx";
 import { SpendingVsBudgetChart } from "./SpendingVsBudgetChart.tsx";
 
 /** DS-16@poc FR 1: every tick of a money value axis says the currency; per cent axes do not (owner 2026-12-31). */
@@ -104,5 +104,12 @@ describe("DS-16@poc FR 1, AC1: the currency on every tick of a money axis", () =
   it("DS-16@poc FR 1: a per cent axis has no currency", () => {
     const c = bar(["10", "40"], PERCENT);
     for (const t of texts(c)) expect(t).toMatch(/^\d+ %$/);
+  });
+});
+
+describe("DS-16@poc FR 1: the room for a long tick", () => {
+  // Widths measured in Chromium with the app's font at 12 px; jsdom measures nothing.
+  it("DS-16@poc FR 1: «1,25 млн €», 64 px wide in the browser, fits right of the plot", () => {
+    expect(axisRoom(0, ["1,25 млн €"])).toBeGreaterThanOrEqual(AXIS_LABEL_OFFSET + 64);
   });
 });
