@@ -55,14 +55,19 @@ describe("BUD-14@main-flows FR 10: what the generator keeps", () => {
     expect(file.categories).toEqual({ home: ["ikea"] });
   });
 
-  it("marks ordinary words and short names as exact, and blocks a longer name without a category", () => {
+  it("marks every name but a chain of the hand list as exact, and blocks a longer name without a category", () => {
     const file = build({
-      "brands/shop/clothes": [item("Zara"), item("Abc"), item("Longname")],
+      "brands/shop/clothes": [item("Zara"), item("Longname"), item("Tom Ford"), item("Longname Wear")],
       "brands/shop/supermarket": [item("ATB")],
       "brands/amenity/bank": [item("Longname Bank")],
     });
-    expect(file.exact).toEqual(["abc", "zara"]);
+    expect(file.exact).toEqual(["longname", "tom ford", "zara"]);
     expect(file.none).toEqual(["longname bank"]);
+  });
+
+  it("takes no Wikidata id and no dropped supermarket", () => {
+    const file = build({ "brands/amenity/fuel": [item("Q903198"), item("Walmart"), item("Pumpco")] });
+    expect(file.categories).toEqual({ fuel: ["pumpco"] });
   });
 
   it("reads names of the tags and matchNames, and no digits-only or foreign-script names", () => {

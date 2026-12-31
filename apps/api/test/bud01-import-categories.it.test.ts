@@ -834,12 +834,15 @@ describe("BUD-14@main-flows: the directory of known shops at import", () => {
       ["Аптека 911", "Аптека"],
       ["UBER *EATS", "Доставка їжі"],
       ["Восторг", "Продукти"],
+      // Only the directory knows these (no keyword).
+      ["Biedronka 4471", "Продукти"],
+      ["Petroprix", "Пальне"],
     ] as const;
-    const none = ["ПриватБанк", "Rozetka", "Eva Kovalenko"] as const;
+    const none = ["ПриватБанк", "Rozetka", "Eva Kovalenko", "Amazon Coffee"] as const;
     await importedMore(space, [
       ...known.map(([name], i) => [day(i + 1), name, "", "", "-50,00"] as const),
       ...none.map((name, i) => [day(i + 11), name, "", "", "-50,00"] as const),
-      [day(20), "Mercadona", "", "", "75,00"],
+      [day(20), "Biedronka", "", "", "75,00"],
       [day(21), "Mercadona Centro", "5814", "", "-50,00"],
       [day(22), "OKKO Market", "", "Супермаркети", "-50,00"],
     ]);
@@ -855,7 +858,7 @@ describe("BUD-14@main-flows: the directory of known shops at import", () => {
         categoryId: null,
         source: "none",
       });
-    expect(await categorized(space, "Mercadona", "2026-04-20")).toMatchObject({ source: "none" });
+    expect(await categorized(space, "Biedronka", "2026-04-20")).toMatchObject({ source: "none" });
     expect(await categorized(space, "Mercadona Centro", "2026-04-21")).toMatchObject({
       categoryId: await categoryId(space, "Кафе і ресторани"),
       source: "dictionary",

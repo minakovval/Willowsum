@@ -4,8 +4,7 @@ import {
   categoryAllowed,
   isProtectedSource,
   keyOfBankCategory,
-  keyOfImportKeyword,
-  keyOfKnownShop,
+  keyOfMerchant,
   keyOfMcc,
   pickCategory,
   proposalApplies,
@@ -77,8 +76,14 @@ export async function applyImportCategories(
       merchant !== null || fromFile !== null
         ? null
         : ((await byKey(keyOfMcc(row.mcc ?? null))) ??
-          (await byKey(knownShop(row.counterparty, row.amount))) ??
-          (await byKey(keyOfImportKeyword(row.counterparty, row.amount, loan)))),
+          (await byKey(
+            keyOfMerchant(
+              normalizeDescription(row.counterparty ?? "")?.name,
+              row.counterparty,
+              row.amount,
+              loan,
+            ),
+          ))),
   });
   if (next.categoryId === null) return "none";
   if (
@@ -91,12 +96,6 @@ export async function applyImportCategories(
   if (outcome.kind === "unchanged") return "none";
   await rulesTx.enqueueAudit(householdId, categoryAudit(null, transactionId, outcome, next));
   return "applied";
-}
-
-/** BUD-14@main-flows: the directory reads the name as module merchants cleans it, then as the bank wrote it. */
-function knownShop(counterparty: string | null, amount: string): string | null {
-  if (counterparty === null) return null;
-  return keyOfKnownShop([normalizeDescription(counterparty)?.name, counterparty], amount);
 }
 
 /**

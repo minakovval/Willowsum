@@ -68,7 +68,7 @@ const COUNTRIES = new Set(
   ),
 );
 
-/** Names whose types disagree but whose purchases do not: decided by hand (the key, the name as folded). */
+/** Names whose types disagree (or mislead) but whose purchases do not: decided by hand, the name as folded. */
 export const OVERRIDES: Readonly<Record<string, string>> = {
   ikea: "home",
   avia: "fuel",
@@ -80,6 +80,22 @@ export const OVERRIDES: Readonly<Record<string, string>> = {
   bp: "fuel",
   repsol: "fuel",
   lidl: "groceries",
+  caltex: "fuel",
+  exxon: "fuel",
+  // Food hypermarkets: as their MCC 5411, whatever else carries the name (a pump, a bank, a travel desk).
+  ...Object.fromEntries(
+    [
+      ...["carrefour", "alcampo", "auchan", "ashan", "ашан", "hipercor", "eroski", "leclerc", "e leclerc"],
+      ...["metro cash&carry", "metro cash and carry"],
+    ].map((name) => [name, "groceries"]),
+  ),
+  // Building and electronics hypermarkets.
+  ...Object.fromEntries(
+    [
+      ...["epicentr", "epicentr k", "epitsentr", "epitsentr k", "епіцентр", "епіцентр к"],
+      ...["leroy merlin", "mediamarkt", "media markt", "comfy", "foxtrot", "фокстрот"],
+    ].map((name) => [name, "home"]),
+  ),
   aldi: "groceries",
   eva: "household-supplies",
   mcdonalds: "cafes",
@@ -104,47 +120,76 @@ const NEVER = new Set(
     "tsentralnyi",
     "центральный",
     "народная",
+    // Supermarkets with pumps that only the list of fuel stations names, and a film studio with shops.
+    "walmart",
+    "safeway",
+    "disney",
   ].map(shopKey),
 );
 
 /**
- * Ordinary words and personal names among the brands: they count only when they are the whole merchant name («Eva
- * Kovalenko» is a person, not the shop «Eva»). Names of three letters or fewer are whole-name too.
+ * Names of several words that are a person's name or plain everyday words: like a one-word name outside `CHAINS`, they
+ * count only as the whole merchant name.
  */
-const EXACT_WORDS =
-  `mango eva dino zara douglas next action партнер partner пульс puls мрія mriia вікторія viktoriia
-victoria дар dar коло kolo кошик koshyk квартал kvartal посад posad box копійка kopiika фора fora наш край корона
-paul boss guess gap lee esprit orange house medicine respect top shop brain sezon torba vovk dini duna blisk sister
-ярослав yaroslav благо мода стиль сім сімі simi фаворит favorit гурман арсенал оазис лада надія віта діана алена
-anna maria marta sofia julia laura elena olga irina natalia victor alex max leon hugo oscar bruno mario
-marco carlos jose juan pablo pedro antonio luis diego david daniel martin thomas john george charles peter paula
-rosa carmen lola nina sara eric erik ivan petro petrenko kovalenko bella clara luna stella nova star sun sky
-day one go coop spar plus mix city centro central park house home family king queen royal gold green red blue black
-white orchid lotus olive mint cherry apple banana lemon melon pepper salt sugar honey cream milk bread fresh good
-best smart easy first new old big mini maxi mega super extra prima bravo alfa alpha beta delta omega sigma
-vital vita life live love joy hope happy lucky magic dream angel sole mare monte rio sol luz mas si no
-camel canada cortefiel springfield mayoral kiabi celio brice jules caroll naf hema ask bon ben dan sam tom joe
-jack jill kim lea mia eva ana eve amy zoe liz ian roy ray guy kay max moda vogue chic style look trend
-boutique atelier studio salon cafe bar pub grill pizza sushi burger kebab coffee tea wine beer
-fitness sport sports energy power force fit gym club play toys book books music art craft flower gift
-travel tour hotel auto moto bike wheel tire service master expert pro lux luxe elite premium classic modern
-aroma ants шар shar relax agla alice bauhaus canopy carlin casa catalonia charter claudio coach familia folder gama
-giraffe globales globo granier habitat lupa muller munich nasas normal oasis occidental passaro ribs salsa sibuya
-spartan sprinter suma vidal vips vibra tuco renoir alila belmond bench bene bonjour bosco budget champion chloe coco
-coles colins columbia costa courtyard curves dollar emma emme enterprise giant giordano gulf hackett hampton hermes
-hollister humana hooters kenzo lush macs marathon millennium mobile moxy mustang national neste only orchestra penny
-persona picture pink quickly reserved ritz sonic specialized tribe trek vans wash sonder светофор karma natura
-sprint orange eni valero merkal регма claude notion steam bolt adobe
-вітамін панацея подорожник медея ескулаб медіс діла анц бам віват весна зоря мир перлина веселка калина барвінок
-смак ласунка гурман добробут достаток родина сімейний економ простор prostor свято радість успіх везунчик бадьорий`
-    .split(/\s+/u)
-    .filter(Boolean);
-const EXACT = new Set(
-  [...EXACT_WORDS, "наш край", "top shop", "cash converters", "be happy", "la vie", "good food"].map(shopKey),
+const PLAIN_PHRASES = new Set(
+  [
+    ...`paul smith|tom ford|tom tailor|michael kors|karl lagerfeld|calvin klein|hugo boss|marc jacobs|marc cain
+    jimmy choo|jil sander|liu jo|vanessa bruno|brunello cucinelli|pierre cardin|ted baker|tory burch|donna karan
+    betty barclay|gerry weber|lee cooper|elena miro|elisabetta franchi|marina rinaldi|roberto cavalli|max mara
+    salvatore ferragamo|stella mccartney|giorgio armani|ermenegildo zegna|tommy hilfiger|luisa spagnoli
+    gudrun sjoden|claudie pierlot|salvador artesano|howard johnson|thomas cook|jo malone|bobbi brown|jean louis david
+    marco aldany|alain afflelou|oliver peoples|tony roma|tony romas|papa john|papa johns|juan valdez|martin martin
+    dan john|dr kong|giovanni l|max et moi|van der valk|yves rocher|yves delorme|jeff de bruges|anabel arto
+    анабель арто|black red white|grand line|first stop|on air|six senses|golden goose|happy socks|off white|old navy
+    green motion|hot pot|happy lemon|sushi story|sushi wok|pizza day|beer market|food market|mix market|mix mart
+    mix markt|mini mix|good beer|family bakery|family cash|farmers milk|economy cash|food basics|market basket
+    super c|star mart|my gym|fashion market|second cup|coffee time|clean park|total wash|best hotels|design hotels
+    peter hahn|bruno banani|jack wills|tara jarmon|kurt geiger|room mate|royal hideaway|the coffee|upper crust
+    la place|plus vision|no plus|tea shop|block house|well booked|bud zdorov|будь здоров|dobroho dnia|доброго дня|біле сухе|bile sukhe|вина світу|vyna svitu`.split(
+      /\||\n/u,
+    ),
+  ].map((name) => shopKey(name)),
 );
 
-/** Chains whose short or frequent name may be followed by a city or a street in a statement. */
-const PREFIX_ALLOWED = new Set(["atb", "атб", "wog", "okko", "окко", "kfc", "bp", "h&m", "coop", "spar"]);
+/**
+ * The one-word names that may be followed by a city or a street in a statement: distinctive chains only, never a
+ * surname, a first name or an everyday word of uk, en, es, de or pl — a transfer to «Novak Ivan» is not a shop. Every
+ * other one-word name counts only as the whole merchant name (numbers aside).
+ */
+const CHAINS = new Set(
+  `atb атб ashan billa delvi kulinichi kulinychy kulynychi кулиничі kyivkhlib киівхліб marketopt маркетопт
+  novus новус okwine optovychok оптовичок poltavpyvo poltavpivo полтавпиво roshen рошен silpo sylpo сільпо сильпо
+  vaintaim ваинтаим varus варус velmart велмарт winetime wineworld yelika єліка білла ашан
+  okko окко wog вог socar ukrnafta укрнафта upg юпг brsm брсм glusco avantage7 avantazh7 авантаж7
+  mcdonalds макдональдз yevraziia curaprox shyk&blysk шик&блиск brocard brokard брокард ikea
+  intertop інтертоп megasport мегаспорт esotiq synevo sinevo синево сінево eskulab ескулаб luxoptica liuksoptyka
+  люксоптика nikolab ніколаб decathlon dekatlon декатлон masterzoo zoobonus ksd ксд
+  mercadona lidl aldi ahorramas alimerka bonpreu caprabo coaliment condis coviran dialprix eroski hiperber hipercor
+  hiperdino masymas panishop primaprix santagloria supeco supercor superdino superspar superverd unide vomfass
+  levaduramadre macxipa
+  repsol cepsa galp petronor petroprix petrocat plenoil plenergy ballenoil dyneff esclatoil eurowag meroil moeve
+  q8italia tamoil agip
+  abercrombie&fitch brooksfield chaussea cortefiel hunkemoller ikks koroshi lululemon merkal misako okaidi pepco
+  pimkie undiz yamamay primark bershka oysho uniqlo sinsay h&m c&a takko kik calzedonia
+  intimissimi tezenis kiabi
+  ace&tate audika multiopticas quironprevencion soloptical visionlab vitaldent specsavers
+  amorino autogrill brewdog cigkoftem exki kebhouze llaollao masqmenos otacos pans&co pans&company pizzaexpress
+  pokawa smooy sushisom tgb wingstop xiaolongkan starbucks kfc telepizza vapiano dunkin popeyes nandos wagamama
+  anantara iberostar travelodge kyriad sercotel grupotel novotel sofitel scandic europcar
+  anicura kiwoko fressnapf
+  easyfitness mcfit orangetheory skiset vivagym intersport sportisimo sportmaster
+  bricorama conforama hagebau hagebaumarkt maxcolchon ofiprix jysk castorama
+  xxxlutz
+  warhammer empik interflora cinesa kinepolis megarama cinemaxx
+  rossmann confortauto euromaster glassdrive norauto druni equivalenza laserum marionnaud nomasvello sephora
+  nocibe juguettos suavinex
+  kaufland biedronka rewe franprix monoprix carrefour alcampo auchan
+  interspar eurospar despar conad esselunga eurospin migros nahkauf marktkauf konzum plodine
+  minipreco sklavenitis jack&jones peek&cloppenburg kastner&ohler`
+    .split(/\s+/u)
+    .filter(Boolean)
+    .map(shopKey),
+);
 
 /** Cabinet of Ministers of Ukraine, resolution 55 of 2010-01-27: the official Latin transliteration of Ukrainian. */
 const LATIN: Readonly<Record<string, string>> = {
@@ -226,7 +271,8 @@ function inScope(item: NsiItem): boolean {
 function usableKey(name: string): string | null {
   if (!SCRIPTS.test(name)) return null;
   const key = shopKey(name);
-  return key.length >= 2 && /\p{L}/u.test(key) ? key : null;
+  // A Wikidata id («Q903198») is not a name.
+  return key.length >= 2 && /\p{L}/u.test(key) && !/^q\d+$/u.test(key) ? key : null;
 }
 
 /** The folded names of an entry, its Ukrainian ones also in Latin letters (statements are often printed so). */
@@ -306,8 +352,8 @@ export function buildKnownShops(nsi: unknown, asOf: string): BuildResult {
   const categories: Record<string, string[]> = {};
   for (const key of sorted(new Set(kept.values())))
     categories[key] = sorted([...kept].filter(([, k]) => k === key).map(([name]) => name));
-  const exact = [...kept.keys()].filter(
-    (name) => !PREFIX_ALLOWED.has(name) && (EXACT.has(name) || name.replace(/ /gu, "").length <= 3),
+  const exact = [...kept.keys()].filter((name) =>
+    name.includes(" ") ? PLAIN_PHRASES.has(name) || name.replace(/ /gu, "").length <= 3 : !CHAINS.has(name),
   );
   const none = [...seen.keys()].filter((name) => !kept.has(name) && !NEVER.has(name) && startsWithKept(name));
   return {

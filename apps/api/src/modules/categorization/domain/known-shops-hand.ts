@@ -1,67 +1,13 @@
 /**
- * BUD-14@main-flows: the hand-kept part of the directory of known shops — online services and chains that
- * name-suggestion-index lacks, spelled as statements print them (folded by `shopKey` when the index is built). It wins
- * over the generated file. `null` gives no category and stops a shorter name: app stores, marketplaces and
- * hypermarkets sell everything.
+ * BUD-14@main-flows: names that give no category and stop a shorter one (and the keywords of the dictionary), spelled
+ * as statements print them: app stores, marketplaces and universal stores sell everything. The names that do give a
+ * category are the generated file and the keyword tables (dictionary.ts).
  */
-export const HAND_SHOPS: readonly (readonly [key: string | null, names: readonly string[]])[] = [
-  ["transport", ["uber", "bolt", "bolt eu", "uklon", "уклон"]],
-  ["food-delivery", ["uber eats", "bolt food", "glovo", "glovoapp", "just eat", "deliveroo", "wolt"]],
-  [
-    "subscriptions",
-    [
-      ...["netflix", "spotify", "youtube premium", "youtubepremium", "disney plus", "disneyplus", "hbo max"],
-      ...[
-        "megogo",
-        "sweet tv",
-        "icloud",
-        "google one",
-        "chatgpt",
-        "openai",
-        "claude",
-        "claude ai",
-        "anthropic",
-      ],
-      ...["notion", "notion labs", "dropbox", "adobe", "microsoft 365", "audible", "playstation", "steam"],
-      ...["steam purchase", "steamgames com"],
-    ],
-  ],
-  [
-    "travel",
-    [
-      "booking",
-      "booking com",
-      "airbnb",
-      "ryanair",
-      "wizz air",
-      "wizzair",
-      "renfe",
-      "укрзалізниця",
-      "ukrzaliznytsia",
-    ],
-  ],
-  ["groceries", ["восторг", "vostorg"]],
-  [
-    "mobile",
-    ["київстар", "kyivstar", "vodafone", "lifecell", "movistar", "orange", "orange espagne", "yoigo"],
-  ],
-  [
-    null,
-    [
-      ...["apple com bill", "app store", "google play"],
-      ...["auchan", "ashan", "ашан"],
-      ...["amazon", "rozetka", "розетка", "prom", "prom ua", "olx", "aliexpress"],
-    ],
-  ],
+export const BLOCKED_SHOPS: readonly string[] = [
+  ...["apple com bill", "app store", "google play"],
+  ...["amazon", "rozetka", "розетка", "prom", "prom ua", "olx", "aliexpress"],
+  ...["аврора", "avrora", "el corte ingles", "costco"],
 ];
 
-/** Hand names that are ordinary words: only as the whole merchant name. */
-export const HAND_EXACT: readonly string[] = [
-  "bolt",
-  "booking",
-  "claude",
-  "notion",
-  "orange",
-  "steam",
-  "prom",
-];
+/** Blocked names that are ordinary words: only as the whole merchant name. */
+export const BLOCKED_EXACT: readonly string[] = ["prom"];
