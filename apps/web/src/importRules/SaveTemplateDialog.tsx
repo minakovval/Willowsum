@@ -103,6 +103,7 @@ export function SaveTemplateDialog(props: {
         />
         <Segmented
           legend={t("importRules.save.scope")}
+          legendVisible
           value={scope}
           onChange={(v) => setScope(v === "space" ? "space" : "account")}
           options={[

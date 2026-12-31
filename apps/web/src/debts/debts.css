@@ -68,6 +68,10 @@
   display: grid;
 }
 
+.debts-check-off {
+  margin: 0;
+}
+
 .debts-saved {
   margin: 0;
   color: var(--ws-gain);

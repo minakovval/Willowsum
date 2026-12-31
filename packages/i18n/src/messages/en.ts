@@ -1069,6 +1069,7 @@ export const en: Messages = {
   "debts.plan.addPlanned": "Add to planned expenses",
   "debts.plan.addPlannedHint":
     "The extra payment each month as a planned expense until the payoff month · reduces “Safe to spend”",
+  "debts.plan.addPlannedOff": "To turn it on, enter an extra monthly payment.",
   "debts.plan.save": "Save plan",
   "debts.plan.saved": "Plan saved",
   "debts.plan.savedBadge": "Saved plan",
@@ -1285,6 +1286,7 @@ export const en: Messages = {
   "planning.budget.wizard.start.next": "From next month ({next})",
   "planning.budget.wizard.start.next.body": "{month} is not counted.",
   "planning.budget.wizard.start.proportional": "Pro rata for {month} {from}–{to} ({left}/{all})",
+  "planning.budget.wizard.start.proportionalDay": "Pro rata for {month} {to} ({left}/{all})",
   "planning.budget.wizard.start.proportional.body":
     "Limits, income plan and savings × {left}/{all}. From next month — the full amounts.",
   "planning.budget.wizard.limits.title": "Category limits",
@@ -2047,6 +2049,8 @@ export const en: Messages = {
   "clearData.open": "Clear all data",
   "clearData.word": "DELETE",
   "clearData.dialog.title": "Clear all data?",
+  "clearData.dialog.goes": "Will be deleted permanently: {items}.",
+  "clearData.dialog.stays": "Will stay: {items}.",
   "clearData.dialog.text": "To confirm, type the word {word}. Then we will ask for your current password.",
   "clearData.dialog.label": "Confirmation word",
   "clearData.dialog.hint": "Type exactly {word}",
@@ -2791,7 +2795,7 @@ export const en: Messages = {
   "recurring.action.cancel": "Mark as cancelled",
   "recurring.cancel.title": "Mark “{name}” as cancelled?",
   "recurring.cancel.text":
-    "The mark applies only in {brand}. We do not cancel the subscription at {name}; that is done with the provider.",
+    "The mark applies only in {brand}. We do not cancel the subscription itself; that is done with the provider.",
   "recurring.cancel.effect":
     "The amount leaves the plan from the current period. The payment history stays; you can restore the payment at any time.",
   "recurring.cancel.close": "Close",
@@ -2807,7 +2811,11 @@ export const en: Messages = {
   "recurring.legend.charge": "Charge status",
   "recurring.legend.change": "Amount change",
   "recurring.legend.state": "Payment state",
-  "recurring.legend.date": "date",
+  "recurring.legend.paid": "Paid",
+  "recurring.legend.paidLate": "Paid late",
+  "recurring.legend.overdue": "Overdue",
+  "recurring.legend.received": "Received",
+  "recurring.legend.missing": "Income not received",
   "recurring.legend.rose": "amount rose",
   "recurring.legend.fell": "fell",
   "recurring.summary.title": "Summary",
@@ -5813,7 +5821,7 @@ export const en: Messages = {
   "suggestions.check.split":
     "On your transactions from {from} to {to} the rules would have set a category for {coverage} % of them, and for {match} % the same one you did.",
   "suggestions.check.splitShort":
-    "The history is too short to check: the latest 20 % holds {count} transactions and at least {minimum} are needed. The rules are shown without a check.",
+    "The history is too short to check the rules: the check uses the newest 20 % of transactions, and that is only {count} (at least {minimum} are needed). The rules are shown without a check.",
   "suggestions.steps": "Steps",
   "suggestions.step.confident": "Confident",
   "suggestions.step.unsure": "Unsure",
