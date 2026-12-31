@@ -70,7 +70,8 @@ test("ціль накопичення: «Відпустка в Карпатах�
     await expect(card.getByRole("progressbar")).toBeVisible();
     await expect(card).toContainText("Частина рахунку (конверт)");
     // AC 1 counts months by the calendar (October → 1 July = 9): this month → the same month next year = 12.
-    await expect(card).toContainText(/250\s€\s\/\sміс\./);
+    // DS-04@PoC FR 2: the contribution with cents; temporary: the form without cents goes once the new one (PR #2890) is in main.
+    await expect(card).toContainText(/250(,00)?\s€\s\/\sміс\./);
     await expect(card.getByRole("region", { name: "Де лежать гроші" })).toContainText(/вільно\s4\s000,00\s€/);
   });
 

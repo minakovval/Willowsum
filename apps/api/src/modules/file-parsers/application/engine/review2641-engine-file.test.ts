@@ -187,16 +187,16 @@ describe("review of #2641: answers and what is shown back", () => {
   it("ENG-08@engine FR 6: each old year is asked, and confirming one does not confirm another", () => {
     const lines = [
       HEADER,
-      ...rows((at) => `${13 + at}.05.2015`),
+      ...rows((at) => `${13 + at}.05.1969`),
       "",
       "Posted;Payee;Sum;Rest",
-      ...rows((at) => `${13 + at}.06.1996`, 50000),
+      ...rows((at) => `${13 + at}.06.1968`, 50000),
     ];
     const asked = read(lines).open.filter((one) => one.field === "old-year");
-    expect(asked.map((one) => one.variants[0]!.answers.oldYear)).toEqual([2015, 1996]);
+    expect(asked.map((one) => one.variants[0]!.answers.oldYear)).toEqual([1969, 1968]);
     const half = read(lines, asked[0]!.variants[0]!.answers);
     const rest = half.open.filter((one) => one.field === "old-year");
-    expect(rest.map((one) => one.variants[0]!.answers.oldYear)).toEqual([[2015, 1996]]);
+    expect(rest.map((one) => one.variants[0]!.answers.oldYear)).toEqual([[1969, 1968]]);
     const all = read(lines, rest[0]!.variants[0]!.answers);
     expect(all.open.map((one) => one.field)).not.toContain("old-year");
     expect(all.rejected).toEqual([]);
