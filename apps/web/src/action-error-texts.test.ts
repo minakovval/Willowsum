@@ -27,7 +27,7 @@ describe("guide 10.5: the texts of failed actions", () => {
     const outcomeOf = (status: number) => ({
       ok: false as const,
       kind: "problem" as const,
-      problem: { type: "about:blank", title: "x", status, code: "INTERNAL" },
+      problem: { type: "about:blank", title: "x", status, code: "INTERNAL" as const },
     });
     expect(uk(pairFailure(outcomeOf(500)).key)).toBe(
       "Помилка. Не вдалося зберегти ваше рішення щодо цих операцій: причина на нашому боці. Оновіть сторінку, перевірте їх і спробуйте ще раз.",
