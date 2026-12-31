@@ -354,7 +354,9 @@ describe("BUD-05@poc FR 4, FR 6, FR 13: the card", () => {
     expect(text).toContain("2 100,00 €");
     expect(text).toContain("з 4 000,00 €");
     expect(text).toContain("1 лип. 2027");
-    expect(text).toContain("238 € / міс.");
+    expect(text).toContain("238,00 € / міс.");
+    // One format of amounts on the card: none without the cents.
+    expect(text.match(/(?<!,\d\d) €/g)).toBeNull();
     expect(text).toContain("15 черв. 2027");
     expect(text).toContain("250,00 € / міс.");
     expect(aboutText("Пояснення: Прогноз")).toBe("за фактичним темпом"); // DS-01@poc AC36
