@@ -7020,6 +7020,17 @@ export const en: Messages = {
   "importQ.closed.action": "To the result",
   "importQ.status": "Files: {files} · in the files: {rows}",
   "importQ.apply.waits": "Answer the question that blocks writing.",
+  "importSkip.title": "Everything is ready to record",
+  "importSkip.account": "New account “{name}”",
+  "importSkip.why.empty": "{currency} · the space has no accounts yet, so we will create one",
+  "importSkip.why.other": "{currency} · no account of the space is like it, so we will create one",
+  "importSkip.change": "Change",
+  "importSkip.change.account": "Change: account",
+  "importSkip.agree": "The balances in the file agree with the operations",
+  "importSkip.show": "Show operations",
+  "importSkip.hide": "Hide operations",
+  "importSkip.undoNote": "You can cancel the import within 30\u00a0days",
+  "importQ.apply.newStep.accounts": "Open the step “Accounts” — it is needed now and is marked as new.",
   "importQ.apply.newStep":
     "Open the «Categories» step: it has appeared in the row of steps with a mark that it is new.",
   "importQ.apply.errors":

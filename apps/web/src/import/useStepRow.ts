@@ -4,9 +4,10 @@ import { buildStepRow, diffStepRow, finishBlocked, type StepperStep } from "@wil
 import { useAuthApi } from "../auth/api.ts";
 import { importPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
-import { loadBatch, loadParse, loadReadiness } from "./api.ts";
+import { loadReadiness, shared, sharedBatch, sharedParse } from "./api.ts";
 import { useOnReadAgain } from "./readAgain.ts";
 import { loadAccountRows } from "./accountsApi.ts";
+import { loadAccountsNeed } from "./accountSkip.ts";
 import { rowId } from "./accountsModel.ts";
 import { loadFileCategories } from "./categoriesApi.ts";
 import { blockerOf, type Refusal } from "./readiness.ts";
@@ -33,16 +34,26 @@ export interface RowStep {
 /**
  * CMP-14@main-flows «Крок, якого може не бути»: the row of the wizard's steps is always the same five. «Категорії»
  * (IMP-08@main-flows FR 5, FR 9) has something to choose only for a file with the user's category column; `null` — not
- * known yet (the files are still being read, or their lists cannot be read).
+ * known yet (the files are still being read, or their lists cannot be read). «Рахунки» (FR 6, owner 2026-12-30) has
+ * nothing to choose when `accounts` is false; unknown keeps the step.
  */
-export function stepRow(t: (key: MessageKey) => string, categories: boolean | null): RowStep[] {
+export function stepRow(
+  t: (key: MessageKey) => string,
+  categories: boolean | null,
+  accounts: boolean | null = null,
+): RowStep[] {
   return buildStepRow(
     (["files", "accounts", "categories", "review", "result"] as const).map((id) => ({
       id,
       label: t(LABEL[id]),
-      exists: id !== "categories" || categories === true,
+      exists: id === "categories" ? categories === true : id !== "accounts" || accounts !== false,
     })),
-  ).map(({ id, label, skipped }) => ({ id, label, skipped, notNeeded: skipped && categories === false }));
+  ).map(({ id, label, skipped }) => ({
+    id,
+    label,
+    skipped,
+    notNeeded: skipped && (id === "accounts" ? accounts === false : categories === false),
+  }));
 }
 
 /** The nearest step before or after `id` that has something to do (`null` — none). */
@@ -106,8 +117,8 @@ function useUnfinished(batchId: string | null, current: WizardStep): ReadonlySet
     let live = true;
     void (async () => {
       const [batch, parse, readiness] = await Promise.all([
-        loadBatch(api, batchId),
-        loadParse(api, batchId),
+        sharedBatch(api, batchId),
+        sharedParse(api, batchId),
         loadReadiness(api, batchId),
       ]);
       const state = batch.ok ? batch.data.state : null;
@@ -151,7 +162,7 @@ function useCategoriesKnown(
     void (async () => {
       let ids = key === null ? null : key.split(",").filter(Boolean);
       if (ids === null) {
-        const b = await loadBatch(api, batchId);
+        const b = await sharedBatch(api, batchId);
         ids = b.ok ? b.data.fileList.filter((f) => f.status === "accepted").map((f) => f.id) : [];
       }
       const lists = await Promise.all(ids.map((id) => loadFileCategories(api, batchId, id)));
@@ -173,6 +184,34 @@ export function useHasCategories(batchId: string | null, fileIds?: readonly stri
   return useCategoriesKnown(batchId, fileIds).has;
 }
 
+/**
+ * Whether the batch needs «Рахунки»: false — the server's facts say nothing is left to ask there, null — not known
+ * (yet). Asked again when the files change; a closed import answers as it was last shown.
+ */
+function useAccountsNeed(batchId: string | null, fileIds?: readonly string[]): boolean | "closed" | null {
+  const api = useAuthApi();
+  const [known, setKnown] = useState<{ at: string; need: boolean | "closed" | null } | null>(null);
+  const at = batchId ? `${batchId}/${fileIds?.join(",") ?? ""}` : null;
+  const [round, setRound] = useState(0);
+  useOnReadAgain(
+    batchId ?? "",
+    useCallback(() => setRound((n) => n + 1), []),
+  );
+  useEffect(() => {
+    if (!batchId || !at) return;
+    let live = true;
+    void loadAccountsNeed(api, batchId).then((n) => {
+      const need =
+        n.kind === "skip" ? false : n.kind === "needed" ? true : n.kind === "closed" ? "closed" : null;
+      if (live) setKnown({ at, need });
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, batchId, at, round]);
+  return known && known.at === at ? known.need : null;
+}
+
 // ——— IMP-08@main-flows AC 26 (#1793): the «!» on a step the row gained, and «Застосувати» blocked until it is opened ———
 
 const ROW_KEY = (batchId: string) => `ws.import.row.${batchId}`;
@@ -182,6 +221,9 @@ interface RowMemory {
   readonly ids: readonly string[];
   /** The row gained «Категорії» since, and that step has not been opened. */
   readonly fresh: boolean;
+  /** «Рахунки» was «не потрібен» the last time; `newAccounts` — it is needed since and has not been opened. */
+  readonly noAccounts?: boolean;
+  readonly newAccounts?: boolean;
   /** IMP-09@main-flows AC1: the account rows of the batch as «Рахунки» last showed them; later ones are «є нове». */
   readonly accounts?: readonly string[];
 }
@@ -190,10 +232,16 @@ function readRow(batchId: string): RowMemory | null {
   try {
     const v: unknown = JSON.parse(window.localStorage.getItem(ROW_KEY(batchId)) ?? "null");
     if (typeof v !== "object" || v === null) return null;
-    const { ids, fresh, accounts } = v as { ids?: unknown; fresh?: unknown; accounts?: unknown };
+    const { ids, fresh, accounts, noAccounts, newAccounts } = v as Record<string, unknown>;
     const known = Array.isArray(accounts) && accounts.every((x) => typeof x === "string");
     return Array.isArray(ids) && ids.every((x) => typeof x === "string") && typeof fresh === "boolean"
-      ? { ids: ids as string[], fresh, ...(known ? { accounts: accounts as string[] } : {}) }
+      ? {
+          ids: ids as string[],
+          fresh,
+          noAccounts: noAccounts === true,
+          newAccounts: newAccounts === true,
+          ...(known ? { accounts: accounts as string[] } : {}),
+        }
       : null;
   } catch {
     return null;
@@ -215,7 +263,7 @@ function useAccountRowIds(batchId: string | null): string[] | null {
   useEffect(() => {
     if (!batchId) return;
     let live = true;
-    void loadAccountRows(api, batchId).then((o) => {
+    void shared(api, `accounts/${batchId}`, () => loadAccountRows(api, batchId)).then((o) => {
       if (live) setIds(o.ok ? o.data.accounts.map(rowId) : null);
     });
     return () => {
@@ -235,12 +283,36 @@ export function useWizardRow(
   batchId: string | null,
   current: WizardStep,
   fileIds?: readonly string[],
-): { row: RowStep[]; steps: StepperStep[]; blocked: boolean } {
+  accountsOpen = false,
+): {
+  row: RowStep[];
+  steps: StepperStep[];
+  blocked: boolean;
+  /** «Рахунки» is «не потрібен». */
+  accountsSkipped: boolean;
+  /** «Рахунки» became needed after it was «не потрібен» and waits to be opened. */
+  accountsNew: boolean;
+} {
   const { has, settled, read } = useCategoriesKnown(batchId, fileIds);
   const unfinished = useUnfinished(batchId, current);
   const accountIds = useAccountRowIds(batchId);
   const categories = has ? true : settled && read ? false : null;
-  const row = useMemo(() => stepRow(t, categories), [t, categories]);
+  // Not asked on «Рахунки» itself (the step is there), on «Файли» before a file is read, nor on «Готово».
+  const asked = current !== "accounts" && current !== "result" && fileIds?.length !== 0;
+  const fetched = useAccountsNeed(asked ? batchId : null, fileIds);
+  const answered = current === "result" ? "closed" : fetched;
+  const need = accountsOpen
+    ? true
+    : answered === "closed"
+      ? batchId && readRow(batchId)?.noAccounts
+        ? false
+        : null
+      : answered;
+  // The step the person is on is never «не потрібен».
+  const row = useMemo(
+    () => stepRow(t, categories, current === "accounts" ? null : need),
+    [t, categories, current, need],
+  );
   const key = row
     .filter((r) => !r.skipped)
     .map((r) => r.id)
@@ -274,18 +346,32 @@ export function useWizardRow(
   // row then must not drop it, or the account rows a re-read brought would count as shown.
   const keptSeen = nextSeen ?? seen;
   const seenKey = keptSeen?.join(",");
+  // «Рахунки» that was «не потрібен» and is needed now is «є нове», until it is opened.
+  const newAccounts =
+    current !== "accounts" &&
+    need !== false &&
+    ((before?.newAccounts ?? false) || (need === true && (before?.noAccounts ?? false)));
+  const noAccounts = current !== "accounts" && (need === null ? (before?.noAccounts ?? false) : !need);
   useEffect(() => {
     if (batchId && next !== null)
-      writeRow(batchId, { ids: key.split(","), fresh: next, ...(keptSeen ? { accounts: keptSeen } : {}) });
+      writeRow(batchId, {
+        ids: key.split(","),
+        fresh: next,
+        noAccounts,
+        newAccounts,
+        ...(keptSeen ? { accounts: keptSeen } : {}),
+      });
     // `keptSeen` is its key's value.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [batchId, next, key, seenKey]);
-  const hasNew = (id: WizardStep) => (id === "categories" ? fresh : id === "accounts" && freshAccounts);
+  }, [batchId, next, key, seenKey, noAccounts, newAccounts]);
+  const hasNew = (id: WizardStep) =>
+    id === "categories" ? fresh : id === "accounts" && (freshAccounts || newAccounts);
   const steps = stepperState(row, current, unfinished).map<StepperStep>((s, i) =>
     row[i] && hasNew(row[i].id) && s.state !== "current"
       ? { label: s.label, state: "error", reason: "new" }
       : s,
   );
   const blocked = finishBlocked(row.map((r) => ({ hasNew: hasNew(r.id) })));
-  return { row, steps, blocked };
+  const accountsSkipped = row.some((r) => r.id === "accounts" && r.skipped);
+  return { row, steps, blocked, accountsSkipped, accountsNew: newAccounts };
 }

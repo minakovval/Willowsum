@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures.ts";
 import { World } from "./world.ts";
 import { apply } from "./acc-poc-support.ts";
-import { toAccountsStep, uploadBytes } from "./main-flows-support.ts";
+import { uploadBytes } from "./main-flows-support.ts";
 
 /**
  * IMP-08@main-flows FR 7: the person sets the currency of an account on «Рахунки» — the real API and worker read the
@@ -25,7 +25,16 @@ test("IMP-08@main-flows AC44, AC46, AC47: a file read by the purchase currency i
   try {
     const { page } = world;
     await uploadBytes(page, "card.csv", Buffer.from(`${CARD}\r\n`, "utf8"));
-    await toAccountsStep(page);
+    // IMP-08@main-flows FR 6: one account of a read currency and an empty space — «Рахунки» is «не потрібен», and
+    // «Перевірка» shows the account with «Змінити», which opens the step.
+    const toCheck = page.getByRole("button", { name: /^Далі: перевірка/ });
+    await expect(toCheck).toBeEnabled({ timeout: 25_000 });
+    await toCheck.click();
+    await expect(page.getByRole("heading", { name: "Усе готово до запису" })).toBeVisible({
+      timeout: 25_000,
+    });
+    await expect(page.getByText(/^Євро \(EUR\) · у просторі ще немає рахунків/)).toBeVisible();
+    await page.getByRole("link", { name: "Змінити: рахунок" }).click();
     await expect(page.getByRole("heading", { name: "Рахунки з ваших файлів" })).toBeVisible();
     await expect(page.getByText("EUR · одна валюта")).toBeVisible();
     await expect(page.getByText("За колонкою «Валюта операції»")).toBeVisible();

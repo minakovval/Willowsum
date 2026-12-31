@@ -22,6 +22,7 @@ import {
 import { hrefFor } from "../routing/useHashPath.ts";
 import { importPath, rulesPath } from "../routing/routes.ts";
 import { ReparseDialog } from "../importTemplates/ReparseDialog.tsx";
+import { AccountSummaryCard } from "./AccountSummaryCard.tsx";
 import { armApply } from "./applyIntent.ts";
 import { peekNewPairs, spendNewPairs } from "./newPairs.ts";
 import { DuplicatesCompare } from "./DuplicatesCompare.tsx";
@@ -234,7 +235,16 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     });
   }, [view, locale, step.reopened, askedThere]);
 
-  const { row, steps: rowSteps, blocked: newStep } = useWizardRow(t, batchId, "review");
+  // IMP-08@main-flows FR 6: a step the server now waits for is never «не потрібен».
+  const accountsOpen = view.kind === "ready" && blockerOf(view.readiness.refusals)?.blocker === "accounts";
+  const {
+    row,
+    steps: rowSteps,
+    blocked: newStep,
+    accountsNew,
+  } = useWizardRow(t, batchId, "review", undefined, accountsOpen);
+  // «Показати операції» of the summary of a skipped «Рахунки».
+  const [showRows, setShowRows] = useState(false);
   const head = (
     <Stepper
       size="page"
@@ -362,7 +372,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         t(typeable ? "importQ.apply.errors" : "importQ.apply.errorsSkip")
       : newStep
         ? // IMP-08@main-flows AC 26: the row gained a step that has not been opened.
-          t("importQ.apply.newStep")
+          t(accountsNew ? "importQ.apply.newStep.accounts" : "importQ.apply.newStep")
         : null;
   const answer = (d: readonly DecisionInput[]) => void step.answer(d);
   const num = (n: number) => formatNumber(locale, String(n));
@@ -765,13 +775,23 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     }
   };
 
+  // IMP-08@main-flows FR 6: nothing to ask at all — the summary is the whole screen and the rest waits for a tap.
+  const { account } = view;
+  const allClear = account !== null && count === 0 && reason === null && !doubt;
+  const engineRows = view.files.some((f) => f.engine?.length === 0);
+  const toggleRows = () => {
+    if (!engineRows) setOpen(showRows ? null : { fileId: view.files[0]!.fileId, row: null });
+    setShowRows(!showRows);
+  };
+
   const files = view.files.length;
   // IMP-17@engine FR 4: while the card of a file waits for its balance, the bar says so.
   const unchosen = questions.find((c) => c.kind === "checksum" && ofCard(c) && c.selected === null);
   const waiting = unchosen ? readings.get(unchosen.fileId) : undefined;
   const operations = typeof waiting === "object" ? waiting?.counts.operations : undefined;
-  const status =
-    files === 1 && operations !== undefined
+  const status = allClear
+    ? t("importSkip.undoNote")
+    : files === 1 && operations !== undefined
       ? t(`importCheck.footer.${pluralForm(locale, operations)}` as MessageKey, { count: num(operations) })
       : t("importQ.status", { rows: rowsText(t, locale, rows), files: num(files) });
   const lookReading = looker === null ? undefined : readings.get(looker);
@@ -808,11 +828,13 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
       {head}
       {count > 0 || !blocked ? (
         <h2 id="imp-q-title" tabIndex={-1} className="imp-q-title">
-          {count > 0
-            ? t("importQ.title", { questions: questionsText(t, locale, count) })
-            : doubt
-              ? t(doubt.loading ? "importQ.engine.loading" : "importQ.engine.title")
-              : t("importQ.none.title")}
+          {allClear
+            ? t("importSkip.title")
+            : count > 0
+              ? t("importQ.title", { questions: questionsText(t, locale, count) })
+              : doubt
+                ? t(doubt.loading ? "importQ.engine.loading" : "importQ.engine.title")
+                : t("importQ.none.title")}
         </h2>
       ) : null}
       {/* Rows of accounts not decided yet are not all checked, and of a file with no currency column none are: no count
@@ -820,7 +842,15 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
       {doubt && count === 0 && !noAccounts && !doubt.loading ? (
         <p className="imp-note">{doubts!.filter(Boolean).join(" ")}</p>
       ) : null}
-      {doubt ||
+      {account ? (
+        <AccountSummaryCard
+          account={account}
+          href={stepHref(batchId, "accounts")}
+          {...(allClear && { operations: { shown: showRows, onToggle: toggleRows } })}
+        />
+      ) : null}
+      {allClear ||
+      doubt ||
       noAccounts ||
       step.clear === 0 ||
       (count === 0 && (questions.length > 0 || blocked)) ? null : (
@@ -886,7 +916,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           action={{ label: t("importResult.toFiles"), href: stepHref(batchId, "files") }}
         />
       ) : null}
-      <ul className="imp-q-files" aria-label={t("importQ.files.label")}>
+      <ul className="imp-q-files" aria-label={t("importQ.files.label")} hidden={allClear && !showRows}>
         {view.files.map((f) => (
           <li key={f.fileId}>
             <b>
@@ -1005,34 +1035,37 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           {view.files.map((f) =>
             // ENG-08@engine FR 11: once nothing of the file is left to confirm, every row of it can be looked at.
             f.engine?.length === 0 ? (
-              <FileRows
-                key={f.fileId}
-                batchId={batchId}
-                fileId={f.fileId}
-                file={f.name}
-                answered={step.reopened.has(f.fileId)}
-                named={view.files.length > 1}
-                statusSaid={checked.has(f.fileId)}
-                onReading={checked.has(f.fileId) ? ignoreReading : onReading}
-                round={step.round}
-                typable={new Set(view.data.get(f.fileId)?.errorRows.map((r) => r.row))}
-                typed={typed.get(f.fileId)?.length ?? 0}
-                posting={step.posting.has(f.fileId)}
-                onType={(row) => setTyping({ fileId: f.fileId, row, label: row })}
-                failed={
-                  checked.has(f.fileId) && !fromRows.has(f.fileId)
-                    ? null
-                    : (step.cardFailures.get(f.fileId) ?? null)
-                }
-                onAnswer={(parseId, set, clear) => {
-                  const from = view;
-                  sentFrom(f.fileId, true);
-                  return step.answerCard(f.fileId, parseId, set, clear).then((done) => {
-                    if (done) focusBlock.current = { id: "engine-next", from };
-                    return done === "saved";
-                  });
-                }}
-              />
+              // Its reading is what the heading speaks by, so the card is read while it is not shown too.
+              <div key={f.fileId} className="imp-q-rows" hidden={allClear && !showRows}>
+                <FileRows
+                  open={showRows}
+                  batchId={batchId}
+                  fileId={f.fileId}
+                  file={f.name}
+                  answered={step.reopened.has(f.fileId)}
+                  named={view.files.length > 1}
+                  statusSaid={checked.has(f.fileId)}
+                  onReading={checked.has(f.fileId) ? ignoreReading : onReading}
+                  round={step.round}
+                  typable={new Set(view.data.get(f.fileId)?.errorRows.map((r) => r.row))}
+                  typed={typed.get(f.fileId)?.length ?? 0}
+                  posting={step.posting.has(f.fileId)}
+                  onType={(row) => setTyping({ fileId: f.fileId, row, label: row })}
+                  failed={
+                    checked.has(f.fileId) && !fromRows.has(f.fileId)
+                      ? null
+                      : (step.cardFailures.get(f.fileId) ?? null)
+                  }
+                  onAnswer={(parseId, set, clear) => {
+                    const from = view;
+                    sentFrom(f.fileId, true);
+                    return step.answerCard(f.fileId, parseId, set, clear).then((done) => {
+                      if (done) focusBlock.current = { id: "engine-next", from };
+                      return done === "saved";
+                    });
+                  }}
+                />
+              </div>
             ) : null,
           )}
           {view.files.map((f) => {

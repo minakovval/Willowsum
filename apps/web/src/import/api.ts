@@ -70,6 +70,27 @@ export const startParse = (
     }),
   );
 
+const flights = new WeakMap<ApiClient, Map<string, Promise<unknown>>>();
+
+/**
+ * One request for readers that ask the same thing at the same moment (the parts of the step row): a session has a
+ * request limit (NFR-14 FR 6). Nothing is kept after the answer.
+ */
+export function shared<T>(api: ApiClient, key: string, load: () => Promise<T>): Promise<T> {
+  const open = flights.get(api) ?? new Map<string, Promise<unknown>>();
+  flights.set(api, open);
+  const running = open.get(key) as Promise<T> | undefined;
+  if (running) return running;
+  const started = load().finally(() => open.delete(key));
+  open.set(key, started);
+  return started;
+}
+
+export const sharedBatch = (api: ApiClient, batchId: string) =>
+  shared(api, `batch/${batchId}`, () => loadBatch(api, batchId));
+export const sharedParse = (api: ApiClient, batchId: string) =>
+  shared(api, `parse/${batchId}`, () => loadParse(api, batchId));
+
 export const loadBatch = (api: ApiClient, batchId: string): Promise<Outcome<BatchDetail>> =>
   outcome(api.GET("/v1/import/batches/{batchId}", { params: { path: { batchId } } }));
 
