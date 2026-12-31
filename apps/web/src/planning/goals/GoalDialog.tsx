@@ -11,6 +11,7 @@ import {
   type FormDialogField,
   type FormDialogState,
   FieldError,
+  overLimit,
 } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { shiftMonth } from "../budget/model.ts";
@@ -171,6 +172,8 @@ function GoalForm({
     : null;
   const dateText = v.date !== "" && v.date < today && v.date !== goal?.targetDate;
 
+  // DS-05@PoC FR 12: a longer name is kept whole; saving says by how much to shorten it.
+  const nameOver = overLimit(v.name, NAME_MAX);
   const fields: FormDialogField[] = [
     { id: "template", label: t("planning.goals.new.template"), step: MAIN, required: true, empty: false },
     {
@@ -179,6 +182,13 @@ function GoalForm({
       step: MAIN,
       required: true,
       empty: v.name.trim() === "",
+      error:
+        nameOver > 0
+          ? t("field.error.over", {
+              field: t("planning.goals.new.name"),
+              over: formatNumber(locale, String(nameOver)),
+            })
+          : null,
     },
     {
       id: "target",

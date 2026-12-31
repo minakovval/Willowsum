@@ -326,7 +326,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
       "Сума",
       "Стан",
       "Теги",
-      "Мерчант",
+      "Отримувач / платник",
     ]);
     const shown = [...panel().querySelectorAll<HTMLButtonElement>(".ws-filter-row__button")];
     expect(shown.map((b) => b.getAttribute("aria-label"))).toEqual([
@@ -337,7 +337,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
       "Сума: Будь-яка",
       "Стан: Будь-який",
       "Теги: Будь-які",
-      "Мерчант: Будь-який",
+      "Отримувач / платник: Будь-який",
     ]);
     expect(shown.every((b) => b.hasAttribute("data-unset"))).toBe(true);
     expect(within(panel()).queryByText(/Умова/)).toBeNull();
@@ -384,7 +384,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     typeIn("Сума", { від: "5,5", до: "18" });
     check("Стан", "Розділені");
     check("Теги", "родина", "відпустка");
-    typeIn("Мерчант", { містить: " Мерчант " });
+    typeIn("Отримувач / платник", { містить: " Мерчант " });
     apply();
     await waitFor(() =>
       expect(lastFilters()).toEqual([
@@ -403,7 +403,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
       "Сума: 5,5 – 18",
       "Стан: розділені",
       "Теги: 2",
-      "Мерчант: Мерчант",
+      "Отримувач / платник: Мерчант",
     ]);
     expect(
       screen
@@ -419,7 +419,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     await loaded();
     const before = lists().length;
     fireEvent.click(filtersButton());
-    typeIn("Мерчант", { містить: "x".repeat(201) });
+    typeIn("Отримувач / платник", { містить: "x".repeat(201) });
     apply();
     expect(panel()).toBeTruthy();
     await act(async () => new Promise((done) => setTimeout(done, 50)));
@@ -463,7 +463,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     const { lastFilters } = open();
     await loaded();
     fireEvent.click(filtersButton());
-    typeIn("Мерчант", { містить: "ikea" });
+    typeIn("Отримувач / платник", { містить: "ikea" });
     apply();
     const title = await screen.findByRole("heading", { name: "Нічого не знайдено" });
     const state = title.closest("section")!;
@@ -472,7 +472,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     );
     expect(screen.queryByText("Транзакцій ще немає")).toBeNull();
     expect(within(state).queryAllByRole("button")).toEqual([]);
-    expect(chips()).toEqual(["Мерчант: ikea"]);
+    expect(chips()).toEqual(["Отримувач / платник: ikea"]);
     expect(lastFilters()).toEqual([expect.anything()]);
   });
 });
@@ -501,10 +501,10 @@ describe("FIN-03@poc FR 34, DAT-01@poc FR 7: filters from a link and back", () =
     await waitFor(() => expect(lastFilters()).toEqual([]));
   });
 
-  it("FIN-03@poc FR 34: «Схожі транзакції» opens this page with «Мерчант: <назва>»", async () => {
+  it("FIN-03@poc FR 34: «Схожі транзакції» opens this page with «Отримувач / платник: <назва>»", async () => {
     const { lastFilters } = open(`#${filteredTransactionsPath({ merchant: "Сільпо" })}`);
     await waitFor(() => expect(lastFilters()).toEqual(["counterparty.has:Сільпо"]));
-    await waitFor(() => expect(chips()).toEqual(["Мерчант: Сільпо"]));
+    await waitFor(() => expect(chips()).toEqual(["Отримувач / платник: Сільпо"]));
     await waitFor(() => expect(range()).toBe("1–6 з 6"));
   });
 

@@ -488,7 +488,13 @@ function NewTransactionForm({
       }
     >
       <div className="newtx" hidden={asking || undefined} inert={asking || undefined}>
-        <Stepper steps={STEPS.map((s, i) => ({ label: t(s), state: stepState(i) }))} onSelect={go} />
+        <Stepper
+          steps={STEPS.map((s, i) => ({
+            label: t(s === "newTx.step.party" ? `${s}.${formType}` : s),
+            state: stepState(i),
+          }))}
+          onSelect={go}
+        />
         <div ref={stepsRef} className="ws-form-steps">
           {[0, 1, 2].map((i) => (
             <div
@@ -592,8 +598,9 @@ function NewTransactionForm({
                 </>
               ) : i === 1 ? (
                 <>
-                  <p className="newtx-hint">{t("newTx.hint.party")}</p>
+                  <p className="newtx-hint">{t(`newTx.hint.party.${formType}`)}</p>
                   <CounterpartyField
+                    label={t(transfer ? "newTx.counterparty" : `newTx.counterparty.${type}`)}
                     merchants={choices.merchants}
                     value={counterparty}
                     onChange={setCounterparty}
@@ -782,7 +789,7 @@ export function CounterpartyField({
   value: string;
   onChange: (value: string) => void;
   count: (n: number) => string;
-  /** FIN-03@PoC FR 38: «Мерчант» in the details; «Контрагент» in the form. */
+  /** «Отримувач» of an expense, «Платник» of an income; both where the kind is not one of them. */
   label?: string;
 }) {
   const t = useT();

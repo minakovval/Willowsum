@@ -419,7 +419,7 @@ export function SplitDialog({
               <p className="auth-field-error" role="alert">
                 <Icon name="warning" size={16} />
                 <span>
-                  <b>{t("recurring.form.error.word")}</b> {t("tx.split.error")} {t(failure.key)}
+                  <b>{t("field.error.word")}</b> {t("tx.split.error")} {t(failure.key)}
                   {failure.code ? ` ${t("recurring.error.code", { code: failure.code })}` : ""}
                 </span>
               </p>

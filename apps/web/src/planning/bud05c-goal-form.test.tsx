@@ -181,6 +181,19 @@ describe("BUD-05@poc c) S-138 «Нова ціль»: the form dialog", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("DS-05@poc FR 12: a goal name longer than 60 characters stays whole, «Створити ціль» is inactive and the error says how much to remove", async () => {
+    const fake = api([]);
+    await openNew(fake);
+    fillMain("д".repeat(63));
+    expect(field(/^Назва/)).toHaveProperty("value", "д".repeat(63));
+    expect(shown().textContent).toContain("Приберіть зайві символи: 3.");
+    expect(disabled(button("Створити ціль"))).toBe(true);
+    fireEvent.click(button("Створити ціль"));
+    expect(posts(fake)).toHaveLength(0);
+    fireEvent.change(field(/^Назва/), { target: { value: "д".repeat(60) } });
+    expect(disabled(button("Створити ціль"))).toBe(false);
+  });
+
   it("BUD-05@poc AC10: while the name or the target is empty «Створити ціль» stays inactive on step 2 too", async () => {
     await openNew(api([]));
     fireEvent.change(field(/^Назва/), { target: { value: "Новий диван" } });
