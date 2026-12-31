@@ -77,14 +77,7 @@
 }
 
 .settings-section {
-  padding: var(--ws-space-4);
-}
-
-/* DS-09@ds FR 2: 24 px from the medium width; the space tokens, so the U1 check sees them. */
-@media (min-width: 600px) {
-  .settings-section {
-    padding: var(--ws-space-5);
-  }
+  padding: var(--ws-space-5);
 }
 
 .settings-section-title {
