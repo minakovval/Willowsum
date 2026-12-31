@@ -225,7 +225,7 @@ export function SelectFrame({
   };
   const note = invalid ? (
     <p id={ids.note} className="ws-select-error" role="alert">
-      <span aria-hidden="true">{t("select.errorMark")}</span>
+      <Icon name="warning" size={16} />
       <span>{t("select.error", { message: error ?? "" })}</span>
     </p>
   ) : hint ? (

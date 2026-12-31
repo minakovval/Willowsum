@@ -88,7 +88,7 @@ describe("CMP-03@poc Select — native", () => {
     fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
     expect(select.getAttribute("aria-invalid")).toBe("true");
     const alert = screen.getByRole("alert");
-    expect(alert.textContent).toBe("✕Помилка. Оберіть валюту рахунку.");
+    expect(alert.textContent).toBe("Помилка. Оберіть валюту рахунку.");
     expect(select.getAttribute("aria-describedby")).toBe(alert.id);
     expect(alert.className).toBe("ws-select-error");
   });

@@ -1,4 +1,5 @@
 import { Decimal, Money } from "@willowsum/domain-kernel";
+import { parsePercent } from "@willowsum/ui";
 import type { Debt, PlanBody, ScenarioBody } from "./api.ts";
 
 /**
@@ -22,15 +23,8 @@ export interface Assumptions {
   readonly addPlanned: boolean;
 }
 
-const RATE = /^(\d{1,3})(?:[.,](\d{1,4}))?$/;
-
-/** The rate as the API takes it («7,5» → «7.5»), or null when it is not a number from 0 to 100. */
-export function parseRate(text: string): string | null {
-  const m = RATE.exec(text.trim());
-  if (!m) return null;
-  const value = `${m[1]}${m[2] ? `.${m[2]}` : ""}`;
-  return new Decimal(value).lte(100) ? value : null;
-}
+/** The rate as the API takes it («7,5 %» → «7.5»), or null when it is not a number from 0 to 100. */
+export const parseRate = (text: string): string | null => parsePercent(text, 4);
 
 /** The text a rate shows in its field: a comma in Ukrainian («9,9»). */
 export const rateText = (rate: string | null, comma: boolean): string =>

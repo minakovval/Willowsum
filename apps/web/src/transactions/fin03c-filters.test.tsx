@@ -414,6 +414,19 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     expect(await screen.findByRole("heading", { name: "Нічого не знайдено" })).toBeTruthy();
   });
 
+  it("CMP-02@ds FR 15: a merchant over 200 characters is not sent — the panel stays open", async () => {
+    const { lastFilters, lists } = open();
+    await loaded();
+    const before = lists().length;
+    fireEvent.click(filtersButton());
+    typeIn("Мерчант", { містить: "x".repeat(201) });
+    apply();
+    expect(panel()).toBeTruthy();
+    await act(async () => new Promise((done) => setTimeout(done, 50)));
+    expect(lists().length).toBe(before);
+    expect(lastFilters()).toEqual([]);
+  });
+
   it("filter panel: an amount the server cannot take is not sent — «Застосувати» keeps the panel open and the field says why", async () => {
     const { lastFilters, lists } = open();
     await loaded();
