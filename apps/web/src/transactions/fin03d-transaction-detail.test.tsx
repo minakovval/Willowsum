@@ -596,7 +596,7 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
     expect(chip.querySelector("svg")).toBeNull();
   });
 
-  it("FIN-03@poc FR 27: «Історія змін» — over the server's cap «Показано лише останні N змін»; none yet — «Змін ще немає.»", async () => {
+  it("FIN-03@poc FR 27: «Історія змін» — over the server's cap «Показано лише останні N змін»; none yet — «Змін ще немає»", async () => {
     const entry = (n: number) => ({
       id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
       occurredAt: "2026-11-03T10:00:00Z",
@@ -618,7 +618,7 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
     await waitFor(() => expect(window.location.hash).toBe(DETAIL));
     await loaded();
     dialog = await historyPage();
-    await waitFor(() => expect(dialog.textContent).toContain("Змін ще немає."));
+    await waitFor(() => expect(dialog.textContent).toContain("Змін ще немає"));
   });
 
   it("FIN-03@poc FR 27: «Історія змін» that failed — «Не вдалося завантажити історію змін.», «Код: …» and «Спробувати ще раз»", async () => {
@@ -636,7 +636,7 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
     expect(alert.textContent).toContain(`Код: ${SUPPORT_ID}`);
     fail = false;
     await act(async () => within(alert).getByRole("button", { name: "Спробувати ще раз" }).click());
-    await waitFor(() => expect(dialog.textContent).toContain("Змін ще немає."));
+    await waitFor(() => expect(dialog.textContent).toContain("Змін ще немає"));
   });
 
   it("FIN-03@poc AC12: a transaction of another space (404) is «Сторінку не знайдено», nothing of it shown", async () => {

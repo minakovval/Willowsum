@@ -332,19 +332,6 @@
   font-weight: 600;
 }
 
-.accounts-empty {
-  display: grid;
-  justify-items: center;
-  gap: var(--ws-space-3);
-  padding-block: var(--ws-space-7);
-  text-align: center;
-}
-
-.accounts-empty p {
-  max-width: 60ch;
-  margin: 0;
-}
-
 /* S-051: the two ways, each one link card with an icon tile, the text and «›». */
 .accounts-ways {
   display: grid;

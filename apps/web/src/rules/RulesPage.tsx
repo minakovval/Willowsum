@@ -10,6 +10,7 @@ import {
   IconButton,
   Skeleton,
   Link,
+  EmptyState,
 } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { IMPORT_WIZARD_PATH, childPath } from "../routing/routes.ts";
@@ -56,23 +57,23 @@ function EmptyRules({ onNew }: { onNew: () => void }) {
       live = false;
     };
   }, [api]);
+  const create = { label: t("rules.new"), onClick: onNew };
   return (
-    <>
-      <p>{t("rules.empty")}</p>
-      {noTransactions ? (
-        <div className="app-page-actions">
-          <Button
-            variant="primary"
-            icon="upload"
-            label={t("action.importStatement")}
-            href={hrefFor(IMPORT_WIZARD_PATH)}
-          />
-          <Button label={t("rules.new")} onClick={onNew} />
-        </div>
-      ) : (
-        <Button variant="primary" label={t("rules.new")} onClick={onNew} />
-      )}
-    </>
+    <EmptyState
+      icon="transactions"
+      title={t("rules.empty")}
+      text={t("rules.emptyBody")}
+      {...(noTransactions
+        ? {
+            primary: {
+              label: t("action.importStatement"),
+              icon: "upload",
+              href: hrefFor(IMPORT_WIZARD_PATH),
+            },
+            secondary: create,
+          }
+        : { primary: create })}
+    />
   );
 }
 

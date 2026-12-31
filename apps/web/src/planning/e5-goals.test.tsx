@@ -123,7 +123,8 @@ describe("Е-5 «Цілі»: the empty state, the templates", () => {
     expect(rule(".goal-empty-new")).toContain("margin-block-start: var(--ws-space-4);");
     // The empty state is one card of the whole page width.
     const empty = list.closest("section")!;
-    expect(empty.classList.contains("app-empty--wide")).toBe(true);
+    expect(empty.getAttribute("data-placement")).toBe("area");
+    expect(empty.closest(".ws-card")).not.toBeNull();
     expect(empty.closest("[data-plan-region]")).toBeNull();
   });
 

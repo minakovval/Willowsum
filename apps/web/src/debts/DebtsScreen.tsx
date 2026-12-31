@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import { useT } from "@willowsum/i18n";
-import { Button, Icon, PageHeaderTemplate, Skeleton } from "@willowsum/ui";
+import { Button, PageHeaderTemplate, Skeleton, EmptyState } from "@willowsum/ui";
 import { childPath, DEBTS } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { PlanGrid, PlanRegion } from "../planning/PlanGrid.tsx";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
-import { EmptyState } from "../pages/SectionPage.tsx";
+import { UnbuiltState } from "../pages/SectionPage.tsx";
 import { useDebts, type DebtsState } from "./api.ts";
 import { DebtsList } from "./DebtsList.tsx";
 import "./debts.css";
@@ -35,7 +35,7 @@ export function DebtsScreen({ tab }: { tab: DebtsTab }) {
   return (
     <AppLayout sectionId="planning" pageId={DEBTS.id}>
       {state.kind === "off" ? (
-        <EmptyState icon="debts" />
+        <UnbuiltState icon="debts" />
       ) : (
         <PageHeaderTemplate
           title={t(DEBTS.label)}
@@ -94,17 +94,19 @@ function TabContent({
 function DebtsEmpty() {
   const t = useT();
   return (
-    <section className="ws-card debts-empty" aria-labelledby="debts-empty-title">
-      <Icon name="debts" size={40} tone="muted" />
-      <h2 id="debts-empty-title" className="ws-text-heading-3">
-        {t("debts.empty.title")}
-      </h2>
-      <p className="ws-muted">{t("debts.empty.body")}</p>
-      <a className="ws-button ws-button-primary" href={`${hrefFor(childPath("newAccount"))}?type=loan`}>
-        <Icon name="plus" size={20} />
-        <span>{t("debts.empty.add")}</span>
-      </a>
-    </section>
+    <div className="ws-card">
+      <EmptyState
+        icon="debts"
+        title={t("debts.empty.title")}
+        text={t("debts.empty.body")}
+        primary={{
+          label: t("debts.empty.add"),
+          // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+          icon: "plus",
+          href: `${hrefFor(childPath("newAccount"))}?type=loan`,
+        }}
+      />
+    </div>
   );
 }
 

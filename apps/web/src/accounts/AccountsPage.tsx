@@ -11,13 +11,14 @@ import {
   ListPanelTemplate,
   SkeletonShapes,
   useRestoredListState,
+  EmptyState,
 } from "@willowsum/ui";
 import { leave } from "../routing/origin.ts";
 import { ACCOUNTS, childPath, IMPORT_WIZARD_PATH } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
-import { EmptyState } from "../pages/SectionPage.tsx";
+import { UnbuiltState } from "../pages/SectionPage.tsx";
 import { WithSpaceToday } from "../space/today.tsx";
 import { AddAccountDialog } from "./AddAccountDialog.tsx";
 import { NewAccountDialog } from "./NewAccountDialog.tsx";
@@ -103,7 +104,7 @@ export function AccountsPage({ creating = false, today }: { creating?: boolean; 
         )}
       </div>
       {off ? (
-        <EmptyState icon={ACCOUNTS.icon} />
+        <UnbuiltState icon={ACCOUNTS.icon} />
       ) : accounts.state.kind === "loading" ? (
         <AccountsLoading />
       ) : accounts.state.kind === "error" ? (
@@ -453,23 +454,16 @@ function AccountsError({ supportId, retry }: { supportId: string | undefined; re
 function AccountsEmpty({ onAdd }: { onAdd: () => void }) {
   const t = useT();
   return (
-    <section className="ws-card accounts-empty" aria-labelledby="accounts-empty-title">
-      <Icon name="accounts" size={40} tone="muted" />
-      <h2 id="accounts-empty-title" className="ws-text-heading-3">
-        {t("accounts.empty.title")}
-      </h2>
-      <p className="ws-muted">{t("accounts.empty.body")}</p>
-      <div className="accounts-head-actions">
-        {/* GRID-02@main-flows AC1: «Додати дані з файлів» is the main action, «Додати рахунок вручну» the second one. */}
-        <Button
-          variant="primary"
-          label={t("action.importStatement")}
-          icon="upload"
-          href={hrefFor(IMPORT_WIZARD_PATH)}
-        />
-        <Button label={t("accounts.empty.manual")} onClick={onAdd} />
-      </div>
-    </section>
+    <div className="ws-card accounts-empty">
+      {/* GRID-02@main-flows AC1: «Додати дані з файлів» is the main action, «Додати рахунок вручну» the second one. */}
+      <EmptyState
+        icon="accounts"
+        title={t("accounts.empty.title")}
+        text={t("accounts.empty.body")}
+        primary={{ label: t("action.importStatement"), icon: "upload", href: hrefFor(IMPORT_WIZARD_PATH) }}
+        secondary={{ label: t("accounts.empty.manual"), onClick: onAdd }}
+      />
+    </div>
   );
 }
 
