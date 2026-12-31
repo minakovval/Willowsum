@@ -10,6 +10,8 @@ describe("BUD-14@main-flows AC19: the currency of the purchase names the countri
     expect(countriesOfCurrency("EUR")).not.toContain("PL");
     expect(countriesOfCurrency("USD")).toEqual(expect.arrayContaining(["US", "EC", "PA", "PR"]));
     expect(countriesOfCurrency("GBP")).toEqual(["GB", "GG", "IM", "JE"]);
+    expect(countriesOfCurrency("ZAR")).toEqual(["ZA", "LS", "NA", "SZ"]);
+    expect(countriesOfCurrency("SGD")).toEqual(["SG", "BN"]);
     for (const none of ["", "XXX", "BTC"]) expect(countriesOfCurrency(none), none).toEqual([]);
   });
 
@@ -50,6 +52,21 @@ describe("BUD-14@main-flows AC21: what is never looked up", () => {
       "POS 77 ZIELONY KOSZYK",
     ]);
     expect(names("Zielony Koszyk", "-5", "Zielony Koszyk")).toEqual(["Zielony Koszyk"]);
+  });
+
+  const asked = (mcc: string | null, bankCategory: string | null = null) =>
+    namesForPlaces(undefined, "Zielony Koszyk", "-5", false, { mcc, bankCategory });
+
+  it("not money sent or taken in cash, by its MCC", () => {
+    for (const mcc of ["4829", "6010", "6011", "6012", "6051", "6536", "6537", "6538", "6540"])
+      expect(asked(mcc), mcc).toEqual([]);
+  });
+
+  it("BUD-14@main-flows AC22: nor a row whose MCC or bank category names a category itself", () => {
+    // Whether the space still has that category or not: the base does not stand in for it.
+    expect(asked("5411")).toEqual([]);
+    expect(asked(null, "Супермаркети")).toEqual([]);
+    expect(asked("9999", "Щось невідоме")).toEqual(["Zielony Koszyk"]);
   });
 
   it("not income or zero, not a name the directory or the keywords speak for, not a generic name", () => {

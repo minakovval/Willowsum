@@ -977,14 +977,20 @@ describe("BUD-14@main-flows: the base of places at import", () => {
       ["Zielony Koszyk", "75,00", "PLN"],
       ["Rozetka", "-50,00", "PLN"],
       ["Express", "-50,00", "PLN"],
+      // Money sent to a person, not a purchase in a place.
+      ["Zielony Koszyk", "-50,00", "PLN", "4829"],
+      // The statement names the currency of the operation; that it is the account's own too changes nothing.
+      ["Zielony Koszyk", "-50,00", "UAH"],
     ];
     await imported(space, dir, rows);
     expect(await at(space, "Zielony Koszyk", 1)).toMatchObject({
       categoryId: await categoryId(space, "Кафе і ресторани"),
       source: "dictionary",
     });
+    const last = rows.length - 1;
     for (const [i, [name]] of rows.entries())
-      if (i > 0) expect(await at(space, name, i + 1), `${i} ${name}`).toMatchObject(none);
+      if (i > 0 && i < last) expect(await at(space, name, i + 1), `${i} ${name}`).toMatchObject(none);
+    expect(await at(space, "Zielony Koszyk", last + 1)).toMatchObject({ source: "dictionary" });
   });
 
   it("BUD-14@main-flows AC22: the MCC, the bank's category, the directory, a keyword and the user's rule win over the base", async () => {

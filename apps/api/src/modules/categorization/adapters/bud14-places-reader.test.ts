@@ -1,4 +1,13 @@
-import { mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  truncateSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -88,5 +97,33 @@ describe("BUD-14@main-flows AC23: a base that cannot answer is «not known», ne
     expect(await reader.find("Koszyk", ["PL"])).toEqual(["cafes"]);
     await writePlacesBase(dir, { PL: { Koszyk: ["groceries", "groceries"] } }, { label: "release-two" });
     expect(await reader.find("Koszyk", ["PL"])).toEqual(["groceries", "groceries"]);
+  });
+});
+
+describe("BUD-14@main-flows AC19: many imported rows asked at once", () => {
+  const countries = ["PL", "CZ", "SK", "HU"];
+  const base = Object.fromEntries(countries.map((cc) => [cc, { Koszyk: ["cafes" as const] }]));
+  const all = ["cafes", "cafes", "cafes", "cafes"];
+  const twenty = () => Array.from({ length: 20 }, () => reader.find("Koszyk", countries));
+
+  it("the first look-ups after a start all get the answer", async () => {
+    await writePlacesBase(dir, base);
+    expect(await Promise.all(twenty())).toEqual(Array.from({ length: 20 }, () => all));
+  });
+
+  it("look-ups under way while a new release lands all get an answer", async () => {
+    await writePlacesBase(dir, base, { label: "r0" });
+    const next = path.join(dir, "next");
+    for (let release = 1; release <= 5; release++) {
+      mkdirSync(next);
+      await writePlacesBase(next, base, { label: "r".repeat(release + 1) });
+      const before = twenty();
+      // As the download does it: each file renamed over the old one, here all of them at once.
+      await new Promise((resolve) => setImmediate(resolve));
+      for (const file of readdirSync(next)) renameSync(path.join(next, file), path.join(dir, file));
+      rmSync(next, { recursive: true });
+      const answers = await Promise.all([...before, ...twenty()]);
+      expect(answers).toEqual(Array.from({ length: 40 }, () => all));
+    }
   });
 });

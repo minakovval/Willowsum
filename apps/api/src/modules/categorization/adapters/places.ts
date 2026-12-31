@@ -88,38 +88,55 @@ export function placesReader(dir: string): PlacesPort & { close(): Promise<void>
     const stamp = `${mtimeMs}:${size}`;
     if (base?.stamp !== stamp) {
       const index = JSON.parse(await readFile(indexFile, "utf8")) as Index;
-      const old = base;
-      base = { stamp, index, files: new Map() };
-      await close(old);
+      // Look-ups started together all get here: the first one replaces the base, the others take its.
+      if (base?.stamp !== stamp) {
+        const old = base;
+        base = { stamp, index, files: new Map() };
+        void close(old);
+      }
     }
-    return base;
+    return base!;
+  }
+  async function answer(
+    used: Base,
+    name: string,
+    countries: readonly string[],
+    cells: ReadonlySet<number> | undefined,
+  ): Promise<string[] | null> {
+    const { index, files } = used;
+    const nameHash = hash("sha256", shopKey(name), "buffer").subarray(0, 8);
+    const found: string[] = [];
+    for (const country of countries) {
+      const entry = /^[A-Z]{2}$/u.test(country) ? index.countries[country] : undefined;
+      if (!entry) continue; // no place of this country in the base
+      let file = files.get(country);
+      if (!file) {
+        // A replaced base opens nothing more: nobody would close it.
+        if (used !== base) throw new Error("replaced");
+        file = openCountry(path.join(dir, `${country}.places`), index, country);
+        files.set(country, file);
+        // A file that is not there yet is tried again next time.
+        file.catch(() => files.delete(country));
+      }
+      for (const code of await search(await file, entry.rows, nameHash, cells)) {
+        const key = index.categories[code];
+        if (key === undefined) return null;
+        found.push(key);
+      }
+    }
+    return found;
   }
   return {
     async find(name, countries, cells) {
-      try {
-        const { index, files } = await current();
-        const nameHash = hash("sha256", shopKey(name), "buffer").subarray(0, 8);
-        const found: string[] = [];
-        for (const country of countries) {
-          const entry = /^[A-Z]{2}$/u.test(country) ? index.countries[country] : undefined;
-          if (!entry) continue; // no place of this country in the base
-          let file = files.get(country);
-          if (!file) {
-            file = openCountry(path.join(dir, `${country}.places`), index, country);
-            files.set(country, file);
-            // A file that is not there yet is tried again next time.
-            file.catch(() => files.delete(country));
-          }
-          for (const code of await search(await file, entry.rows, nameHash, cells)) {
-            const key = index.categories[code];
-            if (key === undefined) return null;
-            found.push(key);
-          }
+      // Twice: a new release closes the files of the old base under the look-ups that still read them.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          return await answer(await current(), name, countries, cells);
+        } catch {
+          // tried again, then «not known»
         }
-        return found;
-      } catch {
-        return null;
       }
+      return null;
     },
     close: async () => {
       await close(base);

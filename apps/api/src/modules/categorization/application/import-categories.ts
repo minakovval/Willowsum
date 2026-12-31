@@ -138,8 +138,10 @@ export async function applyImportCategories(
 }
 
 /** What the base of places is asked about a row. */
-type PlaceAsked = Pick<RuleInputRow, "id" | "counterparty" | "amount" | "originalCurrency">;
-
+type PlaceAsked = Pick<
+  RuleInputRow,
+  "id" | "counterparty" | "amount" | "originalCurrency" | "mcc" | "bankCategory"
+>;
 /**
  * BUD-14@main-flows FR 11: the category key the base of places gives each of these rows, by id; a row it says nothing of
  * is absent. Only the currency of the purchase says where it was made (the account's own proves no place); a base that
@@ -157,7 +159,7 @@ export async function placeKeys(
     const countries = countriesOfCurrency(row.originalCurrency ?? "");
     if (countries.length === 0) continue;
     const cleaned = normalizeDescription(row.counterparty ?? "")?.name;
-    for (const name of namesForPlaces(cleaned, row.counterparty, row.amount, loan)) {
+    for (const name of namesForPlaces(cleaned, row.counterparty, row.amount, loan, row)) {
       const at = JSON.stringify([name, countries]);
       let answer = asked.get(at);
       if (!answer) asked.set(at, (answer = places.find(name, countries)));
