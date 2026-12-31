@@ -13,7 +13,7 @@ description: Deploy Willowsum to Oracle Cloud (OCI) — prerequisites, secrets, 
 > skill in the same PR.
 
 Sources: `infra/start/` (OpenTofu, `README.md`, `owner-setup.md`), CICD-04, CICD-05, CICD-07, CICD-08 and CICD-12 in
-`docs/requirements/cicd/`, ADR-0008, `docs/ops/integrations.md`. App host: `willowsum.mina.yachts`. Only one
+`docs/requirements/cicd/`, ADR-0008, `docs/ops/integrations.md`. App host: `app.mirasum.com`. Only one
 environment exists: production; no staging (CICD-07@PoC).
 
 ## 1. Prerequisites

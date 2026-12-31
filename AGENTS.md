@@ -93,7 +93,7 @@ changes it.
 - **Audit:** every data change writes an audit entry.
 - **Privacy:** no personal data in logs, analytics or error reports. Agents use only synthetic data and provider
   sandboxes, never production data, secrets or real credentials. Secrets never go to chat, issues, PRs or the repository.
-- **Production:** agents act in production only through allowlisted actions with owner approval.
+- **Production:** agents act in production only through allowlisted actions with owner approval (first launch: step 7).
 - **Vault:** highly sensitive items are encrypted on the device; the server never receives plaintext. Never store card
   CVV/CVC or PIN in any form.
 - **Crypto and dependencies:** never write your own cryptography; use well-known maintained libraries with allowed
