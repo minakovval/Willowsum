@@ -503,6 +503,41 @@ describe("BUD-19@poc S-144 «План погашення»", () => {
     expect(api.calls.some((c) => c.method === "PUT" || c.method === "PATCH")).toBe(false);
   });
 
+  it("BUD-19@poc FR 6, guide: a disabled «Додати до запланованих витрат» says why in visible text tied to it", async () => {
+    renderTab("plan", planApi().client);
+    await screen.findByText("Погашення через 26 міс.");
+    const planned = screen.getByRole("checkbox", { name: /Додати до запланованих витрат/ });
+    const reason = screen.getByText("Щоб увімкнути, вкажіть додатковий платіж на місяць.");
+    expect(planned.getAttribute("aria-describedby")).toBe(reason.id);
+    fireEvent.change(field(/Додатковий платіж/), { target: { value: "100" } });
+    await waitFor(() => expect((planned as HTMLInputElement).disabled).toBe(false));
+    expect(screen.queryByText("Щоб увімкнути, вкажіть додатковий платіж на місяць.")).toBeNull();
+    expect(planned.getAttribute("aria-describedby")).toBeNull();
+  });
+
+  it("BUD-19@poc FR 4: the legend names «Сценарій» only when that line is drawn", async () => {
+    const api = planApi({
+      [scenarioPath(VISA)]: (call: { body?: unknown }) => ({
+        status: 200,
+        body:
+          call.body && "extraMonthly" in (call.body as object)
+            ? {
+                base: visa.base,
+                scenario: calc(17, "2028-04", "946.99", [["2027-01", "4650.00"]]),
+                saving: { months: 9, interest: at("502.38") },
+              }
+            : { base: visa.base, scenario: visa.base, saving: null },
+      }),
+    });
+    renderTab("plan", api.client);
+    await screen.findByText("Погашення через 26 міс.");
+    const legend = () => document.querySelector<HTMLElement>(".debts-legend")!.textContent;
+    expect(legend()).not.toContain("Сценарій");
+    fireEvent.change(field(/Додатковий платіж/), { target: { value: "100" } });
+    await screen.findByText("Погашення через 17 міс.");
+    expect(legend()).toContain("Сценарій");
+  });
+
   it("BUD-19@poc EC5: a one-off payment is sent as a month and a decimal string; a one-off above the balance is capped with a hint", async () => {
     const api = planApi({
       [scenarioPath(VISA)]: {

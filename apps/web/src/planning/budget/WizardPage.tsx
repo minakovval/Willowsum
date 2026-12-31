@@ -694,13 +694,17 @@ function PeriodStep({
       }),
     },
     proportional: {
-      title: t("planning.budget.wizard.start.proportional", {
-        from: String(Number((proportional?.from ?? "").slice(8, 10))),
-        to: String(Number((proportional?.to ?? "").slice(8, 10))),
-        month: params.month,
-        left: params.left,
-        all: params.all,
-      }),
+      // The last day of a month is one day, not a range.
+      title: t(
+        `planning.budget.wizard.start.proportional${proportional?.from === proportional?.to ? "Day" : ""}`,
+        {
+          from: String(Number((proportional?.from ?? "").slice(8, 10))),
+          to: String(Number((proportional?.to ?? "").slice(8, 10))),
+          month: params.month,
+          left: params.left,
+          all: params.all,
+        },
+      ),
       body: t("planning.budget.wizard.start.proportional.body", { left: params.left, all: params.all }),
     },
   };

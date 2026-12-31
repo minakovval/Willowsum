@@ -1588,6 +1588,15 @@ code {
   text-transform: capitalize;
 }
 
+/* «Позначити скасованим?»: the explanation in two short paragraphs. */
+.rec-cancel-part {
+  display: block;
+}
+
+.rec-cancel-part + .rec-cancel-part {
+  margin-block-start: var(--ws-space-3);
+}
+
 .rec-cal-cell {
   position: relative;
   display: grid;
@@ -1672,6 +1681,11 @@ code {
 .rec-cal-cell > .rec-cal-items > .rec-cal-item > .rec-cal-amount {
   grid-area: 2 / 1 / auto / -1;
   white-space: nowrap;
+}
+
+/* Guide 5.7: in a day a long amount takes smaller digits, so it stays whole inside its cell. */
+.rec-cal-items > .rec-cal-item > .rec-cal-amount {
+  font-size: var(--ws-text-badge-size);
 }
 
 .rec-cal-name {

@@ -624,6 +624,16 @@ describe("IMP-09@poc FR 8, AC7, AC8 — «Зберегти як шаблон»: 
     expect(within(dialog).getByRole("radio", { name: "Простір" })).toBeTruthy();
   });
 
+  it("IMP-09@poc FR 8, guide 6.2: the switch «Рахунок / Простір» has a visible label", async () => {
+    const { client } = api();
+    await open(client);
+    await screen.findByText("Показано 50 з 312 рядків");
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти як шаблон" }));
+    const dialog = await screen.findByRole("dialog", { name: "Зберегти як шаблон" });
+    const label = within(dialog).getByText("Область шаблону");
+    expect(label.classList.contains("ws-visually-hidden")).toBe(false);
+  });
+
   it("IMP-09@poc AC7: a role is assigned and the template saved with the keyboard alone; Esc returns the focus to the button", async () => {
     const user = userEvent.setup();
     const { client, calls } = api();

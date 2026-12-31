@@ -572,7 +572,8 @@ function PaymentActions({
         title={t("recurring.cancel.title", { name: p.name })}
         text={
           <>
-            {t("recurring.cancel.text", { name: p.name })} {t("recurring.cancel.effect")}
+            <span className="rec-cancel-part">{t("recurring.cancel.text")}</span>
+            <span className="rec-cancel-part">{t("recurring.cancel.effect")}</span>
           </>
         }
         tone="warning"
