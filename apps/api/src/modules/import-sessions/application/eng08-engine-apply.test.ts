@@ -14,6 +14,7 @@ import { maskedEngine } from "./engine-checks.ts";
 import { runParse, type FileParse, type ParseBatchesTx, type ParsePorts } from "./parse.ts";
 import { carryDecisions } from "./reparse.ts";
 import {
+  type AccountBalanceState,
   checkDecision,
   readiness,
   READINESS_MESSAGES,
@@ -252,6 +253,54 @@ describe("IMP-17@engine FR 1, FR 2: the balance differs", () => {
       balanceAuto: "keep",
       balanceChoices: ["keep"],
     });
+  });
+});
+
+describe("IMP-17@engine: a balance nobody chooses", () => {
+  const own = (review: FileReview) => ({ ...review, accountId: ACCOUNT, accountCurrency: "EUR" });
+  const state = (over: Partial<AccountBalanceState>) =>
+    new Map([[`${ACCOUNT}:EUR`, { latest: null, locked: false, openedOn: "2026-01-01", ...over }]]);
+  const told = async (over: Partial<AccountBalanceState>, decisions: readonly Decided[] = [looked]) => {
+    const got = await read({ text: SHORT, answers: SHORT_ANSWERS });
+    return readiness([own(got.review)], decisions, new Set(), state(over)).files[0]!;
+  };
+
+  it("IMP-17@engine AC9: a file not older than the account updates it", async () => {
+    expect(await told({ latest: "2026-05-14" })).toMatchObject({ balance: "update", balanceAuto: "update" });
+  });
+
+  it("IMP-17@engine AC9: the account has newer data — the balance stays, whoever chose", async () => {
+    expect(await told({ latest: "2026-05-15" })).toMatchObject({
+      balance: "keep",
+      balanceAuto: "keep-newer",
+    });
+    expect(await told({ latest: "2026-05-15" }, [looked, chose("update")])).toMatchObject({
+      balance: "keep",
+      balanceAuto: "keep-newer",
+    });
+  });
+
+  it.each([
+    ["locked adjustment", { locked: true }],
+    ["account opened after the file ends", { openedOn: "2026-05-15" }],
+  ])("IMP-17@engine AC9: a balance the server cannot set stays — %s", async (_, over) => {
+    expect(await told(over)).toMatchObject({ balance: "keep", balanceAuto: "keep" });
+  });
+
+  it("IMP-17@engine AC10: a mismatch that looks like a misread amount is asked as before", async () => {
+    const got = await read({ text: SHORT, answers: SHORT_ANSWERS });
+    const engine = got.review.checks.engine!;
+    const review = {
+      ...got.review,
+      checks: {
+        ...got.review.checks,
+        engine: { ...engine, mismatches: engine.mismatches!.map((m) => ({ ...m, looks: "sign" as const })) },
+      },
+    };
+    const ready = readiness([review], [looked]);
+    expect(ready.files[0]).toMatchObject({ balance: null });
+    expect(ready.files[0]!.balanceAuto).toBeUndefined();
+    expect(ready.refusals.map(({ code }) => code)).toContain("flags");
   });
 });
 
