@@ -4,6 +4,7 @@
 import { Decimal } from "@willowsum/domain-kernel";
 
 import { headerKind, mentionOf, minorDigits } from "../currency/mention.ts";
+import { wordingOf } from "../table/totals.ts";
 import { isNoValue } from "../table/values.ts";
 import type { RoleSet } from "./enumerate.ts";
 import { isRateOrNumber } from "./fee.ts";
@@ -42,6 +43,18 @@ export function isNoAmount(
   return column === settled || namesBalance(figure) || isRate(table, figure) || isMcc(cells, table, column);
 }
 
+/**
+ * A total or a balance line: no date stands in it, or its words are only a balance's. Words of a total in a dated row
+ * prove nothing: a shop may be named so.
+ */
+const isSumLine = (cells: readonly (readonly string[])[], table: Table, record: number): boolean => {
+  const at = (column: number) => cells[record]![column] ?? "";
+  return (
+    table.dates.every((column) => isNoValue(at(column)) || wordingOf(at(column)) !== "other") ||
+    wordingOf(table.texts.map(at).join(" ")) === "balance"
+  );
+};
+
 /** Digits printed after the decimal mark, trailing zeros too: they say how far the true rate may be from this one. */
 function printedPlaces(cell: string, value: Decimal): number {
   const digits = /[.,](\d+)\D*$/u.exec(cell)?.[1] ?? "";
@@ -53,8 +66,8 @@ function printedPlaces(cell: string, value: Decimal): number {
 /**
  * The amount column of the account where purchase × rate, or purchase ÷ rate, one way for the whole file, gives it to
  * the minor unit in every row, and rows of one currency print the two sums equal. Only two columns of money may stand in
- * the file, one of them named as the account's or the other as the purchase, and no fee may move: a third sum or a fee
- * could be what parts the debit from the conversion. `balance` is the column named a running balance, null without one.
+ * the file, one of them named as the account's, and no fee may move: a third sum or a fee could be what parts the debit
+ * from the conversion. `balance` is the column named a running balance, null without one.
  */
 export function rateProofOf(cells: readonly (readonly string[])[], table: Table): RoleSet | null {
   const figures = [...table.figures.values()];
@@ -78,11 +91,9 @@ export function rateProofOf(cells: readonly (readonly string[])[], table: Table)
   if (money.length !== 2) return null;
 
   const kind = (figure: Figure) => headerKind(table.headers[figure.column]!);
-  const isAccount = (x: Figure, p: Figure) => {
-    const [own, other] = [kind(x), kind(p)];
-    const named = own === "account" || other === "original" || other === "purchase";
-    return named && other !== "account" && (own === "account" || own === null);
-  };
+  // The name of the purchase alone is not enough: «Transaction amount» of an account in dollars stands beside its
+  // equivalent in hryvnias at the official rate, and the account moved by the first.
+  const isAccount = (x: Figure, p: Figure) => kind(x) === "account" && kind(p) !== "account";
   const [a, b] = money as [Figure, Figure];
   const ways = [
     { x: a, p: b },
@@ -108,8 +119,8 @@ export function rateProofOf(cells: readonly (readonly string[])[], table: Table)
     const [sum, spent, by] = [x.values[row]!, p.values[row]!, rate.values[row]!];
     if (x.unread[row] || p.unread[row]) return null;
     // A total or a balance line without a rate is no row of a purchase.
-    if (!by && (table.optional[row] || (!sum && !spent))) continue;
     if (!sum && !spent) continue;
+    if (!by && isSumLine(cells, table, record)) continue;
     if (!sum || !spent || (!sum.isZero() && !spent.isZero() && sum.isNegative() !== spent.isNegative()))
       return null;
     const textAt = (column: number | undefined) =>

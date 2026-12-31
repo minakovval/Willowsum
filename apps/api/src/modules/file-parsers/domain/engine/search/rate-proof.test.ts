@@ -98,6 +98,20 @@ describe("ENG-05 the amount column proven by the printed rate", () => {
     expect(proof(file(unrated)).asked).toBe(true);
   });
 
+  it("ENG-05@engine edge case 16: a dated shop with a word of a total in its name is checked like any row", () => {
+    for (const name of ["Total Energies", "Total"]) {
+      for (const currency of ["EUR", "UAH"]) {
+        const cells = file([...ROWS, { card: "-999.00", spent: "-20.00", currency }]);
+        cells.at(-1)![1] = name;
+        expect(proof(cells).asked).toBe(true);
+      }
+    }
+    // A total line without a date stays no row of a purchase.
+    const cells = file([...ROWS, { card: "-1800.00", spent: "-100.00" }]);
+    cells.at(-1)!.splice(0, 3, "", "Total", "");
+    expect(proof(cells).asked).toBe(false);
+  });
+
   it("ENG-05@engine edge case 17: a fee that could be the difference leaves the question", () => {
     const charged = ROWS.map((row, i) => (i === 1 ? { ...row, fee: "12.00" } : row));
     expect(proof(file(charged)).asked).toBe(true);
@@ -145,6 +159,30 @@ describe("ENG-05 the amount column proven by the printed rate", () => {
     }
   });
 
+  it.each([
+    [
+      "an equivalent at the official rate",
+      "Transaction amount; Transaction currency; Exchange rate; Equivalent (UAH)",
+    ],
+    ["the same in Ukrainian", "Сума операції; Валюта операції; Курс НБУ; Гривневий еквівалент"],
+    [
+      "the sum of the purchase beside the local one",
+      "Amount; Currency; Exchange rate; Amount in local currency",
+    ],
+  ])("ENG-05@engine FR 4: the name of the purchase alone proves no column: %s", (_, header) => {
+    const cells = lines(
+      `Date; Description; ${header}`,
+      "13.11.2026; a; -10.00; USD; 41.2500; -412.50",
+      "14.11.2026; b; -25.01; USD; 41.2500; -1031.66",
+      "15.11.2026; c; -7.50; USD; 41.2500; -309.38",
+      "16.11.2026; d; 200.00; USD; 41.2500; 8250.00",
+    );
+    const result = read(cells);
+    expect(result.amount).toBeNull();
+    const field = amountField(result)!;
+    expect(field.field === "amount" && [...field.variants].sort()).toEqual([2, 5]);
+  });
+
   it("ENG-05@engine edge case 20: a rate, a merchant code and a balance are not offered as the amount", () => {
     const off = ROWS.map((row, i) => (i === 2 ? { ...row, card: "-1031.99" } : row));
     const field = amountField(read(file(off)))!;
@@ -167,6 +205,71 @@ describe("ENG-05 the amount column proven by the printed rate", () => {
       const result = read(file(ROWS), { roles: { amount, balance: null } });
       expect(result.amount).toBe(amount);
       expect(result.reading!.operations.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+/** Each case breaks one guard of the proof alone (security review of #2896). */
+describe("ENG-05 the guards of the proof by the rate", () => {
+  const extra = (name: string, cell: (i: number) => string) =>
+    file(ROWS).map((cells, i) => [...cells, i === 0 ? name : cell(i)]);
+  const at = (n: number, row: Row) => ROWS.map((own, i) => (i === n ? row : own));
+
+  it.each<[string, string[][]]>([
+    ["a second rate", extra("Bank rate", (i) => `42.1${i}00`)],
+    ["other money that is not read", extra("Extra", (i) => `1${i}.50 per unit`)],
+    ["a row where neither sum is read", file(at(4, { card: "-1.2.3,4", spent: "-1.2.3,4" }))],
+    ["a rate that is not read", file(at(4, { card: "-120.00", spent: "-120.00", rate: "1.2.3,4" }))],
+    ["a rate inside one currency", file(at(4, { card: "-412.50", spent: "-10.00", rate: "41.2500" }))],
+    [
+      "more digits than the currency has",
+      file(at(3, { card: "-310.425", spent: "-7.50", currency: "USD", rate: "41.3900" })),
+    ],
+    ["sums of opposite signs", file(at(1, { ...ABROAD[0]!, spent: "10.00" }))],
+    ["two currencies of the purchase", extra("Merchant currency", () => "EUR")],
+    [
+      "two rows at a rate and one at par",
+      file([...ABROAD.slice(0, 2), { card: "-7.00", spent: "-7.00", currency: "USD", rate: "1.0000" }]),
+    ],
+    [
+      "a rate that fits both ways",
+      file(
+        ["10.00", "11.00", "12.00"].map((sum) => ({
+          card: sum,
+          spent: sum,
+          currency: "EUR",
+          rate: "1.0001",
+        })),
+      ),
+    ],
+  ])("ENG-05@engine FR 4: %s leaves the question", (_, cells) => {
+    expect(proof(cells).asked).toBe(true);
+  });
+
+  it("ENG-05@engine FR 4: a chain on the other column with an unread balance is asked about", () => {
+    const cells = chained(ROWS, (row) => row.spent);
+    cells[3]![8] = "1.2.3,4";
+    expect(proof(cells).asked).toBe(true);
+  });
+
+  it("ENG-05@engine FR 4: a balance that does not add up is not taken as the balance", () => {
+    expect(read(file(ROWS)).balance).toBeNull();
+  });
+
+  it("ENG-05@engine FR 1: the rounding is of the minor unit of the account's currency", () => {
+    const yen = [
+      { card: "-1607", spent: "-10.01", currency: "EUR", rate: "160.5000" },
+      { card: "-3221", spent: "-20.07", currency: "EUR", rate: "160.5000" },
+      { card: "-4959", spent: "-30.90", currency: "EUR", rate: "160.5000" },
+    ];
+    expect(read(file(yen, HEADER.replace("UAH", "JPY"))).amount).toBe(3);
+  });
+
+  it("ENG-05@engine FR 3: another currency beside the sums or in the name proves no code", () => {
+    const beside = file(ROWS);
+    beside[1]![3] = "-46.75 €";
+    for (const cells of [beside, file(ROWS, HEADER.replace("(UAH)", "$ (UAH)"))]) {
+      expect(read(cells).money?.currency.value ?? null).toBeNull();
     }
   });
 });
