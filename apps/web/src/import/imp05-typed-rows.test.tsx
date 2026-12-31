@@ -332,6 +332,17 @@ describe("IMP-05@main-flows FR 7: typing a row by hand", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("CMP-02@ds FR 15: a description over 1000 characters is kept, and nothing is saved with it", async () => {
+    const { client, calls } = api({ typed: { 4: { amount: "-25.50" } } });
+    show(client);
+    await userEvent.click(await button("Змінити, рядок 4"));
+    const description = await field("Опис");
+    fireEvent.change(description, { target: { value: "x".repeat(1001) } });
+    await save();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(sent(calls)).toEqual([]);
+  });
+
   it("keeps the fields typed before and returns the read values", async () => {
     const { client, calls } = api({ typed: { 4: { amount: "-25.50" } } });
     show(client);
