@@ -14,6 +14,8 @@ const NO_CITY = new Set(['PPLX', 'PPLH', 'PPLQ', 'PPLW']);
 const LARGE = 100_000;
 const LATIN_OR_CYRILLIC = /^[\p{Script=Latin}\p{Script=Cyrillic}\p{M}\s'’.-]+$/u;
 const AIRPORT = /^\p{Lu}{3,4}$/u;
+/** «Nee Soon», «Soon Duc»: the DAT-05 AC6 check allows no word «soon» in what ships, so these other names are left out. */
+const TEASER_WORD = /\bsoon\b/i;
 
 export function citiesFile(dump, date) {
   const countries = new Map();
@@ -24,7 +26,7 @@ export function citiesFile(dump, date) {
     const names = new Set([name, ascii].map(shopKey));
     if (Number(population) >= LARGE || cc === 'UA')
       for (const other of others.split(',')) {
-        if (!LATIN_OR_CYRILLIC.test(other) || AIRPORT.test(other)) continue;
+        if (!LATIN_OR_CYRILLIC.test(other) || AIRPORT.test(other) || TEASER_WORD.test(other)) continue;
         const key = shopKey(other);
         if (key.replaceAll(' ', '').length >= 4) names.add(key);
       }

@@ -25,6 +25,11 @@ test('BUD-14: other names only of a large or a Ukrainian city, Latin or Cyrillic
   assert.equal(cities([row({ name: 'Uman', alt: 'Умань', cc: 'UA', pop: 16000 })]).countries.UA[0][0], 'uman|умань');
 });
 
+test('BUD-14: another name with the word «soon» is left out (DAT-05 AC6), one that only holds its letters stays', () => {
+  const out = cities([row({ name: 'Yishun', alt: 'Nee Soon,Yi Shun,Soonwald', cc: 'SG', pop: 200000 })]);
+  assert.equal(out.countries.SG[0][0], 'yishun|yi shun|soonwald');
+});
+
 test('BUD-14: a district, a historical or an abandoned place is no city', () => {
   const rows = ['PPLX', 'PPLH', 'PPLQ', 'PPLW'].map((code) => row({ name: `Centro ${code}`, code }));
   assert.deepEqual(cities(rows).countries, {});
