@@ -506,4 +506,29 @@ describe("BUD-13@poc b): S-049 accessibility", () => {
     for (const [fg, bg] of pairs)
       expect(contrastRatio(colors[fg].light, colors[bg].light), `${fg}/${bg}`).toBeGreaterThanOrEqual(4.5);
   });
+
+  it("CMP-02@ds AC34, AC35: a part takes only the amount from a pasted text and says so; what cannot be told stays with the error and its example; a pasted expression stays one (FR 18)", () => {
+    renderDialog(tx());
+    const paste = (text: string) =>
+      fireEvent.paste(amountField(1), { clipboardData: { getData: () => text } });
+    const under = () => plain(amountField(1).closest("li")!.querySelector(".tx-part-message")!.textContent);
+    paste("Чек 1 250,00 € від 10 грудня");
+    expect(value(amountField(1)).replace(/\s/g, " ")).toBe("1 250,00");
+    expect(under()).toBe("Взято зі вставленого: 1 250,00");
+    paste("12,50 € та 3,00 €");
+    expect(value(amountField(1))).toBe("12,50 € та 3,00 €");
+    expect(under()).toMatch(/^Помилка. Введіть суму числом, наприклад 1 200,50/);
+    expect(amountField(1).getAttribute("aria-invalid")).toBe("true");
+    fireEvent.change(amountField(1), { target: { value: "" } });
+    expect(under()).toBe("");
+    // An expression is left to the browser: the field is a calculator.
+    expect(paste("12,50*2")).toBe(true);
+    // Two pasted cells are neither one number (48 250,00) nor a division.
+    expect(paste("48\t250,00")).toBe(false);
+    expect(value(amountField(1))).toBe("48; 250,00");
+    expect(amountField(1).getAttribute("aria-invalid")).toBe("true");
+    fireEvent.change(amountField(1), { target: { value: "абв" } });
+    fireEvent.blur(amountField(1));
+    expect(under()).toMatch(/Введіть суму числом/);
+  });
 });

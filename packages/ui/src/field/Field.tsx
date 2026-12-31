@@ -14,6 +14,7 @@ import { ReasonLock } from "../icons/ReasonLock.tsx";
 import { useTooltip } from "../tooltip/Tooltip.tsx";
 import { formatCompactNumber } from "../amount/compact.ts";
 import { currencyPlaces, displayAmount, editAmount, amountInPlaces, type AmountProblem } from "./amount.ts";
+import { amountErrorText } from "./amountPaste.ts";
 import { findAmountInPaste, oneLine, readAmountText } from "./amountText.ts";
 import { FieldError } from "./FieldError.tsx";
 import { nameLength, overLimit } from "./graphemes.ts";
@@ -60,6 +61,10 @@ export interface FieldProps {
   /** The label is read, not shown: only for the search field of a list toolbar (CMP-60), whose placeholder says what it searches. */
   labelHidden?: boolean | undefined;
   className?: string | undefined;
+  /** A paste the field's owner handles itself calls `preventDefault`. */
+  onPaste?: ((e: ClipboardEvent<HTMLInputElement>) => void) | undefined;
+  /** A short line under the field, said politely: what the field took from a pasted text. */
+  note?: string | null | undefined;
 }
 
 interface ViewProps extends Omit<FieldProps, "value" | "onChange" | "onBlur"> {
@@ -80,10 +85,6 @@ interface ViewProps extends Omit<FieldProps, "value" | "onChange" | "onBlur"> {
    * reads its name with the error.
    */
   onSubmitForm?: (() => boolean) | undefined;
-  /** A paste the field handles itself calls `preventDefault`. */
-  onPaste?: ((e: ClipboardEvent<HTMLInputElement>) => void) | undefined;
-  /** A short line under the field, said politely: what the field took from a pasted text. */
-  note?: string | null | undefined;
   /** CMP-02@ds FR 3: the currency zone (a button) inside the box, on the side of the symbol; its panel after the box. */
   zone?: { button: ReactNode; panel: ReactNode; start: boolean } | undefined;
 }
@@ -511,14 +512,9 @@ export function AmountField({
           places: formatNumber(locale, String(places)),
           currency: named === nameKey ? currency : named,
         })
-      : problem === "invalid"
-        ? t("field.amount.error.number", { example: displayAmount(locale, "1200.5", places).text })
-        : problem === "currency"
-          ? t("field.amount.error.currency", {
-              currency,
-              example: displayAmount(locale, "1200.5", places).text,
-            })
-          : null;
+      : problem
+        ? amountErrorText(t, locale, places, currency, problem)
+        : null;
 
   // CMP-02@ds FR 12: from a longer pasted text only the amount is taken; what cannot be told stays as pasted.
   const paste = (e: ClipboardEvent<HTMLInputElement>) => {

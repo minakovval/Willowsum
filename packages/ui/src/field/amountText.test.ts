@@ -271,8 +271,24 @@ describe("CMP-02@ds: rare ways to write a multiplier and a line break", () => {
     }
   });
   it("CMP-02@ds FR 12: two cells split by another line separator are not one number", () => {
-    for (const split of ["\u2028", "\u2029", "\v"]) {
+    for (const split of ["\u2028", "\u2029", "\v", "\f"]) {
+      expect(findAmountInPaste(`Рахунок 48${split}250,00 €`, "uk", 2, "EUR")).toEqual({
+        kind: "taken",
+        value: "250.00",
+      });
       expect(findAmountInPaste(`48${split}250,00 €`, "uk", 2, "EUR")).toEqual({ kind: "none" });
+    }
+  });
+});
+
+describe("CMP-02@ds: a field with no currency of its own (a filter)", () => {
+  it("CMP-02@ds FR 18: takes one amount in any currency, by the same rules", () => {
+    const paste = (text: string) => findAmountInPaste(text, "uk", 2, null);
+    expect(paste("Сума 1 250,00 грн")).toEqual({ kind: "taken", value: "1250.00" });
+    expect(paste("Разом 100,00 USDT")).toEqual({ kind: "taken", value: "100.00" });
+    expect(readAmountText("$.50", "uk", 2, null)).toEqual({ value: "0.50", problem: null });
+    for (const text of ["€1.25 M", "10–20 €", "48\t250,00 €", "10,00 € та 12,00 $"]) {
+      expect(paste(text), text).toEqual({ kind: "none" });
     }
   });
 });

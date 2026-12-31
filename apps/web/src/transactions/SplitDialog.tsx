@@ -4,12 +4,26 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ClipboardEvent,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { formatLocaleOf, formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, DateField, Icon, IconButton, Link, UnsavedDialog, useBeforeUnload } from "@willowsum/ui";
+import {
+  amountErrorText,
+  Button,
+  currencyPlaces,
+  DateField,
+  editAmount,
+  findAmountInPaste,
+  oneLine,
+  Icon,
+  IconButton,
+  Link,
+  UnsavedDialog,
+  useBeforeUnload,
+} from "@willowsum/ui";
 import type { Outcome } from "../auth/api.ts";
 import type { Failure } from "../auth/failure.ts";
 import { EXPRESSION_MAX_LENGTH, evaluate } from "./calc.ts";
@@ -52,6 +66,10 @@ interface Row {
   readonly text: string;
   /** FR 6: the unrounded value of the expression last worked out in this field; null once the field is typed in. */
   readonly exact: Decimal | null;
+  /** CMP-02@ds FR 12: the amount taken from a pasted text, said under the part. */
+  readonly pasted?: string | undefined;
+  /** Why the text of the field is no amount; shown on leaving it or after a paste, gone on typing. */
+  readonly bad?: "invalid" | "currency" | undefined;
 }
 
 function useDecimalComma(): boolean {
@@ -185,7 +203,10 @@ export function SplitDialog({
   // remainder of all parts goes to the first part (FR 6), whose field then shows it.
   const settle = (row: Row) => {
     const v = evaluate(row.text, comma);
-    if (v === null) return;
+    if (v === null) {
+      if (row.text.trim() !== "" && !row.bad) setRow(row.key, { bad: "invalid" });
+      return;
+    }
     setRows((old) => {
       const next = old.map((r) => (r.key === row.key ? { ...r, exact: v.abs() } : r));
       const exact = next.map((r) => r.exact ?? evaluate(r.text, comma));
@@ -202,6 +223,24 @@ export function SplitDialog({
           : r,
       );
     });
+  };
+
+  const paste = (key: number, e: ClipboardEvent<HTMLInputElement>) => {
+    const pasted = e.clipboardData.getData("text");
+    // The field is a calculator: a pasted expression («12,50*2») stays one. Two pasted cells are not one number.
+    const line = oneLine(pasted, "; ");
+    if (evaluate(line, comma) !== null) return;
+    const places = currencyPlaces(currency);
+    const found = findAmountInPaste(pasted, locale, places, currency);
+    if (!found) return;
+    e.preventDefault();
+    if (found.kind === "taken") {
+      const text = editAmount(locale, found.value, places);
+      setRow(key, { text, exact: null, pasted: text, bad: undefined });
+    } else {
+      const bad = found.kind === "currency" ? "currency" : "invalid";
+      setRow(key, { text: line, exact: null, pasted: undefined, bad });
+    }
   };
 
   // Escape closes; Tab stays inside the dialog (aria-modal).
@@ -305,11 +344,19 @@ export function SplitDialog({
                           inputMode="decimal"
                           autoComplete="off"
                           aria-label={t("tx.split.part.amount", { n: String(i + 1) })}
-                          aria-describedby={`${titleId}-calc`}
-                          aria-invalid={(row.text !== "" && values[i] === null) || undefined}
+                          aria-describedby={`${titleId}-calc${row.bad || row.pasted ? ` ${titleId}-part-${row.key}` : ""}`}
+                          aria-invalid={!!row.bad || (row.text !== "" && values[i] === null) || undefined}
                           maxLength={EXPRESSION_MAX_LENGTH}
                           value={row.text}
-                          onChange={(e) => setRow(row.key, { text: e.target.value, exact: null })}
+                          onChange={(e) =>
+                            setRow(row.key, {
+                              text: e.target.value,
+                              exact: null,
+                              pasted: undefined,
+                              bad: undefined,
+                            })
+                          }
+                          onPaste={(e) => paste(row.key, e)}
                           onBlur={() => settle(row)}
                           onKeyDown={(e) => {
                             if (e.key === "=" || e.key === "Enter") {
@@ -330,6 +377,19 @@ export function SplitDialog({
                           if (rows.length > PARTS_MIN) setRows((old) => old.filter((r) => r.key !== row.key));
                         }}
                       />
+                      <div className="tx-part-message" id={`${titleId}-part-${row.key}`} aria-live="polite">
+                        {row.bad ? (
+                          <span className="auth-field-error">
+                            <Icon name="warning" size={16} />
+                            <span>
+                              <b>{t("field.error.word")}</b>{" "}
+                              {amountErrorText(t, locale, currencyPlaces(currency), currency, row.bad)}
+                            </span>
+                          </span>
+                        ) : row.pasted ? (
+                          <span className="auth-hint">{t("field.amount.pasted", { value: row.pasted })}</span>
+                        ) : null}
+                      </div>
                     </li>
                   ))}
                 </ol>

@@ -487,6 +487,29 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     }
   });
 
+  it("CMP-02@ds AC34, AC35: «Сума» takes only the amount from a pasted text and says so; a text without one stays with the error and its example (FR 18)", async () => {
+    const { client } = api();
+    renderAt(FORM, client);
+    await screen.findByRole("combobox", { name: "Рахунок" });
+    const amount = screen.getByRole<HTMLInputElement>("textbox", { name: /^Сума/ });
+    const paste = (text: string) => fireEvent.paste(amount, { clipboardData: { getData: () => text } });
+    const under = () => plain(amount.closest(".auth-field")!.textContent);
+    paste("Абонплата 250,00 € щомісяця");
+    expect(amount.value).toBe("250,00");
+    expect(under()).toContain("Взято зі вставленого: 250,00");
+    paste("Абонплата за 2 місяці");
+    expect(amount.value).toBe("Абонплата за 2 місяці");
+    expect(under()).toContain("Помилка. Введіть суму числом, наприклад 1 200,50.");
+    expect(amount.getAttribute("aria-invalid")).toBe("true");
+    // Two pasted cells stay apart: never 48 250,00.
+    paste("48\t250,00");
+    expect(amount.value).toBe("48 / 250,00");
+    // Typed words are said the same way on saving.
+    fireEvent.change(amount, { target: { value: "сто" } });
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+    expect(under()).toContain("Введіть суму числом, наприклад 1 200,50.");
+  });
+
   it("BUD-07@poc FR 6: «Додати вручну» sends name, amount, frequency, anchor date, category, account, end date, type, «Підписка», «Змінна сума»", async () => {
     const { client, calls } = api({
       "POST /v1/recurring/payments": { status: 201, body: payment({ id: "p5", name: "Воля · інтернет" }) },

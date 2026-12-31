@@ -2164,8 +2164,18 @@ code {
 
 .tx-part {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--ws-space-2);
+  column-gap: var(--ws-space-2);
+}
+
+/* CMP-02@ds FR 12: what a part's amount took from a paste, or why it is no amount, on a line of its own. */
+.tx-part-message {
+  flex-basis: 100%;
+}
+
+.tx-part-message > * {
+  margin-block-start: var(--ws-space-1);
 }
 
 .tx-part-index {

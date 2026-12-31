@@ -500,6 +500,34 @@ describe("FIN-01@poc S-052 «Новий рахунок»", () => {
     expect(parseRate("3.555")).toBeNull();
   });
 
+  it("CMP-02@ds AC32, AC33: a pasted card leaves only its last 4 digits; two cards are not guessed", async () => {
+    await open(api().client);
+    await fillBasics("Картковий", "100", "UAH");
+    fireEvent.click(button("Далі"));
+    await waitFor(() => expect(shown().dataset["step"]).toBe("2"));
+    const input = field(/^Номер/) as HTMLInputElement;
+    const paste = (text: string) => fireEvent.paste(input, { clipboardData: { getData: () => text } });
+
+    // The field takes the paste itself: the browser never puts the full number into the input.
+    expect(paste("Картка 4111 1111 1111 1111 12/27")).toBe(false);
+    expect(input.value).toBe("1111");
+    expect(shown().textContent?.replace(/\s/g, " ")).toContain("останні 4 цифри картки 1111");
+    expect(document.body.innerHTML).not.toMatch(/4111\s?1111/);
+    // One thought is said once: the constant line gives way to the one about the paste.
+    expect(shown().textContent).not.toContain("Повний номер картки не вводьте");
+
+    expect(paste("4111 1111 1111 1111, 5555 5555 5555 4444")).toBe(false);
+    expect(input.value).toBe("1111");
+    expect(shown().textContent?.replace(/\s/g, " ")).toContain("Не вдалося вибрати один номер");
+    expect(document.body.innerHTML).not.toMatch(/5555\s?5555/);
+
+    // A card typed by hand is cut to its tail on leaving the field.
+    for (const value of ["4", "41"]) fireEvent.change(input, { target: { value } });
+    fireEvent.change(input, { target: { value: "4111111111111111" } });
+    fireEvent.blur(input);
+    expect(input.value).toBe("1111");
+  });
+
   it("FIN-01@poc FR 3: a retried «Додати рахунок» keeps its Idempotency-Key; a changed request takes a new one", async () => {
     let fail = true;
     const fake = api({

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@willowsum/i18n";
 import { Select } from "../select/Select.tsx";
+import { DateField } from "./DateField.tsx";
 import { AmountField, Field } from "./Field.tsx";
 
 afterEach(cleanup);
@@ -165,5 +166,76 @@ describe("CMP-02@ds: amounts typed and pasted", () => {
     expect(input.value).toBe("абвгдежзиклм");
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(errorOf(input)).toBe("Помилка. Поле «Пошук» задовге: 12 з 10 символів. Скоротіть його.");
+  });
+});
+
+function Dated({ spy, max }: { spy: (v: string) => void; max?: string }) {
+  const [value, setValue] = useState("2026-11-02");
+  return (
+    <DateField
+      label="Дата"
+      value={value}
+      today="2026-11-02"
+      max={max}
+      onChange={(v) => {
+        setValue(v);
+        spy(v);
+      }}
+    />
+  );
+}
+
+function setupDate(max?: string) {
+  const spy = vi.fn();
+  render(wrap(<Dated spy={spy} {...(max ? { max } : {})} />));
+  const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Дата" });
+  fireEvent.focus(input);
+  const box = () => input.closest<HTMLElement>(".ws-select")!;
+  const describedBy = () =>
+    norm(
+      (input.getAttribute("aria-describedby") ?? "")
+        .split(" ")
+        .map((id) => document.getElementById(id)?.textContent ?? "")
+        .join(" "),
+    );
+  return { input, spy, box, describedBy };
+}
+
+describe("CMP-02@ds: dates pasted", () => {
+  it("CMP-02@ds AC27: the date of a longer text is taken and the field says what it took", () => {
+    const { input, spy, describedBy } = setupDate();
+    paste(input, "Оплата до 10 грудня 2026, дякуємо");
+    fireEvent.blur(input);
+    expect(spy).toHaveBeenLastCalledWith("2026-12-10");
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(describedBy()).toContain("Взято зі вставленого: 10.12.2026");
+    expect(input.getAttribute("aria-invalid")).toBeNull();
+  });
+
+  it("CMP-02@ds AC29: two dates: the value stays and the error gives an example", () => {
+    const { input, spy, describedBy } = setupDate();
+    paste(input, "з 01.12.2026 по 31.12.2026");
+    fireEvent.blur(input);
+    expect(spy).not.toHaveBeenCalled();
+    expect(norm(input.value)).toContain("2 лист");
+    expect(describedBy()).toBe(
+      "Помилка. Не вдалося взяти одну дату зі вставленого. Введіть дату у форматі 02.11.2026.",
+    );
+  });
+
+  it("CMP-02@ds AC30: «31.02.2026» is refused", () => {
+    const { input, spy, describedBy } = setupDate();
+    paste(input, "31.02.2026");
+    expect(spy).not.toHaveBeenCalled();
+    expect(describedBy()).toBe("Помилка. Такої дати немає. Введіть дату у форматі 02.11.2026.");
+  });
+
+  it("CMP-02@ds AC30: a date after the field's last one is not taken", () => {
+    const { input, spy, describedBy } = setupDate("2026-11-02");
+    paste(input, "10.12.2026");
+    expect(spy).not.toHaveBeenCalled();
+    expect(describedBy()).toBe(
+      "Помилка. Дату 10.12.2026 вибрати не можна. Введіть дату не пізніше 02.11.2026.",
+    );
   });
 });

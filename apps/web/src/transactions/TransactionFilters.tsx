@@ -1,6 +1,14 @@
 import { useState } from "react";
 import { useI18n } from "@willowsum/i18n";
-import { Field, FilterBar, FilterChecks, FilterDateRange, FilterRow } from "@willowsum/ui";
+import {
+  amountErrorText,
+  Field,
+  FilterBar,
+  FilterChecks,
+  FilterDateRange,
+  FilterRow,
+  useAmountPaste,
+} from "@willowsum/ui";
 import {
   activeCount,
   chipsOf,
@@ -58,11 +66,20 @@ export function TransactionFilters({
   const { t, locale } = useI18n();
   const [draft, setDraft] = useState<Draft>(() => draftOf(filters));
   const [amountError, setAmountError] = useState(false);
+  const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  // Without digit grouping: `normalizeAmount` reads «1250,00» and «1250.00», not the English «1,250.00».
+  const plain = (text: string, value: string | null) =>
+    value === null ? text : value.replace(".", locale === "uk" ? "," : ".");
+  const fromPaste = useAmountPaste(null, 2, (text, v) => set({ amountFromText: plain(text, v) }));
+  const toPaste = useAmountPaste(null, 2, (text, v) => set({ amountToText: plain(text, v) }));
   const open = () => {
     setDraft(draftOf(filters));
     setAmountError(false);
+    fromPaste.clear();
+    toPaste.clear();
   };
-  const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const amountProblem = (text: string) =>
+    amountError && normalizeAmount(text) === null ? amountErrorText(t, locale, 2, null, "invalid") : null;
 
   const apply = (): boolean => {
     const from = normalizeAmount(draft.amountFromText);
@@ -166,21 +183,25 @@ export function TransactionFilters({
             label={t("tx.filter.from")}
             inputMode="decimal"
             value={draft.amountFromText}
-            onChange={(v) => set({ amountFromText: v })}
-            error={
-              amountError && normalizeAmount(draft.amountFromText) === null
-                ? t("tx.filter.amountError")
-                : null
-            }
+            onChange={(v) => {
+              fromPaste.clear();
+              set({ amountFromText: v });
+            }}
+            onPaste={fromPaste.onPaste}
+            note={fromPaste.note}
+            error={fromPaste.error ?? amountProblem(draft.amountFromText)}
           />
           <Field
             label={t("tx.filter.to")}
             inputMode="decimal"
             value={draft.amountToText}
-            onChange={(v) => set({ amountToText: v })}
-            error={
-              amountError && normalizeAmount(draft.amountToText) === null ? t("tx.filter.amountError") : null
-            }
+            onChange={(v) => {
+              toPaste.clear();
+              set({ amountToText: v });
+            }}
+            onPaste={toPaste.onPaste}
+            note={toPaste.note}
+            error={toPaste.error ?? amountProblem(draft.amountToText)}
           />
         </div>
       </FilterRow>

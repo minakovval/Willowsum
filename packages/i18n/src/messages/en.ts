@@ -370,7 +370,6 @@ export const en: Messages = {
   "tx.filter.from": "from",
   "tx.filter.to": "to",
   "tx.filter.contains": "contains",
-  "tx.filter.amountError": "Enter the amount as a number, for example 25.50",
   "tx.filter.chip.account": "Account: {name}",
   "tx.filter.chip.accounts": "Accounts: {count}",
   "tx.filter.chip.type": "Type: {value}",
@@ -2956,6 +2955,9 @@ export const en: Messages = {
   "date.format": "DD.MM.YYYY",
   "date.formatHint": "Format: DD.MM.YYYY",
   "date.incomplete": "Enter the full date: DD.MM.YYYY",
+  "date.paste.none": "No single date found in the pasted text. Enter the date like {example}.",
+  "date.paste.impossible": "There is no such date. Enter the date like {example}.",
+  "date.paste.late": "The date {value} cannot be chosen. Enter a date no later than {max}.",
   "gallery.select.title": "Select",
   "gallery.select.intro":
     "A native list for short lists of up to 8 items; «with search» for longer ones; the «labelled list button» for a single filter or page view. Arrows change the choice, Esc closes the list and returns the focus.",
@@ -3497,6 +3499,10 @@ export const en: Messages = {
   "newAccount.error.date": "Enter the date of the balance.",
   "newAccount.error.date.early": "The date cannot be earlier than 01.01.1900.",
   "newAccount.error.number": "Enter the last 4 characters, an IBAN or an account number (5–34 characters).",
+  "newAccount.number.pasted.card":
+    "Taken from the pasted text: the last 4 digits of the card, {last4}. The full number is not kept.",
+  "newAccount.error.number.pasted":
+    "No single number found. Enter the IBAN or only the last 4 digits of the card.",
   "newAccount.error.number.card": "We do not keep the full card number — enter only the last 4 digits.",
   "newAccount.error.rate": "Enter a rate from 0 to 100, with up to two decimal places.",
   "newAccount.error.monthly": "The payment must be greater than 0.",

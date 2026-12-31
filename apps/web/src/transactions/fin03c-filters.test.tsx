@@ -437,10 +437,23 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     expect(panel()).toBeTruthy();
     fireEvent.click(rowButton("Сума"));
     expect(plain(panel().querySelector(".ws-field-error")?.textContent)).toBe(
-      "Помилка. Введіть суму числом, наприклад 25,50",
+      "Помилка. Введіть суму числом, наприклад 1 200,50.",
     );
     expect(lists().length).toBe(before);
     expect(lastFilters()).toEqual([]);
+  });
+
+  it("CMP-02@ds AC34: «Сума від» takes only the amount from a pasted text, whatever its currency, says so and filters by it (FR 18)", async () => {
+    const { lastFilters } = open();
+    await loaded();
+    fireEvent.click(filtersButton());
+    fireEvent.click(rowButton("Сума"));
+    const from = within(panel()).getByRole<HTMLInputElement>("textbox", { name: "від" });
+    fireEvent.paste(from, { clipboardData: { getData: () => "Разом 1 250,00 грн з ПДВ 20%" } });
+    expect(from.value).toBe("1250,00");
+    expect(plain(panel().textContent)).toContain("Взято зі вставленого: 1 250,00");
+    apply();
+    await waitFor(() => expect(lastFilters()).toEqual(["amount.gte:1250.00"]));
   });
 
   it("filter panel: «Скинути все» removes every filter at once; the panel closes", async () => {
