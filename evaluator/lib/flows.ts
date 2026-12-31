@@ -107,6 +107,9 @@ export async function addAccount(page: Page, account: NewAccount): Promise<void>
   await page.getByRole("button", { name: "Додати рахунок" }).last().click();
 }
 
+/** FIN-03@PoC FR 31: the payee field of an expense. Temporary: «Контрагент» goes once «Отримувач» is in main. */
+export const EXPENSE_PAYEE_FIELD = /^(Отримувач|Контрагент)/;
+
 export interface NewExpense {
   amount: string;
   counterparty: string;
@@ -120,7 +123,7 @@ export async function addExpense(page: Page, expense: NewExpense): Promise<void>
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/Сума/).fill(expense.amount);
   await dialog.getByRole("button", { name: "Далі" }).click();
-  await dialog.getByRole("button", { name: /^Контрагент/ }).click();
+  await dialog.getByRole("button", { name: EXPENSE_PAYEE_FIELD }).click();
   await page.keyboard.type(expense.counterparty);
   await page.getByText(`Додати «${expense.counterparty}»`).click();
   await dialog.getByRole("button", { name: /^Категорія/ }).click();

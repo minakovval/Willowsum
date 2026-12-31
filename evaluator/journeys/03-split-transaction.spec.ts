@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  EXPENSE_PAYEE_FIELD,
   SONIA,
   addAccount,
   chooseDetailAction,
@@ -23,7 +24,7 @@ test("транзакція з поділом: «Leroy Merlin» −132,40 € н�
     await dialog.getByLabel(/Сума/).fill("132,40");
     await expect(dialog.getByRole("button", { name: "Додати транзакцію" })).toBeEnabled();
     await dialog.getByRole("button", { name: "Далі" }).click();
-    await dialog.getByRole("button", { name: /^Контрагент/ }).click();
+    await dialog.getByRole("button", { name: EXPENSE_PAYEE_FIELD }).click();
     await page.keyboard.type("Leroy Merlin");
     await page.getByText(/Додати «Leroy Merlin»/).click();
     await dialog.getByRole("button", { name: /^Категорія/ }).click();
