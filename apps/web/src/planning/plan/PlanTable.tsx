@@ -95,7 +95,7 @@ export function PlanTable({
 
   return (
     <div className="plan-scroll" role="region" aria-label={t("planning.plan.table")} tabIndex={0}>
-      <table className="plan-table">
+      <table className="plan-table ws-sticky-head">
         <thead>
           <tr>
             <th scope="col" className="plan-name">
