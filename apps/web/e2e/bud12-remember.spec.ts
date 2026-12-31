@@ -79,7 +79,7 @@ test("BUD-12@poc FR 14 e2e: «Запам'ятати» in an opened group confirm
       await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
     ).toBe(0);
     await toast.getByRole("button", { name: "Відмінити" }).click();
-    await expect(page.locator(".ws-toast")).toContainText("Скасовано");
+    await expect(page.locator(".ws-toast")).toContainText("Відмінено");
     await expect(queue.getByRole("button", { name: /групу «Сільпо/ })).toBeVisible();
     await expect
       .poll(async () => (await world.api<{ items: unknown[] }>("GET", "/v1/category-rules")).items.length)

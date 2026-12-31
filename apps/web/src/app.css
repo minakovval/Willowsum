@@ -32,8 +32,8 @@
 }
 
 /*
- * UX-09: header buttons stand on the title's line, not in the middle of the title and the subtitle. The negative block
- * margin centres a button, taller or shorter than that line, without moving any text.
+ * UX-09: header buttons stand on the title's line, not in the middle of the title and the subtitle. The offset centres a
+ * button, taller or shorter than that line, without moving any text.
  */
 .app-page-head,
 .accounts-head,
@@ -44,8 +44,9 @@
 .app-page-head > .app-page-actions,
 .accounts-head > .accounts-head-actions,
 .sug-head > .sug-head-actions {
+  position: relative;
+  inset-block-start: calc((var(--ws-text-heading-1-line) - var(--ws-control-md)) / 2);
   align-items: center;
-  margin-block: calc((var(--ws-text-heading-1-line) - var(--ws-control-md)) / 2);
 }
 
 .app-page-actions {

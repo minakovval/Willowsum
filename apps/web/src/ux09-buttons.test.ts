@@ -69,7 +69,7 @@ describe("UX-09 ux-guide 7.x: header buttons stand on the title's line", () => {
   it("the three page heads align to the top and centre the actions on the title line", () => {
     expect(css).toMatch(/\.app-page-head, \.accounts-head, \.sug-head \{ align-items: flex-start; \}/);
     expect(css).toMatch(
-      /\.app-page-head > \.app-page-actions, \.accounts-head > \.accounts-head-actions, \.sug-head > \.sug-head-actions \{ align-items: center; margin-block: calc\(\(var\(--ws-text-heading-1-line\) - var\(--ws-control-md\)\) \/ 2\); \}/,
+      /\.app-page-head > \.app-page-actions, \.accounts-head > \.accounts-head-actions, \.sug-head > \.sug-head-actions \{ position: relative; inset-block-start: calc\(\(var\(--ws-text-heading-1-line\) - var\(--ws-control-md\)\) \/ 2\); align-items: center; \}/,
     );
   });
 
