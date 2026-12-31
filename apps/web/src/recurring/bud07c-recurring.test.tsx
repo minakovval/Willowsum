@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { colors, contrastRatio } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
@@ -870,6 +873,34 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     const legend = document.querySelector(".rec-legend") as HTMLElement;
     const titles = [...legend.querySelectorAll(".rec-legend-group > .rec-label")].map((e) => e.textContent);
     expect(titles).toEqual(["Статус списання", "Зміна суми", "Стан платежу"]);
+  });
+
+  it("BUD-07@poc FR 9, guide 5.7: the amount of a day cell takes the small digits, on one line", () => {
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../app.css"), "utf8");
+    const rule = /\.rec-cal-cell > \.rec-cal-items > \.rec-cal-item > \.rec-cal-amount \{([^}]*)\}/.exec(
+      css,
+    )![1]!;
+    expect(rule).toContain("font-size: var(--ws-text-badge-size)");
+    expect(rule).toContain("white-space: nowrap");
+  });
+
+  it("BUD-07@poc FR 9: the legend names each status in plain words, with no placeholders", async () => {
+    renderAt(PAGE, statusApi().client);
+    await screen.findByRole("table");
+    const words = [...document.querySelectorAll(".rec-legend-group .ws-status-word")].map(
+      (e) => e.textContent,
+    );
+    for (const word of [
+      "Сплачено",
+      "Сплачено із запізненням",
+      "Очікується",
+      "Прострочено",
+      "Пропущено",
+      "Отримано",
+      "Дохід не надійшов",
+    ])
+      expect(words).toContain(word);
+    expect(words.join(" ")).not.toMatch(/дата|\bN\b|дн\./);
   });
 
   it("BUD-07@poc FR 9: the summary counts the overdue charges and lists the nearest ones of the 30 days", async () => {

@@ -178,17 +178,20 @@ function DayMore({
 /** FR 9: the legend has three groups: the status of a charge, the change of the amount, the state of the payment. */
 function Legend() {
   const { t } = useI18n();
-  const groups: { title: string; marks: { id: string; params?: Record<string, string | number> }[] }[] = [
+  const groups: {
+    title: string;
+    marks: { id: string; word?: string; params?: Record<string, string | number> }[];
+  }[] = [
     {
       title: t("recurring.legend.charge"),
       marks: [
-        { id: "d.paid", params: { date: t("recurring.legend.date") } },
-        { id: "d.paidLate", params: { date: t("recurring.legend.date") } },
+        { id: "d.paid", word: t("recurring.legend.paid") },
+        { id: "d.paidLate", word: t("recurring.legend.paidLate") },
         { id: "d.expected" },
-        { id: "d.overdue", params: { days: "N" } },
+        { id: "d.overdue", word: t("recurring.legend.overdue") },
         { id: "d.skipped" },
-        { id: "e.received", params: { date: t("recurring.legend.date") } },
-        { id: "e.missing", params: { days: "N" } },
+        { id: "e.received", word: t("recurring.legend.received") },
+        { id: "e.missing", word: t("recurring.legend.missing") },
       ],
     },
     {
@@ -209,7 +212,7 @@ function Legend() {
         <div key={g.title} className="rec-legend-group">
           <span className="rec-label">{g.title}</span>
           {g.marks.map((m) => (
-            <StatusMark key={m.id} id={m.id} params={m.params ?? {}} />
+            <StatusMark key={m.id} id={m.id} params={m.params ?? {}} word={m.word} />
           ))}
         </div>
       ))}
