@@ -70,6 +70,24 @@ function printedPlaces(cell: string, value: Decimal): number {
  * from the conversion. `balance` is the column named a running balance, null without one.
  */
 export function rateProofOf(cells: readonly (readonly string[])[], table: Table): RoleSet | null {
+  const proof = proofOf(cells, table);
+  return proof && { amount: proof.amount, balance: proof.balance };
+}
+
+/** The column the rate proves to hold the purchase of this amount, whatever its name says; null without a proof. */
+export function ratePurchaseOf(
+  cells: readonly (readonly string[])[],
+  table: Table,
+  amount: RoleSet["amount"],
+): number | null {
+  const proof = proofOf(cells, table);
+  return proof && proof.amount === amount ? proof.purchase : null;
+}
+
+function proofOf(
+  cells: readonly (readonly string[])[],
+  table: Table,
+): (RoleSet & { readonly purchase: number }) | null {
   const figures = [...table.figures.values()];
   const rates = figures.filter((figure) => isRate(table, figure));
   const balances = figures.filter((figure) => figure.sameAs === figure.column && namesBalance(figure));
@@ -152,5 +170,5 @@ export function rateProofOf(cells: readonly (readonly string[])[], table: Table)
     if (room.lte(size.times(MAX_DOUBT))) seen.add(base.toString());
   }
   if (times === over || seen.size < MIN_RATE_ROWS) return null;
-  return { amount: x.column, balance: balances[0]?.column ?? null };
+  return { amount: x.column, balance: balances[0]?.column ?? null, purchase: p.column };
 }

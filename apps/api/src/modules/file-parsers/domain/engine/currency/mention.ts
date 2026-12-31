@@ -146,3 +146,16 @@ export function headerKind(header: string): HeaderKind {
   const code = data.CONVERTED_HEADER.exec(name)?.[1];
   return code && isCurrencyCode(code.toUpperCase()) ? "converted" : null;
 }
+
+/**
+ * Whether a column name says a cashback or a reward and nothing of an operation or its money: such a column is never
+ * taken for the purchase. A name with both ideas is left as any other.
+ */
+export function namesCashback(header: string): boolean {
+  if (headerKind(header) !== null) return false;
+  const words = plain(header).toLowerCase().match(WORD) ?? [];
+  const starts = (stems: readonly string[]) =>
+    words.some((word) => stems.some((stem) => word.startsWith(stem)));
+  const says = starts(data.CASHBACK_STEMS) || words.join(" ").includes("cash back");
+  return says && !starts(data.OPERATION_STEMS);
+}

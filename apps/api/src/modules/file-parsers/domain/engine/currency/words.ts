@@ -223,6 +223,33 @@ export const PURCHASE_HEADERS: readonly string[] = [
   "waluta transakcji",
   "waluta operacji",
 ];
+/** The starts of the words of a cashback or a reward, a money beside the purchase that is never the purchase. */
+export const CASHBACK_STEMS: readonly string[] = [
+  "cashback",
+  "reward",
+  "bonus",
+  "кешбек",
+  "кешбэк",
+  "кэшбэк",
+  "кэшбек",
+  "бонус",
+];
+/** A name with one of these too speaks of an operation: it may head the purchase («Operation amount incl. cashback»). */
+export const OPERATION_STEMS: readonly string[] = [
+  ...["operation", "transaction", "purchase", "payment", "achat", "opération", "kauf", "umsatz"],
+  ...[
+    "compra",
+    "operación",
+    "transacc",
+    "acquisto",
+    "operazione",
+    "transazione",
+    "zakup",
+    "operacj",
+    "transakcj",
+  ],
+  ...["операц", "транзакц", "покупк", "оплат", "платеж", "платіж"],
+];
 export const CONVERTED_HEADER =
   /(?:^|\s)(?:sum|amount|total|сума|betrag|montant|importe)\s+(?:in|en|в|у)\s+([a-z]{3})(?![\p{L}])/u;
 
