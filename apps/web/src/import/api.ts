@@ -70,7 +70,7 @@ export const startParse = (
     }),
   );
 
-const flights = new WeakMap<ApiClient, Map<string, Promise<unknown>>>();
+let flights = new WeakMap<ApiClient, Map<string, Promise<unknown>>>();
 
 /**
  * One request for readers that ask the same thing at the same moment (the parts of the step row): a session has a
@@ -84,6 +84,12 @@ export function shared<T>(api: ApiClient, key: string, load: () => Promise<T>): 
   const started = load().finally(() => open.delete(key));
   open.set(key, started);
   return started;
+}
+
+/** A read asked from now on starts its own request: one sent before the change would answer with the old state. */
+export function forgetShared(): void {
+  // A forgotten request still removes itself from its own, dropped, map only.
+  flights = new WeakMap();
 }
 
 export const sharedBatch = (api: ApiClient, batchId: string) =>
