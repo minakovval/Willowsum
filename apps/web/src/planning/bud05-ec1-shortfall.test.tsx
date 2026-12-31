@@ -184,8 +184,10 @@ describe("BUD-05@poc EC1: the account balance fell below the envelopes on it", (
     expect(shownStep().dataset["step"]).toBe("1");
     expect(startField().value).toBe("700,00");
     expect(plain(shownStep().textContent)).toContain(
-      "стартову суму зменшено на 300,00 €, щоб конверти не перевищували залишок",
+      "Стартову суму зменшено на 300,00 €, щоб конверти не перевищували залишок.",
     );
+    // The field shows the new start amount: the hint does not repeat it.
+    expect(plain(shownStep().textContent)).not.toContain("стартова сума 700");
     expect(patches(fake)).toHaveLength(0);
     fireEvent.click(within(editDialog()).getByRole("button", { name: "Зберегти" }));
     await waitFor(() => expect(patches(fake)).toHaveLength(1));
@@ -263,7 +265,10 @@ describe("BUD-05@poc EC1: the account balance fell below the envelopes on it", (
     expect(labels[1]).not.toContain("бракуватиме");
     fireEvent.click(within(chooser).getByRole("button", { name: "Далі" }));
     await screen.findByRole("dialog", { name: "Змінити ціль" });
-    expect(plain(editDialog().textContent)).toContain("ще бракуватиме 300,00 €");
+    expect(plain(editDialog().textContent)).toContain(
+      "Стартову суму зменшено на 1 000,00 €, щоб конверти не перевищували залишок. Ще бракуватиме 300,00 €: поповніть рахунок або зменшіть інший конверт на ньому. Прогрес 0 %.",
+    );
+    expect(plain(editDialog().textContent)).not.toContain("стартова сума 0,00");
     expect(plain(startField().value)).toBe("0,00");
   });
 
@@ -273,8 +278,12 @@ describe("BUD-05@poc EC1: the account balance fell below the envelopes on it", (
       within(warningOf(await card("Відпустка в Італії"))!).getByRole("button", { name: "Зменшити конверт" }),
     );
     await screen.findByRole("dialog", { name: "Змінити ціль" });
-    await waitFor(() => expect(plain(editDialog().textContent)).toContain("ще бракуватиме 300,00 €"));
-    expect(editDialog().textContent).not.toContain("з іншої цілі");
+    await waitFor(() =>
+      expect(plain(editDialog().textContent)).toContain(
+        "Ще бракуватиме 300,00 €: поповніть рахунок. Прогрес",
+      ),
+    );
+    expect(editDialog().textContent).not.toContain("інший конверт");
   });
 
   it("BUD-05@poc EC1: «Скасувати» in the choice saves nothing; goals without a start amount are not offered, and with none to reduce only the warning shows", async () => {

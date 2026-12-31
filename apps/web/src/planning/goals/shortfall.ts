@@ -25,7 +25,7 @@ export interface ReduceOption {
   readonly left: Money;
 }
 
-const isEnvelopeOn = (g: Goal, accountId: string, currency: string) =>
+export const isEnvelopeOn = (g: Goal, accountId: string, currency: string) =>
   g.part.kind === "envelope" && g.part.accountId === accountId && g.target.currency === currency;
 
 /**

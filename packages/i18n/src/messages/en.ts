@@ -1790,8 +1790,11 @@ export const en: Messages = {
   "planning.goals.shortfall.option": "starting amount",
   "planning.goals.shortfall.next": "Next",
   "planning.goals.shortfall.reduced":
-    "starting amount reduced by {amount} so the envelopes do not exceed the balance",
-  "planning.goals.shortfall.left": "{amount} will still be missing",
+    "The starting amount is reduced by {amount} so the envelopes do not exceed the balance.",
+  "planning.goals.shortfall.left":
+    "{amount} will still be missing: top up the account or reduce another envelope on it.",
+  "planning.goals.shortfall.leftTopUp": "{amount} will still be missing: top up the account.",
+  "planning.goals.shortfall.progress": "Progress {percent} %.",
   "planning.goals.shortfall.leftOther": "{amount} will still be missing: take it from another goal",
   "planning.goals.new.error.taken":
     "This account is taken: it holds another goal’s separate account or envelopes",

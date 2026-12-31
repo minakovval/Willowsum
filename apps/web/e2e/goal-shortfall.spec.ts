@@ -132,7 +132,7 @@ test("BUD-05@poc EC1: the warning with the shortfall and «Зменшити ко
   await chooser.getByRole("button", { name: "Далі" }).click();
   const edit = page.getByRole("dialog", { name: "Змінити ціль" });
   await expect(edit.getByRole("textbox", { name: /^Стартова сума/ })).toHaveValue(/1\s265\s432,11/);
-  await expect(edit).toContainText("стартову суму зменшено на 1 234 567,89");
+  await expect(edit).toContainText("Стартову суму зменшено на 1 234 567,89");
   await page.screenshot({
     path: process.env["WS_SHOT_EDIT"] ?? "test-results/envelope-shortfall-edit-1280.png",
   });
@@ -145,9 +145,9 @@ test("BUD-05@poc EC1: with one goal to take from, «Змінити ціль» sa
   await page.goto("/#/planning/goals");
   await page.getByRole("region", { name: LONG }).getByRole("button", { name: "Зменшити конверт" }).click();
   const edit = page.getByRole("dialog", { name: "Змінити ціль" });
-  const line = edit.getByText(/ще бракуватиме 234\s567,89\s€/);
+  const line = edit.getByText(/Ще бракуватиме 234\s567,89\s€: поповніть рахунок\./);
   await expect(line).toBeVisible();
-  await expect(edit).not.toContainText("з іншої цілі");
+  await expect(edit).not.toContainText("інший конверт");
   await page.screenshot({
     path: process.env["WS_SHOT_ONE"] ?? "test-results/envelope-shortfall-one-1280.png",
   });
