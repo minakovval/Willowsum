@@ -277,7 +277,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
             </a>
             <Button label={t("rules.applyUncategorized")} onClick={() => void applyUncategorized()} />
             <Button
-              variant="primary"
+              variant="tonal"
               label={t("rules.new")}
               onClick={() => setOpen({ kind: "edit", rule: null })}
             />
@@ -381,15 +381,15 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
       <ConfirmDialog
         open={open.kind === "delete"}
         onClose={() => setOpen({ kind: "none" })}
-        title={t("rules.deleteTitle")}
-        text={
+        title={
           open.kind === "delete"
-            ? t("rules.deleteText", { rule: ruleText(t, locale, open.rule, refs.accounts) })
+            ? t("rules.deleteTitle", { rule: ruleText(t, locale, open.rule, refs.accounts) })
             : ""
         }
+        text={t("rules.deleteText")}
         closeLabel={t("shell.close")}
         cancelLabel={t("dialog.form.cancel")}
-        confirmLabel={t("rules.delete")}
+        confirmLabel={t("rules.deleteConfirm")}
         busyLabel={t("rules.deleting")}
         busy={busy}
         error={failure ? t("rules.error.action") : undefined}
