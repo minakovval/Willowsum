@@ -24,7 +24,7 @@ export function GoalLinks({ goal, accounts }: { goal: Goal; accounts: ReadonlyMa
   return (
     <>
       <section className="goal-links" aria-labelledby="goal-where">
-        <h3 id="goal-where" className="ws-text-label ws-muted">
+        <h3 id="goal-where" className="ws-text-heading-3">
           {t("planning.goals.links.title")}
         </h3>
         <dl className="goal-facts">
@@ -60,7 +60,7 @@ export function GoalLinks({ goal, accounts }: { goal: Goal; accounts: ReadonlyMa
         </dl>
       </section>
       <section className="goal-links" aria-labelledby="goal-history">
-        <h3 id="goal-history" className="ws-text-label ws-muted">
+        <h3 id="goal-history" className="ws-text-heading-3">
           {t("planning.goals.history.title")}
         </h3>
         {goal.contributions.length === 0 && !hasStart ? (

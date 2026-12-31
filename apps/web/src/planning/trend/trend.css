@@ -43,9 +43,6 @@
 
 .trend-title {
   margin: 0;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--ws-ink-muted);
 }
 
 .trend-tools {

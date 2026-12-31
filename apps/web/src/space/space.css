@@ -3,7 +3,6 @@
 .space-card {
   display: grid;
   gap: var(--ws-space-4);
-  padding: calc(var(--ws-space-4) + var(--ws-space-1)) var(--ws-space-5);
 }
 
 .space-actions {

@@ -204,7 +204,7 @@ function TrendScreenBody({ today }: { today: string }) {
       <section className="ws-card trend-card" aria-labelledby={`${group}-chart`}>
         <div className="trend-card-head">
           <div>
-            <h2 id={`${group}-chart`} className="ws-text-label trend-title">
+            <h2 id={`${group}-chart`} className="ws-text-heading-3 trend-title">
               {t("trend.card.title")}
             </h2>
             {ends ? (
@@ -278,7 +278,7 @@ function TrendScreenBody({ today }: { today: string }) {
 
       {months.length > 0 ? (
         <section className="ws-card trend-card" aria-labelledby={`${group}-table`}>
-          <h2 id={`${group}-table`} className="ws-text-label trend-title">
+          <h2 id={`${group}-table`} className="ws-text-heading-3 trend-title">
             {t("trend.table.title")}
           </h2>
           <p className="ws-muted trend-note">{t("trend.table.hint")}</p>

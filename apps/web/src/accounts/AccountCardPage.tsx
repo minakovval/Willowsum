@@ -397,7 +397,7 @@ function BalanceCard({
     <section className="ws-card acard-balance" aria-labelledby={titleId}>
       <header className="acard-card-head">
         <div>
-          <h2 id={titleId} className="ws-label">
+          <h2 id={titleId} className="ws-text-heading-3">
             {t("accountCard.balance.title")}
           </h2>
           {day ? (
@@ -486,7 +486,7 @@ function InfoCard({ account: a }: { account: AccountDetail }) {
   return (
     <section className="ws-card acard-info" aria-labelledby={titleId}>
       <header className="acard-card-head">
-        <h2 id={titleId} className="ws-label">
+        <h2 id={titleId} className="ws-text-heading-3">
           {t("accountCard.info.title")}
         </h2>
         <IconLink
@@ -521,7 +521,7 @@ function TransactionsCard({ accountId }: { accountId: string }) {
     <section className="ws-card acard-tx" aria-labelledby={titleId}>
       <header className="acard-card-head">
         <div>
-          <h2 id={titleId} className="ws-label">
+          <h2 id={titleId} className="ws-text-heading-3">
             {t("accountCard.tx.title")}
           </h2>
           {state.kind === "ready" && state.data.count > 0 ? (
@@ -598,7 +598,7 @@ function RecurringCard({ accountId }: { accountId: string }) {
     <section className="ws-card acard-recurring" aria-labelledby={titleId}>
       <header className="acard-card-head">
         <div>
-          <h2 id={titleId} className="ws-label">
+          <h2 id={titleId} className="ws-text-heading-3">
             {t("accountCard.recurring.title")}
           </h2>
           {state.kind === "ready" && state.data.length > 0 ? (
@@ -652,7 +652,7 @@ function GoalsCard({ accountId }: { accountId: string }) {
     >
       <header className="acard-card-head">
         <div>
-          <h2 id={titleId} className="ws-label">
+          <h2 id={titleId} className="ws-text-heading-3">
             {t("accountCard.goals.title")}
           </h2>
           {state.kind === "ready" ? (

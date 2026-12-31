@@ -64,7 +64,7 @@ export function AccountGroup({
     <section className="ws-card accounts-group" aria-labelledby={titleId}>
       <header className="accounts-group-head">
         <div>
-          <h2 id={titleId} className="ws-label">
+          <h2 id={titleId} className="ws-text-heading-3">
             {t(group === "cash" ? "accounts.group.cash" : "accounts.group.credit")}
           </h2>
           <p className="accounts-caption ws-muted">
