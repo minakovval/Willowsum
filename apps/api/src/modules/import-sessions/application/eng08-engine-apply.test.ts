@@ -629,3 +629,27 @@ describe("IMP-08@main-flows FR 8: the balance of a new account from the balances
     expect(offer).toBeNull();
   });
 });
+
+describe("IMP-08@main-flows FR 8: a file with a «pending» row", () => {
+  const states = {
+    tables: {
+      "1": {
+        states: [
+          { value: "Completed", meaning: "passed" },
+          { value: "Pending", meaning: "pending" },
+        ],
+      },
+    },
+  } as EngineAnswers;
+
+  it("IMP-08@main-flows FR 8: the balance beside the pending row is in no chain — nothing is offered", async () => {
+    const text = table([
+      ["Date", "Description", "Amount", "Currency", "Balance", "Status"],
+      ...rows.map(([date, shop, amount, balance]) => [date!, shop!, amount!, "EUR", balance!, "Completed"]),
+      ["21.05.2026", "Late shop", "-50.00", "EUR", "1012.00", "Pending"],
+    ]);
+    const got = await read({ text, answers: states });
+    expect.soft(got.engine!.open).toEqual([]);
+    expect(suggestedBalanceOf(got.review, [])).toBeNull();
+  });
+});

@@ -183,6 +183,8 @@ function closingOfRows(
   if (holds === "debt" || tables.length !== 1 || status.groups.length !== 1 || entered?.closing) return null;
   // A row nobody read may stand after the last balance.
   if (unplaced.length > 0 || report.some((line) => line.class === "unrecognised")) return null;
+  // IMP-01@engine FR 3: a «pending» row's balance is not in the chain, yet the row is written to the account.
+  if (tables[0]!.operations.some(({ pending }) => pending)) return null;
   const [group] = status.groups as [EngineReading["status"]["groups"][number]];
   if (group.status !== "unverified" || group.reason !== "not-covered") return null;
   const chain = group.checks.find(({ kind }) => kind === "balance-chain");
