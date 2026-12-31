@@ -98,6 +98,8 @@ export interface FigureRecord {
   readonly balance: Decimal | null;
   readonly dated: boolean;
   readonly pending: boolean;
+  /** ENG-06 FR 3: the printed date and time, where the record has one. */
+  readonly moment?: string | undefined;
 }
 
 export type Finding =
@@ -237,6 +239,15 @@ export function findFigures(records: readonly FigureRecord[], hasBalanceColumn: 
   let proven = false;
   // The last printed balance and the amount of its own record.
   let last = { balance: ZERO, own: ZERO };
+  // ENG-06 FR 3: rows of one moment may be listed in another order than their balances follow. After a link that fails
+  // among them, the last printed balance may not be the one the run ends on: it proves nothing until a later link holds.
+  let shuffled = false;
+
+  /** A neighbour is printed with the same date and time. */
+  const tied = (at: number): boolean => {
+    const moment = records[at]!.moment;
+    return moment !== undefined && (records[at - 1]?.moment === moment || records[at + 1]?.moment === moment);
+  };
 
   /** The printed balances fit with this amount among the operations, the file running either way. */
   const fitsAsOperation = ({ amount, balance }: FigureRecord, next: Below | null): boolean => {
@@ -273,7 +284,7 @@ export function findFigures(records: readonly FigureRecord[], hasBalanceColumn: 
       free &&
       wording === "maybe-balance" &&
       amount &&
-      (amount.isNegative() || between || !expected?.equals(amount))
+      (amount.isNegative() || between || shuffled || !expected?.equals(amount))
     ) {
       finding = "balance-or-operation";
     } else if (free && /^(?:maybe-)?balance$/.test(wording)) {
@@ -301,6 +312,8 @@ export function findFigures(records: readonly FigureRecord[], hasBalanceColumn: 
         const without =
           !amount.isZero() &&
           !record.pending &&
+          !tied(at) &&
+          !shuffled &&
           proven &&
           expected !== null &&
           (balance !== null
@@ -333,6 +346,9 @@ export function findFigures(records: readonly FigureRecord[], hasBalanceColumn: 
     else if (printed !== null) {
       const step = expected !== null && !isBalance && amount !== null ? expected.plus(amount) : null;
       proven = isBalance || (step?.equals(printed) ?? false);
+      if (isBalance) shuffled = false;
+      else if (tied(at)) shuffled ||= step !== null && !proven;
+      else if (proven) shuffled = false;
       expected = printed;
       last = { balance: printed, own: isBalance ? ZERO : (amount ?? ZERO) };
     } else if (expected !== null && amount !== null) expected = expected.plus(amount);

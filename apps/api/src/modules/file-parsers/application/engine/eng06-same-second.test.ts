@@ -237,6 +237,27 @@ describe("ENG-06@engine FR 3: operations of one printed date and time", () => {
   }
 });
 
+describe("ENG-06@engine FR 3: two lines of one second with one balance", () => {
+  // The amounts above sum to 165.20; the row that takes it away and the row that brings it back share a second.
+  const amounts = [10000, -500, 2000, -700, 1500, -300, 800, -1200, 4400, -90, 610, -16520, 16520];
+  const ops = account(amounts, [11, 12]);
+  const back = ops.at(-1)!;
+  const missing = ops.filter((op) => op.amount !== -16520);
+
+  it("ENG-06@engine FR 3: the row that equals the sum above stays an operation when a row is missing", () => {
+    // With a row missing the columns are not proven by themselves: the person names them.
+    const answers = {
+      tables: {
+        "2": { roles: { amount: 2, balance: 3 }, direction: [{ field: "table", value: "as-marked" }] },
+      },
+    } as const;
+    const reading = read(printed(missing), answers);
+    expect(reading.tables.flatMap((table) => table.operations).map((o) => o.text)).toContain(back.name);
+    expect(reading.status.status).not.toBe("verified");
+    expect(read(printed(ops)).status.status).toBe("verified");
+  });
+});
+
 /** A small seeded generator (mulberry32), so a failure repeats. */
 function random(seed: number) {
   let state = seed >>> 0;
@@ -276,11 +297,7 @@ function statement(seed: number) {
   }
   const layout: Layout = { newestFirst: r.chance(2), unsigned: r.chance(2), before: r.chance(4) };
   const ops = account(amounts, twins);
-  // Two neighbouring lines with one balance: the ledger may read the second as a total (ENG-02 FR 3), before any order
-  // is looked for. Such a statement is left out.
-  const shown = order.map((at) => ops[at]!.balance - (layout.before ? ops[at]!.amount : 0));
-  const total = shown.some((value, i) => i > 0 && value === shown[i - 1]);
-  return { r, ops, order, layout, total };
+  return { r, ops, order, layout };
 }
 
 const RUNS = Number(process.env.PROPERTY_RUNS ?? 150);
@@ -294,8 +311,7 @@ describe("ENG-06@engine FR 3: random statements with shuffled runs of one second
       let passed = 0;
       let left = 0;
       for (let seed = 1; seed <= RUNS; seed++) {
-        const { ops, order, layout, total } = statement(seed);
-        if (total) continue;
+        const { ops, order, layout } = statement(seed);
         const reading = read(printed(ops, { ...layout, order }));
         const straight = read(printed(ops, layout));
         const truth = new Map(ops.map((op) => [op.name, op.amount]));
@@ -337,8 +353,7 @@ describe("ENG-06@engine FR 3: random statements with shuffled runs of one second
     { timeout: Math.max(60_000, RUNS * 100) },
     () => {
       for (let seed = 1; seed <= RUNS; seed++) {
-        const { r, ops, order, layout, total } = statement(seed);
-        if (total) continue;
+        const { r, ops, order, layout } = statement(seed);
         const spoiled = r.below(ops.length);
         const removed = r.chance(2);
         const made = removed
@@ -347,9 +362,7 @@ describe("ENG-06@engine FR 3: random statements with shuffled runs of one second
         const kept = (all: readonly number[]) => (removed ? all.filter((at) => at !== spoiled) : all);
         const reading = read(printed(made, { ...layout, order: kept(order) }));
         const straight = read(printed(made, { ...layout, order: kept([...ops.keys()]) }));
-        // A line the ledger reads as a total is no operation in any order of the file: such a reading says nothing here.
-        const rows = reading.tables.flatMap((table) => table.operations).length;
-        if (reading.status.status === "verified" && rows === kept(order).length)
+        if (reading.status.status === "verified")
           expect(straight.status.status, `seed ${seed}`).toBe("verified");
       }
     },

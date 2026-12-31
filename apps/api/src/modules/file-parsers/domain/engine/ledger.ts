@@ -415,6 +415,7 @@ function figuresOf(
       balance: row.balance,
       dated: row.date !== null,
       pending: row.pending,
+      moment: layout.moments?.get(index),
     });
   }
   return findFigures(records, layout.balanceColumn !== null);

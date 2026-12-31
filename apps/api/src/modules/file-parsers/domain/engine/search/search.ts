@@ -404,6 +404,9 @@ function ledgerOf(cells: SearchInput["cells"], layout: TableLayout, table: Table
     doubtfulHeaders: shifted(layout.doubtfulHeaders ?? new Set()),
     firstRecord: layout.firstRecord - from,
     lastRecord: layout.lastRecord - from,
+    moments: new Map(
+      [...moments].flatMap(([record, moment]) => (moment === undefined ? [] : [[record - from, moment]])),
+    ),
   });
   return {
     ...ledger,
