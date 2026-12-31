@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { Icon, type IconName } from "../icons/Icon.tsx";
 import { isAllowed, StateActionButton, type StateAction } from "./StateAction.tsx";
 
@@ -19,6 +19,10 @@ export interface EmptyStateProps {
   secondary?: StateAction;
   /** The level of the title: 2 on a page area, 3 in a widget (the default follows `placement`). */
   headingLevel?: 1 | 2 | 3;
+  /** Choices that stand before the actions (the templates of «Цілі»). */
+  children?: ReactNode;
+  /** A small line under the actions (the file formats of an import). */
+  note?: string | undefined;
 }
 
 /**
@@ -34,6 +38,8 @@ export function EmptyState({
   primaryVariant = "primary",
   secondary,
   headingLevel,
+  children,
+  note,
 }: EmptyStateProps) {
   const id = useId();
   const Heading = `h${headingLevel ?? (placement === "area" ? 2 : 3)}` as "h1" | "h2" | "h3";
@@ -56,7 +62,9 @@ export function EmptyState({
         {title}
       </Heading>
       <p className="ws-state-text">{text}</p>
+      {children}
       {actions.length > 0 ? <div className="ws-state-actions">{actions}</div> : null}
+      {note ? <p className="ws-state-text">{note}</p> : null}
     </section>
   );
 }

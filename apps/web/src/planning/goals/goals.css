@@ -258,7 +258,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(calc(var(--ws-space-8) * 2.5), 1fr));
   gap: var(--ws-space-3);
-  margin: 0;
+  margin: var(--ws-space-4) 0 0;
   padding: 0;
   list-style: none;
   inline-size: 100%;

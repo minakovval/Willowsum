@@ -324,7 +324,7 @@ export const uk = {
   "tx.summary.noRate.other": "без {count} запису: немає курсу",
   "tx.empty.title": "Транзакцій ще немає",
   "tx.empty.body":
-    "Завантажте виписки банків або свою таблицю. Рахунки й категорії ми створимо з файлів — нічого не треба готувати заздалегідь.",
+    "Транзакції з’являться з виписок банків чи вашої таблиці, а рахунки й категорії створяться з них самі.",
   "tx.empty.add": "Додати вручну",
   "tx.noResults.title": "Нічого не знайдено",
   "tx.noResults.search": "Немає транзакцій «{query}». Спробуйте змінити або скинути фільтри.",
@@ -857,7 +857,8 @@ export const uk = {
   "txDetail.delete.confirm": "Видалити транзакцію",
   "txDetail.delete.busy": "Видаляємо…",
   "txHistory.back": "Назад до транзакції",
-  "txHistory.empty": "Змін ще немає.",
+  "txHistory.empty": "Змін ще немає",
+  "txHistory.emptyBody": "Тут буде видно, хто й коли змінював транзакцію.",
   "txHistory.truncated": "Показано лише останні {count} змін.",
   "txHistory.error": "Не вдалося завантажити історію змін.",
   "txHistory.actor.you": "Ви",
@@ -997,7 +998,6 @@ export const uk = {
   "debts.subtitle.plan": "Сценарій «а що, якщо» — платежі не виконуються, дані зобов’язання не змінюються",
   "debts.subtitle.strategy": "Як розподілити одну суму на всі борги · мінімальні платежі фіксовані",
   "debts.subtitle.progress": "Щомісяця — скільки погашено і чи йдете за планом",
-  "debts.subtitle.empty": "Кредитів, кредитних карток і позик ще немає",
   "debts.empty.title": "Боргів не додано",
   "debts.empty.body":
     "Кредити, кредитні картки й позики — це рахунки типу «Кредит» і «Кредитна картка» в «Гроші › Рахунки»",
@@ -1135,7 +1135,7 @@ export const uk = {
   // GRID-04@PoC EC1, EC2: the empty states of «Бюджет» and «Цілі» (boards PocPlanBudgetEmpty, PocPlanGoalsEmpty)
   "planning.budget.empty.title": "Бюджету ще немає",
   "planning.budget.empty.body":
-    "Бюджет показує, скільки можна витратити до кінця місяця і скільки лишилось у кожній категорії. Ліміти можна запропонувати за середніми витратами останніх 3 місяців або задати з нуля.",
+    "Бюджет показує, скільки можна витратити до кінця місяця і скільки лишилось у кожній категорії.",
   // BUD-02@PoC d), S-121 / S-289: the budget screen (variants of the agent, need approval: board PocPlanBudgetTexts)
   "planning.budget.month.01": "Січень",
   "planning.budget.month.02": "Лютий",
@@ -1204,6 +1204,7 @@ export const uk = {
   "planning.plan.locked.minimum": "Мінімальний платіж береться з умов боргу.",
   "planning.plan.cell": "{row}, {month}",
   "planning.plan.empty.title": "План ще не заповнено",
+  "planning.plan.empty.body": "План показує ліміти витрат за категоріями на місяці наперед.",
   "planning.plan.empty.action": "Заповнити вручну",
   "planning.plan.error.title": "Помилка. Не вдалося завантажити план",
   "planning.plan.error.past": "Минулий місяць змінити не можна",
@@ -3224,7 +3225,8 @@ export const uk = {
   "accountMemory.confirmed": "Підтверджено {date} · колонок: {count}",
   "accountMemory.intro":
     "Запам’ятали з файлу й ваших відповідей. У наступному файлі підставимо це на картку, а ви підтвердите. Мовчки не застосовуємо.",
-  "accountMemory.empty": "Про файли цього рахунку ще нічого не запам’ятали.",
+  "accountMemory.empty": "Про файли цього рахунку ще нічого не запам’ятали",
+  "accountMemory.emptyBody": "Відповіді про колонки з’являться тут після імпорту виписки в цей рахунок.",
   "accountMemory.error": "Не вдалося показати запам’ятоване.",
   "accountMemory.change": "Змінити",
   "accountMemory.done": "Готово",
@@ -4060,6 +4062,7 @@ export const uk = {
   "rules.note":
     "Правила, які ви створюєте з деталі транзакції чи з «До розбору» («Запам’ятати: Сільпо → Продукти»), з’являються тут. Зміна правила діє на нові транзакції; до наявних — лише якщо ви підтвердите.",
   "rules.empty": "Правил ще немає",
+  "rules.emptyBody": "Правила самі призначають категорію новим транзакціям.",
   "rules.noResults": "Правил за цим запитом немає",
   "rules.load.error": "Не вдалося завантажити правила",
   "rules.retry": "Спробувати ще раз",

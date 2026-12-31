@@ -175,20 +175,18 @@ function BudgetPageBody({ today }: { today: string }) {
                 <Skeleton variant="row" lines={6} />
               </section>
             ) : data.kind === "none" ? (
-              <PlanEmpty icon={BUDGET.icon} page="budget">
-                <div className="bud-wiz-cta">
-                  <Button
-                    variant="primary"
-                    href={hrefFor(childPath("budgetNew"))}
-                    label={t("planning.budget.wizard.method.spending")}
-                  />
-                  <Button
-                    variant="secondary"
-                    href={hrefFor(`${childPath("budgetNew")}?method=zero`)}
-                    label={t("planning.budget.wizard.method.zero")}
-                  />
-                </div>
-              </PlanEmpty>
+              <PlanEmpty
+                icon={BUDGET.icon}
+                page="budget"
+                primary={{
+                  label: t("planning.budget.wizard.method.spending"),
+                  href: hrefFor(childPath("budgetNew")),
+                }}
+                secondary={{
+                  label: t("planning.budget.wizard.method.zero"),
+                  href: `${hrefFor(childPath("budgetNew"))}?method=zero`,
+                }}
+              />
             ) : data.kind === "before" ? (
               <section className="ws-card bud-card">
                 <p role="status">{t("planning.budget.beforeStart")}</p>

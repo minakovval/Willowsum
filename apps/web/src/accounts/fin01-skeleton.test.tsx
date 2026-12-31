@@ -29,9 +29,11 @@ describe("«Рахунки» skeleton (Е-5 rule 5)", () => {
     expect(grid?.querySelectorAll(".accounts-group .ws-skeleton-row").length).toBeGreaterThan(0);
   });
 
-  it("FIN-01@poc «Стани інтерфейсу» loading: one announcement «Завантаження»; the shapes are hidden from screen readers", () => {
+  it("FIN-01@poc «Стани інтерфейсу» loading: one announcement «Завантаження»; the shapes are hidden from screen readers", async () => {
     renderAt("#/money/accounts", fakeApi({ "GET /v1/accounts": pending }).client);
-    expect(screen.getAllByRole("status").filter((s) => s.textContent === "Завантаження")).toHaveLength(1);
+    await waitFor(() =>
+      expect(screen.getAllByRole("status").filter((s) => s.textContent === "Завантаження")).toHaveLength(1),
+    );
     for (const card of document.querySelectorAll(".accounts-loading .accounts-skeleton")) {
       expect(card.getAttribute("aria-hidden")).toBe("true");
     }
