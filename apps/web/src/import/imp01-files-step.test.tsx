@@ -521,3 +521,36 @@ describe("IMP-01@main-flows FR 7, AC8: «Почати заново» and «Ви�
     await waitFor(() => expect(window.location.hash).toBe(`#/import?account=${SAVINGS}`));
   });
 });
+
+describe("IMP-01@main-flows FR 9 (guide 8.2): the step says that nothing is written yet", () => {
+  const UK = "Нічого ще не записано: це станеться лише після «Застосувати».";
+  const opened = (over: Record<string, unknown>) =>
+    api({
+      "GET /v1/import/batches/{b}": {
+        status: 200,
+        body: { ...batch("parsed", 1), ...over, fileList: [file(F1, "a.csv")] },
+      },
+      [`GET ${PARSE}`]: { status: 200, body: view([parsed(F1)]) },
+    });
+
+  it("IMP-01@main-flows FR 9: the empty step says it, naming «Застосувати»", async () => {
+    renderAt("#/import", api().client);
+    expect(await screen.findByText(UK)).toBeTruthy();
+  });
+
+  it("IMP-01@main-flows FR 9: a draft opened by its address says it too", async () => {
+    open(opened({}));
+    await screen.findByText("a.csv");
+    expect(screen.getByText(UK)).toBeTruthy();
+  });
+
+  it.each([
+    ["applied", { state: "applied" }],
+    ["rolled back", { state: "rolled-back" }],
+    ["being applied", { applying: true }],
+  ])("IMP-01@main-flows FR 9: an import that is %s does not say it", async (_name, over) => {
+    open(opened(over));
+    await screen.findByText("a.csv");
+    expect(screen.queryByText(UK)).toBeNull();
+  });
+});

@@ -59,8 +59,10 @@ export function ReimportCompare(props: {
   /** No `onApply` — the comparison is part of «Перевірка», whose own «Застосувати» applies it. */
   onApply?: () => void;
   applyError?: string | null;
+  /** The decisions are applied: the comparison no longer says that nothing is written. */
+  written?: boolean;
 }) {
-  const { shown, counts, books, choices, status, onChoose, busy, onApply, applyError } = props;
+  const { shown, counts, books, choices, status, onChoose, busy, onApply, applyError, written } = props;
   const { t, locale } = useI18n();
   const [pill, setPill] = useState<Pill>("all");
   const listed = pillRows(shown, pill);
@@ -216,6 +218,7 @@ export function ReimportCompare(props: {
           same: String(status.same),
         })}
       </p>
+      {written ? null : <p className="imp-note">{t("import.notWritten")}</p>}
       {applyError ? (
         <p role="alert" className="ws-error-text">
           {applyError}

@@ -4854,6 +4854,7 @@ export const en: Messages = {
   "importCat.none.title": "The files have no categories of yours",
   "importCat.none.text": "This step is not needed: go on.",
   "import.files.title": "Your files · {count}",
+  "import.notWritten": "Nothing has been written yet: that happens only after “Apply”.",
   "import.files.text":
     "Chosen together in the picker or dropped on the screen. Parsing started at once; you can add files until “Next”.",
   "import.drop.more": "More files? Drop them here or anywhere on the screen · several at once · CSV, XLSX",

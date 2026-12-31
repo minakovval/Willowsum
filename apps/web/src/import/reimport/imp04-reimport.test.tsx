@@ -571,3 +571,24 @@ describe("IMP-04@main-flows FR 4: failures and the texts", () => {
     expect(screen.getByRole("button", { name: "Apply" })).toBeTruthy();
   });
 });
+
+describe("IMP-04@main-flows FR 3 (guide 8.2): the comparison says that nothing is written yet", () => {
+  const UK = "Нічого ще не записано: це станеться лише після «Застосувати».";
+  const EN = "Nothing has been written yet: that happens only after “Apply”.";
+
+  it("IMP-04@main-flows FR 3: it stands by the line under the table and goes once the decisions are applied", async () => {
+    const api = space();
+    show(api);
+    await screen.findByRole("tablist");
+    expect(screen.getByText(UK)).toBeTruthy();
+    await act(async () => screen.getByRole("button", { name: "Застосувати" }).click());
+    await screen.findByTestId("reimport-applied");
+    expect(screen.queryByText(UK)).toBeNull();
+  });
+
+  it("IMP-04@main-flows FR 3: in English", async () => {
+    show(space(), "en");
+    await screen.findByRole("tablist");
+    expect(screen.getByText(EN)).toBeTruthy();
+  });
+});

@@ -164,6 +164,7 @@ export function ReimportScreen(props: {
         busy={busy}
         onApply={() => void apply()}
         applyError={applyError}
+        written={applied !== null}
       />
     </>
   );
