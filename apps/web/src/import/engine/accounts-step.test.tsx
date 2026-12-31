@@ -45,6 +45,7 @@ const HINTED = row(F1, "synthetic-report", {
     { currency: "EUR", count: 4 },
   ],
 });
+const HINTED_SECOND = row(F2, "synthetic-report", { currencyHints: ["UAH"], currencyHintColumn: COLUMN });
 const account = {
   id: ACC1,
   kind: "current",
@@ -183,7 +184,9 @@ describe("IMP-08@main-flows FR 22: «Рахунки» asks each thing once", () 
   it("IMP-08@main-flows AC64: in an empty space only the currency is asked, the header's one selected and explained", async () => {
     renderAt(at, api().client);
     const one = await card("synthetic-report");
-    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("У якій валюті цей рахунок?");
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
+      "У якій валюті цей рахунок? *, обов’язкове поле",
+    );
     expect(one.getByText(/^26\sоперацій, .*2026/)).toBeTruthy();
     expect(radio(/^Гривня\s\(UAH\)\s*є\sв\sназві\sколонки\sсуми/).getAttribute("aria-checked")).toBe("true");
     expect(radio(/^Євро\s\(EUR\)\s*є\sу\s4\sпокупках/).getAttribute("aria-checked")).toBe("false");
@@ -325,5 +328,79 @@ describe("IMP-08@main-flows FR 22: «Рахунки» asks each thing once", () 
     await userEvent.click(next());
     expect(await screen.findByText("не вдалося зберегти рішення", { exact: false })).toBeTruthy();
     expect(left()).toBe(false);
+  });
+});
+
+/** The findings of the screen review of the step (IMP-08@main-flows FR 6, FR 8, FR 22). */
+describe("IMP-08@main-flows FR 22: the screen review of «Рахунки»", () => {
+  const text = () => document.body.textContent?.replace(/\s+/g, " ") ?? "";
+  const bought = [{ currency: "EUR", count: 4 }];
+
+  it.each([
+    ["purchases", bought, "У файлі не названо валюти рахунку. Валюти нижче є лише в окремих покупках."],
+    ["no purchases", [], "У файлі не названо валюти рахунку."],
+  ])(
+    "IMP-08@main-flows AC66: with %s the card says the file names no account currency",
+    async (_, list, said) => {
+      renderAt(at, api({ rows: [row(F1, "synthetic-report", { purchaseCurrencies: list })] }).client);
+      const one = await card("synthetic-report");
+      const note = one.getByText(said);
+      const group = one.getByRole("radiogroup", { hidden: true });
+      expect(note.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(screen.getByText("Виберіть валюту рахунку «\u2068synthetic-report\u2069»")).toBeTruthy();
+    },
+  );
+
+  it("IMP-08@main-flows FR 8: while nothing is chosen the footer says so, and the reason says what to choose", async () => {
+    renderAt(at, api({ accounts: [account] }).client);
+    await card("synthetic-report");
+    expect(screen.getByText("Рахунок ще не вибрано")).toBeTruthy();
+    expect(text()).not.toContain("Нових рахунків не буде");
+    expect(screen.getByText("Виберіть, куди додати операції з «\u2068synthetic-report\u2069»")).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows FR 8: of several files with nothing chosen the footer speaks of accounts", async () => {
+    renderAt(at, api({ accounts: [account], rows: [row(F1, "first"), row(F2, "second")] }).client);
+    await card("second");
+    expect(screen.getByText("Рахунки ще не вибрано")).toBeTruthy();
+    expect(screen.getByText("Лишилось вибрати: \u2068first\u2069; \u2068second\u2069")).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows AC67: the answer is one line above the currency, the balance is optional and says why", async () => {
+    renderAt(at, api({ accounts: [account] }).client);
+    const one = await card("synthetic-report");
+    expect(one.getByText("Який це рахунок?")).toBeTruthy();
+    expect(text()).toContain("Поля з * обов’язкові.");
+    await userEvent.click(one.getByRole("button", { name: "Створити рахунок" }));
+    const answer = one.getByText("Ваша відповідь:", { exact: false }).parentElement!;
+    expect(answer.classList.contains("imp-card-line")).toBe(true);
+    const question = one.getByText("У якій валюті цей рахунок?");
+    expect(answer.compareDocumentPosition(question) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(question.parentElement!.textContent).toContain("*, обов’язкове поле");
+    const field = one.getByRole("textbox");
+    expect(field.getAttribute("aria-required")).toBeNull();
+    expect(
+      one.getByText("Необов’язково. Без залишку баланс рахунку буде неповним; його можна додати пізніше."),
+    ).toBeTruthy();
+    expect(field.closest(".imp-card-balance")).toBeTruthy();
+    // One account on the step: there are no transfers between «these accounts».
+    expect(screen.queryByText(/Перекази між цими рахунками/)).toBeNull();
+    // The one button to every other choice, after the balance.
+    await userEvent.click(one.getByRole("button", { name: /Змінити/ }));
+    const other = one.getByRole("button", { name: "Інші варіанти: synthetic-report" });
+    expect(field.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(other);
+    const select = one.getByRole("combobox", { name: /Що зробити/ });
+    expect(other.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows AC68: of two files the same button stands after the balance", async () => {
+    renderAt(at, api({ rows: [row(F1, "first"), HINTED_SECOND] }).client);
+    const one = await card("synthetic-report");
+    const other = one.getByRole("button", { name: "Інші варіанти: synthetic-report" });
+    expect(
+      one.getByRole("textbox").compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByText(/Перекази між цими рахунками/)).toBeTruthy();
   });
 });

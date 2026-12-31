@@ -40,6 +40,7 @@ import {
 } from "./accountsModel.ts";
 import { isEngineRow, sameListed, useAccountsStep } from "./useAccountsStep.ts";
 import { AccountCard } from "./engine/AccountCard.tsx";
+import { Required } from "./engine/Required.tsx";
 import { CurrencyChoice } from "./engine/CurrencyChoice.tsx";
 import { asksCurrency, inCurrency, selectedCurrency } from "./engine/currencyChoices.ts";
 import { AnswerNotes, useAnswerNotes } from "./engine/AnswerNotes.tsx";
@@ -79,7 +80,6 @@ const ACTION_LABEL = {
   skip: "importAccounts.action.skip",
 } as const satisfies Record<Action, MessageKey>;
 
-/** The name of an open account in the list, with the marks of a credit card and of a credit (FR 6). */
 /** Runs once, after the first render with what the currency brought. */
 function Once({ run }: { run: () => void }) {
   const first = useRef(run);
@@ -87,6 +87,7 @@ function Once({ run }: { run: () => void }) {
   return null;
 }
 
+/** The name of an open account in the list, with the marks of a credit card and of a credit (FR 6). */
 function accountLabel(a: AccountItem, t: (k: MessageKey) => string): string {
   const mark =
     a.kind === "credit-card"
@@ -112,7 +113,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   const { view, shown, existing, choices, block } = step;
   const wallets = useWalletMoves(step.refreshExisting);
   const answer = useEngineAnswer(batchId, step.refresh, notes.answered);
-  /** The cards whose «Інший рахунок або валюта» is open. */
+  /** The cards whose «Інші варіанти» is open. */
   const [manual, setManual] = useState<ReadonlySet<string>>(new Set());
   /** The row whose account currency is being changed (FR 7). */
   const [editing, setEditing] = useState<string | null>(null);
@@ -276,9 +277,21 @@ export function AccountsStep({ batchId }: { batchId: string }) {
             names: step.needCurrency.map((n) => n ?? t("importAccounts.unnamed")).join(", "),
           })
         : t("importAccounts.next.choose");
+  // With one account left the reason says what to choose for it, not only its name.
+  const lastOne = () => {
+    const s = shown.find((x) => !complete(choices.get(x.id), x.row) && !picks.has(x.id))!;
+    return t(
+      choices.get(s.id)?.action === "create" && currencyUnknown(s.row)
+        ? "importAccounts.engine.left.currency"
+        : "importAccounts.engine.left.target",
+      { name: `\u2068${s.row.name ?? t("importAccounts.unnamed")}\u2069` },
+    );
+  };
   const reason =
     (cards.length > 0 || asked.length > 0) && left.length > 0 && step.waiting.length === 0
-      ? t("importAccounts.engine.left", { items: left.join("; ") })
+      ? unresolved === 1 && asked.length === 0
+        ? lastOne()
+        : t("importAccounts.engine.left", { items: left.join("; ") })
       : tableReason;
   // Every row, not only the shown: a refused «Додати до іншого…» is folded into its target. A choice still being completed
   // has not been sent, so an older refusal is not its reason.
@@ -428,8 +441,36 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const period = s.period
       ? [...new Set([s.period.from, s.period.to])].map((d) => formatDate(locale, d)).join(" – ")
       : "";
-    // A card shows the selects only on «Інший рахунок або валюта»; the table always.
+    // A card shows the selects only on «Інші варіанти»; the table always.
     const picking = !isCard(s) || manual.has(id);
+    const balances = creating
+      ? currencies.map((cur) => (
+          // The visible label is short; the group says which account and currency it is for.
+          <div key={cur} role="group" aria-label={t("importAccounts.balance.label", { name, currency: cur })}>
+            <AmountField
+              size="cell"
+              label={
+                currencies.length > 1
+                  ? t("importAccounts.balance.titleCurrency", { currency: cur })
+                  : t("importAccounts.balance.title")
+              }
+              currency={cur}
+              value={choice.balances?.[cur] ?? null}
+              hint={
+                offeredBalance?.currency === cur && balanceNote
+                  ? balanceNote
+                  : isCard(s)
+                    ? t("importAccounts.balance.optional")
+                    : undefined
+              }
+              onChange={(v, problem) => {
+                if (problem === null) step.setBalance(id, cur, v);
+              }}
+              onBlur={() => step.commitBalance(id)}
+            />
+          </div>
+        ))
+      : null;
     const view = {
       id,
       label: name,
@@ -596,32 +637,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 {t(currency ? "importAccounts.cur.needed" : "importAccounts.currency.unknown")}
               </span>
             ) : null}
-            {creating
-              ? currencies.map((cur) => (
-                  // The visible label is short; the group says which account and currency it is for.
-                  <div
-                    key={cur}
-                    role="group"
-                    aria-label={t("importAccounts.balance.label", { name, currency: cur })}
-                  >
-                    <AmountField
-                      size="cell"
-                      label={
-                        currencies.length > 1
-                          ? t("importAccounts.balance.titleCurrency", { currency: cur })
-                          : t("importAccounts.balance.title")
-                      }
-                      currency={cur}
-                      value={choice.balances?.[cur] ?? null}
-                      hint={offeredBalance?.currency === cur ? balanceNote : undefined}
-                      onChange={(v, problem) => {
-                        if (problem === null) step.setBalance(id, cur, v);
-                      }}
-                      onBlur={() => step.commitBalance(id)}
-                    />
-                  </div>
-                ))
-              : null}
+            {isCard(s) ? null : balances}
             {choice.action === "create" && s.currencies.length > 1 ? (
               <>
                 <fieldset className="imp-acc-wallets">
@@ -765,13 +781,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
         }
         suggested={step.suggested.has(id)}
         line={line}
-        other={
-          !clean
-            ? t("importAccounts.engine.other")
-            : shown.length > 1
-              ? t("importAccounts.engine.skipOrMerge")
-              : null
-        }
+        other={!clean || shown.length > 1 ? t("importAccounts.engine.other") : null}
         variants={(clean ? [] : variantsOf(r, existing, block === null)).map((v) => ({
           key: v.account?.id ?? "create",
           label: v.account ? (
@@ -790,6 +800,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
         }))}
         manual={manual.has(id)}
         onManual={setOpen}
+        balance={creating ? <div className="imp-card-balance">{balances}</div> : null}
         decision={view.cells.decision}
       >
         {asks.map((q) => question(q, 4))}
@@ -815,12 +826,19 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   // A currency the card still asks is never named before the pick.
   const asking = only ? askedCurrency(only) : undefined;
   const onlyCode = asking !== undefined ? asking : only?.currencies.length === 1 ? only.currencies[0]! : null;
+  const unchosen = shown.filter((s) => !complete(choices.get(s.id), s.row) && !picks.has(s.id)).length;
   const status = only
     ? onlyCode
       ? t("importAccounts.status.in", { currency: inCurrency(t, onlyCode) })
       : t("importAccounts.status.one")
     : made === 0
-      ? t("importAccounts.status.none")
+      ? t(
+          unchosen === 0
+            ? "importAccounts.status.none"
+            : unchosen === 1
+              ? "importAccounts.status.unchosen"
+              : "importAccounts.status.unchosen.many",
+        )
       : lacking === 0
         ? t("importAccounts.status", { count: formatNumber(locale, String(made)) })
         : t("importAccounts.status.lacking", {
@@ -843,7 +861,13 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     <div className="imp imp-accounts">
       {went ? <Once run={arrived} /> : null}
       {head}
-      <h2 className="imp-title">{t(single ? "importAccounts.cur.question" : "importAccounts.title")}</h2>
+      <h2 className="imp-title">
+        {t(single ? "importAccounts.cur.question" : "importAccounts.title")}
+        {single ? <Required /> : null}
+      </h2>
+      {cards.some((s) => askedCurrency(s) !== undefined || (!clean && !choices.has(s.id))) ? (
+        <p className="ws-form-hint">{t("dialog.form.requiredHint")}</p>
+      ) : null}
       {cards.length === 0 ? (
         <p className="imp-intro">{t("importAccounts.intro", { count: shown.length })}</p>
       ) : null}
@@ -977,9 +1001,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           onUndo={(m) => void wallets.undo(m)}
         />
       </div>
-      {shown.length > 1 || existing.length > 0 ? (
-        <p className="imp-note">{t("importAccounts.transfers")}</p>
-      ) : null}
+      {shown.length > 1 ? <p className="imp-note">{t("importAccounts.transfers")}</p> : null}
 
       {edited && editedFact ? (
         <CurrencyDialog

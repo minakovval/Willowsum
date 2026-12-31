@@ -3,6 +3,7 @@ import { useI18n } from "@willowsum/i18n";
 import { Button, ChoiceCard, ChoiceGroup } from "@willowsum/ui";
 import { FileRow } from "./FileRow.tsx";
 import type { Reading } from "./readingApi.ts";
+import { Required } from "./Required.tsx";
 import "./card.css";
 
 export interface CardVariant {
@@ -31,10 +32,12 @@ export function AccountCard(props: {
   other: string | null;
   /** IMP-08@main-flows FR 22: a card with nothing to ask is one line; null — the whole card. */
   line: { readonly text: string; readonly onOpen: () => void } | null;
-  /** «Інший рахунок або валюта»: the selects of the step are shown in `decision`. */
+  /** «Інші варіанти»: the selects of the step are shown in `decision`. */
   manual: boolean;
   onManual: (open: boolean) => void;
-  /** What goes with a choice: the balance for today, the currencies to add, a refusal. */
+  /** The balance for today of an account that will be made: before the button to every other choice. */
+  balance: ReactNode;
+  /** What else goes with a choice: the selects, the currencies to add, a refusal. */
   decision: ReactNode;
   children?: ReactNode;
 }) {
@@ -75,9 +78,8 @@ export function AccountCard(props: {
       </h3>
       <p className="imp-note">{props.details}</p>
       {row !== null ? <FileRow batchId={batchId} fileId={fileId} row={row} reading={props.reading} /> : null}
-      {props.currency}
       {answer !== null ? (
-        <div className="imp-card-filled" ref={change}>
+        <div className="imp-card-filled imp-card-line" ref={change}>
           <span>
             {t(props.suggested ? "importAccounts.engine.suggestion" : "importAccounts.engine.answer")}{" "}
             <strong>{answer}</strong>
@@ -89,6 +91,13 @@ export function AccountCard(props: {
             onClick={() => setChanging(!changing)}
           />
         </div>
+      ) : null}
+      {props.currency}
+      {open && props.variants.length > 0 ? (
+        <p>
+          <strong>{t("importAccounts.engine.which")}</strong>
+          <Required />
+        </p>
       ) : null}
       {open && props.variants.length > 0 ? (
         <ChoiceGroup mode="action" label={t("importAccounts.engine.choose", { name })}>
@@ -112,6 +121,7 @@ export function AccountCard(props: {
           </div>
         </ChoiceGroup>
       ) : null}
+      {props.balance}
       {open && props.other !== null ? (
         <div>
           <Button

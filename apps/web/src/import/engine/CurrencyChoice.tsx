@@ -1,7 +1,9 @@
 import { useI18n } from "@willowsum/i18n";
 import { ChoiceCard, ChoiceGroup } from "@willowsum/ui";
+import { readingOf } from "../accountCurrencyApi.ts";
 import type { AccountRow } from "../accountsApi.ts";
 import { currencyLabel, currencyOptions, currencyReason } from "./currencyChoices.ts";
+import { Required } from "./Required.tsx";
 import "./card.css";
 
 /** IMP-08@main-flows FR 22 (approved screen «new-currency»): the account's currency, asked on its card. */
@@ -18,11 +20,19 @@ export function CurrencyChoice(props: {
   const { name, row, value } = props;
   const { t, locale } = useI18n();
   const reason = currencyReason(t, row, value);
+  const unnamed = readingOf(row)?.currencyBasis === "unknown" && !row.currencyHints?.length;
   return (
     <div className="imp-card-field">
       {props.heading ? (
         <p>
           <strong>{t("importAccounts.cur.question")}</strong>
+          <Required />
+        </p>
+      ) : null}
+      {unnamed ? (
+        <p className="imp-note">
+          {t("importAccounts.cur.unnamed")}
+          {row.purchaseCurrencies?.length ? ` ${t("importAccounts.cur.unnamed.bought")}` : ""}
         </p>
       ) : null}
       <div className="imp-card-currencies">

@@ -142,3 +142,16 @@
   align-items: center;
   gap: var(--ws-space-4);
 }
+/* IMP-08@main-flows FR 22: the answer of an account's card and «Змінити» are one line. */
+.imp-card-filled.imp-card-line {
+  display: flex;
+}
+/* The balance field is as wide as a sum, not as the card. */
+.imp-card-balance .ws-field {
+  inline-size: calc(var(--ws-space-8) * 5);
+  max-inline-size: 100%;
+}
+/* A sentence, not a figure: it reads from the field's left edge. */
+.imp-card-balance .ws-field[data-amount] .ws-field-hint {
+  text-align: start;
+}
