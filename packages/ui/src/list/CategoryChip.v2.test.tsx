@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -58,12 +58,15 @@ describe("CategoryChip in design v2", () => {
     expect(name).toMatch(/text-overflow:\s*ellipsis/);
   });
 
-  it("carries the whole name as a title only while it is cut", () => {
-    expect(chip().parentElement!.getAttribute("title")).toBeNull();
+  it("carries the whole name in our tooltip only while it is cut", () => {
+    expect(chip().parentElement!.getAttribute("aria-describedby")).toBeNull();
     cleanup();
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200);
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
-    expect(chip().parentElement!.getAttribute("title")).toBe("Кафе і ресторани");
+    const cut = chip().parentElement!;
+    fireEvent.mouseEnter(cut);
+    expect(screen.getByRole("tooltip").textContent).toBe("Кафе і ресторани");
+    expect(cut.hasAttribute("title")).toBe(false);
   });
 
   it("opens the row by a click on a cut chip", () => {

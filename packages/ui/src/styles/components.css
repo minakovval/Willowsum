@@ -1071,6 +1071,17 @@
   display: block;
 }
 
+/* DS-14 FR 7, ux-guide 13.6: the 16 px box of a table row is hit on 44 × 44 px; nothing moves. */
+.ws-dtable .ws-row-check::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: var(--ws-touch-target);
+  block-size: var(--ws-touch-target);
+  transform: translate(-50%, -50%);
+}
+
 /* A row whose record opens by a link in one of its cells (CMP-27 RowOpenArea): the link's ::after covers the row. */
 .ws-dtable-row:has(.ws-row-open) {
   position: relative;

@@ -7,7 +7,15 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { displayAmount, Disclosure, IconButton, Popover, StatusMark } from "@willowsum/ui";
+import {
+  displayAmount,
+  Disclosure,
+  IconButton,
+  Popover,
+  StatusMark,
+  TruncatedText,
+  useTooltip,
+} from "@willowsum/ui";
 import { accountPath, DEBTS_PLAN_PATH } from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
 import { NO_VALUE, PlanCellInput } from "./PlanCellInput.tsx";
@@ -177,21 +185,13 @@ function SectionRows({
           <Disclosure className="plan-fold" open={!folded} controls={id} controlsInDom onToggle={onToggle}>
             {name}
           </Disclosure>
-          {section.approximate ? (
-            <span className="plan-approx" title={hint} aria-label={hint} role="img">
-              {t("planning.plan.approx.mark")}
-            </span>
-          ) : null}
+          {hint !== undefined ? <ApproxMark hint={hint} /> : null}
         </th>
         {view.months.map((m, i) => {
           const total = section.totals[i] ?? null;
           // BUD-17 business rules: a sum with a row of another currency is at today's rate — «≈» by the section's
           // name (a month's column has no room for it), the hint on the sum and the sign names the rate.
-          return (
-            <td key={m.period} title={section.approximate && total !== null ? hint : undefined}>
-              {text(total)}
-            </td>
-          );
+          return <SumCell key={m.period} text={text(total)} hint={total === null ? undefined : hint} />;
         })}
       </tr>
       {section.items.map((item) =>
@@ -205,9 +205,10 @@ function SectionRows({
           <tr key={item.row.id} className="plan-row" hidden={folded} data-row={item.row.id}>
             <th scope="row" className="plan-name">
               <div className="plan-namebox">
-                <span className="plan-label" title={labelText(t, item.row.label)}>
-                  {debtPayment(item.row.label) ? item.row.label.name : labelText(t, item.row.label)}
-                </span>
+                <TruncatedText
+                  className="plan-label"
+                  text={debtPayment(item.row.label) ? item.row.label.name : labelText(t, item.row.label)}
+                />
                 {item.row.currency !== view.currency ? (
                   <span className="plan-currency">{item.row.currency}</span>
                 ) : null}
@@ -238,6 +239,38 @@ function SectionRows({
         ),
       )}
     </tbody>
+  );
+}
+
+/** «≈» by a section's name: the one Tab stop of the hint that names the rates; the sums show it on hover. */
+function ApproxMark({ hint }: { hint: string }) {
+  const { t } = useI18n();
+  const { triggerProps, tooltip } = useTooltip(hint);
+  return (
+    <>
+      <span
+        {...triggerProps}
+        // The name is the hint itself: a description would read it twice.
+        aria-describedby={undefined}
+        className="plan-approx"
+        aria-label={hint}
+        role="img"
+        tabIndex={0}
+      >
+        {t("planning.plan.approx.mark")}
+      </span>
+      {tooltip}
+    </>
+  );
+}
+
+function SumCell({ text, hint }: { text: string; hint: string | undefined }) {
+  const { triggerProps, tooltip } = useTooltip(hint ?? "", hint !== undefined);
+  return (
+    <td {...triggerProps}>
+      {text}
+      {tooltip}
+    </td>
   );
 }
 

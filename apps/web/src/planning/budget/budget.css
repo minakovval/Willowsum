@@ -330,6 +330,15 @@
   border-block-end: 1px solid var(--ws-line);
 }
 
+/* ux-guide 1.4 (#2736): the headings stay under the app header while the categories scroll. */
+.bud-wiz-table thead th {
+  position: sticky;
+  inset-block-start: var(--ws-shell-sticky-top);
+  z-index: var(--ws-layer-sticky);
+  background: var(--ws-surface-100);
+  box-shadow: inset 0 -1px var(--ws-line);
+}
+
 /* Amounts right-aligned, as on PocPlanBudgetWiz3 (the rule above outranks `.bud-num`). */
 .bud-wiz-table .bud-num {
   text-align: end;
