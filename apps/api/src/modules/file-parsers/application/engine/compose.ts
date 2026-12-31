@@ -665,6 +665,8 @@ function tableOf(
           into,
         }))
       : [];
+  const { direction } = result;
+  const plusOnly = direction?.oneSign && direction.rows.some(({ sign }) => sign === "plus-sign");
   const { looks, facts } = factsOf(source, result, read.kept, read.owed?.balanceMeans?.basis ?? null);
   return {
     ...(byRate.length > 0 && { byRate }),
@@ -682,6 +684,7 @@ function tableOf(
     })),
     roles: { amount: result.amount, balance: result.balance, date: result.mainDates?.column ?? null },
     facts,
+    ...(plusOnly && { plusOnly }),
     chronological: result.reading?.chronological ?? null,
     operations: (result.reading?.operations ?? []).map((operation) => ({
       ...operation,

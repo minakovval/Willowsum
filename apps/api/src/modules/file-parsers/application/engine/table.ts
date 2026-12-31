@@ -81,27 +81,36 @@ export function readTable(
       own.states?.some(({ value }) => byRecord(value)) ||
       own.direction?.some((one) => one.field === "type" && byRecord(one.type))
     ) {
-      const bare = search(used, { ...own, states: [], direction: [] }).read;
-      const result = bare.kind === "refused" ? null : bare.result;
+      const bare = (given: EngineTableAnswers) => {
+        const { read } = search(used, { ...given, direction: [] });
+        return read.kind === "refused" ? null : read.result;
+      };
+      const result = bare({ ...own, states: [] });
       const states = new Map<string, string>(
         result?.open.flatMap((field) =>
           field.field === "state" ? [[`#${field.record}`, field.value] as const] : [],
         ),
-      );
-      const types = new Map<string, string>(
-        result?.direction?.types.map(({ value, example }) => [`#${result.directionRecords[example]}`, value]),
       );
       answered = {
         ...own,
         ...(own.states && {
           states: own.states.map((one) => ({ ...one, value: states.get(one.value) ?? one.value })),
         }),
-        ...(own.direction && {
-          direction: own.direction.map((one) =>
-            one.field === "type" ? { ...one, type: types.get(one.type) ?? one.type } : one,
-          ),
-        }),
       };
+      // The record that shows a type hangs on the states: a void row shows none. So the types are named under them.
+      const typed = bare(answered);
+      const types = new Map<string, string>(
+        typed?.direction?.types.map(({ value, example }) => [`#${typed.directionRecords[example]}`, value]),
+      );
+      // A name no record has is never read as a word of the file: another type may be written so.
+      const typeOf = (name: string) => types.get(name) ?? (byRecord(name) ? `${name}\u0000` : name);
+      if (own.direction)
+        answered = {
+          ...answered,
+          direction: own.direction.map((one) =>
+            one.field === "type" ? { ...one, type: typeOf(one.type) } : one,
+          ),
+        };
     }
     let found = search(used, answered);
     let owed: Owed | null = null;
