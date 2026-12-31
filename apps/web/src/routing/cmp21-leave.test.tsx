@@ -495,7 +495,7 @@ describe("CMP-21@ds FR 6: «Новий регулярний платіж»", () 
     const api = await open(FORM, { "POST /v1/recurring/payments": { status: 201, body: { id: "p1" } } });
     await type(await textbox(/^Назва/), "Воля");
     await type(await textbox(/^Сума/), "14");
-    await act(async () => void fireEvent.click(screen.getByRole("link", { name: "Скасувати" })));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Скасувати" })));
     const dialog = await question();
     expect(names(dialog)).toEqual(BOTH);
     await press(dialog, "Зберегти");

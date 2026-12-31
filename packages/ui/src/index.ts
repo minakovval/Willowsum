@@ -109,17 +109,18 @@ export type {
 } from "./select/choices.tsx";
 export { SELECT_NATIVE_MAX, selectVariant } from "./select/listbox.tsx";
 export type { FieldStateProps, SearchGroup, SearchOption, SelectOption } from "./select/listbox.tsx";
-export { Dialog } from "./dialog/Dialog.tsx";
+export { Dialog, FormFooter } from "./dialog/Dialog.tsx";
 export type {
   DialogAction,
   DialogActionVariant,
   DialogProps,
   DialogSize,
   DialogTone,
+  FormFooterProps,
 } from "./dialog/Dialog.tsx";
 export { GuardedDialog } from "./dialog/GuardedDialog.tsx";
 export type { Unsaved } from "./dialog/GuardedDialog.tsx";
-export { FormDialog, FormMore } from "./dialog/FormDialog.tsx";
+export { FormDialog, FormMore, RequiredHint } from "./dialog/FormDialog.tsx";
 export type {
   FormDialogField,
   FormDialogProps,
