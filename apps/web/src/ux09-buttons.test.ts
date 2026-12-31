@@ -100,14 +100,16 @@ describe("UX-09 ux-guide 7.4: a deletion says what goes, what stays and that it 
     expect(translate("uk", "planning.goals.delete.text")).not.toMatch(/Конверт|аудит/);
   });
 
-  it("the deletion of all data repeats what goes and what stays before asking for the word", () => {
-    const uk = translate("uk", "clearData.dialog.text", { word: "W" });
-    expect(uk).toMatch(/^Рахунки, транзакції, імпорти, файли, категорії й правила зникнуть назавжди\./);
-    expect(uk).toMatch(/Акаунт і вхід лишаться\. Щоб підтвердити, введіть слово W\./);
-    const en = translate("en", "clearData.dialog.text", { word: "W" });
-    expect(en).toMatch(
-      /^Accounts, transactions, imports, files, categories and rules will be gone for good\./,
-    );
-    expect(en).toMatch(/sign-in stay\. To confirm, type the word W\./);
+  it("the deletion of all data names what goes for good and what stays before asking for the word", () => {
+    const items = { items: "X" };
+    expect(translate("uk", "clearData.dialog.goes", items)).toBe("Буде видалено назавжди: X.");
+    expect(translate("uk", "clearData.dialog.stays", items)).toBe("Лишиться: X.");
+    expect(translate("en", "clearData.dialog.goes", items)).toMatch(/for good|permanently|forever/i);
+    expect(translate("en", "clearData.dialog.stays", items)).toMatch(/: X\.$/);
+    const dialog = read("settings/ClearData.tsx");
+    const at = (key: string) => dialog.indexOf(`t("clearData.dialog.${key}"`);
+    expect(at("goes")).toBeGreaterThan(0);
+    expect(at("stays")).toBeGreaterThan(at("goes"));
+    expect(at("text")).toBeGreaterThan(at("stays"));
   });
 });
