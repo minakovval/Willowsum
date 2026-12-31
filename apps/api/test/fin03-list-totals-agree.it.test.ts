@@ -235,3 +235,48 @@ describe("FIN-03@poc FR 13: a one-sided transfer is in no total (owner decision 
     expect((await list(space)).noRate).toEqual([0, 0, 0]);
   });
 });
+
+describe("FIN-03@poc FR 13: a refund lowers «Списання» (owner decision 2026-12-31)", () => {
+  it("FIN-03@poc FR 13, AC36: money back in an expense category is no income: it lowers the spending, as in the budget and the cash flow; the difference is the same", async () => {
+    const space = await newSpace();
+    const acc = await account(space);
+    await call(space, "POST", "/v1/budget", { firstPeriod: "2026-11" });
+    await tx(space, acc, "3000.00", "2026-11-02", "Зарплата");
+    await tx(space, acc, "-200.00", "2026-11-03", "Продукти");
+    const refund = await tx(space, acc, "50.00", "2026-11-04", "Продукти");
+    await expectAgree(space, { income: "3000", spending: "150", difference: "2850" });
+    // Another category, and the row counts by it at once.
+    await call(space, "PUT", `/v1/transactions/${refund}/category`, {
+      categoryId: await category(space, "Зарплата"),
+    });
+    await expectAgree(space, { income: "3050", spending: "200", difference: "2850" });
+  });
+
+  it("FIN-03@poc FR 13: a filter that leaves only refunds shows them in «Списання» with a plus, never as income", async () => {
+    const space = await newSpace();
+    const acc = await account(space);
+    await tx(space, acc, "-200.00", "2026-11-03", "Продукти");
+    await tx(space, acc, "50.00", "2026-11-04", "Продукти");
+    expect(await list(space, ["type.eq:in"])).toMatchObject({
+      count: 1,
+      income: { amount: "0" },
+      spending: { amount: "-50" },
+      difference: { amount: "50" },
+    });
+  });
+
+  it("FIN-03@poc FR 13: a refund without a rate is «без курсу» of «Списання», not of «Надходження»; an inflow without a category stays income", async () => {
+    const space = await newSpace();
+    const eur = await account(space);
+    const uah = await account(space, "UAH");
+    await tx(space, eur, "20.00", "2026-11-04", null);
+    await tx(space, eur, "-5.00", "2026-11-04", "Продукти");
+    await tx(space, uah, "410.00", "2026-11-04", "Продукти", "UAH");
+    expect(await list(space)).toMatchObject({
+      income: { amount: "20" },
+      spending: { amount: "5" },
+      difference: { amount: "15" },
+      noRate: [0, 1, 1],
+    });
+  });
+});

@@ -6,7 +6,7 @@ import {
   ownCategoryTransactions,
   takeCategoryFilters,
 } from "./category-filter.ts";
-import { outOfListTotals, readListFlow } from "./list-flow.ts";
+import { listRefunds, outOfListTotals, readListFlow } from "./list-flow.ts";
 import type { ListCondition } from "../../../../platform/lists/list-engine.ts";
 import {
   BASE_AMOUNT_SORT,
@@ -84,6 +84,7 @@ import {
   transactionsTx,
   transfersOf,
   type TransferView,
+  possibleRefunds,
 } from "../db/store.ts";
 import { tagsTx } from "../db/tags.ts";
 import { transactionRows } from "../queue/hand-off.ts";
@@ -1054,6 +1055,7 @@ export const listTransactionsRoute = defineRoute({
       oneOffEnabled,
       categoryTransactions,
       flowCategories,
+      categoryOf,
       spentFromGoal,
       deps,
       merchantNames,
@@ -1074,7 +1076,8 @@ export const listTransactionsRoute = defineRoute({
     // Step 1 (own short transaction): what the shown name and the space-currency amount take from other modules.
     const byName = terms.length > 0 || usesShownSort(query.sort, SHOWN_NAME_SORT);
     const byAmount = usesShownSort(query.sort, BASE_AMOUNT_SORT);
-    const { shown, amountSort } = await ctx.inHousehold(async (q) => ({
+    const { shown, amountSort, inflowIds } = await ctx.inHousehold(async (q) => ({
+      inflowIds: await possibleRefunds(q, householdId),
       shown: byName
         ? await readShownMaps(q, householdId, { merchantNames, accountNames })
         : { merchants: {}, accounts: {} },
@@ -1084,7 +1087,11 @@ export const listTransactionsRoute = defineRoute({
     }));
     const searchCondition = shownSearchCondition(shown, terms);
     // FR 13: the totals count by the budget's rule (list-flow.ts), read before this module's transaction.
-    const flow = await readListFlow({ flowCategories, categoryTransactions }, householdId);
+    const flow = await readListFlow(
+      { flowCategories, categoryTransactions, categoryOf },
+      householdId,
+      inflowIds,
+    );
     const { page, parts, transfers, merged, names } = await ctx.inHousehold(async (q) => {
       const categoryOnly = await categoryCondition(
         q,
@@ -1107,6 +1114,7 @@ export const listTransactionsRoute = defineRoute({
         sort: dateAndTime(query.sort),
         condition: condition ?? undefined,
         outOfTotals: outOfListTotals(flow),
+        refunds: listRefunds(flow),
         derivedSorts: {
           [SHOWN_NAME_SORT]: shownNameSort(shown),
           ...(amountSort ? { [BASE_AMOUNT_SORT]: amountSort } : {}),
