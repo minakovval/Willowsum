@@ -109,17 +109,18 @@ export type {
 } from "./select/choices.tsx";
 export { SELECT_NATIVE_MAX, selectVariant } from "./select/listbox.tsx";
 export type { FieldStateProps, SearchGroup, SearchOption, SelectOption } from "./select/listbox.tsx";
-export { Dialog } from "./dialog/Dialog.tsx";
+export { Dialog, FormFooter } from "./dialog/Dialog.tsx";
 export type {
   DialogAction,
   DialogActionVariant,
   DialogProps,
   DialogSize,
   DialogTone,
+  FormFooterProps,
 } from "./dialog/Dialog.tsx";
 export { GuardedDialog } from "./dialog/GuardedDialog.tsx";
 export type { Unsaved } from "./dialog/GuardedDialog.tsx";
-export { FormDialog, FormMore } from "./dialog/FormDialog.tsx";
+export { FormDialog, FormMore, RequiredHint } from "./dialog/FormDialog.tsx";
 export type {
   FormDialogField,
   FormDialogProps,
@@ -155,7 +156,9 @@ export { amountErrorText, markedAmount, useAmountPaste } from "./field/amountPas
 export { overLimit } from "./field/graphemes.ts";
 export { FieldError } from "./field/FieldError.tsx";
 export { parsePercent } from "./field/percent.ts";
+export { CalendarChip } from "./field/CalendarChip.tsx";
 export { DateField } from "./field/DateField.tsx";
+export { RefusedDates, useRefusedDates } from "./field/refusedDates.ts";
 export type { DateChip, DateFieldProps } from "./field/DateField.tsx";
 export type { AmountFieldProps, FieldProps } from "./field/Field.tsx";
 export type { CurrencyChoice } from "./field/CurrencyZone.tsx";

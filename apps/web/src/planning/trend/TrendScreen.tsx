@@ -141,7 +141,8 @@ function TrendScreenBody({ today }: { today: string }) {
   }, [locale]);
   const categoriesOfChart: BarCategory[] = months.map((m) => ({
     id: m.period,
-    label: months.length > 12 ? `${short(m.period)} ${m.period.slice(2, 4)}` : short(m.period),
+    // Over a year January carries the year in full (UX guide 19.2): «груд. 2026» does not fit under a column.
+    label: months.length > 12 && m.period.endsWith("-01") ? m.period.slice(0, 4) : short(m.period),
     full: label(m),
   }));
   const values = (pick: (m: TrendMonth) => { amount: string } | null) =>

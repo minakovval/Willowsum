@@ -12,6 +12,8 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
+import { useI18n } from "@willowsum/i18n";
+import { RefusedDates, useRefusedDates } from "../field/refusedDates.ts";
 import { Icon, type IconName } from "../icons/Icon.tsx";
 import { IconButton } from "../icons/IconButton.tsx";
 import { useTooltip } from "../tooltip/Tooltip.tsx";
@@ -44,6 +46,8 @@ export interface DialogAction {
   disabled?: boolean | undefined;
   /** The main action's label while `busy` («Видаляємо…»); the label stays when left out. */
   busyLabel?: string | undefined;
+  /** A form on a page: the button submits the form around it, so Enter in a field does too. */
+  submit?: boolean | undefined;
 }
 
 export interface DialogProps {
@@ -210,6 +214,10 @@ export function Dialog({
   children,
 }: DialogProps) {
   const [slot] = useState(() => Symbol("dialog"));
+  const { t } = useI18n();
+  // A date field inside holds a text it did not take: the main action waits for it (UX guide 6.6).
+  const dates = useRefusedDates();
+  const reasonLine = note ?? (dates.any ? t("date.blocked") : undefined);
   const current = useSyncExternalStore(
     subscribe,
     () => holder,
@@ -221,7 +229,6 @@ export function Dialog({
   const actionsRef = useRef<HTMLDivElement | null>(null);
   // The column the buttons stack in, if any, and the design that stacked them.
   const [stack, setStack] = useState<"v1" | "v2" | null>(null);
-  const column = stack !== null;
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const [scrolls, setScrolls] = useState(false);
   const pressedOnBackdrop = useRef(false);
@@ -359,11 +366,6 @@ export function Dialog({
     pressedOnBackdrop.current = false;
   };
 
-  // The main action: the primary, or the danger action of a confirmation («Видалити рахунок»).
-  const main = actions.find((a) => a.variant === "primary") ?? actions.find((a) => a.variant === "danger");
-  // Stacked, the primary goes on top; in design v2 the main action does, a `danger` one too (CMP-21@ds FR 4).
-  const onTop = (a: DialogAction) => (stack === "v2" ? a === main : a.variant === "primary");
-  const ordered = column ? [...actions].sort((a, b) => Number(onTop(b)) - Number(onTop(a))) : actions;
   const isAlert = alert ?? tone === "danger";
   const alignment = align ?? (children ? "start" : "center");
 
@@ -416,51 +418,106 @@ export function Dialog({
                 </p>
               ) : null}
             </div>
-            {children ? <div className="ws-dialog-content">{children}</div> : null}
+            {children ? (
+              <div className="ws-dialog-content">
+                <RefusedDates.Provider value={dates.report}>{children}</RefusedDates.Provider>
+              </div>
+            ) : null}
             {error ? (
               <div className="ws-dialog-error" role="alert">
                 {error}
               </div>
             ) : null}
           </div>
-          <div className="ws-dialog-foot">
-            {note ? (
-              <p id={noteId} className="ws-disabled-reason ws-dialog-note">
-                {bar === "form" ? <Icon name="info" size={16} /> : null}
-                <span>{note}</span>
-              </p>
-            ) : bar === "form" ? (
-              // A form keeps the line's room while every button is active, so the bar never moves (AC21).
-              <p className="ws-dialog-note" data-empty="true" aria-hidden="true" />
-            ) : null}
-            <div
-              ref={actionsRef}
-              className="ws-dialog-actions"
-              data-bar={bar}
-              data-layout={column ? "column" : "row"}
-            >
-              {ordered.map((a) => {
-                const loading = busy && a === main;
-                const inactive = !loading && (busy || Boolean(a.disabled));
-                return (
-                  <ActionButton
-                    key={a.label}
-                    action={a}
-                    place={placeOf(actions, a)}
-                    loading={loading}
-                    inactive={inactive}
-                    reason={inactive ? note : undefined}
-                    reasonId={noteId}
-                  />
-                );
-              })}
-            </div>
-          </div>
+          <Foot
+            actions={actions}
+            note={reasonLine}
+            noteId={noteId}
+            busy={busy}
+            bar={bar}
+            blocked={dates.any}
+            stack={stack}
+            rowRef={actionsRef}
+          />
         </div>
       </PortalRootContext.Provider>
     </dialog>,
     document.body,
   );
+}
+
+/** The bottom of a form: the reason line above the buttons. One for the dialogs and the forms on a page. */
+function Foot({
+  actions,
+  note,
+  noteId,
+  busy,
+  bar,
+  stack = null,
+  rowRef,
+  page,
+  blocked,
+}: {
+  actions: readonly DialogAction[];
+  note: string | undefined;
+  noteId: string;
+  busy: boolean;
+  bar: "equal" | "form";
+  stack?: "v1" | "v2" | null;
+  rowRef?: RefObject<HTMLDivElement | null>;
+  page?: boolean;
+  /** A field refused what was typed: the main action waits. */
+  blocked?: boolean;
+}) {
+  // The main action: the primary, or the danger action of a confirmation («Видалити рахунок»).
+  const main = actions.find((a) => a.variant === "primary") ?? actions.find((a) => a.variant === "danger");
+  // Stacked, the primary goes on top; in design v2 the main action does, a `danger` one too (CMP-21@ds FR 4).
+  const onTop = (a: DialogAction) => (stack === "v2" ? a === main : a.variant === "primary");
+  const ordered = stack ? [...actions].sort((a, b) => Number(onTop(b)) - Number(onTop(a))) : actions;
+  return (
+    <div className="ws-dialog-foot" data-page={page || undefined}>
+      {note ? (
+        <p id={noteId} className="ws-disabled-reason ws-dialog-note">
+          {bar === "form" ? <Icon name="info" size={16} /> : null}
+          <span>{note}</span>
+        </p>
+      ) : bar === "form" ? (
+        // A form keeps the line's room while every button is active, so the bar never moves (AC21).
+        <p className="ws-dialog-note" data-empty="true" aria-hidden="true" />
+      ) : null}
+      <div ref={rowRef} className="ws-dialog-actions" data-bar={bar} data-layout={stack ? "column" : "row"}>
+        {ordered.map((a) => {
+          const loading = busy && a === main;
+          const inactive = !loading && (busy || Boolean(a.disabled) || (Boolean(blocked) && a === main));
+          return (
+            <ActionButton
+              key={a.label}
+              action={a}
+              place={placeOf(actions, a)}
+              loading={loading}
+              inactive={inactive}
+              reason={inactive ? note : undefined}
+              reasonId={noteId}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export interface FormFooterProps {
+  /** «Скасувати» (quiet) first, the main action last: the order of every form. */
+  actions: readonly DialogAction[];
+  /** Why the main action is inactive, shown above the buttons. */
+  note?: string | undefined;
+  busy?: boolean | undefined;
+}
+
+/** The bar of a form that is a page, not a dialog: the same order, places and reason line as in `FormDialog`. */
+export function FormFooter({ actions, note, busy = false }: FormFooterProps) {
+  const noteId = `${useId()}-note`;
+  return <Foot actions={actions} note={note} noteId={noteId} busy={busy} bar="form" page />;
 }
 
 /**
@@ -489,15 +546,16 @@ function ActionButton({
     <>
       <button
         ref={triggerProps?.ref}
-        type="button"
+        type={action.submit ? "submit" : "button"}
         className={`ws-button ws-dialog-action${VARIANT_CLASS[variant]}`}
         data-variant={variant}
         data-place={place}
         aria-disabled={inactive || undefined}
         aria-busy={loading || undefined}
         aria-describedby={reason ? reasonId : undefined}
-        onClick={() => {
-          if (!inactive && !loading) action.onClick();
+        onClick={(e) => {
+          if (inactive || loading) e.preventDefault();
+          else action.onClick();
         }}
         onMouseEnter={triggerProps?.onMouseEnter}
         onMouseLeave={triggerProps?.onMouseLeave}

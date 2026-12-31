@@ -16,6 +16,7 @@ import {
 } from "../facts/checks.ts";
 import type { PrintedFigure, PrintedFigures } from "../facts/figure-types.ts";
 import { FactsError } from "../facts/rule.ts";
+import { timeOrder } from "../facts/ties.ts";
 import type { LedgerRecord, RecordLedger } from "../ledger.ts";
 
 export interface StatusOperation {
@@ -192,8 +193,24 @@ function previousStart(group: StatusGroup): { value: Decimal; later?: true } | {
   return balance ? { value: balance } : overlap;
 }
 
+function inTime(ledger: Pick<RecordLedger, "records">, group: StatusGroup): StatusGroup["operations"] {
+  const { operations, balanceMeans, balancePlace } = group;
+  if (balanceMeans === null || balancePlace === null) return operations;
+  const byRecord = new Map(operations.map((operation) => [operation.record, operation]));
+  const records: LedgerRecord[] = [];
+  for (const { record, amount, balance } of operations) {
+    const own = ledger.records[record];
+    if (own) records[record] = { ...own, amount, balance };
+  }
+  const listed = operations.map((operation) => operation.record);
+  const { sequence } = timeOrder(records, listed, balancePlace, balanceMeans);
+  return sequence === listed ? operations : sequence.map((record) => byRecord.get(record)!);
+}
+
 function groupStatus({ ledger, cellAt }: StatusInput, group: StatusGroup): GroupStatus {
-  const { account, currency, operations, balanceMeans, balancePlace, figures } = group;
+  const { account, currency, balanceMeans, balancePlace, figures } = group;
+  // ENG-06 FR 3: the operations of one printed moment stand in the order their balances follow.
+  const operations = inTime(ledger, group);
   const n = operations.length;
   const all = operations.map((operation) => operation.record);
   for (const record of all) {
@@ -233,6 +250,13 @@ function groupStatus({ ledger, cellAt }: StatusInput, group: StatusGroup): Group
     if (opening.record === closing.record && opening.value.equals(closing.value)) closing = null;
   }
 
+  // With printed moments the operations here are in the order of the chain, which gives its ends.
+  const printedAt =
+    balancePlace !== null && all.some((record) => ledger.records[record]!.moment !== undefined)
+      ? operations.filter((operation) => operation.balance !== null)
+      : [];
+  const chainEnds = printedAt.length > 0 ? [printedAt[0]!.record, printedAt.at(-1)!.record] : undefined;
+
   const rows: Anchor[] = [];
   if (balancePlace !== null && balanceMeans !== null) {
     operations.forEach(({ balance }, row) => {
@@ -263,7 +287,15 @@ function groupStatus({ ledger, cellAt }: StatusInput, group: StatusGroup): Group
     computed: Decimal | null,
     records: readonly number[],
   ): Check => {
-    const scope = { account, currency, kind, computed, records, operations: all };
+    const scope = {
+      account,
+      currency,
+      kind,
+      computed,
+      records,
+      operations: all,
+      ...(chainEnds && { ends: chainEnds }),
+    };
     const made = compareFigures(ledger, { ...scope, reference, ...(cellAt ? { cellAt } : {}) });
     checks.push(made);
     return made;

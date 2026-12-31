@@ -1,5 +1,6 @@
 // The steps of the engine after the file is cut into cells: each table searched, then the accounts over all of them,
 // then the status and the open fields of the file (ENG-08 FR 1, FR 6-FR 9; ENG-05 FR 5; ENG-07 FR 2).
+import { oneWay } from "../../domain/engine/facts/ties.ts";
 import { sideOfWord } from "../../domain/engine/direction/words.ts";
 import {
   AccountsError,
@@ -204,7 +205,8 @@ export function compose(
   const confirmed = years.filter((year) => given.includes(year));
   const yearOf = (at: number) => confirmed.find((year) => year === asked[at]?.year);
   reads = reads.map((read, at) => (yearOf(at) === undefined ? read : readAt(at, previous, yearOf(at))));
-  if (given.some((year) => !years.includes(year))) {
+  // Where nothing is asked, a stored «the year is right» has no question left to miss and is not refused.
+  if (confirmed.length < years.length && given.some((year) => !years.includes(year))) {
     rejected.push({ code: "ANSWER_NOT_APPLIED", table: null, field: "oldYear" });
   }
   for (const key of Object.keys(answers.tables ?? {})) {
@@ -520,8 +522,9 @@ function accountsOf(
       if (currency !== null) currencies.set(record, currency);
     }
     const chrono = reading?.chronological ?? null;
-    const rising = !!chrono && chrono.every((record, i) => i === 0 || record > chrono[i - 1]!);
-    const falling = !!chrono && chrono.every((record, i) => i === 0 || record < chrono[i - 1]!);
+    const way = chrono && oneWay(chrono, (record) => records[record]?.moment);
+    const rising = !!way?.rising;
+    const falling = !!way?.falling;
     return {
       headerRecords: table.headerRecords,
       firstRecord: table.firstRecord,

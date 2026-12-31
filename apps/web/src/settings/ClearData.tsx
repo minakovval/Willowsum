@@ -11,8 +11,19 @@ import { StepUpDialog } from "./StepUpDialog.tsx";
 
 /** The word the server checks (`CLEAR_DATA_WORD`); the English interface types «DELETE» but sends this one. */
 const SERVER_WORD = "ВИДАЛИТИ";
-/** The page's two lists: the dialog repeats them (guide 7.4). */
-const DELETED = ["accounts", "transactions", "imports", "files", "categories", "rules"] as const;
+/** The page's two lists: the dialog repeats them (guide 7.4). `DELETED` is checked against the erasure run by a test. */
+export const DELETED = [
+  "accounts",
+  "transactions",
+  "imports",
+  "files",
+  "categories",
+  "rules",
+  "budget",
+  "goals",
+  "recurring",
+  "debts",
+] as const;
 const KEPT = ["account", "signIn", "profile"] as const;
 /** How often the state of a running clearing is asked again (ACC-07@accounts FR 7). */
 export const CLEAR_POLL_MS = 3000;

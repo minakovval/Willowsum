@@ -135,3 +135,34 @@ describe("#505 item 2: the stored files of a space", () => {
     expect(appended).toEqual([]);
   });
 });
+
+describe("ACC-07@accounts AC4: every module's erasure runs before the space's key", () => {
+  it("ACC-07@accounts AC4: budget, goals, recurring payments, debts and the other data go before the key", async () => {
+    const calls: string[] = [];
+    await runErasure(fakeDeps(calls), "00000000-0000-4000-8000-0000000000cc");
+    const before = calls.slice(0, calls.indexOf("space")).filter((c) => !c.startsWith("step:"));
+    expect(before.sort()).toEqual(
+      [
+        "accounts",
+        "audit",
+        "budget",
+        "bulk-actions",
+        "categories",
+        "categorization",
+        "debt-payoff",
+        "file-storage",
+        "goals",
+        "import-recipes",
+        "import-sessions",
+        "ledger",
+        "liabilities",
+        "merchants",
+        "recurring",
+        "reports",
+        "saved-views",
+        "transactions",
+        "transfer-matching",
+      ].sort(),
+    );
+  });
+});

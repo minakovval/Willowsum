@@ -511,9 +511,15 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     // Two pasted cells stay apart: never 48 250,00.
     paste("48\t250,00");
     expect(amount.value).toBe("48 / 250,00");
-    // Typed words are said the same way on saving.
+    // An account brings its own currency: the word about another currency goes with the old one.
+    fireEvent.change(screen.getByRole("textbox", { name: /^Валюта/ }), { target: { value: "USD" } });
+    paste("100,00 €");
+    expect(amount.getAttribute("aria-invalid")).toBe("true");
+    fireEvent.change(screen.getByRole("combobox", { name: "Рахунок" }), { target: { value: ACC_CURRENT } });
+    expect(amount.getAttribute("aria-invalid")).toBeNull();
+    // Typed words are said the same way on leaving the field.
     fireEvent.change(amount, { target: { value: "сто" } });
-    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+    fireEvent.blur(amount);
     expect(under()).toContain("Введіть суму числом, наприклад 1 200,50.");
   });
 
@@ -532,6 +538,7 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     if (fireEvent.paste(amount, { clipboardData: { getData: () => text } }))
       fireEvent.change(amount, { target: { value: text } });
     fireEvent.change(currency, { target: { value: "EUR" } });
+    fireEvent.blur(amount);
     fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
     await waitFor(() => expect(amount.getAttribute("aria-invalid")).toBe("true"));
     expect(amount.value).toBe(text);
@@ -624,6 +631,7 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     const amount = screen.getByRole("textbox", { name: /^Сума/ });
     for (const refused of ["1.250", "1,250", "1.250 €"]) {
       fireEvent.change(amount, { target: { value: refused } });
+      fireEvent.blur(amount);
       fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
       expect(amount.getAttribute("aria-invalid"), refused).toBe("true");
     }
@@ -634,6 +642,28 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     expect(calls.find((c) => c.method === "POST")).toMatchObject({
       body: { amount: { amount: "14.00", currency: "EUR" } },
     });
+  });
+
+  it("CMP-02@ds AC42: nothing is saved while «Дата завершення» holds a refused text", async () => {
+    const { client, calls } = api();
+    renderAt(FORM, client);
+    const account = await screen.findByRole("combobox", { name: "Рахунок" });
+    fireEvent.change(screen.getByRole("textbox", { name: /^Назва/ }), { target: { value: "Воля" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /^Сума/ }), { target: { value: "14,00" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Категорія" }), { target: { value: CAT_SUBS } });
+    fireEvent.change(account, { target: { value: ACC_CURRENT } });
+    const end = screen.getByRole("textbox", { name: /^Дата завершення/ });
+    fireEvent.change(end, { target: { value: "31022027" } });
+    fireEvent.keyDown(end, { key: "Enter" });
+    const save = screen.getByRole("button", { name: "Зберегти" });
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(save.getAttribute("aria-describedby")!)!.textContent).toContain(
+      "Щоб продовжити, виправте дату.",
+    );
+    fireEvent.click(save);
+    fireEvent.submit(save.closest("form")!);
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    expect((end as HTMLInputElement).value).toBe("31.02.2027");
   });
 
   it("BUD-07@poc FR 6: type «Дохід» offers only income categories", async () => {
@@ -696,21 +726,66 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     expect(document.querySelector("form")?.getAttribute("aria-describedby")).toBeNull();
   });
 
-  it("BUD-07@poc FR 6: required fields and an end before the anchor are marked with «Помилка», nothing is sent; focus goes to the first", async () => {
+  const save = () => screen.getByRole("button", { name: "Зберегти" });
+  const reasonLine = () => plain(document.querySelector(".ws-dialog-note")!.textContent);
+  const nameBox = () => screen.getByRole("textbox", { name: /^Назва/ });
+  const amountBox = () => screen.getByRole("textbox", { name: /^Сума/ });
+  const underField = (el: HTMLElement) => plain(el.closest(".auth-field")!.textContent);
+
+  it("BUD-07@poc AC17: the empty form says «Поля з * обов’язкові.», shows no error, keeps «Зберегти» inactive and names what to fill above it (FR 6)", async () => {
     const { client, calls } = api();
     renderAt(FORM, client);
     await screen.findByRole("combobox", { name: "Рахунок" });
-    pickDate(/^Дата завершення/, "2026-11-01");
-    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
-    const name = screen.getByRole("textbox", { name: /^Назва/ });
-    expect(name.getAttribute("aria-invalid")).toBe("true");
-    expect(plain(document.getElementById(name.getAttribute("aria-describedby")!)!.textContent)).toBe(
-      "Помилка. Вкажіть назву до 60 символів.",
-    );
-    expect(screen.getByRole("textbox", { name: /^Сума/ }).getAttribute("aria-invalid")).toBe("true");
-    expect(dateTrigger(/^Дата завершення/).getAttribute("aria-invalid")).toBe("true");
-    await waitFor(() => expect(document.activeElement).toBe(name));
+    expect(plain(document.querySelector("form .ws-form-hint")!.textContent)).toBe("Поля з * обов’язкові.");
+    for (const box of [nameBox(), amountBox()]) {
+      expect(box.getAttribute("aria-invalid")).toBeNull();
+      expect(underField(box)).not.toContain("Помилка");
+    }
+    expect(save().getAttribute("aria-disabled")).toBe("true");
+    expect(reasonLine()).toBe("Щоб продовжити, заповніть: Назва, Сума");
+    expect(document.getElementById(save().getAttribute("aria-describedby")!)!.textContent).toContain("Назва");
+    fireEvent.click(save());
+    fireEvent.submit(save().closest("form")!);
     expect(calls.some((c) => c.method === "POST")).toBe(false);
+
+    fireEvent.change(nameBox(), { target: { value: "Воля" } });
+    expect(reasonLine()).toBe("Щоб продовжити, заповніть: Сума");
+    fireEvent.change(amountBox(), { target: { value: "14" } });
+    expect(save().getAttribute("aria-disabled")).toBeNull();
+    expect(save().getAttribute("type")).toBe("submit");
+    expect(document.querySelector(".ws-dialog-note[data-empty]")).not.toBeNull();
+  });
+
+  it("BUD-07@poc AC18: a field is checked when it is left, and the error goes once it is right (FR 6)", async () => {
+    renderAt(FORM, api().client);
+    await screen.findByRole("combobox", { name: "Рахунок" });
+    fireEvent.blur(nameBox());
+    expect(nameBox().getAttribute("aria-invalid")).toBe("true");
+    expect(underField(nameBox())).toContain("Помилка. Вкажіть назву.");
+    expect(amountBox().getAttribute("aria-invalid")).toBeNull();
+    fireEvent.change(nameBox(), { target: { value: "Воля" } });
+    expect(nameBox().getAttribute("aria-invalid")).toBeNull();
+    // A wrong value is silent while it is typed, then said; the line above the buttons asks to correct it.
+    fireEvent.change(amountBox(), { target: { value: "0" } });
+    expect(amountBox().getAttribute("aria-invalid")).toBeNull();
+    expect(reasonLine()).toBe("Щоб продовжити, виправте: Сума");
+    fireEvent.blur(amountBox());
+    expect(underField(amountBox())).toContain("Помилка. Вкажіть суму більше нуля");
+    fireEvent.change(amountBox(), { target: { value: "5" } });
+    expect(amountBox().getAttribute("aria-invalid")).toBeNull();
+    pickDate(/^Дата завершення/, "2026-11-01");
+    expect(dateTrigger(/^Дата завершення/).getAttribute("aria-invalid")).toBe("true");
+    expect(reasonLine()).toBe("Щоб продовжити, виправте: Дата завершення");
+    expect(save().getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("BUD-07@poc AC19: «Скасувати» stands first and «Зберегти» last, in the bar of every form (FR 6)", async () => {
+    renderAt(FORM, api().client);
+    await screen.findByRole("combobox", { name: "Рахунок" });
+    const bar = document.querySelector("form .ws-dialog-actions[data-bar='form']")!;
+    expect([...bar.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Скасувати", "Зберегти"]);
+    fireEvent.click(within(bar as HTMLElement).getByRole("button", { name: "Скасувати" }));
+    await waitFor(() => expect(window.location.hash).toBe(PAGE));
   });
 
   it("BUD-07@poc FR 6: the server's refusal of a merged category is shown at the field", async () => {

@@ -570,3 +570,11 @@
     scroll-margin-block-start: var(--ws-space-7);
   }
 }
+
+/* UX guide 19.3: the ready choices above «від» and «до». */
+.tx-period-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+  padding: var(--ws-space-1);
+}

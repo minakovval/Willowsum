@@ -167,7 +167,7 @@ export type OpenField =
   | { readonly field: "date-order"; readonly variants: readonly DateOrder[] }
   | { readonly field: "year"; readonly columns: readonly number[] }
   | { readonly field: "primary-date"; readonly variants: readonly number[] }
-  /** «Чи правильний рік?»: the latest date of the main column is more than 6 years before the upload. */
+  /** «Чи правильний рік?»: the latest date of the main column leaves its year in doubt (FR 3). */
   | {
       readonly field: "old-year";
       readonly column: number;
@@ -391,7 +391,8 @@ interface Context {
  * The ledger of the header lines and the rows of this table alone, by the records of the file: another table is read by
  * its own search. What stands above is not walked, else a file of many tables costs the square of its records.
  */
-function ledgerOf(cells: SearchInput["cells"], layout: TableLayout): RecordLedger {
+function ledgerOf(cells: SearchInput["cells"], layout: TableLayout, table: Table): RecordLedger {
+  const moments = new Map(table.data.map((record, row) => [record, table.moments[row]]));
   let from = layout.firstRecord;
   for (const header of layout.headerRecords) from = Math.min(from, header);
   const shifted = (records: ReadonlySet<number>) => new Set([...records].map((record) => record - from));
@@ -404,11 +405,15 @@ function ledgerOf(cells: SearchInput["cells"], layout: TableLayout): RecordLedge
     doubtfulHeaders: shifted(layout.doubtfulHeaders ?? new Set()),
     firstRecord: layout.firstRecord - from,
     lastRecord: layout.lastRecord - from,
+    moments: new Map(
+      [...moments].flatMap(([record, moment]) => (moment === undefined ? [] : [[record - from, moment]])),
+    ),
   });
   return {
     ...ledger,
     records: ledger.records.map((record) => ({
       ...record,
+      ...(moments.get(record.index + from) !== undefined && { moment: moments.get(record.index + from)! }),
       index: record.index + from,
       continuationOf: record.continuationOf === null ? null : record.continuationOf + from,
     })),
@@ -530,7 +535,7 @@ function readSet(
   });
   if (built.ledger === undefined) {
     try {
-      built.ledger = ledgerOf(cells, layout);
+      built.ledger = ledgerOf(cells, layout, table);
     } catch (error) {
       if (!(error instanceof NothingToImportError)) throw error;
       built.ledger = null;
@@ -577,6 +582,7 @@ function readSet(
       cells: amounts.map((column) => figureCell(context, column, record.index)),
       type: table.marks === null ? null : (cells[record.index]![table.marks] ?? ""),
       balance: record.balance,
+      ...(record.moment !== undefined && { moment: record.moment }),
       fee: separate ? (feeCell(table, rowOf.get(record.index) ?? -1)?.fee ?? null) : null,
     })),
     headers: amounts.map((column) => table.headers[column]!),
@@ -1293,7 +1299,8 @@ function breakOfRead({ input, table }: Context, read: Read): ReturnType<typeof b
         parts: data.map((record) => (part = table.split!.parts[rowOf.get(record) ?? -1] ?? part!)),
       }
     : null;
-  const rows: Table = { ...table, data, optional, figures, unsettled: [], split };
+  const moments = data.map((record) => table.moments[rowOf.get(record) ?? -1]);
+  const rows: Table = { ...table, data, optional, moments, figures, unsettled: [], split };
   return breakOf(rows, scaledColumns(rows), [read.set]);
 }
 

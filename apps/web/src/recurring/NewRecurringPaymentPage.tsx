@@ -3,14 +3,17 @@ import { newIdempotencyKey, type operations } from "@willowsum/api-contract";
 import { useI18n, type Locale, type MessageKey } from "@willowsum/i18n";
 import {
   amountErrorText,
-  Button,
   DateField,
+  FormFooter,
   Icon,
   oneLine,
   readAmountText,
+  RefusedDates,
+  RequiredHint,
   Skeleton,
   UnsavedDialog,
   useAmountPaste,
+  useRefusedDates,
 } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { failureOf } from "../auth/failure.ts";
@@ -32,7 +35,7 @@ import { WithSpaceToday } from "../space/today.tsx";
  */
 type Body = operations["createRecurringPayment"]["requestBody"]["content"]["application/json"];
 type Field = "name" | "amount" | "currency" | "anchorDate" | "endDate" | "categoryId" | "accountId";
-type Errors = Partial<Record<Field, MessageKey>>;
+type Errors = Partial<Record<Field, MessageKey | undefined>>;
 
 const NAME_MAX = 60;
 const AMOUNT = /^\d{1,13}([.,]\d{1,2})?$/;
@@ -79,7 +82,8 @@ function amountOf(v: Values, locale: Locale): string | null {
 function check(v: Values, locale: Locale): Errors {
   const e: Errors = {};
   const name = v.name.trim();
-  if (name.length === 0 || [...name].length > NAME_MAX) e.name = "recurring.form.error.name";
+  if (name.length === 0) e.name = "recurring.form.error.nameEmpty";
+  else if ([...name].length > NAME_MAX) e.name = "recurring.form.error.name";
   if (amountOf(v, locale) === null) e.amount = "recurring.form.error.amount";
   if (!CURRENCY.test(v.currency)) e.currency = "recurring.form.error.currency";
   if (!DATE.test(v.anchorDate)) e.anchorDate = "recurring.form.error.date";
@@ -148,7 +152,9 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
   const dirty = (Object.keys(initial) as (keyof Values)[]).some((k) => v[k] !== initial[k]);
   const guard = useUnsavedGuard(dirty);
   const [askFailed, setAskFailed] = useState(false);
-  const [errors, setErrors] = useState<Errors>({});
+  // The fields the person has left: only those say what is wrong with them.
+  const [touched, setTouched] = useState<ReadonlySet<Field>>(() => new Set());
+  const [refused, setRefused] = useState<Errors>({});
   const [failure, setFailure] = useState<{ key: MessageKey; code?: string | undefined } | null>(null);
   const [saving, setSaving] = useState(false);
   // The same request keeps its key on a retry (ARC-07 FR 4); a changed request takes a new one.
@@ -158,7 +164,15 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
   // BUD-07 FR 22: only a hint; it never blocks saving and changes no calculation.
   const loanHint = [...choices.accounts.values()].some((a) => a.loanPayment);
 
-  const set = <K extends keyof Values>(k: K, value: Values[K]) => setV((old) => ({ ...old, [k]: value }));
+  const set = <K extends keyof Values>(k: K, value: Values[K]) => {
+    setV((old) => ({ ...old, [k]: value }));
+    // The server's word about a value goes with the value.
+    setRefused((old) => ({ ...old, [k]: undefined }));
+  };
+  const leave = (field: Field) => () => setTouched((old) => new Set([...old, field]));
+  const found = check(v, locale);
+  const errorOf = (field: Field): MessageKey | undefined =>
+    refused[field] ?? (touched.has(field) ? found[field] : undefined);
   const currencyKnown = CURRENCY.test(v.currency);
   // The amount as the form itself reads it, never grouped: «1250.00» in English, «1250,00» in Ukrainian.
   const amountPaste = useAmountPaste(currencyKnown ? v.currency : null, 2, (x, value) =>
@@ -182,22 +196,47 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
   const accounts = [...choices.accounts.values()].filter((a) => a.selectable);
   const categories = [...choices.categories.values()].filter((c) => c.kind === v.type && !c.hidden);
 
+  const dates = useRefusedDates();
+  // What keeps «Зберегти» inactive, by name: empty required fields to fill, wrong values to correct.
+  const required: readonly (readonly [Field, MessageKey])[] = [
+    ["name", "recurring.form.name"],
+    ["amount", "recurring.form.amount"],
+    ["currency", "recurring.form.currency"],
+    ["anchorDate", "recurring.form.anchorDate"],
+    ["endDate", "recurring.form.endDate"],
+  ];
+  const named = (empty: boolean) =>
+    required
+      .filter(([field]) => found[field] && (v[field].trim() === "") === empty)
+      .map(([, label]) => t(label))
+      .join(t("dialog.form.listSeparator"));
+  const toFill = named(true);
+  const toFix = named(false);
+  const valid = Object.keys(found).length === 0;
+  const reason = valid
+    ? undefined
+    : toFill && toFix
+      ? t("dialog.form.reason.both", { empty: toFill, invalid: toFix })
+      : toFill
+        ? t("newTx.missing", { fields: toFill })
+        : t("dialog.form.reason.fix", { fields: toFix });
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || !valid) return;
     if (!(await persist())) return;
     guard.release();
     window.location.assign(hrefFor(RECURRING.path));
   };
 
   const persist = async (): Promise<boolean> => {
-    const found = check(v, locale);
-    setErrors(found);
-    setFailure(null);
-    if (Object.keys(found).length > 0) {
+    // A date field shows a text it did not take: its own message is there, and nothing is saved under it.
+    if (dates.held()) {
       focusFirstInvalid(formRef.current);
       return false;
     }
+    setRefused({});
+    setFailure(null);
     const body = bodyOf(v, locale);
     const text = JSON.stringify(body);
     if (sent.current?.body !== text) sent.current = { body: text, key: newIdempotencyKey() };
@@ -217,7 +256,7 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
         if (key && issue.path !== "frequency") fromServer[issue.path as Field] = key;
       }
       if (Object.keys(fromServer).length > 0) {
-        setErrors(fromServer);
+        setRefused(fromServer);
         focusFirstInvalid(formRef.current);
         return false;
       }
@@ -235,12 +274,14 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
       aria-describedby={loanHint ? hintId : undefined}
       onSubmit={(e) => void submit(e)}
     >
+      <RequiredHint />
       <Text
         label={t("recurring.form.name")}
         required
         value={v.name}
         onChange={(x) => set("name", x)}
-        error={errors.name}
+        onBlur={leave("name")}
+        error={errorOf("name")}
         maxLength={NAME_MAX}
       />
       <div className="rec-form-row">
@@ -253,10 +294,11 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
             amountPaste.clear();
             set("amount", x);
           }}
+          onBlur={leave("amount")}
           onPaste={currencyKnown ? amountPaste.onPaste : pasteUnread}
           note={amountPaste.note}
-          error={errors.amount}
-          errorText={amountPaste.error ?? (errors.amount ? amountProblem() : undefined)}
+          error={errorOf("amount")}
+          errorText={amountPaste.error ?? (errorOf("amount") ? amountProblem() : undefined)}
         />
         <Text
           label={t("recurring.form.currency")}
@@ -266,7 +308,8 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
             amountPaste.clear();
             set("currency", x.toUpperCase());
           }}
-          error={errors.currency}
+          onBlur={leave("currency")}
+          error={errorOf("currency")}
           maxLength={3}
         />
       </div>
@@ -301,21 +344,23 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
             </option>
           ))}
         </Choice>
-        <DateField
-          label={t("recurring.form.anchorDate")}
-          required
-          today={today}
-          value={v.anchorDate}
-          onChange={(x) => set("anchorDate", x)}
-          error={errors.anchorDate ? t(errors.anchorDate) : undefined}
-          hint={t("recurring.form.anchorHint")}
-        />
+        <RefusedDates.Provider value={dates.report}>
+          <DateField
+            label={t("recurring.form.anchorDate")}
+            required
+            today={today}
+            value={v.anchorDate}
+            onChange={(x) => set("anchorDate", x)}
+            error={refused.anchorDate ? t(refused.anchorDate) : undefined}
+            hint={t("recurring.form.anchorHint")}
+          />
+        </RefusedDates.Provider>
       </div>
       <Choice
         label={t("recurring.form.category")}
         value={v.categoryId}
         onChange={(x) => set("categoryId", x)}
-        error={errors.categoryId}
+        error={refused.categoryId}
       >
         <option value="">{t("recurring.noCategory")}</option>
         {categories.map((c) => (
@@ -329,9 +374,11 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
         value={v.accountId}
         onChange={(x) => {
           const currency = choices.accounts.get(x)?.currency;
+          if (currency) amountPaste.clear();
           setV((old) => ({ ...old, accountId: x, ...(currency ? { currency } : {}) }));
+          setRefused((old) => ({ ...old, accountId: undefined }));
         }}
-        error={errors.accountId}
+        error={refused.accountId}
       >
         <option value="">{t("recurring.noAccount")}</option>
         {accounts.map((a) => (
@@ -340,14 +387,17 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
           </option>
         ))}
       </Choice>
-      <DateField
-        label={t("recurring.form.endDate")}
-        today={today}
-        value={v.endDate}
-        onChange={(x) => set("endDate", x)}
-        error={errors.endDate ? t(errors.endDate) : undefined}
-        hint={t("recurring.form.endHint")}
-      />
+      <RefusedDates.Provider value={dates.report}>
+        <DateField
+          label={t("recurring.form.endDate")}
+          today={today}
+          value={v.endDate}
+          onChange={(x) => set("endDate", x)}
+          // A date is committed on leaving the field or picking a day, so a wrong one is said then.
+          error={v.endDate && found.endDate ? t(found.endDate) : refused.endDate && t(refused.endDate)}
+          hint={t("recurring.form.endHint")}
+        />
+      </RefusedDates.Provider>
       <div className="rec-choice-row">
         <label className="rec-choice">
           <input
@@ -377,16 +427,28 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
           </span>
         </p>
       ) : null}
-      <div className="app-page-actions">
-        <Button label={t("recurring.form.save")} variant="primary" type="submit" disabled={saving} />
-        <a className="ws-button" href={hrefFor(RECURRING.path)}>
-          {t("recurring.form.cancel")}
-        </a>
-      </div>
+      <FormFooter
+        busy={saving}
+        note={reason ?? (dates.any ? t("date.blocked") : undefined)}
+        actions={[
+          {
+            label: t("recurring.form.cancel"),
+            variant: "quiet",
+            onClick: () => window.location.assign(hrefFor(RECURRING.path)),
+          },
+          {
+            label: t("recurring.form.save"),
+            variant: "primary",
+            submit: true,
+            disabled: !valid || dates.any,
+            onClick: () => {},
+          },
+        ]}
+      />
       <UnsavedDialog
         open={guard.pending !== null}
         subject="recurringPayment"
-        canSave={Object.keys(check(v, locale)).length === 0}
+        canSave={valid && !dates.any}
         busy={saving}
         busyLabel={t("recurring.form.save")}
         error={askFailed ? t("dialog.unsaved.saveError") : undefined}
@@ -473,6 +535,7 @@ function Text({
   required,
   value,
   onChange,
+  onBlur,
   error,
   errorText,
   onPaste,
@@ -485,6 +548,7 @@ function Text({
   required?: boolean;
   value: string;
   onChange: (value: string) => void;
+  onBlur: () => void;
   error?: MessageKey | undefined;
   errorText?: string | undefined;
   onPaste?: (e: ClipboardEvent<HTMLInputElement>) => void;
@@ -503,6 +567,7 @@ function Text({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onPaste={onPaste}
+          onBlur={onBlur}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
           aria-required={required || undefined}
