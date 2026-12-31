@@ -1211,7 +1211,7 @@ function SimilarDetail({
       t("accountCard.tx.noCounterparty");
     const account = accounts.find((a) => a.id === tx.accountId);
     return (
-      <div className="newtx-similar" role="group" aria-label={label}>
+      <div className="ws-card newtx-similar" role="group" aria-label={label}>
         <small className="ws-muted">{label}</small>
         <Link href={hrefFor(transactionPath(tx.id))}>{name}</Link>
         <span>

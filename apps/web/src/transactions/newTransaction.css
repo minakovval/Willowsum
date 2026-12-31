@@ -105,9 +105,6 @@
 .newtx-similar {
   display: grid;
   gap: var(--ws-space-1);
-  padding: var(--ws-space-3);
-  border: 1px solid var(--ws-line);
-  border-radius: var(--ws-radius-md);
   text-align: start;
   overflow-wrap: anywhere;
 }

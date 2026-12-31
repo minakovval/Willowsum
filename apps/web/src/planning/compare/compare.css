@@ -165,7 +165,7 @@
  * FR 11: 12 months do not fit the page, so the table is wider than its box and scrolls in it; the categories stay in
  * place. Below the design system's card threshold the rows are cards and take the width of the box.
  */
-@container (min-width: 520px) {
+@container (min-width: 32.5rem) {
   .cmp-year-table {
     min-inline-size: calc(var(--ws-space-8) * 26);
   }
