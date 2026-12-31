@@ -1,27 +1,27 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-31T21:39:39.947Z",
-  "sha": "941211e11669f06f0d1ef54ea3c54e5c398cfdb9",
+  "generatedAt": "2026-12-31T22:06:19.867Z",
+  "sha": "5df7c0ff60dce6a55e2bab396d0d60985b9d3e63",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1158,
-        "total": 1193
+        "covered": 1159,
+        "total": 1194
       },
       "AC": {
-        "covered": 1210,
-        "total": 1233
+        "covered": 1217,
+        "total": 1240
       },
       "EC": {
-        "covered": 216,
-        "total": 217
+        "covered": 218,
+        "total": 219
       },
       "items": {
-        "covered": 2584,
-        "total": 2643
+        "covered": 2594,
+        "total": 2653
       }
     },
     {
@@ -188,20 +188,20 @@
       "release": "budget",
       "slices": 29,
       "FR": {
-        "covered": 152,
-        "total": 336
+        "covered": 153,
+        "total": 337
       },
       "AC": {
-        "covered": 194,
-        "total": 349
+        "covered": 201,
+        "total": 356
       },
       "EC": {
-        "covered": 66,
-        "total": 122
+        "covered": 68,
+        "total": 124
       },
       "items": {
-        "covered": 412,
-        "total": 807
+        "covered": 422,
+        "total": 817
       }
     },
     {
@@ -913,8 +913,8 @@
     }
   ],
   "distinct": {
-    "covered": 4020,
-    "mentions": 25285
+    "covered": 4030,
+    "mentions": 25312
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1525,17 +1525,19 @@
     "BUD-14:0842c0b24246273e",
     "BUD-14:0c8603065d30bbbb",
     "BUD-14:124e9beac5095a15",
-    "BUD-14:164e0602e25c1ddf",
     "BUD-14:190fe15b5abd8b0a",
     "BUD-14:20c3e7a1bdca7cac",
     "BUD-14:22542d4ec4fa4695",
     "BUD-14:242d09e472d73e40",
     "BUD-14:2d799c457bf3e033",
+    "BUD-14:2f19c80492763078",
     "BUD-14:31bbaa0ddeeddfac",
     "BUD-14:3371b3e233d08744",
     "BUD-14:346ff2a404629448",
     "BUD-14:3ac46d971c79f4eb",
+    "BUD-14:3ca1fdb57c4f77a0",
     "BUD-14:3d7f3626bc63e28e",
+    "BUD-14:3d8fcaad947c32c6",
     "BUD-14:3e41f3fef5c1cddc",
     "BUD-14:3f4a3db259093fa5",
     "BUD-14:439261995ca593b7",
@@ -1545,11 +1547,13 @@
     "BUD-14:539c0da581d89f98",
     "BUD-14:578b3bd227cccd8a",
     "BUD-14:57b0798cd0846cc2",
+    "BUD-14:5f46a957ec09229a",
     "BUD-14:63f54534f44dce0b",
     "BUD-14:6686fee8ebb480eb",
     "BUD-14:67bcfdb20758fa75",
     "BUD-14:6a5040e6ae746bdb",
     "BUD-14:6aa9026c852bf013",
+    "BUD-14:6b9b32b6939ccada",
     "BUD-14:6d048814ba991ed6",
     "BUD-14:6d93b6cc573d6db6",
     "BUD-14:6e7c0142c95bbfca",
@@ -1567,19 +1571,25 @@
     "BUD-14:904c0bc25473ad60",
     "BUD-14:936416490c189d1d",
     "BUD-14:988b624071cf03b1",
+    "BUD-14:a3fceef0c17c2da3",
     "BUD-14:a5ed4daa64cfd933",
     "BUD-14:aa5ab9b9bb602212",
     "BUD-14:aa88d8897c10102b",
+    "BUD-14:ad520fe1820df744",
+    "BUD-14:b0e0a7956601f4db",
     "BUD-14:b26c9bdabc32fc3e",
+    "BUD-14:b7376f55183b03e5",
     "BUD-14:b780e492b6b644b7",
     "BUD-14:b8091aa6eff436c6",
     "BUD-14:b98e78bcbe97cb00",
     "BUD-14:c0869fd727d40508",
     "BUD-14:c13f4abf66df4ed9",
     "BUD-14:c5bd8b331d505239",
+    "BUD-14:c72e1993cc71cfa6",
     "BUD-14:c89dc2c1b1e1a2fc",
     "BUD-14:cd1fe3158b0defae",
     "BUD-14:d437fcdbe6db7081",
+    "BUD-14:d75b4ef00b40442f",
     "BUD-14:d771dd389f03ef61",
     "BUD-14:d9a3d8292fcdbc49",
     "BUD-14:dc231fbd76e2629a",
@@ -5573,20 +5583,20 @@
       "sectionName": "Бюджет",
       "block": "rules",
       "FR": {
-        "covered": 19,
-        "total": 19
+        "covered": 20,
+        "total": 20
       },
       "AC": {
-        "covered": 26,
-        "total": 26
+        "covered": 33,
+        "total": 33
       },
       "EC": {
-        "covered": 6,
-        "total": 6
+        "covered": 8,
+        "total": 8
       },
       "items": {
-        "covered": 51,
-        "total": 51
+        "covered": 61,
+        "total": 61
       },
       "fingerprintErrors": 0,
       "status": "готово"
