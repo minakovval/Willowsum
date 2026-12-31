@@ -6021,6 +6021,19 @@ button.ws-calendar-title:focus-visible,
   position: static;
 }
 
+/* CMP-20@ds FR 4, AC11: the success stands above an open error, whichever was raised first. */
+.ws-toast-stack > .ws-toast[data-tone="error"] {
+  order: 1;
+}
+
+/*
+ * #2719: a message never covers the buttons of an open `Popover` (layer 30): while one is open the messages lie on
+ * the layer of the sticky parts, under it, and return to `layer-toast` when it closes.
+ */
+:root:has(.ws-popover) .ws-toast-stack {
+  z-index: var(--ws-layer-sticky);
+}
+
 .ws-toast-marker {
   display: inline-grid;
   flex: none;

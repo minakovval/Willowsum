@@ -10,7 +10,7 @@
 - Спільні правила: П-13, П-16, П-24, П-25, П-26, DS-06, DS-08, DS-09, DS-14
 - Сценарії: —
 - Модуль: —
-- Перевіряється: `apps/web/src/transactions/bud12b-review.test.tsx`, `apps/web/src/transactions/ds03-toast-keyboard.test.tsx`, `packages/ui/src/banner/StatesWindows.ds.test.tsx`, `packages/ui/src/banner/StatesWindows.ds.css.test.ts`
+- Перевіряється: `apps/web/src/transactions/bud12b-review.test.tsx`, `apps/web/src/transactions/ds03-toast-keyboard.test.tsx`, `packages/ui/src/banner/StatesWindows.ds.test.tsx`, `packages/ui/src/banner/StatesWindows.ds.css.test.ts`, `apps/web/src/toast/one-toast.test.tsx`, `apps/web/e2e/cmp20-one-toast.spec.ts`
 
 **Мета.** Як користувач, я хочу отримати коротке підтвердження щойно виконаної дії з можливістю скасувати, щоб бути впевненим у результаті.
 

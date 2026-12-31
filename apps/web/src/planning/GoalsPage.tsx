@@ -1,6 +1,6 @@
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, ChoiceCard, ChoiceGroup, Icon, Skeleton, SkeletonShapes, Toast } from "@willowsum/ui";
+import { Button, ChoiceCard, ChoiceGroup, Icon, Skeleton, SkeletonShapes } from "@willowsum/ui";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { PlanEmpty } from "./PlanEmpty.tsx";
 import { childPath, GOALS } from "../routing/routes.ts";
@@ -20,6 +20,7 @@ import { GoalList } from "./goals/GoalList.tsx";
 import { TEMPLATES } from "./goals/newGoal.ts";
 import { collectedTotal, goalFromHash, loadGoals, TEMPLATE_ICON, type Goal } from "./goals/model.ts";
 import { pageFrame, WithSpaceToday } from "../space/today.tsx";
+import { AppToast } from "../toast/AppToast.tsx";
 
 const subscribe = (onChange: () => void) => {
   window.addEventListener("hashchange", onChange);
@@ -221,7 +222,7 @@ function GoalsPageBody({ today, atNewGoal }: { today: string; atNewGoal: boolean
         </PlanGrid>
       )}
       {saved > 0 ? (
-        <Toast
+        <AppToast
           key={saved}
           text={t("planning.goals.saved")}
           closeLabel={t("planning.goals.dialog.close")}
@@ -229,7 +230,7 @@ function GoalsPageBody({ today, atNewGoal }: { today: string; atNewGoal: boolean
         />
       ) : null}
       {transferred > 0 ? (
-        <Toast
+        <AppToast
           key={transferred}
           text={t("planning.goals.transfer.added")}
           closeLabel={t("planning.goals.dialog.close")}

@@ -23,7 +23,6 @@ import {
   IconButton,
   Progress,
   Skeleton,
-  Toast,
   type CategoryChoice,
   type ToastTone,
 } from "@willowsum/ui";
@@ -65,6 +64,7 @@ import {
   type ReviewGroup,
   type ReviewGroups,
 } from "./review.ts";
+import { AppToast } from "../toast/AppToast.tsx";
 
 /**
  * BUD-12@PoC b) (wave 2, row 121): S-058 «До розбору», the tab of «Гроші → Транзакції» (canvas PocMoneyReview,
@@ -198,7 +198,7 @@ export function ReviewQueue() {
   const confirmed = (n: number) => setDone((d) => Math.max(0, d + n));
 
   const toastView = toast ? (
-    <Toast
+    <AppToast
       key={toast.key}
       text={toast.text}
       tone={toast.tone}
