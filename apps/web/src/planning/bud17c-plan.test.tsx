@@ -223,6 +223,13 @@ const conflict: Reply = {
   },
   headers: { "content-type": "application/problem+json" },
 };
+/** Our tooltip of the element, opened by the pointer (CMP-25); «» when it has none. */
+const tip = (el: Element) => {
+  fireEvent.mouseEnter(el);
+  const text = document.getElementById(el.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
+  fireEvent.mouseLeave(el);
+  return plain(text);
+};
 const val = (el: HTMLElement | null | undefined) => plain((el as HTMLInputElement).value);
 const puts = (calls: ReturnType<typeof fakeApi>["calls"]) => calls.filter((c) => c.method === "PUT");
 
@@ -444,7 +451,11 @@ describe("BUD-17@poc «Бюджет → План» (S-126)", () => {
     expect(plain(mark.getAttribute("aria-label") ?? "")).toBe(hint);
     const sums = within(section).getAllByRole("cell");
     expect(plain(sums[0]!.textContent ?? "")).toBe("6 000");
-    expect(plain(sums[0]!.getAttribute("title") ?? "")).toBe(hint);
+    expect(tip(sums[0]!)).toBe(hint);
+    fireEvent.mouseEnter(mark);
+    expect(plain(screen.getByRole("tooltip").textContent ?? "")).toBe(hint);
+    fireEvent.mouseLeave(mark);
+    expect(mark.getAttribute("tabindex")).toBe("0");
     // «Витрати» has no row of another currency: no «≈».
     const expenses = screen.getByRole("button", { name: "Витрати" }).closest("tr")!;
     expect(within(expenses).queryByRole("img", { name: /За поточним курсом/ })).toBeNull();
@@ -612,7 +623,7 @@ describe("BUD-17@poc «Бюджет → План» (S-126)", () => {
     expect(screen.getByRole("alert").textContent).not.toContain("Не вдалося зберегти");
   });
 
-  it("BUD-17@poc NFR-08: an amount wider than its cell is abbreviated with a dotted underline and the full value in the title, never cut with «…» (GRID-00 FR 19)", async () => {
+  it("BUD-17@poc NFR-08: an amount wider than its cell is abbreviated with a dotted underline and the full value in its tooltip, never cut with «…» (GRID-00 FR 19)", async () => {
     const huge = "1234567890123.45";
     const wide = vi.spyOn(HTMLInputElement.prototype, "scrollWidth", "get").mockReturnValue(100);
     const narrow = vi.spyOn(HTMLInputElement.prototype, "clientWidth", "get").mockReturnValue(50);
@@ -621,12 +632,27 @@ describe("BUD-17@poc «Бюджет → План» (S-126)", () => {
       const input = (await cellOf("Продукти", "листопад")) as HTMLInputElement;
       await waitFor(() => expect(input.getAttribute("data-abbreviated")).toBe("true"));
       expect(input.value).not.toContain("…");
-      expect(input.value.length).toBeLessThan(plain(input.title).length);
-      expect(plain(input.title)).toBe("1 234 567 890 123,45");
+      expect(input.value.length).toBeLessThan(tip(input).length);
+      expect(tip(input)).toBe("1 234 567 890 123,45");
     } finally {
       wide.mockRestore();
       narrow.mockRestore();
     }
+  });
+
+  it("GRID-00@poc FR 17: a cell has a tooltip only when digits are hidden, the plan has no system `title` and a cell adds no Tab stop", async () => {
+    show(api({}, grid({ foodAt: (i) => cell(i === 0 ? "700.45" : "700.00", 1) })).client);
+    const cents = await cellOf("Продукти", "листопад");
+    expect(tip(cents)).toBe("700,45");
+    const whole = await cellOf("Продукти", "грудень");
+    expect(whole.getAttribute("aria-describedby")).toBeNull();
+    // Typing: every digit is in the field, nothing is left for a tooltip.
+    fireEvent.focus(cents);
+    expect(cents.getAttribute("aria-describedby")).toBeNull();
+    fireEvent.blur(cents);
+    const table = screen.getByRole("table");
+    expect(table.querySelectorAll("[title]")).toHaveLength(0);
+    expect(table.querySelectorAll("td[tabindex]")).toHaveLength(0);
   });
 
   it("BUD-17@poc FR 2: Enter saves, Escape gives the shown value back, and an empty cell with its own value goes back to the default (amount null)", async () => {
@@ -646,11 +672,16 @@ describe("BUD-17@poc «Бюджет → План» (S-126)", () => {
     expect(puts(fake.calls)[0]!.body).toMatchObject({ period: "2026-12", amount: null, version: 3 });
   });
 
-  it("BUD-17@poc NFR-08: every cell has a name (row, month), the heading of a month is spoken in full and the long name of a row is cut with the full text in its title", async () => {
+  it("BUD-17@poc NFR-08: every cell has a name (row, month), the heading of a month is spoken in full and the long name of a row is cut with the full text in its tooltip", async () => {
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(50);
     show(api().client);
     const long = await cellOf(LONG_NAME, "листопад");
     expect(long).toBeTruthy();
-    expect(screen.getByTitle(LONG_NAME).classList.contains("plan-label")).toBe(true);
+    const name = screen.getByText(LONG_NAME, { selector: ".plan-label" });
+    expect(name.classList.contains("plan-label")).toBe(true);
+    expect(tip(name)).toBe(LONG_NAME);
+    expect(name.getAttribute("tabindex")).toBe("0");
     expect(screen.getAllByRole("rowheader").length).toBeGreaterThan(5);
   });
 });

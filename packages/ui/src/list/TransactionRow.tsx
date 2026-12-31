@@ -115,21 +115,18 @@ export function CategoryChip({ category }: { category: TransactionCategory | nul
   const { t } = useI18n();
   const nameRef = useRef<HTMLSpanElement>(null);
   const cut = useIsCut([nameRef], category?.name ?? "");
+  const { triggerProps, tooltip } = useTooltip(category?.name ?? "", cut);
   if (!category)
     return <span className="ws-tx-category ws-tx-category-none">{t("transactionRow.uncategorized")}</span>;
   const fallback = category.icon ?? "other";
-  // A cut chip lies above the row's link, for its title: a click on it is handed on to that link.
+  // A cut chip lies above the row's link, for its tooltip: a click on it is handed on to that link.
   const openRow = (e: MouseEvent<HTMLSpanElement>) => {
     if (e.currentTarget.closest(".ws-row-open")) return;
     const row = e.currentTarget.closest(".ws-dtable-row, .ws-tx-row");
     row?.querySelector(".ws-row-open")?.dispatchEvent(new window.MouseEvent("click", e.nativeEvent));
   };
   return (
-    <span
-      className="ws-tx-category"
-      title={cut ? category.name : undefined}
-      onClick={cut ? openRow : undefined}
-    >
+    <span {...triggerProps} className="ws-tx-category" onClick={cut ? openRow : undefined}>
       {category.card ? (
         <span className="ws-tx-category-dot" data-tone="card" aria-hidden="true">
           <CategoryDisc {...category.card} />
@@ -146,6 +143,7 @@ export function CategoryChip({ category }: { category: TransactionCategory | nul
       <span ref={nameRef} className="ws-tx-category-name">
         {category.name}
       </span>
+      {tooltip}
     </span>
   );
 }

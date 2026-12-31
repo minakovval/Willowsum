@@ -15,7 +15,9 @@
   gap: var(--ws-space-3);
   margin-block-start: var(--ws-space-4);
   padding: var(--ws-space-4) 0 0;
-  overflow: hidden;
+  /* `clip`, not `hidden`: a scroll container here would hold the sticky headings. */
+  overflow: clip;
+  container-type: inline-size;
 }
 
 .plan-card-head,
@@ -320,4 +322,29 @@
 
 [data-design="v2"] .plan-table :is(.plan-section, .plan-unallocated) :is(th, td) {
   background: var(--ws-surface-300);
+}
+
+/* ux-guide 1.4 (#2736): the month headings stay under the app header. A box that scrolls sideways holds its own sticky
+   cells, so this works only while the table fits the card (its min width, space-8 × 15 = 60rem); narrower, the table
+   scrolls sideways as before and the headings go with the page. */
+@container (min-width: 60rem) {
+  .plan-scroll {
+    overflow-x: visible;
+  }
+
+  .plan-table thead th {
+    position: sticky;
+    inset-block-start: var(--ws-shell-sticky-top);
+    z-index: var(--ws-layer-sticky);
+  }
+
+  /* The corner keeps the headings' layer, over the names column (the names' own rule would lower it). */
+  .plan-table thead th.plan-name {
+    z-index: var(--ws-layer-sticky);
+  }
+
+  /* The keyboard focus is not left under the headings. */
+  .plan-table tbody :is(a, button, input, [tabindex]) {
+    scroll-margin-block-start: var(--ws-space-7);
+  }
 }

@@ -235,7 +235,9 @@ describe("FIN-03@poc c): the table of «Транзакції» (S-046)", () => {
     expect(lastQuery().get("sort")).toBe("-date");
     expect(headButton("Дата і час").dataset.sort).toBe("desc");
     expect(spokenSort("Дата і час")).toBe("descending");
-    expect(headButton("Дата і час").title).toBe("Сортувати за: дата і час");
+    fireEvent.mouseEnter(headButton("Дата і час"));
+    expect(screen.getByRole("tooltip").textContent).toBe("Сортувати за: дата і час");
+    fireEvent.mouseLeave(headButton("Дата і час"));
     expect(headButton("Отримувач / платник").dataset.sort).toBe("none");
     expect(headButton("Сума").dataset.sort).toBe("none");
     // «Категорія» and «Рахунок» are not in the server's sort whitelist: plain headers, no arrow.
@@ -912,7 +914,9 @@ describe("GRID-02@poc the sort button of «Транзакції» in the card fo
       within(menu)
         .getAllByRole("menuitemcheckbox")
         .map((i) => i.textContent),
-    ).toEqual(headButtons().map((b) => b.title));
+    ).toEqual(
+      headButtons().map((b) => document.getElementById(b.getAttribute("aria-describedby")!)!.textContent),
+    );
     cleanup();
     // The button hides in the table form and shows below 520 px of the container, in the same query as the cards.
     const dir = dirname(fileURLToPath(import.meta.url));

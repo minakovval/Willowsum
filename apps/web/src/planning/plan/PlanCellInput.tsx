@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useI18n } from "@willowsum/i18n";
-import { currencyPlaces, displayAmount, editAmount, formatCompactNumber } from "@willowsum/ui";
+import { currencyPlaces, displayAmount, editAmount, formatCompactNumber, useTooltip } from "@willowsum/ui";
 import type { Money } from "./model.ts";
 
 /** An empty cell: no value for the row in this month (the board's «—»). */
@@ -41,6 +41,8 @@ export function PlanCellInput({
   const short =
     amount !== null && wideFor === full ? formatCompactNumber({ value: amount.amount, locale }) : null;
   const shown = short ?? full;
+  // GRID-00 FR 17: a tooltip only where digits are hidden (abbreviated, or cents rounded away); not while typing.
+  const hidden = amount !== null && (short !== null || /\.\d*[1-9]/.test(amount.amount));
   const cancelled = useRef(false);
   // The whole text is selected when the cell opens for editing (a number is typed over).
   const editing = draft !== null;
@@ -53,6 +55,10 @@ export function PlanCellInput({
     if (editing) input.current?.select();
   }, [editing]);
 
+  const { triggerProps, tooltip } = useTooltip(
+    amount === null ? "" : displayAmount(locale, amount.amount, places).text,
+    hidden && !editing,
+  );
   const leave = () => {
     const text = draft;
     const skip = cancelled.current;
@@ -70,24 +76,34 @@ export function PlanCellInput({
   };
 
   return (
-    <input
-      type="text"
-      className="plan-cell"
-      inputMode="decimal"
-      autoComplete="off"
-      aria-label={label}
-      readOnly={readOnly}
-      title={amount !== null ? displayAmount(locale, amount.amount, places).text : undefined}
-      data-abbreviated={short !== null || undefined}
-      value={draft ?? pending ?? shown}
-      ref={input}
-      onFocus={() => {
-        cancelled.current = false;
-        if (!readOnly) setDraft(amount === null ? "" : editAmount(locale, amount.amount, places));
-      }}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={leave}
-      onKeyDown={onKeyDown}
-    />
+    <>
+      <input
+        {...triggerProps}
+        type="text"
+        className="plan-cell"
+        inputMode="decimal"
+        autoComplete="off"
+        aria-label={label}
+        readOnly={readOnly}
+        data-abbreviated={short !== null || undefined}
+        value={draft ?? pending ?? shown}
+        ref={(el) => {
+          input.current = el;
+          triggerProps?.ref(el);
+        }}
+        onFocus={(e) => {
+          triggerProps?.onFocus(e);
+          cancelled.current = false;
+          if (!readOnly) setDraft(amount === null ? "" : editAmount(locale, amount.amount, places));
+        }}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={(e) => {
+          triggerProps?.onBlur(e);
+          leave();
+        }}
+        onKeyDown={onKeyDown}
+      />
+      {tooltip}
+    </>
   );
 }
