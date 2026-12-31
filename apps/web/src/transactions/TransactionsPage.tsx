@@ -123,6 +123,8 @@ export function TransactionsPage({
   const counts = useTabCounts();
   // IMP-08@main-flows FR 1, AC21: with no transactions the two actions are in the middle of the page, the header has none.
   const [listEmpty, setListEmpty] = useState(false);
+  // The same on «Правила»: with no rules and no transactions the empty state holds the upload entry.
+  const [rulesOfferUpload, setRulesOfferUpload] = useState(false);
   const { state: draftState, retry: reloadDraft } = useImportDraft();
   const draft = draftState.kind === "ready" ? draftState.draft : null;
   // IMP-01@main-flows FR 7: how the draft left the page; focus then goes to the entry, which is active again.
@@ -195,7 +197,7 @@ export function TransactionsPage({
                   // The draft banner below already says it (IMP-08 FR 2 asks for the hint on the entry).
                   reasonInTooltip
                 />
-              ) : (
+              ) : tab === "rules" && rulesOfferUpload ? null : (
                 <Button
                   icon="upload"
                   label={t("action.importStatement")}
@@ -242,7 +244,7 @@ export function TransactionsPage({
         ) : tab === "pairs" ? (
           <PairsPanel onCount={setPairsLive} />
         ) : (
-          <RulesPanel />
+          <RulesPanel onUploadOffered={setRulesOfferUpload} />
         )}
       </PageHeaderTemplate>
       <NewTransactionDialog open={adding} onClose={close} onCreated={() => setCreated((n) => n + 1)} />

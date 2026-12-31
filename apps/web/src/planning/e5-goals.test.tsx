@@ -118,6 +118,8 @@ describe("Е-5 «Цілі»: the empty state, the templates", () => {
     expect(rule(".goal-templates")).toContain("grid-template-columns: repeat(auto-fit");
     expect(rule(".goal-templates > li")).toContain("display: flex;");
     expect(rule(".goal-templates")).toContain("inline-size: 100%;");
+    // ux-guide 11.9: the four templates do not touch the explanation above them.
+    expect(rule(".goal-templates")).toContain("margin: var(--ws-space-4) 0 0;");
     const newGoal = screen.getByRole("button", { name: "Нова ціль" });
     expect(list.compareDocumentPosition(newGoal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(rule(".goal-empty-new")).toContain("margin-block-start: var(--ws-space-4);");

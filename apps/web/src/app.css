@@ -72,6 +72,11 @@ button.app-quiet-link {
   margin: 0;
 }
 
+/* The empty card does not touch the subtitle above it. */
+.debts-empty {
+  margin-block-start: var(--ws-space-6);
+}
+
 .debts-loading,
 .debts-error,
 .debts-summary,

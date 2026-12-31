@@ -1006,7 +1006,6 @@ export const en: Messages = {
   "debts.subtitle.plan": "A «what if» scenario — no payments are made and the liability data does not change",
   "debts.subtitle.strategy": "How to split one amount across all debts · minimum payments stay fixed",
   "debts.subtitle.progress": "Every month — how much is paid off and whether you keep to the plan",
-  "debts.subtitle.empty": "No loans, credit cards or borrowings yet",
   "debts.empty.title": "No debts added",
   "debts.empty.body":
     "Loans, credit cards and borrowings are accounts of the type «Loan» and «Credit card» in «Money › Accounts»",

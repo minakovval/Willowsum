@@ -39,7 +39,7 @@ export function DebtsScreen({ tab }: { tab: DebtsTab }) {
       ) : (
         <PageHeaderTemplate
           title={t(DEBTS.label)}
-          subtitle={t(empty ? "debts.subtitle.empty" : def.subtitle)}
+          subtitle={t(empty ? "debts.subtitle.list" : def.subtitle)}
           {...(empty
             ? {}
             : {
@@ -94,7 +94,7 @@ function TabContent({
 function DebtsEmpty() {
   const t = useT();
   return (
-    <div className="ws-card">
+    <div className="ws-card debts-empty">
       <EmptyState
         icon="debts"
         title={t("debts.empty.title")}

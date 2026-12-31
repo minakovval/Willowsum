@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useT, type MessageKey } from "@willowsum/i18n";
 import {
   Button,
@@ -83,6 +83,9 @@ export function AccountsPage({ creating = false, today }: { creating?: boolean; 
   const summary = useAccountsSummary();
   // The rows and the cards above them are on screen: the page is tall enough for the saved position.
   if (!loaded && accounts.state.kind === "ready" && summary.state.kind !== "loading") setLoaded(true);
+  // Once a row was read the space has accounts: «Показати закриті» is switched off without a new check.
+  const [seenAny, setSeenAny] = useState(false);
+  if (!seenAny && accounts.state.kind === "ready" && accounts.state.data.length > 0) setSeenAny(true);
   const favourite = useFavourite(accounts.patch);
   const add = () => setAdding(true);
   const off = accounts.state.kind === "off";
@@ -110,19 +113,21 @@ export function AccountsPage({ creating = false, today }: { creating?: boolean; 
       ) : accounts.state.kind === "error" ? (
         <AccountsError supportId={accounts.state.supportId} retry={accounts.retry} />
       ) : none ? (
-        <div className="accounts-grid">
-          {/* FR 22: closed accounts stay reachable through «Показати закриті» even when no account is active. */}
-          <Toolbar
-            showClosed={showClosed}
-            onShowClosed={setShowClosed}
-            filters={filters}
-            onFilters={setFilters}
-            query={query}
-            onQuery={setQuery}
-            accounts={[]}
-          />
-          <AccountsEmpty onAdd={add} />
-        </div>
+        <NoActive
+          seenAny={seenAny}
+          onAdd={add}
+          toolbar={
+            <Toolbar
+              showClosed={showClosed}
+              onShowClosed={setShowClosed}
+              filters={filters}
+              onFilters={setFilters}
+              query={query}
+              onQuery={setQuery}
+              accounts={[]}
+            />
+          }
+        />
       ) : accounts.state.kind === "ready" ? (
         <div className="accounts-grid">
           {summary.state.kind === "ready" && summary.state.data.moneyTogether.staleRateCount > 0 ? (
@@ -451,6 +456,27 @@ function AccountsError({ supportId, retry }: { supportId: string | undefined; re
 }
 
 /** Empty: «Рахунків ще немає» with «Додати дані з файлів» and «Додати рахунок вручну» (GRID-02@main-flows AC1, EC1). */
+/**
+ * No active account. FR 22: closed accounts stay reachable through «Показати закриті», so the toolbar stands when the
+ * space has any account; with none at all there is nothing to search or filter (ux-guide 11.9).
+ */
+function NoActive({ seenAny, onAdd, toolbar }: { seenAny: boolean; onAdd: () => void; toolbar: ReactNode }) {
+  const view = (withToolbar: boolean) => (
+    <div className="accounts-grid">
+      {withToolbar ? toolbar : null}
+      <AccountsEmpty onAdd={onAdd} />
+    </div>
+  );
+  return seenAny ? view(true) : <ProbeClosed view={view} />;
+}
+
+/** Reads the closed accounts too; a failed read keeps the toolbar. */
+function ProbeClosed({ view }: { view: (withToolbar: boolean) => ReactNode }) {
+  const { state } = useAccounts(true);
+  if (state.kind === "loading") return <AccountsLoading />;
+  return view(!(state.kind === "ready" && state.data.length === 0));
+}
+
 function AccountsEmpty({ onAdd }: { onAdd: () => void }) {
   const t = useT();
   return (

@@ -32,9 +32,9 @@ import { AppToast } from "../toast/AppToast.tsx";
  * everything (it applies the first matching rule, keeps the order, writes the audit); the screen holds no money
  * logic. The heading and the tabs are the page header of «Транзакції».
  */
-export function RulesPanel() {
+export function RulesPanel({ onUploadOffered }: { onUploadOffered: (offered: boolean) => void }) {
   const t = useT();
-  return <RulesBody {...useRules()} title={t("rules.title")} />;
+  return <RulesBody {...useRules()} title={t("rules.title")} onUploadOffered={onUploadOffered} />;
 }
 
 /**
@@ -42,7 +42,13 @@ export function RulesPanel() {
  * (the one entry of the import wizard) as the primary action and «Нове правило» as the secondary. While the count is
  * unknown, or when there are transactions, «Нове правило» stays the only action (the «з файлу» state is a follow-up).
  */
-function EmptyRules({ onNew }: { onNew: () => void }) {
+function EmptyRules({
+  onNew,
+  onUploadOffered,
+}: {
+  onNew: () => void;
+  onUploadOffered: (offered: boolean) => void;
+}) {
   const t = useT();
   const api = useAuthApi();
   const [noTransactions, setNoTransactions] = useState(false);
@@ -57,6 +63,11 @@ function EmptyRules({ onNew }: { onNew: () => void }) {
       live = false;
     };
   }, [api]);
+  // ux-guide 11.9: while the upload entry stands here, the page header does not repeat it.
+  useEffect(() => {
+    onUploadOffered(noTransactions);
+    return () => onUploadOffered(false);
+  }, [noTransactions, onUploadOffered]);
   const create = { label: t("rules.new"), onClick: onNew };
   return (
     <EmptyState
@@ -85,7 +96,13 @@ type Open =
 /** NFC, lower case: «кава» finds «Кава з собою». */
 const fold = (s: string) => s.normalize("NFC").toLocaleLowerCase("uk").trim();
 
-function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> & { title: string }) {
+function RulesBody({
+  rules,
+  refs,
+  reload,
+  title,
+  onUploadOffered,
+}: ReturnType<typeof useRules> & { title: string; onUploadOffered: (offered: boolean) => void }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
   const [query, setQuery] = useState("");
@@ -261,7 +278,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
         </section>
       ) : list.length === 0 ? (
         <section className="ws-card rules-state">
-          <EmptyRules onNew={() => setOpen({ kind: "edit", rule: null })} />
+          <EmptyRules onNew={() => setOpen({ kind: "edit", rule: null })} onUploadOffered={onUploadOffered} />
         </section>
       ) : (
         <>
