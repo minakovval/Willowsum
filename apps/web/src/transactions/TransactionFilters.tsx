@@ -3,6 +3,7 @@ import { useI18n } from "@willowsum/i18n";
 import {
   amountErrorText,
   Field,
+  CalendarChip,
   FilterBar,
   FilterChecks,
   FilterDateRange,
@@ -17,6 +18,10 @@ import {
   MAX_CHOSEN,
   MERCHANT_MAX_LENGTH,
   normalizeAmount,
+  PERIOD_PRESETS,
+  presetLabel,
+  presetOf,
+  presetRange,
   rangeText,
   ROW_LABEL,
   rowSummary,
@@ -30,7 +35,7 @@ import {
 } from "./filters.ts";
 import type { FilterNames } from "./filters.ts";
 import type { FilterChoice } from "./list.ts";
-import { WithSpaceToday } from "../space/today.tsx";
+import { useSpaceToday, WithSpaceToday } from "../space/today.tsx";
 
 /** What the amount fields hold while the panel is open: the text as typed, checked on «Застосувати». */
 interface Draft extends TxFilters {
@@ -72,6 +77,9 @@ export function TransactionFilters({
     value === null ? text : value.replace(".", locale === "uk" ? "," : ".");
   const fromPaste = useAmountPaste(null, 2, (text, v) => set({ amountFromText: plain(text, v) }), true);
   const toPaste = useAmountPaste(null, 2, (text, v) => set({ amountToText: plain(text, v) }), true);
+  // The words of a ready period need «сьогодні»: the space is asked only once a period is set.
+  const space = useSpaceToday(today === undefined && (isSet(filters, "period") || isSet(draft, "period")));
+  const now = today ?? (space.kind === "ready" ? space.today : undefined);
   const open = () => {
     setDraft(draftOf(filters));
     setAmountError(false);
@@ -107,7 +115,7 @@ export function TransactionFilters({
     return true;
   };
 
-  const summary = (field: FilterField) => rowSummary(t, locale, draft, field, names);
+  const summary = (field: FilterField) => rowSummary(t, locale, draft, field, names, now);
   const label = (field: FilterField) => t(ROW_LABEL[field]);
   const row = (field: FilterField) => ({
     label: label(field),
@@ -124,7 +132,7 @@ export function TransactionFilters({
   return (
     <FilterBar
       count={activeCount(filters)}
-      chips={chipsOf(t, locale, filters, names)}
+      chips={chipsOf(t, locale, filters, names, now)}
       onRemove={(id) => onChange(without(filters, id as FilterField))}
       onOpen={open}
       onApply={apply}
@@ -136,14 +144,27 @@ export function TransactionFilters({
       <FilterRow {...row("period")} popup="dialog">
         <WithSpaceToday today={today}>
           {(day) => (
-            <FilterDateRange
-              fromLabel={t("tx.filter.from")}
-              toLabel={t("tx.filter.to")}
-              today={day}
-              from={draft.dateFrom}
-              to={draft.dateTo}
-              onChange={({ from, to }) => set({ dateFrom: from, dateTo: to })}
-            />
+            <>
+              <div className="tx-period-presets" role="group" aria-label={label("period")}>
+                {PERIOD_PRESETS.map((p) => (
+                  <CalendarChip
+                    key={p}
+                    pressed={presetOf(draft, day) === p}
+                    onClick={() => set(presetRange(p, day))}
+                  >
+                    {t(presetLabel(p))}
+                  </CalendarChip>
+                ))}
+              </div>
+              <FilterDateRange
+                fromLabel={t("tx.filter.from")}
+                toLabel={t("tx.filter.to")}
+                today={day}
+                from={draft.dateFrom}
+                to={draft.dateTo}
+                onChange={({ from, to }) => set({ dateFrom: from, dateTo: to })}
+              />
+            </>
           )}
         </WithSpaceToday>
       </FilterRow>
