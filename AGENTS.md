@@ -1,6 +1,6 @@
 # Rules for AI agents working in this repository
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-12-27
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-31
 
 Read this file; everything else is opened only when a line here or a skill sends you there. A task that conflicts with
 these rules: stop and ask the owner. The product is at the concept stage: the light process below holds until the first
@@ -13,8 +13,8 @@ server launch. No new rules, reports or audits until then, except the detailed c
 | Product requirements (single source of truth) | `docs/requirements/`: sources (`bud/BUD-16.md`, edited) and generated release views (`BUD-16.poc.md`, never edited); one slice: `node tools/req-check/index.mjs --show BUD-16@PoC` |
 | Roles, rules П-1…П-26, glossary | `docs/requirements/00-general.md` (grep, do not read whole) |
 | Architecture, ADRs | `docs/requirements/arc/`, `docs/adr/` (never contradict an accepted ADR; propose a new one) |
-| Owner's decisions | one new file each: `docs/decisions/log/YYYY-MM-DD-<slug>.md`; history, never quoted as a requirement |
-| Plans: releases, waves (one weekly-limit week) | `docs/plans/releases.md`, `docs/plans/wave-N.md`; tags on `main`: `wave-N`, `release-<key>` |
+| Owner's decisions: standing permissions and product decisions | one new file each: `docs/decisions/log/YYYY-MM-DD-<slug>.md`; history, never quoted as a requirement |
+| Plans: releases, waves (one weekly-limit week) | `docs/plans/releases.md`, `docs/plans/wave-N.md`; tag on `main`: `release-<key>` |
 | Backend, one modular monolith | `apps/api/src/modules/<module>/{domain,application,adapters}`; a card `README.md` in each module |
 | Web app, components, translations, money and dates | `apps/web`, `packages/ui`, `packages/i18n`, `packages/domain-kernel`; API contract `packages/api-contract` |
 | Infrastructure; synthetic data; canvas | `infra/`; `tools/synthetic`; `design/canvas/` |
