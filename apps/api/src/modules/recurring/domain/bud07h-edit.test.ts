@@ -100,7 +100,7 @@ const paidHistory = [
 ];
 
 describe("BUD-07@poc FR 23: the paid charges stay as they were", () => {
-  it("BUD-07@poc AC17: 40 → 45 holds for the next charge; the paid ones stay 40 and never bring 40 back", () => {
+  it("BUD-07@poc AC20: 40 → 45 holds for the next charge; the paid ones stay 40 and never bring 40 back", () => {
     const p = edit(gym, { expected: eur("45") });
     expect(p.former).toMatchObject([{ until: "2026-12-30" }]);
     const t = track(p);
@@ -120,7 +120,7 @@ describe("BUD-07@poc FR 23: the paid charges stay as they were", () => {
     expect(track(down).expected).toEqual(eur("30"));
   });
 
-  it("BUD-07@poc AC18: another day or frequency leaves the paid charges as they were; month → week", () => {
+  it("BUD-07@poc AC21: another day or frequency leaves the paid charges as they were; month → week", () => {
     const moved = track(edit(gym, { anchorDate: "2027-01-03" }));
     expect(rows(moved)).toEqual([...paidHistory, ["2027-01-03", "expected", "40"]]);
     const weekly = track(edit(gym, { frequency: "week", anchorDate: "2027-01-02" }));

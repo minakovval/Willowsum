@@ -219,7 +219,7 @@ const PAID = [
 ];
 
 describe("BUD-07@poc FR 23: «Змінити платіж» through the API", () => {
-  it("BUD-07@poc AC17: 40 → 45 is the next charge's; the paid ones stay 40 and the amount never goes back", async () => {
+  it("BUD-07@poc AC20: 40 → 45 is the next charge's; the paid ones stay 40 and the amount never goes back", async () => {
     const space = await newSpace();
     const { id } = await gym(space);
     const before = await payment(space, id);
@@ -244,7 +244,7 @@ describe("BUD-07@poc FR 23: «Змінити платіж» through the API", ()
     ]);
   });
 
-  it("BUD-07@poc AC18: another date or frequency changes no paid charge; a month with the change in the middle loses none", async () => {
+  it("BUD-07@poc AC21: another date or frequency changes no paid charge; a month with the change in the middle loses none", async () => {
     const space = await newSpace();
     const { id } = await gym(space);
     const res = await patch(space, id, {
@@ -331,7 +331,7 @@ describe("BUD-07@poc FR 23: «Змінити платіж» through the API", ()
     expect(await updates(space.householdId)).toBe(0);
   });
 
-  it("BUD-07@poc AC19: two windows — the second save of the same version is a conflict, at once too", async () => {
+  it("BUD-07@poc AC22: two windows — the second save of the same version is a conflict, at once too", async () => {
     const space = await newSpace();
     const { id } = await gym(space);
     const { version } = await payment(space, id);
@@ -350,7 +350,7 @@ describe("BUD-07@poc FR 23: «Змінити платіж» through the API", ()
     expect([late.statusCode, late.json().code]).toEqual([409, "VERSION_CONFLICT"]);
   });
 
-  it("BUD-07@poc AC20, «Права доступу»: another space's payment is not found; a viewer and a scoped member are refused; the flag off — not found", async () => {
+  it("BUD-07@poc AC23, «Права доступу»: another space's payment is not found; a viewer and a scoped member are refused; the flag off — not found", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const { id } = await gym(owner);
