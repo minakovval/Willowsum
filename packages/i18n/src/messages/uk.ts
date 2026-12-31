@@ -1645,13 +1645,13 @@ export const uk = {
   "planning.goals.projection.forecast": "Прогноз за темпом",
   "planning.goals.projection.label": "Проєкція цілі «{name}»",
   "planning.goals.projection.answer.onTime":
-    "Встигаєте: за поточним темпом {target} збереться {forecast}, це вчасно для цілі на {date}",
+    "Встигаєте: за поточним темпом {target} збереться {forecast} р., це вчасно для цілі на {date} р.",
   "planning.goals.projection.answer.late":
-    "Не встигаєте: за поточним темпом {target} збереться {forecast}, а це пізніше, ніж заплановано на {date}",
+    "Не встигаєте: за поточним темпом {target} збереться {forecast} р., а це пізніше, ніж заплановано на {date} р.",
   "planning.goals.projection.answer.none":
-    "Прогнозу за темпом поки немає: зібрано {collected} з {target}, а вся сума потрібна до {date}",
+    "Прогнозу за темпом поки немає: зібрано {collected} з {target}, а вся сума потрібна до {date} р.",
   "planning.goals.projection.answer.nonePassed":
-    "Прогнозу за темпом поки немає: зібрано {collected} з {target}, а вся сума була потрібна до {date}",
+    "Прогнозу за темпом поки немає: зібрано {collected} з {target}, а вся сума була потрібна до {date} р.",
   "planning.goals.pace": "Темп",
   "planning.goals.none": "—",
   "planning.goals.contribute": "Внести",

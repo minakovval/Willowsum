@@ -1,6 +1,7 @@
-import { formatDate, formatMoney, useI18n } from "@willowsum/i18n";
+import { formatMoney, useI18n } from "@willowsum/i18n";
 import { ChartViewButton, LineChart } from "@willowsum/ui";
 import type { Goal } from "./model.ts";
+import { dayWithYear } from "../../recurring/format.ts";
 import { asOf, projectionSeries } from "./projection.ts";
 
 /** BUD-05@PoC AC 8 (S-137): the chart «Проєкція» under the goal's card — `LineChart` (CMP-42) with the three series,
@@ -20,12 +21,12 @@ export function GoalProjection({ goal, today }: { goal: Goal; today: string }) {
       ? t(`planning.goals.projection.answer.${goal.overdue ? "nonePassed" : "none"}`, {
           collected: money(goal.collected),
           target: money(goal.target),
-          date: formatDate(locale, goal.targetDate),
+          date: dayWithYear(locale, goal.targetDate),
         })
       : t(`planning.goals.projection.answer.${goal.forecastDate <= goal.targetDate ? "onTime" : "late"}`, {
           target: money(goal.target),
-          forecast: formatDate(locale, goal.forecastDate),
-          date: formatDate(locale, goal.targetDate),
+          forecast: dayWithYear(locale, goal.forecastDate),
+          date: dayWithYear(locale, goal.targetDate),
         });
   return (
     <section className="goal-projection" aria-labelledby="goal-projection-title">

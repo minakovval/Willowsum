@@ -43,7 +43,7 @@ const answer = (over: Record<string, unknown> = {}, locale: "uk" | "en" = "uk") 
 describe("BUD-05@poc guide 4.8: the worded answer of the goal chart", () => {
   it("a forecast before the goal's date: in time, with the amount and both dates", () => {
     expect(answer()).toBe(
-      "Встигаєте: за поточним темпом 4 000,00 € збереться 1 бер. 2027 р., це вчасно для цілі на 1 лип. 2027 р.",
+      "Встигаєте: за поточним темпом 4 000,00 € збереться 1 березня 2027 р., це вчасно для цілі на 1 липня 2027 р.",
     );
   });
 
@@ -53,25 +53,25 @@ describe("BUD-05@poc guide 4.8: the worded answer of the goal chart", () => {
 
   it("a forecast after the goal's date: later than planned, with both dates", () => {
     expect(answer({ forecastDate: "2027-09-15" })).toBe(
-      "Не встигаєте: за поточним темпом 4 000,00 € збереться 15 вер. 2027 р., а це пізніше, ніж заплановано на 1 лип. 2027 р.",
+      "Не встигаєте: за поточним темпом 4 000,00 € збереться 15 вересня 2027 р., а це пізніше, ніж заплановано на 1 липня 2027 р.",
     );
   });
 
   it("no forecast: what is collected of the target and by which date it is needed", () => {
     expect(answer({ forecastDate: null, pace: null })).toBe(
-      "Прогнозу за темпом поки немає: зібрано 1 000,00 € з 4 000,00 €, а вся сума потрібна до 1 лип. 2027 р.",
+      "Прогнозу за темпом поки немає: зібрано 1 000,00 € з 4 000,00 €, а вся сума потрібна до 1 липня 2027 р.",
     );
   });
 
   it("no forecast and the date has passed: says it was needed", () => {
     expect(answer({ forecastDate: null, pace: null, targetDate: "2026-10-01", overdue: true })).toBe(
-      "Прогнозу за темпом поки немає: зібрано 1 000,00 € з 4 000,00 €, а вся сума була потрібна до 1 жовт. 2026 р.",
+      "Прогнозу за темпом поки немає: зібрано 1 000,00 € з 4 000,00 €, а вся сума була потрібна до 1 жовтня 2026 р.",
     );
   });
 
   it("en: the answer is in English", () => {
     expect(answer({}, "en")).toBe(
-      "On track: at the current pace €4,000.00 will be collected on 1 Mar 2027, in time for the goal date of 1 Jul 2027.",
+      "On track: at the current pace €4,000.00 will be collected on 1 March 2027, in time for the goal date of 1 July 2027.",
     );
   });
 });
