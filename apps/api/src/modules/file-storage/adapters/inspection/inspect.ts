@@ -243,7 +243,13 @@ function inspectXls(bytes: Buffer, ceilings: Ceilings): Omit<Inspection, "conten
 
 const DELIMITERS = ["\t", ",", ";", "|"] as const;
 // Markup, PDF, RTF, JSON (and JSON Lines), QIF, MT940/942 and OFX: formats of their own with no reader yet, never a CSV.
-const TEXT_LOOKALIKES_RE = /^(<|%PDF-|\{|\[\s*[[{]|!(Type|Account|Option|Clear):|:20:|OFXHEADER)/i;
+const LOOKALIKES = String.raw`(?:<|%PDF-|\{|\[\s*[[{]|!(?:Type|Account|Option|Clear):|:20:|OFXHEADER)`;
+const TEXT_LOOKALIKES_RE = new RegExp(`^${LOOKALIKES}`, "i");
+/** The same behind lines of text: at the start of any line. */
+const LINE_LOOKALIKES_RE = new RegExp(String.raw`^[ \t]*${LOOKALIKES}`, "im");
+/** Where the table is looked for: bounded work whatever the file's size. */
+const TABLE_SAMPLE_CHARS = 64 * 1024;
+const TABLE_SAMPLE_LINES = 200;
 
 function isUtf8(bytes: Buffer): boolean {
   try {
@@ -268,19 +274,103 @@ function inspectText(bytes: Buffer, ceilings: Ceilings): Omit<Inspection, "conte
   const firstLine = trimmed.split(/\r\n|\n|\r/, 1)[0]!;
   const counts = DELIMITERS.map((d) => firstLine.split(d).length - 1);
   const best = Math.max(...counts);
-  if (best === 0) reject("UNSUPPORTED_FORMAT");
-  const delimiter = DELIMITERS[counts.indexOf(best)]!;
+  // A bank's name or a title may stand above the table (#2299): the table's delimiter decides, not the first line's.
+  const table = findTable(text);
+  if (best === 0) {
+    const lookalike = LINE_LOOKALIKES_RE.exec(text);
+    if (table === null || (lookalike !== null && lookalike.index < table.start)) reject("UNSUPPORTED_FORMAT");
+  }
+  const delimiter = table?.delimiter ?? DELIMITERS[counts.indexOf(best)]!;
   const { rows, cells } = countRecords(text, delimiter, ceilings);
   return { format: delimiter === "\t" ? "tsv" : "csv", rows, cells, sheets: 1 };
 }
 
-/** Records and fields of delimited text (RFC 4180 quotes); empty records are not counted. */
+interface Table {
+  readonly delimiter: (typeof DELIMITERS)[number];
+  /** Where its first line starts in the text. */
+  readonly start: number;
+  readonly lines: number;
+  readonly width: number;
+}
+
+/**
+ * The table in the file's sample: the longest run of at least 2 non-blank lines of one width, each with at least 2
+ * non-empty fields; 3 columns at least for the comma, which prose has too. A tie goes to the wider table, then to the
+ * order of `DELIMITERS`. Null — there is no table.
+ */
+function findTable(text: string): Table | null {
+  const sample = text.slice(0, TABLE_SAMPLE_CHARS);
+  let found: Table | null = null;
+  for (const delimiter of DELIMITERS) {
+    const minWidth = delimiter === "," ? 3 : 2;
+    let run = { delimiter, start: 0, lines: 0, width: 0 };
+    let seen = 0;
+    let start = 0;
+    let fields = 1;
+    let filled = 0;
+    let fieldFilled = false;
+    let fieldStart = true;
+    let blank = true;
+    let quoted = false;
+    for (let i = 0; i <= sample.length && seen < TABLE_SAMPLE_LINES; i++) {
+      const ch = sample[i];
+      if (ch !== undefined && ch.trim() !== "") blank = false;
+      if (quoted && ch !== undefined) {
+        if (ch !== '"') fieldFilled ||= ch.trim() !== "";
+        else if (sample[i + 1] === '"') {
+          fieldFilled = true;
+          i++;
+        } else quoted = false;
+      } else if (ch === '"' && fieldStart) {
+        quoted = true;
+        fieldStart = false;
+      } else if (ch === delimiter) {
+        if (fieldFilled) filled++;
+        fields++;
+        fieldFilled = false;
+        fieldStart = true;
+      } else if (ch === undefined || ch === "\n" || ch === "\r") {
+        if (ch === "\r" && sample[i + 1] === "\n") i++;
+        if (fieldFilled) filled++;
+        if (!blank) {
+          seen++;
+          if (fields < minWidth || filled < 2) run = { delimiter, start, lines: 0, width: 0 };
+          else if (fields === run.width) run = { ...run, lines: run.lines + 1 };
+          else run = { delimiter, start, lines: 1, width: fields };
+          if (
+            run.lines >= 2 &&
+            (found === null ||
+              run.lines > found.lines ||
+              (run.lines === found.lines && run.width > found.width))
+          )
+            found = run;
+        }
+        start = i + 1;
+        fields = 1;
+        filled = 0;
+        fieldFilled = false;
+        fieldStart = true;
+        blank = true;
+      } else {
+        fieldStart = false;
+        fieldFilled ||= ch.trim() !== "";
+      }
+    }
+  }
+  return found;
+}
+
+/**
+ * Records and fields of delimited text; empty records are not counted. A quote opens a quoted field only at the field's
+ * start, as the parser reads it, so a stray quote in a title cannot swallow the rest of the file into one record.
+ */
 function countRecords(text: string, delimiter: string, ceilings: Ceilings): { rows: number; cells: number } {
   let rows = 0;
   let cells = 0;
   let fields = 1;
   let content = false;
   let quoted = false;
+  let fieldStart = true;
   const endRecord = () => {
     if (content) {
       rows++;
@@ -300,8 +390,10 @@ function countRecords(text: string, delimiter: string, ceilings: Ceilings): { ro
       }
       continue;
     }
+    const opens = fieldStart;
+    fieldStart = ch === delimiter || ch === "\n" || ch === "\r";
     if (ch === '"') {
-      quoted = true;
+      quoted = opens;
       content = true;
     } else if (ch === delimiter) {
       fields++;

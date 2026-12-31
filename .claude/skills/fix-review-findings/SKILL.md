@@ -5,7 +5,7 @@ description: Apply the findings of review-pr and security-review to a Willowsum 
 
 # Fix review findings
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-17
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-31
 
 Input: a PR number, the review IDs to address, and the lead's decisions where reviewers disagree. Output: one pushed fix
 commit that fixes every blocking item, the new head SHA.
@@ -38,7 +38,7 @@ commit that fixes every blocking item, the new head SHA.
 
 Fix the small non-blocking items in this round. Under «Follow-ups» only an item about money, data or security, or one
 that breaks a requirement item; the lead opens the issue. A decision this round records (the lead's choice between
-patches, a small detail) goes into a **new** file `docs/decisions/log/YYYY-MM-DD-<slug>.md`.
+patches, a small detail) is a «Рішення ведучого» line in the PR body, not a decision file (`pr-pipeline` §2).
 
 ## 4. Check
 

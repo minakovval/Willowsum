@@ -1,11 +1,11 @@
 ---
 name: plan-wave
-description: Plan the next Willowsum delivery wave (`docs/plans/wave-N.md`), its scope-change log, report and tag. Use when the next wave is planned or a wave ends.
+description: Plan the next Willowsum delivery wave (`docs/plans/wave-N.md`) and close it with a summary. Use when the next wave or package is planned or one ends.
 ---
 
 # Plan the next delivery wave (lead)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-23
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-31
 
 A wave: AGENTS.md «Terms»; `wave-N`, numbered on from wave 3, independent of releases. Every release has at least one
 wave file (`plan-release`); a PR body names its row as «Рядок плану: wave-N.md …». A wave takes rows of the current
@@ -68,8 +68,6 @@ do not change requirements (`change-requirement`) or write code. Planning runs o
   (size rule: AGENTS.md step 5).
 - **Old money and data follow-ups** #493, #582, #674, #683 (they block the PoC exit): the first rows of the next wave;
   check each issue's state before the row is written.
-- **Follow-up sweep**: a row `R` only when the lead proposes it and the owner agrees (`pr-pipeline` step 7); not
-  scheduled by count.
 - **Count**: PRs per section and in total (with the sweeps and follow-up PRs) and the number of Ч PRs; SP: §3a.
 
 ## 3a. Size in SP and fit the week
@@ -80,8 +78,8 @@ Standard: `docs/process/sp.md` §1–2 (formula and scale only there).
 2. **SP** from P50 by `sp.md` §1.
 3. **Per row** also: the requirement item IDs it closes, its class (UI/потік, нова серверна вимога, серверний хвіст,
    інфраструктура/процес, закриття покриття/тести) and the planned model per role.
-4. **Fit**: baseline = the item pace of the last 5 working days (items merged per day × days left in the limit week);
-   next to it the SP forecast P50/P80 once the SP price exists (20–40 PRs). First set aside the one reserve from the
+4. **Fit**: baseline = the item pace of the last 5 working days (items merged per day × days left in the limit week).
+   First set aside the one reserve from the
    token journal (`plan-release` §2; defects and tech debt come from it, trigger of a defect / debt wave:
    `defects-and-debt.md` §4); then take rows in order until the baseline is used; the rest is the next wave's queue. Reserve left unused at the end goes to the
    next queue rows.
@@ -98,19 +96,20 @@ details you decide are «Рішення ведучого» (format: `pr-pipeline
 
 ## 4a. During the wave: scope change
 
-An item found during the wave (a follow-up, an owner request, a new plan row) goes to the next wave's queue. An urgent
-one (blocker, money, data, security, owner's explicit request) may enter the current wave; record it at once in the
-plan's «Зміна обсягу» table: date, row, SP, reason, who decided, and the row it displaced (if any). No weekly scope
-freeze.
+An item found during the wave (a follow-up or tech-debt issue, an owner request, a new plan row) goes to the queue; a
+follow-up or debt issue about money, data or security gets its row in the queue of the next wave or package plan. An
+urgent one (blocker, money, data, security, owner's explicit request) may enter the current wave. Either way it gets a
+row in the plan of its release or package, and the PR names that row («Рядок плану: wave-N.md №R»). The row is the whole
+record: no separate scope-change table (owner, 2026-12-30). No weekly scope freeze.
 
 ## 5. Write `docs/plans/wave-N.md`
 
 Follow `poc-wave-1.md`:
 
 1. `# Хвиля N: план PR` (the first line names the release key after «реліз» or «позначка»: the release gate reads it),
-   the «Створено / Оновлено» line, the limit week (dates of the two Thursday resets), the tag `wave-N` (and
-   `release-<key>` when the wave closes a release), `**Мета хвилі:**` one sentence (§3a), an intro: source
-   (`release-poc.md`, the `--coverage` run and its date), number of slices, totals (PRs, Ч PRs, SP, the reserve in SP, baseline and SP forecast P50/P80).
+   the «Створено / Оновлено» line, the limit week (dates of the two Thursday resets), the tag
+   `release-<key>` when the wave closes a release, `**Мета хвилі:**` one sentence (§3a), an intro: source
+   (`release-poc.md`, the `--coverage` run and its date), number of slices, totals (PRs, Ч PRs, SP, the reserve in SP, baseline).
 2. `## Що вже є в \`main\`` — table «Що | Звідки | Які зрізи хвилі N частково покриває».
 3. `## Порядок PR` — the Ч legend, then the groups `### A. …`, `### B. …` with tables
    `| # | PR | Що входить | Пункти | Клас | P10/P50/P90 | SP | Моделі | Ч |` (PR titled `<ID>: <що>`; what is left for
@@ -122,7 +121,7 @@ Follow `poc-wave-1.md`:
 4. `## Гілки` — the branches and worktrees (AGENTS.md «Parallel branches»).
 5. `## Що потрібно від власника` — the numbered questions of §4.
 6. `## Черга наступної хвилі` — rows that did not fit, then items found during the wave (§4a).
-7. `## Зміна обсягу` — the table of §4a, empty at the start.
+7. `## Підсумок` — added when the release or package ends (§7).
 
 Prettier is not run on `docs/` (`.prettierignore`); `node --test tools/req-check` must stay green. Scratchpad files
 only under a prefix or subfolder unique to the PR and role (`pr153-plan/`), never a generic name like `body.md`.
@@ -144,26 +143,12 @@ pass on a lighter model: every uncovered PoC slice is in a row or listed as left
 what it depends on, Ч marks match the paths, owner questions are marked, every row has P10/P50/P90 and SP, the goal is
 one sentence. Then report to the owner in Ukrainian: the estimate, the first PRs, the questions.
 
-## 7. Wave end
+## 7. End of a release or package
 
-At the limit reset that ends the week (Thursday):
-1. **Tag** the last `main` commit of the wave with the light tag `wave-N` (no GitHub Release, no `poc-*` tags): the
-   owner, or the lead on the owner's decision, sets it (`tools/wave-notes/README.md`; agents never create tags).
-   `.github/workflows/tag-notes.yml` writes the notes since the previous `wave-*` tag to the run summary; they go into
-   the report. A wave that closes a release also gets `release-<key>` with a GitHub Release (the PoC exit:
-   `release-poc`) — release close and its DoD: `plan-release` §7.
-2. **Report** to the owner in chat, Ukrainian, in this order:
-   - **«Чекає на вас»** first: what is blocked on the owner, for how many days, most blocking first (same source and
-     order as the dashboard block). The owner's time is not budgeted and work never waits idle; if the rows that do not
-     wait on the owner are less than a week of work, say so in a line of its own.
-   - **План**: planned rows, SP and items; merged ones; the goal met or not, in one line.
-   - **Дефекти**: `bug` issues opened and closed by severity, SP spent against the reserve, the share of defects in
-     tokens and their origin (`defects-and-debt.md`); a proposed defect or debt wave when its trigger (§4 there) is met.
-   - **Сигнали якості**: count three: a red `main` after a merge without a sync; an e2e failure after a merge; a defect
-     in a PR whose confirmation was shortened (a lead confirmation of a sync, or no agent after `patch-equal`). Two or
-     more in a wave → say so and propose a fix of the rule that allowed them.
-   - **Зміна обсягу**: the scope-change rows (§4a).
-   - **Техборг**: open `tech-debt` volume in SP, its trend over the last weeks, SP spent against the reserve; from beta
-     also the top `feedback` themes of the wave.
-3. **Owner check**: one short request — what to click (screen and path in `pnpm local:dev`) to see the goal.
-4. The unmerged rows and the queue start the next plan (§1).
+No tag and no report at the end of a wave (owner, 2026-12-30). When a release or a package outside releases ends:
+1. **Summary** to the owner in chat, Ukrainian, and the same lines in the plan's `## Підсумок`: SP planned and actual;
+   money; our own defects apart from the planned work; SP of defects and tech debt spent against the reserve; from beta also
+   the top `feedback` themes; what is left and where it went.
+2. **Owner check**: one short request, what to click to see the result. A release also goes through its acceptance and
+   gets `release-<key>`: `plan-release` §7.
+3. The unmerged rows and the queue start the next plan (§1).

@@ -47,6 +47,11 @@ export interface StatementBounds {
    * unconfirmed debt, or a balance that may be a debt or a running total): it is offered and recorded as none.
    */
   readonly balanceUnclear?: true;
+  /**
+   * IMP-08@main-flows FR 8: the balance after the last row where `closing` is null. It proves nothing about the file: it
+   * is offered for a new account alone, never compared, recorded or set on an account the space has.
+   */
+  readonly closingOfRows?: string;
   /** ENG-07@engine FR 12: `closing` is the figure the person typed: no evidence for another file. */
   readonly closingEntered?: true;
   /**
