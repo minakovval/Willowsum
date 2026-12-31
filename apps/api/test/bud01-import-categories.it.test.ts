@@ -821,3 +821,48 @@ describe("BUD-01@main-flows AC5 (main-flows PR 2): a later manual change of the 
     });
   });
 });
+
+describe("BUD-14@main-flows: the directory of known shops at import", () => {
+  const day = (n: number) => `${String(n).padStart(2, "0")}.04.2026 10:00:00`;
+
+  it("BUD-14@main-flows AC14, AC15, AC16, AC17, AC18: rows without the bank's category and MCC get the category of a known shop «за словником»; banks, marketplaces, people and income get none; the MCC and the bank's category win", async () => {
+    const space = await newSpace("UAH");
+    const known = [
+      ["Mercadona", "Продукти"],
+      ["LIDL 123", "Продукти"],
+      ["OKKO", "Пальне"],
+      ["Аптека 911", "Аптека"],
+      ["UBER *EATS", "Доставка їжі"],
+      ["Восторг", "Продукти"],
+    ] as const;
+    const none = ["ПриватБанк", "Rozetka", "Eva Kovalenko"] as const;
+    await importedMore(space, [
+      ...known.map(([name], i) => [day(i + 1), name, "", "", "-50,00"] as const),
+      ...none.map((name, i) => [day(i + 11), name, "", "", "-50,00"] as const),
+      [day(20), "Mercadona", "", "", "75,00"],
+      [day(21), "Mercadona Centro", "5814", "", "-50,00"],
+      [day(22), "OKKO Market", "", "Супермаркети", "-50,00"],
+    ]);
+    for (const [i, [name, category]] of known.entries())
+      expect(await categorized(space, name, `2026-04-${String(i + 1).padStart(2, "0")}`), name).toMatchObject(
+        {
+          categoryId: await categoryId(space, category),
+          source: "dictionary",
+        },
+      );
+    for (const [i, name] of none.entries())
+      expect(await categorized(space, name, `2026-04-${i + 11}`), name).toMatchObject({
+        categoryId: null,
+        source: "none",
+      });
+    expect(await categorized(space, "Mercadona", "2026-04-20")).toMatchObject({ source: "none" });
+    expect(await categorized(space, "Mercadona Centro", "2026-04-21")).toMatchObject({
+      categoryId: await categoryId(space, "Кафе і ресторани"),
+      source: "dictionary",
+    });
+    expect(await categorized(space, "OKKO Market", "2026-04-22")).toMatchObject({
+      categoryId: await categoryId(space, "Продукти"),
+      source: "bank",
+    });
+  });
+});
