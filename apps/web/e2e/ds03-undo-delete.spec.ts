@@ -3,12 +3,13 @@ import { World, eur } from "./world.ts";
 
 /**
  * DS-03@poc AC10 (UI part), AC6 on the real stack: «Видалити» a transaction entered by hand → the toast «Транзакцію
- * видалено» with «Відмінити» → the row is back; a search with no results → «Нічого не знайдено» without a button.
+ * видалено» with «Відмінити» → the row is back; a search with no results → «Нічого не знайдено» with the
+ * only action «Скинути пошук», which brings the list back.
  * Long names; the screenshots go to `WS_SHOT_TOAST`, `WS_SHOT_NONE` and `WS_SHOT_TOAST_FOCUS` («Відмінити» with `focus-visible` after F6) (1280 px).
  */
 const LONG = "Надзвичайнодовганазвамерчантабезпробілівдляперевіркипереносурядкавтаблицітранзакцій";
 
-test("DS-03@poc AC10: «Відмінити» in the toast after «Видалити» brings the row back; AC6: «Нічого не знайдено» has no button", async ({
+test("DS-03@poc AC10: «Відмінити» in the toast after «Видалити» brings the row back; AC6: «Нічого не знайдено» after a search has «Скинути пошук»", async ({
   browser,
 }) => {
   test.setTimeout(120_000);
@@ -44,8 +45,10 @@ test("DS-03@poc AC10: «Відмінити» in the toast after «Видалит
     await p.getByRole("searchbox").fill("немаєтакого");
     const none = p.getByRole("region", { name: "Нічого не знайдено" });
     await expect(none).toBeVisible();
-    await expect(none.getByRole("button")).toHaveCount(0);
+    await expect(none.getByRole("button")).toHaveCount(1);
     await p.screenshot({ path: process.env["WS_SHOT_NONE"] ?? "test-results/ds03-none-1280.png" });
+    await none.getByRole("button", { name: "Скинути пошук" }).click();
+    await expect(p.getByRole("link", { name: /^Сільпо,/ })).toBeVisible();
   } finally {
     await world.close();
   }
