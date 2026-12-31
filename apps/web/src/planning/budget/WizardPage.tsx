@@ -586,7 +586,7 @@ function MethodStep({
           />
           <span>
             <strong>{t("planning.budget.wizard.method.spending")}</strong>
-            <span className="ws-muted">
+            <span className="ws-muted ws-measure">
               {s.base
                 ? t("planning.budget.wizard.method.spending.body", {
                     months: rangeOf(t, locale, s.base, wizard.today),
@@ -595,7 +595,7 @@ function MethodStep({
                   })
                 : t("planning.budget.wizard.method.spending.none", { unit })}
             </span>
-            <span className="ws-muted">
+            <span className="ws-muted ws-measure">
               {s.available
                 ? plural("planning.budget.wizard.method.history", s.historyMonths)
                 : reason?.reason === "uncategorized"
@@ -617,7 +617,7 @@ function MethodStep({
           />
           <span>
             <strong>{t("planning.budget.wizard.method.zero")}</strong>
-            <span className="ws-muted">{t("planning.budget.wizard.method.zero.body")}</span>
+            <span className="ws-muted ws-measure">{t("planning.budget.wizard.method.zero.body")}</span>
           </span>
         </label>
       </div>
@@ -709,14 +709,14 @@ function PeriodStep({
     },
   };
   return (
-    <section aria-labelledby="bud-wiz-h">
+    <section aria-labelledby="bud-wiz-h" className="bud-wiz-step">
       <h2 id="bud-wiz-h" className="ws-text-heading-2">
         {t("planning.budget.wizard.period.title")}
       </h2>
-      <p className="ws-muted">{t("planning.budget.wizard.period.calendar")}</p>
+      <p className="ws-muted ws-measure">{t("planning.budget.wizard.period.calendar")}</p>
       {wizard.midPeriod ? (
         <>
-          <p>
+          <p className="ws-measure">
             {t(
               `planning.budget.wizard.period.mid.${rule === "zero" || rule === "two" ? "other" : rule}` as MessageKey,
               {
@@ -823,11 +823,11 @@ function LimitsStep({
   };
   const NEW_INCOME = "__new";
   return (
-    <section aria-labelledby="bud-wiz-h">
+    <section aria-labelledby="bud-wiz-h" className="bud-wiz-step">
       <h2 id="bud-wiz-h" className="ws-text-heading-2">
         {t("planning.budget.wizard.limits.title")}
       </h2>
-      <p className="ws-muted">
+      <p className="ws-muted ws-measure">
         {spending && base
           ? t("planning.budget.wizard.limits.spending", {
               months: rangeOf(t, locale, base, data.wizard.today, "genitive"),
@@ -1028,7 +1028,7 @@ function LimitsStep({
           </tbody>
         ))}
       </table>
-      <p className="ws-muted">{t("planning.budget.wizard.limits.outside")}</p>
+      <p className="ws-muted ws-measure">{t("planning.budget.wizard.limits.outside")}</p>
       {actions.dialogs}
     </section>
   );

@@ -142,6 +142,7 @@ export const uk = {
   "transactionRow.ownCurrency": "у валюті рахунку {amount}",
   "transactionRow.type.expense": "витрата",
   "transactionRow.type.income": "дохід",
+  "transactionRow.type.refund": "повернення",
   "transactionRow.type.transfer": "переказ",
   "transactionRow.tags": "Теги: {tags}",
   "transactionRow.note": "є нотатка",
@@ -570,7 +571,7 @@ export const uk = {
     "Цей розділ для вас закритий у налаштуваннях простору. Якщо він потрібен, зверніться до власника простору.",
   "noAccess.widget.body":
     "Цей віджет для вас закритий у налаштуваннях простору. Якщо він потрібен, зверніться до власника простору.",
-  "noAccess.home": "На Головну",
+  "noAccess.home": "На Бюджет",
   "gallery.states.title": "Стани екранів",
   "gallery.states.intro":
     "DAT-05: порожній стан, завантаження, помилка, часткові дані і «Немає доступу». Помилка однієї картки не ламає сусідню.",
@@ -811,6 +812,7 @@ export const uk = {
   "txDetail.edit.type": "Тип",
   "txDetail.edit.type.expense": "Витрата",
   "txDetail.edit.type.income": "Дохід",
+  "txDetail.edit.type.refund": "Повернення",
   "txDetail.edit.type.transfer": "Переказ",
   "txDetail.edit.descriptionLong": "Опис — до 1000 символів.",
   "txDetail.unsplit": "Об’єднати назад",

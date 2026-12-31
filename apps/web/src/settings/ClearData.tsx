@@ -161,7 +161,7 @@ export function ClearDataBlock({ load, started, reload }: ReturnType<typeof useC
             <Icon name="info" size={16} />
             <span>{t("clearData.running.title")}</span>
           </p>
-          <p className="ws-muted">{t("clearData.running.text")}</p>
+          <p className="ws-muted ws-measure">{t("clearData.running.text")}</p>
         </div>
       ) : load.status.state === "failed" ? (
         <div className="settings-error" role="alert">
@@ -169,7 +169,7 @@ export function ClearDataBlock({ load, started, reload }: ReturnType<typeof useC
             <Icon name="close" size={16} />
             <span>{t("clearData.failed.title")}</span>
           </p>
-          <p className="ws-muted">{t("clearData.failed.text")}</p>
+          <p className="ws-muted ws-measure">{t("clearData.failed.text")}</p>
           {retryError ? (
             <p className="step-up-alert" role="alert">
               <Icon name="warning" size={16} />
@@ -190,7 +190,7 @@ export function ClearDataBlock({ load, started, reload }: ReturnType<typeof useC
         </div>
       ) : (
         <>
-          <p>{t("clearData.intro")}</p>
+          <p className="ws-measure">{t("clearData.intro")}</p>
           <div className="clear-data-lists">
             <div>
               <h4>{t("clearData.deletes")}</h4>

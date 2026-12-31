@@ -250,6 +250,15 @@ const unsureStep = async () => {
 };
 
 describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
+  it("UX-09@poc: the crumb «Гроші» is a link to the money section, as in the other breadcrumbs", async () => {
+    open(fake(serve([])));
+    await ready();
+    const crumbs = screen.getByRole("navigation", { name: "Хлібні крихти" });
+    expect(within(crumbs).getByRole("link", { name: "Гроші" }).getAttribute("href")).toBe(
+      "#/money/transactions",
+    );
+  });
+
   it("BUD-21@main-flows FR 8, FR 9, FR 10: two steps with their counts, rows grouped by category, a row shows its conditions, category, counts and total per currency, habit change, tag and conflict; the confident rules are ticked, the unsure are not; the file rows and the exceptions open under the row", async () => {
     const a = fake(
       serve([

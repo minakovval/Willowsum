@@ -200,7 +200,7 @@ describe("CMP-21@ds FR 6: dialogs of one transaction", () => {
 
   it("CMP-21@ds FR 6: «Змінити тип» asks once another type is chosen, not before", () => {
     const onClose = vi.fn();
-    mount(<TypeDialog transaction={transaction} onClose={onClose} onSaved={vi.fn()} />);
+    mount(<TypeDialog transaction={transaction} refund={false} onClose={onClose} onSaved={vi.fn()} />);
     press("Скасувати");
     expect(onClose).toHaveBeenCalledTimes(1);
     onClose.mockClear();

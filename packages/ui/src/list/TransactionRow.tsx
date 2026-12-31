@@ -33,12 +33,13 @@ export interface TransactionCategory {
 }
 
 /** The type of a transaction as the list tags it. */
-export type TransactionType = "expense" | "income" | "transfer";
+export type TransactionType = "expense" | "income" | "transfer" | "refund";
 
 const TYPE_TEXT: Record<TransactionType, MessageKey> = {
   expense: "transactionRow.type.expense",
   income: "transactionRow.type.income",
   transfer: "transactionRow.type.transfer",
+  refund: "transactionRow.type.refund",
 };
 
 export interface TransactionRowProps extends RowOpen {

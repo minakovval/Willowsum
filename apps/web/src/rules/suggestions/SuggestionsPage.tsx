@@ -13,7 +13,14 @@ import {
 } from "@willowsum/ui";
 import { useAuthApi } from "../../auth/api.ts";
 import { AppLayout } from "../../pages/AppLayout.tsx";
-import { childPath, importPath, suggestionsOriginOf, TRANSACTIONS } from "../../routing/routes.ts";
+import {
+  childPath,
+  importPath,
+  rootOf,
+  sectionOf,
+  suggestionsOriginOf,
+  TRANSACTIONS,
+} from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
 import { useDocumentTitle } from "../../useDocumentTitle.ts";
 import { deleteHistoryFile } from "../history/api.ts";
@@ -56,7 +63,9 @@ export function SuggestionsPage() {
       <div className="sug-page">
         <nav className="ws-breadcrumbs" aria-label={t("shell.breadcrumbs")}>
           <ol>
-            <li>{t("shell.nav.money")}</li>
+            <li>
+              <a href={hrefFor(rootOf(sectionOf(TRANSACTIONS)).path)}>{t("shell.nav.money")}</a>
+            </li>
             <li>
               <a href={hrefFor(TRANSACTIONS.path)}>{t(TRANSACTIONS.label)}</a>
             </li>

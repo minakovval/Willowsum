@@ -10,7 +10,7 @@ import {
 } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { useReviewWaiting } from "./reviewCount.ts";
-import { rowCategoryId } from "./rowCategory.ts";
+import { isRefund, rowCategoryId } from "./rowCategory.ts";
 import { filterParams, isTxFilters, NO_FILTERS, type FilterNames, type TxFilters } from "./filters.ts";
 
 /**
@@ -94,6 +94,8 @@ export interface ListRow {
   readonly item: TransactionItem;
   readonly category: TransactionCategory | null;
   readonly account: string | undefined;
+  /** An inflow in an expense category: the type reads «повернення» (FIN-03@PoC FR 13). */
+  readonly refund: boolean;
   /** IMP-04@main-flows AC12: a side of an open «Можливий дубль» pair — found by the search or stored by an import. */
   readonly possibleDuplicate: boolean;
 }
@@ -182,6 +184,7 @@ export async function loadPage(api: ApiClient, view: ListView): Promise<Loaded<L
     return {
       item,
       category: id ? (index.get(id) ?? null) : null,
+      refund: isRefund(item, tree.data.groups),
       account: names.get(item.accountId),
       possibleDuplicate: doubtful.has(item.id),
     };

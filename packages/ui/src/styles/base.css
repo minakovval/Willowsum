@@ -131,6 +131,11 @@ li .ws-link {
   letter-spacing: var(--ws-text-subline-tracking);
 }
 
+/* A running text block inside a full-width page: the line stays within 75 characters (ux-guide 11.8). */
+.ws-measure:is(p, span) {
+  max-inline-size: 54ch;
+}
+
 /* DS-08 item 8: running text keeps 45–75 characters per line. */
 .ws-prose {
   max-width: 70ch;
