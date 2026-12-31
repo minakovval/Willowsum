@@ -22,7 +22,7 @@ export function MoneyTogether({ state, retry }: { state: Loaded<AccountsSummary>
   if (state.kind === "loading")
     return (
       <section className="ws-card accounts-money" aria-labelledby={titleId}>
-        <h2 id={titleId} className="ws-label">
+        <h2 id={titleId} className="ws-text-heading-3">
           {t("accounts.moneyTogether.title")}
         </h2>
         <Skeleton variant="block" />
@@ -31,7 +31,7 @@ export function MoneyTogether({ state, retry }: { state: Loaded<AccountsSummary>
   if (state.kind === "error")
     return (
       <section className="ws-card accounts-money" aria-labelledby={titleId}>
-        <h2 id={titleId} className="ws-label">
+        <h2 id={titleId} className="ws-text-heading-3">
           {t("accounts.moneyTogether.title")}
         </h2>
         <p role="alert">{t("accounts.card.error")}</p>
@@ -53,7 +53,7 @@ export function MoneyTogether({ state, retry }: { state: Loaded<AccountsSummary>
   const shown = (amount: string) => (m.approximate && m.total ? t("accounts.approx", { amount }) : amount);
   return (
     <section className="ws-card accounts-money" aria-labelledby={titleId}>
-      <h2 id={titleId} className="ws-label">
+      <h2 id={titleId} className="ws-text-heading-3">
         {t("accounts.moneyTogether.title")}
       </h2>
       <p className="accounts-caption ws-muted">{caption}</p>
@@ -62,7 +62,9 @@ export function MoneyTogether({ state, retry }: { state: Loaded<AccountsSummary>
       </p>
       {m.breakdown.length > 0 ? (
         <>
-          <h3 className="ws-label accounts-breakdown-title">{t("accounts.moneyTogether.breakdown")}</h3>
+          <h3 className="ws-text-heading-3 accounts-breakdown-title">
+            {t("accounts.moneyTogether.breakdown")}
+          </h3>
           <div className="accounts-bar" aria-hidden="true">
             {m.breakdown.map((b, i) =>
               b.percent ? (
@@ -119,7 +121,7 @@ export function Sources({ state }: { state: Loaded<AccountsSummary> }) {
   if (state.kind === "off") return null;
   return (
     <section className="ws-card accounts-sources" aria-labelledby={titleId}>
-      <h2 id={titleId} className="ws-label">
+      <h2 id={titleId} className="ws-text-heading-3">
         {t("accounts.sources.title")}
       </h2>
       {state.kind === "loading" ? (
