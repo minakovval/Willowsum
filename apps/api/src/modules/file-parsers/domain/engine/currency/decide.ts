@@ -7,6 +7,7 @@ import { Decimal, DomainError, isCurrencyCode } from "@willowsum/domain-kernel";
 import { rowOrder, type DateColumn } from "../direction/chain.ts";
 import { decideDirection, type DirectionCell } from "../direction/decide.ts";
 import { makeRule, type Because, type Rule } from "../facts/rule.ts";
+import { orderTies } from "../facts/ties.ts";
 import { MAX_SHAPED_CHARS } from "../table/shape.ts";
 import { isNoValue } from "../table/values.ts";
 import { headerKind, mentionOf, minorDigits, type HeaderKind, type Mention } from "./mention.ts";
@@ -40,6 +41,8 @@ export interface AmountsInput {
   readonly lines?: readonly string[];
   readonly balances?: readonly (Decimal | null)[];
   readonly dateColumns?: readonly DateColumn[];
+  /** By row: the printed date and time, where a time of day is printed (ENG-06 FR 3). */
+  readonly moments?: readonly (string | undefined)[];
   /** Currency of the account the person chose: it fills the card and proves nothing. */
   readonly chosenCurrency?: string | null;
   /** Country of the bank, two letters. */
@@ -223,17 +226,27 @@ function pickedByChain(input: AmountsInput): readonly number[] {
   const { amounts, balances } = input;
   const order = rowOrder(input.dateColumns ?? []);
   if (!balances || !order || amounts.length > MAX_AMOUNT_COLUMNS) return [];
-  const before = order === "oldest-first" ? -1 : 1;
+  const inTime = [...balances.keys()];
+  if (order === "newest-first") inTime.reverse();
+  // By column: the row before each row in time, the rows of one moment in the order the balances follow.
+  const earlier = (own: AmountColumn): ReadonlyMap<number, number> => {
+    const { sequence } = orderTies(inTime, (row) => {
+      const value = own.cells[row]?.value;
+      const changes = value ? [value, value.negated()] : [];
+      return { moment: input.moments?.[row], part: "", balance: balances[row]!, changes };
+    });
+    return new Map(sequence.slice(1).map((row, i) => [row, sequence[i]!]));
+  };
   // A witness means something only where the balance follows its own row: read as the balance before it, a repeated
   // amount would agree with the neighbour's link by chance.
-  const follows = (own: AmountColumn) =>
+  const follows = (own: AmountColumn, previous: ReadonlyMap<number, number>) =>
     own.cells.every((cell, row) => {
-      const [now, then] = [balances[row], balances[row + before]];
+      const [now, then] = [balances[row], balances[previous.get(row) ?? -1]];
       return !cell || !now || !then || now.minus(then).abs().equals(cell.value.abs());
     });
-  const witnesses = (own: AmountColumn, rival: AmountColumn) =>
+  const witnesses = (own: AmountColumn, rival: AmountColumn, previous: ReadonlyMap<number, number>) =>
     own.cells.some((cell, row) => {
-      const [now, then, other] = [balances[row], balances[row + before], rival.cells[row]];
+      const [now, then, other] = [balances[row], balances[previous.get(row) ?? -1], rival.cells[row]];
       if (!cell || !other || !now || !then) return false;
       return now.minus(then).abs().equals(cell.value.abs()) && !other.value.abs().equals(cell.value.abs());
     });
@@ -241,9 +254,15 @@ function pickedByChain(input: AmountsInput): readonly number[] {
   amounts.forEach((column, index) => {
     // The cheap conditions first: the chain is run only for a column that could be picked.
     const equal = (other: AmountColumn) => other.cells.every((cell, row) => same(cell, column.cells[row]!));
-    if (!follows(column) || !amounts.every((other) => equal(other) || witnesses(column, other))) return;
+    const previous = earlier(column);
+    if (!follows(column, previous)) return;
+    if (!amounts.every((other) => equal(other) || witnesses(column, other, previous))) return;
     const found = decideDirection({
-      rows: column.cells.map((cell, row) => ({ cells: [cell], type: null, balance: balances[row]! })),
+      rows: column.cells.map((cell, row) => {
+        const moment = input.moments?.[row];
+        const balance = balances[row]!;
+        return { cells: [cell], type: null, balance, ...(moment !== undefined && { moment }) };
+      }),
       headers: [column.header],
       // Money or debt turns every sign, so it does not change which column fits (that question is ENG-05 FR 7).
       balanceMeans: "money",

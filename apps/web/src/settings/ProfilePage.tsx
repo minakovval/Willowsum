@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useT } from "@willowsum/i18n";
-import { Button, Icon, Skeleton, UnsavedDialog } from "@willowsum/ui";
+import { Button, Icon, RequiredHint, Skeleton, UnsavedDialog } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { failureOf, type Failure } from "../auth/failure.ts";
 import { TextField, useFieldError } from "../auth/fields.tsx";
@@ -38,6 +38,7 @@ export function ProfilePage() {
         </section>
       ) : (
         <>
+          <RequiredHint />
           <ProfileForm profile={load.profile} onSaved={replace} />
           <PasswordChange />
         </>

@@ -160,12 +160,17 @@ async function pick(name: string) {
 }
 
 beforeEach(() => {
+  // The year is written only for a date of another year, so the tests run on a fixed day of 2026.
+  vi.setSystemTime(new Date("2026-12-04T10:00:00Z"));
   installMatchMedia({ width: 1280 });
   resetAuthState();
   resetNavigationSession();
   vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
   it("FIN-03@poc FR 13, FIN-03@main-flows AC14: a row of S-046 opens the details of its transaction", async () => {
