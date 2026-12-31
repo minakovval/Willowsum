@@ -5798,7 +5798,7 @@ export const en: Messages = {
   "suggestions.check.split":
     "On your transactions from {from} to {to} the rules would have set a category for {coverage} % of them, and for {match} % the same one you did.",
   "suggestions.check.splitShort":
-    "The history is too short to check: the latest 20 % holds {count} transactions and at least {minimum} are needed. The rules are shown without a check.",
+    "The history is too short to check the rules: the check uses the newest 20 % of transactions, and that is only {count} (at least {minimum} are needed). The rules are shown without a check.",
   "suggestions.steps": "Steps",
   "suggestions.step.confident": "Confident",
   "suggestions.step.unsure": "Unsure",
