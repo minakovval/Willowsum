@@ -110,7 +110,7 @@ export const uk = {
   "space.name.submit": "Змінити назву",
   "space.name.saving": "Зберігаємо…",
   "space.name.saved": "Назву збережено",
-  "space.error.save": "Не вдалося виконати дію. Спробуйте ще раз",
+  "space.error.save": "Не вдалося зберегти назву простору: причина на нашому боці. Спробуйте ще раз",
   "space.error.network": "Не вдалося з’єднатися. Спробуйте ще раз",
   "space.error.code": "Код: {code}",
   "space.load.error.title": "✕ Помилка",
@@ -842,7 +842,15 @@ export const uk = {
   "txDetail.source.dictionary": "за словником",
   "txDetail.error.body": "Не вдалося завантажити транзакцію. Перевірте з’єднання та спробуйте ще раз.",
   "txDetail.panel.missing": "Цієї транзакції вже немає. Закрийте панель і оновіть список.",
-  "txDetail.action.error": "Не вдалося виконати дію. Спробуйте ще раз.",
+  "txDetail.action.error.hide": "Не вдалося приховати транзакцію.",
+  "txDetail.action.error.show": "Не вдалося показати транзакцію.",
+  "txDetail.action.error.delete": "Не вдалося видалити транзакцію.",
+  "txDetail.action.error.unmerge": "Не вдалося роз’єднати транзакції.",
+  "txDetail.action.error.unsplit": "Не вдалося об’єднати частини назад.",
+  "txDetail.action.error.merge": "Не вдалося об’єднати транзакції.",
+  "txDetail.action.error.unmergeMerchant": "Не вдалося роз’єднати мерчантів.",
+  "txDetail.action.error.ours": "Причина на нашому боці.",
+  "txDetail.action.error.again": "Спробуйте ще раз.",
   "txDetail.delete.title": "Видалити «{name}», {amount} від {date}?",
   "txDetail.delete.title.unnamed": "Видалити {amount} від {date}?",
   "txDetail.delete.text": "Транзакцію буде видалено, а залишок рахунку повернеться до попереднього значення.",
@@ -924,6 +932,7 @@ export const uk = {
   "flow.kpi.rate.noIncome": "немає доходу — норма не рахується",
   "flow.kpi.period": "{name} · {period}",
   "flow.kpi.months": "{from}–{to} · {count} міс.",
+  "flow.kpi.months.single": "{from} · {count} міс.",
   "flow.kpi.fromGoals": "з них з цілей {amount}",
   "flow.kpi.average": "середнє місячних норм {rate}",
   "flow.where.title": "Куди пішов дохід",
@@ -956,6 +965,7 @@ export const uk = {
   "flow.ongoing": "триває",
   "flow.ongoing.name": "{period} · триває",
   "flow.ongoing.note": "{month} триває: дані за {range}",
+  "flow.ongoing.note.year": "{year} рік триває: дані за {range}",
   "flow.net.title": "Чистий потік",
   "flow.net.note": "найвищий — {high} ({highAmount}), найнижчий — {low} ({lowAmount})",
   "flow.net.label": "Чистий потік за місяцями",
@@ -1160,7 +1170,7 @@ export const uk = {
   "planning.plan.card.hint":
     "надходження, витрати, цілі й заощадження, борги · «Не розподілено» = надходження − усе інше",
   "planning.plan.table": "План за місяцями",
-  "planning.plan.col.row": "Рядок плану",
+  "planning.plan.col.row": "Рядок плану, {currency}",
   "planning.plan.col.month": "{month} {year}",
   "planning.plan.month.01": "Січ.",
   "planning.plan.month.02": "Лют.",
@@ -1643,6 +1653,34 @@ export const uk = {
   "planning.goals.projection.plan": "План",
   "planning.goals.projection.forecast": "Прогноз за темпом",
   "planning.goals.projection.label": "Проєкція цілі «{name}»",
+  "planning.goals.projection.answer.onTime":
+    "Встигаєте: за поточним темпом {target} збереться {forecast} р., це вчасно для цілі на {date} р.",
+  "planning.goals.projection.answer.late":
+    "Не встигаєте: за поточним темпом {target} збереться {forecast} р., а це пізніше, ніж заплановано на {date} р.",
+  "planning.goals.projection.answer.none":
+    "Прогнозу за темпом поки немає: зібрано {collected} з {target}, а вся сума потрібна до {date} р.",
+  "planning.goals.projection.answer.nonePassed":
+    "Прогнозу за темпом поки немає: зібрано {collected} з {target}, а вся сума була потрібна до {date} р.",
+  "planning.goals.projection.answer.stalled.one":
+    "Прогнозу поки немає, бо за останній {count} місяць зібрана сума не зросла: зібрано {collected} з {target}, а вся сума потрібна до {date} р.",
+  "planning.goals.projection.answer.stalled.few":
+    "Прогнозу поки немає, бо за останні {count} місяці зібрана сума не зросла: зібрано {collected} з {target}, а вся сума потрібна до {date} р.",
+  "planning.goals.projection.answer.stalled.many":
+    "Прогнозу поки немає, бо за останні {count} місяців зібрана сума не зросла: зібрано {collected} з {target}, а вся сума потрібна до {date} р.",
+  "planning.goals.projection.answer.stalled.other":
+    "Прогнозу поки немає, бо за останні {count} місяця зібрана сума не зросла: зібрано {collected} з {target}, а вся сума потрібна до {date} р.",
+  "planning.goals.projection.answer.stalledPassed.one":
+    "Прогнозу поки немає, бо за останній {count} місяць зібрана сума не зросла: зібрано {collected} з {target}, а вся сума була потрібна до {date} р.",
+  "planning.goals.projection.answer.stalledPassed.few":
+    "Прогнозу поки немає, бо за останні {count} місяці зібрана сума не зросла: зібрано {collected} з {target}, а вся сума була потрібна до {date} р.",
+  "planning.goals.projection.answer.stalledPassed.many":
+    "Прогнозу поки немає, бо за останні {count} місяців зібрана сума не зросла: зібрано {collected} з {target}, а вся сума була потрібна до {date} р.",
+  "planning.goals.projection.answer.stalledPassed.other":
+    "Прогнозу поки немає, бо за останні {count} місяця зібрана сума не зросла: зібрано {collected} з {target}, а вся сума була потрібна до {date} р.",
+  "planning.goals.projection.answer.stalledNew":
+    "Прогнозу поки немає, бо відколи створено ціль, зібрана сума не зросла: зібрано {collected} з {target}, а вся сума потрібна до {date} р.",
+  "planning.goals.projection.answer.stalledNewPassed":
+    "Прогнозу поки немає, бо відколи створено ціль, зібрана сума не зросла: зібрано {collected} з {target}, а вся сума була потрібна до {date} р.",
   "planning.goals.pace": "Темп",
   "planning.goals.none": "—",
   "planning.goals.contribute": "Внести",
@@ -1848,7 +1886,8 @@ export const uk = {
   "auth.error.network": "Не вдалося з’єднатися. Спробуйте ще раз",
   "auth.error.tooMany": "Забагато спроб. Спробуйте пізніше",
   "auth.error.unavailable": "Реєстрація і вхід зараз недоступні. Спробуйте пізніше",
-  "auth.error.generic": "Не вдалося виконати дію. Спробуйте ще раз",
+  "auth.error.generic":
+    "Не вдалося виконати запит: причина на нашому боці. Спробуйте ще раз за кілька хвилин",
   "auth.error.captcha": "Пройдіть перевірку CAPTCHA і спробуйте ще раз",
   "auth.busy": "Зачекайте…",
   "auth.password.show": "Показати пароль",
@@ -4025,7 +4064,8 @@ export const uk = {
   "rules.load.error": "Не вдалося завантажити правила",
   "rules.retry": "Спробувати ще раз",
   "rules.code": "Код: {code}",
-  "rules.error.action": "Не вдалося виконати дію. Спробуйте ще раз.",
+  "rules.error.action":
+    "Не вдалося змінити порядок чи видалити правило. Оновіть сторінку, перевірте список і спробуйте ще раз.",
   "rules.error.toggle": "Помилка: не вдалося змінити правило. Спробуйте ще раз.",
   "rules.saved": "Правило збережено",
   "rules.deleted": "Правило видалено",
@@ -5484,7 +5524,10 @@ export const uk = {
   "pairs.empty.text":
     "Нових пар переказів чи обмінів не знайдено. Пошук виконується після кожного імпорту; можна запустити його ще раз.",
   "pairs.error.title": "Помилка. Не вдалося завантажити пари",
-  "pairs.action.error": "Помилка. Не вдалося виконати дію з парою. Спробуйте ще раз.",
+  "pairs.action.error":
+    "Помилка. Не вдалося зберегти ваше рішення щодо цих операцій. Оновіть сторінку, перевірте їх і спробуйте ще раз.",
+  "pairs.action.error.server":
+    "Помилка. Не вдалося зберегти ваше рішення щодо цих операцій: причина на нашому боці. Оновіть сторінку, перевірте їх і спробуйте ще раз.",
   "pairs.bulk.select": "Вибрати: {name}",
   "pairs.bulk.selectAll": "Вибрати всі",
   "pairs.bulk.sum": "Сума",
@@ -5899,6 +5942,8 @@ export const uk = {
     "Категорію правила видалено: його не створено. Змініть категорію олівцем.",
   "suggestions.accept.changed": "Правила вже змінились: список прочитано знову.",
   "suggestions.accept.error": "Не вдалося прийняти правила. Нічого не створено, спробуйте ще раз.",
+  "suggestions.history.delete.error":
+    "Не вдалося видалити файл історії. Оновіть сторінку, перевірте список і спробуйте ще раз.",
   "rules.suggestions.link": "Навчити з історії · {count}",
   "rules.origin.history": "з історії",
   "rules.origin.history.title": "Правило створено з файлу історії",

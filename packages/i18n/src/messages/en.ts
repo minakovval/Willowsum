@@ -112,7 +112,7 @@ export const en: Messages = {
   "space.name.submit": "Rename",
   "space.name.saving": "Saving…",
   "space.name.saved": "Name saved",
-  "space.error.save": "Could not complete the action. Try again",
+  "space.error.save": "Could not save the space name: the problem is on our side. Try again",
   "space.error.network": "Could not connect. Try again",
   "space.error.code": "Code: {code}",
   "space.load.error.title": "✕ Error",
@@ -848,7 +848,15 @@ export const en: Messages = {
   "txDetail.source.dictionary": "by keywords",
   "txDetail.error.body": "Could not load the transaction. Check your connection and try again.",
   "txDetail.panel.missing": "This transaction is gone. Close the panel and refresh the list.",
-  "txDetail.action.error": "Could not complete the action. Please try again.",
+  "txDetail.action.error.hide": "Could not hide the transaction.",
+  "txDetail.action.error.show": "Could not show the transaction.",
+  "txDetail.action.error.delete": "Could not delete the transaction.",
+  "txDetail.action.error.unmerge": "Could not separate the transactions.",
+  "txDetail.action.error.unsplit": "Could not join the parts back.",
+  "txDetail.action.error.merge": "Could not merge the transactions.",
+  "txDetail.action.error.unmergeMerchant": "Could not separate the merchants.",
+  "txDetail.action.error.ours": "The problem is on our side.",
+  "txDetail.action.error.again": "Try again.",
   "txDetail.delete.title": "Delete “{name}”, {amount} of {date}?",
   "txDetail.delete.title.unnamed": "Delete {amount} of {date}?",
   "txDetail.delete.text":
@@ -931,6 +939,7 @@ export const en: Messages = {
   "flow.kpi.rate.noIncome": "no income — the rate is not counted",
   "flow.kpi.period": "{name} · {period}",
   "flow.kpi.months": "{from}–{to} · {count} mo.",
+  "flow.kpi.months.single": "{from} · {count} mo.",
   "flow.kpi.fromGoals": "of which from goals {amount}",
   "flow.kpi.average": "average of the monthly rates {rate}",
   "flow.where.title": "Where the income went",
@@ -964,6 +973,7 @@ export const en: Messages = {
   "flow.ongoing": "in progress",
   "flow.ongoing.name": "{period} · in progress",
   "flow.ongoing.note": "{month} is in progress: data for {range}",
+  "flow.ongoing.note.year": "{year} is in progress: data for {range}",
   "flow.net.title": "Net flow",
   "flow.net.note": "highest — {high} ({highAmount}), lowest — {low} ({lowAmount})",
   "flow.net.label": "Net flow by month",
@@ -1169,7 +1179,7 @@ export const en: Messages = {
   "planning.plan.card.hint":
     "income, expenses, goals and savings, debts · “Unallocated” = income − everything else",
   "planning.plan.table": "Plan by month",
-  "planning.plan.col.row": "Plan row",
+  "planning.plan.col.row": "Plan row, {currency}",
   "planning.plan.col.month": "{month} {year}",
   "planning.plan.month.01": "Jan.",
   "planning.plan.month.02": "Feb.",
@@ -1655,6 +1665,34 @@ export const en: Messages = {
   "planning.goals.projection.plan": "Plan",
   "planning.goals.projection.forecast": "Forecast at the pace",
   "planning.goals.projection.label": "Projection of the goal “{name}”",
+  "planning.goals.projection.answer.onTime":
+    "On track: at the current pace {target} will be collected on {forecast}, in time for the goal date of {date}.",
+  "planning.goals.projection.answer.late":
+    "Behind: at the current pace {target} will be collected on {forecast}, later than the planned {date}.",
+  "planning.goals.projection.answer.none":
+    "No forecast at the pace yet: {collected} of {target} collected, and the full amount is needed by {date}.",
+  "planning.goals.projection.answer.nonePassed":
+    "No forecast at the pace yet: {collected} of {target} collected, and the full amount was needed by {date}.",
+  "planning.goals.projection.answer.stalled.one":
+    "No forecast yet, because the collected amount has not grown in the last {count} month: {collected} of {target} is collected, and the full amount is needed by {date}.",
+  "planning.goals.projection.answer.stalled.few":
+    "No forecast yet, because the collected amount has not grown in the last {count} months: {collected} of {target} is collected, and the full amount is needed by {date}.",
+  "planning.goals.projection.answer.stalled.many":
+    "No forecast yet, because the collected amount has not grown in the last {count} months: {collected} of {target} is collected, and the full amount is needed by {date}.",
+  "planning.goals.projection.answer.stalled.other":
+    "No forecast yet, because the collected amount has not grown in the last {count} months: {collected} of {target} is collected, and the full amount is needed by {date}.",
+  "planning.goals.projection.answer.stalledPassed.one":
+    "No forecast yet, because the collected amount has not grown in the last {count} month: {collected} of {target} is collected, and the full amount was needed by {date}.",
+  "planning.goals.projection.answer.stalledPassed.few":
+    "No forecast yet, because the collected amount has not grown in the last {count} months: {collected} of {target} is collected, and the full amount was needed by {date}.",
+  "planning.goals.projection.answer.stalledPassed.many":
+    "No forecast yet, because the collected amount has not grown in the last {count} months: {collected} of {target} is collected, and the full amount was needed by {date}.",
+  "planning.goals.projection.answer.stalledPassed.other":
+    "No forecast yet, because the collected amount has not grown in the last {count} months: {collected} of {target} is collected, and the full amount was needed by {date}.",
+  "planning.goals.projection.answer.stalledNew":
+    "No forecast yet, because the collected amount has not grown since the goal was created: {collected} of {target} is collected, and the full amount is needed by {date}.",
+  "planning.goals.projection.answer.stalledNewPassed":
+    "No forecast yet, because the collected amount has not grown since the goal was created: {collected} of {target} is collected, and the full amount was needed by {date}.",
   "planning.goals.pace": "Pace",
   "planning.goals.none": "—",
   "planning.goals.contribute": "Contribute",
@@ -1862,7 +1900,8 @@ export const en: Messages = {
   "auth.error.network": "Could not connect. Try again",
   "auth.error.tooMany": "Too many attempts. Try again later",
   "auth.error.unavailable": "Sign-up and sign-in are not available right now. Try again later",
-  "auth.error.generic": "Something went wrong. Try again",
+  "auth.error.generic":
+    "Could not complete the request: the problem is on our side. Try again in a few minutes",
   "auth.error.captcha": "Complete the CAPTCHA check and try again",
   "auth.busy": "Please wait…",
   "auth.password.show": "Show password",
@@ -4051,7 +4090,8 @@ export const en: Messages = {
   "rules.load.error": "Could not load the rules",
   "rules.retry": "Try again",
   "rules.code": "Code: {code}",
-  "rules.error.action": "The action failed. Try again.",
+  "rules.error.action":
+    "Could not reorder or delete the rule. Reload the page, check the list and try again.",
   "rules.error.toggle": "Error: could not change the rule. Try again.",
   "rules.saved": "Rule saved",
   "rules.deleted": "Rule deleted",
@@ -5533,7 +5573,10 @@ export const en: Messages = {
   "pairs.empty.text":
     "No new pairs of transfers or exchanges found. The search runs after every import; you can run it again.",
   "pairs.error.title": "Error. Could not load pairs",
-  "pairs.action.error": "Error. The action on the pair failed. Try again.",
+  "pairs.action.error":
+    "Error. Could not save your decision on these transactions. Reload the page, check them and try again.",
+  "pairs.action.error.server":
+    "Error. Could not save your decision on these transactions: the problem is on our side. Reload the page, check them and try again.",
   "pairs.bulk.select": "Select: {name}",
   "pairs.bulk.selectAll": "Select all",
   "pairs.bulk.sum": "Total",
@@ -5956,6 +5999,8 @@ export const en: Messages = {
     "The rule's category was deleted: nothing was created. Change the category with the pencil.",
   "suggestions.accept.changed": "The rules have changed: the list was read again.",
   "suggestions.accept.error": "Could not accept the rules. Nothing was created, try again.",
+  "suggestions.history.delete.error":
+    "Could not delete the history file. Reload the page, check the list and try again.",
   "rules.suggestions.link": "Learn from history · {count}",
   "rules.origin.history": "from history",
   "rules.origin.history.title": "The rule was created from a history file",

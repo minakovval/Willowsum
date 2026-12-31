@@ -937,6 +937,19 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     ]);
   });
 
+  it("S-301 «Видалити файл», guide 10.5: a failed deletion says that the history file was not deleted", async () => {
+    const a = fake({
+      ...serve([suggestion(1)]),
+      [`DELETE /v1/import/history-files/${BATCH}`]: { status: 500, body: { code: "INTERNAL" } },
+    });
+    open(a);
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Видалити файл" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Видалити файл історії?" });
+    fireEvent.click(within(confirm).getByRole("button", { name: "Видалити файл" }));
+    expect(await screen.findByText(/Не вдалося видалити файл історії/)).toBeTruthy();
+  });
+
   it("BUD-21@poc AC20: over the suggestions the coverage and the match are shown, counted together on the 900 rows of the latest 9 months, each month by the rules derived from every row before it; for a file of 40 rows an explanation takes the place of the numbers", async () => {
     const a = fake(serve([suggestion(1)], { count: 1000 }));
     a.set(ONE, { status: 200, body: view([suggestion(1)], { derivation: derivation({ count: 1000 }) }) });
