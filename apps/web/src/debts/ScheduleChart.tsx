@@ -86,10 +86,12 @@ export function ScheduleChart({
               <span className="debts-swatch debts-swatch--base" />
               {t("debts.result.base")}
             </li>
-            <li>
-              <span className="debts-swatch debts-swatch--scenario" />
-              {t("debts.result.scenario")}
-            </li>
+            {scenario.length > 0 ? (
+              <li>
+                <span className="debts-swatch debts-swatch--scenario" />
+                {t("debts.result.scenario")}
+              </li>
+            ) : null}
           </ul>
           <details className="debts-chart-table">
             <summary>{t("debts.chart.table")}</summary>

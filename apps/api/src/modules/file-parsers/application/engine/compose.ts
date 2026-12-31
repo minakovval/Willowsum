@@ -5,11 +5,13 @@ import {
   columnLine,
   columnsBesideSum,
   columnsPerAccount,
+  confirmedLines,
   decideAccounts,
   figureLines,
   ENGINE_VERSION,
   fileStatusOf,
   newWork,
+  onlyInforms,
   type AccountsAnswers,
   type AccountsInput,
   type AccountsReading,
@@ -239,15 +241,18 @@ export function compose(
   );
   const figures = new Set(figureLines(cells, unread).map(({ record }) => record));
   const listed = new Set(unread.filter((record) => labelledWhole(cells[record]!, WHOLE)));
+  // ENG-07@engine FR 4: above the first column names, a credit limit and the like is compared with nothing.
+  const columnNames = tables[0]?.headerRecords[0] ?? 0;
   // A short whole number with words is told unless the words name a balance or a total.
   const outsideMoney = unread.filter(
     (record) =>
       source.told?.has(record) ||
-      printsMoney(source, record) ||
-      (!figures.has(record) &&
-        (looksUnsplit(cells[record]!) ||
-          labelledWhole(cells[record]!) ||
-          (listed.has(record) && (listed.has(record - 1) || listed.has(record + 1))))),
+      (!(record < columnNames && onlyInforms(cells[record]!)) &&
+        (printsMoney(source, record) ||
+          (!figures.has(record) &&
+            (looksUnsplit(cells[record]!) ||
+              labelledWhole(cells[record]!) ||
+              (listed.has(record) && (listed.has(record - 1) || listed.has(record + 1))))))),
   );
   // A dated line of money outside every table may be an operation nobody counted.
   const lost = outsideMoney.some((record) => !figures.has(record) && datedLine(cells[record]!));
@@ -259,7 +264,6 @@ export function compose(
     );
   });
   const halved = statements.flatMap((read) => [...twoSumRows(source, read), ...besideSumRows(source, read)]);
-  const unplaced = [...new Set([...outsideMoney, ...left, ...halved])].sort((a, b) => a - b);
   const replaced = range(0, cells.length).filter((record) =>
     cells[record]!.some((cell) => cell.includes("\ufffd")),
   );
@@ -299,6 +303,19 @@ export function compose(
   const groups = statements
     .flatMap((read) => tableGroups(cells, read, blocks, beside[reads.indexOf(read)]!.around))
     .map((group) => capped(group, doubt));
+  // ENG-07@engine FR 7: a balance line a check confirmed is no unrecognised record. With several tables or accounts
+  // it is unclear whose line it is.
+  const settled =
+    tables.length === 1 && groups.length === 1 && blocks.length <= 1
+      ? confirmedLines(
+          cells,
+          outsideMoney.filter((record) => record < columnNames),
+          groups[0]!,
+        )
+      : new Set<number>();
+  const unplaced = [...new Set([...outsideMoney, ...left, ...halved])]
+    .filter((record) => !settled.has(record))
+    .sort((a, b) => a - b);
 
   const open: EngineOpenField[] = [
     ...statements.flatMap((read) => openOf(read)),

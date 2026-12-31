@@ -1060,6 +1060,7 @@ export const uk = {
   "debts.plan.addPlanned": "Додати до запланованих витрат",
   "debts.plan.addPlannedHint":
     "Додатковий платіж щомісяця як запланована витрата до місяця погашення · зменшує «Можна витратити»",
+  "debts.plan.addPlannedOff": "Щоб увімкнути, вкажіть додатковий платіж на місяць.",
   "debts.plan.save": "Зберегти план",
   "debts.plan.saved": "План збережено",
   "debts.plan.savedBadge": "Збережений план",
@@ -1276,6 +1277,7 @@ export const uk = {
   "planning.budget.wizard.start.next": "З наступного місяця ({next})",
   "planning.budget.wizard.start.next.body": "{month} не рахується.",
   "planning.budget.wizard.start.proportional": "Пропорційно на {from}–{to} {month} ({left}/{all})",
+  "planning.budget.wizard.start.proportionalDay": "Пропорційно на {to} {month} ({left}/{all})",
   "planning.budget.wizard.start.proportional.body":
     "Ліміти, план доходу і заощадження × {left}/{all}. З наступного місяця — повні суми.",
   "planning.budget.wizard.limits.title": "Ліміти категорій",
@@ -2030,6 +2032,8 @@ export const uk = {
   "clearData.open": "Очистити всі дані",
   "clearData.word": "ВИДАЛИТИ",
   "clearData.dialog.title": "Очистити всі дані?",
+  "clearData.dialog.goes": "Буде видалено назавжди: {items}.",
+  "clearData.dialog.stays": "Лишиться: {items}.",
   "clearData.dialog.text": "Щоб підтвердити, введіть слово {word}. Потім ми попросимо поточний пароль.",
   "clearData.dialog.label": "Слово підтвердження",
   "clearData.dialog.hint": "Введіть точно {word}",
@@ -2771,7 +2775,7 @@ export const uk = {
   "recurring.action.cancel": "Позначити скасованим",
   "recurring.cancel.title": "Позначити «{name}» скасованим?",
   "recurring.cancel.text":
-    "Позначка діє лише в {brand}. Підписку в {name} ми не скасовуємо — це робиться в самого постачальника.",
+    "Позначка діє лише в {brand}. Саму підписку ми не скасовуємо — це робиться в самого постачальника.",
   "recurring.cancel.effect":
     "Сума зникне з плану з поточного періоду. Історія платежів залишиться; відновити платіж можна будь-коли.",
   "recurring.cancel.close": "Закрити",
@@ -2787,7 +2791,11 @@ export const uk = {
   "recurring.legend.charge": "Статус списання",
   "recurring.legend.change": "Зміна суми",
   "recurring.legend.state": "Стан платежу",
-  "recurring.legend.date": "дата",
+  "recurring.legend.paid": "Сплачено",
+  "recurring.legend.paidLate": "Сплачено із запізненням",
+  "recurring.legend.overdue": "Прострочено",
+  "recurring.legend.received": "Отримано",
+  "recurring.legend.missing": "Дохід не надійшов",
   "recurring.legend.rose": "сума зросла",
   "recurring.legend.fell": "зменшилась",
   "recurring.summary.title": "Підсумок",
@@ -5763,7 +5771,7 @@ export const uk = {
   "suggestions.check.split":
     "На ваших транзакціях з {from} по {to} правила поставили б категорію {coverage} % з них, у {match} % — ту саму, що ви.",
   "suggestions.check.splitShort":
-    "Історія закоротка для перевірки: у пізніх 20 % транзакцій їх {count}, а потрібно щонайменше {minimum}. Правила показано без перевірки.",
+    "Історія закоротка для перевірки правил: перевіряємо на найновіших 20 % транзакцій, а це лише {count} (потрібно щонайменше {minimum}). Правила показано без перевірки.",
   "suggestions.steps": "Кроки",
   "suggestions.step.confident": "Впевнені",
   "suggestions.step.unsure": "Невпевнені",
@@ -5876,7 +5884,7 @@ export const uk = {
     "Створено правил: {count}. Категорії отримали {applied} транзакцій, пропущено через ручні зміни: {skipped}.",
   "suggestions.accept.doneTransfers": "Пропущено через правила «Переказ»: {transfers}.",
   "suggestions.accept.undo": "Скасувати застосування",
-  "suggestions.accept.undoUntil": "Скасувати можна до {date}",
+  "suggestions.accept.undoUntil": "Відмінити можна до {date}",
   "suggestions.accept.progress": "Застосовуємо правила до наявних транзакцій · {done} з {total}",
   "suggestions.toast.done": "Прийнято правил: {rules}. Категорію отримали транзакції: {categorized}.",
   "suggestions.toast.skipped": "Пропущено через ручні зміни: {skipped}.",

@@ -952,6 +952,32 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
     expect(screen.getByRole("tab", { name: "До розбору" })).toBeTruthy();
   });
 
+  it("BUD-12@poc FR 13, FR 2: while a doubtful pair waits, the empty queue does not say «Усе розібрано» and the counter counts the pair", async () => {
+    const pairSide = (n: number) => ({
+      transactionId: txId(n),
+      accountId: ACC,
+      amount: eur("-9.99"),
+      date: "2026-10-05",
+      counterparty: "Spotify",
+    });
+    const { api } = space({
+      queue: [],
+      groups: [],
+      over: {
+        "GET /v1/duplicate-proposals": {
+          status: 200,
+          body: { count: 1, items: [{ first: pairSide(91), second: pairSide(92) }], more: false },
+        },
+      },
+    });
+    open(api);
+    expect(await screen.findByRole("tab", { name: nm("До розбору · 1") })).toBeTruthy();
+    await screen.findByRole("heading", { name: nm("Можливі дублі · 1") });
+    await act(async () => {});
+    expect(screen.queryByRole("heading", { name: "Усе розібрано" })).toBeNull();
+    expect(document.body.textContent).not.toContain("Усе розібрано");
+  });
+
   it("DS-03@poc AC5: an empty «До розбору» shows the good state «Усе розібрано» with the check marker, no error marker, word, alert or loss colour", async () => {
     const { api } = space({ queue: [], groups: [] });
     open(api);
