@@ -112,7 +112,7 @@ export const en: Messages = {
   "space.name.submit": "Rename",
   "space.name.saving": "Saving…",
   "space.name.saved": "Name saved",
-  "space.error.save": "Could not complete the action. Try again",
+  "space.error.save": "Could not save the space name: the problem is on our side. Try again",
   "space.error.network": "Could not connect. Try again",
   "space.error.code": "Code: {code}",
   "space.load.error.title": "✕ Error",
@@ -834,7 +834,15 @@ export const en: Messages = {
   "txDetail.source.dictionary": "by keywords",
   "txDetail.error.body": "Could not load the transaction. Check your connection and try again.",
   "txDetail.panel.missing": "This transaction is gone. Close the panel and refresh the list.",
-  "txDetail.action.error": "Could not complete the action. Please try again.",
+  "txDetail.action.error.hide": "Could not hide the transaction.",
+  "txDetail.action.error.show": "Could not show the transaction.",
+  "txDetail.action.error.delete": "Could not delete the transaction.",
+  "txDetail.action.error.unmerge": "Could not separate the transactions.",
+  "txDetail.action.error.unsplit": "Could not join the parts back.",
+  "txDetail.action.error.merge": "Could not merge the transactions.",
+  "txDetail.action.error.unmergeMerchant": "Could not separate the merchants.",
+  "txDetail.action.error.ours": "The problem is on our side.",
+  "txDetail.action.error.again": "Try again.",
   "txDetail.delete.title": "Delete “{name}”, {amount} of {date}?",
   "txDetail.delete.title.unnamed": "Delete {amount} of {date}?",
   "txDetail.delete.text":
@@ -1849,7 +1857,8 @@ export const en: Messages = {
   "auth.error.network": "Could not connect. Try again",
   "auth.error.tooMany": "Too many attempts. Try again later",
   "auth.error.unavailable": "Sign-up and sign-in are not available right now. Try again later",
-  "auth.error.generic": "Something went wrong. Try again",
+  "auth.error.generic":
+    "Could not complete the request: the problem is on our side. Try again in a few minutes",
   "auth.error.captcha": "Complete the CAPTCHA check and try again",
   "auth.busy": "Please wait…",
   "auth.password.show": "Show password",
@@ -4031,7 +4040,8 @@ export const en: Messages = {
   "rules.load.error": "Could not load the rules",
   "rules.retry": "Try again",
   "rules.code": "Code: {code}",
-  "rules.error.action": "The action failed. Try again.",
+  "rules.error.action":
+    "Could not reorder or delete the rule. Reload the page, check the list and try again.",
   "rules.error.toggle": "Error: could not change the rule. Try again.",
   "rules.saved": "Rule saved",
   "rules.deleted": "Rule deleted",
@@ -5513,7 +5523,10 @@ export const en: Messages = {
   "pairs.empty.text":
     "No new pairs of transfers or exchanges found. The search runs after every import; you can run it again.",
   "pairs.error.title": "Error. Could not load pairs",
-  "pairs.action.error": "Error. The action on the pair failed. Try again.",
+  "pairs.action.error":
+    "Error. Could not save your decision on these transactions. Reload the page, check them and try again.",
+  "pairs.action.error.server":
+    "Error. Could not save your decision on these transactions: the problem is on our side. Reload the page, check them and try again.",
   "pairs.bulk.select": "Select: {name}",
   "pairs.bulk.selectAll": "Select all",
   "pairs.bulk.sum": "Total",
@@ -5936,6 +5949,8 @@ export const en: Messages = {
     "The rule's category was deleted: nothing was created. Change the category with the pencil.",
   "suggestions.accept.changed": "The rules have changed: the list was read again.",
   "suggestions.accept.error": "Could not accept the rules. Nothing was created, try again.",
+  "suggestions.history.delete.error":
+    "Could not delete the history file. Reload the page, check the list and try again.",
   "rules.suggestions.link": "Learn from history · {count}",
   "rules.origin.history": "from history",
   "rules.origin.history.title": "The rule was created from a history file",

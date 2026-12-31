@@ -155,13 +155,15 @@ describe("ACC-08@poc S-200 «Простір»", () => {
     expect(screen.queryByText("Назву збережено")).toBeNull();
   });
 
-  it("ACC-08@poc FR 5: a failed save says «Не вдалося виконати дію. Спробуйте ще раз» with the code; nothing changes", async () => {
+  it("ACC-08@poc FR 5: a failed save says «Не вдалося зберегти назву простору…» with the code; nothing changes", async () => {
     renderAt(PATH, api({ "PATCH /v1/space": problem(500, "INTERNAL") }).client);
     const field = (await nameField()) as HTMLInputElement;
     fireEvent.change(field, { target: { value: "Коваль і батьки" } });
     fireEvent.click(save());
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("Не вдалося виконати дію. Спробуйте ще раз");
+    expect(alert.textContent).toContain(
+      "Не вдалося зберегти назву простору: причина на нашому боці. Спробуйте ще раз",
+    );
     expect(alert.textContent).toContain(`Код: ${SUPPORT_ID}`);
     // The typed name stays for another try; the space keeps its name.
     expect(field.value).toBe("Коваль і батьки");
