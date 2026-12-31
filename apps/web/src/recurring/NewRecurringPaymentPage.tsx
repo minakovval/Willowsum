@@ -1,8 +1,9 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode, type ClipboardEvent } from "react";
-import { newIdempotencyKey, type operations } from "@willowsum/api-contract";
+import { type operations, newIdempotencyKey } from "@willowsum/api-contract";
 import { useI18n, type Locale, type MessageKey } from "@willowsum/i18n";
 import {
   amountErrorText,
+  Button,
   DateField,
   FormFooter,
   Icon,
@@ -19,25 +20,93 @@ import {
   useAmountPaste,
   useRefusedDates,
 } from "@willowsum/ui";
-import { outcome, useAuthApi } from "../auth/api.ts";
+import { type Outcome, outcome, useAuthApi } from "../auth/api.ts";
 import { failureOf } from "../auth/failure.ts";
-import { AppLayout } from "../pages/AppLayout.tsx";
-import { ChildHeader } from "../pages/SectionPage.tsx";
 import { RECURRING, type ChildDef } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useUnsavedGuard } from "../routing/useUnsavedGuard.ts";
-import { useDocumentTitle } from "../useDocumentTitle.ts";
-import { FREQUENCIES, loadFormChoices, useLoad, type FormChoices, type Frequency } from "./data.ts";
+import { FREQUENCIES, type FormChoices, type Frequency, loadFormChoices, useLoad } from "./data.ts";
 import { FREQUENCY_KEYS } from "./format.ts";
+import { AppLayout } from "../pages/AppLayout.tsx";
+import { ChildHeader } from "../pages/SectionPage.tsx";
+import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { LoadError } from "./LoadError.tsx";
 import { WithSpaceToday } from "../space/today.tsx";
 
 /**
  * BUD-07@PoC FR 6, S-141 «Додати вручну»: name, amount, frequency, anchor date, category, account, end date, type,
- * «Підписка» and «Змінна сума». The canvas has no board for this form (PR body, owner question): it follows the
- * fields of the payment details (PocPlanRecurringPayment) and the minimal fields of the sign-in cards (CMP-02).
+ * «Підписка» and «Змінна сума».
  */
-type Body = operations["createRecurringPayment"]["requestBody"]["content"]["application/json"];
+export function NewRecurringPaymentPage({ child, today }: { child: ChildDef; today?: string }) {
+  const { t } = useI18n();
+  const title = t(child.title);
+  useDocumentTitle(title);
+  const { result, reload } = useLoad(loadFormChoices);
+  return (
+    <AppLayout sectionId={RECURRING.sectionId} pageId={RECURRING.id}>
+      <ChildHeader child={child} title={title} />
+      <section className="ws-card rec-card rec-form-card">
+        {result.state === "ready" ? (
+          // ARC-03@PoC FR 7: the anchor date starts on the space's «сьогодні».
+          <WithSpaceToday today={today}>
+            {(day) => <NewPaymentForm today={day} choices={result.data} />}
+          </WithSpaceToday>
+        ) : result.state === "error" ? (
+          <LoadError failure={result.failure} onRetry={reload} />
+        ) : (
+          <Skeleton variant="text" lines={6} />
+        )}
+      </section>
+    </AppLayout>
+  );
+}
+
+function NewPaymentForm({ today, choices }: { today: string; choices: FormChoices }) {
+  const api = useAuthApi();
+  // The same request keeps its key on a retry (ARC-07 FR 4); a changed request takes a new one.
+  const sent = useRef<{ body: string; key: string } | null>(null);
+  const start = (): Values => ({
+    name: "",
+    amount: "",
+    currency: "EUR",
+    frequency: "month",
+    anchorDate: today,
+    type: "expense",
+    categoryId: "",
+    accountId: "",
+    endDate: "",
+    subscription: false,
+    variable: false,
+  });
+  const send = (body: Changes) => {
+    const text = JSON.stringify(body);
+    if (sent.current?.body !== text) sent.current = { body: text, key: newIdempotencyKey() };
+    return outcome(
+      api.POST("/v1/recurring/payments", {
+        params: { header: { "Idempotency-Key": sent.current.key } },
+        body: body as Body,
+      }),
+    );
+  };
+  return (
+    <PaymentForm
+      today={today}
+      choices={choices}
+      start={start}
+      send={send}
+      onSaved={() => window.location.assign(hrefFor(RECURRING.path))}
+    />
+  );
+}
+
+/**
+ * The form of a regular payment: «Додати вручну» (BUD-07@PoC FR 6) and «Змінити платіж» (FR 23). The canvas has no
+ * board for it: it follows the fields of the payment details (PocPlanRecurringPayment) and the minimal fields of the
+ * sign-in cards (CMP-02).
+ */
+export type Body = operations["createRecurringPayment"]["requestBody"]["content"]["application/json"];
+/** The fields of a `PATCH`; `version` is added by the page that read the payment. */
+export type Changes = Partial<Body>;
 type Field = "name" | "amount" | "currency" | "anchorDate" | "endDate" | "categoryId" | "accountId";
 type Errors = Partial<Record<Field, MessageKey | undefined>>;
 
@@ -56,7 +125,7 @@ const ISSUE_KEYS: Readonly<Record<string, MessageKey>> = {
   accountId: "recurring.form.error.account",
 };
 
-interface Values {
+export interface Values {
   name: string;
   amount: string;
   currency: string;
@@ -96,7 +165,8 @@ function check(v: Values, locale: Locale): Errors {
   return e;
 }
 
-function bodyOf(v: Values, locale: Locale): Body {
+/** «Додати вручну» sends the whole payment. */
+export function bodyOf(v: Values, locale: Locale): Required<Body> {
   return {
     name: v.name.trim(),
     amount: { amount: amountOf(v, locale) ?? "", currency: v.currency },
@@ -111,49 +181,96 @@ function bodyOf(v: Values, locale: Locale): Body {
   };
 }
 
-export function NewRecurringPaymentPage({ child, today }: { child: ChildDef; today?: string }) {
-  const { t } = useI18n();
-  const title = t(child.title);
-  useDocumentTitle(title);
-  const { result, reload } = useLoad(loadFormChoices);
-  return (
-    <AppLayout sectionId={RECURRING.sectionId} pageId={RECURRING.id}>
-      <ChildHeader child={child} title={title} />
-      <section className="ws-card rec-card rec-form-card">
-        {result.state === "ready" ? (
-          // ARC-03@PoC FR 7: the anchor date starts on the space's «сьогодні».
-          <WithSpaceToday today={today}>
-            {(day) => <PaymentForm today={day} choices={result.data} />}
-          </WithSpaceToday>
-        ) : result.state === "error" ? (
-          <LoadError failure={result.failure} onRetry={reload} />
-        ) : (
-          <Skeleton variant="text" lines={6} />
-        )}
-      </section>
-    </AppLayout>
-  );
+/** A decimal string without the zeros that change nothing: «042.50» and «42.5» are one amount. */
+const canonical = (amount: string): string =>
+  amount
+    .replace(/^0+(?=\d)/, "")
+    .replace(/(\.\d*?)0+$/, "$1")
+    .replace(/\.$/, "");
+
+/** Whether «Сума» or «Валюта» names another money than the one the form opened with. */
+function amountChanged(initial: Values, v: Values, locale: Locale): boolean {
+  if (v.currency !== initial.currency) return true;
+  if (v.amount === initial.amount) return false;
+  const now = amountOf(v, locale);
+  const before = amountOf(initial, locale);
+  return now === null || before === null || canonical(now) !== canonical(before);
 }
 
-function PaymentForm({ today, choices }: { today: string; choices: FormChoices }) {
+/** BUD-07@PoC FR 23: only what differs from the values the form opened with is sent. */
+function changesOf(initial: Values, v: Values, locale: Locale): Changes {
+  const all = bodyOf(v, locale);
+  const out: Changes = {};
+  if (v.name.trim() !== initial.name.trim()) out.name = all.name;
+  if (amountChanged(initial, v, locale)) out.amount = all.amount;
+  if (v.frequency !== initial.frequency) out.frequency = all.frequency;
+  if (v.anchorDate !== initial.anchorDate) out.anchorDate = all.anchorDate;
+  if (v.type !== initial.type) out.type = all.type;
+  if (v.categoryId !== initial.categoryId) out.categoryId = all.categoryId;
+  if (v.accountId !== initial.accountId) out.accountId = all.accountId;
+  if (v.endDate !== initial.endDate) out.endDate = all.endDate;
+  if (v.subscription !== initial.subscription) out.subscription = all.subscription;
+  if (v.variable !== initial.variable) out.variable = all.variable;
+  return out;
+}
+
+/** An edit checks only what it sends: a value kept from the past never blocks another field. */
+function ofChanges(found: Errors, changes: Changes): Errors {
+  const out: Errors = {};
+  const sent = (field: Field): boolean => {
+    if (field === "currency") return "amount" in changes;
+    if (field === "endDate") return "endDate" in changes || "anchorDate" in changes;
+    return field in changes;
+  };
+  for (const [field, key] of Object.entries(found) as [Field, MessageKey][])
+    if (sent(field)) out[field] = key;
+  return out;
+}
+
+/** What another window saved (`next`), with the person's own unsaved changes kept on top of it. */
+function keepChanges(initial: Values, v: Values, next: Values, locale: Locale): Values {
+  const changes = changesOf(initial, v, locale);
+  const out: Record<string, unknown> = { ...next };
+  for (const key of Object.keys(changes) as (keyof Values)[]) out[key] = v[key];
+  if ("amount" in changes) {
+    out["amount"] = v.amount;
+    out["currency"] = v.currency;
+  }
+  return out as unknown as Values;
+}
+
+export type SaveFailure = Exclude<Outcome<unknown>, { ok: true }>;
+
+export function PaymentForm({
+  today,
+  choices,
+  start,
+  send,
+  onSaved,
+  edit,
+}: {
+  today: string;
+  choices: FormChoices;
+  /** The values the form opens with. */
+  start: () => Values;
+  /** Saves: the whole payment for a new one, the changed fields for an edit. */
+  send: (body: Changes) => Promise<Outcome<unknown>>;
+  /** After «Зберегти»; `changed` is false when there was nothing to send. */
+  onSaved: (changed: boolean, name: string) => void;
+  /** BUD-07@PoC FR 23: an edit of a saved payment. */
+  edit?: {
+    /** The payment as it is now, after a version conflict. */
+    reread: () => Promise<Values | SaveFailure>;
+  };
+}) {
   const { t, locale } = useI18n();
-  const api = useAuthApi();
-  const [initial] = useState<Values>(() => ({
-    name: "",
-    amount: "",
-    currency: "EUR",
-    frequency: "month",
-    anchorDate: today,
-    type: "expense",
-    categoryId: "",
-    accountId: "",
-    endDate: "",
-    subscription: false,
-    variable: false,
-  }));
+  const [initial, setInitial] = useState<Values>(start);
   const [v, setV] = useState<Values>(initial);
   // CMP-21@ds FR 6: asked before leaving only while some value differs from the one the form opened with.
-  const dirty = (Object.keys(initial) as (keyof Values)[]).some((k) => v[k] !== initial[k]);
+  const changes = edit ? changesOf(initial, v, locale) : null;
+  const dirty = changes
+    ? Object.keys(changes).length > 0
+    : (Object.keys(initial) as (keyof Values)[]).some((k) => v[k] !== initial[k]);
   const guard = useUnsavedGuard(dirty);
   const [askFailed, setAskFailed] = useState(false);
   // The fields the person has left: only those say what is wrong with them.
@@ -161,8 +278,12 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
   const [refused, setRefused] = useState<Errors>({});
   const [failure, setFailure] = useState<{ key: MessageKey; code?: string | undefined } | null>(null);
   const [saving, setSaving] = useState(false);
-  // The same request keeps its key on a retry (ARC-07 FR 4); a changed request takes a new one.
-  const sent = useRef<{ body: string; key: string } | null>(null);
+  // FR 23: another window saved first (409 VERSION_CONFLICT); «Оновити» reads the payment again.
+  const [conflict, setConflict] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [readFailed, setReadFailed] = useState<MessageKey | null>(null);
+  const [refreshed, setRefreshed] = useState(false);
+  const refreshedRef = useRef<HTMLParagraphElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const hintId = useId();
   // BUD-07 FR 22: only a hint; it never blocks saving and changes no calculation.
@@ -174,7 +295,8 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
     setRefused((old) => ({ ...old, [k]: undefined }));
   };
   const leave = (field: Field) => () => setTouched((old) => new Set([...old, field]));
-  const found = check(v, locale);
+  // An edit says and blocks only what it sends.
+  const found = changes ? ofChanges(check(v, locale), changes) : check(v, locale);
   const errorOf = (field: Field): MessageKey | undefined =>
     refused[field] ?? (touched.has(field) ? found[field] : undefined);
   const currencyKnown = CURRENCY.test(v.currency);
@@ -197,8 +319,14 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
       ? amountErrorText(t, locale, 2, currency, problem)
       : undefined;
   };
-  const accounts = [...choices.accounts.values()].filter((a) => a.selectable);
-  const categories = [...choices.categories.values()].filter((c) => c.kind === v.type && !c.hidden);
+  // What the payment already has stays offered and chosen, though it is hidden, closed or not in the lists.
+  const accounts = [...choices.accounts.values()].filter((a) => a.selectable || a.id === initial.accountId);
+  const unknownAccount = initial.accountId !== "" && !choices.accounts.has(initial.accountId);
+  const ownType = v.type === initial.type;
+  const categories = [...choices.categories.values()].filter(
+    (c) => (c.kind === v.type && !c.hidden) || (ownType && c.id === initial.categoryId),
+  );
+  const unknownCategory = ownType && initial.categoryId !== "" && !choices.categories.has(initial.categoryId);
 
   const dates = useRefusedDates();
   // What keeps «Зберегти» inactive, by name: empty required fields to fill, wrong values to correct.
@@ -228,9 +356,10 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (saving || !valid) return;
-    if (!(await persist())) return;
+    const nothing = changes !== null && !dirty;
+    if (!nothing && !(await persist())) return;
     guard.release();
-    window.location.assign(hrefFor(RECURRING.path));
+    onSaved(!nothing, v.name.trim());
   };
 
   const persist = async (): Promise<boolean> => {
@@ -241,18 +370,16 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
     }
     setRefused({});
     setFailure(null);
-    const body = bodyOf(v, locale);
-    const text = JSON.stringify(body);
-    if (sent.current?.body !== text) sent.current = { body: text, key: newIdempotencyKey() };
+    setRefreshed(false);
     setSaving(true);
-    const o = await outcome(
-      api.POST("/v1/recurring/payments", {
-        params: { header: { "Idempotency-Key": sent.current.key } },
-        body,
-      }),
-    );
+    const o = await send(changes ?? bodyOf(v, locale));
     setSaving(false);
     if (o.ok) return true;
+    if (edit && o.kind === "problem" && o.problem.code === "VERSION_CONFLICT") {
+      setReadFailed(null);
+      setConflict(true);
+      return false;
+    }
     if (o.kind === "problem" && o.problem.code === "VALIDATION_FAILED" && o.problem.errors?.length) {
       const fromServer: Errors = {};
       for (const issue of o.problem.errors) {
@@ -268,6 +395,22 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
     const f = failureOf(o);
     setFailure({ key: f.key, code: f.code });
     return false;
+  };
+
+  const refresh = async () => {
+    if (!edit) return;
+    setReading(true);
+    setReadFailed(null);
+    const next = await edit.reread();
+    setReading(false);
+    if ("ok" in next) return setReadFailed(failureOf(next).key);
+    setV(keepChanges(initial, v, next, locale));
+    setInitial(next);
+    setRefused({});
+    setConflict(false);
+    setRefreshed(true);
+    // The button that had the focus is gone.
+    queueMicrotask(() => refreshedRef.current?.focus());
   };
 
   return (
@@ -326,7 +469,13 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
                 type="radio"
                 name="rec-type"
                 checked={v.type === type}
-                onChange={() => setV((old) => ({ ...old, type, categoryId: "" }))}
+                onChange={() =>
+                  setV((old) => ({
+                    ...old,
+                    type,
+                    categoryId: type === initial.type ? initial.categoryId : "",
+                  }))
+                }
               />
               <span>
                 {t(type === "expense" ? "recurring.form.type.expense" : "recurring.form.type.income")}
@@ -361,20 +510,32 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
         onChange={(x) => set("categoryId", x)}
         error={refused.categoryId}
         none={t("recurring.noCategory")}
-        options={categories.map((c) => ({ value: c.id, label: c.name }))}
+        options={[
+          ...(unknownCategory
+            ? [{ value: initial.categoryId, label: t("recurring.edit.category.current") }]
+            : []),
+          ...categories.map((c) => ({ value: c.id, label: c.name })),
+        ]}
       />
       <Choice
         label={t("recurring.form.account")}
         value={v.accountId}
         onChange={(x) => {
-          const currency = choices.accounts.get(x)?.currency;
+          // Back to the payment's own account: its own currency, not the account's.
+          const currency =
+            x !== "" && x === initial.accountId ? initial.currency : choices.accounts.get(x)?.currency;
           if (currency) amountPaste.clear();
           setV((old) => ({ ...old, accountId: x, ...(currency ? { currency } : {}) }));
           setRefused((old) => ({ ...old, accountId: undefined }));
         }}
         error={refused.accountId}
         none={t("recurring.noAccount")}
-        options={accounts.map((a) => ({ value: a.id, label: a.label }))}
+        options={[
+          ...(unknownAccount
+            ? [{ value: initial.accountId, label: t("recurring.edit.account.current") }]
+            : []),
+          ...accounts.map((a) => ({ value: a.id, label: a.label })),
+        ]}
       />
       <RefusedDates.Provider value={dates.report}>
         <DateField
@@ -406,6 +567,26 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
           <Icon name="info" size={16} />
           <span>{t("recurring.form.loanHint")}</span>
         </p>
+      ) : null}
+      {edit ? (
+        <>
+          <p className="ws-muted rec-form-note">{t("recurring.edit.note")}</p>
+          <p className="rec-form-note rec-form-refreshed" role="status" ref={refreshedRef} tabIndex={-1}>
+            {refreshed ? t("recurring.edit.refreshed") : null}
+          </p>
+        </>
+      ) : null}
+      {conflict ? (
+        <div className="rec-form-conflict" role="alert">
+          <p className="auth-field-error">
+            <Icon name="warning" size={16} />
+            <span>
+              <b>{t("field.error.word")}</b> {t("recurring.edit.conflict")}
+              {readFailed ? ` ${t("recurring.edit.refreshFailed")} ${t(readFailed)}` : ""}
+            </span>
+          </p>
+          <Button label={t("recurring.edit.refresh")} disabled={reading} onClick={() => void refresh()} />
+        </div>
       ) : null}
       {failure ? (
         <p className="auth-field-error" role="alert">

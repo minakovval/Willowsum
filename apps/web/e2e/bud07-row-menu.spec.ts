@@ -81,7 +81,7 @@ test("BUD-07@poc CMP-61 AC5: the row menu of the last recurring payment is fully
   await button.scrollIntoViewIfNeeded();
   await button.click();
   const items = page.getByRole("menu").getByRole("menuitem");
-  await expect(items).toHaveCount(3);
+  await expect(items).toHaveCount(4);
   await expect(items.first()).toBeFocused();
   const uncovered = () =>
     items.last().evaluate((el) => {

@@ -281,6 +281,7 @@ export type ChildId =
   | "debtsStrategy"
   | "debtsProgress"
   | "newRecurring"
+  | "editRecurring"
   | "budgetAccounts"
   | "budgetGeneral"
   | "budgetNew"
@@ -390,6 +391,18 @@ export const accountPath = (accountId: string): string =>
   ACCOUNT.path.replace(":id", encodeURIComponent(accountId));
 /** The account of an S-053 path, or `null` for any other path. */
 export const accountIdOf = (path: string): string | null => ACCOUNT_PATH.exec(path)?.[1] ?? null;
+
+/** BUD-07@PoC FR 23: «Змінити платіж», from the menu of a row of S-141. */
+const RECURRING_EDIT: ChildDef = {
+  id: "editRecurring",
+  parent: RECURRING,
+  path: `${RECURRING.path}/:id/edit`,
+  title: "page.editRecurring",
+};
+const RECURRING_EDIT_PATH = /^\/planning\/recurring\/([0-9a-fA-F-]{36})\/edit$/;
+export const recurringEditPath = (paymentId: string): string =>
+  RECURRING_EDIT.path.replace(":id", encodeURIComponent(paymentId));
+export const recurringEditIdOf = (path: string): string | null => RECURRING_EDIT_PATH.exec(path)?.[1] ?? null;
 
 /** S-047 «Деталь транзакції» (`/money/transactions/:id`): a row of S-046 opens it (FIN-03@PoC d), wave 2 row 116). */
 const TRANSACTION: ChildDef = {
@@ -530,6 +543,7 @@ export function resolveRoute(path: string): Route {
     (ACCOUNT_SETTINGS_PATH.test(path) ? ACCOUNT_SETTINGS : undefined) ??
     (ACCOUNT_PATH.test(path) ? ACCOUNT : undefined) ??
     (ACCOUNT_MEMORY_PATH.test(path) ? ACCOUNT_MEMORY : undefined) ??
+    (RECURRING_EDIT_PATH.test(path) ? RECURRING_EDIT : undefined) ??
     (HISTORY_REVIEW_PATH.test(path) ? HISTORY_REVIEW : undefined) ??
     (TRANSACTION_PATH.test(path) ? TRANSACTION : undefined) ??
     (TRANSACTION_HISTORY_PATH.test(path) ? TRANSACTION_HISTORY : undefined);
