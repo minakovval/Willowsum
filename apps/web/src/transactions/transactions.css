@@ -1,7 +1,7 @@
 /* S-046 «Транзакції» (FIN-03@PoC c), DAT-01@PoC): canvas PocMoneyTx and its state boards. Tokens only (DS-06, DS-09). */
 .tx-list {
   display: grid;
-  margin-block-start: var(--ws-space-4);
+  margin-block-start: 0;
   /* GRID-02@PoC AC7: the toolbar answers to the same container width as the card form of the rows below it. */
   container-type: inline-size;
 }
@@ -148,11 +148,12 @@
 }
 
 .review-eyebrow {
-  font-size: var(--ws-text-label-size);
-  font-weight: 600;
-  letter-spacing: var(--ws-text-label-tracking);
-  text-transform: uppercase;
-  color: var(--ws-ink-muted);
+  color: var(--ws-ink);
+  font-family: var(--ws-text-heading-3-family);
+  font-size: var(--ws-text-heading-3-size);
+  line-height: var(--ws-text-heading-3-line);
+  font-weight: var(--ws-text-heading-3-weight);
+  letter-spacing: var(--ws-text-heading-3-tracking);
 }
 
 .review-group-rows {

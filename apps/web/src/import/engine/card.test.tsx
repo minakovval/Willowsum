@@ -5,7 +5,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthApiProvider } from "../../auth/api.ts";
 import { fakeApi, plain, problem, resetAuthState, type Call, type Reply } from "../../auth/testing.tsx";
-import { importPath } from "../../routing/routes.ts";
+import { importPath, rulesPath } from "../../routing/routes.ts";
 import { resetNavigationSession } from "../../routing/session.ts";
 import { QuestionsStep } from "../QuestionsStep.tsx";
 import { POLLING } from "../useImportStep.ts";
@@ -219,6 +219,38 @@ describe("ENG-08@engine: the card", () => {
     expect(plain(c.textContent)).toContain("Відповідь вплине на 3 рядки.");
     // The approved look: each row in two lines, «date, description» over the money.
     expect(c.querySelectorAll(".imp-card-option br").length).toBeGreaterThan(0);
+  });
+
+  it("ENG-08@engine FR2: the sign question is one sum, two answers and a way to another column", async () => {
+    const user = userEvent.setup();
+    const variants = variantsOf(["dmy"], ["as-marked", "reversed"]);
+    const { client, calls } = api({ reading: readingOf([{ field: "direction", variants }]) });
+    show(client);
+    const c = await card();
+    expect(plain(within(c).getByRole("heading", { level: 3 }).textContent)).toBe(
+      "−12,50 €: це витрата чи надходження?",
+    );
+    expect(plain(c.textContent)).toContain("Відповідь подіє на всі 3 рядки.");
+    expect(c.textContent).not.toMatch(/Виберіть те|Відповідь вплине|Виправити правила/);
+    expect(choices(c)).toEqual([["Витрата 12,50 €", "Надходження 12,50 €"]]);
+    expect(within(c).getByRole("link", { name: "Правильна сума в іншій колонці" }).getAttribute("href")).toBe(
+      `#${rulesPath(BATCH, F1, null, "review")}`,
+    );
+    within(c).getByRole("button", { name: /Відкрити файл/ });
+    await user.click(within(c).getByRole("button", { name: /Надходження/ }));
+    await waitFor(() => expect(answers(calls)).toEqual([{ parseId: PARSE, set: variants[1]!.answers }]));
+  });
+
+  it.each([
+    [1, "Відповідь подіє на 1 рядок."],
+    [21, "Відповідь подіє на всі 21 рядок."],
+    [26, "Відповідь подіє на всі 26 рядків."],
+  ])("ENG-08@engine FR2: the sign question counts %i rows in the right form", async (rows, sentence) => {
+    const variants = variantsOf(["dmy"], ["as-marked", "reversed"]);
+    const base = readingOf([{ field: "direction", variants }]);
+    const tables = base.tables.map((t) => ({ ...t, rows }));
+    show(api({ reading: { ...base, tables } }).client);
+    expect(plain((await card()).textContent)).toContain(sentence);
   });
 
   it("ENG-08@engine: the card says which row it shows and opens the original at it", async () => {
@@ -675,10 +707,7 @@ describe("IMP-05@engine, IMP-08@engine: the questions of the card", () => {
     const variants = variantsOf(["dmy"], ["as-marked", "reversed"]);
     show(api({ reading: readingOf([{ field: "direction", variants }]), errors: 3 }).client);
     const c = await card();
-    expect(choices(c)[0]!.map((x) => x.replace(/.*Netflix, /, ""))).toEqual([
-      "витрата 12,50 €, рахунок у євро",
-      "надходження 12,50 €, рахунок у євро",
-    ]);
+    expect(choices(c)[0]).toEqual(["Витрата 12,50 €", "Надходження 12,50 €"]);
     await title(/^1 питання перед записом$/);
     expect(screen.queryByRole("button", { name: "Пропустити ці рядки" })).toBeNull();
   });

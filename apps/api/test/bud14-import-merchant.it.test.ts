@@ -22,7 +22,8 @@ import { testParts, testServer } from "./test-server.ts";
 
 /**
  * BUD-14@poc FR 19 / AC20 (owner, 2026-12-01): a file without a counterparty column gives the imported row its merchant
- * and counterparty from the description text, by the history's rule; a file with the column is unchanged. Real
+ * and counterparty from the description text, by the history's rule; so does a row with an empty cell in a counterparty
+ * column (AC21), a filled cell stays. Real
  * PostgreSQL, the real API and parse worker. Synthetic data only. (Harness as imp01-apply.it.test.ts; the original:
  * «Застосувати» (IMP-01@poc FR 11; IMP-04@poc FR 3, FR 4, FR 7, AC9, AC10; #637) on a real PostgreSQL through the real
  * API, the real parse worker and module transactions: nothing is written before the apply; the apply writes each row
@@ -237,7 +238,7 @@ const WITH_COUNTERPARTY = text([
   "Кінцевий залишок:;500.00 EUR",
 ]);
 
-describe("BUD-14@poc FR 19: the merchant from the description when the file has no counterparty column", () => {
+describe("BUD-14@poc FR 19: the merchant from the description when a row has no counterparty", () => {
   it("BUD-14@poc FR 19 / AC20: the row gets the merchant «Acme Energy» as its counterparty, the original description stays", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "bez-kontrahenta.csv", bytes: NO_COUNTERPARTY }]);
@@ -258,12 +259,101 @@ describe("BUD-14@poc FR 19: the merchant from the description when the file has 
     expect(leakText(res.body)).not.toContain("ACME ENERGY");
   });
 
-  it("BUD-14@poc FR 19: a file WITH a counterparty column is unchanged", async () => {
+  it("BUD-14@poc FR 19: a filled counterparty cell is unchanged", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "z-kontrahentom.csv", bytes: WITH_COUNTERPARTY }]);
     const res = await apply(space, batch.batchId);
     expect(res.statusCode, res.body).toBe(200);
     const rows = await stored(space.householdId);
     expect(rows[0]!.counterparty).toBe("Північна Крамниця");
+  });
+
+  it("BUD-14@poc FR 19: in a file with the column, a bank's general phrase gives an empty cell no merchant", async () => {
+    const space = await newSpace();
+    const bytes = text([
+      "Дата;Сума;Контрагент;Опис",
+      ...Array.from(
+        { length: 10 },
+        (_, i) => `15.03.2026;-${i + 1}.00;Крамниця ${"АБВГДЕЖЗИК"[i]};Оплата карткою`,
+      ),
+      "16.03.2026;-200.00;;Оплата карткою",
+      "17.03.2026;200.00;;Оплата карткою",
+    ]);
+    const batch = await parsedBatch(space, [{ name: "zahalna.csv", bytes }]);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    const rows = await stored(space.householdId);
+    expect(rows).toHaveLength(12);
+    expect(rows.slice(10).map((r) => r.counterparty)).toEqual([null, null]);
+  });
+
+  const EMPTY_CELLS = text([
+    "Вхідний залишок:;1000.00 EUR",
+    "Дата;Сума;Контрагент;Опис",
+    "15.03.2026;-500.00;Північна Крамниця;D 0012345678 ACME ENERGY",
+    "16.03.2026;-20.00;;D 0012345678 ACME ENERGY",
+    "Кінцевий залишок:;480.00 EUR",
+  ]);
+
+  it("BUD-14@poc FR 19 / AC21: an empty cell takes the merchant of the description; a repeated file is still a duplicate of rows saved with none", async () => {
+    const space = await newSpace();
+    const first = await parsedBatch(space, [{ name: "porozhni.csv", bytes: EMPTY_CELLS }]);
+    expect((await apply(space, first.batchId)).statusCode).toBe(200);
+    expect((await stored(space.householdId)).map((r) => r.counterparty)).toEqual([
+      "Північна Крамниця",
+      "Acme Energy",
+    ]);
+    expect((await stored(space.householdId)).map((r) => [r.description, r.bank_description])).toEqual(
+      Array.from({ length: 2 }, () => Array.from({ length: 2 }, () => "D 0012345678 ACME ENERGY")),
+    );
+    // As the rows stood before this rule: saved with an empty counterparty. The duplicate key does not read it.
+    await db.owner.query("UPDATE transactions.transactions SET counterparty = NULL WHERE household_id = $1", [
+      space.householdId,
+    ]);
+    const again = await parsedBatch(space, [{ name: "porozhni-2.csv", bytes: EMPTY_CELLS }]);
+    const res = await apply(space, again.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await stored(space.householdId)).toHaveLength(2);
+  });
+
+  it("BUD-14@poc AC21 (security): a card or IBAN in the description leaves only its last 4 in the counterparty", async () => {
+    const card = ["4111", "1111", "1111", "1234"];
+    const space = await newSpace();
+    const bytes = text([
+      "Дата;Сума;Контрагент;Опис",
+      "13.03.2026;-1.00;Крамниця;Чай",
+      `14.03.2026;-2.00;;${card.join(" ")}`,
+      `15.03.2026;-3.00;;${card.join("")} SHOP`,
+      `16.03.2026;-4.00;;${OTHER_IBAN}`,
+    ]);
+    const batch = await parsedBatch(space, [{ name: "maska.csv", bytes }]);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await stored(space.householdId)).map((r) => r.counterparty)).toEqual([
+      "Крамниця",
+      "1234",
+      "1234 Shop",
+      "4821",
+    ]);
+  });
+
+  it("BUD-14@poc AC21 (security): the merchant's name is the one of the caller's space, never another space's", async () => {
+    const [own, other, none] = [await newSpace(), await newSpace(), await newSpace()];
+    await db.owner.query(
+      `INSERT INTO merchants.merchants (household_id, match_key, name, intermediary)
+       VALUES ($1, 'acme energy', 'Моя назва', false), ($2, 'acme energy', 'Чужа назва', false)`,
+      [own.householdId, other.householdId],
+    );
+    for (const [space, name] of [
+      [own, "Моя назва"],
+      [none, "Acme Energy"],
+    ] as const) {
+      const batch = await parsedBatch(space, [{ name: "nazva.csv", bytes: EMPTY_CELLS }]);
+      expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+      expect((await stored(space.householdId)).map((r) => r.counterparty)).toEqual([
+        "Північна Крамниця",
+        name,
+      ]);
+    }
   });
 });

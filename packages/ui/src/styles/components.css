@@ -790,6 +790,12 @@
   box-shadow: inset 0 calc(var(--ws-space-1) / -2) 0 var(--ws-brand);
 }
 
+/* CMP-12@PoC «тихий», canvas (#960): 10 px at the sides of a segment, radius 4. */
+.ws-segmented[data-variant="quiet"] .ws-segmented-option {
+  padding-inline: calc(var(--ws-space-2) + var(--ws-space-1) / 2);
+  border-radius: var(--ws-space-1);
+}
+
 /* Switch (DS-13 item 1: thumb moves in 150 ms). */
 .ws-switch {
   position: relative;
@@ -884,6 +890,17 @@
   font-weight: var(--ws-text-label-weight);
   letter-spacing: var(--ws-text-label-tracking);
   text-transform: uppercase;
+}
+
+/* DS-08@ds (design v2): the title of a card is `heading-3` in sentence case; capitals are the `label` style's alone. */
+[data-design="v2"] .ws-card-title {
+  color: var(--ws-ink);
+  font-family: var(--ws-text-heading-3-family);
+  font-size: var(--ws-text-heading-3-size);
+  line-height: var(--ws-text-heading-3-line);
+  font-weight: var(--ws-text-heading-3-weight);
+  letter-spacing: var(--ws-text-heading-3-tracking);
+  text-transform: none;
 }
 
 .ws-card[data-tone="raised"] {
@@ -8516,8 +8533,13 @@ button.ws-kpi[data-open] .ws-kpi-handle {
   border-end-start-radius: var(--ws-radius-card, var(--ws-radius-md));
 }
 
+/* DS-09@ds FR 2: 24 px inside the card, at both ends of a row. */
+[data-design="v2"] .ws-list-card .ws-list-row {
+  padding-inline-start: var(--ws-space-5);
+}
+
 [data-design="v2"] .ws-list-card .ws-list-row-template__actions {
-  padding-inline-end: var(--ws-space-3);
+  padding-inline-end: var(--ws-space-5);
 }
 
 /* DS-01 (density, v2): equal rows of a card are not ruled off; the pager stands off the card. */
