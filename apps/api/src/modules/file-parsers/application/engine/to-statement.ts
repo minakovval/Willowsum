@@ -122,7 +122,7 @@ function eventOf(
     date,
     currency,
     ...(absent && { currencyAbsent: true as const }),
-    ...(conflict && { currencyMark: { text: conflict.row, candidates: [conflict.named, conflict.row] } }),
+    ...(conflict && { currencyMark: { text: conflict.row, candidates: [...conflict.codes, conflict.row] } }),
     legs: amount === null ? [] : [{ amount, currency }],
     // The engine's amount is what moved on the account: the fee is within it.
     ...(fee !== null && { fee: { amount: fee, currency }, feeIncluded: true }),

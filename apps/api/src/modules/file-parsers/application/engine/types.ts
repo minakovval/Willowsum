@@ -127,7 +127,11 @@ export interface EngineOperation {
   readonly currency: string | null;
   readonly original: unknown;
   /** IMP-02 FR 9: the amount's own column names `named`, the row would be in `row`: its currency is left open. */
-  readonly columnCurrency?: { readonly named: string; readonly row: string };
+  readonly columnCurrency?: {
+    readonly named: string;
+    readonly codes: readonly string[];
+    readonly row: string;
+  };
   readonly marks: readonly string[];
   readonly rateDate?: string;
   readonly pending?: true;

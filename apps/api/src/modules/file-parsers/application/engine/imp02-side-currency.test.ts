@@ -46,9 +46,35 @@ describe("IMP-02@PoC FR 9: the side of a pair names the row's currency", () => {
     ]);
   });
 
+  it("IMP-02@PoC FR 9: a zero printed on the other side is not the side the money moved on", () => {
+    const zeros = (header: string) => [
+      `Date,Description,${header}`,
+      "2026-05-01,shop,5.00,0.00",
+      "2026-05-02,pay,0.00,7.00",
+      "2026-05-03,cafe,3.00,0.00",
+    ];
+    expect(answered(zeros("Debit (UAH),Credit (USD)"))).toEqual([
+      ["-5", "UAH", undefined],
+      ["7", null, "USD"],
+      ["-3", "UAH", undefined],
+    ]);
+    expect(answered(zeros("Debit (USD),Credit (UAH)"))).toEqual([
+      ["-5", null, "USD"],
+      ["7", "UAH", undefined],
+      ["-3", null, "USD"],
+    ]);
+  });
+
   it("IMP-02@PoC FR 9: nor where the currency column prints the account's UAH beside it", () => {
     const rows = [`${PAIR[0]},Currency`, ...PAIR.slice(1).map((row) => `${row},UAH`)];
     expect(answered(rows)[1]).toEqual(["7", null, "USD"]);
+  });
+
+  it("IMP-02@PoC FR 9: a side named by a sign or a withdrawn code is never written in UAH either", () => {
+    for (const side of ["Credit (€)", "Credit ($)", "Credit (BGN)", "CREDIT USD"]) {
+      const rows = [`Date,Description,Debit (UAH),${side}`, ...PAIR.slice(1)];
+      expect([side, answered(rows)[1]?.[1]]).toEqual([side, null]);
+    }
   });
 
   it("IMP-02@PoC FR 9: a pair that names one money, or none, stays as it was", () => {

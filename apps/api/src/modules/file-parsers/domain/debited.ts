@@ -3,6 +3,7 @@
  * currency of the account. The header words of a purchase and of the account's side, and the test that tells a converted
  * column from the paid one. Pure; `analysis.ts` passes in its own readings of the cells.
  */
+import { mentionOf } from "./engine/currency/mention.ts";
 import { headerCurrency, headerUnknownCurrency, recognizeCurrency } from "./currency.ts";
 import { normalizeHeaderCell } from "./format.ts";
 import { Decimal } from "@willowsum/domain-kernel";
@@ -208,6 +209,17 @@ export function headerCurrencies(header: string, alsoPrinted = false): readonly 
   if (fee !== null) return [fee];
   const unknown = headerUnknownCurrency(plain);
   return unknown !== null ? [unknown] : (sumCurrencies(header, alsoPrinted) ?? trailingFeeCode(plain));
+}
+
+/**
+ * #2528: what one side of a pair of amount columns is named in: a code however the header is shouted («CREDIT USD»), a
+ * code that is no current one («Credit (BGN)») or a sign («Credit (€)», «Credit ($)»). Null — it names nothing.
+ */
+export function sideCurrencies(header: string): readonly string[] | null {
+  const named = headerCurrencies(header, true);
+  if (named?.length) return named;
+  const { codes } = mentionOf(header, "header");
+  return codes.length > 0 ? codes : null;
 }
 
 export interface ConvertedColumn {

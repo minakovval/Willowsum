@@ -63,6 +63,20 @@ describe("IMP-02@PoC FR 9, FR 5: a column named in another money", () => {
     for (const decisions of [[], [chosen]]) expect((await written(pair, decisions))[1]).toBe("currency");
   });
 
+  it("IMP-02@PoC FR 9: a side named by a sign, a withdrawn code or in capitals is named too", async () => {
+    for (const header of [
+      "Debit (UAH),Credit (€)",
+      "Debit (UAH),Credit ($)",
+      "Debit (UAH),Credit (BGN)",
+      "DEBIT UAH,CREDIT USD",
+    ]) {
+      const lines = [`Date,Description,${header}`, ...pair.slice(1)];
+      for (const decisions of [[], [chosen]]) {
+        expect([header, (await written(lines, decisions))[1]]).toEqual([header, "currency"]);
+      }
+    }
+  });
+
   it("IMP-02@PoC FR 5: «FEE EUR» is never taken off a sum in UAH: the row is a question", async () => {
     const rows = [
       "Date,Description,Amount,FEE EUR,Currency",
@@ -99,6 +113,38 @@ describe("IMP-02@PoC FR 9, FR 5: a column named in another money", () => {
         null,
         true,
         ["USD", "UAH"],
+      ]);
+    }
+  });
+
+  it("IMP-02@PoC FR 9: a chosen currency settles no such row where the old reading misses the column's name", async () => {
+    const table = {
+      roles: { amount: { out: 2, in: 3 }, balance: null },
+      direction: [{ field: "table", value: "as-marked" }],
+      currency: { kind: "one", code: "UAH" },
+    } as const;
+    for (const header of ["Debit (UAH),Incoming (USD)", "Debit UAH,USD Credit"]) {
+      const bytes = new TextEncoder().encode(
+        [`Date,Description,${header}`, ...pair.slice(1)].join("\n") + "\n",
+      );
+      const parser = isolatedStatementParser();
+      const old = await parser.parse(
+        bytes,
+        {},
+        { today: "2026-12-22", account: { currencies: ["UAH"], multiCurrency: false } },
+      );
+      const reading = await parser.readEngine(
+        () => Promise.resolve(bytes),
+        { uploadedOn: "2026-07-01", account: { id: "a", currency: "UAH", holds: "money" } },
+        { accounts: { owners: { "0": "a" } }, tables: { "1": table } },
+      );
+      const { parsed } = statementOfEngine(old, reading, "money", true, "UAH");
+      const engine = { ...review, checks: { engine: {} } } as unknown as FileReview;
+      const events = eventsInAccountCurrency(parsed.events.events, engine, [chosen], parsed.analysis);
+      expect(events.map((e) => [e.legs[0]?.amount, e.currency])).toEqual([
+        ["-5", "UAH"],
+        ["7", null],
+        ["-3", "UAH"],
       ]);
     }
   });
