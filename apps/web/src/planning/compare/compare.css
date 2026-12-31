@@ -143,6 +143,7 @@
   /* the visually hidden spoken forms are placed against this box, so they do not widen the page */
   position: relative;
   overflow-x: auto;
+  container-type: inline-size;
   font-size: var(--ws-text-body-sm-size);
   line-height: var(--ws-text-body-sm-line);
 }
@@ -155,11 +156,38 @@
   padding-inline-start: var(--ws-space-3);
 }
 
-.cmp-year-table {
-  min-inline-size: calc(var(--ws-space-8) * 26);
-}
-
 .cmp-year th {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/*
+ * FR 11: 12 months do not fit the page, so the table is wider than its box and scrolls in it; the categories stay in
+ * place. Below the design system's card threshold the rows are cards and take the width of the box.
+ */
+@container (min-width: 32.5rem) {
+  .cmp-year-table {
+    min-inline-size: calc(var(--ws-space-8) * 26);
+  }
+
+  /* `hidden` would make the frame the scroll box of the sticky column; `clip` keeps the rounded corners. */
+  .cmp-year .ws-dtable-frame {
+    overflow: clip;
+  }
+
+  .cmp-year .ws-dtable th,
+  .cmp-year .ws-dtable td {
+    padding-inline: var(--ws-space-2);
+  }
+
+  .cmp-year .ws-dtable th:first-child,
+  .cmp-year .ws-dtable td:first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: var(--ws-layer-local-1);
+  }
+
+  .cmp-year .ws-dtable td:first-child {
+    background: var(--ws-surface-200);
+  }
 }

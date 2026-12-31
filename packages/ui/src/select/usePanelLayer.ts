@@ -8,6 +8,8 @@ export interface PanelLayerOptions {
   fit: "field" | "content" | "start" | "end";
   /** The field the panel belongs to; default — the element around the panel. */
   anchor?: (panel: HTMLElement) => Element | null;
+  /** Outside a dialog too: a panel this answers `true` for becomes a layer (a row menu in a card that clips it). */
+  clipped?: (panel: HTMLElement) => boolean;
 }
 
 /**
@@ -15,19 +17,22 @@ export interface PanelLayerOptions {
  * stays where it is in the DOM (outside press, focus trap and Esc work as before) and turns `position: fixed`: under
  * the field, or above it when there is not enough room below and more above; its height is limited to that room. It is
  * placed before paint, so a later effect may give it the focus, and again on window resize, on a scroll of anything
- * but the panel itself and when the dialog changes its size. Outside a dialog nothing is touched.
+ * but the panel itself and when the dialog changes its size. Outside a dialog nothing is touched, unless `clipped`
+ * says that an ancestor would cut the panel.
  */
 export function usePanelLayer(
   open: boolean,
   panel: RefObject<HTMLElement | null>,
-  { fit, anchor }: PanelLayerOptions,
+  { fit, anchor, clipped }: PanelLayerOptions,
 ): void {
   useLayoutEffect(() => {
     const el = panel.current;
     const dialog = el?.closest("dialog");
-    if (!open || !el || !dialog) return;
+    if (!open || !el || !(dialog || el.hasAttribute("data-layer") || clipped?.(el))) return;
     const field = () => (anchor ? anchor(el) : el.parentElement);
     el.setAttribute("data-layer", "");
+    // The room is `--ws-panel-room`; a height the panel got for its place in the flow no longer holds.
+    el.style.removeProperty("max-block-size");
     let above: boolean | null = null;
     const place = () => {
       const box = field();
@@ -67,11 +72,11 @@ export function usePanelLayer(
     window.addEventListener("scroll", onScroll, true);
     // The dialog is centred: content that arrives while the list is open moves the field.
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => place());
-    observer?.observe(dialog);
+    observer?.observe(dialog ?? document.body);
     return () => {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll, true);
       observer?.disconnect();
     };
-  }, [open, panel, fit, anchor]);
+  }, [open, panel, fit, anchor, clipped]);
 }
