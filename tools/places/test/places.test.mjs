@@ -11,7 +11,7 @@ import { shopKey } from '../../../apps/api/src/modules/categorization/domain/kno
 import { build, rawInputs, report } from '../lib/build.mjs';
 import { CODES, codeOfType, readCategories } from '../lib/categories.mjs';
 import { cellOf, checkDirectory, fileOf, findInFile, hashOfKey, header, HEADER_BYTES, RECORD_BYTES } from '../lib/format.mjs';
-import { extractSql } from '../lib/sources.mjs';
+import { extract, extractSql } from '../lib/sources.mjs';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'places-test-'));
 const work = path.join(root, 'work');
@@ -151,4 +151,60 @@ test('types of both sources map to the keys of the directory of known shops', ()
   assert.equal(codeOfType(foursquare, 'Retail > A new store'), null);
   assert.throws(() => readCategories({ x: { nothing: ['a'] } }), /unknown category/);
   assert.throws(() => readCategories({ x: { other: ['a'], fuel: ['a'] } }), /twice/);
+});
+
+test('a name of 300 characters is kept, one of 301 is left out', async () => {
+  const dir = path.join(root, 'long');
+  for (const source of ['overture', 'foursquare']) fs.mkdirSync(path.join(dir, 'raw', source), { recursive: true });
+  const file = path.join(dir, 'raw', 'overture', 'cc=UA');
+  fs.mkdirSync(file);
+  fs.writeFileSync(path.join(file, 'a.csv'), `${'a'.repeat(300)}\tbar\t50\t30\n${'b'.repeat(301)}\tbar\t50\t30\n`);
+  const { index, results } = await build({ outDir: path.join(dir, 'out'), workDir: dir, skipExtract: true, label: 't' });
+  assert.equal(index.countries.UA.rows, 1);
+  assert.equal(results[0].stats.longName, 1);
+});
+
+test('the first, the middle and the last record of a file are found, an absent name is not', () => {
+  const bytes = fs.readFileSync(path.join(out, 'MC.places'));
+  const names = new Map(Array.from({ length: 500 }, (_, i) => [hashOfKey(shopKey(`Shop ${i}`)).toString('hex'), `Shop ${i}`]));
+  for (const row of [0, 250, 499]) {
+    const at = HEADER_BYTES + row * RECORD_BYTES;
+    assert.equal(find('MC', names.get(bytes.subarray(at, at + 8).toString('hex'))).length, 1);
+  }
+  assert.deepEqual(find('MC', 'Shop 500'), []);
+});
+
+test('--countries builds only those; a bad or absent code leaves the earlier build as it was', async () => {
+  const outDir = path.join(root, 'some');
+  const options = { outDir, workDir: work, skipExtract: true, label: 't' };
+  const { index } = await build({ ...options, countries: ['MC'] });
+  assert.deepEqual(Object.keys(index.countries), ['MC']);
+  await assert.rejects(build({ ...options, countries: ['mc'] }), /two-letter/);
+  await assert.rejects(build({ ...options, countries: ['MC', 'FR'] }), /no rows of FR/);
+  await assert.rejects(build({ ...options, workDir: path.join(root, 'empty') }), /no raw rows/);
+  assert.deepEqual(checkDirectory(outDir), []);
+});
+
+test('DuckDB is run without the AWS variables of the machine', () => {
+  const fake = path.join(root, 'duckdb.sh');
+  const seen = path.join(root, 'env.txt');
+  fs.writeFileSync(fake, `#!/bin/sh\ncat > /dev/null\nenv > '${seen}'\n`, { mode: 0o755 });
+  process.env.AWS_SECRET_ACCESS_KEY = 'synthetic';
+  try {
+    extract('overture', { duckdb: fake, rawDir: path.join(root, 'aws'), tempDir: path.join(root, 'aws-tmp') });
+  } finally {
+    delete process.env.AWS_SECRET_ACCESS_KEY;
+  }
+  assert.doesNotMatch(fs.readFileSync(seen, 'utf8'), /^AWS_/m);
+});
+
+test('bakeries and the other finer types keep their product category', () => {
+  const { overture, foursquare } = readCategories();
+  const of = (map, type) => CODES[codeOfType(map, type)];
+  const sql = extractSql('overture', { rawDir: '/w/raw', tempDir: '/w/tmp' });
+  assert.match(sql, /taxonomy\.primary IN \('bakery'[^)]*\) THEN taxonomy\.primary ELSE basic_category END/);
+  for (const type of sql.match(/primary IN \(([^)]*)\)/)[1].match(/\w+/g)) assert.notEqual(codeOfType(overture, type), null, type);
+  assert.equal(of(overture, 'bakery'), 'groceries');
+  assert.equal(of(foursquare, 'Dining and Drinking > Bakery'), 'groceries');
+  assert.equal(of(overture, 'eyewear_store'), 'healthcare');
 });

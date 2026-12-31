@@ -10,6 +10,14 @@ export const OVERTURE_RELEASE = '2026-12-16.0';
 export const FOURSQUARE_RELEASE = '2025-02-06';
 const FOURSQUARE_FILES = 81;
 
+/** Overture types whose coarse `basic_category` would put them under another product category: taken as they are. */
+const FINE_TYPES = [
+  ...['bakery', 'candy_store', 'chocolatier', 'tobacco_shop', 'jewelry_store', 'eyewear_store', 'drugstore'],
+  ...['nursery_and_gardening_store', 'mobile_phone_store', 'car_rental_service', 'medical_supply_store'],
+  ...['hearing_aid_store', 'party_supply_store', 'souvenir_store', 'cards_and_stationery_store'],
+];
+const OVERTURE_TYPE = `CASE WHEN taxonomy.primary IN (${FINE_TYPES.map((t) => `'${t}'`).join(', ')}) THEN taxonomy.primary ELSE basic_category END`;
+
 /** Control characters become spaces (a tab or a line break would split a line); `shopKey` reads them as spaces too. */
 const clean = (column) => `regexp_replace(coalesce(${column}, ''), '[\\x00-\\x1f\\x7f]+', ' ', 'g')`;
 
@@ -20,7 +28,7 @@ export const SOURCES = {
     licence: 'CDLA-Permissive-2.0',
     licenceUrl: 'https://cdla.dev/permissive-2-0/',
     attribution: 'Overture Maps Foundation, overturemaps.org',
-    columns: { name: 'names.primary', type: 'basic_category', lat: 'bbox.ymin', lon: 'bbox.xmin', cc: 'addresses[1].country' },
+    columns: { name: 'names.primary', type: OVERTURE_TYPE, lat: 'bbox.ymin', lon: 'bbox.xmin', cc: 'addresses[1].country' },
     where: 'names.primary IS NOT NULL AND confidence >= 0.5',
     from: `read_parquet('s3://overturemaps-us-west-2/release/${OVERTURE_RELEASE}/theme=places/type=place/*')`,
   },

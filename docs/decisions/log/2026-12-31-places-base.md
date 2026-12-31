@@ -11,4 +11,4 @@
 **Рішення ведучого (2026-12-31; власник не схвалював; вага: дані; BUD-14):**
 
 1. Ручний workflow публікації переноситься в PR 2; PR 1 лише будує файли.
-2. Танцювальні клуби — `entertainment`; універмаги, торгові центри, склади-клуби, Overture `superstore` і Foursquare «Big Box Store» — `other`; «Drugstore» — `household-supplies`; `home_service` — `other`.
+2. Танцювальні клуби — `entertainment`; універмаги, торгові центри, склади-клуби, Overture `superstore` і Foursquare «Big Box Store» — `other`; «Drugstore» — `household-supplies`; `home_service` — `other`; пекарні й кондитерські крамниці обох джерел — `groceries`; ювелірні й тютюнові крамниці та салони мобільного зв'язку — `other`; оптики — `healthcare`.

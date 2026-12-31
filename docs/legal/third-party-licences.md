@@ -38,7 +38,8 @@
 | Foursquare OS Places (відкрита копія source.coop/fused) | 2025-02-06 | Apache-2.0 | © Foursquare Labs, Inc.; повний NOTICE іде з базою |
 
 Разом із файлами бази поширюються [`places-base-NOTICE.txt`](places-base-NOTICE.txt) (NOTICE Foursquare, повідомлення про
-зміни, текст CDLA-Permissive-2.0) і текст Apache-2.0. Застосунок, коли читатиме базу, показує цю атрибуцію (PR 2 чи 3).
+зміни, текст CDLA-Permissive-2.0). Повного тексту Apache-2.0 в репозиторії ще
+немає: PR 2 додає його поруч із NOTICE до першого поширення бази. Застосунок, коли читатиме базу, показує цю атрибуцію (PR 2 чи 3).
 
 ## SIL Open Font License 1.1 (Inter, Inter Tight, Onest)
 

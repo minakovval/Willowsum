@@ -59,6 +59,7 @@ function inProcesses(jobs, workers) {
 export async function build({ outDir, workDir, countries, workers = 4, skipExtract, label = OVERTURE_RELEASE, ...options }) {
   if (!LABEL.test(label)) throw new Error('--label is 1 to 16 characters: letters, digits, . _ -');
   if (!Number.isInteger(workers) || workers < 1) throw new Error('--workers is a positive number');
+  if (countries?.some((cc) => !COUNTRY.test(cc))) throw new Error('--countries takes two-letter codes');
   const rawDir = path.join(path.resolve(workDir), 'raw');
   fs.mkdirSync(rawDir, { recursive: true });
   fs.mkdirSync(outDir, { recursive: true });
@@ -74,11 +75,13 @@ export async function build({ outDir, workDir, countries, workers = 4, skipExtra
       await timed(source, () =>
         extract(source, { ...options, rawDir, tempDir: path.join(path.resolve(workDir), 'tmp'), countries }),
       );
-  // What an earlier build left must not join this release.
+  const jobs = rawInputs(rawDir, countries).map(({ cc, inputs }) => ({ cc, inputs, outDir, workDir, label }));
+  const absent = countries?.filter((cc) => !jobs.some((job) => job.cc === cc)) ?? [];
+  if (absent.length) throw new Error(`no rows of ${absent.join(', ')}`);
+  if (jobs.length === 0) throw new Error('no rows to build from');
+  // What an earlier build left must not join this release; removed only once there is something to build.
   for (const name of fs.readdirSync(outDir))
     if (name === 'index.json' || /^[A-Z]{2}\.places$/.test(name)) fs.rmSync(path.join(outDir, name));
-  const jobs = rawInputs(rawDir, countries).map(({ cc, inputs }) => ({ cc, inputs, outDir, workDir, label }));
-  if (jobs.length === 0) throw new Error('no rows to build from');
   const results = await timed('countries', () => inProcesses(jobs, workers));
   results.sort((a, b) => a.cc.localeCompare(b.cc));
   const index = {

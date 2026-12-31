@@ -8,6 +8,8 @@ coordinates and all other fields are removed; duplicates are merged.
 Overture Maps Foundation, overturemaps.org. Places data from Meta, Microsoft and other contributors under CDLA
 Permissive 2.0 (text below), from Foursquare under Apache License 2.0 and from AllThePlaces under CC0 1.0. Full list:
 https://docs.overturemaps.org/attribution/
+Overture's line for its Foursquare part: "Copyright 2024 Foursquare Labs, Inc. All rights reserved. Available under
+Apache 2.0." Foursquare data was transformed to the Overture schema.
 
 Foursquare OS Places Notice (https://opensource.foursquare.com/places-notice-txt/)
 ---------------------------------------------------------------------------------
