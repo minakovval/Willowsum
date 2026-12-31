@@ -1,10 +1,9 @@
-import { normalizeDescription } from "../../merchants/index.ts";
 import {
   UNCATEGORIZED,
   categoryAllowed,
   isProtectedSource,
   keyOfBankCategory,
-  keyOfMerchant,
+  keyOfImportKeyword,
   keyOfMcc,
   pickCategory,
   proposalApplies,
@@ -15,8 +14,7 @@ import { writeCategory, type CategorizationTx } from "./transaction-categories.t
 /**
  * BUD-01@PoC FR 4, AC1, AC9–AC11 (wave 2 row 20, import part): the category of an imported transaction after the user's
  * rules (`applyRulesToNew`) — «остання ручна категорія цього мерчанта в просторі» («як раніше»), the category of the
- * bank (`bank_category` of the statement row, «з банку»), the built-in dictionary of MCC, known shops (BUD-14@main-flows) and keywords («за
- * словником»);
+ * bank (`bank_category` of the statement row, «з банку»), the built-in dictionary of keywords and MCC («за словником»);
  * none of them — «Без категорії». The first source that has an allowed category decides (`pickCategory`); a category
  * set by hand or by a higher source is never replaced (`proposalApplies`). Runs in the job of `transactions.created`.
  */
@@ -76,14 +74,7 @@ export async function applyImportCategories(
       merchant !== null || fromFile !== null
         ? null
         : ((await byKey(keyOfMcc(row.mcc ?? null))) ??
-          (await byKey(
-            keyOfMerchant(
-              normalizeDescription(row.counterparty ?? "")?.name,
-              row.counterparty,
-              row.amount,
-              loan,
-            ),
-          ))),
+          (await byKey(keyOfImportKeyword(row.counterparty, row.amount, loan)))),
   });
   if (next.categoryId === null) return "none";
   if (
