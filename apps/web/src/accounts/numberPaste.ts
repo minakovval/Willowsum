@@ -14,15 +14,19 @@ export type PastedNumber =
 /** The length of an IBAN by country (the SWIFT registry), for those a Ukrainian or European statement names. */
 const IBAN_LENGTHS: Readonly<Record<string, number>> = Object.fromEntries(
   (
-    "AD24 AE23 AT20 AZ28 BE16 BG22 CH21 CY28 CZ24 DE22 DK18 EE20 ES24 FI18 FR27 GB22 GE22 GI23 GR27 HR21 HU28 " +
-    "IE22 IL23 IS26 IT27 KZ20 LI21 LT20 LU20 LV21 MC27 MD24 ME22 MK19 MT31 NL18 NO15 PL28 PT25 RO24 RS22 SE24 " +
-    "SI19 SK24 SM27 TR26 UA29 VA22"
+    "AD24 AE23 AT20 AZ28 BA20 BE16 BG22 CH21 CY28 CZ24 DE22 DK18 EE20 ES24 FI18 FO18 FR27 GB22 GE22 " +
+    "GI23 GL18 GR27 HR21 HU28 IE22 IL23 IS26 IT27 KZ20 LI21 LT20 LU20 LV21 MC27 MD24 ME22 MK19 MT31 NL18 NO15 PL28 PT25 RO24 RS22 SE24 " +
+    "SI19 SK24 SM27 TR26 UA29 VA22 XK20"
   )
     .split(" ")
     .map((c) => [c.slice(0, 2), Number(c.slice(2))]),
 );
 
 const SEPARATOR = /^[ .\-\u00a0\u2010-\u2015\u2212\u202f]$/u;
+
+/** «VI4000…»: a card number after two letters passes the check of an IBAN by chance, once in 97. */
+const isCardAfterLetters = (chars: string): boolean =>
+  /^\d{13,19}$/.test(chars.slice(2)) && luhnValid(chars.slice(2));
 
 /** The IBAN that starts at `from`: where it ends and whether its check digits hold; null if it is no IBAN. */
 function ibanAt(text: string, from: number): { end: number; number: string; valid: boolean } | null {
@@ -34,9 +38,21 @@ function ibanAt(text: string, from: number): { end: number; number: string; vali
     if (/[A-Z0-9]/.test(c)) {
       chars += c;
       const boundary = !/[A-Z0-9]/.test(text.charAt(i + 1));
-      if (known === undefined && boundary && chars.length >= 15 && ibanValid(chars))
+      if (
+        known === undefined &&
+        boundary &&
+        chars.length >= 15 &&
+        ibanValid(chars) &&
+        !isCardAfterLetters(chars)
+      )
         longest = { end: i + 1, number: chars, valid: true };
-      if (chars.length === known) return { end: i + 1, number: chars, valid: ibanValid(chars) };
+      if (chars.length === known) {
+        // «Card No4111 1111 1111 1111» is no Norwegian IBAN: an IBAN ends where the word does, and a wrong one also
+        // starts where a word does («CREDIT4111…»).
+        if (!boundary) return null;
+        const valid = ibanValid(chars);
+        return valid || !/[A-Z0-9]/.test(text.charAt(from - 1)) ? { end: i + 1, number: chars, valid } : null;
+      }
     } else if (!SEPARATOR.test(c) || SEPARATOR.test(text.charAt(i - 1))) break;
   }
   return longest;
@@ -60,14 +76,28 @@ function withoutIbans(text: string) {
   return { valid, broken, rest: rest + text.slice(at) };
 }
 
+/** The cards of a text without its valid IBANs. A wrong IBAN beside other words may have a card's digits in it. */
+function cardsBeside({ valid, broken, rest }: ReturnType<typeof withoutIbans>, text: string): string[] {
+  if (broken === 0 || !/[^#\s]/.test(rest)) return cardsOf(rest);
+  let left = text;
+  for (const iban of valid) left = left.replace(new RegExp([...iban].join("[^A-Z0-9]?"), "g"), "#");
+  return cardsOf(left);
+}
+
 /** 16 first: the usual card, so that a date or a code typed after it is not read as part of the number. */
 const CARD_LENGTHS = [16, 15, 19, 18, 17, 14, 13];
 
 function cardsOf(rest: string): string[] {
   const found = new Set<string>();
-  for (const [run] of rest.matchAll(/\d(?:[ .\-\u00a0\u2010-\u2015\u2212\u202f]?\d)*/gu)) {
+  for (const [run] of rest.matchAll(/\d(?:[ .\-\u00a0\u2010-\u2015\u2212\u202f]{0,3}\d)*/gu)) {
     const groups = run.match(/\d+/g) ?? [];
     for (let i = 0; i < groups.length; i++) {
+      // A Polish account number without «PL» («61 1090 1014 …»): groups of it may pass the card check by chance.
+      const account = groups.slice(i, i + 7);
+      if (account.map((g) => g.length).join() === "2,4,4,4,4,4,4" && ibanValid(`PL${account.join("")}`)) {
+        i += 6;
+        continue;
+      }
       // The digits of the groups from `i` on, by length: a number ends where a group does.
       const ends = new Map<number, number>();
       let digits = "";
@@ -87,13 +117,17 @@ function cardsOf(rest: string): string[] {
 const upper = (text: string): string => text.replace(/\s+/g, " ").trim().toUpperCase();
 
 /** The full card numbers written in a text, spaces and dashes taken out. */
-export const cardNumbersIn = (text: string): string[] => cardsOf(withoutIbans(upper(text)).rest);
+export const cardNumbersIn = (text: string): string[] => {
+  const read = upper(text);
+  return cardsBeside(withoutIbans(read), read);
+};
 
 /** Null: the text needs no help — a lone IBAN, a tail of 4, an account number or words without a number. */
 export function findAccountNumberInPaste(pasted: string): PastedNumber | null {
   const text = upper(pasted);
-  const { valid, broken, rest } = withoutIbans(text);
-  const cards = cardsOf(rest);
+  const found = withoutIbans(text);
+  const { valid, broken, rest } = found;
+  const cards = cardsBeside(found, text);
   const [iban] = valid;
   if (valid.size === 1 && iban !== undefined)
     return normalNumber(text) === iban ? null : { kind: "iban", number: iban };

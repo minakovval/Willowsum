@@ -150,7 +150,7 @@ export type { DecisionItem, DecisionListProps } from "./decisions/DecisionList.t
 export { AmountField, Field } from "./field/Field.tsx";
 export { currencyPlaces } from "./field/amount.ts";
 export { findAmountInPaste, oneLine, readAmountText } from "./field/amountText.ts";
-export { amountErrorText, useAmountPaste } from "./field/amountPaste.ts";
+export { amountErrorText, markedAmount, useAmountPaste } from "./field/amountPaste.ts";
 export { overLimit } from "./field/graphemes.ts";
 export { FieldError } from "./field/FieldError.tsx";
 export { parsePercent } from "./field/percent.ts";

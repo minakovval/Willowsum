@@ -531,4 +531,22 @@ describe("BUD-13@poc b): S-049 accessibility", () => {
     fireEvent.blur(amountField(1));
     expect(under()).toMatch(/Введіть суму числом/);
   });
+
+  it("CMP-02@ds AC34: a part takes a pasted amount with its currency as the amount field does, and never one of another currency (FR 18)", () => {
+    renderDialog(tx());
+    const paste = (text: string) =>
+      fireEvent.paste(amountField(1), { clipboardData: { getData: () => text } });
+    for (const [text, shown] of [
+      ["12,50 €", "12,50"],
+      ["1 250,00 €", "1 250,00"],
+      ["€12.50", "12,50"],
+    ] as const) {
+      paste(text);
+      expect(value(amountField(1)).replace(/\s/g, " ")).toBe(shown);
+      expect(amountField(1).getAttribute("aria-invalid")).not.toBe("true");
+    }
+    paste("1 250,00 грн");
+    expect(value(amountField(1))).toBe("1 250,00 грн");
+    expect(amountField(1).getAttribute("aria-invalid")).toBe("true");
+  });
 });

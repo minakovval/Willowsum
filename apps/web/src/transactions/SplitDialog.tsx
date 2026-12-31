@@ -17,6 +17,7 @@ import {
   DateField,
   editAmount,
   findAmountInPaste,
+  markedAmount,
   oneLine,
   Icon,
   IconButton,
@@ -232,7 +233,14 @@ export function SplitDialog({
     if (evaluate(line, comma) !== null) return;
     const places = currencyPlaces(currency);
     const found = findAmountInPaste(pasted, locale, places, currency);
-    if (!found) return;
+    if (!found) {
+      // «12,50 €» is one amount of the currency: the calculator itself reads no signs (FR 18).
+      const value = markedAmount(pasted, locale, places, currency);
+      if (value === null) return;
+      e.preventDefault();
+      const text = editAmount(locale, value, places);
+      return setRow(key, { text, exact: null, pasted: undefined, bad: undefined });
+    }
     e.preventDefault();
     if (found.kind === "taken") {
       const text = editAmount(locale, found.value, places);

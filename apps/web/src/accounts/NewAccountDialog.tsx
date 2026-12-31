@@ -144,7 +144,10 @@ export function NewAccountDialog({
   const kind = v.kind;
   const debt = isDebt(kind);
   const institution = institutionOf(v, banks);
-  const numberError = numberProblem(v.number);
+  // A full card among other characters («4111… 1227») too: Enter must not send it without leaving the field.
+  const numberError =
+    numberProblem(v.number) ??
+    (cardNumbersIn(v.number).length > 0 ? ("newAccount.error.number.card" as const) : null);
   // CMP-02@ds FR 17: what the last paste into «Номер» gave, and the value it left: a later value drops it.
   const [pasted, setPasted] = useState<{ found: PastedNumber; at: string } | null>(null);
   const said = pasted && pasted.at === v.number ? pasted.found : null;
@@ -159,7 +162,10 @@ export function NewAccountDialog({
         : found.kind === "card"
           ? found.last4
           : found.hasCard
-            ? v.number
+            ? // What was typed or dropped before may hold a full card number itself.
+              cardNumbersIn(v.number).length > 0
+              ? ""
+              : v.number
             : text.replace(/[\r\n\t]+/g, " ").trim();
     set("number", next);
     setPasted({ found, at: next });

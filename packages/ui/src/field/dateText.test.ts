@@ -30,6 +30,29 @@ describe("CMP-02@ds: the date of a pasted text", () => {
     },
   );
 
+  it.each([
+    "від 10.12.2026. Сплатити до 20 грудня",
+    "з 01.12.2026 по 31.12.26",
+    "01.12.2026 - 31.12",
+    "1-15 грудня 2026",
+    "з 1 по 15 грудня 2026",
+    "1–15 December 2026",
+    "з 1-го по 15 грудня 2026",
+    "10.12.2026, сплатити до December 20",
+    "10.12.2026 та 10.12.27",
+  ])("CMP-02@ds AC29: «%s» has a second date or a span: nothing is guessed (FR 16)", (text) => {
+    expect(findDateInPaste(text)).toEqual({ kind: "none" });
+  });
+
+  it.each([
+    "10.12.2026, тобто 10 грудня",
+    "Рахунок № 48 до 10.12.2026",
+    "№ 48 - 10.12.2026",
+    "10.12.2026, ставка 1.10 %, сума 12.10 €",
+  ])("CMP-02@ds AC27: «%s» still has one date", (text) => {
+    expect(findDateInPaste(text)).toEqual(taken("2026-12-10"));
+  });
+
   it.each(["31.02.2026", "до 31 лютого 2026", "2026-13-01", "05.05.0019"])(
     "CMP-02@ds AC30: «%s» is a date that does not exist",
     (text) => {

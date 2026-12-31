@@ -456,6 +456,21 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     await waitFor(() => expect(lastFilters()).toEqual(["amount.gte:1250.00"]));
   });
 
+  it.each(["1 250,00 грн", "1 250,00 €", "€1 250,00"])(
+    "CMP-02@ds AC34: «Сума від» takes a pasted «%s» as the amount field does (FR 18)",
+    async (text) => {
+      const { lastFilters } = open();
+      await loaded();
+      fireEvent.click(filtersButton());
+      fireEvent.click(rowButton("Сума"));
+      const from = within(panel()).getByRole<HTMLInputElement>("textbox", { name: "від" });
+      fireEvent.paste(from, { clipboardData: { getData: () => text } });
+      expect(from.value).toBe("1250,00");
+      apply();
+      await waitFor(() => expect(lastFilters()).toEqual(["amount.gte:1250.00"]));
+    },
+  );
+
   it("filter panel: «Скинути все» removes every filter at once; the panel closes", async () => {
     const { lastFilters } = open();
     await loaded();

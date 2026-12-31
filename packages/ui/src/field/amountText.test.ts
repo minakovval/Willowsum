@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findAmountInPaste, readAmountText } from "./amountText.ts";
+import { findAmountInPaste, readAmountText, oneLine } from "./amountText.ts";
 
 const read = (text: string, currency = "EUR", locale: "uk" | "en" = "uk") =>
   readAmountText(text, locale, 2, currency);
@@ -290,5 +290,25 @@ describe("CMP-02@ds: a field with no currency of its own (a filter)", () => {
     for (const text of ["€1.25 M", "10–20 €", "48\t250,00 €", "10,00 € та 12,00 $"]) {
       expect(paste(text), text).toEqual({ kind: "none" });
     }
+  });
+});
+
+describe("CMP-02@ds FR 12: line breaks between cells", () => {
+  it("CMP-02@ds AC23: a long run of blank lines or spaces is read in linear time", () => {
+    const started = performance.now();
+    oneLine(`1${"\n".repeat(100_000)}a`);
+    oneLine(`1${" ".repeat(100_000)}\n`);
+    findAmountInPaste(`1${"\n".repeat(100_000)}a`, "uk", 2, "EUR");
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it.each([
+    ["48\n250", "48 / 250"],
+    ["48 \r\n\r\n -250", "48  /  -250"],
+    ["48,\t.5", "48, / .5"],
+    ["1\n \n2", "1 /   2"],
+    ["грн\n250", "грн 250"],
+  ])("CMP-02@ds AC23: «%j» keeps two cells apart", (text, line) => {
+    expect(oneLine(text)).toBe(line);
   });
 });

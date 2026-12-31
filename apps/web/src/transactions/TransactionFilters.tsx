@@ -70,8 +70,8 @@ export function TransactionFilters({
   // Without digit grouping: `normalizeAmount` reads «1250,00» and «1250.00», not the English «1,250.00».
   const plain = (text: string, value: string | null) =>
     value === null ? text : value.replace(".", locale === "uk" ? "," : ".");
-  const fromPaste = useAmountPaste(null, 2, (text, v) => set({ amountFromText: plain(text, v) }));
-  const toPaste = useAmountPaste(null, 2, (text, v) => set({ amountToText: plain(text, v) }));
+  const fromPaste = useAmountPaste(null, 2, (text, v) => set({ amountFromText: plain(text, v) }), true);
+  const toPaste = useAmountPaste(null, 2, (text, v) => set({ amountToText: plain(text, v) }), true);
   const open = () => {
     setDraft(draftOf(filters));
     setAmountError(false);

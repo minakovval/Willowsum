@@ -159,8 +159,14 @@ function withoutOwnMark(text: string, marks: Marks): string | null {
 
 const NUMBER =
   /(?<![\d.,])(?:\d{1,3}(?:[ \u00a0\u202f'\u2019\u02bc]\d{3})+(?![\d])(?:[.,]\d+)?|\d+(?:[.,]\d+)*)/g;
-/** A digit and then a line or column break and a number: two cells, never one grouped number. */
-const CELLS = /(?<=\d[.,]?[^\S\r\n\t\v\f\u2028\u2029]*)[\r\n\t\v\f\u2028\u2029]+(?=\s*[-\u2212]?[.,]?\d)/g;
+/**
+ * A digit, the space after it and a number; with a line or column break in that space these are two cells, never one
+ * grouped number. The space is one run, so the search stays linear.
+ */
+const CELLS = /(\d[.,]?)(\s+)(?=[-\u2212]?[.,]?\d)/g;
+const BREAKS = /[\r\n\t\v\f\u2028\u2029]+/;
+
+const hasCells = (text: string) => [...text.matchAll(CELLS)].some((m) => BREAKS.test(m[2] ?? ""));
 
 /**
  * A refused paste as the field keeps it: one line, with two cells still apart, so it is never re-read as one number.
@@ -169,7 +175,7 @@ const CELLS = /(?<=\d[.,]?[^\S\r\n\t\v\f\u2028\u2029]*)[\r\n\t\v\f\u2028\u2029]+
 export const oneLine = (pasted: string, apart = " / ") =>
   pasted
     .trim()
-    .replace(CELLS, apart)
+    .replace(CELLS, (_, digit: string, space: string) => digit + space.replace(BREAKS, apart))
     .replace(/[\r\n\t\v\f\u2028\u2029]+/g, " ");
 
 /** «31.12» may be the 31st of December. */
@@ -265,7 +271,7 @@ export function findAmountInPaste(
     .trim();
   if (!/\d/.test(text)) return null;
   // Pasted as it is, two cells would be read as one number: nothing is taken instead.
-  const asIs: PastedAmount | null = pasted.trim().search(CELLS) === -1 ? null : { kind: "none" };
+  const asIs: PastedAmount | null = hasCells(pasted.trim()) ? { kind: "none" } : null;
   if (/^[-\u2212]?[\d\s.,]+$/.test(text)) return asIs;
   if (pasted.length > LONGEST) return { kind: "none" };
   const whole = readAmountText(text, locale, places, currency);
