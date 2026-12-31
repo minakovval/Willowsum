@@ -5858,7 +5858,7 @@ export const uk = {
     "Створено правил: {count}. Категорії отримали {applied} транзакцій, пропущено через ручні зміни: {skipped}.",
   "suggestions.accept.doneTransfers": "Пропущено через правила «Переказ»: {transfers}.",
   "suggestions.accept.undo": "Скасувати застосування",
-  "suggestions.accept.undoUntil": "Скасувати можна до {date}",
+  "suggestions.accept.undoUntil": "Відмінити можна до {date}",
   "suggestions.accept.progress": "Застосовуємо правила до наявних транзакцій · {done} з {total}",
   "suggestions.toast.done": "Прийнято правил: {rules}. Категорію отримали транзакції: {categorized}.",
   "suggestions.toast.skipped": "Пропущено через ручні зміни: {skipped}.",

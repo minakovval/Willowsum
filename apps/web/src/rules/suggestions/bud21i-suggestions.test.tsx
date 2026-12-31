@@ -568,7 +568,7 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     fireEvent.click(acceptButton());
     expect(
       await screen.findByText(
-        `Прийнято правил: 40. Категорію отримали транзакції: 175. Пропущено через ручні зміни: 5. Скасувати можна до ${UNTIL}`,
+        `Прийнято правил: 40. Категорію отримали транзакції: 175. Пропущено через ручні зміни: 5. Відмінити можна до ${UNTIL}`,
       ),
     ).toBeTruthy();
   });
@@ -703,7 +703,7 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     fireEvent.click(acceptButton());
     expect(
       await screen.findByText(
-        `Прийнято правил: 37. Категорію отримали транзакції: 62. Пропущено через ручні зміни: 5. Скасувати можна до ${UNTIL}`,
+        `Прийнято правил: 37. Категорію отримали транзакції: 62. Пропущено через ручні зміни: 5. Відмінити можна до ${UNTIL}`,
       ),
     ).toBeTruthy();
     expect(window.location.hash).toBe(`#/import/${BATCH}/result`);
@@ -721,7 +721,7 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     fireEvent.click(acceptButton());
     expect(
       await screen.findByText(
-        `Прийнято правил: 37. Категорію отримали транзакції: 62. Пропущено через ручні зміни: 5. Скасувати можна до ${UNTIL}`,
+        `Прийнято правил: 37. Категорію отримали транзакції: 62. Пропущено через ручні зміни: 5. Відмінити можна до ${UNTIL}`,
       ),
     ).toBeTruthy();
     expect(window.location.hash).toBe("#/money/transactions/rules");
@@ -840,7 +840,7 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     fireEvent.click(acceptButton());
     // AC25: the toast says how many a manual edit kept out, the transfers left alone and until when it can be undone.
     const notice = await screen.findByText(
-      `Прийнято правил: 2. Категорію отримали транзакції: 175. Пропущено через ручні зміни: 5. Пропущено через правила «Переказ»: 4. Скасувати можна до ${UNTIL}`,
+      `Прийнято правил: 2. Категорію отримали транзакції: 175. Пропущено через ручні зміни: 5. Пропущено через правила «Переказ»: 4. Відмінити можна до ${UNTIL}`,
     );
     expect(notice).toBeTruthy();
     expect(
