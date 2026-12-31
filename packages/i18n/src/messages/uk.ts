@@ -366,7 +366,6 @@ export const uk = {
   "tx.filter.from": "від",
   "tx.filter.to": "до",
   "tx.filter.contains": "містить",
-  "tx.filter.amountError": "Введіть суму числом, наприклад 25,50",
   "tx.filter.chip.account": "Рахунок: {name}",
   "tx.filter.chip.accounts": "Рахунки: {count}",
   "tx.filter.chip.type": "Тип: {value}",
@@ -2974,6 +2973,9 @@ export const uk = {
   "date.format": "ДД.ММ.РРРР",
   "date.formatHint": "Формат: ДД.ММ.РРРР",
   "date.incomplete": "Введіть дату повністю: ДД.ММ.РРРР",
+  "date.paste.none": "Не вдалося взяти одну дату зі вставленого. Введіть дату у форматі {example}.",
+  "date.paste.impossible": "Такої дати немає. Введіть дату у форматі {example}.",
+  "date.paste.late": "Дату {value} вибрати не можна. Введіть дату не пізніше {max}.",
   "gallery.select.title": "Список вибору",
   "gallery.select.intro":
     "Нативний список для коротких переліків до 8 пунктів; «з пошуком» — для довших; «кнопка-список з підписом» — для єдиного фільтра чи вигляду сторінки. Стрілки змінюють вибір, Esc закриває перелік і повертає фокус.",
@@ -6769,6 +6771,9 @@ export const uk = {
   "importQ.errors.reason.no-date-amount": "немає ні дати, ні суми",
   "importQ.errors.reason.currency": "немає валюти",
   "importQ.errors.reason.currency-unfit": "валюта не підходить",
+  "importQ.errors.reason.currency-conflict": "валюти суперечать, змініть призначення колонок",
+  "importQ.errors.currencyConflict":
+    "Назва колонки суми — {named}, а валюта рядка — {own}. Змініть призначення колонок.",
   "importQ.errors.reason.fee": "комісію не вдалося прочитати",
   "importQ.errors.reason.fee-basis": "не видно, чи сума вже містить комісію",
   "importQ.errors.reason.fee-other": "комісію не можна записати",

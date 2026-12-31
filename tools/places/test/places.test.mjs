@@ -185,17 +185,27 @@ test('--countries builds only those; a bad or absent code leaves the earlier bui
   assert.deepEqual(checkDirectory(outDir), []);
 });
 
-test('DuckDB is run without the AWS variables of the machine', () => {
+test('DuckDB gets only the variables it needs, reads no ~/.duckdbrc and keeps no secrets on disk', () => {
   const fake = path.join(root, 'duckdb.sh');
   const seen = path.join(root, 'env.txt');
-  fs.writeFileSync(fake, `#!/bin/sh\ncat > /dev/null\nenv > '${seen}'\n`, { mode: 0o755 });
-  process.env.AWS_SECRET_ACCESS_KEY = 'synthetic';
+  fs.writeFileSync(fake, `#!/bin/sh\ncat > '${seen}.sql'\necho "$@" > '${seen}.args'\nenv > '${seen}'\n`, { mode: 0o755 });
+  const set = { AWS_SECRET_ACCESS_KEY: 'synthetic', GH_TOKEN: 'synthetic', HTTPS_PROXY: 'http://proxy.invalid:1' };
+  const before = Object.fromEntries(Object.keys(set).map((name) => [name, process.env[name]]));
+  Object.assign(process.env, set);
   try {
-    extract('overture', { duckdb: fake, rawDir: path.join(root, 'aws'), tempDir: path.join(root, 'aws-tmp') });
+    extract('overture', { duckdb: fake, rawDir: path.join(root, 'env'), tempDir: path.join(root, 'env-tmp') });
   } finally {
-    delete process.env.AWS_SECRET_ACCESS_KEY;
+    for (const [name, value] of Object.entries(before)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
   }
-  assert.doesNotMatch(fs.readFileSync(seen, 'utf8'), /^AWS_/m);
+  const env = fs.readFileSync(seen, 'utf8');
+  assert.doesNotMatch(env, /^(AWS_|GH_)/m);
+  assert.match(env, /^HTTPS_PROXY=http:\/\/proxy\.invalid:1$/m);
+  assert.match(env, /^PATH=/m);
+  assert.match(fs.readFileSync(`${seen}.args`, 'utf8'), /-init \/dev\/null/);
+  assert.match(fs.readFileSync(`${seen}.sql`, 'utf8'), /^SET allow_persistent_secrets = false;\n/);
 });
 
 test('bakeries and the other finer types keep their product category', () => {

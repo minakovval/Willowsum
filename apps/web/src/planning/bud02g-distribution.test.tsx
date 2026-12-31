@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { within, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { colors } from "@willowsum/ui";
@@ -280,6 +280,40 @@ describe("BUD-02@poc AC6 the bottom strip of the limits step", () => {
     const api = await toLimits(mount(() => ({ status: 200, body: answer(null) })));
     await waitFor(() => expect(api.calls.some((c) => c.path === "/v1/budget/allocation")).toBe(true));
     await waitFor(() => expect(plain(document.body.textContent)).not.toContain("Не розподілено"));
+  });
+});
+
+describe("BUD-02@poc the bar of the limits step (SCR-02 «Панель дій», ux-guide 11.7)", () => {
+  const bar = () => document.querySelector(".ws-action-bar") as HTMLElement;
+
+  it("BUD-02@poc AC6: the totals and «Назад», «Скасувати», «Далі» are in one action bar, «Далі» the only primary", async () => {
+    await toLimits();
+    await waitFor(() => expect(plain(bar().textContent)).toContain("Не розподілено 2 740 €"));
+    expect(plain(bar().textContent)).toContain("Можна витратити в листопаді");
+    expect(bar().classList.contains("bud-wiz-bar")).toBe(true);
+    for (const name of ["Назад", "Скасувати", "Далі"])
+      expect(within(bar()).getByRole("button", { name })).toBeTruthy();
+    expect(bar().querySelectorAll(".ws-button-primary")).toHaveLength(1);
+    expect(within(bar()).getByRole("status").classList.contains("bud-wiz-strip")).toBe(true);
+  });
+
+  it("BUD-02@poc AC6: the formulas of the two totals stay, after the list and outside the bar", async () => {
+    await toLimits();
+    await waitFor(() => expect(plain(document.body.textContent)).toContain("Не розподілено 2 740 €"));
+    for (const line of [/план доходу .* − ліміти/, /дохід − уже витрачено/]) {
+      const found = screen.getByText(line);
+      expect(bar().contains(found)).toBe(false);
+    }
+  });
+
+  it("BUD-02@poc AC6: the other steps do not pin their buttons, and the buttons are not remounted between steps", async () => {
+    await toLimits();
+    const cancel = within(bar()).getByRole("button", { name: "Скасувати" });
+    expect(bar().classList.contains("bud-wiz-bar-flow")).toBe(false);
+    click("Назад");
+    await waitFor(() => expect(bar().classList.contains("bud-wiz-bar-flow")).toBe(true));
+    expect(within(bar()).getByRole("button", { name: "Скасувати" })).toBe(cancel);
+    expect(bar().querySelector(".bud-wiz-strip")).toBeNull();
   });
 });
 

@@ -82,7 +82,7 @@
 
 1. Власник локально в `infra/start-owner` (вхід і ініціалізація — [інструкція](../owner-infra-apply.md), кроки 4, 6, 7): у `secrets.auto.tfvars` (поза git) задає `registry_push_group = "'Default'/'willowsum-registry-push'"`, далі `tofu plan -var-file=env/production.tfvars`.
 2. Очікуване: **create** `oci_artifacts_container_repository.api` і `oci_identity_policy.registry_push`. Інші ще не застосовані зміни кореня `plan` покаже окремо, і `apply` застосує їх теж. Якщо серед них є `oci_core_public_ip.server`, спершу виконай [server-base](../server-base.md) §1, крок 1 (тимчасова адреса сервера); якщо `plan` питає `files_app_user_email`, додай його у `secrets.auto.tfvars` ([інструкція](../owner-infra-apply.md), «Ключ S3 застосунку»). Будь-який `replace` чи `destroy` — зупинитися. Потім `tofu apply`. Можна одним застосуванням разом із кроком 7 [browser-task-14](14-oci-production-deploy.md).
-3. Перевірка: консоль → Developer Services → Container Registry, compartment `willowsum-production`: сховище `willowsum-production/api`, Private, теги незмінні; повторний `plan` — без змін.
+3. Перевірка: консоль → Developer Services → Container Registry, compartment `willowsum-production`: сховище `willowsum-production/api`, Private (налаштування незмінних тегів Oracle не підтримує); повторний `plan` — без змін.
 4. Скасування: прибрати рядок `registry_push_group` і повторити `apply` (зникне лише політика). Сховище захищене `prevent_destroy`; прибрати його можна лише окремим PR.
 
 ### Крок 8. Увімкнення пуша (лише власник)
@@ -97,8 +97,8 @@
 
 - Чи приймає реєстр вхід токеном сесії (UPST), отриманим токен-обміном: Oracle цього не документує.
 - Чи вистачає політики для пуша. Вона має форму, задокументовану Oracle ([довідник дозволів](https://docs.oracle.com/en-us/iaas/Content/Identity/Reference/registrypolicyreference.htm), [приклади політик](https://docs.oracle.com/en-us/iaas/Content/Registry/Concepts/registrypolicyrepoaccess.htm)): `manage repos` з умовою на назву сховища і трьома дозволами (`REPOSITORY_INSPECT`, `REPOSITORY_READ`, `REPOSITORY_UPDATE`); чи діє умова `target.repo.name` саме для пуша, ще не перевірено. Якщо пуш усе ж відхилено — **ЗУПИНКА**: не розширюй політику в консолі й не додавай користувача до інших груп; потрібен окремий PR.
-- Чи може принципал пуша видалити образ. За довідником Oracle `DeleteContainerImage` і `RemoveContainerVersion` потребують того ж `REPOSITORY_UPDATE`, що й пуш, тож незмінність тегів сама не захищає від «видалити й запушити знову»; доставку захищає звірка дайджесту.
-- Чи не дозволяє право пуша перезаписати тег: повторний запуск `image-build` на тому самому коміті з іншим дайджестом має отримати відмову на пуші.
+- Чи може принципал пуша видалити образ. За довідником Oracle `DeleteContainerImage` і `RemoveContainerVersion` потребують того ж `REPOSITORY_UPDATE`, що й пуш, тож він може видалити образ і запушити інший під тим самим тегом; доставку захищає звірка дайджесту.
+- Право пуша дозволяє перезаписати тег: незмінних тегів Oracle не підтримує. Повторний запуск `image-build` на тому самому коміті з іншим дайджестом зупиняє сама задача `api-push` (нічого не пушить); це захист лише від випадковості.
 
 ## Вартість
 

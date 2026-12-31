@@ -438,10 +438,50 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     expect(panel()).toBeTruthy();
     fireEvent.click(rowButton("Сума"));
     expect(plain(panel().querySelector(".ws-field-error")?.textContent)).toBe(
-      "Помилка. Введіть суму числом, наприклад 25,50",
+      "Помилка. Введіть суму числом, наприклад 1 200,50.",
     );
     expect(lists().length).toBe(before);
     expect(lastFilters()).toEqual([]);
+  });
+
+  it("CMP-02@ds AC31: «Сума від» takes only the amount from a pasted text, whatever its currency, says so and filters by it (FR 17)", async () => {
+    const { lastFilters } = open();
+    await loaded();
+    fireEvent.click(filtersButton());
+    fireEvent.click(rowButton("Сума"));
+    const from = within(panel()).getByRole<HTMLInputElement>("textbox", { name: "від" });
+    fireEvent.paste(from, { clipboardData: { getData: () => "Разом 1 250,00 грн з ПДВ 20%" } });
+    expect(from.value).toBe("1250,00");
+    expect(plain(panel().textContent)).toContain("Взято зі вставленого: 1 250,00");
+    apply();
+    await waitFor(() => expect(lastFilters()).toEqual(["amount.gte:1250.00"]));
+  });
+
+  it.each(["1 250,00 грн", "1 250,00 €", "€1 250,00"])(
+    "CMP-02@ds AC31: «Сума від» takes a pasted «%s» as the amount field does (FR 17)",
+    async (text) => {
+      const { lastFilters } = open();
+      await loaded();
+      fireEvent.click(filtersButton());
+      fireEvent.click(rowButton("Сума"));
+      const from = within(panel()).getByRole<HTMLInputElement>("textbox", { name: "від" });
+      fireEvent.paste(from, { clipboardData: { getData: () => text } });
+      expect(from.value).toBe("1250,00");
+      apply();
+      await waitFor(() => expect(lastFilters()).toEqual(["amount.gte:1250.00"]));
+    },
+  );
+
+  it("CMP-02@ds AC32: a text without one amount stays in «Сума від» with the error (FR 17)", async () => {
+    open();
+    await loaded();
+    fireEvent.click(filtersButton());
+    fireEvent.click(rowButton("Сума"));
+    const from = within(panel()).getByRole<HTMLInputElement>("textbox", { name: "від" });
+    fireEvent.paste(from, { clipboardData: { getData: () => "12,50 € та 3,00 €" } });
+    expect(from.value).toBe("12,50 € та 3,00 €");
+    expect(from.getAttribute("aria-invalid")).toBe("true");
+    expect(plain(panel().textContent)).toContain("Введіть суму числом");
   });
 
   it("filter panel: «Скинути все» removes every filter at once; the panel closes", async () => {

@@ -1,7 +1,17 @@
-import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode, type ClipboardEvent } from "react";
 import { newIdempotencyKey, type operations } from "@willowsum/api-contract";
 import { useI18n, type Locale, type MessageKey } from "@willowsum/i18n";
-import { Button, DateField, Icon, readAmountText, Skeleton, UnsavedDialog } from "@willowsum/ui";
+import {
+  amountErrorText,
+  Button,
+  DateField,
+  Icon,
+  oneLine,
+  readAmountText,
+  Skeleton,
+  UnsavedDialog,
+  useAmountPaste,
+} from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { failureOf } from "../auth/failure.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
@@ -149,6 +159,26 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
   const loanHint = [...choices.accounts.values()].some((a) => a.loanPayment);
 
   const set = <K extends keyof Values>(k: K, value: Values[K]) => setV((old) => ({ ...old, [k]: value }));
+  const currencyKnown = CURRENCY.test(v.currency);
+  // The amount as the form itself reads it, never grouped: «1250.00» in English, «1250,00» in Ukrainian.
+  const amountPaste = useAmountPaste(currencyKnown ? v.currency : null, 2, (x, value) =>
+    set("amount", value === null ? x : locale === "uk" ? value.replace(".", ",") : value),
+  );
+  // Without a currency nothing is taken: hryvnias would be saved as the euros chosen later. Two cells stay apart.
+  const pasteUnread = (e: ClipboardEvent<HTMLInputElement>) => {
+    const pasted = e.clipboardData.getData("text");
+    if (oneLine(pasted) === pasted.trim()) return;
+    e.preventDefault();
+    set("amount", oneLine(pasted));
+  };
+  // What is not a number is said as `AmountField` says it; an empty or zero amount keeps the form's own words.
+  const amountProblem = () => {
+    const currency = CURRENCY.test(v.currency) ? v.currency : null;
+    const { problem } = readAmountText(v.amount, locale, 2, currency);
+    return problem === "invalid" || problem === "currency"
+      ? amountErrorText(t, locale, 2, currency, problem)
+      : undefined;
+  };
   const accounts = [...choices.accounts.values()].filter((a) => a.selectable);
   const categories = [...choices.categories.values()].filter((c) => c.kind === v.type && !c.hidden);
 
@@ -219,14 +249,23 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
           required
           inputMode="decimal"
           value={v.amount}
-          onChange={(x) => set("amount", x)}
+          onChange={(x) => {
+            amountPaste.clear();
+            set("amount", x);
+          }}
+          onPaste={currencyKnown ? amountPaste.onPaste : pasteUnread}
+          note={amountPaste.note}
           error={errors.amount}
+          errorText={amountPaste.error ?? (errors.amount ? amountProblem() : undefined)}
         />
         <Text
           label={t("recurring.form.currency")}
           required
           value={v.currency}
-          onChange={(x) => set("currency", x.toUpperCase())}
+          onChange={(x) => {
+            amountPaste.clear();
+            set("currency", x.toUpperCase());
+          }}
           error={errors.currency}
           maxLength={3}
         />
@@ -374,20 +413,26 @@ interface FrameProps {
   readonly label: string;
   readonly required?: boolean | undefined;
   readonly error?: MessageKey | undefined;
+  /** An error already in words; it takes the place of `error`. */
+  readonly errorText?: string | undefined;
+  /** A short line under the field, said politely: what it took from a pasted text. */
+  readonly pasted?: string | null | undefined;
   readonly hint?: string | undefined;
   readonly children: (ids: { id: string; describedBy: string | undefined; invalid: boolean }) => ReactNode;
 }
 
 /** Label above, the error with «Помилка» in place of the hint, the required mark in words too (CMP-02, as auth). */
-function Frame({ label, required, error, hint, children }: FrameProps) {
+function Frame({ label, required, error, errorText, pasted, hint, children }: FrameProps) {
   const { t } = useI18n();
   const id = useId();
   const noteId = `${id}-note`;
-  const note = error ? (
+  const pastedId = `${id}-pasted`;
+  const shown = errorText ?? (error ? t(error) : undefined);
+  const note = shown ? (
     <span className="auth-field-error" id={noteId}>
       <Icon name="warning" size={16} />
       <span>
-        <b>{t("field.error.word")}</b> {t(error)}
+        <b>{t("field.error.word")}</b> {shown}
       </span>
     </span>
   ) : hint ? (
@@ -408,8 +453,17 @@ function Frame({ label, required, error, hint, children }: FrameProps) {
           </>
         ) : null}
       </label>
-      {children({ id, describedBy: note ? noteId : undefined, invalid: Boolean(error) })}
+      {children({
+        id,
+        describedBy: [note && noteId, pasted && pastedId].filter(Boolean).join(" ") || undefined,
+        invalid: Boolean(shown),
+      })}
       {note}
+      {pasted === undefined ? null : (
+        <span className="auth-hint" id={pastedId} aria-live="polite">
+          {pasted}
+        </span>
+      )}
     </div>
   );
 }
@@ -420,6 +474,9 @@ function Text({
   value,
   onChange,
   error,
+  errorText,
+  onPaste,
+  note,
   hint,
   inputMode,
   maxLength,
@@ -429,12 +486,15 @@ function Text({
   value: string;
   onChange: (value: string) => void;
   error?: MessageKey | undefined;
+  errorText?: string | undefined;
+  onPaste?: (e: ClipboardEvent<HTMLInputElement>) => void;
+  note?: string | null;
   hint?: string;
   inputMode?: "decimal";
   maxLength?: number;
 }) {
   return (
-    <Frame label={label} required={required} error={error} hint={hint}>
+    <Frame label={label} required={required} error={error} errorText={errorText} pasted={note} hint={hint}>
       {({ id, describedBy, invalid }) => (
         <input
           id={id}
@@ -442,6 +502,7 @@ function Text({
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onPaste={onPaste}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
           aria-required={required || undefined}

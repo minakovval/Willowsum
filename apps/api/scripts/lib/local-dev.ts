@@ -215,6 +215,8 @@ export function roleEnv(options: {
   readonly erasureLogDir?: string;
   /** roleErasure: given to the worker role only. */
   readonly erasureAdminUrl?: string;
+  /** BUD-14: where the base of places lies (placesDir); absent — the role looks nothing up. */
+  readonly placesDir?: string;
 }): Record<string, string> {
   const u = new URL(options.databaseUrl);
   const web = options.webOrigin ?? WEB_ORIGIN;
@@ -249,6 +251,7 @@ export function roleEnv(options: {
     ...(options.erasureLogDir !== undefined ? { WS_ERASURE_LOG_DIR: options.erasureLogDir } : {}),
     ...(options.erasureAdminUrl !== undefined ? { WS_ERASURE_ADMIN_URL: options.erasureAdminUrl } : {}),
     ...(options.mailSink !== undefined ? { WS_EVALUATOR_MAIL_SINK: options.mailSink } : {}),
+    ...(options.placesDir !== undefined ? { WS_PLACES_DIR: options.placesDir } : {}),
   };
 }
 
@@ -733,4 +736,37 @@ export function lockHolderMessage(holder: LockHolder | undefined): string {
 export function makeStopper(doStop: (code: number) => Promise<void>): (code: number) => Promise<void> {
   let stopping: Promise<void> | undefined;
   return (code) => (stopping ??= doStop(code));
+}
+
+/** BUD-14: where the base of places lies on this computer (under the state directory, git-ignored). */
+export const placesDir = (stateDir: string): string => path.join(stateDir, "places");
+
+/**
+ * BUD-14: the arguments of the background download of the base; null with `WS_PLACES_DOWNLOAD=off` (tests) and in a
+ * cloud agent's container, whose disk 1.9 GB must not fill, unless it says `on`.
+ */
+export function placesDownload(env: NodeJS.ProcessEnv, repoDir: string, stateDir: string): string[] | null {
+  const asked = env["WS_PLACES_DOWNLOAD"];
+  if (asked === "off" || (env["CLAUDE_CODE_REMOTE"] === "true" && asked !== "on")) return null;
+  return [path.join(repoDir, "tools/places/index.mjs"), "download", "--dir", placesDir(stateDir)];
+}
+
+const PLACES_ENV = ["PATH", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "NODE_EXTRA_CA_CERTS", "SystemRoot"];
+
+/** BUD-14: the download's environment — how to run and how to reach the network, none of the app's settings. */
+export const placesEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv =>
+  Object.fromEntries(PLACES_ENV.flatMap((name) => (env[name] ? [[name, env[name]]] : [])));
+
+/**
+ * What the end of a child means: `stop` — the app cannot go on; `report` — an optional helper failed, one line;
+ * `ignore` — the app is stopping anyway, or the helper is done.
+ */
+export function childExit(
+  code: number | null,
+  optional: boolean,
+  stopping: boolean,
+): "stop" | "report" | "ignore" {
+  if (stopping) return "ignore";
+  if (!optional) return "stop";
+  return code === 0 ? "ignore" : "report";
 }

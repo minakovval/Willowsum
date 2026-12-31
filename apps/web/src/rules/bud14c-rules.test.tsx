@@ -253,7 +253,7 @@ describe("BUD-14@poc S-197 «Правила категорій»", () => {
     const a = api([]);
     open(a);
     expect(await screen.findByText("Правил ще немає")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Нове правило" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Нове правило" })).toHaveLength(1);
   });
 
   it("BUD-14@poc FR 4: while the rules load the table is a skeleton; a failed read says so with «Код: …» and «Спробувати ще раз»", async () => {
@@ -851,5 +851,55 @@ describe("BUD-14@main-flows FR 9: a rule accepted on «Правила з ваш�
     expect(learned.textContent).toContain("Підписки");
     expect(within(learned).getByRole("switch")).toBeTruthy();
     expect(within(rowOf("Сільпо")).queryByText("з історії")).toBeNull();
+  });
+});
+
+describe("BUD-14@poc «Правила» with no rules (ux-guide 7.1)", () => {
+  const newButtons = () => screen.queryAllByRole("button", { name: "Нове правило" });
+
+  it("BUD-14@poc: an empty list has one «Нове правило», the one of the empty state", async () => {
+    open(api([]));
+    const empty = (await screen.findByText("Правил ще немає")).closest("section")!;
+    expect(newButtons()).toHaveLength(1);
+    expect(empty.contains(newButtons()[0]!)).toBe(true);
+    // The other actions of the header stay.
+    expect(
+      screen.getByRole("button", { name: "Застосувати правила до транзакцій без категорії" }),
+    ).toBeTruthy();
+  });
+
+  it("BUD-14@poc: while the list loads and when it fails, the header button stays and no empty state shows", async () => {
+    open(api([], { "GET /v1/category-rules": problem(500, "INTERNAL") }));
+    expect(newButtons()).toHaveLength(1);
+    expect(screen.queryByText("Правил ще немає")).toBeNull();
+    await screen.findByText("Не вдалося завантажити правила.");
+    expect(newButtons()).toHaveLength(1);
+    expect(screen.queryByText("Правил ще немає")).toBeNull();
+  });
+
+  it("BUD-14@poc: after the first rule is saved from the empty state, the focus is on «Нове правило» of the header", async () => {
+    const a = api([], {
+      "POST /v1/category-rules": (call) => {
+        const made = rule(1, (call.body as { conditions: Condition[] }).conditions, SUBS);
+        a.state.rules = [made];
+        return { status: 201, body: { ...made, duplicateOf: null } };
+      },
+    });
+    open(a);
+    await screen.findByText("Правил ще немає");
+    const opener = newButtons()[0]!;
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = await screen.findByRole("dialog", { name: "Правило категорії" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Значення" }), {
+      target: { value: "Adobe" },
+    });
+    choose(/Категорія/, "Підписки");
+    const box = within(dialog).queryByRole("checkbox", { name: /Застосувати/ }) as HTMLInputElement | null;
+    if (box?.checked) fireEvent.click(box);
+    fireEvent.click(await screen.findByRole("button", { name: "Зберегти правило" }));
+    await loaded();
+    expect(newButtons()).toHaveLength(1);
+    await waitFor(() => expect(document.activeElement).toBe(newButtons()[0]));
   });
 });

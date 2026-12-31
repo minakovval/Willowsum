@@ -153,6 +153,11 @@ export interface ReviewRow {
    */
   readonly flags: readonly string[];
   /**
+   * IMP-02 FR 10 (#2411): the two currencies of a row that disagree. Only where `text` is a code: a mark printed by the
+   * file is its content. Absent — no such mark.
+   */
+  readonly currencyMark?: NonNullable<StatementEvent["currencyMark"]>;
+  /**
    * IMP-15 FR 7, AC8: the row is in a column of the wide format whose account the person has not confirmed yet — the «!»
    * of the row; it keeps the state «потребує перегляду» until the accounts are confirmed.
    */
@@ -305,6 +310,7 @@ export function reviewRows(
       issueDetail: details.get(e.row) ?? null,
       bankStatus: e.bankStatus ?? null,
       flags: [...e.flags],
+      ...(e.currencyMark && /^[A-Z]{3}$/.test(e.currencyMark.text) ? { currencyMark: e.currencyMark } : {}),
       accountPending,
       account: e.account ?? null,
       fileRow: wideColumns === null ? null : wideSourceRow(e.row, wideColumns),
