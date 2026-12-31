@@ -141,14 +141,14 @@ describe("DS-01@poc FR 25: one scale of limit usage", () => {
     expect(norm(rent.querySelector(".ws-status")!.textContent)).toContain("ліміт вичерпано");
     expect(visible(rent)).toContain("✓");
     expect(fillOf(rent)).toBe("var(--ws-ink-muted)");
-    expect(sub(rent)).toBe("0 % ліміту");
+    expect(sub(rent)).toBe("використано 100 % ліміту");
     cleanup();
 
     const clothes = row("30", "100");
     expect(clothes.dataset.state).toBe("remaining");
     expect(visible(clothes)).toContain("•");
     expect(fillOf(clothes)).toContain("var(--ws-usage-30)");
-    expect(sub(clothes)).toBe("70 % ліміту");
+    expect(sub(clothes)).toBe("використано 30 % ліміту");
   });
 });
 

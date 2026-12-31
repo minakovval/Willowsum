@@ -6,7 +6,7 @@ import { ChangeCell } from "./ComparePage.tsx";
 
 /**
  * DS-01@poc AC18 on the screen «Порівняння» (BUD-06@poc b): the difference column paints the server's tone with the
- * tokens of DS-01 FR 26 — the light green `gain-soft` for «▼ 40,00 €» of «Продукти» and the blue `brand` «—» for an
+ * tokens of DS-01 FR 26 — the light green `gain-soft` for «▼ 40 €» of «Продукти» and the blue `brand` «—» for an
  * income on plan. The stylesheet is read as text: jsdom does not resolve `var(--ws-…)`.
  */
 const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "compare.css"), "utf8");
@@ -20,13 +20,13 @@ const eur = (amount: string) => ({ amount, currency: "EUR" });
 afterEach(cleanup);
 
 describe("DS-01@poc AC18: the difference column of «Порівняння»", () => {
-  it("DS-01@poc AC18: «Продукти» 580 € against the average 620 € — «▼ 40,00 €» in the green `gain-soft`, not red", () => {
+  it("DS-01@poc AC18: «Продукти» 580 € against the average 620 € — «▼ 40 €» in the green `gain-soft`, not red", () => {
     const { container } = render(
       <ChangeCell change={{ amount: eur("-40"), percent: "6.5", direction: "down", tone: "gain-soft" }} />,
     );
     const cell = container.querySelector(".cmp-tone")!;
     expect(cell.className).toBe("cmp-tone cmp-tone--gain-soft");
-    expect(cell.textContent!.replace(/\s+/g, " ")).toMatch(/^▼ 40,00 €/);
+    expect(cell.textContent!.replace(/\s+/g, " ")).toMatch(/^▼ 40 €/);
     // the percent stands on its own second line under the amount (owner 2026-12-28)
     expect(cell.querySelector(".cmp-percent")!.textContent!.replace(/\s+/g, " ")).toBe("6,5 %");
     expect(rule(".cmp-percent")).toContain("display: block;");

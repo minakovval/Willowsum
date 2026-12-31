@@ -329,6 +329,17 @@ describe("DS-04@poc: review round 1", () => {
     expect(plain(formatDelta("uk", { amount: { value: "-0.004", currency: "EUR" } }).text)).toBe("– 0 €");
   });
 
+  it("DS-04@poc FR 2: in a table of whole units a change below one unit is «менше 1 €», never «0 €» nor kopecks", () => {
+    const of = (value: string, locale: "uk" | "en" = "uk") =>
+      formatDelta(locale, { amount: { value, currency: "EUR", belowUnit: true } });
+    expect(plain(of("0.99").text)).toBe("▲ менше 1 €");
+    expect(plain(of("0.99").label)).toBe("зросло на менше 1 євро");
+    expect(plain(of("-0.004").text)).toBe("▼ менше 1 €");
+    expect(of("0.40", "en").text).toBe("▲\u00a0less\u00a0than\u00a0€1");
+    expect(plain(of("0.00").text)).toBe("– 0 €");
+    expect(plain(of("-1.50").text)).toBe("▼ 2 €");
+  });
+
   it("DS-04@poc FR 4: period labels for every chart step: «д/д», «т/т», «м/м», «к/к», «р/р»", () => {
     const label = (period: "day" | "week" | "month" | "quarter" | "year", locale: "uk" | "en" = "uk") =>
       formatDelta(locale, { percent: "1", period }).text.split(" ").at(-1);

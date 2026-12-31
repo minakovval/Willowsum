@@ -237,11 +237,34 @@ describe("BUD-06@poc FR 7: S-133 «Тренд»", () => {
     expect(document.querySelector("[data-chart-summary]")!.textContent).toBeTruthy();
   });
 
+  it("DS-04@poc FR 2: every amount of the trend table is in whole units, «Факт − план» too", async () => {
+    open({});
+    await bars();
+    const cells = within(screenTable()).getAllByRole("cell");
+    const amounts = cells.map((c) => plain(c.textContent)).filter((text) => text.includes("€"));
+    expect(amounts.length).toBeGreaterThan(0);
+    for (const text of amounts) expect(text).not.toMatch(/\d,\d/);
+  });
+
+  it("DS-04@poc FR 2: «Факт − план» below one unit reads «менше 1 €» with the direction, an exact zero «– 0 €»", async () => {
+    const spent: Record<string, string> = {
+      "2026-10": "3000.40",
+      "2026-09": "2999.60",
+      "2026-08": "3000.00",
+    };
+    open({ over: (p) => (spent[p] ? { spent: money(spent[p]) } : {}) });
+    const table = await screen.findByRole("table");
+    const row = (name: RegExp) => plain(within(table).getByRole("row", { name }).textContent);
+    expect(row(/Жовтень 2026/)).toContain("▲ менше 1 €зросло на менше 1 євро");
+    expect(row(/Вересень 2026/)).toContain("▼ менше 1 €знизилось на менше 1 євро");
+    expect(row(/Серпень 2026/)).toContain("– 0 €");
+  });
+
   it("BUD-06@poc FR 7: «Факт − план» shows the arrow and the amount, and «—» for a month without a plan", async () => {
     open({ over: (p) => (p === "2026-10" ? { plan: null } : {}) });
     await bars();
     const row = (name: RegExp) => within(screenTable()).getByRole("row", { name });
-    expect(plain(row(/Березень 2026/).textContent)).toContain("▼ 969,50 €");
+    expect(plain(row(/Березень 2026/).textContent)).toContain("▼ 970 €");
     expect(plain(row(/Жовтень 2026/).textContent)).toMatch(/—\s*—\s*5 500 €$|2 100 €——/);
   });
 });

@@ -66,14 +66,14 @@ async function colourAndToken(locator: ReturnType<Page["locator"]>, token: strin
   }, token);
 }
 
-test("DS-01@poc AC18: «Продукти» 580 € against the average 620 € is «▼ 40,00 €» in green; income 5 600 € on the plan 5 600 € is «—» in the blue `brand`", async () => {
+test("DS-01@poc AC18: «Продукти» 580 € against the average 620 € is «▼ 40 €» in green; income 5 600 € on the plan 5 600 € is «—» in the blue `brand`", async () => {
   expect(p.viewportSize()?.width).toBe(1280);
   await p.goto(`/#/planning/budget/compare?type=month&period=${shiftMonth(month, -1)}&base=avg3`);
   const expenses = main().getByRole("table", { name: "Витрати" });
   const groceries = expenses.getByRole("row", { name: /^Продукти/ });
   // Columns: 0 category, 1 the period, 2 plan, 3 ± plan, 4 the average, 5 the difference with it.
   const diff = groceries.locator("td").nth(5).locator(".cmp-tone");
-  await expect.poll(async () => plain(await diff.textContent()), { timeout: 15_000 }).toMatch(/^▼ 40,00 €/);
+  await expect.poll(async () => plain(await diff.textContent()), { timeout: 15_000 }).toMatch(/^▼ 40 €/);
   const green = await colourAndToken(diff, "gain-soft");
   expect(green.got).toBe(green.want);
   const red = await colourAndToken(diff, "loss-soft");
