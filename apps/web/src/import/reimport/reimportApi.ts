@@ -33,7 +33,7 @@ export interface SheetRowInput {
   readonly description: string | null;
   readonly category: string | null;
   /**
-   * The id of `category` in the space, resolved by the caller (the screen shows the name). «Взяти» «З таблиці» sends it
+   * The id of `category` in the space, resolved by the caller (the screen shows the name). «Взяти» «Як у таблиці» sends it
    * as `categoryId` (IMP-04 AC6, the category «з файлу»); without it no category is sent.
    */
   readonly categoryId?: string | null;

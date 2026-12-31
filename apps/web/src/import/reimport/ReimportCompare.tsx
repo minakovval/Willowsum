@@ -45,7 +45,7 @@ const PILLS: readonly Pill[] = ["all", "changed", "new", "missing", "unchanged"]
  * IMP-04@main-flows FR 3, FR 4; IMP-18@main-flows AC1 (G19 part 2): the comparison table of the re-import of a table.
  * Over it the pills «Усі», «Змінені», «Нові», «Зниклі з таблиці», «Без змін» with the counts; a changed row has the
  * table's values on the left («У таблиці тепер») and Willowsum's on the right («У Willowsum»), the differing field
- * marked, and the decision «Взяти» («З таблиці» / «Як є» / «З банку»); a missing row has «Лишити» / «Прибрати». The
+ * marked, and the decision «Взяти» («Як у таблиці» / «Як у Willowsum»); a missing row has «Лишити» / «Прибрати». The
  * line under the table says what the apply does. The screen draws what the server planned and decides nothing itself.
  */
 export function ReimportCompare(props: {
@@ -114,10 +114,8 @@ export function ReimportCompare(props: {
   function decisionCell(r: ShownRow) {
     if (r.group === "changed") {
       // A changed category can be taken from the table only when its id is known (IMP-04 AC6).
-      const keep: SelectOption = {
-        value: keepOf(r),
-        label: t(keepOf(r) === "bank" ? "reimport.take.bank" : "reimport.take.asIs"),
-      };
+      // The options are named as the two columns (guide 10.3); a value from the bank is told apart by its mark.
+      const keep: SelectOption = { value: keepOf(r), label: t("reimport.take.books") };
       const options: SelectOption[] =
         r.field === "category" && !canTakeCategory(r)
           ? [keep]
@@ -133,6 +131,7 @@ export function ReimportCompare(props: {
             onChange={(v) => onChoose(r.id, v as Choice)}
           />
           {r.yourChange ? <Badge tone="info" label={t("reimport.yourChange")} /> : null}
+          {keep.value === "bank" ? <Badge tone="info" label={t("reimport.fromBank")} /> : null}
         </span>
       );
     }
@@ -182,7 +181,7 @@ export function ReimportCompare(props: {
               columns={[
                 { key: "row", label: t("reimport.col.row"), width: "8%" },
                 { key: "sDate", label: t("reimport.col.date"), side: "sheet", width: "12%" },
-                { key: "sText", label: t("reimport.col.text"), side: "sheet", width: "14%" },
+                { key: "sText", label: t("reimport.col.text"), side: "sheet", width: "12.5%" },
                 {
                   key: "sAmount",
                   label: t("reimport.col.amount"),
@@ -192,7 +191,7 @@ export function ReimportCompare(props: {
                 },
                 { key: "sCategory", label: t("reimport.col.category"), side: "sheet", width: "9%" },
                 { key: "bDate", label: t("reimport.col.date"), side: "books", width: "12%" },
-                { key: "bText", label: t("reimport.col.text"), side: "books", width: "13%" },
+                { key: "bText", label: t("reimport.col.text"), side: "books", width: "11.5%" },
                 {
                   key: "bAmount",
                   label: t("reimport.col.amount"),
@@ -200,7 +199,7 @@ export function ReimportCompare(props: {
                   type: "amount",
                   width: "9.5%",
                 },
-                { key: "decision", label: t("reimport.col.take"), type: "decision", width: "13%" },
+                { key: "decision", label: t("reimport.col.take"), type: "decision", width: "16%" },
               ]}
               rows={rows}
             />

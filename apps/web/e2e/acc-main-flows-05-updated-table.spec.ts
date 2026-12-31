@@ -66,7 +66,7 @@ test("IMP-04@main-flows FR 3, FR 4; IMP-18@main-flows FR 1: scenario 5, the upda
     await apply(page);
     expect(await count()).toBe(before + 2);
     expect(await accounts()).toBe(made);
-    // «З таблиці» of the changed row took the table's amount; the vanished rows are kept («Лишити»).
+    // «Як у таблиці» of the changed row took the table's amount; the vanished rows are kept («Лишити»).
     type Listed = { items: { amount: { amount: string } }[] };
     const amounts: string[] = [];
     for (let page1 = 1; amounts.length < before + 2 && page1 <= 5; page1++) {
