@@ -88,7 +88,7 @@ variable "backup_region" {
 }
 
 variable "registry_push_group" {
-  description = "Group of the push-only registry service user (CICD-12@cloud FR 11), as a policy names it: 'Domain'/'group' or a bare name. Empty: no policy (the default until the owner sets the user up)."
+  description = "Group of the registry push service user (CICD-12@cloud FR 11), as a policy names it: 'Domain'/'group' or a bare name. Empty: no policy (the default until the owner sets the user up)."
   type        = string
   default     = ""
   validation {
