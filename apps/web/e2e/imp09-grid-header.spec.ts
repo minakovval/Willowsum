@@ -230,18 +230,11 @@ test("IMP-06@main-flows FR 1: the role list shows the chosen part of the date wh
     }),
   );
   await page.goto(`/#/import/${BATCH}/rules/${F1}`);
-  const select = page.getByRole("combobox", { name: "Роль колонки B" });
-  await expect(select).toHaveValue("part-month");
-  const cut = await select.evaluate((e) => {
-    const s = e as HTMLSelectElement;
-    const whole = s.cloneNode(false) as HTMLSelectElement;
-    whole.append(s.options[s.selectedIndex]!.cloneNode(true));
-    whole.style.cssText = "position:absolute;width:auto";
-    s.parentElement!.append(whole);
-    const short = whole.offsetWidth - s.offsetWidth;
-    whole.remove();
-    return short;
-  });
+  // CMP-03 AC4: the list of roles is long, so it is the shared select «з пошуком», a button with the chosen role.
+  const select = page.getByRole("button", { name: /^Роль колонки B / });
+  const value = select.locator(".ws-select-value");
+  await expect(value).toContainText("Частина дати: місяць");
+  const cut = await value.evaluate((e) => e.scrollWidth - e.clientWidth);
   expect(cut, "pixels of the selected role that do not fit").toBeLessThanOrEqual(1);
   const over = await select.evaluate(
     (e) => e.getBoundingClientRect().right - e.closest("th, td")!.getBoundingClientRect().right,
