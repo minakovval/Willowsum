@@ -30,6 +30,8 @@ import {
   localFiles,
   releaseFlagKeys,
   requiredOperationalFlagKeys,
+  placesDir,
+  placesDownload,
   roleEnv,
   roleErasure,
 } from "./local-dev.ts";
@@ -390,5 +392,32 @@ describe("ACC-07: «Очистити всі дані» is wired in pnpm local:de
       expect(JSON.stringify(rest)).not.toContain("admin:");
       expect(rest).not.toHaveProperty("DATABASE_URL");
     }
+  });
+});
+
+describe("BUD-14: local:dev downloads the base of places beside the app", () => {
+  it("into the state directory, which the roles are told of; WS_PLACES_DOWNLOAD=off — no download", () => {
+    expect(placesDownload({}, "/repo", "/state")).toEqual([
+      "/repo/tools/places/index.mjs",
+      "download",
+      "--dir",
+      placesDir("/state"),
+    ]);
+    expect(placesDir("/state")).toBe("/state/places");
+    expect(placesDownload({ WS_PLACES_DOWNLOAD: "off" }, "/repo", "/state")).toBeNull();
+    const env = (placesDirectory?: string) =>
+      roleEnv({
+        port: 1,
+        databaseUrl: "postgres://u:p@127.0.0.1:5433/ws_dev",
+        password: "pw",
+        modules: ["categorization"],
+        path: "/bin",
+        files: { kind: "directory", dir: "/state/files" },
+        fileLinkKey: LINK_KEY,
+        kmsKeyFile: "/state/kms.key",
+        ...(placesDirectory ? { placesDir: placesDirectory } : {}),
+      });
+    expect(env(placesDir("/state"))["WS_PLACES_DIR"]).toBe("/state/places");
+    expect(env()).not.toHaveProperty("WS_PLACES_DIR");
   });
 });

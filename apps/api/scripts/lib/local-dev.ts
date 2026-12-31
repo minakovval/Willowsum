@@ -215,6 +215,8 @@ export function roleEnv(options: {
   readonly erasureLogDir?: string;
   /** roleErasure: given to the worker role only. */
   readonly erasureAdminUrl?: string;
+  /** BUD-14: where the base of places lies (placesDir); absent — the role looks nothing up. */
+  readonly placesDir?: string;
 }): Record<string, string> {
   const u = new URL(options.databaseUrl);
   const web = options.webOrigin ?? WEB_ORIGIN;
@@ -249,6 +251,7 @@ export function roleEnv(options: {
     ...(options.erasureLogDir !== undefined ? { WS_ERASURE_LOG_DIR: options.erasureLogDir } : {}),
     ...(options.erasureAdminUrl !== undefined ? { WS_ERASURE_ADMIN_URL: options.erasureAdminUrl } : {}),
     ...(options.mailSink !== undefined ? { WS_EVALUATOR_MAIL_SINK: options.mailSink } : {}),
+    ...(options.placesDir !== undefined ? { WS_PLACES_DIR: options.placesDir } : {}),
   };
 }
 
@@ -733,4 +736,13 @@ export function lockHolderMessage(holder: LockHolder | undefined): string {
 export function makeStopper(doStop: (code: number) => Promise<void>): (code: number) => Promise<void> {
   let stopping: Promise<void> | undefined;
   return (code) => (stopping ??= doStop(code));
+}
+
+/** BUD-14: where the base of places lies on this computer (under the state directory, git-ignored). */
+export const placesDir = (stateDir: string): string => path.join(stateDir, "places");
+
+/** BUD-14: the arguments of the background download of the base; null with `WS_PLACES_DOWNLOAD=off` (tests). */
+export function placesDownload(env: NodeJS.ProcessEnv, repoDir: string, stateDir: string): string[] | null {
+  if (env["WS_PLACES_DOWNLOAD"] === "off") return null;
+  return [path.join(repoDir, "tools/places/index.mjs"), "download", "--dir", placesDir(stateDir)];
 }
