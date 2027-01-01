@@ -3,15 +3,16 @@ import { useI18n, type MessageKey } from "@willowsum/i18n";
 import { Badge, Button, Dialog, IconButton } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { UNDO_KEYS, useUndoToastKeys } from "../../toast/useUndoToastKeys.ts";
-import { categoryOf, codeOf, conditionText, counted, ruleText, type Refs, type Rule } from "../api.ts";
+import { categoryOf, codeOf, conditionText, counted, fieldName, type Refs, type Rule } from "../api.ts";
 import { useMergeGroups, type MergeGroup } from "./api.ts";
+import { conditionId, markDiffering, splitConditions } from "./differences.ts";
 import { AppToast } from "../../toast/AppToast.tsx";
 
 /**
  * BUD-14@main-flows FR 4–FR 6 (AC2, AC4–AC8): above the table of «Правила категорій» the line «Можна об'єднати: N груп
- * правил» with «Переглянути»; the dialog shows each group — the rules, the rule they become and how many transactions
- * they touch — with «Об'єднати» and «×»; a duplicate keeps one rule, a conflict asks which rule stays (the other is
- * deleted). «Об'єднано N правил» has «Відмінити». The texts are the agent's variant (the board has none).
+ * правил» with «Переглянути»; the dialog is one list of groups — the rule they become, what differs between the rules
+ * (marked, ux-guide 1.11) and how many transactions they touch — with «Об'єднати» and «×»; a duplicate keeps one rule,
+ * a conflict asks which rule stays (the other is deleted). «Об'єднано N правил» has «Відмінити». The texts are the agent's variant (the board has none).
  */
 export function MergeOffer({
   rules,
@@ -118,12 +119,10 @@ export function MergeOffer({
   const byId = (id: string) => rules.find((r) => r.id === id);
   const categoryName = (id: string | null) => (id ? (categoryOf(refs, id)?.name ?? "—") : "—");
 
+  const ifText = (conditions: readonly string[]) =>
+    t("rules.cond.if", { conditions: conditions.join(" · ") });
   const resultText = (g: MergeGroup) =>
-    t("rules.cond.if", {
-      conditions: g.resultConditions
-        .map((c, i) => conditionText(t, locale, c, refs.accounts, i === 0))
-        .join(" · "),
-    });
+    ifText(g.resultConditions.map((c, i) => conditionText(t, locale, c, refs.accounts, i === 0)));
 
   return (
     <>
@@ -145,67 +144,106 @@ export function MergeOffer({
         error={error ? t(error) : undefined}
       >
         <ul className="rules-merge-groups">
-          {groups.map((g) => (
-            <li key={g.id} className="ws-card rules-merge-group" data-kind={g.kind}>
-              <div className="rules-merge-head">
-                <Badge
-                  tone={g.kind === "conflict" ? "attention" : "info"}
-                  label={t(`rules.merge.kind.${g.kind}` as MessageKey)}
-                />
-                {canWrite ? (
-                  <IconButton
-                    icon="close"
-                    label={`${t("rules.merge.dismiss")}: ${resultText(g)}`}
-                    onClick={() => void dismiss(g)}
+          {groups.map((g) => {
+            const members = g.ruleIds.map(byId).filter((r): r is Rule => r !== undefined);
+            const parts = g.kind === "mergeable" ? splitConditions(members) : null;
+            // What the merged rule says: a condition the rules share in full, the merged one by its count only.
+            const heading =
+              g.kind === "conflict"
+                ? resultText(g)
+                : t(g.kind === "duplicate" ? "rules.merge.resultDuplicate" : "rules.merge.result", {
+                    rule: parts
+                      ? ifText(
+                          g.resultConditions.map((c, i) =>
+                            !parts.shared.has(conditionId(c)) && "values" in c && c.values
+                              ? t("rules.cond.oneOfCount", {
+                                  field: fieldName(t, locale, c.field, i === 0),
+                                  count: c.values.length,
+                                })
+                              : conditionText(t, locale, c, refs.accounts, i === 0),
+                          ),
+                        )
+                      : resultText(g),
+                  });
+            const own = parts ? markDiffering(members.map(parts.own)) : [];
+            return (
+              <li key={g.id} className="rules-merge-group" data-kind={g.kind}>
+                <div className="rules-merge-head">
+                  <Badge
+                    tone={g.kind === "conflict" ? "attention" : "info"}
+                    label={t(`rules.merge.kind.${g.kind}` as MessageKey)}
                   />
-                ) : null}
-              </div>
-              <ul className="rules-merge-rules">
-                {g.ruleIds.map((id) => {
-                  const r = byId(id);
-                  if (!r) return null;
-                  return (
-                    <li key={id}>
-                      <span>
-                        {t("rules.merge.rule", {
-                          position: r.position,
-                          rule: ruleText(t, locale, r, refs.accounts),
-                        })}
-                        {g.kind === "conflict" ? ` → ${categoryName(r.categoryId)}` : ""}
-                      </span>
-                      {g.kind === "conflict" && canWrite ? (
-                        <Button
-                          label={t("rules.merge.keep")}
-                          ariaLabel={t("rules.merge.keepLabel", { position: r.position })}
-                          onClick={() => void merge(g, id)}
-                        />
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-              {g.kind === "conflict" ? null : (
-                <p className="rules-merge-result">
-                  {t(g.kind === "duplicate" ? "rules.merge.resultDuplicate" : "rules.merge.result", {
-                    rule: resultText(g),
-                  })}{" "}
-                  → {categoryName(g.categoryId)}
-                </p>
-              )}
-              <p className="ws-muted rules-merge-affects">
-                {counted(t, locale, "rules.merge.affects", g.transactionCount)}
-                {read?.truncated ? ` ${t("rules.merge.truncated")}` : ""}
-              </p>
-              {g.kind !== "conflict" && canWrite ? (
-                <Button
-                  variant="primary"
-                  label={t("rules.merge.do")}
-                  ariaLabel={`${t("rules.merge.do")}: ${resultText(g)}`}
-                  onClick={() => void merge(g)}
-                />
-              ) : null}
-            </li>
-          ))}
+                  {canWrite ? (
+                    <IconButton
+                      icon="close"
+                      label={`${t("rules.merge.dismiss")}: ${resultText(g)}`}
+                      onClick={() => void dismiss(g)}
+                    />
+                  ) : null}
+                </div>
+                <h3 className="rules-merge-title">
+                  {heading}
+                  {g.kind === "conflict" ? "" : ` → ${categoryName(g.categoryId)}`}
+                </h3>
+                {g.kind === "duplicate" ? (
+                  <p className="rules-merge-identical">
+                    {counted(t, locale, "rules.merge.identical", members.length)}
+                    {": "}
+                    {members.map((r) => t("rules.merge.number", { position: r.position })).join(", ")}
+                  </p>
+                ) : (
+                  <ul className="rules-merge-rules">
+                    {members.map((r, index) => (
+                      <li key={r.id}>
+                        <span>
+                          <span className="rules-merge-number">
+                            {t("rules.merge.number", { position: r.position })}
+                          </span>{" "}
+                          {g.kind === "conflict" ? (
+                            <>
+                              → <mark className="rules-merge-diff">{categoryName(r.categoryId)}</mark>
+                            </>
+                          ) : (
+                            own[index]!.map((part, i) =>
+                              part.differs ? (
+                                <mark key={i} className="rules-merge-diff">
+                                  {part.text}
+                                </mark>
+                              ) : (
+                                <span key={i} className="rules-merge-same">
+                                  {part.text}
+                                </span>
+                              ),
+                            )
+                          )}
+                        </span>
+                        {g.kind === "conflict" && canWrite ? (
+                          <Button
+                            label={t("rules.merge.keep")}
+                            ariaLabel={t("rules.merge.keepLabel", { position: r.position })}
+                            onClick={() => void merge(g, r.id)}
+                          />
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="rules-merge-foot">
+                  <p className="ws-muted rules-merge-affects">
+                    {counted(t, locale, "rules.merge.affects", g.transactionCount)}
+                    {read?.truncated ? ` ${t("rules.merge.truncated")}` : ""}
+                  </p>
+                  {g.kind !== "conflict" && canWrite ? (
+                    <Button
+                      label={t("rules.merge.do")}
+                      ariaLabel={`${t("rules.merge.do")}: ${resultText(g)}`}
+                      onClick={() => void merge(g)}
+                    />
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </Dialog>
       {notice ? (

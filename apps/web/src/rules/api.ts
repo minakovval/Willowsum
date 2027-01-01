@@ -170,6 +170,12 @@ export function counted(
 /** How many values of a «одне з» the table shows before «…» (lead decision G8 p.1; the full list is in the row's details). */
 const ONE_OF_SHOWN = 3;
 
+/** The name of a condition's field; after the first condition it goes on in lower case. */
+export function fieldName(t: Translate, locale: Locale, field: Condition["field"], first: boolean): string {
+  const name = t(`rules.field.${field}` as MessageKey);
+  return first ? name : name.toLocaleLowerCase(formatLocaleOf(locale));
+}
+
 /** One condition as the table reads it: «Мерчант = Сільпо», «Опис містить «KYIVSTAR»», «Сума > 40,00 €». */
 export function conditionText(
   t: Translate,
@@ -178,8 +184,7 @@ export function conditionText(
   accounts: readonly AccountRef[],
   first: boolean,
 ): string {
-  const name = t(`rules.field.${c.field}` as MessageKey);
-  const field = first ? name : name.toLocaleLowerCase(formatLocaleOf(locale));
+  const field = fieldName(t, locale, c.field, first);
   if (c.field !== "amount" && c.field !== "account" && c.operator === "oneOf") {
     // BUD-14@main-flows FR 1: «Мерчант — одне з 12: Сільпо, АТБ, Novus…» — the count and the first values.
     const list = "values" in c && c.values ? c.values : "value" in c ? [c.value] : [];
