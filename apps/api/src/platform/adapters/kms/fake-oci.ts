@@ -218,10 +218,13 @@ export async function startFakeOci(): Promise<FakeOci> {
         if (behaviour.authStatus !== 200) return send(res, behaviour.authStatus);
         if (!signed) return send(res, 401);
         const parsed = JSON.parse(body) as {
+          fingerprintAlgorithm?: string;
           publicKey?: string;
           certificate?: string;
           intermediateCertificates?: string[];
         };
+        // The key id names a SHA-256 fingerprint; as Oracle, refuse a request that does not say so.
+        if (parsed.fingerprintAlgorithm !== "SHA256") return send(res, 401);
         if (
           typeof parsed.publicKey !== "string" ||
           typeof parsed.certificate !== "string" ||
