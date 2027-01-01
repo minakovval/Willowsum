@@ -239,6 +239,7 @@ function CompareScreenBody({ today }: { today: string }) {
             s={s}
             compare={compare}
             lastYear={name(s.type, lastYear)}
+            previous={name(s.type, shiftPeriod(s.type, s.period, -1))}
             onBase={(base) => go({ ...s, base })}
             onFull={(full) => go({ ...s, full })}
           />
@@ -278,12 +279,14 @@ function BaseControl({
   s,
   compare,
   lastYear,
+  previous,
   onBase,
   onFull,
 }: {
   s: State;
   compare: CompareData["compare"] | null;
   lastYear: string;
+  previous: string;
   onBase: (base: BaseId | null) => void;
   onFull: (full: boolean) => void;
 }) {
@@ -295,6 +298,15 @@ function BaseControl({
       : b === "last-year"
         ? t(K(s.type === "year" ? "base.lastYearOfYear" : "base.lastYear"))
         : t(K("base.avg"), { n: b.slice(3) });
+  // The two period bases name their period: «Попередній період (листопад 2026)»; a year base stands alone.
+  const named = (b: BaseId): string => {
+    const period = b === "previous" ? previous : b === "last-year" && s.type !== "year" ? lastYear : null;
+    if (period === null) return text(b);
+    return t(K("base.named"), {
+      base: text(b),
+      period: s.type === "month" && locale === "uk" ? period.toLocaleLowerCase("uk-UA") : period,
+    });
+  };
   const options = allowedBases(s.type).map((b) => {
     const info = compare?.bases.find((x) => x.base === b);
     const off = info !== undefined && !info.available;
@@ -306,7 +318,7 @@ function BaseControl({
             period: s.type === "month" && locale === "uk" ? lastYear.toLocaleLowerCase("uk-UA") : lastYear,
           });
     // The chosen base keeps its own name: the line under the field says why it cannot be shown (guide 17.3).
-    return { value: b, label: off && b !== chosen ? why : text(b), disabled: off };
+    return { value: b, label: off && b !== chosen ? why : named(b), disabled: off };
   });
   const full =
     compare !== null &&

@@ -222,10 +222,10 @@ describe("BUD-06@poc FR 7: S-133 «Тренд»", () => {
     // The table lists the latest period first, as the board does.
     expect(plain(within(table).getAllByRole("row")[1]!.textContent)).toContain("Жовтень 2026");
     expect(plain(within(table).getByRole("row", { name: /Жовтень 2026/ }).textContent)).toContain("2 100 €");
-    fireEvent.click(within(table).getByRole("button", { name: /Витрати/ }));
+    fireEvent.click(within(table).getByRole("button", { name: /^Витрати(?! −)/ }));
     const first = within(table).getAllByRole("row")[1]!;
     expect(plain(first.textContent)).toContain("Грудень 2025");
-    fireEvent.click(within(table).getByRole("button", { name: /Витрати/ }));
+    fireEvent.click(within(table).getByRole("button", { name: /^Витрати(?! −)/ }));
     expect(plain(within(table).getAllByRole("row")[1]!.textContent)).toContain("Січень 2026");
   });
 
@@ -258,6 +258,16 @@ describe("BUD-06@poc FR 7: S-133 «Тренд»", () => {
     expect(row(/Жовтень 2026/)).toContain("▲ менше 1 €зросло на менше 1 євро");
     expect(row(/Вересень 2026/)).toContain("▼ менше 1 €знизилось на менше 1 євро");
     expect(row(/Серпень 2026/)).toContain("– 0 €");
+  });
+
+  it("BUD-06@poc FR 1: the difference column of the trend is named «Витрати − план», as the column «Витрати» it counts from", async () => {
+    open({});
+    await bars();
+    const heads = within(screenTable())
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent);
+    expect(heads).toContain("Витрати − план");
+    expect(heads).not.toContain("Факт − план");
   });
 
   it("BUD-06@poc FR 7: «Факт − план» shows the arrow and the amount, and «—» for a month without a plan", async () => {

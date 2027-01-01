@@ -404,6 +404,29 @@ describe("BUD-06@poc FR 1: the table of categories", () => {
     }
   });
 
+  it.each([
+    [
+      "month&period=2026-10",
+      "Попередній період (вересень 2026)",
+      "Той самий період минулого року (жовтень 2025)",
+    ],
+    [
+      "quarter&period=2026-Q4",
+      "Попередній період (III квартал 2026)",
+      "Той самий період минулого року (IV квартал 2025)",
+    ],
+  ])(
+    "BUD-06@poc FR 1: the base list names the period of the two period bases — %s",
+    async (q, prev, last) => {
+      open(api(), `#/planning/budget/compare?type=${q}&base=avg3`);
+      const select = (await screen.findByLabelText("Порівняти з:")) as HTMLSelectElement;
+      const names = Object.fromEntries([...select.options].map((o) => [o.value, o.textContent]));
+      expect(names["previous"]).toBe(prev);
+      expect(names["last-year"]).toBe(last);
+      expect(plain(names["avg3"])).toBe("Середнє за 3 міс.");
+    },
+  );
+
   it("BUD-06@poc AC2: the three largest changes are explained as facts — «Кафе і ресторани: ▲ 240 € до середнього, на 6 транзакцій більше»", async () => {
     open(api());
     const card = await screen.findByRole("region", { name: "Найбільші зміни" });

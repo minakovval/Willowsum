@@ -179,7 +179,11 @@ function Ready({ data, onRetry }: { data: SpendableData; onRetry: () => void }) 
         {anyApprox ? <StatusMark id="g.approximate" /> : null}
       </p>
       <p className="bud-spend-daily">
-        <strong>{t("planning.spend.daily", { amount: money(figures.daily) })}</strong>{" "}
+        <strong>{t("planning.spend.daily", { amount: money(figures.daily) })}</strong>
+        {/* A no-break space before the dot: a wrapped line never starts with it. */}
+        <span className="ws-muted" aria-hidden="true">
+          {"\u00a0·"}
+        </span>{" "}
         <span className="ws-muted">{days}</span>
       </p>
       {over && level ? (
