@@ -50532,6 +50532,36 @@
                               "type": "string"
                             }
                           },
+                          "currencyHintsShown": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "currencyHintColumn": {
+                            "type": "string"
+                          },
+                          "purchaseCurrencies": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "currency": {
+                                  "type": "string"
+                                },
+                                "count": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "currency",
+                                "count"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "joined": {
                             "anyOf": [
                               {

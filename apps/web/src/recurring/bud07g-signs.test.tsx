@@ -115,9 +115,9 @@ const CHARGES: Record<string, unknown[]> = {
   p4: [expected("2026-12-01")],
 };
 
-function api() {
+function api(payments = PAYMENTS) {
   const handlers: Parameters<typeof fakeApi>[0] = {
-    "GET /v1/recurring/payments": { status: 200, body: { items: PAYMENTS } },
+    "GET /v1/recurring/payments": { status: 200, body: { items: payments } },
     "GET /v1/recurring/proposals": {
       status: 200,
       body: { items: [proposal], more: false, noCounterparty: false },
@@ -151,6 +151,20 @@ afterEach(() => {
 });
 
 describe("BUD-07@poc S-141: signs and the next charge", () => {
+  it("BUD-07@poc FR 3: «≈» is explained once under the table and once under «Найближчі»", async () => {
+    renderAt("#/planning/recurring", api().client);
+    await screen.findByRole("table");
+    const note = "≈ — сума щоразу інша, показано очікувану";
+    for (const name of [/^Усі/, /^Найближчі/])
+      expect(within(screen.getByRole("region", { name })).getAllByText(note)).toHaveLength(1);
+  });
+
+  it("BUD-07@poc FR 3: without a variable payment there is no note about «≈»", async () => {
+    renderAt("#/planning/recurring", api(PAYMENTS.map((p) => ({ ...p, variable: false }))).client);
+    await screen.findByRole("table");
+    expect(screen.queryByText(/сума щоразу інша/)).toBeNull();
+  });
+
   it("BUD-07@poc FR 7: an expense says «−» in the table, income «+», a variable one «≈» before the sign", async () => {
     renderAt("#/planning/recurring", api().client);
     await screen.findByRole("table");

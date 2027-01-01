@@ -1,4 +1,4 @@
-import { formatDate, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
+import { formatDate, formatMoney, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
 import {
   AmountField,
   Banner,
@@ -12,7 +12,7 @@ import {
   WizardBar,
   type TableRow,
 } from "@willowsum/ui";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { importPath } from "../routing/routes.ts";
 import type { AccountItem } from "./api.ts";
@@ -38,9 +38,11 @@ import {
   type Choice,
   type Shown,
 } from "./accountsModel.ts";
-import { rowsText } from "./model.ts";
 import { isEngineRow, sameListed, useAccountsStep } from "./useAccountsStep.ts";
 import { AccountCard } from "./engine/AccountCard.tsx";
+import { Required } from "./engine/Required.tsx";
+import { CurrencyChoice } from "./engine/CurrencyChoice.tsx";
+import { asksCurrency, inCurrency, selectedCurrency } from "./engine/currencyChoices.ts";
 import { AnswerNotes, useAnswerNotes } from "./engine/AnswerNotes.tsx";
 import { AccountQuestion, useEngineAnswer } from "./engine/AccountQuestion.tsx";
 import { questionsHere, variantsOf } from "./engine/accountQuestions.ts";
@@ -78,6 +80,13 @@ const ACTION_LABEL = {
   skip: "importAccounts.action.skip",
 } as const satisfies Record<Action, MessageKey>;
 
+/** Runs once, after the first render with what the currency brought. */
+function Once({ run }: { run: () => void }) {
+  const first = useRef(run);
+  useEffect(() => first.current(), []);
+  return null;
+}
+
 /** The name of an open account in the list, with the marks of a credit card and of a credit (FR 6). */
 function accountLabel(a: AccountItem, t: (k: MessageKey) => string): string {
   const mark =
@@ -104,10 +113,21 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   const { view, shown, existing, choices, block } = step;
   const wallets = useWalletMoves(step.refreshExisting);
   const answer = useEngineAnswer(batchId, step.refresh, notes.answered);
-  /** The cards whose «Інший рахунок або валюта» is open. */
+  /** The cards whose «Інші варіанти» is open. */
   const [manual, setManual] = useState<ReadonlySet<string>>(new Set());
   /** The row whose account currency is being changed (FR 7). */
   const [editing, setEditing] = useState<string | null>(null);
+  /** IMP-08@main-flows FR 22: the currency picked on a card, with the account it was picked for, saved by «Далі» only; and
+   * the cards opened from a line. */
+  const [picked, setPicked] = useState<
+    ReadonlyMap<string, { readonly code: string; readonly row: AccountRow }>
+  >(new Map());
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const [going, setGoing] = useState(false);
+  /** «Далі» saved the currencies: what the person had seen before, to stay when the file says something new. */
+  const [went, setWent] = useState<{ readonly seen: ReadonlySet<string>; readonly ids: string[] } | null>(
+    null,
+  );
   /** IMP-08@main-flows FR 21: the control to focus once the rows are split or joined (`data-focus`). */
   const [focus, setFocus] = useState<{ readonly target: string } | { readonly back: () => void } | null>(
     null,
@@ -201,11 +221,29 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     questionsHere(fileId, file).filter((q) => q.answered !== null || !leftOut(fileId)),
   );
   const asked = questions.filter((q) => q.answered === null);
+  // IMP-08@main-flows FR 22: with no account in the space there is nothing to choose between.
+  const clean = existing.length === 0 && block === null && step.mayCreate;
+  /** Read again, a key may name another account of the file: the pick was not made for that one. */
+  const pickedFor = (s: Shown): string | undefined => {
+    const pick = picked.get(s.id);
+    return pick && sameListed(pick.row, s.row) ? pick.code : undefined;
+  };
+  /** The currency the card of a new account asks: the selected one (null — none); undefined — the card asks none. */
+  const askedCurrency = (s: Shown): string | null | undefined =>
+    isCard(s) && choices.get(s.id)?.action === "create" && asksCurrency(s.row)
+      ? selectedCurrency(s.row, pickedFor(s))
+      : undefined;
+  /** The selected currencies «Далі» still has to save. */
+  const unsavedCurrencies = shown.flatMap((s): (readonly [string, string])[] => {
+    const code = askedCurrency(s);
+    return code && code !== s.row.currency ? [[s.id, code]] : [];
+  });
+  const picks = new Set(unsavedCurrencies.map(([id]) => id));
   const counted = shown.filter((s) => !isCard(s) || choices.has(s.id));
-  const made = createdCount(counted);
-  const lacking = lackingCount(counted);
   // While the parse is unread «Далі» reads it again, so nothing holds it.
-  const blocked = !step.parseUnread && (step.waiting.length > 0 || step.unresolved > 0 || asked.length > 0);
+  const open = shown.filter((s) => !complete(choices.get(s.id), s.row) || s.row.awaitsConfirmation);
+  const unresolved = open.filter((s) => !picks.has(s.id)).length;
+  const blocked = !step.parseUnread && (step.waiting.length > 0 || unresolved > 0 || asked.length > 0);
   // A file with one account asks its questions in that account's card; of several, nothing says whose a row is.
   const onlyCard = (fileId: string) => {
     const of = cards.filter((s) => s.row.parts.some((p) => p.fileId === fileId));
@@ -235,7 +273,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   // ENG-08@engine FR 4: with cards, «Далі» names everything that remains.
   const left = [
     ...shown
-      .filter((s) => !complete(choices.get(s.id), s.row))
+      .filter((s) => !complete(choices.get(s.id), s.row) && !picks.has(s.id))
       .map((s) => `\u2068${s.row.name ?? t("importAccounts.unnamed")}\u2069`),
     ...new Set(asked.map((q) => t(q.heading))),
   ];
@@ -247,9 +285,21 @@ export function AccountsStep({ batchId }: { batchId: string }) {
             names: step.needCurrency.map((n) => n ?? t("importAccounts.unnamed")).join(", "),
           })
         : t("importAccounts.next.choose");
+  // With one account left the reason says what to choose for it, not only its name.
+  const lastOne = () => {
+    const s = shown.find((x) => !complete(choices.get(x.id), x.row) && !picks.has(x.id))!;
+    return t(
+      choices.get(s.id)?.action === "create" && currencyUnknown(s.row)
+        ? "importAccounts.engine.left.currency"
+        : "importAccounts.engine.left.target",
+      { name: `\u2068${s.row.name ?? t("importAccounts.unnamed")}\u2069` },
+    );
+  };
   const reason =
     (cards.length > 0 || asked.length > 0) && left.length > 0 && step.waiting.length === 0
-      ? t("importAccounts.engine.left", { items: left.join("; ") })
+      ? unresolved === 1 && asked.length === 0
+        ? lastOne()
+        : t("importAccounts.engine.left", { items: left.join("; ") })
       : tableReason;
   // Every row, not only the shown: a refused «Додати до іншого…» is folded into its target. A choice still being completed
   // has not been sent, so an older refusal is not its reason.
@@ -291,6 +341,53 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     if (group && !offerAt.has(group)) offerAt.set(group, s.id);
   }
 
+  // IMP-08@main-flows FR 22: a new currency reads the file again; a balance or a question it brings is seen first.
+  const arrived = () => {
+    if (!went) return;
+    setWent(null);
+    setGoing(false);
+    const news =
+      asked.some((q) => !went.seen.has(q.key)) ||
+      shown.some((s) => {
+        const offer = s.row.suggestedBalance;
+        return (
+          went.ids.includes(s.id) &&
+          !!offer &&
+          choices.get(s.id)?.balances?.[offer.currency] === offer.amount &&
+          !went.seen.has(`${s.id}:${offer.currency}:${offer.amount}`)
+        );
+      });
+    if (!news) leave();
+  };
+  const leave = () => void step.leave(() => window.location.assign(stepHref(batchId, next)));
+  const onNext = () => {
+    if (step.parseUnread) return step.refresh();
+    if (unsavedCurrencies.length === 0) return leave();
+    if (going) return;
+    setGoing(true);
+    const seen = new Set([
+      ...asked.map((q) => q.key),
+      ...shown.flatMap((s) => {
+        const offer = s.row.suggestedBalance;
+        return offer ? [`${s.id}:${offer.currency}:${offer.amount}`] : [];
+      }),
+    ]);
+    const ids = unsavedCurrencies.map(([id]) => id);
+    void step.giveCurrencies(unsavedCurrencies).then((ok) => {
+      if (!ok) return setGoing(false);
+      // The cards show what the server has now.
+      setPicked(new Map());
+      setWent({ seen, ids });
+    });
+  };
+  /** The title asks the one question there is. */
+  const single =
+    clean &&
+    shown.length === 1 &&
+    cards.length === 1 &&
+    askedCurrency(cards[0]!) !== undefined &&
+    asked.length === 0;
+
   const rowView = (s: Shown) => {
     const r = s.row;
     const id = s.id;
@@ -299,8 +396,10 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const canMerge = hasTarget(r, step.rows, choices);
     const targets = choice.action === "merge" ? targetsOf(r, step.rows, choices) : [];
     const name = nameOf(r);
-    const noCurrency = choice.action === "create" && currencyUnknown(r);
+    const asking = askedCurrency(s);
+    const noCurrency = choice.action === "create" && currencyUnknown(r) && !asking;
     const creating = choice.action === "create" && !noCurrency;
+    const currencies = asking ? [asking] : s.currencies;
     const currency = currencyFact(s);
     // FR 8: where the offered balance comes from, under its field while it is the one there.
     const offeredBalance = r.suggestedBalance;
@@ -350,8 +449,36 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const period = s.period
       ? [...new Set([s.period.from, s.period.to])].map((d) => formatDate(locale, d)).join(" – ")
       : "";
-    // A card shows the selects only on «Інший рахунок або валюта»; the table always.
+    // A card shows the selects only on «Інші варіанти»; the table always.
     const picking = !isCard(s) || manual.has(id);
+    const balances = creating
+      ? currencies.map((cur) => (
+          // The visible label is short; the group says which account and currency it is for.
+          <div key={cur} role="group" aria-label={t("importAccounts.balance.label", { name, currency: cur })}>
+            <AmountField
+              size="cell"
+              label={
+                currencies.length > 1
+                  ? t("importAccounts.balance.titleCurrency", { currency: cur })
+                  : t("importAccounts.balance.title")
+              }
+              currency={cur}
+              value={choice.balances?.[cur] ?? null}
+              hint={
+                offeredBalance?.currency === cur && balanceNote
+                  ? balanceNote
+                  : isCard(s)
+                    ? t("importAccounts.balance.optional")
+                    : undefined
+              }
+              onChange={(v, problem) => {
+                if (problem === null) step.setBalance(id, cur, v);
+              }}
+              onBlur={() => step.commitBalance(id)}
+            />
+          </div>
+        ))
+      : null;
     const view = {
       id,
       label: name,
@@ -425,7 +552,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 label={t("importAccounts.decision.label", { name })}
                 value={choices.has(id) || !isCard(s) ? choice.action : ""}
                 placeholder={t("importAccounts.engine.decide")}
-                options={ACTIONS.map((a) => ({
+                options={ACTIONS.filter((a) => !(isCard(s) && clean && a === "existing")).map((a) => ({
                   value: a,
                   label: t(ACTION_LABEL[a]),
                   disabled: (a === "create" && block !== null) || (a === "merge" && !canMerge),
@@ -513,37 +640,12 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 }}
               />
             ) : null}
-            {noCurrency ? (
+            {noCurrency && asking === undefined ? (
               <span className="imp-note">
                 {t(currency ? "importAccounts.cur.needed" : "importAccounts.currency.unknown")}
               </span>
             ) : null}
-            {creating
-              ? s.currencies.map((cur) => (
-                  // The visible label is short; the group says which account and currency it is for.
-                  <div
-                    key={cur}
-                    role="group"
-                    aria-label={t("importAccounts.balance.label", { name, currency: cur })}
-                  >
-                    <AmountField
-                      size="cell"
-                      label={
-                        s.currencies.length > 1
-                          ? t("importAccounts.balance.titleCurrency", { currency: cur })
-                          : t("importAccounts.balance.title")
-                      }
-                      currency={cur}
-                      value={choice.balances?.[cur] ?? null}
-                      hint={offeredBalance?.currency === cur ? balanceNote : undefined}
-                      onChange={(v, problem) => {
-                        if (problem === null) step.setBalance(id, cur, v);
-                      }}
-                      onBlur={() => step.commitBalance(id)}
-                    />
-                  </div>
-                ))
-              : null}
+            {isCard(s) ? null : balances}
             {choice.action === "create" && s.currencies.length > 1 ? (
               <>
                 <fieldset className="imp-acc-wallets">
@@ -605,26 +707,79 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const count = s.rowCount || (step.engine.get(fileId)?.unread ?? s.rowCount);
     const setOpen = (open: boolean) =>
       setManual((old) => new Set(open ? [...old, id] : [...old].filter((x) => x !== id)));
+    const asks = onlyCard(fileId) === id ? questions.filter((q) => q.fileId === fileId) : [];
+    // IMP-08@main-flows FR 22: a new account with nothing to ask is one line.
+    const one = s.currencies.length === 1 ? s.currencies[0]! : null;
+    const fromFile = r.suggestedBalance;
+    const settledCard =
+      clean &&
+      chosen?.action === "create" &&
+      complete(chosen, r) &&
+      asking === undefined &&
+      one !== null &&
+      asks.length === 0 &&
+      !manual.has(id) &&
+      !expanded.has(id) &&
+      !step.refused.has(id);
+    const line = settledCard
+      ? {
+          text: [
+            t("importAccounts.engine.line", { currency: inCurrency(t, one) }),
+            fromFile && chosen.balances?.[fromFile.currency] === fromFile.amount
+              ? t("importAccounts.engine.line.balance", {
+                  amount: formatMoney(locale, fromFile.amount, fromFile.currency),
+                })
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          onOpen: () => setExpanded((old) => new Set([...old, id])),
+        }
+      : null;
     return (
       <AccountCard
         key={id}
         batchId={batchId}
         fileId={fileId}
         name={name}
-        details={[count === null ? "" : rowsText(t, locale, count), period, file].filter(Boolean).join(" · ")}
+        details={[
+          [
+            count === null
+              ? ""
+              : t(`importAccounts.cur.operations.${pluralForm(locale, count)}` as MessageKey, { count }),
+            period,
+          ]
+            .filter(Boolean)
+            .join(", "),
+          file,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         row={step.engine.get(fileId)?.rows.get(r.parts[0]!.key ?? "own") ?? null}
         reading={step.engine.get(fileId)?.reading ?? null}
         currency={
-          currency ? <CurrencyLine name={name} fact={currency} onChange={() => setEditing(id)} /> : null
+          asking !== undefined ? (
+            <CurrencyChoice
+              name={name}
+              row={r}
+              value={asking}
+              heading={!single}
+              onPick={(code) => setPicked((old) => new Map(old).set(id, { code, row: r }))}
+              onOther={() => setEditing(id)}
+            />
+          ) : currency && (chosen || !currencyUnknown(r)) ? (
+            // An unknown currency is asked once the account is to be made.
+            <CurrencyLine name={name} fact={currency} onChange={() => setEditing(id)} />
+          ) : null
         }
         answer={
-          !chosen || !complete(chosen, r) ? null : chosen.action === "create" ? (
-            s.currencies.length > 0 ? (
+          !chosen ? null : chosen.action === "create" ? (
+            clean ? null : complete(chosen, r) && s.currencies.length > 0 ? (
               t("importAccounts.engine.created", { currencies: s.currencies.join(", ") })
             ) : (
               t("importAccounts.action.create")
             )
-          ) : chosen.action === "skip" ? (
+          ) : !complete(chosen, r) ? null : chosen.action === "skip" ? (
             t("importAccounts.action.skip")
           ) : (
             <>
@@ -633,7 +788,9 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           )
         }
         suggested={step.suggested.has(id)}
-        variants={variantsOf(r, existing, block === null).map((v) => ({
+        line={line}
+        other={!clean || shown.length > 1 ? t("importAccounts.engine.other") : null}
+        variants={(clean ? [] : variantsOf(r, existing, block === null)).map((v) => ({
           key: v.account?.id ?? "create",
           label: v.account ? (
             <>
@@ -651,14 +808,51 @@ export function AccountsStep({ batchId }: { batchId: string }) {
         }))}
         manual={manual.has(id)}
         onManual={setOpen}
+        balance={creating ? <div className="imp-card-balance">{balances}</div> : null}
         decision={view.cells.decision}
       >
-        {onlyCard(fileId) === id
-          ? questions.filter((q) => q.fileId === fileId).map((q) => question(q, 4))
-          : null}
+        {asks.map((q) => question(q, 4))}
       </AccountCard>
     );
   };
+  // IMP-08@main-flows FR 22: an account whose currency is picked is made too; the one new account of an empty space
+  // is named by its currency in the footer.
+  const given = counted
+    .filter((x) => picks.has(x.id) && currencyUnknown(x.row))
+    .map((x) => ({ ...x, choice: choices.get(x.id) ?? x.choice }));
+  const made = createdCount(counted) + given.length;
+  const lacking =
+    lackingCount(counted) + given.filter((x) => Object.keys(x.choice.balances ?? {}).length === 0).length;
+  const news = clean
+    ? counted.filter(
+        (x) =>
+          (choices.get(x.id) ?? x.choice).action === "create" &&
+          (!currencyUnknown(x.row) || askedCurrency(x) !== undefined),
+      )
+    : [];
+  const only = news.length === 1 && shown.length === 1 && isCard(news[0]!) ? news[0]! : null;
+  // A currency the card still asks is never named before the pick.
+  const asking = only ? askedCurrency(only) : undefined;
+  const onlyCode = asking !== undefined ? asking : only?.currencies.length === 1 ? only.currencies[0]! : null;
+  const unchosen = shown.filter((s) => !complete(choices.get(s.id), s.row) && !picks.has(s.id)).length;
+  const status = only
+    ? onlyCode
+      ? t("importAccounts.status.in", { currency: inCurrency(t, onlyCode) })
+      : t("importAccounts.status.one")
+    : made === 0
+      ? t(
+          unchosen === 0
+            ? "importAccounts.status.none"
+            : unchosen === 1
+              ? "importAccounts.status.unchosen"
+              : "importAccounts.status.unchosen.many",
+        )
+      : lacking === 0
+        ? t("importAccounts.status", { count: formatNumber(locale, String(made)) })
+        : t("importAccounts.status.lacking", {
+            count: formatNumber(locale, String(made)),
+            lacking: formatNumber(locale, String(lacking)),
+          });
   const tableRows = shown.filter((s) => !isCard(s)).map((s) => rowView(s) as TableRow);
   // The cards of each file, with its questions that no single card holds before them.
   const fileCards = [...step.engine.keys()].flatMap((fileId) => [
@@ -673,13 +867,18 @@ export function AccountsStep({ batchId }: { batchId: string }) {
 
   return (
     <div className="imp imp-accounts">
+      {went ? <Once run={arrived} /> : null}
       {head}
-      <h2 className="imp-title">{t("importAccounts.title")}</h2>
-      <p className="imp-intro">
-        {t(cards.length > 0 ? "importAccounts.engine.intro" : "importAccounts.intro", {
-          count: shown.length,
-        })}
-      </p>
+      <h2 className="imp-title">
+        {t(single ? "importAccounts.cur.question" : "importAccounts.title")}
+        {single ? <Required /> : null}
+      </h2>
+      {cards.some((s) => askedCurrency(s) !== undefined || (!clean && !choices.has(s.id))) ? (
+        <p className="ws-form-hint">{t("dialog.form.requiredHint")}</p>
+      ) : null}
+      {cards.length === 0 ? (
+        <p className="imp-intro">{t("importAccounts.intro", { count: shown.length })}</p>
+      ) : null}
 
       {block ? (
         <Banner
@@ -810,7 +1009,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           onUndo={(m) => void wallets.undo(m)}
         />
       </div>
-      <p className="imp-note">{t("importAccounts.transfers")}</p>
+      {shown.length > 1 ? <p className="imp-note">{t("importAccounts.transfers")}</p> : null}
 
       {edited && editedFact ? (
         <CurrencyDialog
@@ -821,32 +1020,25 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           hints={edited.row.currencyHints}
           spaceCurrency={step.spaceCurrency}
           onPreview={(choice) => step.previewCurrency(edited.id, choice)}
-          onApply={(choice) => step.applyCurrency(edited.id, choice)}
+          onApply={async (choice) => {
+            const out = await step.applyCurrency(edited.id, choice);
+            // What the person said in the search replaces the card picked before it.
+            if (out.ok) setPicked((old) => new Map([...old].filter(([id]) => id !== edited.id)));
+            return out;
+          }}
           onClose={() => setEditing(null)}
         />
       ) : null}
       <WizardBar
         onBack={back}
-        status={
-          made === 0
-            ? t("importAccounts.status.none")
-            : lacking === 0
-              ? t("importAccounts.status", { count: formatNumber(locale, String(made)) })
-              : t("importAccounts.status.lacking", {
-                  count: formatNumber(locale, String(made)),
-                  lacking: formatNumber(locale, String(lacking)),
-                })
-        }
+        status={status}
         primary={{
           label: t("import.footer.nextTo", {
             step: (row.find((r) => r.id === next)?.label ?? "").toLocaleLowerCase(locale),
           }),
-          onClick: () =>
-            step.parseUnread
-              ? step.refresh()
-              : void step.leave(() => window.location.assign(stepHref(batchId, next))),
+          onClick: onNext,
           disabled: blocked,
-          loading: step.regrouping,
+          loading: step.regrouping || going,
           reason,
         }}
       />

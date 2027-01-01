@@ -820,9 +820,30 @@ describe("BUD-02@poc i) «Бюджет»", () => {
     });
     await screen.findByRole("table");
     const card = document.querySelector<HTMLElement>("[data-plan-region='income']")!;
-    expect(plain(card.textContent)).toContain("з 0 €");
+    expect(plain(card.textContent)).toContain("без плану");
+    expect(plain(card.textContent)).not.toContain("з 0 €");
     // A category without a plan is not counted in «план виконано».
     expect(plain(card.textContent)).not.toContain("план виконано");
+  });
+
+  it("BUD-02@poc FR 9: one caption says what the percent is, only while a row has a share", async () => {
+    const caption = "Відсоток — частка від усього доходу";
+    open();
+    await screen.findByRole("table");
+    const card = () => document.querySelector<HTMLElement>("[data-plan-region='income']")!;
+    expect(within(card()).getAllByText(caption)).toHaveLength(1);
+    cleanup();
+    open({
+      "GET /v1/budget/periods/2026-11": {
+        status: 200,
+        body: period({
+          incomeCategories: [{ categoryId: SALARY.id, plan: money("500.00"), actual: money("0.00") }],
+        }),
+      },
+    });
+    await screen.findByRole("table");
+    expect(card().querySelector(".bud-income-share")).toBeNull();
+    expect(within(card()).queryByText(caption)).toBeNull();
   });
 
   it("BUD-02@poc FR 7: every limited row has «…» with «Перейменувати», «Прибрати з бюджету» and «Видалити категорію»; a row of «Поза планом» has no «Прибрати з бюджету»", async () => {

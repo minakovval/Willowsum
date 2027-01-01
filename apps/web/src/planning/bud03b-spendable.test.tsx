@@ -254,7 +254,7 @@ describe("BUD-03@poc b) S-121, JRN-05 FR 1: the card «Можна витрати
     expect(fake.calls.filter((c) => c.path === "/v1/budget/periods/2026-11/spendable")).toHaveLength(1);
   });
 
-  it("BUD-03@poc FR 15: the mini breakdown has the five rows with their sums — «Дохід», «Витрачено», «Регулярні платежі», «Цілі», «Обов’язкові»", async () => {
+  it("BUD-03@poc FR 15: the mini breakdown has the five rows with their sums — «Дохід», «Витрачено», «Регулярні платежі», «Цілі», «Обов’язкові: ще потрібно»", async () => {
     await open();
     const rows = [...region().querySelectorAll(".bud-spend-mini > div")].map((r) => plain(r.textContent));
     expect(rows).toEqual([
@@ -262,7 +262,7 @@ describe("BUD-03@poc b) S-121, JRN-05 FR 1: the card «Можна витрати
       "Витрачено−2 300 €",
       "Регулярні платежі−1 900 €",
       "Цілі−500 €",
-      "Обов’язкові0 €",
+      "Обов’язкові: ще потрібно0 €",
     ]);
   });
 
@@ -276,6 +276,16 @@ describe("BUD-03@poc b) S-121, JRN-05 FR 1: the card «Можна витрати
     expect(plain(card().getByTestId("spendable-amount").textContent)).toBe("90 €");
     expect(plain(region().textContent)).toContain("90 € на день");
     expect(plain(region().textContent)).toContain("1 день, з сьогоднішнім");
+  });
+
+  it("BUD-03@poc FR 4: «·» stands between the daily limit and the days, stays on the limit’s line and is not read aloud", async () => {
+    await open();
+    const line = region().querySelector(".bud-spend-daily")!;
+    const dot = line.querySelector("[aria-hidden='true']")!;
+    // A no-break space before the dot: a wrapped line never starts with it.
+    expect(dot.textContent).toBe("\u00a0·");
+    expect(dot.previousElementSibling?.tagName).toBe("STRONG");
+    expect(plain(line.textContent)).toContain("на день · 19 днів");
   });
 
   it("BUD-03@poc FR 4: a negative sum without overspend shows «−» and a daily limit of 0 as the API gives them", async () => {

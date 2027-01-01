@@ -651,15 +651,47 @@ describe("ENG-05@engine FR 2, FR 3: a code in a sum column's name reaches «Ра
     expect(fields.currency ?? null).toBeNull();
   });
 
+  it("ENG-05@engine FR 3: the one hint comes with the column's name, and the purchases are counted by currency", async () => {
+    const { fields } = await fieldsOf(headed('"Card currency amount, (UAH)"', "Operation amount"));
+    expect(fields.currencyHintColumn).toBe("Card currency amount, (UAH)");
+    expect(fields.purchaseCurrencies).toEqual([
+      { currency: "UAH", count: 6 },
+      { currency: "EUR", count: 2 },
+    ]);
+  });
+
   it("ENG-05@engine FR 2: names of two currencies give both, the purchase's last", async () => {
     const { fields } = await fieldsOf(headed("Card currency amount (UAH)", "Transaction amount (EUR)"));
     expect(fields.currencyHints).toEqual(["UAH", "EUR"]);
+    expect(fields).not.toHaveProperty("currencyHintColumn");
   });
 
   it("ENG-05@engine FR 3: a sign in the name of the sum column is offered first and read into no row", async () => {
     const { row, fields } = await fieldsOf(headed('"Card currency amount, ₴"', "Operation amount"));
     expect(row.currency).toBeNull();
     expect(fields).toMatchObject({ currencyBasis: "unknown", currencyHints: ["UAH"] });
+  });
+
+  it("ENG-05@engine FR 3: a sign names no column to propose by, and a code that another column's sign contradicts neither", async () => {
+    const sign = await fieldsOf(headed('"Card currency amount, ₴"', "Operation amount"));
+    expect(sign.fields.currencyHintsShown).toEqual(["UAH"]);
+    expect(sign.fields).not.toHaveProperty("currencyHintColumn");
+    const both = await fieldsOf(headed('"Card currency amount, €"', '"Operation amount, (UAH)"'));
+    expect(both.fields.currencyHints).toEqual(["UAH"]);
+    expect(both.fields).not.toHaveProperty("currencyHintColumn");
+  });
+
+  it("ENG-05@engine FR 3: a code in a column's name is no sign", async () => {
+    const { fields } = await fieldsOf(headed('"Card currency amount, (UAH)"', "Operation amount"));
+    expect(fields).not.toHaveProperty("currencyHintsShown");
+  });
+
+  it("IMP-08@main-flows FR 22: the purchases of a file of several accounts are counted for none of them", async () => {
+    const w = await world(headed('"Card currency amount, (UAH)"', "Operation amount"));
+    const [row] = accountRows(await w.tx.reviews(BATCH), await w.tx.decisions(BATCH));
+    const two = [row!, { ...row! }];
+    const readings = await currencyReadings(w.tx, async (_purpose, sealed) => sealed, BATCH, two, []);
+    for (const one of two) expect(readings.get(one)).not.toHaveProperty("purchaseCurrencies");
   });
 
   it("ENG-05@engine FR 3: names that print no code give no hint", async () => {

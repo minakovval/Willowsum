@@ -4,7 +4,7 @@ import type { AccountRow } from "./accountsApi.ts";
 import { pluralForm, type Shown } from "./accountsModel.ts";
 
 /**
- * IMP-08@main-flows FR 21 (IMP-08@import FR 22): what a row of several files of one account says — how many files and
+ * IMP-08@main-flows FR 21: what a row of several files of one account says — how many files and
  * years, why they are one, the days no file covers — and the offer to join files the system is not sure about.
  */
 type Reason = NonNullable<AccountRow["offer"]>["reasons"][number];
