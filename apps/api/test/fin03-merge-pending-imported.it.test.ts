@@ -269,6 +269,14 @@ const fingerprintOf = async (id: string) =>
     )
   ).rows[0]!.sheet_fingerprint;
 
+const manualFieldsOf = async (id: string) =>
+  (
+    await db.owner.query<{ manual_fields: string[] }>(
+      `SELECT manual_fields::text[] AS manual_fields FROM transactions.transactions WHERE id = $1`,
+      [id],
+    )
+  ).rows[0]!.manual_fields;
+
 /** 100,00 EUR, the bank's −30,00 EUR «Очікує» (100,00) and its «Проведена» a day later (70,00). */
 async function twoOfBank(extra: Parameters<typeof imported>[5] = {}) {
   const space = await newSpace();
@@ -467,23 +475,216 @@ describe("FIN-03@poc FR 24: «Об'єднати» of the bank's «Очікує»
     expect(await tagsOf(space, posted)).toEqual(["синтетичний-тег"]);
   });
 
+  for (const side of ["pending", "posted"] as const)
+    it(`FIN-03@poc FR 24: called on the ${side} one — the name and description typed on the pending one stay; «Роз'єднати» gives the bank's description back`, async () => {
+      const { space, pending, posted } = await twoOfBank();
+      const typed = { counterparty: "Синтетична назва", description: "синтетичний опис" };
+      await ok(space, "PATCH", `/v1/transactions/${pending}`, typed);
+      expect((await merge(space, pending, posted, side)).statusCode).toBe(200);
+      await runWorker(space.householdId);
+      expect(await get(space, posted)).toMatchObject(typed);
+      expect(await manualFieldsOf(posted)).toEqual(["counterparty", "description"]);
+
+      await ok(space, "DELETE", `/v1/transactions/${posted}/merge`);
+      await runWorker(space.householdId);
+      // The bank's name is not stored apart from the row: the typed one stays (a limit of «Роз'єднати»).
+      expect(await get(space, posted)).toMatchObject({
+        counterparty: "Синтетична назва",
+        description: "SYNTH CAFE *0001",
+      });
+      expect(await manualFieldsOf(posted)).toEqual(["counterparty"]);
+      expect(await get(space, pending)).toMatchObject(typed);
+    });
+
+  it("FIN-03@poc FR 24: a name and description typed on the posted one win over the pending one's", async () => {
+    const { space, pending, posted } = await twoOfBank();
+    const own = { counterparty: "Своя назва", description: "свій опис" };
+    await ok(space, "PATCH", `/v1/transactions/${pending}`, {
+      counterparty: "Синтетична назва",
+      description: "синтетичний опис",
+    });
+    await ok(space, "PATCH", `/v1/transactions/${posted}`, own);
+    expect((await merge(space, pending, posted, "pending")).statusCode).toBe(200);
+    expect(await get(space, posted)).toMatchObject(own);
+    await ok(space, "DELETE", `/v1/transactions/${posted}/merge`);
+    expect(await get(space, posted)).toMatchObject(own);
+  });
+
+  it("FIN-03@poc EC3: «Роз'єднати» takes the carried values off even after the posted one's status was changed", async () => {
+    const { space, pending, posted } = await twoOfBank();
+    await workOn(space, pending);
+    await ok(space, "PATCH", `/v1/transactions/${pending}`, { description: "синтетичний опис" });
+    expect((await merge(space, pending, posted, "pending")).statusCode).toBe(200);
+    await runWorker(space.householdId);
+    await ok(space, "PATCH", `/v1/transactions/${posted}`, { status: "pending" });
+    await ok(space, "DELETE", `/v1/transactions/${posted}/merge`);
+    await runWorker(space.householdId);
+    expect(await get(space, posted)).toMatchObject({
+      note: null,
+      oneOff: false,
+      tags: [],
+      description: "SYNTH CAFE *0001",
+    });
+    expect(await categoryOf(space, posted)).toMatchObject({ categoryId: null, source: "none" });
+  });
+
+  it("FIN-03@poc EC3: two «Очікує» merged — «Роз'єднати» keeps the kept one's own values", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "100.00");
+    const first = await pendingImported(space, a, "-30.00", "2026-10-10");
+    const second = await pendingImported(space, a, "-30.00", "2026-10-10");
+    for (const id of [first, second]) {
+      await workOn(space, id);
+      await ok(space, "PATCH", `/v1/transactions/${id}`, { description: "однаковий опис" });
+    }
+    await ok(space, "POST", `/v1/transactions/${first}/merge`, { duplicateId: second });
+    await runWorker(space.householdId);
+    await ok(space, "DELETE", `/v1/transactions/${first}/merge`);
+    await runWorker(space.householdId);
+    expect(await get(space, first)).toMatchObject({
+      note: "синтетична нотатка",
+      oneOff: true,
+      description: "однаковий опис",
+    });
+    expect(await tagsOf(space, first)).toEqual(["синтетичний-тег"]);
+    expect(await categoryOf(space, first)).toMatchObject({ source: "manual" });
+  });
+
+  it("FIN-03@poc EC3: two «Очікує» in one «Проведена» — giving back one keeps what the other, still merged, has too", async () => {
+    const { space, a, pending, posted } = await twoOfBank();
+    const other = await pendingImported(space, a, "-30.00", "2026-10-09");
+    for (const id of [pending, other]) {
+      await workOn(space, id);
+      await ok(space, "PATCH", `/v1/transactions/${id}`, { description: "однаковий опис" });
+      await ok(space, "POST", `/v1/transactions/${posted}/merge`, { duplicateId: id });
+      await runWorker(space.householdId);
+    }
+    const carried = { note: "синтетична нотатка", oneOff: true, description: "однаковий опис" };
+    await ok(space, "DELETE", `/v1/transactions/${pending}/merge`);
+    await runWorker(space.householdId);
+    expect(await get(space, posted)).toMatchObject(carried);
+    expect(await tagsOf(space, posted)).toEqual(["синтетичний-тег"]);
+    await ok(space, "DELETE", `/v1/transactions/${posted}/merge`);
+    await runWorker(space.householdId);
+    expect(await get(space, posted)).toMatchObject({
+      note: null,
+      oneOff: false,
+      tags: [],
+      description: "SYNTH CAFE *0001",
+    });
+  });
+
+  const manyTags = (prefix: string, count: number) =>
+    Array.from({ length: count }, (_, i) => `${prefix}-${i}`);
+  const tag = (space: Space, id: string, tags: string[]) =>
+    ok(space, "PATCH", `/v1/transactions/${id}/attributes`, { tags });
+
+  for (const side of ["pending", "posted"] as const) {
+    it(`FIN-03@main-flows FR 4: more than 20 tags together, called on the ${side} one — refused (too_many), nothing written`, async () => {
+      const { space, a, pending, posted } = await twoOfBank();
+      await tag(space, pending, manyTags("тег-очікує", 11));
+      await tag(space, posted, manyTags("тег-проведена", 10));
+      const before = [await get(space, pending), await get(space, posted)];
+      const res = await merge(space, pending, posted, side);
+      expect(res.statusCode, res.body).toBe(400);
+      expect(res.json().errors).toEqual([
+        expect.objectContaining({
+          path: side === "pending" ? "transactionId" : "duplicateId",
+          issue: "too_many",
+        }),
+      ]);
+      expect([await get(space, pending), await get(space, posted)]).toEqual(before);
+      expect(await balance(space, a)).toBe("70");
+    });
+
+    it(`FIN-03@main-flows FR 4: a manual one and the bank's with more than 20 tags together, called on the ${side === "pending" ? "manual" : "bank's"} one — refused (too_many)`, async () => {
+      const space = await newSpace();
+      const a = await createAccount(space, "100.00");
+      const res0 = await call(space, "POST", "/v1/transactions", {
+        accountId: a,
+        amount: { amount: "-30.00", currency: "EUR" },
+        date: "2026-10-10",
+        counterparty: "Синтетична кав'ярня",
+      });
+      expect(res0.statusCode, res0.body).toBe(201);
+      const hand = res0.json().id as string;
+      await runWorker(space.householdId);
+      const bank = await imported(space, a, "-30.00", "2026-10-11");
+      await tag(space, hand, manyTags("тег-ручна", 11));
+      await tag(space, bank, manyTags("тег-банк", 10));
+      const res = await merge(space, hand, bank, side);
+      expect(res.statusCode, res.body).toBe(400);
+      expect(res.json().errors).toEqual([
+        expect.objectContaining({
+          path: side === "pending" ? "transactionId" : "duplicateId",
+          issue: "too_many",
+        }),
+      ]);
+      expect(await get(space, hand)).toMatchObject({ hidden: false, mergedInto: null });
+      expect((await get(space, bank)).tags).toHaveLength(10);
+    });
+  }
+
+  it("FIN-03@main-flows FR 4: exactly 20 tags together (one the same) are merged", async () => {
+    const { space, pending, posted } = await twoOfBank();
+    await tag(space, pending, [...manyTags("тег-очікує", 10), "спільний"]);
+    await tag(space, posted, [...manyTags("тег-проведена", 9), "спільний"]);
+    expect((await merge(space, pending, posted, "pending")).statusCode).toBe(200);
+    expect((await get(space, posted)).tags).toHaveLength(20);
+  });
+
+  it("FIN-03@poc FR 20: what went over and came back is in the posted one's audit", async () => {
+    const { space, pending, posted } = await twoOfBank();
+    await workOn(space, pending);
+    const fields = async () =>
+      (await audit.entriesFor(space.householdId, { type: "transactions.transaction", id: posted }))
+        .filter((e) => e.action === "update")
+        .map((e) => e.changes.map((c) => c.field).sort());
+    await ok(space, "POST", `/v1/transactions/${pending}/merge`, { duplicateId: posted });
+    await runWorker(space.householdId);
+    expect(await fields()).toEqual([["note", "oneOff", "tags"]]);
+    await ok(space, "DELETE", `/v1/transactions/${posted}/merge`);
+    await runWorker(space.householdId);
+    expect(await fields()).toEqual([
+      ["note", "oneOff", "tags"],
+      ["note", "oneOff", "tags"],
+    ]);
+  });
+
   it("FIN-03@poc FR 24: a viewer, a scoped member and another space are refused; nothing changes", async () => {
     const { space, a, pending, posted } = await twoOfBank();
     const stranger = await newSpace();
-    for (const principal of [
-      { userId: space.accountId, householdId: space.householdId, role: "viewer" as const },
-      { userId: space.accountId, householdId: space.householdId, role: "editor" as const, scoped: true },
-      { userId: stranger.accountId, householdId: stranger.householdId },
-    ]) {
-      const res = await app.inject({
-        method: "POST",
-        url: `/v1/transactions/${pending}/merge`,
-        headers: { origin: WEB, "content-type": "application/json", ...principalHeader(principal) },
-        payload: JSON.stringify({ duplicateId: posted }),
-      });
-      expect([403, 404], res.body).toContain(res.statusCode);
+    const strangerAccount = await createAccount(stranger, "100.00");
+    const own = await pendingImported(stranger, strangerAccount, "-30.00", "2026-10-10");
+    for (const [principal, status] of [
+      [{ userId: space.accountId, householdId: space.householdId, role: "viewer" as const }, 403],
+      [
+        { userId: space.accountId, householdId: space.householdId, role: "editor" as const, scoped: true },
+        403,
+      ],
+      [{ userId: stranger.accountId, householdId: stranger.householdId }, 404],
+    ] as const)
+      for (const [id, duplicateId] of [
+        [pending, posted],
+        [posted, pending],
+      ]) {
+        const res = await app.inject({
+          method: "POST",
+          url: `/v1/transactions/${id}/merge`,
+          headers: { origin: WEB, "content-type": "application/json", ...principalHeader(principal) },
+          payload: JSON.stringify({ duplicateId }),
+        });
+        expect(res.statusCode, res.body).toBe(status);
+      }
+    for (const duplicateId of [pending, posted]) {
+      const res = await call(stranger, "POST", `/v1/transactions/${own}/merge`, { duplicateId });
+      expect(res.statusCode, res.body).toBe(400);
+      expect(res.json().errors).toEqual([
+        expect.objectContaining({ path: "duplicateId", issue: "not_found" }),
+      ]);
     }
     expect(await get(space, pending)).toMatchObject({ hidden: false, mergedInto: null });
+    expect(await get(space, posted)).toMatchObject({ hidden: false, mergedInto: null });
     expect(await balance(space, a)).toBe("70");
   });
 });

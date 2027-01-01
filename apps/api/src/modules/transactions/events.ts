@@ -54,7 +54,8 @@ export type TransactionImportMerged = z.infer<typeof transactionImportMerged.sch
 
 /**
  * «Роз'єднати» of a manual transaction (`duplicateId`) merged into the bank's (`transactionId`) — FIN-03@PoC FR 11, edge
- * case 4 (owner, 2026-11-28, question 1 — a); also of the bank's «Очікує» one merged into its «Проведена» (FR 24). Written
+ * case 4 (owner, 2026-11-28, question 1 — a); also of any imported one merged into the bank's (the «Очікує» one, FR 24;
+ * nothing carried — nothing is taken off). Written
  * to the outbox in the transaction of the unmerge. Module categorization takes the category the bank's transaction took
  * from the duplicate at the merge off it again, unless it changed since. `mergeVersion` — the duplicate's row version
  * the unmerge wrote. Identifiers only.

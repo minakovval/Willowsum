@@ -291,7 +291,9 @@ function stored(r: Row, parts: readonly PartRow[], transfer: TransferLink | null
         ? null
         : { state: r.one_sided, evidence: r.one_sided_evidence ?? [] },
     // IMP-01 FR 16: only an imported row the bank marked has one.
-    ...(r.bank_status ? { bankStatus: r.bank_status, bankDescription: r.bank_description ?? null } : {}),
+    ...(r.bank_status ? { bankStatus: r.bank_status } : {}),
+    // The bank's own text of an imported row; only when there is one.
+    ...(r.bank_description ? { bankDescription: r.bank_description } : {}),
     // NFR-05@import FR 7: the fields a person changed on an imported row; only when there are any.
     ...(r.manual_fields && r.manual_fields.length > 0
       ? { manualFields: manualFieldList(r.manual_fields) }

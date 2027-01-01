@@ -60,8 +60,8 @@ export interface StoredTransaction {
    */
   readonly bankStatus?: "processing" | "failed";
   /**
-   * IMP-01 FR 16: the bank's text as imported, read with `bankStatus` only (so a replaced «в обробці» one tells the
-   * person's own text from the bank's); absent otherwise.
+   * The bank's description as imported, so the person's own text is told from it (IMP-01 FR 16) and given back by
+   * «Роз'єднати» (FIN-03@poc FR 24). Absent — the bank gave none, or a manual one.
    */
   readonly bankDescription?: string | null;
   /**
