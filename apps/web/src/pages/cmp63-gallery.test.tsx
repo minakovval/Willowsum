@@ -34,7 +34,7 @@ describe("DS-24@ui-base: gallery templates", () => {
     expect(screen.getAllByRole("group", { name: "Параметри простору" }).length).toBe(1);
     expect(screen.getByText("Не вказано")).toBeTruthy();
     expect(screen.getByText("Змінити може лише власник простору")).toBeTruthy();
-    expect(screen.getAllByRole("heading", { name: "Додайте першу ціль" }).length).toBe(2);
+    expect(screen.getAllByRole("heading", { name: "Цілей ще немає" }).length).toBe(2);
     expect(screen.getAllByRole("button", { name: "Нова ціль" }).length).toBe(1);
   });
 });

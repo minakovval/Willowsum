@@ -199,6 +199,7 @@ export function DataList(p: DataListProps) {
           })}
         </FilterBar>
       ) : null}
+      {p.savedViews ? <SavedViewsBar controller={p.savedViews} state={state} unsaved={unsaved} /> : null}
     </ListToolbar>
   );
 
@@ -222,7 +223,6 @@ export function DataList(p: DataListProps) {
   return (
     <section className="ws-datalist" aria-label={p.label} aria-busy={loading || undefined} ref={listRef}>
       {toolbar}
-      {p.savedViews ? <SavedViewsBar controller={p.savedViews} state={state} unsaved={unsaved} /> : null}
       {p.dropped && p.dropped.length > 0 ? (
         <Banner
           tone="warning"

@@ -23,7 +23,7 @@
 
 .flow-body {
   display: grid;
-  gap: var(--ws-space-4);
+  gap: var(--ws-gutter);
   min-inline-size: 0;
 }
 
@@ -82,7 +82,7 @@
 
 .flow-main {
   display: grid;
-  gap: var(--ws-space-4);
+  gap: var(--ws-gutter);
   min-inline-size: 0;
 }
 

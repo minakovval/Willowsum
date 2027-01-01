@@ -122,7 +122,7 @@ describe("GRID-04@poc page grids of «Планування»", () => {
       "projection",
     ]);
     release();
-    await screen.findByRole("heading", { level: 2, name: "Додайте першу ціль" });
+    await screen.findByRole("heading", { level: 2, name: "Цілей ще немає" });
   });
 
   it("GRID-04@poc FR 1, FR 3, FR 5: spans of 4, 8 and 12 columns apply from Expanded (1024 px); below it a region takes the whole width", () => {
@@ -145,9 +145,9 @@ describe("GRID-04@poc page grids of «Планування»", () => {
     expect(region.textContent).toContain("Бюджет показує, скільки можна витратити до кінця місяця");
   });
 
-  it("GRID-04@poc EC2: without goals the page shows one empty state «Додайте першу ціль» on the whole width, with no grid of regions and no empty cards", async () => {
+  it("GRID-04@poc EC2: without goals the page shows one empty state «Цілей ще немає» on the whole width, with no grid of regions and no empty cards", async () => {
     renderAt("#/planning/goals", noGoals());
-    const title = await screen.findByRole("heading", { level: 2, name: "Додайте першу ціль" });
+    const title = await screen.findByRole("heading", { level: 2, name: "Цілей ще немає" });
     const empty = title.closest("section")!;
     expect(empty.textContent).toContain("Відкладайте на подорож, покупку чи подушку безпеки");
     expect(empty.closest("[data-plan-region]")).toBeNull();

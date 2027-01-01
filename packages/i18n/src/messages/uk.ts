@@ -238,7 +238,7 @@ export const uk = {
     "Накопичувальний рахунок для великих витрат усієї родини на рік наперед і ще Супердовгеслововбезпробілівщоневлазитьвжоднийрядок і ще трохи тексту, щоб не вмістилося у два рядки",
   "gallery.templates.empty": "Порожній стан на всю ширину",
   "gallery.templates.emptyNoRights": "Порожній стан без права на дію",
-  "gallery.templates.emptyTitle": "Додайте першу ціль",
+  "gallery.templates.emptyTitle": "Цілей ще немає",
   "gallery.templates.emptyText":
     "Відкладайте на подорож, покупку чи подушку безпеки — побачите, скільки вже зібрано і чи встигаєте до дати.",
   "gallery.templates.emptyAction": "Нова ціль",
@@ -1635,7 +1635,7 @@ export const uk = {
   "planning.budget.toolbar": "Керування списком",
   "planning.budget.resetFilters": "Скинути фільтри",
   "planning.budget.noMatch": "За цими фільтрами категорій немає",
-  "planning.goals.empty.title": "Додайте першу ціль",
+  "planning.goals.empty.title": "Цілей ще немає",
   "planning.goals.empty.body":
     "Відкладайте на подорож, покупку чи подушку безпеки — побачите, скільки вже зібрано і чи встигаєте до дати.",
   "planning.goals.summary.one": "{count} активна ціль",

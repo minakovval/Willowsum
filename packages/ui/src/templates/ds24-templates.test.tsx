@@ -227,13 +227,13 @@ describe("DS-24@ui-base FR 1: empty state and tokens", () => {
   it("DS-24@ui-base FR 1: the empty state template has icon, heading, text and the action only when allowed", () => {
     render(
       <EmptyState
-        title="Додайте першу ціль"
+        title="Цілей ще немає"
         text="Пояснення"
         icon="goals"
         primary={{ label: "Нова ціль", allowed: false }}
       />,
     );
-    expect(screen.getByRole("heading", { name: "Додайте першу ціль" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Цілей ще немає" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Нова ціль" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Нова ціль" })).toBeNull();
   });
