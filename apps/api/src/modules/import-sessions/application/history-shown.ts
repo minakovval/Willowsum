@@ -4,9 +4,10 @@ import { maskText } from "./mask-text.ts";
 
 /**
  * ENG-05@engine AC 15: a history file's read as the screen, the answers and the derivation see it — an account value,
- * a value of the transfer or operation-type column and a category show no full account or card number. Two values of
- * the file never become one: the second with the same mask gets « (2)», the next « (3)», in the order of the file
- * (all its rows, so a label does not depend on which rows are skipped). An answer and its check speak these labels.
+ * a value of the transfer or operation-type column and a category show no full account or card number. Two accounts
+ * and two values of the transfer or operation-type column never become one: the second with the same mask gets « (2)»,
+ * the next « (3)», in the order of the file (all its rows, so a label does not depend on which rows are skipped). Two
+ * categories (or subcategories) with one mask become one. An answer and its check speak these labels.
  */
 export interface ShownHistory {
   readonly parsed: HistoryParse;

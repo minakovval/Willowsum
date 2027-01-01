@@ -814,16 +814,6 @@ const decode = <T>(plain: Uint8Array): T => JSON.parse(new TextDecoder().decode(
 
 /** The review step's data (FR 5): the batch, its read and, once confirmed, the answers. EC9: open for 30 days. */
 export async function historyViewOf(tx: HistoryTx, open: Open, batchId: string): Promise<HistoryView> {
-  const { batch, parse, parsed, answers } = await readHistory(tx, open, batchId);
-  return { batch, parse, parsed, answers };
-}
-
-/** `historyViewOf` with the labelling of its values (null until read). */
-async function readHistory(
-  tx: HistoryTx,
-  open: Open,
-  batchId: string,
-): Promise<HistoryView & { readonly shown: ShownHistory | null }> {
   const batch = await tx.findBatch(batchId);
   const parse = batch ? await tx.historyParse(batchId) : null;
   if (!batch || !parse) throw new BatchNotFoundError();
@@ -846,7 +836,6 @@ async function readHistory(
     parse,
     parsed: shown?.parsed ?? null,
     answers: answers && shown ? shownAnswers(answers, shown) : answers,
-    shown,
   };
 }
 
@@ -882,12 +871,13 @@ export async function confirmHistoryFile(
 ): Promise<Handed<HistoryView>> {
   const locked = await tx.lockBatch(batchId);
   if (!locked) throw new BatchNotFoundError();
-  const { parse, parsed, shown } = await readHistory(tx, ports.open, batchId);
+  const { parse, parsed } = await historyViewOf(tx, ports.open, batchId);
   if (parse.confirmedAt) throw new HistoryConfirmed();
-  if (parse.parseId !== input.parseId || locked.state !== "parsed" || !parsed || !shown)
+  if (parse.parseId !== input.parseId || locked.state !== "parsed" || !parsed)
     throw new BatchStateErrorFor(locked.state);
   if (parsed.missing.length > 0) throw new HistoryNotReady(parsed.missing);
-  const kinds = (input.operationKinds ?? []).map((k) => ({ ...k, value: shown.mark(k.value) }));
+  // ENG-05 AC 15: the request speaks the labels only. Translating a raw value would let it test a guessed number.
+  const kinds = input.operationKinds ?? [];
   const typeValues = new Set((parsed.operationTypes?.values ?? []).map((v) => v.value));
   kinds.forEach((k, i) => {
     if (!typeValues.has(k.value) || kinds.findIndex((x) => x.value === k.value) !== i)
@@ -896,8 +886,7 @@ export async function confirmHistoryFile(
   const rows = historyRowsOf(parsed, kinds);
   const known = new Set(parsed.transfers.values.map((v) => v.value));
   const transferValues =
-    input.transferValues?.map(shown.mark) ??
-    (kinds.length > 0 ? transfersOf(parsed, kinds) : suggestedTransfers(parsed));
+    input.transferValues ?? (kinds.length > 0 ? transfersOf(parsed, kinds) : suggestedTransfers(parsed));
   transferValues.forEach((v, i) => {
     if (!known.has(v)) throw new HistoryAnswerRefused("transferValues", i);
   });
@@ -912,7 +901,7 @@ export async function confirmHistoryFile(
   }
   const { read, summary } = action ? classifyRows(rows, new Set(transferValues), action) : marked;
   const accountsInFile = new Set(read.flatMap((r) => (r.account === null ? [] : [r.account])));
-  const accounts = (input.accounts ?? []).map((a) => ({ ...a, value: shown.account(a.value) }));
+  const accounts = input.accounts ?? [];
   accounts.forEach((a, i) => {
     if (!accountsInFile.has(a.value) || accounts.findIndex((b) => b.value === a.value) !== i)
       throw new HistoryAnswerRefused("accounts", i);

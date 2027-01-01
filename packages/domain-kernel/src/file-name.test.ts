@@ -10,6 +10,12 @@ describe("shortFileName", () => {
     ["4111-1111-1111-1111_2024-01-01.csv", "…1111_2024-01-01.csv"],
     ["26001234567890", "…7890"],
     ["a.26001234567890", "a.…7890"],
+    // Groups in parentheses are no copy suffix while the number goes on.
+    ["4111111 (1) 111111 (1) 1.csv", "…1111.csv"],
+    // The copy suffix a browser adds is not a part of the number.
+    ["4111111111111111 (2).csv", "…1111 (2).csv"],
+    ["statement_UA213223130000026007233566001 (1).csv", "statement_UA…6001 (1).csv"],
+    ["vypyska_26001234567890 (1).csv", "vypyska_…7890 (1).csv"],
     ["vypyska-zhovten 2024.csv", "vypyska-zhovten 2024.csv"],
     ["statement_2024-01-01_2024-02-01.csv", "statement_2024-01-01_2024-02-01.csv"],
     ["0b0c9a52-1111-2222-3333-444455556666.csv", "0b0c9a52-1111-2222-3333-444455556666.csv"],

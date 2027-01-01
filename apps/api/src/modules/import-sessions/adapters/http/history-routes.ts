@@ -526,7 +526,7 @@ export function presentRecognition(
       ? {
           variants: parsed.dateSource.variants.map((v) => ({
             columns: [...v.columns],
-            headers: [...v.headers],
+            headers: v.headers.map((h) => maskText(h)),
             rows: v.rows,
             examples: v.examples.map((e) => ({
               cells: maskCells(e.cells),
@@ -541,7 +541,7 @@ export function presentRecognition(
       : null,
     amountColumn: parsed.amountColumn
       ? {
-          variants: parsed.amountColumn.variants.map((v) => ({ ...v })),
+          variants: parsed.amountColumn.variants.map((v) => ({ ...v, header: maskText(v.header) })),
           system: parsed.amountColumn.system,
           chosen: parsed.amountColumn.chosen,
           user: parsed.amountColumn.user,

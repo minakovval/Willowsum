@@ -221,10 +221,39 @@ describe("ENG-05@engine AC 15: a file's name holds no full account or card numbe
       ]);
     const detail = await call(space, "GET", `/v1/import/batches/${batchId}`);
     expect(detail.json().fileList[0].fileName).toBe("vypyska …7890.csv");
+    // The original downloaded by its signed link carries the shortened name too (sec2981).
+    const { rows } = await db.owner.query<{ id: string }>(
+      "SELECT id FROM file_storage.files WHERE household_id = $1",
+      [space.householdId],
+    );
+    const { token } = await files.link(space.householdId, rows[0]!.id);
+    const { headers: sent } = await files.open(space.householdId, token);
+    expect(sent["content-disposition"]).toContain(encodeURIComponent("vypyska …7890.csv"));
+    expect(sent["content-disposition"]).not.toMatch(FULL);
   });
 });
 
 describe("ENG-05@engine AC 15: a history file's screen shows no full account or card number", () => {
+  it("ENG-05@engine AC 15: a full number in the confirmation is refused alike whether or not the file holds it", async () => {
+    const space = await newSpace();
+    const { batchId, view } = await history(space, "istoriya.csv");
+    const refusal = async (answers: object) => {
+      const url = `/v1/import/history-files/${batchId}/confirm`;
+      const res = await call(space, "POST", url, { parseId: view.parseId, ...answers });
+      expect(res.statusCode, res.body).toBeGreaterThanOrEqual(400);
+      expect(res.statusCode, res.body).toBeLessThan(500);
+      return { ...res.json(), supportId: null };
+    };
+    // The guess first, a value of no file second: the refused index must not tell the two guesses apart.
+    const absent = "4999999999999999";
+    const accounts = (card: string) => ({
+      accounts: [card, "немає"].map((value) => ({ value, accountId: null })),
+    });
+    const transfers = (card: string) => ({ transferValues: [`Переказ на картку ${card}`, "немає"] });
+    for (const answers of [accounts, transfers])
+      expect(await refusal(answers(CARD_A))).toEqual(await refusal(answers(absent)));
+  });
+
   it("ENG-05@engine AC 15: the name, the accounts, the categories, the tags and the transfer values; two accounts with one ending stay two to the end", async () => {
     const space = await newSpace();
     const { batchId, uploadBody, body, view } = await history(space, `istoriya ${ACCOUNT}.csv`);

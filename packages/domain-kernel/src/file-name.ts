@@ -7,8 +7,12 @@ export const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 // A full date (with its time when written together) or a month of a year, not glued to other digits.
 const DATE =
   /(?<!\d)(?:\d{4}([-._ ])\d{2}\1\d{2}|\d{2}([-._ ])\d{2}\2\d{4}|(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?:[ _T-]?(?:[01]\d|2[0-3])[0-5]\d[0-5]\d)?|(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])20\d\d|(?:19|20)\d\d[-._](?:0[1-9]|1[0-2])|(?:0[1-9]|1[0-2])[-._](?:19|20)\d\d|(?:19|20)\d\d(?:0[1-9]|1[0-2]))(?!\d)/g;
+// A browser's copy suffix « (1)»: it ends a number only when no more of it follows — a last year or date may.
+const COPY = String.raw`[^\p{L}\p{Nd}]{0,2}\(\p{Nd}{1,2}\)`;
+const LAST = String.raw`(?:(?:19|20)\d\d(?!\d)|${DATE.source})(?![^\p{L}\p{Nd}]{0,3}\p{Nd})`;
+const MORE = String.raw`[^\p{L}\p{Nd}]{0,3}(?!${LAST})\p{Nd}`;
 // Digits in one group or several, as a number is written.
-const NUMBER = /\p{Nd}(?:[^\p{L}\p{Nd}]{0,3}\p{Nd})*/gu;
+const NUMBER = new RegExp(String.raw`\p{Nd}(?:(?!${COPY}(?!${MORE}))[^\p{L}\p{Nd}]{0,3}\p{Nd})*`, "gu");
 const YEARS = /^(?:(?:19|20)\d\d(?!\d)[^\p{L}\p{Nd}]*)+|(?:[^\p{L}\p{Nd}]*(?<!\d)(?:19|20)\d\d)+$/gu;
 const digits = (text: string): string => text.replace(/\P{Nd}/gu, "");
 
