@@ -156,7 +156,7 @@ describe("ACC-04@poc web session", () => {
       await Promise.resolve();
     });
     expect(refreshes(calls)).toBe(0);
-    expect(heading()).toBe("Бюджет");
+    await waitFor(() => expect(heading()).toBe("Вхід"));
   });
 
   it("ACC-04@poc FR 2, AC2: unsaved form data are lost at the end and no draft is kept; after signing in the form is empty", async () => {
@@ -356,5 +356,209 @@ describe("ACC-04@poc FR 1: the refresh survives leaving the page (NFR-01 FR 12, 
     await waitFor(() => expect(sent.some((r) => r.call === "POST /v1/session/refresh")).toBe(true));
     expect(sent.filter((r) => r.keepalive).map((r) => r.call)).toEqual(["POST /v1/session/refresh"]);
     expect(sent.filter((r) => r.call === "GET /v1/session" && r.keepalive)).toEqual([]);
+  });
+});
+
+describe("ACC-04@poc AC1: an inner page opened without a valid session (defect #2947)", () => {
+  const NO_SESSION = problem(401, "UNAUTHENTICATED");
+  const LIST = "#/money/transactions";
+  const flush = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  /** A request of the page itself, outside the session routes. */
+  const pageRequest = (client: ReturnType<typeof fakeApi>["client"]) =>
+    act(async () => {
+      await client.GET("/v1/profile");
+    });
+  /** An answer a test releases when it wants. */
+  function held() {
+    let release!: (reply: Reply) => void;
+    const reply = new Promise<Reply>((resolve) => (release = resolve));
+    return { handler: () => reply, release };
+  }
+  function expectPlainSignIn() {
+    expect(heading()).toBe("Вхід");
+    expect(window.location.hash).toBe("#/login");
+    expect(screen.queryByText(/Сесію завершено/)).toBeNull();
+  }
+
+  for (const strict of [false, true])
+    it(`ACC-04@poc AC1: no sign-in marker, the page's list answers 401 — «Вхід» opens with no reason, once${strict ? " (StrictMode)" : ""}`, async () => {
+      localStorage.removeItem(SIGNED_IN_KEY);
+      const { client, calls } = fakeApi({
+        "GET /v1/session": NO_SESSION,
+        "GET /v1/transactions": NO_SESSION,
+        "GET /v1/profile": NO_SESSION,
+      });
+      renderAt(LIST, client, { strict });
+      await waitFor(() => expectPlainSignIn());
+      const n = calls.length;
+      await flush();
+      expect(calls.length).toBe(n);
+      // The keeper's one confirmation, and the grid's own read of whose sort it is (transactions/sortStore.ts).
+      if (!strict) expect(sessionReads(calls)).toBe(2);
+      expect(refreshes(calls)).toBe(0);
+      // A tab that never had a session tells the other tabs nothing.
+      expect(localStorage.getItem(SESSION_END_KEY)).toBeNull();
+    });
+
+  it("ACC-04@poc AC1: a marker left over and no session — the page's own check opens «Вхід» without telling other tabs", async () => {
+    const { client } = fakeApi({ "GET /v1/session": NO_SESSION });
+    renderAt("#/planning/budget", client);
+    await waitFor(() => expectPlainSignIn());
+    expect(localStorage.getItem(SIGNED_IN_KEY)).toBeNull();
+    expect(localStorage.getItem(SESSION_END_KEY)).toBeNull();
+  });
+
+  it("ACC-04@poc AC1: a tab that had a session and gets 401 opens «Вхід» and tells the other tabs", async () => {
+    let gone = false;
+    const { client } = fakeApi({
+      "GET /v1/session": () => (gone ? NO_SESSION : SESSION_OK),
+      "GET /v1/profile": () => (gone ? NO_SESSION : SESSION_OK),
+    });
+    renderAt("#/planning/budget", client);
+    await waitFor(() => expect(heading()).toBe("Бюджет"));
+    await flush();
+    gone = true;
+    await pageRequest(client);
+    await waitFor(() => expectPlainSignIn());
+    expect(JSON.parse(localStorage.getItem(SESSION_END_KEY)!)).toMatchObject({ reason: "expired" });
+  });
+
+  it("ACC-04@poc AC1: a 401 while the session is alive keeps the page; the next check waits for the gap", async () => {
+    localStorage.removeItem(SIGNED_IN_KEY);
+    const { client, calls } = fakeApi({ "GET /v1/session": SESSION_OK, "GET /v1/profile": NO_SESSION });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderAt("#/planning/budget", client);
+    await waitFor(() => expect(sessionReads(calls)).toBe(1));
+    await flush();
+    await pageRequest(client);
+    await flush();
+    expect(sessionReads(calls)).toBe(1);
+    expect(heading()).toBe("Бюджет");
+    await act(async () => {
+      vi.advanceTimersByTime(REFRESH_GAP_MS);
+    });
+    await waitFor(() => expect(sessionReads(calls)).toBe(2));
+    expect(heading()).toBe("Бюджет");
+  });
+
+  it("ACC-04@poc AC1: many 401 answers at once give one confirmation", async () => {
+    localStorage.removeItem(SIGNED_IN_KEY);
+    const session = held();
+    const { client, calls } = fakeApi({ "GET /v1/session": session.handler, "GET /v1/profile": NO_SESSION });
+    renderAt("#/planning/budget", client);
+    await waitFor(() => expect(heading()).toBe("Бюджет"));
+    await act(async () => {
+      await Promise.all([1, 2, 3, 4, 5].map(() => client.GET("/v1/profile")));
+    });
+    expect(sessionReads(calls)).toBe(1);
+    await act(async () => session.release(NO_SESSION));
+    await waitFor(() => expectPlainSignIn());
+    expect(sessionReads(calls)).toBe(1);
+  });
+
+  it("ACC-04@poc AC1: no marker and the server says the session ended for idleness — «Вхід» gives that reason", async () => {
+    localStorage.removeItem(SIGNED_IN_KEY);
+    const { client } = fakeApi({ "GET /v1/session": ended("idle"), "GET /v1/transactions": ended("idle") });
+    renderAt(LIST, client);
+    await screen.findByText(/Сесію завершено через бездіяльність/);
+    expect(heading()).toBe("Вхід");
+  });
+
+  it("ACC-04@poc AC1: a confirmation that cannot answer (network, 404, 503, 599) changes nothing", async () => {
+    localStorage.removeItem(SIGNED_IN_KEY);
+    const replies: (Reply | undefined)[] = [
+      "network",
+      problem(404, "NOT_FOUND"),
+      problem(503, "MODULE_UNAVAILABLE"),
+      { status: 599 },
+    ];
+    for (const reply of replies) {
+      const { client, calls } = fakeApi({
+        "GET /v1/session": reply!,
+        "GET /v1/profile": NO_SESSION,
+      });
+      const view = renderAt("#/planning/budget", client);
+      await waitFor(() => expect(sessionReads(calls)).toBe(1));
+      await flush();
+      expect(heading()).toBe("Бюджет");
+      view.unmount();
+      resetAuthState();
+    }
+  });
+
+  it("ACC-04@poc AC1: a 401 that arrives before the page keeps the session is not lost", async () => {
+    localStorage.removeItem(SIGNED_IN_KEY);
+    for (const strict of [false, true]) {
+      const { client } = fakeApi({ "GET /v1/session": NO_SESSION, "GET /v1/profile": NO_SESSION });
+      await client.GET("/v1/profile");
+      // The page's own requests answer 599 here: only the earlier 401 can start the check.
+      const { client: page } = fakeApi({ "GET /v1/session": NO_SESSION });
+      const view = renderAt("#/planning/budget", page, { strict });
+      await waitFor(() => expectPlainSignIn());
+      view.unmount();
+      resetAuthState();
+    }
+  });
+
+  it("ACC-04@poc AC1: sign-in, sign-up, reset and «Це був не я» are not redirected; a wrong password checks nothing", async () => {
+    localStorage.removeItem(SIGNED_IN_KEY);
+    const { client, calls } = fakeApi({
+      "POST /v1/sessions": problem(401, "INVALID_CREDENTIALS"),
+      "GET /v1/profile": NO_SESSION,
+    });
+    for (const hash of ["#/signup", "#/password/reset", "#/not-me", "#/login"]) {
+      const view = renderAt(hash, client);
+      await pageRequest(client);
+      await flush();
+      expect(window.location.hash).toBe(hash);
+      if (hash !== "#/login") view.unmount();
+    }
+    fireEvent.change(screen.getByRole("textbox", { name: /^Пошта/ }), {
+      target: { value: "olena@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Пароль/, { selector: "input" }), {
+      target: { value: "wrong horse battery" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Увійти/ }));
+    await screen.findByRole("alert");
+    expect(window.location.hash).toBe("#/login");
+    expect(calls.filter((c) => c.path === "/v1/session")).toEqual([]);
+  });
+
+  it("ACC-04@poc AC1: a late 401 of a request sent before signing in does not throw the person out", async () => {
+    localStorage.removeItem(SIGNED_IN_KEY);
+    const late = held();
+    const { client, calls } = fakeApi({
+      "GET /v1/profile": late.handler,
+      "POST /v1/sessions": { status: 200, body: { status: "signed-in" } },
+      "GET /v1/session": SESSION_OK,
+    });
+    renderAt("#/login", client);
+    const early = client.GET("/v1/profile");
+    fireEvent.change(screen.getByRole("textbox", { name: /^Пошта/ }), {
+      target: { value: "olena@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Пароль/, { selector: "input" }), {
+      target: { value: "correct horse battery" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Увійти/ }));
+    await waitFor(() => expect(window.location.hash).not.toContain("/login"));
+    await waitFor(() => expect(sessionReads(calls)).toBe(1));
+    await flush();
+    const start = window.location.hash;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await act(async () => {
+      late.release(NO_SESSION);
+      await early;
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(REFRESH_GAP_MS);
+    });
+    await waitFor(() => expect(sessionReads(calls)).toBe(2));
+    await flush();
+    expect(window.location.hash).toBe(start);
   });
 });
