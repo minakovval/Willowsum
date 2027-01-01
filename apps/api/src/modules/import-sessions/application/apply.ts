@@ -1575,7 +1575,7 @@ export async function applyBatch(
   });
   const inBalance = new Set<string>();
   // What the finish records; set by the write's plan, so only when this request planned the rows.
-  let planned: FinishPlan | undefined;
+  let finishing: FinishPlan | undefined;
   let counts: ImportCounts;
   try {
     counts = (
@@ -1877,8 +1877,8 @@ export async function applyBatch(
           counted["failed"] = prepared.reduce((n, p) => n + p.failed, 0);
           counted["files"] = prepared.length;
           // Kept before the write commits, so it is there whenever the rows are.
-          planned = finishPlan(checked, prepared, pendingOutsideBalance, inBalance);
-          const plan = planned;
+          finishing = finishPlan(checked, prepared, pendingOutsideBalance, inBalance);
+          const plan = finishing;
           await ports.run((tx) => tx.saveFinish(batchId, attemptId, plan));
           return checkedResult({ counts: counted }).counts;
         },
@@ -1893,13 +1893,13 @@ export async function applyBatch(
     if (!settled) throw error;
     counts = settled;
     // This request's plan was not written.
-    planned = undefined;
+    finishing = undefined;
   }
 
   // IMP-17 FR 3, FR 4: each file's closing balance and the user's choice are kept with the batch and queued in the
   // transaction that ends the apply (statements.ts), so a rollback of the apply leaves no job and a crash after the
   // commit loses none. An earlier try wrote the rows: what it kept, never judged again from the account it changed.
-  let plan = planned;
+  let plan = finishing;
   if (!plan) {
     const kept = (await ports.run((tx) => tx.application(batchId)))?.result;
     plan = kept?.finish;
@@ -1907,7 +1907,7 @@ export async function applyBatch(
       // Nothing kept (started by an earlier version): made now, with what that try planned.
       for (const key of kept?.inBalance ?? []) inBalance.add(key);
       plan = finishPlan(checked, prepared, pendingOutsideBalance, inBalance);
-    }
+    } else plan = await withoutOvertaken(plan, ports.statementState);
   }
   const { statements, balances } = plan;
 
@@ -2277,6 +2277,38 @@ function finishPlan(
   };
 }
 
+/**
+ * IMP-17@engine FR 6: a kept plan is finished later than it was judged. A file's balance is left out when its account has
+ * newer data by now (a newer file, the person's own correction or operation): it never overwrites them. That is every
+ * «update», whoever chose it, and the opening balance the server took from the file for an account the batch made.
+ */
+async function withoutOvertaken(plan: FinishPlan, read: ApplyPorts["statementState"]): Promise<FinishPlan> {
+  if (!read) return plan;
+  const auto = new Set(plan.chosen.flatMap((c) => (c.choice === "update" ? [c.fileId] : [])));
+  const overtaken = new Set<string>();
+  const stale = new Set<BalanceToSet>();
+  for (const s of plan.statements) {
+    // A typed balance is not the file's: set as before.
+    const own = auto.has(s.batchFileId)
+      ? plan.balances.find(
+          (b) => b.accountId === s.accountId && b.currency === s.currency && b.amount === s.closing,
+        )
+      : undefined;
+    if (s.choice !== "update" && !own) continue;
+    const state = await read(s.accountId, s.currency);
+    if ((state?.latest ?? "") <= s.end) continue;
+    overtaken.add(s.batchFileId);
+    if (own) stale.add(own);
+  }
+  if (overtaken.size === 0) return plan;
+  return {
+    ...plan,
+    statements: plan.statements.filter((s) => s.choice !== "update" || !overtaken.has(s.batchFileId)),
+    balances: plan.balances.filter((b) => !stale.has(b)),
+    chosen: plan.chosen.map((c) => (overtaken.has(c.fileId) ? { ...c, choice: "keep" as const } : c)),
+  };
+}
+
 /** The accounts the batch makes that no balance was given for (a count of the result, FR 8: the balance is incomplete). */
 export function withoutBalance(
   creates: readonly AccountToCreate[],
@@ -2380,7 +2412,7 @@ export async function ownSourcesOf(
  */
 export async function recoverStuckApplications(
   deps: Deps,
-  ports: Pick<ApplyPorts, "run" | "settle"> & {
+  ports: Pick<ApplyPorts, "run" | "settle" | "statementState"> & {
     /** Issue #1653 item 1: the balance ports for the person who applied (module accounts); absent — none are set. */
     readonly balances?: (
       actorId: string,
@@ -2420,7 +2452,13 @@ export async function recoverStuckApplications(
         failed += 1;
         continue;
       }
-      const plan = stored.result.finish;
+      const kept = stored.result.finish;
+      // What the accounts hold now is not known: left for the next run, never set over newer data.
+      const plan = kept && (await withoutOvertaken(kept, ports.statementState).catch(() => null));
+      if (plan === null) {
+        failed += 1;
+        continue;
+      }
       const figures = plan?.balances ?? balances;
       // Issue #1653 item 1: the apply that crashed after its rows were written never set the batch's balances; the
       // recovery does (idempotent: a figure set already is corrected to itself, the earlier value kept stays the first).

@@ -221,6 +221,7 @@ beforeAll(async () => {
   };
   app = testServer(db, {
     accounts: accountsServices,
+    transactions: serverParts.transactions({}),
     importSessions: serverParts.importSessions({
       files,
       accountCreation: createAccountCreationGate({
@@ -388,6 +389,12 @@ async function chosen(space: Space, batchId: string) {
     .map((item) => item.decision ?? item)
     .filter((d) => d.kind === "balance")
     .map((d) => d.choice);
+}
+
+async function choose(space: Space, b: { batchId: string; file: string }, choice: string) {
+  const read = await call(space, "GET", `/v1/import/batches/${b.batchId}/files/${b.file}/reading`);
+  const { parseId } = read.json().reading as { parseId: string };
+  return decide(space, b.batchId, [{ kind: "balance", fileId: b.file, choice, parseId }]);
 }
 
 describe("IMP-17@engine: a mismatch and what the apply does with it", () => {
@@ -571,7 +578,7 @@ describe("IMP-17@engine: a mismatch and what the apply does with it", () => {
     expect(await chosen(space, older.batchId)).toEqual(["keep"]);
   });
 
-  it("IMP-17@engine AC9, IMP-04@main-flows FR 7: apply pressed again after a crash keeps the step judged before the rows, though a newer file was applied meanwhile", async () => {
+  it("IMP-17@engine AC9, IMP-04@main-flows FR 7: apply pressed again after a crash leaves no step when a newer file was applied meanwhile", async () => {
     const space = await newSpace();
     const first = await reviewed(space, missing("03"));
     expect((await apply(space, first.batchId)).statusCode).toBe(200);
@@ -585,6 +592,139 @@ describe("IMP-17@engine: a mismatch and what the apply does with it", () => {
     await work(space.householdId);
     const again = await apply(space, crashedOne.batchId);
     expect(again.statusCode, again.body).toBe(200);
-    expect((await steps(crashedOne.batchId)).map(({ choice }) => choice)).toEqual(["update"]);
+    expect(await steps(crashedOne.batchId)).toEqual([]);
   });
+
+  /** An account of the space that existed before the crashed apply. */
+  async function existing(space: Space): Promise<string> {
+    const first = await reviewed(space, missing("03"));
+    expect((await apply(space, first.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    const made = (await accountOfSpace(space.householdId))!;
+    await db.owner.query(`UPDATE accounts.accounts SET opened_on = '2026-01-01' WHERE id = $1`, [made]);
+    return made;
+  }
+
+  const finishes = {
+    "the daily recovery": recover,
+    "apply pressed again": async (space: Space, batchId: string) => {
+      const again = await apply(space, batchId);
+      expect(again.statusCode, again.body).toBe(200);
+    },
+  };
+
+  it.each(Object.entries(finishes))(
+    "IMP-17@engine FR 6, IMP-17@engine AC9: %s of a crashed older file never overwrites the balance a newer file set meanwhile",
+    async (_, finished) => {
+      const space = await newSpace();
+      const made = await existing(space);
+      const older = await reviewed(space, missing("05"), made);
+      await crashed(space, older.batchId);
+      const newer = await reviewed(space, missing("06"), made);
+      expect((await apply(space, newer.batchId)).statusCode).toBe(200);
+      await work(space.householdId);
+      expect(await balanceOf(space, made)).toBe(810);
+      await finished(space, older.batchId);
+      await work(space.householdId);
+      expect(await balanceOf(space, made)).toBe(810);
+      expect(await steps(older.batchId)).toEqual([]);
+      expect(await chosen(space, older.batchId)).toEqual(["keep"]);
+    },
+  );
+
+  it.each(Object.entries(finishes))(
+    "IMP-17@engine FR 6: %s of a crashed file never overwrites the balance the person set meanwhile",
+    async (_, finished) => {
+      const space = await newSpace();
+      const made = await existing(space);
+      const older = await reviewed(space, missing("05"), made);
+      await crashed(space, older.batchId);
+      await work(space.householdId);
+      const typed = await call(space, "POST", `/v1/accounts/${made}/balance`, {
+        balance: { amount: "777.00", currency: "EUR" },
+      });
+      expect(typed.statusCode, typed.body).toBe(200);
+      await work(space.householdId);
+      expect(await balanceOf(space, made)).toBe(777);
+      await finished(space, older.batchId);
+      await work(space.householdId);
+      expect(await balanceOf(space, made)).toBe(777);
+    },
+  );
+
+  it.each(Object.entries(finishes))(
+    "IMP-17@engine FR 6: %s of a crashed file that made the account leaves the balance a newer file set meanwhile",
+    async (_, finished) => {
+      const space = await newSpace();
+      const older = await reviewed(space, missing("05"));
+      await crashed(space, older.batchId);
+      const made = (await accountOfSpace(space.householdId))!;
+      await db.owner.query(`UPDATE accounts.accounts SET opened_on = '2026-01-01' WHERE id = $1`, [made]);
+      const newer = await reviewed(space, missing("06"), made);
+      expect((await apply(space, newer.batchId)).statusCode).toBe(200);
+      await work(space.householdId);
+      expect(await balanceOf(space, made)).toBe(810);
+      await finished(space, older.batchId);
+      await work(space.householdId);
+      expect(await balanceOf(space, made)).toBe(810);
+    },
+  );
+
+  it.each(Object.entries(finishes))(
+    "IMP-17@engine AC9, IMP-04@main-flows FR 7: %s of a crashed newest file still gives an existing account its balance",
+    async (_, finished) => {
+      const space = await newSpace();
+      const made = await existing(space);
+      const newest = await reviewed(space, missing("05"), made);
+      await crashed(space, newest.batchId);
+      await finished(space, newest.batchId);
+      await work(space.householdId);
+      expect(await steps(newest.batchId)).toEqual([{ choice: "update", state: "done" }]);
+      expect(await balanceOf(space, made)).toBe(810);
+    },
+  );
+
+  it.each(Object.entries(finishes))(
+    "IMP-17@engine FR 6: %s of a crashed older file leaves the balance a newer file set, though the person chose «update»",
+    async (_, finished) => {
+      const space = await newSpace();
+      const made = await existing(space);
+      const older = await reviewed(space, swapped("05"), made);
+      const said = await choose(space, older, "update");
+      expect(said.statusCode, said.body).toBe(200);
+      await crashed(space, older.batchId);
+      const newer = await reviewed(space, missing("06"), made);
+      expect((await apply(space, newer.batchId)).statusCode).toBe(200);
+      await work(space.householdId);
+      expect(await balanceOf(space, made)).toBe(810);
+      await finished(space, older.batchId);
+      await work(space.householdId);
+      expect(await balanceOf(space, made)).toBe(810);
+      expect(await steps(older.batchId)).toEqual([]);
+    },
+  );
+
+  it.each(Object.entries(finishes))(
+    "IMP-17@engine FR 6: %s of a crashed file never takes an operation the person added meanwhile into the opening balance of the account it made",
+    async (_, finished) => {
+      const space = await newSpace();
+      const older = await reviewed(space, missing("05"));
+      await crashed(space, older.batchId);
+      await work(space.householdId);
+      const made = (await accountOfSpace(space.householdId))!;
+      const added = await call(space, "POST", "/v1/transactions", {
+        accountId: made,
+        amount: { amount: "-10.00", currency: "EUR" },
+        date: "2026-11-20",
+        counterparty: "Синтетична пекарня",
+      });
+      expect(added.statusCode, added.body).toBe(201);
+      await work(space.householdId);
+      const before = await balanceOf(space, made);
+      await finished(space, older.batchId);
+      await work(space.householdId);
+      expect(await balanceOf(space, made)).toBe(before);
+      expect(await chosen(space, older.batchId)).toEqual(["keep"]);
+    },
+  );
 });

@@ -243,4 +243,54 @@ describe("IMP-17@poc FR 3: the recovery finishes with what the apply kept for it
     expect(done.set).toEqual([]);
     expect(done.chosen).toEqual([]);
   });
+
+  it.each(["the kept plan", "what the account holds"])(
+    "IMP-04@main-flows FR 7: %s cannot be read — counted as failed, left «in progress» and finished by the next run",
+    async (unread) => {
+      let down = true;
+      const finished: unknown[] = [];
+      const kept = { ...plan, statements: [{ ...plan.statements[0]!, choice: "update" as const }] };
+      const stored = {
+        batchId: "b",
+        result: { counts: {}, finish: kept },
+        appliedBy: "u",
+        appliedAt: new Date("2026-11-20T09:00:00Z"),
+        inProgress: true,
+        fromState: "parsed" as const,
+        attemptId: "a",
+      };
+      const tx = {
+        stuckApplications: async () => [stored],
+        reviews: async () => [],
+        decisions: async () => [],
+        lockBatch: async () => ({ state: "applied" }),
+        application: async () => {
+          if (down && unread === "the kept plan") throw new Error("lock wait");
+          return stored;
+        },
+        finishApplication: async (_b: string, _a: string, result: unknown) => void finished.push(result),
+        parses: async () => [],
+        enqueueHandOff: async () => {},
+        recordStatements: async () => {},
+        upsertDecision: async () => {},
+      } as unknown as ApplyBatchesTx;
+      const run = () =>
+        recoverStuckApplications(
+          { newId: () => "id", now: () => new Date("2026-11-20T10:00:00Z") },
+          {
+            run: (work) => work(tx),
+            settle: async () => ({ import: 1 }),
+            statementState: async () => {
+              if (down && unread === "what the account holds") throw new Error("lock wait");
+              return null;
+            },
+          },
+        );
+      expect((await run()).result).toEqual({ settled: 0, failed: 1 });
+      expect(finished).toEqual([]);
+      down = false;
+      expect((await run()).result).toEqual({ settled: 1, failed: 0 });
+      expect(finished).toHaveLength(1);
+    },
+  );
 });

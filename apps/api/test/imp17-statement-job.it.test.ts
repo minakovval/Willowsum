@@ -192,6 +192,8 @@ let refuseWrites = false;
 let beforeWrite: (() => Promise<void>) | null = null;
 /** The next apply's process ends after its rows are committed (step B), before the finish. */
 let crashAfterWrite = false;
+/** The next write commits, this runs, and the request is told it was refused (a request that joined the attempt wrote). */
+let refusedAfterWrite: (() => Promise<unknown>) | null = null;
 let imported: ImportedTransactions;
 const refusingWrites = (real: ImportedTransactions): ImportedTransactions => ({
   ...real,
@@ -203,6 +205,13 @@ const refusingWrites = (real: ImportedTransactions): ImportedTransactions => ({
       crashAfterWrite = false;
       await real.write(householdId, input, plan);
       throw new Error("synthetic: the process ended");
+    }
+    const joined = refusedAfterWrite;
+    refusedAfterWrite = null;
+    if (joined) {
+      await real.write(householdId, input, plan);
+      await joined();
+      throw new ImportWriteRefused("account-closed", { accountId: input.accountIds[0] ?? "" });
     }
     return refuseWrites
       ? real.write(householdId, input, async (context) => {
@@ -395,6 +404,7 @@ beforeEach(() => {
   script = [];
   refuseWrites = false;
   crashAfterWrite = false;
+  refusedAfterWrite = null;
 });
 
 describe("IMP-17@poc FR 3: the balance step is a job queued with the apply", () => {
@@ -770,5 +780,47 @@ describe("IMP-17@poc FR 3, IMP-04@main-flows FR 7: a crashed apply is finished w
     await recover(space);
     expect((await resultOf(space)).map((r) => r.in_progress)).toEqual([false]);
     expect(await steps(space.householdId)).toEqual([]);
+  });
+
+  it("IMP-04@main-flows FR 7: a write refused to this request but made by a joined one is finished with the writer's kept plan, not this request's", async () => {
+    const space = await newSpace();
+    // The writer kept another plan: no statement of its own.
+    refusedAfterWrite = () =>
+      db.owner.query(
+        `UPDATE import_sessions.batch_applications SET result = jsonb_set(result, '{finish,statements}', '[]')
+          WHERE household_id = $1`,
+        [space.householdId],
+      );
+    await appliedWithUpdate(space);
+    expect((await resultOf(space)).map((r) => r.in_progress)).toEqual([false]);
+    expect(await steps(space.householdId)).toEqual([]);
+  });
+
+  it("IMP-04@main-flows FR 7: the plan is kept only by the attempt in progress — another attempt and a finished apply take nothing", async () => {
+    const space = await newSpace();
+    const batchId = await crashedWithUpdate(space);
+    const row = async () =>
+      (
+        await db.owner.query<{ result: Record<string, unknown>; attempt_id: string }>(
+          `SELECT result, attempt_id FROM import_sessions.batch_applications WHERE batch_id = $1`,
+          [batchId],
+        )
+      ).rows[0]!;
+    const keep = (attemptId: string) =>
+      db.databases.for("import-sessions").inHousehold(space.householdId, (q) =>
+        applicationsTx(q).saveFinish(batchId, attemptId, {
+          statements: [],
+          balances: [],
+          system: "other",
+          chosen: [],
+        }),
+      );
+    const before = await row();
+    await keep(randomUUID());
+    expect(await row()).toEqual(before);
+    await recover(space);
+    const finished = await row();
+    await keep(finished.attempt_id);
+    expect(await row()).toEqual(finished);
   });
 });
