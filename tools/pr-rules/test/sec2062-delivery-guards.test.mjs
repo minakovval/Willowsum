@@ -26,7 +26,7 @@ function stepRun(text, name) {
   return out.join('\n');
 }
 
-function runCommand({ tag = 'abcdef1', id = 'ocid1.instanceagentcommand.oc1.xx-test-1.cmd1', text = '== ready', state = 'SUCCEEDED', exitCode = 0 } = {}) {
+function runCommand({ tag = 'abcdef1', request = '77-1.json', state = 'succeeded', exitCode = 0, reason = '', journal = '', extra = '' } = {}) {
   const script = stepRun(delivery(), 'Run the delivery command on the server and wait for its result');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sec2062-'));
   const bin = path.join(dir, 'bin');
@@ -34,17 +34,15 @@ function runCommand({ tag = 'abcdef1', id = 'ocid1.instanceagentcommand.oc1.xx-t
   fs.mkdirSync(bin);
   fs.mkdirSync(work, { mode: 0o700 });
   fs.writeFileSync(path.join(bin, 'sleep'), '#!/bin/sh\n', { mode: 0o755 });
-  fs.writeFileSync(path.join(work, 'id.txt'), id);
-  fs.writeFileSync(path.join(work, 'text.txt'), text);
-  fs.writeFileSync(path.join(work, 'state.txt'), state);
-  fs.writeFileSync(path.join(work, 'exit.json'), JSON.stringify(exitCode));
+  fs.writeFileSync(path.join(work, 'answer.json'), JSON.stringify({ version: 1, request, state, exit_code: exitCode, reason, journal, extra }));
   fs.writeFileSync(path.join(bin, 'curl'), `#!/usr/bin/env bash
 cat >/dev/null; out=""; url=""; a=("$@")
 for ((i=0;i<\${#a[@]};i++)); do case "\${a[i]}" in -o) out="\${a[i+1]}";; https://*) url="\${a[i]}";; esac; done
 echo "$url" >>"$CALLS"
 case "$url" in
-  */instanceAgentCommands) jq -n --rawfile i "$WORK/id.txt" '{id: $i}' >"$out";;
-  */status*) jq -n --rawfile t "$WORK/text.txt" --rawfile s "$WORK/state.txt" --slurpfile e "$WORK/exit.json" '{lifecycleState: $s, content: {exitCode: $e[0], text: $t}}' >"$out";;
+  https://token.invalid/*) echo '{"value":"aaa.bbb.ccc"}' >"$out";;
+  */o/requests/*) : >"$out";;
+  */o/results/*) cp "$WORK/answer.json" "$out";;
 esac
 printf 200
 `, { mode: 0o755 });
@@ -53,7 +51,8 @@ printf 200
   const env = {
     PATH: `${bin}:${process.env.PATH}`, CALLS: path.join(dir, 'calls'), WORK: work, RUNNER_TEMP: dir,
     GITHUB_STEP_SUMMARY: path.join(dir, 'summary'), GITHUB_OUTPUT: path.join(dir, 'output'), ACTION: 'release', TAG: tag, DIGEST: `sha256:${'a'.repeat(64)}`, OCI_REGION: 'xx-test-1',
-    OCI_DEPLOY_COMPARTMENT_ID: 'ocid1.compartment.oc1..synthetic', OCI_DEPLOY_INSTANCE_ID: 'ocid1.instance.oc1.xx-test-1.synthetic',
+    OCI_DELIVERY_NAMESPACE: 'synthetic', OCI_DELIVERY_BUCKET: 'willowsum-test-delivery', GITHUB_RUN_ID: '77', GITHUB_RUN_ATTEMPT: '1',
+    ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'synthetic', ACTIONS_ID_TOKEN_REQUEST_URL: 'https://token.invalid/oidc?v=1',
   };
   const r = spawnSync('bash', ['-c', script], { env, encoding: 'utf8' });
   const calls = fs.existsSync(env.CALLS) ? fs.readFileSync(env.CALLS, 'utf8').trim().split('\n').filter(Boolean) : [];
@@ -67,19 +66,17 @@ test('security review #2062: the command step itself refuses a malformed tag bef
   assert.deepEqual(r.calls, []);
 });
 
-test('security review #2062: a malformed Run Command id from the API is refused before it reaches a request path', () => {
-  const r = runCommand({ id: 'ocid1.instanceagentcommand.oc1.xx-test-1.cmd1/../../x' });
+test('security review #2062: a result that names another request is not taken as the result of this delivery', () => {
+  const r = runCommand({ request: '76-1.json' });
   assert.notEqual(r.status, 0);
-  assert.equal(r.calls.length, 1, 'only the create call');
+  assert.match(r.stdout, /state: no result/);
 });
 
-test('security review #2062: the stop-commands token is fresh for every run, and server output loses control characters', () => {
-  const a = runCommand({ text: 'line\r::error::x\u001b[2Kend' });
-  const b = runCommand();
-  const tok = (s) => /::stop-commands::([0-9a-f]{32})\n/.exec(s)?.[1];
-  assert.ok(tok(a.stdout) && tok(b.stdout));
-  assert.notEqual(tok(a.stdout), tok(b.stdout), 'a fixed token lets the server output end the fence');
-  assert.doesNotMatch(a.stdout, /[\r\u001b]/);
+test('security review #2062: nothing of the result beyond its checked fields reaches the log — no server text, no control characters, no workflow command', () => {
+  const r = runCommand({ extra: '::error::server-text', reason: 'x\r::warning::y\u001b[2K', journal: '::notice::z' });
+  assert.equal(r.status, 0);
+  assert.doesNotMatch(r.stdout, /server-text|::warning::|::notice::|[\r\u001b]/);
+  assert.match(r.stdout, /reason: unexpected/);
 });
 
 test('security review #2062: the approval job re-checks the digest it hands to deploy', () => {
@@ -117,13 +114,11 @@ test('security review #2062: a re-run of deploy alone (approve not re-run) still
 });
 
 test('security review #2062 (item 5): a state or exit code outside the expected values is printed as a fixed word, never as given', () => {
-  const r = runCommand({ state: 'FAILED\n::warning::injected', exitCode: '1\n::notice::injected' });
+  const r = runCommand({ state: 'failed\n::warning::injected', exitCode: '1\n::notice::injected' });
   assert.notEqual(r.status, 0, 'an unknown state fails the delivery');
-  const outside = r.stdout.replace(/::stop-commands::([0-9a-f]{32})\n[\s\S]*?\n::\1::\n/, '');
-  assert.doesNotMatch(outside, /injected/);
-  assert.match(outside, /status: unexpected/);
-  assert.match(outside, /state unexpected, exit code unexpected/);
-  const ok = runCommand({ state: 'SUCCEEDED', exitCode: 0 });
+  assert.doesNotMatch(r.stdout, /injected/);
+  assert.match(r.stdout, /state unexpected, exit code unexpected/);
+  const ok = runCommand({ state: 'succeeded', exitCode: 0 });
   assert.equal(ok.status, 0, 'the expected values still pass');
-  assert.match(ok.stdout, /status: SUCCEEDED/);
+  assert.match(ok.stdout, /state: SUCCEEDED/);
 });

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Server base of the «Старт» server (release cloud C3; NFR-01 FR1, CICD-07 FR1): Docker, automatic security updates,
-# the reverse proxy with TLS and HSTS; since C5c part 2 also the fixed delivery script of ADR-0016 and its limits for
-# the Run Command user (step 4); since C5d the application network and the proxy route to the live API slot; since #2177 the
+# the reverse proxy with TLS and HSTS; since C5c part 2 also the fixed delivery script of ADR-0016, the fetcher of approved
+# releases and its timer, and the limits of the Run Command user (step 4); since C5d the application network and the proxy route to the live API slot; since #2177 the
 # path of the application containers to PostgreSQL 16 on this server (step 3b). Run by the owner in their own SSH session, as root:  sudo bash setup.sh
 # Idempotent: every step checks first and changes only what differs; running it twice changes nothing the second time.
 # Needs no secret and no token; it reads nothing from the cloud and does not touch the SSH settings or the cloud network.
@@ -21,6 +21,7 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [ -r /etc/os-release ] && . /etc/os-release
 [ "${ID:-}" = ubuntu ] && [ "${VERSION_ID:-}" = "24.04" ] || die "tested on Ubuntu 24.04 only (found: ${PRETTY_NAME:-unknown})"
 for f in compose.yaml Caddyfile placeholder/index.html db-guard db-logins compose.app.yaml deploy watch imds-guard; do [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"; done
+for f in fetch-release willowsum-fetch-release.service willowsum-fetch-release.timer delivery.env.example; do [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"; done
 [ -f "$here/registry-login.sh" ] || die "missing $here/registry-login.sh: copy the whole infra/server folder"
 for f in logs/journald-willowsum.conf logs/log-scan logs/willowsum-log-scan.service logs/willowsum-log-scan.timer backup/alert-send; do
   [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"
@@ -248,10 +249,11 @@ else
   log "no PostgreSQL 16 cluster «main» yet: install postgresql-16, then run this script again (docs/ops/server-base.md)"
 fi
 
-# 4. Delivery (ADR-0016): the application project, the one delivery script and what the Run Command user may do.
-#    The script and its folder belong to root; the agent user (ocarun, made by the Oracle Cloud Agent when the owner
-#    enables the Run Command plugin) may run only that script with a tag and a digest (or `rollback` and a tag), is
-#    not in the docker group (equal to root) and cannot reach the instance metadata. The app is started only by the script, never here.
+# 4. Delivery (ADR-0016, variant (а)): the application project, the one delivery script and the fetcher that starts it.
+#    The server looks into its delivery bucket itself (willowsum-fetch-release.timer, about every 30 seconds) and runs
+#    only a release signed by the owner's run of delivery.yml. The Run Command user (ocarun) has no delivery rule any
+#    more (the weekly restore drill has its own, backup/setup-backup.sh), is not in the docker group (equal to root) and
+#    cannot reach the instance metadata. The app is started only by the delivery script, never here.
 log "delivery script and application project"
 command -v jq >/dev/null 2>&1 || apt-get install -y -qq jq >/dev/null
 install -d -m 0700 /opt/willowsum/app
@@ -261,24 +263,27 @@ cmp -s "$here/registry-login.sh" /opt/willowsum/registry-login.sh 2>/dev/null ||
 for f in deploy watch imds-guard; do
   cmp -s "$here/$f" "/opt/willowsum/$f" 2>/dev/null || install -o root -g root -m 0755 "$here/$f" "/opt/willowsum/$f"
 done
+cmp -s "$here/fetch-release" /opt/willowsum/fetch-release 2>/dev/null || install -o root -g root -m 0755 "$here/fetch-release" /opt/willowsum/fetch-release
 # The hook of deploy and watch: a closed event kind and the release tag to alert-send, never their free text (C8b).
 [ -f "$here/alert-hook" ] || die "missing $here/alert-hook: copy the whole infra/server folder"
 cmp -s "$here/alert-hook" /opt/willowsum/app/alert 2>/dev/null || install -o root -g root -m 0755 "$here/alert-hook" /opt/willowsum/app/alert
 chown root:root /opt/willowsum
 chmod 0755 /opt/willowsum
-sudoers="$(mktemp)"
-cat >"$sudoers" <<'CONF'
-# Willowsum (infra/server/setup.sh, ADR-0016): the Run Command user runs the delivery script with a tag and a digest
-# (a release) or with `rollback` and a tag (the manual code rollback, C5e) only.
-ocarun ALL=(root) NOPASSWD: /opt/willowsum/deploy ^[0-9a-f]{7} sha256:[0-9a-f]{64}$
-ocarun ALL=(root) NOPASSWD: /opt/willowsum/deploy ^rollback [0-9a-f]{7}$
-CONF
-visudo -cqf "$sudoers" || { rm -f "$sudoers"; die "the sudoers rule does not parse"; }
-if cmp -s "$sudoers" /etc/sudoers.d/willowsum-deploy 2>/dev/null; then rm -f "$sudoers"; else install -m 0440 "$sudoers" /etc/sudoers.d/willowsum-deploy; rm -f "$sudoers"; fi
+# The libraries that verify the request's signature, from the Ubuntu archive (no own cryptography).
+python3 -c 'import jwt, cryptography' >/dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq python3-jwt python3-cryptography >/dev/null; }
+# Where to look: written once from the example, then the owner's; empty namespace = delivery is off.
+install -d -m 0755 /etc/willowsum
+[ -f /etc/willowsum/delivery.env ] || install -o root -g root -m 0600 "$here/delivery.env.example" /etc/willowsum/delivery.env
+[ -x /opt/willowsum/bin/rclone ] || log "no rclone yet: delivery starts after backup/setup-backup.sh has run"
+for f in willowsum-fetch-release.service willowsum-fetch-release.timer; do write_if_changed "/etc/systemd/system/$f" <"$here/$f"; done
+systemctl daemon-reload
+systemctl enable --now willowsum-fetch-release.timer >/dev/null 2>&1
+# The Run Command delivery of before (ADR-0016 variant (б)) is gone, its sudoers rules with it.
+rm -f /etc/sudoers.d/willowsum-deploy
 if id -u ocarun >/dev/null 2>&1; then
   if id -nG ocarun | tr ' ' '\n' | grep -qx docker; then log "removing ocarun from the docker group"; gpasswd -d ocarun docker >/dev/null; fi
-  if sudo -l -U ocarun 2>/dev/null | grep -v '/opt/willowsum/deploy' | grep -qE 'NOPASSWD: *ALL|\(ALL( : ALL)?\) *ALL'; then
-    printf 'WARNING: another sudoers rule gives ocarun more than the delivery script. Not changed here: remove it by hand.\n' >&2
+  if sudo -l -U ocarun 2>/dev/null | grep -qE 'NOPASSWD: *ALL|\(ALL( : ALL)?\) *ALL'; then
+    printf 'WARNING: another sudoers rule lets ocarun run everything. Not changed here: remove it by hand.\n' >&2
   fi
 else
   log "no Run Command user yet (plugin off): run this script again after enabling it (browser-task-12)"

@@ -165,7 +165,7 @@ test('NFR-11@poc FR 5, FR 6: no workflow deploys or releases to an environment; 
     // image-build.yml (release cloud C5c, CICD-12@cloud FR 11) pushes the API image to the cloud registry from its push job,
     // but only when the owner starts it by hand (workflow_dispatch only): that start is the approval (owner decision
     // 2026-12-19), so a PR that changes it needs none. With any automatic trigger it would need it for these reasons.
-    // delivery.yml (release cloud C5c part 3, CICD-12@cloud FR 12) creates the Run Command of the delivery from its deploy
+    // delivery.yml (release cloud C5c part 3, CICD-12@cloud FR 12) writes the delivery request (ADR-0016 variant (а)) from its deploy
     // job in `production-deploy`, by hand only (owner decision 2026-12-19 «Лише при запуску»): the same rule as image-build.
     // drill-image.yml (CICD-12@cloud FR 11, owner decision 2026-12-21 «Конвеєр, за вашою кнопкою»): its push job, the
     // same login, by hand only.

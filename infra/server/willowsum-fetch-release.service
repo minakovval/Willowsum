@@ -1,0 +1,23 @@
+# Delivery (ADR-0016, variant (а); CICD-12@cloud FR 12): the server fetches the approved release from its bucket and
+# runs /opt/willowsum/deploy. Installed by setup.sh. Root, because deploy needs root.
+[Unit]
+Description=Willowsum: fetch and run the approved release
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/willowsum/fetch-release
+# deploy runs inside this unit: a hung delivery is stopped, and the next start answers «interrupted».
+TimeoutStartSec=20min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+# /usr, /boot and /etc read-only; deploy writes under /opt/willowsum, /run and /tmp.
+ProtectSystem=full
+# The handled run ids: root only.
+StateDirectory=willowsum-delivery
+StateDirectoryMode=0700
+# The output of deploy stays in the journal; the «Starting…» lines of systemd every 30 seconds do not.
+SyslogLevel=notice
+LogLevelMax=notice

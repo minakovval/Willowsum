@@ -1,5 +1,5 @@
-// Release cloud C5c part 2 (ADR-0016): the server side of the delivery — the one fixed script that OCI Run Command
-// may call, the application compose project, and the limits setup.sh puts on the Run Command user. Static rules and
+// Release cloud C5c part 2 (ADR-0016): the server side of the delivery — the one fixed script that fetch-release
+// calls, the application compose project, and the limits setup.sh puts on the Run Command user. Static rules and
 // the script's argument checks with a fake `id`; nothing here runs against the cloud, Docker or a server.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -46,7 +46,7 @@ test('CICD-05@cloud FR1 / ADR-0016: the delivery script takes exactly a 7-charac
   assert.match(notRoot.stderr, /run as root/);
 });
 
-test('CICD-12@cloud FR 11, CICD-05@cloud FR1: a `drill-…` tag (the restore drill image in the same repository) is never a release — the script, its sudoers rules and the delivery workflow refuse it', () => {
+test('CICD-12@cloud FR 11, CICD-05@cloud FR1: a `drill-…` tag (the restore drill image in the same repository) is never a release — the script, the fetcher and the delivery workflow refuse it', () => {
   const drill = 'drill-1234567-1';
   for (const args of [[drill, DIGEST], ['rollback', drill]]) {
     const r = runDeploy(args);
@@ -54,9 +54,10 @@ test('CICD-12@cloud FR 11, CICD-05@cloud FR1: a `drill-…` tag (the restore dri
     assert.match(r.stderr, /^ERROR: the tag/, JSON.stringify(args));
     assert.doesNotMatch(r.stderr, /UNEXPECTED/);
   }
-  const rules = [...setup.matchAll(/^ocarun ALL=\(root\) NOPASSWD: \/opt\/willowsum\/deploy \^(.+)\$$/gm)].map((m) => new RegExp(`^${m[1]}$`));
-  assert.equal(rules.length, 2);
-  for (const rule of rules) for (const args of [`${drill} ${DIGEST}`, `rollback ${drill}`]) assert.doesNotMatch(args, rule);
+  // the fetcher takes a tag only if the whole of it is 7 hex characters
+  const fetcher = read('infra/server/fetch-release');
+  assert.match(fetcher, /^TAG_RE = re\.compile\(r'\[0-9a-f\]\{7\}'\)$/m);
+  assert.match(fetcher, /not TAG_RE\.fullmatch\(tag\)/);
   // every tag check of the delivery workflow is the 7-character one
   const checks = [...read('.github/workflows/delivery.yml').matchAll(/"\$TAG" =~ (\S+)/g)].map((m) => m[1]);
   assert.ok(checks.length >= 4);
@@ -123,13 +124,11 @@ test('ARC-02 FR 1 / hardening: the application runs one image in three roles, by
   assert.match(appCode, /\/health\/ready/);
 });
 
-test('ADR-0016 point 4: setup.sh lets the Run Command user run only the delivery script with a tag and a digest (or `rollback` and a tag, C5e), keeps it out of the docker group and from the instance metadata', () => {
+test('ADR-0016 point 4: setup.sh gives the Run Command user no delivery rule any more (the delivery is fetched by the server), keeps it out of the docker group and from the instance metadata', () => {
   const body = stripShell(setup);
-  assert.match(body, /^ocarun ALL=\(root\) NOPASSWD: \/opt\/willowsum\/deploy \^\[0-9a-f\]\{7\} sha256:\[0-9a-f\]\{64\}\$$/m);
-  assert.match(body, /^ocarun ALL=\(root\) NOPASSWD: \/opt\/willowsum\/deploy \^rollback \[0-9a-f\]\{7\}\$$/m);
-  assert.equal([...body.matchAll(/NOPASSWD/g)].length, 3, 'two rules (and the check for broader ones)');
-  assert.match(body, /visudo -cqf "\$sudoers"/, 'checked before it is installed');
-  assert.match(body, /install -m 0440 "\$sudoers" \/etc\/sudoers\.d\/willowsum-deploy/);
+  assert.doesNotMatch(body, /^ocarun ALL=/m);
+  assert.equal([...body.matchAll(/NOPASSWD/g)].length, 1, 'only the check for broader rules names it');
+  assert.match(body, /^rm -f \/etc\/sudoers\.d\/willowsum-deploy$/m, 'the delivery rules of before are removed');
   assert.match(body, /install -o root -g root -m 0755 "\$here\/\$f" "\/opt\/willowsum\/\$f"/, 'root owns the script');
   assert.match(body, /gpasswd -d ocarun docker/);
   assert.match(body, /ExecStart=\/opt\/willowsum\/imds-guard/);

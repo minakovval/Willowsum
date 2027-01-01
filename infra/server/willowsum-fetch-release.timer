@@ -1,0 +1,11 @@
+# Delivery (ADR-0016): look for a new approved release about every 30 seconds.
+[Unit]
+Description=Willowsum: look for an approved release
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=30s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

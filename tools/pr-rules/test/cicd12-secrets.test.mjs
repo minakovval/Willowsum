@@ -559,9 +559,10 @@ test('CICD-12@cloud FR 11 (security review #2046): the registry token reaches do
   assert.match(lines[0], /^ {10}printf '%s' "\$token" \| docker login --username BEARER_TOKEN --password-stdin "\$host"$/);
 });
 
-// ---- CICD-12@cloud FR 12 (release cloud C5c, part 3): the delivery key and the Run Command -------------------------
+// ---- CICD-12@cloud FR 12 (release cloud C5c, part 3): the delivery key and the delivery request -------------------------
 // Owner decision 2026-12-19 «Окремий ключ для доставки»: only the deploy job of delivery.yml, in `production-deploy`
-// (main only), after the approval, gets a cloud session of its own and creates the one fixed Run Command. Structure,
+// (main only), after the approval, gets a cloud session of its own and writes the one delivery request into the bucket
+// (since 2027-01-01 the server fetches it itself, ADR-0016 variant (а)). Structure,
 // plus one run of its command step against a stub `curl` (nothing reaches a network).
 // `outputs`: the server journal line for the journal job (C5e part 2, CICD-05@cloud FR 6).
 const DEPLOY_HEAD_KEYS = ['needs', 'if', 'runs-on', 'timeout-minutes', 'environment', 'permissions', 'outputs', 'env'];
@@ -615,34 +616,40 @@ function deployRuleProblems(text) {
   if (!/^Get a delivery session/.test(nameOf(access))) p.push('deploy: the step with the secret is not the access step');
   const before = steps.slice(0, i).map(runOf).join('\n');
   for (const check of ['[[ "$TAG" =~ ^[0-9a-f]{7}$ && "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]', `[[ "$OCI_DOMAIN_URL" =~ ^${IDCS_URL} ]]`,
-    '[[ "$OCI_DEPLOY_INSTANCE_ID" =~ ^ocid1\\.instance\\.', '[[ "$OCI_DEPLOY_COMPARTMENT_ID" =~ ^ocid1\\.compartment\\.', '[[ "$OCI_REGION" =~ ^[a-z]{2}-[a-z]+-[0-9]+$ ]]'])
+    '[[ "$OCI_DELIVERY_NAMESPACE" =~ ^[a-z0-9]{1,63}$ ]]', '[[ "$OCI_DELIVERY_BUCKET" =~ ^willowsum-[a-z]+-delivery$ ]]', '[[ "$OCI_REGION" =~ ^[a-z]{2}-[a-z]+-[0-9]+$ ]]'])
     if (!before.includes(check)) p.push(`deploy: not checked before the access step: ${check.slice(0, 40)}`);
   const accessRun = runOf(access);
   const domainCheck = accessRun.indexOf(`[[ "$OCI_DOMAIN_URL" =~ ^${IDCS_URL} ]]`);
   if (domainCheck < 0 || domainCheck > accessRun.search(/\bcurl\b/)) p.push('deploy: the identity domain is not pinned before the first request');
   if (!/grant-type:token-exchange/.test(accessRun) || !/oci-upst/.test(accessRun)) p.push('deploy: the access step does not exchange the OIDC token');
-  if (/instanceAgentCommands/.test(accessRun)) p.push('deploy: the access step also calls Run Command');
+  if (/instanceAgentCommands|objectstorage/.test(accessRun)) p.push('deploy: the access step also reaches the delivery bucket or Run Command');
   const after = steps.slice(i + 1);
   if (after.length !== 2) return [...p, `deploy: ${after.length} steps after the access step, not the command and the cleanup`];
   const [command, cleanup] = after;
   const cmd = runOf(command);
   if (/\bsecrets\.|OCI_EXCHANGE_CLIENT_SECRET/.test(command)) p.push('deploy: the command step sees the secret');
-  const hostCheck = cmd.indexOf('[[ "$host" =~ ^iaas\\.[a-z]{2}-[a-z]+-[0-9]+\\.oraclecloud\\.com$ ]] || { echo "::error::');
-  if (hostCheck < 0 || hostCheck > cmd.indexOf('jq -n')) p.push('deploy: the compute host is not pinned before the first request');
-  // C5e part 2 (CICD-08@cloud FR 3): two fixed forms only — a release with the tag and digest, a rollback with the tag.
-  const args = [...cmd.matchAll(/args="([^"]*)"/g)].map((m) => m[1]);
-  if (!cmd.includes('--arg t "sudo -n /opt/willowsum/deploy $args"') || args.join('|') !== '$TAG $DIGEST|rollback $TAG')
-    p.push('deploy: the command is not the one fixed delivery script with the tag and digest (or rollback and the tag)');
-  if ((cmd.match(/\/opt\/willowsum\/deploy/g) ?? []).length !== 1) p.push('deploy: more than one server command');
+  const hostCheck = cmd.indexOf('[[ "$host" =~ ^objectstorage\\.[a-z]{2}-[a-z]+-[0-9]+\\.oraclecloud\\.com$ ]] || { echo "::error::');
+  if (hostCheck < 0 || hostCheck > cmd.search(/\bcurl\b/)) p.push('deploy: the storage host is not pinned before the first request');
+  // ADR-0016 (а): the request carries the approved action, tag and digest, signed by a token of its own whose audience
+  // names them — never the token of the Oracle exchange; it is written once, never over an existing object.
+  if (!cmd.includes('audience="willowsum-delivery/v1/$ACTION/$TAG/${DIGEST:--}"') || !cmd.includes('--data-urlencode "audience=$audience"') || /OCI_DOMAIN_URL|work\/oidc\.json/.test(cmd))
+    p.push('deploy: the request token is not bound to the action, tag and digest');
+  if (!cmd.includes(`'{version: 1, action: $a, tag: $t, digest: $d, token: .}'`) || !cmd.includes('jq -Rs --arg a "$ACTION" --arg t "$TAG" --arg d "$DIGEST"'))
+    p.push('deploy: the request does not hold exactly the approved action, tag and digest');
+  if (!cmd.includes("-H 'if-none-match: *'")) p.push('deploy: the request may overwrite an object');
+  if ((cmd.match(/call put /g) ?? []).length !== 1 || !cmd.includes('call put "$objects/requests/$name" ')) p.push('deploy: more than the one delivery request is written');
+  if (/instanceAgentCommands|\/opt\/willowsum\/deploy/.test(cmd)) p.push('deploy: reaches into the server');
   if (!/\[ "\$state" = SUCCEEDED \] && \[ "\$exit_code" = 0 \] \\\n\s*\|\| \{ echo "::error::[^"]*"; exit 1; \}/.test(cmd)) p.push('deploy: a failed delivery does not fail the job');
-  if (!/::stop-commands::\$stop/.test(cmd)) p.push('deploy: the server output is printed with workflow commands on');
+  // Of the result only checked fields are shown; the file itself never.
+  if (/\b(cat|head|tail|sed)\b[^\n]*result\.json/.test(cmd) || !cmd.includes('[[ "$line" =~ $journal_re ]] || line=""') || !cmd.includes("*) state=unexpected ;;"))
+    p.push('deploy: something of the result is shown unchecked');
   if (!/^ {8}if: always\(\)$/m.test(cleanup) || !/rm -rf "\$RUNNER_TEMP\/deploy-session"/.test(runOf(cleanup))) p.push('deploy: the session is not always removed');
   return p;
 }
 
 const deliveryText = () => workflows.find((w) => w.name === DELIVERY).text;
 
-test('CICD-12@cloud FR 12: only the deploy job, in production-deploy, manual, from main, after the approval, reads the delivery key in one access step and creates the one fixed Run Command', () => {
+test('CICD-12@cloud FR 12: only the deploy job, in production-deploy, manual, from main, after the approval, reads the delivery key in one access step and writes the one delivery request', () => {
   assert.deepEqual(deployRuleProblems(deliveryText()), []);
 });
 
@@ -669,13 +676,15 @@ test('CICD-12@cloud FR 12: the delivery rule check is not hollow — each broken
     'another secret': text.replace(/secrets\.OCI_EXCHANGE_CLIENT_SECRET \}\}/, 'secrets.OCI_STATE_SECRET_KEY }}'),
     'repository code in the deploy job': text.replace(/(      - name: Remove the delivery session)/, '      - name: Extra\n        run: node tools/release-build/index.mjs verify\n$1'),
     'no identity domain check': text.replace(/^ {10}\[\[ "\$OCI_DOMAIN_URL" =~ [^\n]*\n/gm, ''),
-    'no instance check': text.replace(/^ {10}\[\[ "\$OCI_DEPLOY_INSTANCE_ID" =~ [^\n]*\n/m, ''),
-    'no compute host check': text.replace(/^ {10}\[\[ "\$host" =~ \^iaas[^\n]*\n/m, ''),
-    'a free command': swap('--arg t "sudo -n /opt/willowsum/deploy $args"', '--arg t "$COMMAND"'),
-    'a free rollback argument': swap('args="rollback $TAG"', 'args="rollback $TAG $EXTRA"'),
+    'no bucket check': text.replace(/^ {10}\[\[ "\$OCI_DELIVERY_BUCKET" =~ [^\n]*\n/m, ''),
+    'no storage host check': text.replace(/^ {10}\[\[ "\$host" =~ \^objectstorage[^\n]*\n/m, ''),
+    'a token not bound to the content': swap('audience="willowsum-delivery/v1/$ACTION/$TAG/${DIGEST:--}"', 'audience="willowsum-delivery"'),
+    'the audience of the Oracle exchange': swap('--data-urlencode "audience=$audience"', '--data-urlencode "audience=$OCI_DOMAIN_URL"'),
+    'another digest in the request': swap('--arg d "$DIGEST"', '--arg d "$OTHER"'),
+    'an overwrite': swap("-H 'if-none-match: *' ", ''),
     'action from the run input': swap('      ACTION: ${{ needs.approve.outputs.action }}', '      ACTION: ${{ inputs.action }}'),
     'a failure passes': swap('[ "$state" = SUCCEEDED ] && [ "$exit_code" = 0 ] \\', '[ "$state" = SUCCEEDED ] || true \\'),
-    'output with workflow commands on': swap('echo "::stop-commands::$stop"', 'true'),
+    'the result printed as it is': swap('          # Only fixed words are printed.\n', '          cat "$work/result.json"\n'),
     'no cleanup': text.replace(/(      - name: Remove the delivery session\n) {8}if: always\(\)\n/, '$1'),
   };
   for (const [what, bad] of Object.entries(mutants)) {
@@ -684,7 +693,7 @@ test('CICD-12@cloud FR 12: the delivery rule check is not hollow — each broken
   }
 });
 
-test('CICD-12@cloud FR 12: no other workflow uses production-deploy, creates a Run Command or calls the server script; the exchange in delivery.yml is in the deploy job only', () => {
+test('CICD-12@cloud FR 12: no other workflow uses production-deploy, writes a delivery request or calls the server script; the exchange in delivery.yml is in the deploy job only', () => {
   for (const { name, text } of workflows) {
     const c = code(text);
     if (name === DELIVERY) {
@@ -692,15 +701,16 @@ test('CICD-12@cloud FR 12: no other workflow uses production-deploy, creates a R
       const where = (re) => Object.entries(jobs).filter(([, b]) => re.test(b)).map(([k]) => k);
       assert.deepEqual(where(/production-deploy/), [DEPLOY_JOB]);
       assert.deepEqual(where(/grant-type:token-exchange/), [DEPLOY_JOB]);
-      assert.deepEqual(where(/instanceAgentCommands/), [DEPLOY_JOB]);
+      assert.deepEqual(where(/call put |willowsum-delivery\/v1/), [DEPLOY_JOB]);
+      assert.doesNotMatch(c, /instanceAgentCommands/, 'the delivery uses no Run Command');
       continue;
     }
     if (name === DRILL) {
       // Its own environment and its own script; it never touches the delivery environment or the deploy script.
-      assert.doesNotMatch(c, /production-deploy|\/opt\/willowsum\/deploy/, name);
+      assert.doesNotMatch(c, /production-deploy|\/opt\/willowsum\/deploy|willowsum-delivery|OCI_DELIVERY/, name);
       continue;
     }
-    assert.doesNotMatch(c, /production-deploy|instanceAgentCommands|\/opt\/willowsum\/deploy/, name);
+    assert.doesNotMatch(c, /production-deploy|instanceAgentCommands|\/opt\/willowsum\/deploy|willowsum-delivery|OCI_DELIVERY/, name);
   }
 });
 
@@ -714,11 +724,14 @@ test('CICD-12@cloud FR 12: the delivery session never reaches a command line or 
   assert.match(access, /case "\$OCI_EXCHANGE_CLIENT_SECRET" in \*\[/, 'a secret that could break the curl configuration is refused');
   const command = runOf(steps.find((s) => /^Run the delivery command/.test(nameOf(s))));
   assert.doesNotMatch(command, /curl [^\n]*(-u |--user |-H "Authorization)/);
+  assert.match(command, /echo "::add-mask::\$token"/, 'the token of the request is masked');
+  assert.match(command, /printf '%s' "\$token" \| jq -Rs /, 'and goes to jq on stdin');
+  assert.doesNotMatch(command, /--arg \w+ "\$token"|echo "\$token"/);
   assert.match(command, /keyId=\\\\"ST\$%s\\\\"[^\n]*\n\s+"\$\(cat "\$work\/session\.token"\)"/, 'the session token goes to curl in its stdin configuration');
 });
 
-/** The command step's shell text, run with a stub curl that plays the compute API (no network). */
-function runCommandStep({ final, exit, action = 'release' }) {
+/** The command step's shell text, run with a stub curl that plays GitHub's token endpoint and Object Storage (no network). */
+function runCommandStep({ state, exit, action = 'release' }) {
   const step = stepsOf(jobsOf(deliveryText())[DEPLOY_JOB]).find((s) => /^Run the delivery command/.test(nameOf(s)));
   const script = runOf(step).split('\n').map((l) => l.replace(/^ {10}/, '')).join('\n');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cicd12-deploy-'));
@@ -729,11 +742,13 @@ function runCommandStep({ final, exit, action = 'release' }) {
   fs.writeFileSync(path.join(bin, 'sleep'), '#!/bin/sh\n', { mode: 0o755 });
   fs.writeFileSync(path.join(bin, 'curl'), `#!/usr/bin/env bash
 cat >/dev/null; out=""; url=""; body=""; a=("$@")
-for ((i=0;i<\${#a[@]};i++)); do case "\${a[i]}" in -o) out="\${a[i+1]}";; --data-binary) body="\${a[i+1]#@}";; https://*) url="\${a[i]}";; esac; done
+for ((i=0;i<\${#a[@]};i++)); do case "\${a[i]}" in -o) out="\${a[i+1]}";; --data-binary) body="\${a[i+1]#@}";; --data-urlencode) echo "\${a[i+1]}" >>"$AUD";; https://*) url="\${a[i]}";; esac; done
 echo "$url" >>"$CALLS"; [ -z "$body" ] || cp "$body" "$BODY"
 case "$url" in
-  */instanceAgentCommands) echo '{"id":"ocid1.instanceagentcommand.oc1.xx-test-1.cmd1"}' >"$out";;
-  */status*) printf '{"lifecycleState":"%s","content":{"exitCode":%s,"text":"== ready\\\\n::error::from the server"}}' "$FINAL" "$EXIT" >"$out";;
+  https://token.invalid/*) echo '{"value":"aaa.bbb.ccc"}' >"$out";;
+  */o/requests/*) : >"$out";;
+  */o/results/*) if [ ! -e "$BODY.polled" ]; then : >"$BODY.polled"; echo '{}' >"$out"; printf 404; exit 0; fi
+    printf '{"version":1,"request":"4242-2.json","state":"%s","exit_code":%s,"reason":"","journal":""}' "$STATE" "$EXIT" >"$out";;
 esac
 printf 200
 `, { mode: 0o755 });
@@ -741,51 +756,49 @@ printf 200
   assert.equal(key.status, 0, key.stderr);
   fs.writeFileSync(path.join(work, 'session.token'), 'synthetic-session');
   const env = {
-    PATH: `${bin}:${process.env.PATH}`, CALLS: path.join(dir, 'calls'), BODY: path.join(dir, 'body.json'), FINAL: final, EXIT: String(exit),
+    PATH: `${bin}:${process.env.PATH}`, CALLS: path.join(dir, 'calls'), BODY: path.join(dir, 'body.json'), AUD: path.join(dir, 'aud'), STATE: state, EXIT: String(exit),
     RUNNER_TEMP: dir, GITHUB_STEP_SUMMARY: path.join(dir, 'summary'), GITHUB_OUTPUT: path.join(dir, 'output'), ACTION: action, TAG: 'abcdef1',
-    DIGEST: action === 'rollback' ? '' : `sha256:${'a'.repeat(64)}`, OCI_REGION: 'xx-test-1',
-    OCI_DEPLOY_COMPARTMENT_ID: 'ocid1.compartment.oc1..synthetic', OCI_DEPLOY_INSTANCE_ID: 'ocid1.instance.oc1.xx-test-1.synthetic',
+    DIGEST: action === 'rollback' ? '' : `sha256:${'a'.repeat(64)}`, OCI_REGION: 'xx-test-1', OCI_DELIVERY_NAMESPACE: 'synthetic', OCI_DELIVERY_BUCKET: 'willowsum-test-delivery',
+    GITHUB_RUN_ID: '4242', GITHUB_RUN_ATTEMPT: '2', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'synthetic', ACTIONS_ID_TOKEN_REQUEST_URL: 'https://token.invalid/oidc?v=1',
   };
   const r = spawnSync('bash', ['-c', script], { env, encoding: 'utf8' });
   const read1 = (f) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), 'utf8') : '');
-  const result = { status: r.status, stdout: r.stdout, stderr: r.stderr, calls: read1('calls').trim().split('\n'), body: read1('body.json'), summary: read1('summary') };
+  const result = { status: r.status, stdout: r.stdout, stderr: r.stderr, calls: read1('calls').trim().split('\n'), body: read1('body.json'), audience: read1('aud'), summary: read1('summary') };
   fs.rmSync(dir, { recursive: true });
   return result;
 }
 
-test('CICD-12@cloud FR 12: the deploy job sends exactly the fixed command with the approved tag and digest to the one instance, only to the compute host of the region, and reports the result', () => {
-  const ok = runCommandStep({ final: 'SUCCEEDED', exit: 0 });
+test('CICD-12@cloud FR 12: the deploy job writes exactly one signed request with the approved tag and digest into the delivery bucket, only at the storage host of the region, and reports the result', () => {
+  const ok = runCommandStep({ state: 'succeeded', exit: 0 });
   assert.equal(ok.status, 0, ok.stderr);
-  const body = JSON.parse(ok.body);
-  assert.deepEqual(body.content.source, { sourceType: 'TEXT', text: `sudo -n /opt/willowsum/deploy abcdef1 sha256:${'a'.repeat(64)}` });
-  assert.deepEqual(body.target, { instanceId: 'ocid1.instance.oc1.xx-test-1.synthetic' });
-  assert.equal(body.compartmentId, 'ocid1.compartment.oc1..synthetic');
-  for (const url of ok.calls) assert.match(url, /^https:\/\/iaas\.xx-test-1\.oraclecloud\.com\/20180530\/instanceAgentCommands(\/ocid1\.instanceagentcommand\.oc1\.xx-test-1\.cmd1\/status\?instanceId=ocid1\.instance\.oc1\.xx-test-1\.synthetic)?$/);
+  assert.deepEqual(JSON.parse(ok.body), { version: 1, action: 'release', tag: 'abcdef1', digest: `sha256:${'a'.repeat(64)}`, token: 'aaa.bbb.ccc' });
+  assert.equal(ok.audience, `audience=willowsum-delivery/v1/release/abcdef1/sha256:${'a'.repeat(64)}\n`);
+  const o = 'https://objectstorage.xx-test-1.oraclecloud.com/n/synthetic/b/willowsum-test-delivery/o';
+  assert.deepEqual(ok.calls, ['https://token.invalid/oidc?v=1', `${o}/requests/4242-2.json`, `${o}/results/4242-2.json`, `${o}/results/4242-2.json`], '404 is «not yet»');
   assert.match(ok.summary, /state: SUCCEEDED, exit code: 0/);
-  assert.match(ok.stdout, /::stop-commands::([0-9a-f]{32})\n== ready\n::error::from the server\n::\1::/, 'the server output cannot issue workflow commands');
-  const failed = runCommandStep({ final: 'FAILED', exit: 1 });
+  const failed = runCommandStep({ state: 'failed', exit: 1 });
   assert.equal(failed.status, 1);
   assert.match(failed.stdout, /::error::the delivery did not succeed \(state FAILED, exit code 1\)/);
-  const nonzero = runCommandStep({ final: 'SUCCEEDED', exit: 3 });
+  const nonzero = runCommandStep({ state: 'succeeded', exit: 3 });
   assert.equal(nonzero.status, 1, 'a non-zero exit code fails the job');
   // C5e part 2 (CICD-08@cloud FR 3): the rollback is the second fixed form, with the tag and no digest.
-  const back = runCommandStep({ final: 'SUCCEEDED', exit: 0, action: 'rollback' });
+  const back = runCommandStep({ state: 'succeeded', exit: 0, action: 'rollback' });
   assert.equal(back.status, 0, back.stderr);
-  assert.deepEqual(JSON.parse(back.body).content.source, { sourceType: 'TEXT', text: 'sudo -n /opt/willowsum/deploy rollback abcdef1' });
+  assert.deepEqual(JSON.parse(back.body), { version: 1, action: 'rollback', tag: 'abcdef1', digest: '', token: 'aaa.bbb.ccc' });
+  assert.equal(back.audience, 'audience=willowsum-delivery/v1/rollback/abcdef1/-\n');
 });
 
-test('CICD-12@cloud FR 12, criterion «Принципали хмари, крім принципала доставки, що мають право створювати Run Command»: only the delivery group may create a Run Command, only on the one server, off until the owner names the group', () => {
+test('CICD-12@cloud FR 12, criterion «Принципали хмари, крім принципала перевірки відновлення, що мають право створювати Run Command»: the delivery group may create no Run Command; it only writes requests and reads results of the delivery bucket, off until the owner names the group', () => {
   const tf = code(read('infra/start-owner/access.tf'));
   const policies = [...tf.matchAll(/resource "oci_identity_policy" "([a-z_]+)" \{\n([\s\S]*?)\n\}/g)].map((m) => ({ name: m[1], body: m[2] }));
   const delivery = policies.find((x) => x.name === 'delivery');
   assert.ok(delivery, 'the delivery policy exists');
   assert.match(delivery.body, /count\s+= var\.delivery_group == "" \? 0 : 1/);
   const statements = [...delivery.body.matchAll(/"(Allow [^"]+)"/g)].map((m) => m[1]);
-  assert.equal(statements.length, 1);
-  assert.match(statements[0], /^Allow group \$\{var\.delivery_group\} to manage instance-agent-command-family in \$\{local\.compartment\} where all \{target\.instance\.id = '\$\{var\.server_ocid\}', any \{/);
-  const perms = [...statements[0].matchAll(/request\.permission = '([A-Z_]+)'/g)].map((m) => m[1]).sort();
-  assert.deepEqual(perms, ['INSTANCE_AGENT_COMMAND_CREATE', 'INSTANCE_AGENT_COMMAND_EXECUTION_INSPECT', 'INSTANCE_AGENT_COMMAND_EXECUTION_READ', 'INSTANCE_AGENT_COMMAND_INSPECT', 'INSTANCE_AGENT_COMMAND_READ']);
-  assert.doesNotMatch(statements[0], /all-resources|instance-family|\btenancy\b|\*|DELETE/);
+  const object = (prefix, permission) =>
+    `Allow group \${var.delivery_group} to manage objects in \${local.compartment} where all {target.bucket.name = '\${local.bucket_delivery}', target.object.name = '${prefix}/*', any {request.permission = '${permission}'}}`;
+  // Exactly these two: no overwrite, delete, list or bucket permission.
+  assert.deepEqual(statements, [object('requests', 'OBJECT_CREATE'), object('results', 'OBJECT_READ')]);
   assert.match(delivery.body, /precondition \{\n\s+condition\s+= local\.delivery_group_key != local\.registry_push_group_key/, 'never the push group');
   // Both names are compared in one form, so 'Default'/'x' and x are the same group (review #2062 N2).
   const key = (v) => {
@@ -801,7 +814,7 @@ test('CICD-12@cloud FR 12, criterion «Принципали хмари, крім
   // Nobody else: no other policy of the owner root names Run Command creation; the server only fetches its own commands.
   // The drill policy (allowed by the changed criterion, owner decision 2026-12-20) is the one
   // more principal that starts a Run Command, only on the one server: its shape is checked in c7a-restore-drill-workflow.test.mjs.
-  for (const { name, body } of policies.filter((x) => !['delivery', 'drill'].includes(x.name))) {
+  for (const { name, body } of policies.filter((x) => x.name !== 'drill')) {
     for (const s of [...body.matchAll(/"(Allow [^"]+)"/g)].map((m) => m[1])) {
       if (!/instance-agent-command/.test(s)) continue;
       assert.equal(name, 'server', `${name}: ${s}`);
@@ -815,16 +828,14 @@ test('CICD-12@cloud FR 12, criterion «Принципали хмари, крім
     assert.doesNotMatch(code(read(`infra/start/${f}`)), /instance-agent-command|oci_identity_policy/, f);
 });
 
-test('CICD-12@cloud FR 12: the delivery and drill groups may read the one server and nothing else about instances, where the server lives', () => {
+test('CICD-12@cloud FR 12: only the drill group may read the one server, and nothing else about instances, where the server lives', () => {
   const tf = code(read('infra/start-owner/access.tf'));
   const block = /resource "oci_identity_policy" "run_command_target" \{\n([\s\S]*?)\n\}/.exec(tf)?.[1] ?? '';
-  assert.match(block, /^ {2}count\s+= var\.delivery_group == "" && var\.drill_group == "" \? 0 : 1$/m, 'off while both groups are empty');
+  assert.match(block, /^ {2}count\s+= var\.drill_group == "" \? 0 : 1$/m, 'off while the group is empty');
   assert.match(block, /^ {2}compartment_id\s+= local\.server_compartment_id$/m, 'attached to the compartment of the server');
-  // A statement exists only for a named group; verb read, type instances, always the one-server condition.
-  const statement = (g) => `"Allow group \${var.${g}} to read instances in \${local.server_scope} where target.instance.id = '\${var.server_ocid}'"`;
-  const list = (g) => `    var.${g} == "" ? [] : [\n      ${statement(g)},\n    ],\n`;
-  assert.ok(block.includes(`  statements = concat(\n${list('delivery_group')}${list('drill_group')}  )`), 'exact statements of both groups');
-  assert.equal([...block.matchAll(/"Allow /g)].length, 2);
+  // Verb read, type instances, always the one-server condition.
+  assert.ok(block.includes(`  statements = [\n    "Allow group \${var.drill_group} to read instances in \${local.server_scope} where target.instance.id = '\${var.server_ocid}'",\n  ]`), 'the exact statement');
+  assert.equal([...block.matchAll(/"Allow /g)].length, 1);
   assert.match(tf, /^ {2}server_scope = local\.server_compartment_id == var\.tenancy_ocid \? "tenancy" : "compartment id \$\{local\.server_compartment_id\}"$/m);
   assert.match(read('infra/start-owner/locals.tf'), /server_compartment_id = var\.server_compartment_ocid != "" \? var\.server_compartment_ocid : var\.tenancy_ocid/);
 });
@@ -835,8 +846,8 @@ test('CICD-12@cloud FR 12: no other statement of the owner root gives the delive
     .flatMap((n) => [...code(read(`${dir}/${n}`)).matchAll(/"(Allow [^\n]*(?:delivery|drill)_group[^\n]*)",?$/gm)].map((m) => m[1]));
   const got = all.map((s) => /^Allow group \$\{var\.(delivery|drill)_group\} to (\w+) ([\w-]+) in /.exec(s)?.slice(1).join(' ')).sort();
   assert.deepEqual(got, [
-    'delivery manage instance-agent-command-family',
-    'delivery read instances',
+    'delivery manage objects',
+    'delivery manage objects',
     'drill manage instance-agent-command-family',
     'drill read instances',
   ]);

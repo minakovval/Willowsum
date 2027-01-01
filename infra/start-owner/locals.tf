@@ -11,6 +11,7 @@ locals {
   bucket_backups        = "${local.name}-backups"
   bucket_secrets_backup = "${local.name}-secrets-backup"
   bucket_erasure_log    = "${local.name}-erasure-log"
+  bucket_delivery       = "${local.name}-delivery" # delivery.tf
 
   # The copy buckets in the second EU region (infra/start/storage.tf, copies_second_region; off by backup_region_enabled).
   bucket_backups_second_region        = "${local.name}-backups-second-region"
