@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { Money } from "@willowsum/domain-kernel";
-import { formatPercent, useI18n } from "@willowsum/i18n";
+import { formatPercent, useI18n, useT } from "@willowsum/i18n";
 import { AmountField, Field, Select, IconButton, ErrorState } from "@willowsum/ui";
 import { useStrategies, type Debt, type Strategies } from "./api.ts";
 import { formatAmount, formatMonth, money } from "./format.ts";
@@ -162,6 +162,7 @@ export function DebtsStrategy({ debts }: { debts: readonly Debt[] }) {
         <>
           <PayoffChart debts={debts} result={result} currency={currency} busy={calc.kind === "loading"} />
           <Difference result={result} currency={currency} />
+          <LeftOut debts={debts} result={result} />
         </>
       ) : null}
       {result ? <Order debts={debts} result={result} kind={kind} /> : null}
@@ -183,6 +184,19 @@ function Difference({ result, currency }: { result: Strategies; currency: string
       {a.months === s.months
         ? t("debts.strategy.diffSame", { months: String(a.months), amount })
         : t("debts.strategy.diffMonths", { avalanche: String(a.months), snowball: String(s.months), amount })}
+    </p>
+  );
+}
+
+/** FR 2: the months and the interest of both strategies are without the debts that lack terms — say which. */
+function LeftOut({ debts, result }: { debts: readonly Debt[]; result: Strategies }) {
+  const t = useT();
+  const ids = new Set(result.excluded.filter((x) => x.reason === "terms-missing").map((x) => x.accountId));
+  if (ids.size === 0) return null;
+  const names = debts.filter((d) => ids.has(d.accountId)).map((d) => d.name);
+  return (
+    <p className="ws-muted debts-small" role="note">
+      {t("debts.strategy.leftOut", { names: names.join(", ") })}
     </p>
   );
 }
