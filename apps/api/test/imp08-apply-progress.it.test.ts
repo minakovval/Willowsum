@@ -196,6 +196,12 @@ beforeAll(async () => {
     }),
   });
   await app.ready();
+  // The write is held at the row «Пауза» while the test holds the lock.
+  await db.owner.query(`
+    CREATE FUNCTION public.imp08_hold() RETURNS trigger LANGUAGE plpgsql AS
+      $$ BEGIN PERFORM pg_advisory_xact_lock(${HOLD}); RETURN NEW; END $$;
+    CREATE TRIGGER imp08_hold BEFORE INSERT ON transactions.transactions
+      FOR EACH ROW WHEN (NEW.bank_description = 'Пауза') EXECUTE FUNCTION public.imp08_hold();`);
 });
 
 afterAll(async () => {
@@ -268,14 +274,6 @@ const JANUARY = [
 ] as const;
 
 describe("IMP-08@main-flows FR 13: the progress of «Застосувати» on the batch read", () => {
-  beforeAll(async () => {
-    await db.owner.query(`
-      CREATE FUNCTION public.imp08_hold() RETURNS trigger LANGUAGE plpgsql AS
-        $$ BEGIN PERFORM pg_advisory_xact_lock(${HOLD}); RETURN NEW; END $$;
-      CREATE TRIGGER imp08_hold BEFORE INSERT ON transactions.transactions
-        FOR EACH ROW WHEN (NEW.bank_description = 'Пауза') EXECUTE FUNCTION public.imp08_hold();`);
-  });
-
   it("IMP-08@main-flows FR 13: while the rows are written the read says done of rows, duplicates done once planned; afterwards null and the counts are whole", async () => {
     const space = await newSpace();
     const other = await newSpace();
@@ -405,5 +403,131 @@ describe("IMP-08@main-flows FR 13: the progress of «Застосувати» on
     } finally {
       await db.owner.query("DROP TRIGGER imp08_fail ON import_sessions.batch_applications");
     }
+  });
+});
+
+describe("IMP-08@main-flows FR 13: «Зупинити» the running write", () => {
+  const stop = (space: Space, batchId: string, as: { role?: string; scoped?: boolean } = {}) =>
+    app.inject({
+      method: "POST",
+      url: `/v1/import/batches/${batchId}/apply/stop`,
+      headers: {
+        origin: WEB,
+        ...principalHeader({
+          userId: space.accountId,
+          householdId: space.householdId,
+          ...(as as { role?: "owner" | "admin" | "editor" | "viewer"; scoped?: boolean }),
+        }),
+      },
+    });
+  const pausing = [
+    { name: "sichen.csv", bytes: statement(JANUARY) },
+    { name: "liutyi.csv", bytes: statement([["05.02.2026", "Пауза"]]) },
+  ];
+  const stops = async (space: Space, batchId: string) =>
+    (
+      await db.owner.query<{ changes: { field: string }[] }>(
+        `SELECT changes FROM audit.entries
+          WHERE household_id = $1 AND entity_type = 'import-sessions.batch' AND entity_id = $2`,
+        [space.householdId, batchId],
+      )
+    ).rows.filter((r) => r.changes.some((c) => c.field === "apply.stop"));
+
+  it("IMP-08@main-flows FR 13, AC: stopped while writing — no transactions, the batch as before, applied again", async () => {
+    const space = await newSpace();
+    const { batchId } = await parsedBatch(space, pausing);
+    const before = (await read(space, batchId)).json().state as string;
+    const res = await held(space, batchId, async () => {
+      await progressIs(space, batchId, { done: 3, rows: 4 });
+      const first = await stop(space, batchId);
+      expect(first.statusCode, first.body).toBe(200);
+      expect(first.json()).toEqual({ stopping: true });
+      expect((await stop(space, batchId)).json()).toEqual({ stopping: true });
+      // A later save of the progress keeps the mark.
+      await save(space, batchId, (await storedResult(batchId))!.attempt_id);
+      expect((await storedResult(batchId))!.result).toMatchObject({ stop: true });
+    });
+    expect(res.statusCode, res.body).toBe(409);
+    expect(res.json().code).toBe("IMPORT_APPLY_STOPPED");
+    expect(await rowsWritten(space.householdId)).toBe(0);
+    expect(await storedResult(batchId)).toBeUndefined();
+    expect((await read(space, batchId)).json()).toMatchObject({
+      state: before,
+      applying: false,
+      applyProgress: null,
+    });
+    expect(await stops(space, batchId)).toHaveLength(1);
+
+    const again = await apply(space, batchId);
+    expect(again.statusCode, again.body).toBe(200);
+    expect(await rowsWritten(space.householdId)).toBe(4);
+    expect((await storedResult(batchId))!.result).not.toHaveProperty("stop");
+  });
+
+  it("IMP-08@main-flows FR 13: before the write and after its end a stop changes nothing", async () => {
+    const space = await newSpace();
+    const { batchId } = await parsedBatch(space, [{ name: "sichen.csv", bytes: statement(JANUARY) }]);
+    expect((await stop(space, batchId)).json()).toEqual({ stopping: false });
+    expect((await apply(space, batchId)).statusCode).toBe(200);
+    const finished = await storedResult(batchId);
+    const late = await stop(space, batchId);
+    expect(late.statusCode, late.body).toBe(200);
+    expect(late.json()).toEqual({ stopping: false });
+    expect(await storedResult(batchId)).toEqual(finished);
+    expect(await rowsWritten(space.householdId)).toBe(3);
+    expect((await read(space, batchId)).json()).toMatchObject({ state: "applied", applying: false });
+    expect(await stops(space, batchId)).toHaveLength(0);
+  });
+
+  it("IMP-08@main-flows FR 13: a stop asked of an interrupted attempt does not stop the apply that goes on with it", async () => {
+    const space = await newSpace();
+    const { batchId } = await parsedBatch(space, [
+      { name: "sichen.csv", bytes: statement([...JANUARY, ["08.01.2026", "Збій"]]) },
+    ]);
+    await db.owner.query(`
+      CREATE FUNCTION public.imp08_crash() RETURNS trigger LANGUAGE plpgsql AS
+        $$ BEGIN RAISE EXCEPTION 'synthetic'; END $$;
+      CREATE TRIGGER imp08_crash BEFORE INSERT ON transactions.transactions
+        FOR EACH ROW WHEN (NEW.bank_description = 'Збій') EXECUTE FUNCTION public.imp08_crash();`);
+    try {
+      expect((await apply(space, batchId)).statusCode).toBe(500);
+    } finally {
+      await db.owner.query("DROP TRIGGER imp08_crash ON transactions.transactions");
+    }
+    const interrupted = await storedResult(batchId);
+    expect((await stop(space, batchId)).json()).toEqual({ stopping: true });
+    const res = await apply(space, batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await rowsWritten(space.householdId)).toBe(4);
+    expect((await storedResult(batchId))!.attempt_id).toBe(interrupted!.attempt_id);
+  });
+
+  it("IMP-08@main-flows FR 13: permissions — every role, a scoped member and another household", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const { batchId } = await parsedBatch(space, pausing);
+    const res = await held(space, batchId, async () => {
+      await progressIs(space, batchId, { done: 3, rows: 4 });
+      const viewer = await stop(space, batchId, { role: "viewer" });
+      expect(viewer.statusCode, viewer.body).toBe(403);
+      for (const role of ["owner", "admin", "editor", "viewer"]) {
+        const scoped = await stop(space, batchId, { role, scoped: true });
+        expect([403, 404], scoped.body).toContain(scoped.statusCode);
+        expect(leakText(scoped.body)).not.toContain("stopping");
+      }
+      const foreign = await stop(other, batchId);
+      expect(foreign.statusCode, foreign.body).toBe(404);
+      expect(leakText(foreign.body)).not.toContain("stopping");
+      expect((await stop(other, randomUUID())).statusCode).toBe(404);
+      // None of them left the mark.
+      expect((await storedResult(batchId))!.result).not.toHaveProperty("stop");
+      for (const role of ["owner", "admin", "editor"]) {
+        const allowed = await stop(space, batchId, { role });
+        expect(allowed.statusCode, allowed.body).toBe(200);
+        expect(allowed.json()).toEqual({ stopping: true });
+      }
+    });
+    expect(res.statusCode, res.body).toBe(409);
+    expect(await rowsWritten(space.householdId)).toBe(0);
   });
 });

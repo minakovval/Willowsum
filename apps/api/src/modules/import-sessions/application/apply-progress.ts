@@ -2,7 +2,7 @@
  * IMP-08@main-flows FR 13: how far the write of a running apply is — «done of rows» rows over all its files. «Done» is
  * «handled», not «saved»: the rows are one transaction of module transactions and none is in the books until it commits.
  * The number is kept by this module's own short transactions, never awaited by the write: a slow or failed save neither
- * stops nor slows the import.
+ * stops nor slows the import. A save also answers whether the person asked to stop the write.
  */
 
 export interface ApplyProgress {
@@ -25,13 +25,15 @@ export interface FileProgress {
 export interface ProgressTracker {
   start(): void;
   file(rows: number): FileProgress;
+  /** A save so far answered that the person asked to stop. */
+  stopped(): boolean;
   /** Resolves when no save is running or waiting. */
   idle(): Promise<void>;
 }
 
 export function progressTracker(options: {
   readonly rows: number;
-  readonly save: (progress: ApplyProgress) => Promise<void>;
+  readonly save: (progress: ApplyProgress) => Promise<boolean | void>;
   readonly now: () => Date;
   readonly failed?: (error: unknown) => void;
 }): ProgressTracker {
@@ -39,6 +41,7 @@ export function progressTracker(options: {
   let done = 0;
   let base = 0;
   let savedAt: number | null = null;
+  let stop = false;
   // One save at a time: an older number never lands after a newer one, and at most one connection is taken.
   let waiting: ApplyProgress | null = null;
   let running: Promise<void> | null = null;
@@ -48,7 +51,7 @@ export function progressTracker(options: {
       const next = waiting;
       waiting = null;
       try {
-        await save(next);
+        if ((await save(next)) === true) stop = true;
       } catch (error) {
         failed?.(error);
       }
@@ -80,6 +83,7 @@ export function progressTracker(options: {
         },
       };
     },
+    stopped: () => stop,
     idle: () => running ?? Promise.resolve(),
   };
 }

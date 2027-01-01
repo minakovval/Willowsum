@@ -22,6 +22,7 @@ import {
 import {
   addFiles,
   applyBatch,
+  stopApply,
   RejectedFile,
   batchResult,
   followUpOf,
@@ -37,6 +38,7 @@ import {
   ADDED_WALLETS_MAX,
   CREATED_ACCOUNTS_MAX,
   ApplyPairsReturned,
+  ApplyStopped,
   ApplyRowsRefused,
   ApplyTooLarge,
   ReviewFilterRefused,
@@ -333,6 +335,7 @@ export function refusal(error: unknown): unknown {
       errors: [{ in: "path", path: "batchId", issue: "rows" }],
     });
   if (error instanceof ImportBusy) return new ApiProblem("RATE_LIMITED", { retryAfterS: 60 });
+  if (error instanceof ApplyStopped) return new ApiProblem("IMPORT_APPLY_STOPPED");
   if (error instanceof ApplyUnsupported)
     return new ApiProblem("IMPORT_APPLY_UNSUPPORTED", {
       errors: [{ in: "path", path: "batchId", issue: error.reason }],
@@ -2230,6 +2233,7 @@ export const applyImportBatchRoute = defineRoute({
     "IMPORT_ROWS_REFUSED",
     "IMPORT_PLAN_TOO_LARGE",
     "IMPORT_APPLY_UNSUPPORTED",
+    "IMPORT_APPLY_STOPPED",
     "ACCOUNT_CLOSED",
     "RATE_LIMITED",
   ],
@@ -2383,6 +2387,34 @@ export const applyImportBatchRoute = defineRoute({
       appliedAt: result.application.appliedAt.toISOString(),
       first: result.first,
     };
+  },
+});
+
+export const stopImportApplyRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/import/batches/{batchId}/apply/stop",
+  operationId: "stopImportApply",
+  summary:
+    "IMP-08 FR 13: stops the running write of «Застосувати»: none of the batch's transactions is added and it returns to where it was; no write running, or one that committed already, changes nothing",
+  access: WRITE,
+  request: { params: batchParams },
+  response: {
+    status: 200,
+    description: "Whether a running write was asked to stop",
+    schema: z.object({
+      /** False — nothing is being written now: nothing changed. */
+      stopping: z.boolean(),
+    }),
+  },
+  handler: async ({ params }, ctx) => {
+    owner(ctx);
+    const { deps, audit } = importSessionsServices(ctx);
+    const { result, handOffs } = await guarded(() =>
+      stopApply(deps, (work) => inSpace(ctx, (q) => work(applyTx(q))), ctx.principal.userId, params.batchId),
+    );
+    await handOffNow(audit, ctx.principal.householdId, handOffs);
+    return { stopping: result.stopping };
   },
 });
 
@@ -2812,6 +2844,7 @@ export const importSessionsRoutes = [
   listImportFileRowsRoute,
   getImportFileCategoriesRoute,
   applyImportBatchRoute,
+  stopImportApplyRoute,
   getImportBatchResultRoute,
   rerunImportBatchPairingRoute,
   rollbackImportBatchRoute,
