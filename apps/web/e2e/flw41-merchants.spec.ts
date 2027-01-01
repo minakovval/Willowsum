@@ -6,7 +6,7 @@ import { World, eur, worldToday } from "./world.ts";
 /**
  * FLW-41@poc FR 1, FR 2 (BUD-14@poc FR 2, FR 3, AC1, AC6, AC16): the details of a transaction on the real stack — the
  * merchant and the bank's description once, in «З виписки» (owner 2026-12-10, FIN-03@poc FR 38; only an imported
- * transaction has one, so the rows come from a statement file); the pencil «Змінити мерчанта» with «В усіх», «Об'єднати
+ * transaction has one, so the rows come from a statement file); the pencil «Змінити отримувача» with «У всіх», «Об'єднати
  * мерчанта з…» and «Роз'єднати» in «Ще дії» change the merchant for the space and leave the bank's description as it
  * was. 1280 px with long names; the screenshot goes to `WS_SHOT`.
  */
@@ -63,9 +63,9 @@ test("FLW-41@poc FR 1, FR 2: rename, merge and unmerge a merchant in the details
     await expect(statement.getByText("SILPO 1234")).toBeVisible();
     await expect(p.getByText(/Оригінальний опис/)).toHaveCount(0);
 
-    // FR 2: the pencil «Змінити мерчанта», scope «В усіх» — the name changes for the space, the description stays.
-    await p.getByRole("button", { name: "Змінити мерчанта" }).click();
-    const rename = p.getByRole("dialog", { name: "Змінити мерчанта" });
+    // FR 2: the pencil «Змінити отримувача», scope «У всіх» — the name changes for the space, the description stays.
+    await p.getByRole("button", { name: "Змінити отримувача" }).click();
+    const rename = p.getByRole("dialog", { name: "Змінити отримувача" });
     await rename.getByRole("radio", { name: /^У всіх/ }).check({ force: true });
     await rename.getByRole("textbox", { name: /Назва/ }).fill(LONG);
     await rename.getByRole("button", { name: "Зберегти" }).click();
@@ -79,7 +79,7 @@ test("FLW-41@poc FR 1, FR 2: rename, merge and unmerge a merchant in the details
 
     // FR 2: «Об'єднати мерчанта з іншим» — «Starbucks Coffee» joins; «Роз'єднати» undoes it.
     await p.goto(`/#/money/transactions/${silpo}`);
-    await (await moreActions()).getByRole("menuitem", { name: "Об’єднати мерчанта з іншим" }).click();
+    await (await moreActions()).getByRole("menuitem", { name: "Об’єднати отримувача з іншим" }).click();
     const dialog = p.getByRole("dialog");
     await dialog.getByRole("radio", { name: /Starbucks Coffee/ }).check({ force: true });
     await dialog.getByRole("button", { name: "Об’єднати", exact: true }).click();

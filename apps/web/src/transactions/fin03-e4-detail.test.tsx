@@ -168,10 +168,10 @@ describe("FIN-03@poc FR 38, Е-4: actions, pencils and the one entry to a transf
     expect(document.activeElement).toBe(more());
   });
 
-  it("FIN-03@poc FR 38, note 34: a pencil «Змінити мерчанта» stands next to the name in the heading row", () => {
+  it("FIN-03@poc FR 38, note 34: a pencil «Змінити отримувача» stands next to the name in the heading row", () => {
     show(detail());
     const title = screen.getByRole("heading", { level: 1 }).closest(".txd-title")!;
-    expect(within(title as HTMLElement).getByRole("button", { name: "Змінити мерчанта" })).toBeTruthy();
+    expect(within(title as HTMLElement).getByRole("button", { name: "Змінити отримувача" })).toBeTruthy();
   });
 
   it("FIN-03@poc FR 38, note 31: «Категорія» shows its source and, for a rule, «Відкрити правило»; with none it says there is no rule", async () => {
@@ -219,10 +219,10 @@ describe("FIN-03@poc FR 38, Е-4: actions, pencils and the one entry to a transf
 
   it("FIN-03@poc FR 38: a dialog closes on Escape and the focus returns to its pencil", async () => {
     show(detail());
-    const pencil = screen.getByRole("button", { name: "Змінити мерчанта" });
+    const pencil = screen.getByRole("button", { name: "Змінити отримувача" });
     pencil.focus();
     await act(async () => pencil.click());
-    const dialog = await screen.findByRole("dialog", { name: "Змінити мерчанта" });
+    const dialog = await screen.findByRole("dialog", { name: "Змінити отримувача" });
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(document.activeElement).toBe(pencil);
@@ -242,8 +242,8 @@ describe("FIN-03@poc FR 38, Е-4: actions, pencils and the one entry to a transf
     const { fake } = show(imported, {
       [`PATCH /v1/transactions/${TX}`]: { status: 200, body: { ...base, source: "imported" } },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Змінити мерчанта" }));
-    let dialog = await screen.findByRole("dialog", { name: "Змінити мерчанта" });
+    fireEvent.click(screen.getByRole("button", { name: "Змінити отримувача" }));
+    let dialog = await screen.findByRole("dialog", { name: "Змінити отримувача" });
     fireEvent.change(within(dialog).getByRole("textbox", { name: /Назва/ }), {
       target: { value: "Spotify" },
     });

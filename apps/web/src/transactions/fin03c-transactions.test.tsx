@@ -420,7 +420,7 @@ describe("FIN-03@poc c): the table of «Транзакції» (S-046)", () => {
     expect(salary.closest("tr")!.querySelector(".ws-tx-cell-type")?.textContent).toBe("дохід");
   });
 
-  it("FIN-03@poc FR 13: the name of a record is the counterparty, else the bank's description as it is, «Без контрагента» only when both are empty; the type is no label under the amount", async () => {
+  it("FIN-03@poc FR 13: the name of a record is the counterparty, else the bank's description as it is, «Без отримувача / платника» only when both are empty; the type is no label under the amount", async () => {
     const rows = [
       tx(3, { counterparty: "ФОП Коваленко О. В.", bankDescription: "FOP KOVALENKO" }),
       tx(4, { counterparty: null, bankDescription: "NOVA POSHTA 1724" }),
@@ -431,8 +431,8 @@ describe("FIN-03@poc c): the table of «Транзакції» (S-046)", () => {
     await screen.findByRole("link", { name: /^ФОП Коваленко О\. В\.,/ });
     expect(screen.getByRole("link", { name: /^NOVA POSHTA 1724,/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /^Переказ з картки 5375…4411,/ })).toBeTruthy();
-    const empty = screen.getByRole("link", { name: /^Без контрагента,/ });
-    expect(screen.getAllByRole("link", { name: /^Без контрагента,/ })).toHaveLength(1);
+    const empty = screen.getByRole("link", { name: /^Без отримувача \/ платника,/ });
+    expect(screen.getAllByRole("link", { name: /^Без отримувача \/ платника,/ })).toHaveLength(1);
     // The type is the cell of its own column; the amount cell only holds the card-form copy, hidden from readers.
     const row = empty.closest<HTMLElement>("tr")!;
     expect(row.querySelector(".ws-tx-cell-type")?.textContent).toBe("витрата");

@@ -1,4 +1,4 @@
-import { formatMoney, formatPercent, useI18n } from "@willowsum/i18n";
+import { formatMoney, formatPercent, formatPercentOrBelow, useI18n } from "@willowsum/i18n";
 import type { CSSProperties } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { almostPercent, overLevel, usageFill, usagePercent, usageState, type DecimalInput } from "./rules.ts";
@@ -26,7 +26,8 @@ export interface UsageStatusProps {
 /**
  * DS-23@PoC family А «Шкала використання ліміту»: a 6 px pill bar on `surface-300` and under it the state's marker
  * and word (and «N %» for «майже вичерпано»), then the second smaller line «використано N % ліміту» (the share the bar
- * shows) or «N % понад ліміт» (the overspend), a whole percent of the limit; «майже вичерпано» has no second line. The fill is the gradient `usage-0` … `usage-95` at the percent; an optional
+ * shows) or «N % понад ліміт» (the overspend), a whole percent of the limit, and «менше 1 %» for a share above 0 and
+ * below 1 %; «майже вичерпано» has no second line. The fill is the gradient `usage-0` … `usage-95` at the percent; an optional
  * category that is spent exactly is `over-1`; an overspend is a full bar and a tail past it, a shade `over-1` …
  * `over-8` by the share of the overspend in the optional limits. The gradient and the shades paint the bar only,
  * never the marker, the word or the sum. A mandatory category at its limit is grey (`ink-muted`).
@@ -60,16 +61,16 @@ export function UsageStatus({
     : undefined;
   const tip = state === "over" ? overTip : undefined;
   // The second line says what the bar shows. «майже вичерпано · N %» already names the share, so it has none.
-  const whole = (value: Decimal, rounding: Parameters<Decimal["toDecimalPlaces"]>[1]) =>
-    formatPercent(locale, value.toDecimalPlaces(0, rounding).toFixed(0));
+  const share = (value: Decimal, rounding: Parameters<Decimal["toDecimalPlaces"]>[1]) =>
+    formatPercentOrBelow(locale, value.toFixed(), value.toDecimalPlaces(0, rounding).toFixed(0));
   const sub =
     state === "over"
-      ? t("status.usage.overLimit", { percent: whole(percent.minus(100), Decimal.ROUND_HALF_UP) })
+      ? t("status.usage.overLimit", { percent: share(percent.minus(100), Decimal.ROUND_HALF_UP) })
       : state === "almost"
         ? undefined
         : t("status.usage.ofLimit", {
-            // Down, so «100 %» waits for the whole limit; anything spent is at least «1 %».
-            percent: whole(percent.gt(0) ? Decimal.max("1", percent) : new Decimal("0"), Decimal.ROUND_DOWN),
+            // Down, so «100 %» waits for the whole limit. Nothing spent (or refunds above it) is «0 %».
+            percent: share(percent.gt(0) ? percent : new Decimal("0"), Decimal.ROUND_DOWN),
           });
   const money = (v: DecimalInput) => formatMoney(locale, new Decimal(v).toFixed(2), currency ?? "");
   const over = new Decimal(spent).minus(limit);

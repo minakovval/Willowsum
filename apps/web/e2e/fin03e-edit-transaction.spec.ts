@@ -24,9 +24,9 @@ test("FIN-03@poc FR 38: change the merchant and the description of one transacti
     await p.setViewportSize({ width: 1280, height: 900 });
     await p.goto(`/#/money/transactions/${first}`);
     // Owner 2026-11-26 (FIN-03@poc FR 38): no «Редагувати» button — a pencil in the row of each value. The merchant's
-    // pencil opens «Змінити мерчанта» with the scope «Лише в цій транзакції» chosen; the description has its own pencil.
-    await p.getByRole("button", { name: "Змінити мерчанта" }).click();
-    const merchant = p.getByRole("dialog", { name: "Змінити мерчанта" });
+    // pencil opens «Змінити отримувача» with the scope «Лише в цій транзакції» chosen; the description has its own pencil.
+    await p.getByRole("button", { name: "Змінити отримувача" }).click();
+    const merchant = p.getByRole("dialog", { name: "Змінити отримувача" });
     await expect(merchant.getByRole("radio", { name: /^Лише в цій транзакції/ })).toBeChecked();
     await merchant.getByRole("textbox", { name: /Назва/ }).fill(LONG);
     await p.screenshot({

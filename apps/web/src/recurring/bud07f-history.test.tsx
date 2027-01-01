@@ -134,7 +134,7 @@ describe("BUD-07@poc «Стани інтерфейсу»: the empty state does n
   it("BUD-07@poc FR 5: transactions without a counterparty — said plainly", async () => {
     renderAt(PAGE, api({ "GET /v1/recurring/proposals": proposals([], true) }).client);
     expect(plain((await emptyState()).textContent)).toContain(
-      "Додайте платіж вручну. У ваших операціях не вказано контрагента, тож знайти повторювані списання застосунок не може.",
+      "Додайте платіж вручну. У ваших транзакціях не вказано отримувача, тож знайти повторювані витрати застосунок не може.",
     );
   });
 });

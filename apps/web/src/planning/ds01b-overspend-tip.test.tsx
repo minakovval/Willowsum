@@ -1,4 +1,4 @@
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { colors } from "@willowsum/ui";
@@ -32,9 +32,10 @@ const CATS: Cat[] = [
   { id: idOf(6), name: "Інше", limit: "1190.00", spent: "0.00", mandatory: false },
 ];
 const left = (c: Cat) => new Decimal(c.limit).minus(c.spent).toFixed(2);
-const sum = (pick: (c: Cat) => string) => CATS.reduce((a, c) => a.plus(pick(c)), new Decimal(0)).toFixed(2);
+const sum = (cats: Cat[], pick: (c: Cat) => string) =>
+  cats.reduce((a, c) => a.plus(pick(c)), new Decimal(0)).toFixed(2);
 
-const tree = {
+const tree = (cats: Cat[]) => ({
   groups: [
     {
       id: G_DAILY,
@@ -43,7 +44,7 @@ const tree = {
       name: "Щоденне",
       renamed: false,
       tone: "neutral",
-      categories: CATS.map((c) => ({
+      categories: cats.map((c) => ({
         id: c.id,
         groupId: G_DAILY,
         systemKey: null,
@@ -59,9 +60,9 @@ const tree = {
       })),
     },
   ],
-};
+});
 
-const period = {
+const period = (cats: Cat[]) => ({
   period: "2026-11",
   mode: "current",
   currency: "EUR",
@@ -69,7 +70,7 @@ const period = {
   groups: [
     {
       groupId: G_DAILY,
-      categories: CATS.map((c) => ({
+      categories: cats.map((c) => ({
         categoryId: c.id,
         groupId: G_DAILY,
         limit: money(c.limit),
@@ -86,11 +87,11 @@ const period = {
   plannedSavings: money("0.00"),
   proportional: null,
   totals: {
-    limits: money(sum((c) => c.limit)),
-    spent: money(sum((c) => c.spent)),
-    remaining: money(sum(left)),
+    limits: money(sum(cats, (c) => c.limit)),
+    spent: money(sum(cats, (c) => c.spent)),
+    remaining: money(sum(cats, left)),
   },
-};
+});
 
 const BUDGET = {
   budget: {
@@ -105,11 +106,11 @@ const BUDGET = {
   },
 };
 
-async function open() {
+async function open(cats: Cat[] = CATS) {
   const { client } = fakeApi({
     "GET /v1/budget": { status: 200, body: BUDGET },
-    "GET /v1/categories": { status: 200, body: tree },
-    "GET /v1/budget/periods/2026-11": { status: 200, body: period },
+    "GET /v1/categories": { status: 200, body: tree(cats) },
+    "GET /v1/budget/periods/2026-11": { status: 200, body: period(cats) },
   });
   renderAt(PAGE, client);
   await screen.findByRole("table");
@@ -165,5 +166,70 @@ describe("DS-01@poc FR 25: the tooltip of an exceeded bar on «Бюджет»", 
   it("DS-01@poc FR 25: the overspend amount is not repeated in the row's visible text — only in «Залишок»", async () => {
     await open();
     expect(plain(rowOf("Транспорт").textContent).match(/−90\s€/g)).toHaveLength(1);
+  });
+});
+
+describe("DS-01@poc AC37, BUD-02@poc AC34: sums and shares below one unit", () => {
+  const cat = (n: number, name: string, limit: string, spent: string): Cat => {
+    return { id: idOf(n), name, limit, spent, mandatory: false };
+  };
+  const SMALL = [
+    cat(1, "Транспорт", "2000.00", "2000.40"),
+    cat(2, "Одяг", "200.00", "0.40"),
+    cat(3, "Інше", "50.00", "49.60"),
+  ];
+  const text = (selector: string, root: ParentNode = document) =>
+    plain(root.querySelector(selector)!.textContent);
+  const left = (name: string) => text("[data-col='remaining']", rowOf(name));
+  const overSum = () => text(".bud-summary > div:nth-child(2) dd");
+
+  it("DS-01@poc AC37: the tooltip «✕ перевищено · менше 1 € (менше 1 %)», the shares and «перевитрата менше 1 €»", async () => {
+    await open(SMALL);
+    expect(
+      usage("Транспорт")
+        .getAttribute("title")!
+        .replace(/\u00a0/g, " "),
+    ).toBe("✕ перевищено · менше 1 € (менше 1 %)");
+    expect(text(".ws-usage-sub", rowOf("Транспорт"))).toBe("менше 1 % понад ліміт");
+    expect(text(".ws-usage-sub", rowOf("Одяг"))).toBe("використано менше 1 % ліміту");
+    expect(left("Транспорт")).toBe("перевитрата менше 1 €");
+  });
+
+  it("BUD-02@poc AC34: «Перевитрата менше 1 € у 1 категорії», a positive rest «менше 1 €», never «0 €»", async () => {
+    await open(SMALL);
+    expect(overSum()).toBe("менше 1 €");
+    expect(text(".bud-summary")).toContain("у 1 категорії");
+    expect(left("Інше")).toBe("менше 1 €");
+  });
+
+  it("BUD-02@poc AC34: «Разом» below zero by less than one unit says «перевитрата»", async () => {
+    await open([cat(1, "Транспорт", "100.00", "100.40")]);
+    expect(text("tfoot [data-col='remaining']")).toBe("перевитрата менше 1 €");
+  });
+
+  it("BUD-02@poc AC34: exactly one unit and zero read as whole units; a share below 1 % of a larger sum", async () => {
+    await open([cat(1, "Транспорт", "1000.00", "1001.00"), cat(2, "Одяг", "200.00", "200.00")]);
+    expect(left("Транспорт")).toBe("−1 €");
+    expect(left("Одяг")).toBe("0 €");
+    expect(overSum()).toBe("1 €");
+    expect(
+      usage("Транспорт")
+        .getAttribute("title")!
+        .replace(/\u00a0/g, " "),
+    ).toBe("✕ перевищено · −1 € (менше 1 %)");
+  });
+
+  it("DS-01@poc AC37: the remainder counted while a limit is typed follows the same rule", async () => {
+    await open([cat(1, "Транспорт", "100.00", "100.40")]);
+    fireEvent.click(rowOf("Транспорт").querySelector(".bud-limit-value")!);
+    const input = within(rowOf("Транспорт")).getByRole("textbox");
+    expect(left("Транспорт")).toBe("перевитрата менше 1 €");
+    fireEvent.change(input, { target: { value: "101" } });
+    expect(left("Транспорт")).toBe("менше 1 €");
+  });
+
+  it("DS-01@poc FR 25: the share in the tooltip is rounded to the nearest percent", async () => {
+    await open([cat(1, "Транспорт", "1000.00", "1016.00")]);
+    expect(plain(usage("Транспорт").getAttribute("title"))).toBe("✕ перевищено · −16 € (+2 %)");
   });
 });

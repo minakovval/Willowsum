@@ -136,9 +136,9 @@ describe("BUD-14@main-flows «Можна об'єднати»", () => {
     expect(await screen.findByText("Можна об'єднати: 1 група правил")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Переглянути" }));
     const dialog = await screen.findByRole("dialog", { name: "Правила, які можна об'єднати" });
-    expect(plain(dialog.textContent)).toContain("№ 1: Якщо Мерчант = Сільпо");
+    expect(plain(dialog.textContent)).toContain("№ 1: Якщо Отримувач / платник = Сільпо");
     expect(plain(dialog.textContent)).toContain(
-      "Стане: Якщо Мерчант — одне з 3: Сільпо, АТБ, Novus → Продукти",
+      "Стане: Якщо Отримувач / платник — одне з 3: Сільпо, АТБ, Novus → Продукти",
     );
     expect(plain(dialog.textContent)).toContain("Зачіпає 41 транзакцію");
     fireEvent.click(within(dialog).getByRole("button", { name: /^Об'єднати:/ }));
@@ -149,10 +149,10 @@ describe("BUD-14@main-flows «Можна об'єднати»", () => {
     // The rules are read again: one rule «одне з 3»; the line and the dialog are gone, no transaction is touched.
     await waitFor(() => expect(screen.queryByText(/Можна об'єднати:/)).toBeNull());
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(await screen.findByText("Якщо Мерчант — одне з 3: Сільпо, АТБ, Novus")).toBeTruthy();
+    expect(await screen.findByText("Якщо Отримувач / платник — одне з 3: Сільпо, АТБ, Novus")).toBeTruthy();
   });
 
-  it("BUD-14@main-flows FR 4, AC4: two rules «Мерчант дорівнює Сільпо → Продукти» are shown as a duplicate with «Об'єднати», which keeps one", async () => {
+  it("BUD-14@main-flows FR 4, AC4: two rules «Отримувач / платник дорівнює Сільпо → Продукти» are shown as a duplicate with «Об'єднати», which keeps one", async () => {
     const a = api(
       [rule(1, [merchant("Сільпо")], FOOD), rule(2, [merchant("Сільпо")], FOOD)],
       [
@@ -168,7 +168,7 @@ describe("BUD-14@main-flows «Можна об'єднати»", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Переглянути" }));
     const dialog = await screen.findByRole("dialog");
     expect(plain(dialog.textContent)).toContain("Дублікат: та сама умова і та сама категорія");
-    expect(plain(dialog.textContent)).toContain("Лишиться: Якщо Мерчант = Сільпо → Продукти");
+    expect(plain(dialog.textContent)).toContain("Лишиться: Якщо Отримувач / платник = Сільпо → Продукти");
     expect(within(dialog).getByRole("button", { name: /^Об'єднати:/ })).toBeTruthy();
     expect(within(dialog).queryByRole("button", { name: /Лишити/ })).toBeNull();
   });
@@ -200,8 +200,8 @@ describe("BUD-14@main-flows «Можна об'єднати»", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Переглянути" }));
     const dialog = await screen.findByRole("dialog");
     expect(plain(dialog.textContent)).toContain("Конфлікт: та сама умова, різні категорії");
-    expect(plain(dialog.textContent)).toContain("№ 1: Якщо Мерчант = Сільпо → Продукти");
-    expect(plain(dialog.textContent)).toContain("№ 2: Якщо Мерчант = Сільпо → Кафе");
+    expect(plain(dialog.textContent)).toContain("№ 1: Якщо Отримувач / платник = Сільпо → Продукти");
+    expect(plain(dialog.textContent)).toContain("№ 2: Якщо Отримувач / платник = Сільпо → Кафе");
     expect(within(dialog).queryByRole("button", { name: /^Об'єднати/ })).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: "Лишити правило № 2, друге видалити" }));
     expect(await screen.findByText("Об'єднано 2 правила")).toBeTruthy();
@@ -255,9 +255,9 @@ describe("BUD-14@main-flows «Можна об'єднати»", () => {
     await waitFor(() => {
       const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
       expect(rows.map((r) => plain(r.textContent))).toEqual([
-        expect.stringContaining("Якщо Мерчант = Сільпо"),
-        expect.stringContaining("Якщо Мерчант = АТБ"),
-        expect.stringContaining("Якщо Мерчант = Novus"),
+        expect.stringContaining("Якщо Отримувач / платник = Сільпо"),
+        expect.stringContaining("Якщо Отримувач / платник = АТБ"),
+        expect.stringContaining("Якщо Отримувач / платник = Novus"),
       ]);
     });
     expect(await screen.findByText("Можна об'єднати: 1 група правил")).toBeTruthy();
