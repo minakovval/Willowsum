@@ -37,6 +37,7 @@ import {
   savedChoice,
   shownRows,
   sortRows,
+  nameFromStem,
   stemOf,
   type Choice,
   type Facts,
@@ -946,7 +947,7 @@ export function useAccountsStep(
         const detail = details.get(fileId);
         const stem = stemOf(names.get(fileId) ?? "");
         const currency = detail?.currency ?? row.currency;
-        const fromFile = stem && (codeName(stem) ? neutral.current(currency) : stem);
+        const fromFile = stem && (codeName(stem) ? neutral.current(currency) : nameFromStem(stem));
         return {
           fileId,
           name: detail?.mask ?? banks.get(fileId) ?? (fromFile || several.current(1)),

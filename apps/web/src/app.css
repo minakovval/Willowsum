@@ -1126,6 +1126,11 @@ code {
   inline-size: calc(var(--ws-space-8) * 4);
 }
 
+/* Without capitals the same title is narrower, so its card is narrower too. */
+.gallery-card__case[data-case="card-long"] {
+  inline-size: calc(var(--ws-space-8) * 3);
+}
+
 /* CMP-25@PoC Tooltip gallery: narrow cards so the names are cut off; one case at the right edge. */
 .gallery-tooltip {
   display: grid;

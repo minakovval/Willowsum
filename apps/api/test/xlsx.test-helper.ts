@@ -10,7 +10,7 @@ const crc = (data: Buffer): number => {
   return ~c >>> 0;
 };
 
-function zip(parts: readonly { name: string; xml: string }[]): Buffer {
+export function zip(parts: readonly { name: string; xml: string }[]): Buffer {
   const locals: Buffer[] = [];
   const central: Buffer[] = [];
   let offset = 0;

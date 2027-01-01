@@ -36,7 +36,7 @@ test("UX-09@ds FR 16, FR 17, AC14, CMP-69@ds FR 5: at 1280 px the open detail pa
     await p.goto("/#/money/transactions");
     await p.getByRole("link", { name: /Синтетичний продавець/ }).click();
     const panel = p.locator(".txd-panel");
-    await expect(panel.getByRole("button", { name: "Змінити мерчанта" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Змінити отримувача" })).toBeVisible();
     const header = p.locator(".ws-header");
     // The mark, five sections, three tools, «+ Додати» and the space block.
     await expect(header.locator("a:visible, button:visible")).toHaveCount(11);
@@ -45,7 +45,7 @@ test("UX-09@ds FR 16, FR 17, AC14, CMP-69@ds FR 5: at 1280 px the open detail pa
     await p.setViewportSize({ width: 1280, height: 360 });
     await p.goto(`/#/money/transactions/${id}`);
     const head = p.locator(".txd-head");
-    await expect(head.getByRole("button", { name: "Змінити мерчанта" })).toBeVisible();
+    await expect(head.getByRole("button", { name: "Змінити отримувача" })).toBeVisible();
     await expect(panel).toHaveCount(0);
     await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const menuHeight = (await header.boundingBox())!.height;

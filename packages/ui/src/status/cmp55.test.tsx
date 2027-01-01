@@ -37,9 +37,18 @@ describe("CMP-55@poc the usage bar of a budget row", () => {
 
   it("CMP-55@poc AC1: the share is rounded down, and is never «0 %» while something is spent", () => {
     expect(sub("79.6")).toBe("використано 79 % ліміту");
-    expect(sub("2", "500")).toBe("використано 1 % ліміту");
+    expect(sub("2", "500")).toBe("використано менше 1 % ліміту");
     expect(sub("0")).toBe("використано 0 % ліміту");
     expect(sub("100")).toBe("використано 100 % ліміту");
+  });
+
+  it("DS-01@poc AC37: above 0 and below 1 % — «менше 1 %», spent and overspent; 0 and 1 % read as before", () => {
+    expect(sub("0.40", "200")).toBe("використано менше 1 % ліміту");
+    expect(sub("-0.40", "200")).toBe("використано 0 % ліміту");
+    expect(sub("2", "200")).toBe("використано 1 % ліміту");
+    expect(sub("2000.40", "2000")).toBe("менше 1 % понад ліміт");
+    expect(sub("2020", "2000")).toBe("1 % понад ліміт");
+    expect(sub("0.40", "200", "en")).toBe("less than 1% of limit used");
   });
 
   it("CMP-55@poc AC2: 545 of 500 in an optional category with 3 000 optional limits — a full bar, a short tail of shade 1, «✕ перевищено», «9 % понад ліміт», no sum under the bar", () => {

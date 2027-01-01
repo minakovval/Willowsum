@@ -1,5 +1,11 @@
-import type { OriginalPage, ReadOptions, TableWindow, TableWindowRequest } from "../../file-parsers/index.ts";
-import { maskNumbers } from "../domain/index.ts";
+import type {
+  OriginalPage,
+  ReadOptions,
+  StatementAnalysis,
+  TableWindow,
+  TableWindowRequest,
+} from "../../file-parsers/index.ts";
+import { maskCells, type MaskColumn } from "../domain/index.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { chosenBy, parsePurpose, type ParseTx, type SealedParse } from "./parse.ts";
@@ -8,8 +14,8 @@ import { chosenBy, parsePurpose, type ParseTx, type SealedParse } from "./parse.
  * The original of a parsed file for the wizard's pane (IMP-08@PoC FR 4, AC2, AC15): a page of its lines as text cells,
  * read in the isolated parse worker from the stored original with the encoding and delimiter the parse chose. Read
  * only. The file's bytes never go to the client — only the cells of one page (≤ 50 rows, ≤ 40 columns, ≤ 120
- * characters a cell), and an IBAN or a card number in a cell keeps its last 4 characters (IMP-05 business rule, as in
- * the review's analysis). Nothing of a cell goes to a log or an error.
+ * characters a cell), and an account or card number shows its last 4 characters (ENG-05 FR 6, `maskCells`: in one
+ * cell or written over several, and in a column of accounts). Nothing of a cell goes to a log or an error.
  */
 
 /** What reads a page of the original: file-storage's bytes and the parse worker (wired in main.ts). */
@@ -47,6 +53,8 @@ export async function originalTarget(
   readonly exact: boolean;
   /** The parse read a corrected error file's statement; an older parse does not say, so its row is checked. */
   readonly asParsed: boolean;
+  /** The columns of `analysis` are those of the file as uploaded: not of a corrected error file or an older parse. */
+  readonly columnsOfUpload: boolean;
 }> {
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
@@ -64,6 +72,7 @@ export async function originalTarget(
       ...found,
       exact: true,
       asParsed: sealed.corrected === true,
+      columnsOfUpload: sealed.corrected !== true,
       recipeId: null,
       reading: readOptions,
     };
@@ -71,27 +80,50 @@ export async function originalTarget(
     ...found,
     exact: false,
     asParsed: true,
+    columnsOfUpload: false,
     recipeId: parse.usedRecipeId,
     reading: chosenBy(reading),
   };
 }
 
-/** The page with every cell masked. Pure. */
-export function maskedOriginal(page: OriginalPage): OriginalPage {
+// Column evidence that names the role: the header or a recipe, not a guess from the cells.
+const NAMED: ReadonlySet<string> = new Set(["header-word", "recipe-rule", "debit-credit-columns"]);
+
+/** The analysis' columns as `maskCells` takes them. */
+export const maskColumns = (columns: StatementAnalysis["columns"]): readonly MaskColumn[] =>
+  columns.map((c) => ({
+    column: c.column,
+    role: c.role.chosen.value,
+    header: c.header,
+    named: c.role.evidence.some((e) => NAMED.has(e.code)),
+  }));
+
+/** What the parse knows of the shown sheet's columns. */
+export type ColumnsRead = Pick<StatementAnalysis, "table" | "columns">;
+
+/** A row's cells masked; the columns mean something only below the header (the preamble has its own layout). */
+function masker(read: ColumnsRead | undefined, headerRow: number | null) {
+  const columns = read ? maskColumns(read.columns) : [];
+  return (row: number, cells: readonly string[]) =>
+    maskCells(cells, headerRow === null || row > headerRow ? columns : []);
+}
+
+/** The page with every cell masked; `read` — the parse's columns, where they are those of the page. Pure. */
+export function maskedOriginal(page: OriginalPage, read?: ColumnsRead): OriginalPage {
   // `rebuilt` and `sheetColumn` are the origin's, not the pane's.
   const shown = { ...page };
   delete shown.rebuilt;
   delete shown.sheetColumn;
-  return {
-    ...shown,
-    rows: page.rows.map((r) => ({ row: r.row, cells: r.cells.map((c) => maskNumbers(c) ?? c) })),
-  };
+  const mask = masker(read, page.headerRow);
+  return { ...shown, rows: page.rows.map((r) => ({ row: r.row, cells: mask(r.row, r.cells) })) };
 }
 
-/** The window with every cell masked as the original's page is (an IBAN or a card number keeps its last 4). Pure. */
-export function maskedTable(window: TableWindow): TableWindow {
-  return {
-    ...window,
-    rows: window.rows.map((r) => ({ row: r.row, cells: r.cells.map((c) => maskNumbers(c) ?? c) })),
-  };
+/**
+ * The window with every cell masked as the original's page is. Pure. The parse's columns are applied only to a workbook
+ * of one sheet: of several, the window may show a sheet the parse did not read.
+ */
+export function maskedTable(window: TableWindow, read?: ColumnsRead): TableWindow {
+  const own = window.sheets.length === 1 ? read : undefined;
+  const mask = masker(own, own?.table.headerRow ?? null);
+  return { ...window, rows: window.rows.map((r) => ({ row: r.row, cells: mask(r.row, r.cells) })) };
 }

@@ -34,8 +34,9 @@ journal() { # journal <result>: the same line form as deploy's (the result from 
 # only the outermost handler of a route, and a Caddyfile site is one `subroute`: its series hold every answer of the
 # site (the API, /healthz, the files of the web app), a 502 of an unreachable slot too. The HTTP-to-HTTPS redirect of port 80
 # (`static_response`) is left out. There is no `reverse_proxy` series behind a Caddyfile site.
+# 127.0.0.1, not localhost: in the container localhost is ::1, and Caddy's admin listens on IPv4 only.
 read_counters() {
-  docker exec willowsum-caddy wget -q -O - http://localhost:2019/metrics | awk '
+  docker exec willowsum-caddy wget -q -O - http://127.0.0.1:2019/metrics | awk '
     /^caddy_http_request_duration_seconds_count\{/ && /handler="subroute"/ {
       n = $NF + 0; total += n
       if (match($0, /code="5[0-9][0-9]"/)) five += n

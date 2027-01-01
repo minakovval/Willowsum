@@ -42,6 +42,8 @@ interface Setup {
   readonly may?: boolean;
   readonly accounts?: readonly unknown[];
   readonly bank?: string | null;
+  /** The uploaded files' names; `synthetic-export-N.csv` unless given. */
+  readonly fileNames?: readonly string[];
 }
 
 type Decision = {
@@ -159,7 +161,10 @@ function server(setup: Setup = {}) {
         applying: false,
         rollbackUntil: null,
         files: { accepted: files.length, rejected: 0 },
-        fileList: ids.map((id, i) => ({ id, fileName: `synthetic-export-${i + 1}.csv` })),
+        fileList: ids.map((id, i) => ({
+          id,
+          fileName: setup.fileNames?.[i] ?? `synthetic-export-${i + 1}.csv`,
+        })),
       },
     }),
     [`GET /v1/import/batches/${BATCH}/accounts`]: () => ({ status: 200, body: { accounts: rows() } }),
@@ -330,6 +335,18 @@ describe("IMP-08@main-flows FR 21: files of one account on «Рахунки»", 
     await waitFor(() =>
       expect(document.activeElement).toBe(table().getByRole("button", { name: /^Розділити/ })),
     );
+  });
+
+  it("ENG-05@engine AC15: «Розділити» names no account with a full number from its file's name", async () => {
+    const number = ["2600", "1234", "5678", "90"].join("");
+    const fileNames = ["a", "b", "c"].map((i) => `vypyska-${i} ${number}.csv`);
+    const s = server({ group: "proven", bank: null, fileNames });
+    await open(s);
+    await waitFor(() => expect(posted(s.calls)).toHaveLength(1));
+    fireEvent.click(table().getByRole("button", { name: /^Розділити/ }));
+    await waitFor(() => expect(rowCount()).toBe(3));
+    expect(s.ids.map((id) => s.own.get(id)!.name)).toEqual(["a", "b", "c"].map((i) => `vypyska-${i} …7890`));
+    expect(screen.queryByText(new RegExp(number))).toBeNull();
   });
 
   it("IMP-08@main-flows FR 21: a refused «Розділити» keeps the one row and says the save failed", async () => {

@@ -766,3 +766,15 @@ function heldApi(held: Promise<Reply>) {
     [SPENDABLE]: () => held,
   });
 }
+
+describe("BUD-03@poc AC4: «Перевитрата» below one unit", () => {
+  it.each([
+    ["0.40", "EUR", "Перевитрата менше 1 €"],
+    ["0.40", "UAH", "Перевитрата менше 1 ₴"],
+    ["1.00", "EUR", "Перевитрата 1 €"],
+  ])("BUD-03@poc AC4: %s %s — «%s»", async (amount, currency, text) => {
+    const overspend = { amount: { amount, currency }, base: { amount: "1000.00", currency } };
+    await open({ [SPENDABLE]: { status: 200, body: body({ figures: { overspend } }) } });
+    expect(plain(region().querySelector(".bud-spend-over-line strong")!.textContent)).toBe(text);
+  });
+});
