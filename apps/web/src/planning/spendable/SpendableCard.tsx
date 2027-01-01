@@ -25,7 +25,7 @@ import {
   type SourceNames,
   type SpendableData,
 } from "./model.ts";
-import { NoCategory } from "./NoCategory.tsx";
+import { NoCategory, SavedToast, type SavedCategory } from "./NoCategory.tsx";
 
 const FORMS = ["one", "few", "many", "other"] as const;
 const plural = (locale: string, count: number): (typeof FORMS)[number] => {
@@ -114,6 +114,9 @@ function Ready({
   const titleId = useId();
   const host = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
+  // One message per save (`n`): a new one replaces the shown one and starts its own timer.
+  const [saved, setSaved] = useState<(SavedCategory & { n: number }) | null>(null);
+  const saves = useRef(0);
   const money = (m: Money) => formatMoneyWhole(locale, m.amount, m.currency);
   const monthOf = t(`planning.budget.monthOf.${spendable.period.slice(5, 7)}` as MessageKey);
   const anyApprox =
@@ -144,7 +147,15 @@ function Ready({
               label={t("planning.spend.breakdown.title")}
               anchor={host}
             >
-              <Breakdown data={data} figures={figures} onClose={() => setOpen(false)} onSaved={onSaved} />
+              <Breakdown
+                data={data}
+                figures={figures}
+                onClose={() => setOpen(false)}
+                onSaved={(s) => {
+                  setSaved({ ...s, n: ++saves.current });
+                  onSaved();
+                }}
+              />
             </Popover>
           </span>
         ) : null}
@@ -189,8 +200,21 @@ function Ready({
       aria-labelledby={titleId}
       data-state={over ? "over" : "ok"}
       data-over-level={level ?? undefined}
+      data-saved={saved ? "" : undefined}
     >
       {head}
+      {saved ? (
+        <SavedToast
+          key={saved.n}
+          saved={saved}
+          onDone={() => setSaved(null)}
+          onUndone={() => {
+            // The message leaves with its button: the focus goes back to «›».
+            host.current?.querySelector("button")?.focus();
+            onSaved();
+          }}
+        />
+      ) : null}
       <p className="bud-spend-amount">
         <bdi className="ws-text-amount-l" data-testid="spendable-amount">
           {money(figures.amount)}
@@ -275,7 +299,7 @@ function Breakdown({
   data: SpendableData;
   figures: Figures;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (saved: SavedCategory) => void;
 }) {
   /** The popover closes first (it gives the focus back to «›» when it does), then the focus goes to the card. */
   const goAfterClose = (region: string) => {
@@ -311,12 +335,11 @@ function Breakdown({
     ),
   ];
   const heading = useRef<HTMLHeadingElement>(null);
-  const [saved, setSaved] = useState(false);
   /** The choice leaves with its row: the focus stays in the breakdown, on its heading. */
-  const categorySaved = () => {
-    setSaved(true);
-    heading.current?.focus();
-    onSaved();
+  const categorySaved = (saved: SavedCategory) => {
+    // The heading is pinned and always in sight: the focus must not scroll the list.
+    heading.current?.focus({ preventScroll: true });
+    onSaved(saved);
   };
 
   return (
@@ -328,9 +351,6 @@ function Breakdown({
         </h3>
         <IconButton icon="close" label={t("planning.spend.breakdown.close")} onClick={onClose} />
       </div>
-      <p role="status" className="ws-muted bud-sub">
-        {saved ? t("planning.spend.noCategory.saved") : ""}
-      </p>
       {noCategory.length > 0 ? <NoCategory paymentIds={noCategory} onSaved={categorySaved} /> : null}
       <Source
         label={t("planning.spend.row.expectedIncome")}

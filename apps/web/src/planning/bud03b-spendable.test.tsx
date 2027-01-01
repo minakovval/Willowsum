@@ -854,7 +854,7 @@ describe("BUD-03@poc AC14, FR 8: a regular payment without a category", () => {
     expect(plain(dialog.textContent)).toContain("Обов’язкові категорії: ще потрібно 0 €");
     expect(sourceOf(dialog, "Регулярні платежі")).toBe("−74 €");
     expect(plain(card().getByTestId("spendable-amount").textContent)).toBe("5 926 €");
-    expect(plain(dialog.textContent)).toContain("Категорію збережено");
+    expect(screen.getByText(`${LONG}: категорія «Продукти»`)).toBeTruthy();
     expect(document.activeElement?.textContent).toBe("З чого складається сума");
     const sent = fake.calls.filter((c) => c.method === "PATCH");
     expect(sent.map((c) => c.body)).toEqual([{ categoryId: CAT, version: 3 }]);
@@ -865,11 +865,66 @@ describe("BUD-03@poc AC14, FR 8: a regular payment without a category", () => {
     await choose(dialog);
     const alert = await within(dialog).findByRole("alert");
     expect(alert.textContent).toContain("Не вдалося зберегти категорію");
+    expect(alert.querySelector(".ws-icon")).not.toBeNull();
     expect(within(alert).getByRole("link", { name: "Відкрити платіж" }).getAttribute("href")).toBe(
       `#/planning/recurring/${PAY}/edit`,
     );
     expect(within(dialog).getByRole("combobox", { name: PICK })).toHaveProperty("value", CAT);
     expect(plain(dialog.textContent)).toContain(NOTE);
+  });
+
+  it("BUD-03@poc AC14: the message names the payment and the category; «Відмінити» puts the payment back without one", async () => {
+    let chosen: string | null = null;
+    let version = 3;
+    const { fake, dialog } = await breakdown({
+      [SPENDABLE]: () => ({ status: 200, body: figuresWith(chosen) }),
+      [PATCH]: () => {
+        chosen = chosen === null ? CAT : null;
+        return { status: 200, body: { id: PAY, name: LONG, version: ++version } };
+      },
+    });
+    await choose(dialog);
+    const toast = (await screen.findByText(`${LONG}: категорія «Продукти»`)).closest<HTMLElement>(
+      ".ws-toast",
+    )!;
+    fireEvent.click(within(toast).getByRole("button", { name: "Відмінити" }));
+    await waitFor(() => expect(document.querySelector(".ws-toast")).toBeNull());
+    await waitFor(() => expect(plain(card().getByTestId("spendable-amount").textContent)).toBe("5 856 €"));
+    const sent = fake.calls.filter((c) => c.method === "PATCH");
+    expect(sent.map((c) => c.body)).toEqual([
+      { categoryId: CAT, version: 3 },
+      { categoryId: null, version: 4 },
+    ]);
+  });
+
+  it("BUD-03@poc AC14: while a choice is missing one line says so for the whole block and describes the buttons", async () => {
+    const second = "5a000000-0000-4000-8000-000000000099";
+    const figures = figuresWith(null);
+    const items = (figures as { figures: { regularPayments: { items: object[] } } }).figures.regularPayments
+      .items;
+    items.push({ ...items[0], paymentId: second });
+    const { dialog } = await breakdown({
+      [SPENDABLE]: { status: 200, body: figures },
+      "GET /v1/recurring/payments": {
+        status: 200,
+        body: {
+          items: [
+            { id: PAY, name: LONG, version: 3 },
+            { id: second, name: "Інтернет", version: 1 },
+          ],
+        },
+      },
+    });
+    const hint = await within(dialog).findByText("Щоб зберегти, оберіть категорію");
+    const buttons = within(dialog).getAllByRole("button", { name: /^Зберегти:/ });
+    expect(buttons.map((b) => b.getAttribute("aria-describedby"))).toEqual([hint.id, hint.id]);
+    fireEvent.change(within(dialog).getByRole("combobox", { name: PICK }), { target: { value: CAT } });
+    expect(buttons[0]!.getAttribute("aria-describedby")).toBeNull();
+    expect(within(dialog).getByText("Щоб зберегти, оберіть категорію")).toBeTruthy();
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Категорія для «Інтернет»" }), {
+      target: { value: CAT },
+    });
+    expect(within(dialog).queryByText("Щоб зберегти, оберіть категорію")).toBeNull();
   });
 
   it("BUD-03@poc AC14: a role that may not change payments reads the note without the choice", async () => {

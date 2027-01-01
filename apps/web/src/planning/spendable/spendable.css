@@ -129,6 +129,20 @@
     min(70vh, calc(var(--ws-popover-room, 100vh) - 2 * (var(--ws-space-4) - var(--ws-space-2)) - 2px))
   );
   overflow-y: auto;
+  /* A focused control is scrolled clear of the pinned heading and total. */
+  scroll-padding-block: var(--ws-space-8) var(--ws-space-7);
+}
+
+/* The heading with «×» and the total stay in sight while the sources scroll (guide 9.7, 11.7). They reach over the
+   box's inner room, so nothing shows past them. */
+.bud-spend-break-head,
+.bud-spend-total {
+  position: sticky;
+  /* Over the fields that scroll under them (a select and its chevron take local 1 and 2). */
+  z-index: var(--ws-layer-local-3);
+  margin: 0 calc(-1 * var(--ws-space-2));
+  padding: var(--ws-space-2);
+  background: var(--ws-surface-200);
 }
 
 .bud-spend-break-head {
@@ -136,6 +150,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--ws-space-2);
+  inset-block-start: calc(-1 * var(--ws-space-2));
+  margin-block-start: calc(-1 * var(--ws-space-2));
 }
 
 .bud-spend-source {
@@ -199,18 +215,24 @@
   display: flex;
   justify-content: space-between;
   gap: var(--ws-space-2);
-  margin: 0;
+  inset-block-end: calc(-1 * var(--ws-space-2));
+  margin-block-end: calc(-1 * var(--ws-space-2));
+  border-block-start: 1px solid var(--ws-line);
+}
+
+/* The total draws the one line before itself. */
+.bud-spend-source:has(+ .bud-spend-total) {
+  border-block-end: 0;
 }
 
 /* Design v2 (DS-01 density): equal rows are not ruled off, only the total is; the total ends where the amounts do, not
    under the «›» button of the sources. */
-/* The last source keeps its line: it is the one before the total. */
 [data-design="v2"] :is(.bud-spend-mini > div, .bud-spend-source:has(+ .bud-spend-source)) {
   border-block-end: 0;
 }
 
 [data-design="v2"] .bud-spend-total {
-  padding-inline-end: calc(var(--ws-icon-button-size, var(--ws-space-6)) + var(--ws-space-2));
+  padding-inline-end: calc(var(--ws-icon-button-size, var(--ws-space-6)) + 2 * var(--ws-space-2));
 }
 
 /* BUD-03@poc AC14: the choice of a category for a payment without one, inside the warning of the breakdown. */
@@ -225,4 +247,15 @@
 /* The field keeps one width whatever is chosen; the button keeps its own. */
 .bud-spend-nocat > .ws-button {
   justify-self: start;
+}
+
+.bud-spend-nocat-hint {
+  margin: var(--ws-space-2) 0 0;
+}
+
+/* The message of a saved category stands at the left, clear of the breakdown at the right: its «Відмінити» stays in
+   reach while the breakdown is open, and does not move when it closes. */
+:root:has(.bud-spend[data-saved]) .ws-toast-stack {
+  inset-inline: var(--ws-space-6) auto;
+  align-items: flex-start;
 }
