@@ -49,6 +49,7 @@ const row = (key: string, name: string, count: number, over: Record<string, unkn
   mergedFrom: [],
   reissuedOf: [],
   balanceMissing: false,
+  balanceAbsent: false,
   ...over,
 });
 
@@ -97,12 +98,11 @@ describe("IMP-15@main-flows: accounts of a file with several, the file naming no
     await screen.findByText(/^Буде створено рахунків: 2/);
     await waitFor(() => expect(decisions(calls)).toHaveLength(2));
     for (const d of decisions(calls)) expect(d).toMatchObject({ action: "create", currency: "EUR" });
-    // The row names the currency the account is made in and offers its balance for today.
+    // The row names the currency the account is made in and asks no balance (IMP-08@main-flows FR 8).
     const table = within(screen.getByRole("table"));
     expect(table.getAllByText(/аркуш · EUR/)).toHaveLength(2);
-    expect(
-      table.getByRole("group", { name: "Залишок на сьогодні, EUR, для рахунку Synthetic Cash" }),
-    ).toBeTruthy();
+    expect(table.queryAllByRole("textbox")).toEqual([]);
+    expect(table.getAllByText("Залишок порахуємо з операцій")).toHaveLength(2);
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

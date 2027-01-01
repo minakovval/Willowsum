@@ -88,13 +88,36 @@ describe("BUD-21@PoC FR 28: files the named pair does not change (#2458)", () =>
   it.each(["Fee currency", "Валюта комісії", "Balance currency", "Cashback currency"])(
     "BUD-21@PoC FR 28: «%s» is no purchase's currency",
     (name) => {
-      const read = parse(["Foreign amount", name, "Amount", "Currency"], ["-8.34,CAD,-6.16,USD"]);
-      expect(money(read)).toEqual([["-8.34", "USD"]]);
+      const header = ["Foreign amount", name, "Amount", "Currency"];
+      const rows = ["-8.34,CAD,-6.16,USD"];
+      // #2549: «Currency» stands beside «Amount», so the foreign sum takes neither column's currency.
+      expect(money(parse(header, rows))).toEqual([["-8.34", null]]);
+      expect(money(parse(header, rows, { amountColumn: 5 }))).toEqual([["-6.16", "USD"]]);
     },
   );
 
   it("BUD-21@PoC FR 28: two sums with one currency column: the leftmost stays", () => {
     const read = parse(["Foreign amount", "Amount", "Currency"], ["-8.34,-6.16,USD"]);
-    expect(money(read)).toEqual([["-8.34", "USD"]]);
+    // #2549: the currency beside the other sum is not the foreign sum's.
+    expect(money(read)).toEqual([["-8.34", null]]);
+    expect(read.rows[0]!.flags).toContain("currency-missing");
   });
+});
+
+it.each([
+  ["Foreign amount", "Foreign currency"],
+  ["Purchase amount", "Purchase currency"],
+  ["Сума покупки", "Валюта покупки"],
+  ["Transaction amount", "Transaction currency"],
+])("BUD-21@PoC FR 28: the charge printed first, «%s» after it (#2458)", (p, pc) => {
+  const header = ["Amount", "Currency", p, pc];
+  const rows = ["-6.16,USD,-8.34,CAD", "-7.40,USD,-10.00,CAD"];
+  expect(money(parse(header, rows))).toEqual([
+    ["-6.16", "USD"],
+    ["-7.40", "USD"],
+  ]);
+  expect(money(parse(header, rows, { amountColumn: 5 }))).toEqual([
+    ["-8.34", "CAD"],
+    ["-10.00", "CAD"],
+  ]);
 });

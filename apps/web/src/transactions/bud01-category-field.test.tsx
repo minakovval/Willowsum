@@ -8,7 +8,7 @@ import { Card } from "./TransactionDetailPage.tsx";
 import type { DetailData } from "./detail.ts";
 
 /**
- * BUD-01@poc FR 5, AC2: S-047 «Категорія» with a search, the switch «Застосувати до всіх транзакцій цього мерчанта»
+ * BUD-01@poc FR 5, AC2: S-047 «Категорія» with a search, the switch «Застосувати до всіх транзакцій цього отримувача / платника»
  * and «Зберегти». Only the card of the detail is rendered, with the fake API. Synthetic data only.
  */
 const TX = "00000000-0000-4000-8000-0000000000aa";

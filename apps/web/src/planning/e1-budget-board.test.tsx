@@ -170,14 +170,14 @@ describe("Е-1 «Бюджет»: plan grid, limit cell and add row (board № 10
   const budget = css("budget/budget.css");
   const ui = readFileSync(join(here, "../../../../packages/ui/src/styles/components.css"), "utf8");
 
-  it("BUD-17@poc FR 1 (Е-1 № 13, row geometry): the rows of the plan grid are 36 px, a number ends 10 px from the column edge, the header row has its own background and uppercase", () => {
+  it("BUD-17@poc FR 1 (Е-1 № 13, row geometry): the rows of the plan grid are 36 px, a number ends 10 px from the column edge, the header row has its own background and no capitals", () => {
     const cells = rule(plan, ".plan-table td");
     expect(cells).toContain("block-size: calc(var(--ws-space-1) * 9)");
     expect(cells).toContain("padding: calc(var(--ws-space-1) / 2)");
     expect(cells).toContain("padding-inline-end: calc(var(--ws-space-1) * 2.5)");
     const head = rule(plan, ".plan-table thead th");
     expect(head).toContain("background: var(--ws-surface-300)");
-    expect(head).toContain("text-transform: uppercase");
+    expect(head).not.toContain("text-transform");
     expect(rule(plan, ".plan-cell")).toContain("padding: 0 var(--ws-space-2)");
   });
 

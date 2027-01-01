@@ -146,12 +146,9 @@
 .imp-card-filled.imp-card-line {
   display: flex;
 }
-/* The balance field is as wide as a sum, not as the card. */
-.imp-card-balance .ws-field {
-  inline-size: calc(var(--ws-space-8) * 5);
-  max-inline-size: 100%;
-}
-/* A sentence, not a figure: it reads from the field's left edge. */
-.imp-card-balance .ws-field[data-amount] .ws-field-hint {
-  text-align: start;
+/* IMP-08@main-flows FR 8: the balance is said, not asked: the figure and one line under it. */
+.imp-acc-balance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-1);
 }

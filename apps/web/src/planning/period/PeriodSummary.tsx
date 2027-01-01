@@ -145,29 +145,16 @@ function Ready({ data }: { data: SummaryData }) {
   );
 }
 
-/** The four figures of the month (FLW-38 FR 1): none of them is calculated here, the net flow and the rate come from the API. */
+/**
+ * The four figures of the month (FLW-38 FR 1), the net flow first and large, as on «Грошовий потік». None of them is
+ * calculated here: the net flow and the rate come from the API.
+ */
 function Figures({ summary }: { summary: Summary }) {
   const { t, locale } = useI18n();
   const money = (m: Money) => formatMoneyWhole(locale, m.amount, m.currency);
   const rate = summary.savingsRate;
   return (
     <section className="ws-card per-figures" aria-label={t("planning.period.title")}>
-      <div className="per-figure" data-figure="income">
-        <span className="ws-muted">{t("planning.budget.income.title")}</span>
-        <b className="per-value ws-tabular">{money(summary.income.actual)}</b>
-        <span className="ws-muted per-hint">
-          {t("planning.period.plan", { amount: money(summary.income.plan) })} ·{" "}
-          <Delta amount={summary.income.difference} worse="down" />
-        </span>
-      </div>
-      <div className="per-figure" data-figure="expenses">
-        <span className="ws-muted">{t("flow.kpi.expenses")}</span>
-        <b className="per-value ws-tabular">{money(summary.expenses.actual)}</b>
-        <span className="ws-muted per-hint">
-          {t("planning.period.plan", { amount: money(summary.expenses.plan) })} ·{" "}
-          <Delta amount={summary.expenses.difference} worse="up" />
-        </span>
-      </div>
       <div className="per-figure" data-figure="net">
         <span className="ws-muted ws-with-info">
           {t("flow.kpi.net")}
@@ -179,7 +166,23 @@ function Figures({ summary }: { summary: Summary }) {
         </span>
         <b className="per-value ws-tabular">{money(summary.netFlow)}</b>
       </div>
-      <div className="per-figure" data-figure="rate">
+      <div className="per-figure" data-figure="income" data-minor>
+        <span className="ws-muted">{t("planning.budget.income.title")}</span>
+        <b className="per-value ws-tabular">{money(summary.income.actual)}</b>
+        <span className="ws-muted per-hint">
+          {t("planning.period.plan", { amount: money(summary.income.plan) })} ·{" "}
+          <Delta amount={summary.income.difference} worse="down" />
+        </span>
+      </div>
+      <div className="per-figure" data-figure="expenses" data-minor>
+        <span className="ws-muted">{t("flow.kpi.expenses")}</span>
+        <b className="per-value ws-tabular">{money(summary.expenses.actual)}</b>
+        <span className="ws-muted per-hint">
+          {t("planning.period.plan", { amount: money(summary.expenses.plan) })} ·{" "}
+          <Delta amount={summary.expenses.difference} worse="up" />
+        </span>
+      </div>
+      <div className="per-figure" data-figure="rate" data-minor>
         <span className="ws-muted ws-with-info">
           {t("flow.kpi.rate")}
           <IconButton

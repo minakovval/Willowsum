@@ -2,7 +2,7 @@ import { ORIGINAL_LIMITS, rowShowsEvent, wideSourceRow } from "../../file-parser
 import type { ImportOrigin } from "../../transactions/index.ts";
 import { maskCells } from "../domain/index.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
-import { originalTarget, type OriginalService } from "./original.ts";
+import { maskColumns, originalTarget, type OriginalService } from "./original.ts";
 import type { ParseTx } from "./parse.ts";
 
 /**
@@ -37,9 +37,6 @@ export interface OperationOrigin {
   readonly width: number | null;
   readonly rules: OriginRules | null;
 }
-
-/** What makes a column's role more than a guess from its cells. */
-const NAMED: ReadonlySet<string> = new Set(["header-word", "recipe-rule", "debit-credit-columns"]);
 
 export async function operationOrigin(
   deps: {
@@ -107,15 +104,7 @@ export async function operationOrigin(
     if (!read || !rowShowsEvent(cells, read.date, read.legs[0]?.amount ?? null))
       return none("row-unverified", rules);
   }
-  const masked = maskCells(
-    cells,
-    target.analysis.columns.map((c) => ({
-      column: c.column,
-      role: c.role.chosen.value,
-      header: c.header,
-      named: c.role.evidence.some((e) => NAMED.has(e.code)),
-    })),
-  );
+  const masked = maskCells(cells, maskColumns(target.analysis.columns));
   // The column with the sheet's name is the reading's own (dropped unless the page cut it off already).
   const added = page.sheetColumn !== undefined && page.sheetColumn < masked.length;
   return {

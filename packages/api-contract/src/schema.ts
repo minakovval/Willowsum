@@ -23140,6 +23140,7 @@ export interface operations {
                             accountId: string | null;
                             addCurrencies: string[];
                             awaitsConfirmation: boolean;
+                            balanceAbsent: boolean;
                             balanceMissing: boolean;
                             balances: {
                                 amount: string;

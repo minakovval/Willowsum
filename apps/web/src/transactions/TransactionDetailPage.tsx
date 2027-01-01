@@ -61,6 +61,7 @@ import {
   CategoryChangeDialog,
   DescriptionDialog,
   MerchantDialog,
+  partySuffix,
   TypeDialog,
   ValueRow,
 } from "./DetailEdits.tsx";
@@ -387,7 +388,7 @@ export function Card({
             {attributesLocked ? null : (
               <IconButton
                 icon="edit"
-                label={t("txDetail.merchant.edit")}
+                label={t(`txDetail.merchant.edit${partySuffix(tx)}`)}
                 onClick={() => openDialog("merchant")}
               />
             )}
@@ -635,7 +636,7 @@ function MoreMenu({
   if (merchantData?.merchant)
     items.push({
       id: "merge-merchant",
-      label: t("txDetail.menu.merge"),
+      label: t(`txDetail.menu.merge${partySuffix(tx)}`),
       icon: "share",
       onSelect: onMergeMerchant,
     });

@@ -246,6 +246,34 @@ export function isBelowUnit(value: string): boolean {
   return /^[-+]?0+\.\d*[1-9]\d*$/.test(value);
 }
 
+/** «менше {value}»: how an amount or a share below one of its units reads. */
+const lessThan = (locale: Locale, one: string) => translate(locale, "delta.belowUnit", { value: one });
+
+/**
+ * DS-04 FR 2: an amount in whole units, and one that is not zero but below one unit reads «менше 1 €», never «0 €».
+ * That text has no sign: the caller says in words what a negative amount is.
+ */
+export function formatMoneyWholeOrBelow(locale: Locale, value: string, currency: string): string {
+  return isBelowUnit(value)
+    ? lessThan(locale, formatMoneyWhole(locale, "1", currency))
+    : formatMoneyWhole(locale, value, currency);
+}
+
+/**
+ * DS-01 FR 25: a share in percent, `exact` above 0 and below 1 reads «менше 1 %»; otherwise `shown`, the whole percent
+ * the caller has rounded its own way.
+ */
+export function formatPercentOrBelow(
+  locale: Locale,
+  exact: string,
+  shown: string,
+  options: PercentFormatOptions = {},
+): string {
+  return isBelowUnit(exact)
+    ? lessThan(locale, formatPercent(locale, "1"))
+    : formatPercent(locale, shown, options);
+}
+
 /** One change shown with an arrow (DS-04 FR 4, FR 14). Values are decimal strings with their sign. */
 export interface DeltaInput {
   /** The change of an amount; shown in whole units of its currency unless `digits` says otherwise. */
@@ -368,7 +396,7 @@ export function maskNumber(number: string): string {
  * FR 2) the month name is marked like a message («[26 Ôçţ 2026 ~]»), so a date shown through this function is told
  * apart from a hard-coded text.
  */
-export function formatDate(locale: Locale, isoDate: string): string {
+function calendarDate(isoDate: string): Date {
   const m = CALENDAR_DATE.exec(isoDate);
   if (!m) throw new RangeError("Not a calendar date (YYYY-MM-DD)");
   const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
@@ -377,12 +405,25 @@ export function formatDate(locale: Locale, isoDate: string): string {
   at.setUTCFullYear(year, month - 1, day);
   if (at.getUTCFullYear() !== year || at.getUTCMonth() !== month - 1 || at.getUTCDate() !== day)
     throw new RangeError("No such calendar date");
-  const text = new Intl.DateTimeFormat(formatLocaleOf(locale), {
+  return at;
+}
+
+const dayFormat = (locale: Locale) =>
+  new Intl.DateTimeFormat(formatLocaleOf(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",
     timeZone: "UTC",
-  }).format(at);
+  });
+
+export function formatDate(locale: Locale, isoDate: string): string {
+  const text = dayFormat(locale).format(calendarDate(isoDate));
+  return languageOf(locale).status === "pseudo" ? pseudoLocalize(text) : text;
+}
+
+/** A period of calendar dates: «1–26 лист. 2026 р.», with the parts both ends share said once. */
+export function formatDateRange(locale: Locale, from: string, to: string): string {
+  const text = dayFormat(locale).formatRange(calendarDate(from), calendarDate(to));
   return languageOf(locale).status === "pseudo" ? pseudoLocalize(text) : text;
 }
 

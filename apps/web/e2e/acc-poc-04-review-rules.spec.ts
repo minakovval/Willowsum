@@ -8,7 +8,7 @@ import { eur, worldToday, World } from "./world.ts";
 /**
  * Acceptance scenario 4 of the release card `poc` (wave 4, row 3): «Транзакції, розбір, правила і мерчанти» — an
  * imported batch, «До розбору» («Підтвердити», «Пропустити», the split into two categories), a transfer between own
- * accounts, «Запам'ятати» (the rule) for a merchant, «Змінити мерчанта» (scope «В усіх»), «Усе розібрано». The real API, worker and
+ * accounts, «Запам'ятати» (the rule) for a merchant, «Змінити отримувача» (scope «У всіх»), «Усе розібрано». The real API, worker and
  * PostgreSQL, Chromium at 1280 px; the file is made here from synthetic rows.
  */
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -136,10 +136,10 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
       )
       .toBe(true);
     await page.goto("/#/money/transactions/review");
-    await page.getByText("Мерчанти").click();
+    await page.getByText("Отримувачі / платники").click();
     // «По одній» above confirmed whichever row the queue showed first: take a «Сільпо» store still in the queue (both
     // have a category, so their group offers «Запам’ятати»).
-    const queue = page.getByRole("list", { name: "Мерчанти в черзі" });
+    const queue = page.getByRole("list", { name: "Отримувачі / платники в черзі" });
     await expect(queue).toBeVisible();
     // BUD-12 Е-3 (#1503): a merchant is a row; its «Розгорнути групу «<мерчант>»» opens the group, and
     // «Запам’ятати й підтвердити групу» (owner 2026-12-11, 2а: no whole-group checkbox) makes the rule and confirms it.
@@ -177,10 +177,10 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
       )
       .toBe("rule");
 
-    // The pencil «Змінити мерчанта» (owner 2026-11-26; it replaced «Перейменувати мерчанта»), scope «В усіх».
+    // The pencil «Змінити отримувача» (owner 2026-11-26; it replaced «Перейменувати мерчанта»), scope «У всіх».
     await page.goto(`/#/money/transactions/${created.id}`);
-    await page.getByRole("button", { name: "Змінити мерчанта" }).click();
-    const rename = page.getByRole("dialog", { name: "Змінити мерчанта" });
+    await page.getByRole("button", { name: "Змінити отримувача" }).click();
+    const rename = page.getByRole("dialog", { name: "Змінити отримувача" });
     await rename.getByRole("radio", { name: /^У всіх/ }).check({ force: true });
     await rename.getByRole("textbox", { name: /Назва/ }).fill("Кав'ярня «Синтетика»");
     await rename.getByRole("button", { name: "Зберегти" }).click();

@@ -880,7 +880,7 @@
   box-shadow: var(--ws-shadow-raised);
 }
 
-/* CMP-53@PoC: the title of a card (the label style: 13/16, 500, capitals, 0.08 em) and the 12 px radius of a state card. */
+/* CMP-53@PoC: the title of a card (the label style: 13/16, 500) and the 12 px radius of a state card. */
 .ws-card-title {
   margin: 0;
   color: var(--ws-ink-muted);
@@ -889,10 +889,9 @@
   line-height: var(--ws-text-label-line);
   font-weight: var(--ws-text-label-weight);
   letter-spacing: var(--ws-text-label-tracking);
-  text-transform: uppercase;
 }
 
-/* DS-08@ds (design v2): the title of a card is `heading-3` in sentence case; capitals are the `label` style's alone. */
+/* DS-08@ds (design v2): the title of a card is `heading-3` in sentence case; nothing is written in capitals. */
 [data-design="v2"] .ws-card-title {
   color: var(--ws-ink);
   font-family: var(--ws-text-heading-3-family);
@@ -958,7 +957,6 @@
   line-height: var(--ws-text-label-line);
   font-weight: var(--ws-text-label-weight);
   letter-spacing: var(--ws-text-label-tracking);
-  text-transform: uppercase;
   color: var(--ws-ink-muted);
 }
 
@@ -1042,7 +1040,6 @@
   font-weight: var(--ws-text-label-weight);
   letter-spacing: var(--ws-text-label-tracking);
   text-align: start;
-  text-transform: uppercase;
 }
 
 .ws-dtable td {
@@ -1607,7 +1604,6 @@
     font-weight: var(--ws-text-label-weight);
     letter-spacing: var(--ws-text-label-tracking);
     text-align: start;
-    text-transform: uppercase;
   }
 
   .ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable td[data-side]::before {
@@ -1710,7 +1706,6 @@
   font-weight: var(--ws-text-label-weight);
   letter-spacing: var(--ws-text-label-tracking);
   text-align: start;
-  text-transform: uppercase;
 }
 
 .ws-dtable-wrap:not(.ws-dtable-wrap--flat)
@@ -3221,8 +3216,6 @@ stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must 
   font-size: var(--ws-text-badge-size);
   line-height: var(--ws-text-badge-line);
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 /* Options show their full text: never cut (AC1). The current one has a check, not only a colour. */
@@ -4825,7 +4818,7 @@ the row's link, so that its title is reachable. */
   text-transform: lowercase;
 }
 
-/* DS-08@ds FR 3 (design v2): `label` is for capitals only, so the lowercase type is `caption`. */
+/* DS-08@ds FR 3 (design v2): `label` names groups and overlines, so the lowercase type is `caption`. */
 [data-design="v2"] .ws-tx-type {
   font-size: var(--ws-text-caption-size);
   line-height: var(--ws-text-caption-line);
@@ -5956,7 +5949,6 @@ button.ws-calendar-title:focus-visible,
   font-size: var(--ws-text-subline-size);
   line-height: var(--ws-text-subline-line);
   font-weight: 600;
-  text-transform: uppercase;
 }
 
 .ws-card-filter-item {

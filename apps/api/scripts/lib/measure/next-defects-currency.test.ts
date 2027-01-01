@@ -76,6 +76,26 @@ describe("ENG-12@engine FR 15: the currency of each operation", () => {
     );
   });
 
+  it("ENG-12@engine FR 15 #2515: a history file with a «Tax amount» takes the purchase sum with the account's currency", async () => {
+    await expectOperations(
+      "defects/d2515-history-third-sum.csv",
+      ["2026-03-02 -6.16 USD", "2026-03-03 -7.4 USD"],
+      {
+        asks: ["amount", "direction"],
+      },
+    );
+  });
+
+  it("ENG-12@engine FR 15 #2549: a history file mixes the sum and the currency of two sides where a side's name is in no list", async () => {
+    await expectOperations(
+      "defects/d2549-history-side-name.csv",
+      ["2026-03-02 -6.16 USD", "2026-03-03 -7.4 USD"],
+      {
+        asks: ["amount", "direction"],
+      },
+    );
+  });
+
   it("ENG-12@engine FR 15 #2459: «Money out»/«Money in» beside «Transaction Currency» take the account's currency", async () => {
     await expectOperations("defects/d2459-money-out-in.csv", ["2026-03-02 -140 EUR", "2026-03-03 65 USD"], {
       asks: ["amount", "currency"],

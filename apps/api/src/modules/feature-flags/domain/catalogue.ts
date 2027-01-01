@@ -57,6 +57,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-14",
+    fullyEnabledOn: "2027-01-01",
     description:
       "Ручні рахунки (FIN-01@PoC): створення рахунку з початковим залишком, картка рахунку, перевірка дубля; маршрути /v1/accounts",
   },
@@ -64,6 +65,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-20",
+    fullyEnabledOn: "2027-01-01",
     requires: "accounts.manual",
     description:
       "Знімки net worth (ARC-10@accounts FR 2): поточне значення і кінці 12 місяців; маршрути /v1/net-worth",
@@ -72,6 +74,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-03-05",
+    fullyEnabledOn: "2027-01-01",
     requires: "household.core",
     description:
       "Очистити всі дані простору, лишивши акаунт (NFR-12 / ACC-07, рішення власника 2026-12-05); маршрути /v1/space/clear-data",
@@ -87,6 +90,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-13",
+    fullyEnabledOn: "2027-01-01",
     requires: "household.core",
     description:
       "Налаштування простору (ACC-08@PoC): назва простору для профілю і перейменування Owner; маршрути /v1/space",
@@ -95,6 +99,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-03-20",
+    fullyEnabledOn: "2027-01-01",
     requires: "household.core",
     description:
       "Кілька власних просторів (ACC-08@accounts): перелік і «Створити простір»; маршрути /v1/spaces",
@@ -103,6 +108,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-12",
+    fullyEnabledOn: "2027-01-01",
     description:
       "Реєстрація, підтвердження email, вхід і вихід (ACC-01); до входу простору немає, тож діє лише етап «all»",
   },
@@ -110,6 +116,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-14",
+    fullyEnabledOn: "2027-01-01",
     requires: "identity.sign-in",
     description:
       "Профіль і зміна пароля зі step-up (ACC-05@PoC): /v1/profile, /v1/session/step-up; маршрути без простору, тож діє лише етап «all»",
@@ -118,6 +125,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-14",
+    fullyEnabledOn: "2027-01-01",
     requires: "accounts.manual",
     description:
       "Ручні транзакції (FIN-03@PoC a): створення, зміна і видалення через журнал, список з підсумками; маршрути /v1/transactions",
@@ -126,6 +134,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-15",
+    fullyEnabledOn: "2027-01-01",
     requires: "transactions.manual",
     description:
       "Стан «Очікує» і приховані транзакції (FIN-03@PoC b): «Статус» форми, /v1/transactions/{id}/hide і /show",
@@ -134,6 +143,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-15",
+    fullyEnabledOn: "2027-01-01",
     requires: "transactions.manual",
     description:
       "Перекази між власними рахунками (FIN-03@PoC b, IMP-03@PoC): /v1/transactions/{id}/transfer, /not-transfer і /one-sided-transfer, пропозиції /v1/transfer-proposals, /v1/one-sided-transfers, /v1/transfer-pairs",
@@ -142,6 +152,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-15",
+    fullyEnabledOn: "2027-01-01",
     requires: "transactions.transfers",
     description:
       "«Очевидна пара» (IMP-03@PoC FR 25–30): пошук пар сам підтверджує очевидні пари, часткова чи неоднозначна пропозиція не «висока»; вмикати разом з екраном, що показує позначку і «Роз'єднати»",
@@ -150,6 +161,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-15",
+    fullyEnabledOn: "2027-01-01",
     requires: "transactions.manual",
     description:
       "Дублі транзакцій (FIN-03@PoC b): «Можливий дубль» /v1/duplicate-proposals, /v1/transactions/{id}/merge і /not-duplicate",
@@ -158,6 +170,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-15",
+    fullyEnabledOn: "2027-01-01",
     requires: "transactions.manual",
     description:
       "Розділення транзакції (BUD-13@PoC, FIN-03@PoC b): за категоріями і на кілька місяців; /v1/transactions/{id}/split",
@@ -166,6 +179,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-21",
+    fullyEnabledOn: "2027-01-01",
     requires: "transactions.manual",
     description:
       "«Одноразова витрата» (BUD-06@PoC п. 8): позначка витрати в деталях транзакції — лишається у факті свого періоду, але виключається з середніх «Порівняння», шаблону «Створити за моїми витратами» і середніх витрат «Подушки безпеки»; /v1/transactions/{id}/one-off",
@@ -174,6 +188,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-16",
+    fullyEnabledOn: "2027-01-01",
     requires: "transactions.manual",
     description:
       "Розбір транзакцій (BUD-12@PoC a): черга «До розбору», «Підтвердити» і «Відмінити», лічильник; /v1/transaction-review, /v1/transactions/{id}/review/confirm, /reopen, масова дія «Підтвердити категорії»",
@@ -182,6 +197,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-17",
+    fullyEnabledOn: "2027-01-01",
     requires: "transactions.manual",
     description:
       "«Історія змін» транзакції (FIN-03@PoC п. 27): записи журналу аудиту транзакції і її категорії; /v1/transactions/{id}/history",
@@ -190,6 +206,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-15",
+    fullyEnabledOn: "2027-01-01",
     description:
       "Дерево категорій простору (BUD-01@PoC a): системне дерево, власні групи й категорії, перейменування, приховування, об'єднання; маршрути /v1/categories, /v1/category-groups",
   },
@@ -197,6 +214,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-15",
+    fullyEnabledOn: "2027-01-01",
     description:
       "Масові дії (DAT-03@PoC a): підсумок, до 500 записів, фонове виконання, «Відмінити» 24 год; маршрути /v1/bulk-actions",
   },
@@ -204,6 +222,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-03-04",
+    fullyEnabledOn: "2027-01-01",
     description:
       "Збережені вигляди списків (DAT-01@PoC v2 FR 7, FR 9): вигляди користувача з фільтрами, сортуванням, колонками й режимом показу, типовий вигляд; власні колонки й ширини списку; маршрути /v1/saved-views, /v1/list-columns",
   },
@@ -211,6 +230,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-15",
+    fullyEnabledOn: "2027-01-01",
     requires: "transactions.manual",
     description:
       "Мерчанти (BUD-14@PoC a): мерчант транзакції з опису банку, «Оригінальний опис», «Канал», перейменування, «Об'єднати з…», «Роз'єднати»; маршрути /v1/merchants, /v1/transactions/{id}/merchant",
@@ -219,6 +239,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-17",
+    fullyEnabledOn: "2027-01-01",
     requires: "transactions.review",
     description:
       "Режим «Мерчанти» черги «До розбору» (BUD-12@PoC FR 14–16, серверна частина): групи за мерчантом — кількість, сума, запропонована категорія — й ідентифікатори транзакцій групи; маршрути /v1/transaction-review/merchant-groups",
@@ -227,6 +248,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-15",
+    fullyEnabledOn: "2027-01-01",
     requires: "transactions.merchants",
     description:
       "Правила категорій (BUD-14@PoC b): умови, пріоритет, «Увімкнено», «Потребує уваги», «Показати»; нові транзакції проходять правила; маршрути /v1/category-rules",
@@ -235,6 +257,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-28",
+    fullyEnabledOn: "2027-01-01",
     requires: "categories.tree",
     description:
       "Категорія імпортованої транзакції (BUD-01@PoC FR 4, AC1, AC9–AC11): «як раніше», категорія банку з виписки, словник ключових слів і MCC; крок задачі transactions.created після правил",
@@ -243,6 +266,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-17",
+    fullyEnabledOn: "2027-01-01",
     requires: "categorization.rules",
     description:
       "Підказки категорії форми «Нова транзакція» (FIN-03@PoC FR 31, FR 32): категорія за правилом або «як раніше», «Часто для <мерчанта>», «Нещодавні»; маршрут /v1/category-suggestions",
@@ -251,6 +275,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-15",
+    fullyEnabledOn: "2027-01-01",
     requires: "transactions.manual",
     description:
       "Регулярні платежі (BUD-07@PoC a): пропозиції регулярних платежів із транзакцій за 430 днів — частота, очікувана сума, наступна дата; підтвердження з правками, «Не регулярний», ручне додавання; маршрути /v1/recurring/proposals, /v1/recurring/payments",
@@ -259,6 +284,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-15",
+    fullyEnabledOn: "2027-01-01",
     description:
       "Цілі накопичення (BUD-05@PoC a): ціль з однією частиною, «Внести», потрібний щомісячний внесок, прогрес, темп; маршрути /v1/goals",
   },
@@ -266,6 +292,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-15",
+    fullyEnabledOn: "2027-01-01",
     description:
       "Бюджет періоду (BUD-02@PoC a): один бюджет простору, ліміти, «Поза планом», рахунки бюджету, знімок завершеного періоду; маршрути /v1/budget",
   },
@@ -273,6 +300,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-19",
+    fullyEnabledOn: "2027-01-01",
     requires: "budget.period",
     description:
       "Тренд бюджету (BUD-16@PoC a): «План місяця» = сума лімітів місяця (завершений — зі знімка), витрати й дохід за місяцями, фільтр категорії; метод лише «Ліміти»; маршрут /v1/budget/trend",
@@ -281,6 +309,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-19",
+    fullyEnabledOn: "2027-01-01",
     requires: "budget.period",
     description:
       "Вкладка «План» бюджету (BUD-17@PoC a): сітка на поточний і 11 наступних місяців — надходження, ліміти, внески в цілі й «Заощадження без цілі», погашення боргів, «Не розподілено / Дефіцит»; зміна клітинки на один місяць з версією; маршрути /v1/budget/plan-grid",
@@ -289,6 +318,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-19",
+    fullyEnabledOn: "2027-01-01",
     requires: "budget.period",
     description:
       "Порівняння періодів (BUD-06@PoC a): витрати й дохід за категоріями проти бази (попередній період на ту саму дату, минулий рік, середнє за 3 / 6 / 12 міс.) і плану зі знімка, три найбільші зміни, «Рік: план і факт»; маршрути /v1/budget/compare",
@@ -297,6 +327,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-20",
+    fullyEnabledOn: "2027-01-01",
     requires: "budget.period",
     description:
       "«Можна витратити» (BUD-03@PoC c): сума до кінця поточного періоду, денний ліміт, перевитрата, 5 рядків картки і повна розбивка — регулярні платежі, внески в цілі за «Планом», заплановані витрати, обов'язкові категорії; маршрут /v1/budget/periods/{period}/spendable",
@@ -305,6 +336,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-20",
+    fullyEnabledOn: "2027-01-01",
     requires: "budget.period",
     description:
       "«Підсумок періоду» (FLW-38@PoC, S-135): завершений місяць — дохід і витрати проти плану зі знімка, чистий потік, норма заощаджень, регулярні платежі місяця зі статусами; маршрут /v1/budget/periods/{period}/summary",
@@ -313,6 +345,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-15",
+    fullyEnabledOn: "2027-01-01",
     description:
       "Грошовий потік (BUD-08@PoC a): дохід, витрати, чистий потік і норма заощаджень місяця і місяців періоду, «Перекази без пари»; маршрут /v1/cashflow",
   },
@@ -320,6 +353,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-19",
+    fullyEnabledOn: "2027-01-01",
     description:
       "Імпорт виписок (IMP-01@PoC b): партії, завантаження файлів, оригінали у сховищі, підписані посилання, стани партії; рецепти розбору простору (IMP-06@PoC a); маршрути /v1/import/batches, /v1/import/recipes",
   },
@@ -327,6 +361,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-27",
+    fullyEnabledOn: "2027-01-01",
     requires: "data.import",
     description:
       "Правила з історії розбору (BUD-21@PoC a): файл історії з розбором користувача — завантаження, ролі колонок, перевірка розпізнавання, виправлення, підтвердження, «Видалити файл»; маршрути /v1/import/history-files; виведення пропозицій правил (BUD-21@PoC c) — /v1/category-rule-derivations",
@@ -345,6 +380,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-03-15",
+    fullyEnabledOn: "2027-01-01",
     requires: "data.import",
     description:
       "Застарілі валюти в розборі виписок (IMP-02@PoC v2 FR 9, FR 10): локальні назви валют, застарілі коди (HRK, BGN) із позначкою «наступник», RUR як RUB, валюта в заголовку суми; вимкнено — розбір PoC",
@@ -360,6 +396,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-15",
+    fullyEnabledOn: "2027-01-01",
     description:
       "Погашення боргів (BUD-19@PoC a): борги з розрахунком, сценарій з додатковим і разовим платежем, Avalanche / Snowball, збережені плани, прогрес; маршрути /v1/debts",
   },

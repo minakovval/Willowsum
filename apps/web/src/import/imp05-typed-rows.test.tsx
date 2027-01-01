@@ -350,7 +350,7 @@ describe("IMP-05@main-flows FR 7: typing a row by hand", () => {
     const description = await field("Опис");
     await userEvent.clear(description);
     await userEvent.type(description, "Lunch");
-    await userEvent.click(within(await dialog()).getByRole("radio", { name: "Надходження" }));
+    await userEvent.click(within(await dialog()).getByRole("radio", { name: "Дохід" }));
     await save();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(sent(calls)).toEqual([

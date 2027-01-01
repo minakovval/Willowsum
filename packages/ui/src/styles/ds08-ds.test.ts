@@ -42,7 +42,7 @@ const SCALE: readonly (readonly [string, number, number, number, string])[] = [
   ["heading-3", 18, 24, 600, "0em"],
   ["body", 15, 22, 400, "0em"],
   ["body-sm", 14, 20, 400, "0em"],
-  ["label", 11, 14, 500, "0.14em"],
+  ["label", 11, 14, 500, "0em"],
   ["caption", 13, 18, 400, "0em"],
   ["table-head", 13, 18, 600, "0em"],
   ["page-tab", 14.5, 20, 400, "0em"],
@@ -178,9 +178,9 @@ describe("DS-08@ds typography of design v2", () => {
     expect(v2("text-heading-1-tracking")).toBe("-0.01em");
   });
 
-  it("DS-08@ds AC4: a field label is `caption` in weight 500, in sentence case; capitals only for the `label` style, not for table column headings", () => {
+  it("DS-08@ds AC4: a field label is `caption` in weight 500, in sentence case; no capitals in the `label` style nor in table column headings", () => {
     expect(v2("text-caption-size")).toBe(rem(13));
-    expect(v2("text-label-tracking")).toBe("0.14em");
+    expect(v2("text-label-tracking")).toBe("0em");
     expect(rule(components, ".ws-field-label")).toMatchObject({
       "font-size": "var(--ws-text-caption-size)",
       "line-height": "var(--ws-text-caption-line)",
@@ -198,7 +198,7 @@ describe("DS-08@ds typography of design v2", () => {
       "font-size": "var(--ws-text-table-head-size)",
       "text-transform": "none",
     });
-    expect(rule(base, ".ws-label")["text-transform"]).toBe("uppercase");
+    expect(rule(base, ".ws-label")["text-transform"]).toBeUndefined();
     // The transaction type is lowercase by design, so design v2 draws it as `caption`, not as `label`.
     expect(rule(components, '[data-design="v2"] .ws-tx-type')).toMatchObject({
       "font-size": "var(--ws-text-caption-size)",

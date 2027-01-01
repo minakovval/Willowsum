@@ -64,6 +64,7 @@ const ROW_ON_MONO = {
   mergedFrom: [],
   reissuedOf: [],
   balanceMissing: false,
+  balanceAbsent: false,
 };
 const ALL = ["household.data.read", "household.data.write", "accounts.create"];
 
