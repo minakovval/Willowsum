@@ -600,3 +600,40 @@ describe("BUD-02@poc: the base of the wizard is the last months with data", () =
     expect(text()).toContain("1 of them has no category");
   });
 });
+
+describe("BUD-02@poc FR 3: the limits cover the regular payments of the budget's first month (#2949)", () => {
+  const answer = () => {
+    const body = wizard();
+    const categories = [
+      // A category with payments and no spending: no average; only next month's payments.
+      { categoryId: id(1), average: eur("0"), limit: null, nextPeriodLimit: eur("100") },
+      { categoryId: id(2), average: eur("23.98"), limit: eur("30"), nextPeriodLimit: eur("20") },
+    ];
+    return { status: 200, body: { ...body, fromSpending: { ...body.fromSpending, categories } } };
+  };
+  const field = (name: string) =>
+    (screen.getByRole("textbox", { name: `Ліміт: ${name}` }) as HTMLInputElement).value;
+  const back = () => fireEvent.click(screen.getByRole("button", { name: "Назад" }));
+  const choose = async (index: number) => {
+    fireEvent.click((await screen.findAllByRole("radio"))[index]!);
+    next();
+    await screen.findByRole("heading", { name: "Ліміти категорій" });
+  };
+
+  it("BUD-02@poc FR 3: «З наступного місяця» opens with that month's limits; another start moves only the untouched ones", async () => {
+    mount({ "GET /v1/budget/wizard": answer() });
+    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    next();
+    await choose(1);
+    expect(field("Продукти")).toContain("100");
+    expect(field("Транспорт")).toContain("20");
+    const groceries = screen.getByRole("textbox", { name: "Ліміт: Продукти" });
+    fireEvent.change(groceries, { target: { value: "150" } });
+    fireEvent.blur(groceries);
+    back();
+    await choose(0);
+    expect(field("Продукти")).toContain("150");
+    expect(field("Транспорт")).toContain("30");
+    expect(plain(document.body.textContent)).toContain("не менше за регулярні платежі категорії");
+  });
+});

@@ -1354,7 +1354,7 @@ export const en: Messages = {
     "Limits, income plan and savings × {left}/{all}. From next month — the full amounts.",
   "planning.budget.wizard.limits.title": "Category limits",
   "planning.budget.wizard.limits.spending":
-    "Suggested from the average spending for {months}, rounded to {unit}.",
+    "Suggested from the average spending for {months}, rounded to {unit}; not less than the category's regular payments.",
   "planning.budget.wizard.limits.zero": "You set the limits and the income plan yourself.",
   "planning.budget.wizard.limits.income": "Income plan for the month",
   "planning.budget.wizard.limits.income.hint": "average income for {months}",
