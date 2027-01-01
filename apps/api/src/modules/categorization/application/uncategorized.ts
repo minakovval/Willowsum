@@ -3,6 +3,7 @@ import {
   allowedCategory,
   importChoice,
   lastManualByMerchant,
+  placeKeys,
   type ManualAmong,
 } from "./import-categories.ts";
 import {
@@ -23,7 +24,7 @@ import { isImportSource, type ImportSource, type ItemRule } from "./runs.ts";
  * first-match logic of a new transaction picks for it (`rulesFor`: the category from the first enabled rule that sets
  * it and needs no attention, the tags from the first with tags; the subject is `subjectOf`, as for new transactions).
  * An imported transaction no rule gives a category to takes it, with `manualAmong`, from the sources of the import in
- * their order (`importChoice`): «як раніше», «з банку», «за словником»; without `manualAmong` (the flag
+ * their order (`importChoice`): «як раніше», «з банку», «за словником» (the base of places last); without `manualAmong` (the flag
  * `categorization.import-categories` is off) only the rules are used, as for a transaction entered by hand. One that
  * nothing gives a category to is not in the plan. No read per transaction. Writes nothing; the run
  * (application/runs.ts) does.
@@ -35,7 +36,7 @@ export interface UncategorizedPlan {
 }
 
 export async function uncategorizedPlan(
-  deps: Pick<RuleDeps, "merchants" | "inputs" | "categories" | "accounts" | "systemCategories">,
+  deps: Pick<RuleDeps, "merchants" | "inputs" | "categories" | "accounts" | "systemCategories" | "places">,
   householdId: string,
   rules: readonly StoredRule[],
   /** Which of these transactions have a category (module categorization's own rows). */
@@ -52,19 +53,31 @@ export async function uncategorizedPlan(
   const rows = items.filter((r) => !had.has(r.id));
   const names = await namesOf(deps, householdId, rows, true);
   const lookups = memoized(deps);
-  const fromImport = manualAmong && importSource(deps, lookups, manualAmong, householdId, rows, names);
-  const transactionIds: string[] = [];
-  const records: ItemRule[] = [];
-  for (const row of rows) {
-    const chosen = await rulesFor(
+  const byRules = (row: RuleInputRow) =>
+    rulesFor<StoredRule>(
       enabled,
       subjectOf(row, names),
       (r) => attentionOf(lookups, householdId, r),
       (r) => flagsOnly(lookups, householdId, r),
     );
+  const choices: { row: RuleInputRow; chosen: Awaited<ReturnType<typeof byRules>> }[] = [];
+  for (const row of rows) choices.push({ row, chosen: await byRules(row) });
+  const sourced = manualAmong
+    ? await importSources(
+        deps,
+        lookups,
+        manualAmong,
+        householdId,
+        choices.flatMap((c) => (c.chosen.category === null && c.row.imported === true ? [c.row] : [])),
+        names,
+      )
+    : new Map<string, Sourced>();
+  const transactionIds: string[] = [];
+  const records: ItemRule[] = [];
+  for (const { row, chosen } of choices) {
     if (chosen.category === null) {
-      const next = fromImport && row.imported === true ? await fromImport(row) : null;
-      if (next === null) continue;
+      const next = sourced.get(row.id);
+      if (!next) continue;
       transactionIds.push(row.id);
       records.push({ ruleId: null, ...next, tagRuleId: null, tags: [] });
       continue;
@@ -80,44 +93,58 @@ export async function uncategorizedPlan(
   return { transactionIds, rules: records, truncated: more };
 }
 
+interface Sourced {
+  readonly categoryId: string;
+  readonly source: ImportSource;
+}
+
 /**
- * What `importChoice` gives each imported row, with the space's data read once: the tree and «як раніше» of every
- * merchant of `rows` at the first row that needs them, a category and an account's kind once each.
+ * What `importChoice` gives each of these imported rows, by id, with the space's data read once: the tree and «як
+ * раніше» of every merchant of `rows`, a category and an account's kind once each. The base of places is asked last and
+ * for all its rows together (`placeKeys`).
  */
-function importSource(
-  deps: Pick<RuleDeps, "merchants" | "inputs" | "accounts" | "systemCategories">,
+async function importSources(
+  deps: Pick<RuleDeps, "merchants" | "inputs" | "accounts" | "systemCategories" | "places">,
   lookups: Pick<RuleDeps, "categories">,
   manualAmong: ManualAmong,
   householdId: string,
   rows: readonly RuleInputRow[],
   names: ReadonlyMap<string, string>,
-): (row: RuleInputRow) => Promise<{ readonly categoryId: string; readonly source: ImportSource } | null> {
+): Promise<ReadonlyMap<string, Sourced>> {
+  const sourced = new Map<string, Sourced>();
+  if (rows.length === 0) return sourced;
   const allowed = allowedCategory(lookups, householdId);
   const merchantOf = (row: RuleInputRow) =>
     row.counterparty === null ? undefined : names.get(row.counterparty);
-  const read = async () => ({
-    tree: (await deps.systemCategories?.(householdId)) ?? new Map<string, string>(),
-    last: await lastManualByMerchant(
-      { categories: lookups.categories, merchants: deps.merchants, inputs: deps.inputs },
-      manualAmong,
-      householdId,
-      new Set(rows.flatMap((r) => (r.imported === true ? (merchantOf(r) ?? []) : []))),
-    ),
-  });
-  let once: ReturnType<typeof read> | undefined;
+  const tree = (await deps.systemCategories?.(householdId)) ?? new Map<string, string>();
+  const last = await lastManualByMerchant(
+    { categories: lookups.categories, merchants: deps.merchants, inputs: deps.inputs },
+    manualAmong,
+    householdId,
+    new Set(rows.flatMap((r) => merchantOf(r) ?? [])),
+  );
   const loans = new Map<string, boolean>();
-  return async (row) => {
-    const { tree, last } = await (once ??= read());
+  const choose = async (row: RuleInputRow, place: (loan: boolean) => Promise<string | null>) => {
     if (!loans.has(row.accountId))
       loans.set(row.accountId, (await deps.accounts.kindOf?.(householdId, row.accountId)) === "loan");
+    const loan = loans.get(row.accountId)!;
     const next = await importChoice(row, {
       merchant: last.get(merchantOf(row) ?? "") ?? null,
-      loan: loans.get(row.accountId)!,
+      loan,
       tree,
       allowed,
+      place: () => place(loan),
     });
-    return next.categoryId !== null && isImportSource(next.source)
-      ? { categoryId: next.categoryId, source: next.source }
-      : null;
+    if (next.categoryId !== null && isImportSource(next.source))
+      sourced.set(row.id, { categoryId: next.categoryId, source: next.source });
   };
+  const waiting: { row: RuleInputRow; loan: boolean }[] = [];
+  for (const row of rows)
+    await choose(row, async (loan) => {
+      waiting.push({ row, loan });
+      return null;
+    });
+  const keys = await placeKeys(deps.places, waiting);
+  for (const { row } of waiting) if (keys.has(row.id)) await choose(row, async () => keys.get(row.id)!);
+  return sourced;
 }

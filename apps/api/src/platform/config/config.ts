@@ -124,6 +124,11 @@ export interface Config {
    * is served or stored (main.ts wires no storage: the import routes answer 500); locally and in CI without them the
    * files stay in the process's memory under a key drawn at start. Secrets: never logged.
    */
+  /**
+   * BUD-14@main-flows FR 11 (`WS_PLACES_DIR`, an absolute path): where `tools/places download` keeps the base of places
+   * that the worker reads; absent — no look-up.
+   */
+  readonly placesDir?: string;
   readonly files: {
     readonly s3?: {
       readonly endpoint: string;
@@ -417,6 +422,10 @@ export function loadConfig(
       .regex(/^[A-Za-z0-9+/]+={0,2}$/)
       .refine((v) => Buffer.from(v, "base64").length >= 32)
       .optional(),
+    WS_PLACES_DIR: z
+      .string()
+      .regex(/^\/[^\0\r\n]{1,500}$/)
+      .optional(),
     WS_FILES_DIR: z
       .string()
       .regex(/^\/[^\0\r\n]{1,500}$/)
@@ -685,6 +694,7 @@ export function loadConfig(
       : {}),
     marketPriceFeed: v["WS_MARKET_PRICE_FEED"] === "on",
     alerts: v["WS_ALERT_EMAIL"] !== undefined ? { email: v["WS_ALERT_EMAIL"] as string } : {},
+    ...(v["WS_PLACES_DIR"] !== undefined ? { placesDir: v["WS_PLACES_DIR"] as string } : {}),
     files: {
       ...(v["WS_S3_ENDPOINT"] !== undefined
         ? {

@@ -149,13 +149,29 @@ export function MergeAccountDialog({
       </Dialog>
     );
 
+  // Nothing to merge with: the dialog says what is missing and what to do instead, not how merging works.
+  if (accounts.state.kind === "ready" && candidates.length === 0)
+    return (
+      <Dialog
+        open
+        onClose={onCancel}
+        title={t("accountMerge.title", { name: account.name })}
+        text={t("accountMerge.none")}
+        closeLabel={t("accountMerge.closeLabel")}
+        align="start"
+        actions={[{ label: t("accountMerge.closeLabel"), onClick: onCancel }]}
+      >
+        <p>{t("accountMerge.none.instead")}</p>
+      </Dialog>
+    );
+
   const actions: DialogAction[] = [
     { label: t("accountMerge.cancel"), onClick: onCancel },
     {
       label: t("accountMerge.action"),
       variant: "primary",
       busyLabel: t("accountMerge.busy"),
-      disabled: accounts.state.kind !== "ready" || candidates.length === 0,
+      disabled: accounts.state.kind !== "ready",
       onClick: () => void submit(),
     },
   ];
@@ -182,8 +198,6 @@ export function MergeAccountDialog({
           code={accounts.state.kind === "error" ? accounts.state.supportId : undefined}
           onRetry={accounts.retry}
         />
-      ) : candidates.length === 0 ? (
-        <p className="ws-muted">{t("accountMerge.none")}</p>
       ) : (
         <fieldset className="aclose-options" aria-describedby={pickError ? `${groupId}-err` : undefined}>
           <legend className="ws-field-label">{t("accountMerge.pick")}</legend>

@@ -554,3 +554,13 @@ describe("BUD-13@poc b): S-049 accessibility", () => {
     expect(amountField(1).getAttribute("aria-invalid")).toBe("true");
   });
 });
+
+describe("CMP-03@poc: the selects of «Розділити транзакцію» are the shared ones", () => {
+  it("CMP-03@poc AC4: the category of a part and of the months is the shared select; the amount shows «€», not «EUR»", () => {
+    const { dialog } = renderDialog(tx());
+    expect(categoryField(1).className).toContain("ws-select-control");
+    expect(dialog.querySelector(".tx-part-currency")!.textContent).toBe("€");
+    fireEvent.click(screen.getByRole("radio", { name: "На кілька місяців" }));
+    expect(screen.getByLabelText(/^Категорія$/).className).toContain("ws-select-control");
+  });
+});
