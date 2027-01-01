@@ -96,6 +96,20 @@ describe("ARC-06@beta FR 1: the live adapter wraps and unwraps data keys with th
     ]);
   });
 
+  it("CICD-12@cloud FR 4: the sign-in body names the algorithm of the fingerprint in its key id", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const kms = vault({
+      fetch: async (request) => {
+        if (new URL(request.url).pathname === "/auth/v1/x509")
+          bodies.push((await request.clone().json()) as Record<string, unknown>);
+        return globalThis.fetch(request);
+      },
+    });
+    await kms.currentVersion();
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]!["fingerprintAlgorithm"]).toBe("SHA256");
+  });
+
   it("ARC-06@beta FR 1: a wrap is bound to its space: another space does not unwrap it", async () => {
     const kms = vault();
     const wrapped = await kms.wrap(randomBytes(32), { space: SPACE });

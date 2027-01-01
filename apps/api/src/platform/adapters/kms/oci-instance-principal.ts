@@ -142,6 +142,9 @@ export function instancePrincipal(options: InstancePrincipalOptions): InstancePr
       certificate: pemBody(leafPem),
       publicKey: publicKey.export({ type: "spki", format: "der" }).toString("base64"),
       intermediateCertificates: intermediates,
+      // The key id below carries a SHA-256 fingerprint and the token service refuses the request (401) unless the
+      // body says so.
+      fingerprintAlgorithm: "SHA256",
     });
     const unsigned = new Request(`${options.authBase(region).replace(/\/$/, "")}/v1/x509`, {
       method: "POST",
