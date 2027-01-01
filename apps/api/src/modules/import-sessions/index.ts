@@ -40,6 +40,7 @@ import {
   type StatementAccounts,
   type FileReview,
   type RecordInput,
+  balanceSnapshot,
 } from "./application/index.ts";
 
 export const importSessionsModule = defineModule({
@@ -259,6 +260,16 @@ export function createImportSessionsWorkerQueue(
    * (`import-sessions.statement-balance`): module accounts' `AccountStatements`, by shape.
    */
   statements?: { readonly accounts: StatementAccounts; readonly newId: () => string },
+  /**
+   * IMP-08@main-flows FR 8 (issue #2687): the balances an apply could not set (`import-sessions.opening-balance`):
+   * module accounts' `FileAccountCreation` and `openingBalanceOf`.
+   */
+  openings?: {
+    readonly accounts: Pick<FileAccountCreation, "setOpeningBalance" | "balanceState"> &
+      Pick<ImportedAccountRollback, "openingBalanceOf">;
+    readonly now: () => number;
+    readonly newId: () => string;
+  },
 ): WorkerQueue {
   return batchesWorkerQueue(
     db,
@@ -312,6 +323,20 @@ export function createImportSessionsWorkerQueue(
         }
       : undefined,
     statements,
+    openings
+      ? {
+          accounts: (householdId: string) => ({
+            balanceState: (accountId: string, currency: string) =>
+              openings.accounts.balanceState?.(householdId, accountId, currency) ?? Promise.resolve(null),
+            setOpeningBalance: (actorId, accountId, balance, said) =>
+              openings.accounts.setOpeningBalance(householdId, actorId, accountId, balance, said),
+            openingBalanceOf: (accountId: string, currency: string) =>
+              openings.accounts.openingBalanceOf(householdId, accountId, currency),
+          }),
+          newId: openings.newId,
+          now: () => new Date(openings.now()),
+        }
+      : undefined,
   );
 }
 
@@ -341,7 +366,7 @@ export function createImportSessionsApplyRecovery(options: {
   readonly db: ModuleDatabase;
   readonly transactions: Pick<
     ImportedTransactions,
-    "settle" | "rolledBackSince" | "releasePairs" | "accountsHolding"
+    "settle" | "rolledBackSince" | "releasePairs" | "accountsHolding" | "walletTotal"
   >;
   /**
    * G4 (IMP-16@main-flows FR 3, issue #1653): the accounts and categories steps of a cancel the request of which ended
@@ -349,7 +374,7 @@ export function createImportSessionsApplyRecovery(options: {
    * Absent — those two steps are left to the person's retry.
    */
   readonly cleanup?: {
-    readonly accounts: Pick<FileAccountCreation, "setOpeningBalance"> &
+    readonly accounts: Pick<FileAccountCreation, "setOpeningBalance" | "balanceState"> &
       Pick<
         ImportedAccountRollback,
         "restoreOpeningBalance" | "removeImportedAccount" | "removeImportedWallet" | "openingBalanceOf"
@@ -388,6 +413,20 @@ export function createImportSessionsApplyRecovery(options: {
                       options.cleanup!.accounts.setOpeningBalance(householdId, actorId, accountId, balance),
                     openingBalanceOf: (accountId: string, currency: string) =>
                       options.cleanup!.accounts.openingBalanceOf(householdId, accountId, currency),
+                    ...(options.cleanup!.accounts.balanceState
+                      ? {
+                          balanceSnapshot: (input) =>
+                            balanceSnapshot(
+                              {
+                                balanceState: (h, a, c) => options.cleanup!.accounts.balanceState!(h, a, c),
+                              },
+                              options.transactions,
+                              householdId,
+                              input,
+                              deps.now(),
+                            ),
+                        }
+                      : {}),
                   }),
                 }
               : {}),

@@ -35,6 +35,7 @@ export * from "./error-file.ts";
 export * from "./statements.ts";
 export * from "./account-rows.ts";
 export * from "./opening-balances.ts";
+export * from "./opening-steps.ts";
 export * from "./created-accounts.ts";
 export * from "./added-wallets.ts";
 export * from "./created-categories.ts";

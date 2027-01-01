@@ -23,6 +23,13 @@ export function openingBalancesTx(q: HouseholdQueryRunner): OpeningBalancesTx {
           [h, batchId, r.accountId, r.currency, r.after, at],
         );
     },
+    async replaceOpeningAfter(batchId, r, at) {
+      await q.query(
+        `UPDATE batch_opening_balances SET after_figure = $5, after_at = $6
+          WHERE household_id = $1 AND batch_id = $2 AND account_id = $3 AND currency = $4`,
+        [h, batchId, r.accountId, r.currency, r.after, at],
+      );
+    },
     async openingsBefore(batchId) {
       const { rows } = await q.query<{
         account_id: string;
