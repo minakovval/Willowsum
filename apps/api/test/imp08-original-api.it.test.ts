@@ -287,6 +287,6 @@ describe("IMP-08@poc FR 4: the original of the file for the pane", () => {
     const b = await parsed(space, text(["Дата;Рахунок;Сума;Опис", ...rows]), space.eur);
     const res = await original(space, b);
     expect((res.json() as Page).rows[1]!.cells[1]).toBe("…4567");
-    expect(res.body).not.toContain(number);
+    expect(leakText(res.body)).not.toContain(number);
   });
 });

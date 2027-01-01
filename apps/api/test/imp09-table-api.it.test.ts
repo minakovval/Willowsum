@@ -345,6 +345,6 @@ describe("IMP-09@poc FR 2: the raw table of the stored workbook for the rule edi
     const book = oneSheet([["Дата", "Рахунок", "Сума", "Опис"], ...rows]);
     const res = await table(space, await parsed(space, book, space.eur));
     expect((res.json() as Win).rows[1]!.cells[1]).toBe("…4567");
-    expect(res.body).not.toContain(number);
+    expect(leakText(res.body)).not.toContain(number);
   });
 });
