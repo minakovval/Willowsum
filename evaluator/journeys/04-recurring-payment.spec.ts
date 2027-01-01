@@ -88,9 +88,10 @@ test("регулярний платіж: «Спортзал» 40,00 € щомі
     await expect(row).toContainText("Зарплатний");
     await expect(row).toContainText("40,00 €");
     // No «−» and «Очікується» in «Останнє списання» are the old wording; both go once BUD-07 FR 9 is on main.
+    // The column is «Останнє списання» or, after the text renames, «Остання витрата» (BUD-07@PoC FR 9), nothing else.
     const headers = await page.getByRole("table").getByRole("columnheader").allTextContents();
-    [last, next] = ["Останнє списання", "Наступне"].map(
-      (name) => headers.findIndex((h) => h.trim() === name) + 1,
+    [last, next] = [/^(Останнє списання|Остання витрата)$/, /^Наступне$/].map(
+      (name) => headers.findIndex((h) => name.test(h.trim())) + 1,
     );
     expect(Math.min(last, next)).toBeGreaterThan(0);
     const dueCells = row.locator(`:scope > :nth-child(${last}), :scope > :nth-child(${next})`);
