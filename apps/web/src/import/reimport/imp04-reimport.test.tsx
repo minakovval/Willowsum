@@ -611,3 +611,25 @@ describe("IMP-04@main-flows FR 4: «Взяти» is named as the columns, in Eng
     expect(screen.getByText("from the bank")).toBeTruthy();
   });
 });
+
+describe("IMP-04@main-flows FR 3, guide 3.6: the summary says the period and the account of the sheet's rows", () => {
+  const scope = () => plain(screen.getByTestId("reimport-scope").textContent);
+
+  it("IMP-04@main-flows FR 3: the dates of the rows and the account's name", async () => {
+    const api = space({
+      "GET /v1/accounts": {
+        status: 200,
+        body: { items: [{ id: ACC, name: "Готівка", number: null }], nextCursor: null },
+      },
+    });
+    show(api);
+    await screen.findByRole("tablist");
+    await waitFor(() => expect(scope()).toMatch(/^Рядки таблиці за .+ · рахунок: Готівка$/));
+  });
+
+  it("IMP-04@main-flows FR 3: the names cannot be read — the period alone", async () => {
+    show(space());
+    await screen.findByRole("tablist");
+    expect(scope()).toMatch(/^Рядки таблиці за [^·]+$/);
+  });
+});

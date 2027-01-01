@@ -8,8 +8,11 @@ import {
   Select,
   Table,
   type SelectOption,
+  formatPeriodRange,
   type TableRow,
 } from "@willowsum/ui";
+import { accountsPhrase } from "../../transactions/scope.ts";
+import type { ComparedAccounts } from "./useComparedAccounts.ts";
 import {
   canTakeCategory,
   keepOf,
@@ -61,12 +64,19 @@ export function ReimportCompare(props: {
   applyError?: string | null;
   /** The decisions are applied: the comparison no longer says that nothing is written. */
   written?: boolean;
+  /** The accounts the comparison covers and their names; without the names the summary says the period only. */
+  accounts?: ComparedAccounts | undefined;
 }) {
-  const { shown, counts, books, choices, status, onChoose, busy, onApply, applyError, written } = props;
+  const { shown, counts, books, choices, status, onChoose, busy, onApply, applyError, written, accounts } =
+    props;
   const { t, locale } = useI18n();
   const [pill, setPill] = useState<Pill>("all");
   const listed = pillRows(shown, pill);
   const drawn = listed.slice(0, SHOWN);
+  // Guide 3.6: the period of every row of the sheet (not only the drawn ones) and the accounts compared.
+  const dates = shown.flatMap((r) => (r.sheet ? [r.sheet.date] : [])).sort();
+  const first = dates[0];
+  const last = dates.at(-1);
 
   const money = (m: { amount: string; currency: string } | undefined) =>
     m ? formatMoney(locale, m.amount, m.currency) : "—";
@@ -217,6 +227,14 @@ export function ReimportCompare(props: {
           same: String(status.same),
         })}
       </p>
+      {first && last ? (
+        <p className="imp-note" data-testid="reimport-scope">
+          {[
+            t("reimport.scope", { range: formatPeriodRange(locale, first, last) }),
+            ...(accounts ? [accountsPhrase(t, accounts.ids, accounts.names)] : []),
+          ].join(" · ")}
+        </p>
+      ) : null}
       {written ? null : <p className="imp-note">{t("import.notWritten")}</p>}
       {applyError ? (
         <p role="alert" className="ws-error-text">
