@@ -66,6 +66,17 @@ const TREE = {
   ],
 };
 
+const summary = (unpaidRecurring: ReturnType<typeof eur> | null) => ({
+  spent: eur("100.00"),
+  limits: eur("400.00"),
+  overspend: { amount: eur("0.00"), count: 0 },
+  optionalLimits: eur("400.00"),
+  mandatoryRemaining: eur("0.00"),
+  unpaidRecurring,
+  mandatoryNeeded: eur("0.00"),
+  free: eur("300.00"),
+});
+
 const period = (over: Record<string, unknown> = {}) => ({
   period: "2026-11",
   mode: "current",
@@ -102,6 +113,7 @@ const period = (over: Record<string, unknown> = {}) => ({
     categories: [{ categoryId: id(1), amount: eur("209.49") }],
     total: eur("209.49"),
   },
+  summary: summary(eur("209.49")),
   ...over,
 });
 
@@ -199,7 +211,10 @@ describe("DS-01@poc «Бюджет»: the cards of the top row", () => {
 
   it("DS-01@poc AC14: the card «Регулярні платежі» shows «—» when the month's payments are not known and a calm line when there are none", async () => {
     openBudget({
-      "GET /v1/budget/periods/2026-11": { status: 200, body: period({ expectedPayments: null }) },
+      "GET /v1/budget/periods/2026-11": {
+        status: 200,
+        body: period({ expectedPayments: null, summary: summary(null) }),
+      },
     });
     await screen.findByRole("table");
     expect(plain(card("recurring").textContent)).toContain("—");
@@ -208,7 +223,10 @@ describe("DS-01@poc «Бюджет»: the cards of the top row", () => {
     openBudget({
       "GET /v1/budget/periods/2026-11": {
         status: 200,
-        body: period({ expectedPayments: { categories: [], total: eur("0.00") } }),
+        body: period({
+          expectedPayments: { categories: [], total: eur("0.00") },
+          summary: summary(eur("0.00")),
+        }),
       },
     });
     await screen.findByRole("table");
