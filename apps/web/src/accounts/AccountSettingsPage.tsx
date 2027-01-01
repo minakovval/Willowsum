@@ -234,7 +234,7 @@ function LoanTerms({ account, loan }: { account: AccountDetail; loan: Loan }) {
         name="annualRate"
         inputMode="decimal"
         value={rate}
-        readOnly={closed}
+        readOnly={closed || busy}
         required={required(storedRate)}
         onChange={(value) => {
           setRate(value);
@@ -248,7 +248,7 @@ function LoanTerms({ account, loan }: { account: AccountDetail; loan: Loan }) {
         name="monthlyPayment"
         currency={currency}
         value={payment.value}
-        readOnly={closed}
+        readOnly={closed || busy}
         required={required(storedPayment)}
         onChange={(value, problem) => {
           setPayment({ value, problem: problem !== null });
@@ -264,7 +264,9 @@ function LoanTerms({ account, loan }: { account: AccountDetail; loan: Loan }) {
           type="checkbox"
           checked={variable}
           disabled={closed}
-          onChange={(e) => setVariable(e.target.checked)}
+          onChange={(e) => {
+            if (!busy) setVariable(e.target.checked);
+          }}
         />
         <span className="ws-switch-track" aria-hidden="true" />
         <span>{t("newAccount.rateVariable")}</span>
