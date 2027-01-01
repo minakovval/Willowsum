@@ -554,7 +554,10 @@ export async function setOpeningBalance(
       : opening.isZero()
         ? null
         : { kind: "post", amount: opening.toDecimalString() };
-  if (!plan) return { kind: "set", handOff: null };
+  if (!plan) {
+    if (!live) await tx.setBalanceFromOperations(householdId, subaccount.id);
+    return { kind: "set", handOff: null };
+  }
   const handOff = await handOver(deps, tx, householdId, {
     accountId,
     actor: actorOf(caller),

@@ -295,6 +295,8 @@ export async function ensureWallets(
       position,
       ledgerAccountId: deps.newId(),
       balanceDate: account.openedOn,
+      // IMP-08@main-flows FR 8: an account the import made is not asked for the balance of a wallet the import adds.
+      balanceFromOperations: account.source === "import",
     });
   }
   const changes: AuditChange[] = [];

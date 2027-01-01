@@ -206,7 +206,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("FIN-03@poc d): «Нова транзакція» (S-048)", () => {
-  it("FIN-03@poc FR 29: three steps «1 Основне · 2 Отримувач і категорія · 3 Додатково», every required field on step 1, «Скасувати · Далі · Додати транзакцію»; «Назад» from step 2 (types «Списання», «Надходження» and «Переказ між рахунками»)", async () => {
+  it("FIN-03@poc FR 29: three steps «1 Основне · 2 Отримувач і категорія · 3 Додатково», every required field on step 1, «Скасувати · Далі · Додати транзакцію»; «Назад» from step 2 (types «Списання», «Дохід» and «Переказ між рахунками»)", async () => {
     open();
     await accountReady();
     const steps = within(dialog()).getByRole("list", { name: "Кроки форми" });
@@ -227,7 +227,7 @@ describe("FIN-03@poc d): «Нова транзакція» (S-048)", () => {
       within(type)
         .getAllByRole("radio")
         .map((r) => r.closest("label")?.textContent),
-    ).toEqual(["Витрата", "Надходження", "Переказ між рахунками"]);
+    ).toEqual(["Витрата", "Дохід", "Переказ між рахунками"]);
     expect((within(type).getByRole("radio", { name: "Витрата" }) as HTMLInputElement).checked).toBe(true);
     for (const name of [/^Сума/, /^Рахунок/, /^Дата/])
       expect(within(dialog()).getAllByText(name.source.slice(1)).length).toBeGreaterThan(0);
@@ -324,10 +324,10 @@ describe("FIN-03@poc d): «Нова транзакція» (S-048)", () => {
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 
-  it("FIN-03@poc FR 2: «Надходження» is saved with plus; «Очікує» and tags go with it", async () => {
+  it("FIN-03@poc FR 2: «Дохід» is saved with plus; «Очікує» and tags go with it", async () => {
     const { calls, onClose } = open();
     await accountReady();
-    act(() => within(dialog()).getByRole("radio", { name: "Надходження" }).click());
+    act(() => within(dialog()).getByRole("radio", { name: "Дохід" }).click());
     await typeAmount("3400");
     press("Крок 3: Додатково");
     act(() => within(dialog()).getByRole("radio", { name: "Очікує" }).click());
@@ -344,10 +344,10 @@ describe("FIN-03@poc d): «Нова транзакція» (S-048)", () => {
     expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ tags: ["родина", "тиждень 45"] });
   });
 
-  it("FIN-03@poc FR 2: a minus typed under «Надходження» is dropped — the field shows «45,50» and the body has +45.50", async () => {
+  it("FIN-03@poc FR 2: a minus typed under «Дохід» is dropped — the field shows «45,50» and the body has +45.50", async () => {
     const { calls } = open();
     await accountReady();
-    act(() => within(dialog()).getByRole("radio", { name: "Надходження" }).click());
+    act(() => within(dialog()).getByRole("radio", { name: "Дохід" }).click());
     await typeAmount("-45,50");
     const field = within(dialog()).getByRole<HTMLInputElement>("textbox", { name: /Сума(?! зарахування)/ });
     expect(field.value).toBe("45,50");

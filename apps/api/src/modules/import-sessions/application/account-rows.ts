@@ -59,6 +59,8 @@ export interface AccountRow {
     readonly source: "statement";
     readonly date: string;
   } | null;
+  /** IMP-08@main-flows FR 8: every file of the row was read and states no balance at all. */
+  readonly balanceAbsent: boolean;
   /** «Додати до іншого…»: the rows other accounts of the file put into this one (already in `rowCount`). */
   readonly mergedRows: number;
   /** The keys of the accounts put into this one. */
@@ -233,6 +235,7 @@ function combine(first: AccountRow, r: AccountRow, fromRows: ReadonlySet<Offered
         : end(r) === end(first)
           ? (printed(first) ?? printed(r))
           : printed(first),
+    balanceAbsent: first.balanceAbsent && r.balanceAbsent,
     mergedRows: first.mergedRows + r.mergedRows,
     mergedFrom: [...first.mergedFrom, ...r.mergedFrom],
     reissuedOf: [...new Set([...first.reissuedOf, ...r.reissuedOf])],
@@ -356,6 +359,7 @@ export function accountRows(
         balances: decided?.balances ?? [],
         addCurrencies: decided?.action === "existing" ? (decided.addCurrencies ?? []) : [],
         suggestedBalance: offered,
+        balanceAbsent: f.checks.bounds.noBalances === true,
         mergedRows: 0,
         mergedFrom: [],
         reissuedOf: reissuedOf(f.checks.detected?.reissuedAccountIds).reissuedAccountIds ?? [],
@@ -397,6 +401,7 @@ export function accountRows(
         balances: own?.balances ?? [],
         addCurrencies: own?.action === "existing" ? (own.addCurrencies ?? []) : [],
         suggestedBalance: null,
+        balanceAbsent: false,
         mergedRows: 0,
         mergedFrom: [],
         reissuedOf: [],

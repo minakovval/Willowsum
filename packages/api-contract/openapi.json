@@ -50408,6 +50408,9 @@
                               }
                             ]
                           },
+                          "balanceAbsent": {
+                            "type": "boolean"
+                          },
                           "mergedRows": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -50691,6 +50694,7 @@
                           "balances",
                           "addCurrencies",
                           "suggestedBalance",
+                          "balanceAbsent",
                           "mergedRows",
                           "mergedFrom",
                           "reissuedOf",

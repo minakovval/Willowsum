@@ -218,7 +218,7 @@ describe("ENG-08@engine: the step «Рахунки» of a file read by the new e
     const second = await card("Savings");
     expect(await second.findByText("Deposit")).toBeTruthy();
     expect(screen.queryByText(/Типові рішення вже обрано/)).toBeNull();
-    expect(screen.queryByText("Залишок на сьогодні")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
     expect(first.queryByText("Ваша відповідь:")).toBeNull();
     expect(first.queryByRole("combobox")).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
@@ -582,7 +582,7 @@ describe("ENG-08@engine: a read of the step in place keeps what the person did",
     renderAt(at, client);
     const first = await card("…4417");
     expect(first.getByRole("button", { name: /Прибрати колонку.*…4417/ })).toBeTruthy();
-    expect(first.queryByText("Залишок на сьогодні")).toBeNull();
+    expect(first.queryByRole("textbox")).toBeNull();
     expect(first.queryByRole("combobox")).toBeNull();
   });
 });
@@ -1111,24 +1111,6 @@ describe("ENG-08@engine: what was chosen before a file is read again never lands
     expect([...decided.keys()]).toEqual([`${F1}|a1`]);
   });
 
-  it("IMP-08@main-flows FR8: a balance being typed is saved when the field is left, not by a read of the step", async () => {
-    const read = held();
-    let slow = false;
-    const { client, sent } = api({ accounts: () => (slow ? read.wait : undefined) });
-    renderAt(at, client);
-    const one = await card("Savings");
-    slow = true;
-    await make("Savings");
-    await userEvent.type(await one.findByRole("textbox"), "12");
-    read.release();
-    await rest();
-    expect(sent("/decisions")).toHaveLength(1);
-    await userEvent.type(one.getByRole("textbox"), "50");
-    await userEvent.tab();
-    await waitFor(() => expect(sent("/decisions")).toHaveLength(2));
-    expect(JSON.stringify(sent("/decisions")[1])).toContain('"amount":"1250.00"');
-  });
-
   it("IMP-08@main-flows FR2: the newest choice made during the wait wins", async () => {
     let saves = 0;
     let pending = true;
@@ -1200,10 +1182,9 @@ describe("ENG-08@engine: what was chosen before a file is read again never lands
 
 describe("ENG-08@engine: what outlives the next read or answer", () => {
   it("IMP-08@main-flows FR8: the screen's own new account stays marked `byDefault` when the offered balance changes", () => {
-    const before = row(F1, "a0", "Card", { suggestedBalance: { currency: "EUR", amount: "10.00" } });
     const now = row(F1, "a0", "Card", { suggestedBalance: { currency: "EUR", amount: "20.00" } });
     const kept = { action: "create", byDefault: true, balances: { EUR: "10.00" } } as const;
-    expect(reoffered(kept, before as never, now as never)).toEqual({
+    expect(reoffered(kept, now as never)).toEqual({
       action: "create",
       byDefault: true,
       balances: { EUR: "20.00" },
@@ -1218,32 +1199,5 @@ describe("ENG-08@engine: what outlives the next read or answer", () => {
     expect(result.current.lost.get(F1)).toEqual(lost(1));
     act(() => result.current.answered(F1, { decisionsLost: lost(2) }));
     expect(result.current.lost.get(F1)).toEqual(lost(3));
-  });
-});
-
-describe("ENG-08@engine: a typed balance whose field went away before it was left", () => {
-  const typedBalance = async (one: Awaited<ReturnType<typeof card>>) =>
-    userEvent.type(await one.findByRole("textbox"), "1250");
-  const lastSave = (sent: (path: string) => unknown[]) => JSON.stringify(sent("/decisions").at(-1));
-
-  it("IMP-08@main-flows FR8: a failed read of the step takes the field away; «Далі» still saves the balance shown", async () => {
-    let fail = false;
-    const { client, sent } = api({
-      rows: [row(F1, null, "Savings")],
-      parse: () => (fail ? problem(500, "INTERNAL") : undefined),
-    });
-    POLLING.ms = 5;
-    renderAt(at, client);
-    const one = await card("Savings");
-    fail = true;
-    await userEvent.click(one.getByRole("button", { name: /Створити рахунок/ }));
-    await typedBalance(one);
-    const retry = await screen.findByRole("button", { name: "Спробувати ще раз" }, { timeout: 5000 });
-    expect(screen.queryByRole("textbox")).toBeNull();
-    fail = false;
-    await userEvent.click(retry);
-    await card("Savings");
-    await userEvent.click(screen.getByRole("button", { name: /^Далі/ }));
-    await waitFor(() => expect(lastSave(sent)).toContain('"amount":"1250.00"'));
   });
 });

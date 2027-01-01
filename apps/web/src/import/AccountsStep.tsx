@@ -1,6 +1,5 @@
 import { formatDate, formatMoney, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
 import {
-  AmountField,
   Banner,
   Button,
   EmptyState,
@@ -22,12 +21,12 @@ import { JoinedNote, JoinedSummary, OfferNote } from "./AccountJoin.tsx";
 import { AccountProposal } from "./AccountProposal.tsx";
 import { accountFact, CurrencyDialog, CurrencyLine, type CurrencyFact } from "./AccountCurrency.tsx";
 import {
+  balancesFor,
   complete,
   createdCount,
   currencyUnknown,
   hasTarget,
   joinedCurrencies,
-  lackingCount,
   missingCurrencies,
   pluralForm,
   proposalLine,
@@ -103,8 +102,8 @@ function accountLabel(a: AccountItem, t: (k: MessageKey) => string): string {
  * IMP-08@main-flows FR 6–8 (G14 parts 1–2; canvas «Рахунки», v2 board of Q-073): the step «Рахунки» — one table of the
  * accounts of all files of the batch, in CMP-26's «рішення» column: «Створити рахунок», «Це мій наявний», «Додати до
  * іншого…», «Пропустити». The answers go to the decisions API; nothing is made before «Застосувати». Part 2:
- * the bank and card of a statement's account, the balance for today of an account to be made (one field per currency,
- * the file's closing balance offered), «без залишку: N». The split of a re-issued card is part 3 (#1640).
+ * the bank and card of a statement's account, the balance of an account to be made (the file's own with its date, else
+ * said to be counted from the operations; never asked). The split of a re-issued card is part 3 (#1640).
  */
 export function AccountsStep({ batchId }: { batchId: string }) {
   const { t, locale } = useI18n();
@@ -400,21 +399,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const asking = askedCurrency(s);
     const noCurrency = choice.action === "create" && currencyUnknown(r) && !asking;
     const creating = choice.action === "create" && !noCurrency;
-    const currencies = asking ? [asking] : s.currencies;
     const currency = currencyFact(s);
-    // FR 8: where the offered balance comes from, under its field while it is the one there.
-    const offeredBalance = r.suggestedBalance;
-    const balanceNote =
-      offeredBalance && s.choice.balances?.[offeredBalance.currency] === offeredBalance.amount
-        ? t(
-            r.joined && r.parts.length > 1
-              ? "importAccounts.joined.balance"
-              : "importAccounts.balance.fromFile",
-            {
-              date: formatDate(locale, offeredBalance.date),
-            },
-          )
-        : undefined;
     // AC30: the bank and the card of the statement's one account are data of the row.
     const fact = r.parts[0]!.key === null ? step.facts.get(r.parts[0]!.fileId) : undefined;
     // IMP-02@main-flows FR 3, AC3: «Це мій наявний» with a one-currency account the file has more currencies than.
@@ -452,34 +437,32 @@ export function AccountsStep({ batchId }: { batchId: string }) {
       : "";
     // A card shows the selects only on «Інші варіанти»; the table always.
     const picking = !isCard(s) || manual.has(id);
-    const balances = creating
-      ? currencies.map((cur) => (
-          // The visible label is short; the group says which account and currency it is for.
-          <div key={cur} role="group" aria-label={t("importAccounts.balance.label", { name, currency: cur })}>
-            <AmountField
-              size="cell"
-              label={
-                currencies.length > 1
-                  ? t("importAccounts.balance.titleCurrency", { currency: cur })
-                  : t("importAccounts.balance.title")
-              }
-              currency={cur}
-              value={choice.balances?.[cur] ?? null}
-              hint={
-                offeredBalance?.currency === cur && balanceNote
-                  ? balanceNote
-                  : isCard(s)
-                    ? t("importAccounts.balance.optional")
-                    : undefined
-              }
-              onChange={(v, problem) => {
-                if (problem === null) step.setBalance(id, cur, v);
-              }}
-              onBlur={() => step.commitBalance(id)}
-            />
-          </div>
-        ))
-      : null;
+    // FR 8: the file's balance with the date it is at, else counted from the operations; nothing is asked.
+    // Only what is sent with «Створити рахунок»: a figure in another currency than the account's is not.
+    const own = r.suggestedBalance;
+    const sends = balancesFor(r, choice.balances);
+    const figure = own && sends.some(([c, a]) => c === own.currency && a === own.amount) ? own : null;
+    const balances = creating ? (
+      <span className="imp-acc-balance">
+        <strong>
+          {figure
+            ? t("importAccounts.balance.file", {
+                amount: formatMoney(locale, figure.amount, figure.currency),
+                date: formatDate(locale, figure.date),
+              })
+            : t("importAccounts.balance.computed")}
+        </strong>
+        <span className="imp-note">
+          {t(
+            figure
+              ? "importAccounts.balance.file.text"
+              : r.balanceAbsent
+                ? "importAccounts.balance.computed.absent"
+                : "importAccounts.balance.computed.text",
+          )}
+        </span>
+      </span>
+    ) : null;
     const view = {
       id,
       label: name,
@@ -711,7 +694,6 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const asks = onlyCard(fileId) === id ? questions.filter((q) => q.fileId === fileId) : [];
     // IMP-08@main-flows FR 22: a new account with nothing to ask is one line.
     const one = s.currencies.length === 1 ? s.currencies[0]! : null;
-    const fromFile = r.suggestedBalance;
     const settledCard =
       clean &&
       chosen?.action === "create" &&
@@ -726,11 +708,13 @@ export function AccountsStep({ batchId }: { batchId: string }) {
       ? {
           text: [
             t("importAccounts.engine.line", { currency: inCurrency(t, one) }),
-            fromFile && chosen.balances?.[fromFile.currency] === fromFile.amount
+            figure
               ? t("importAccounts.engine.line.balance", {
-                  amount: formatMoney(locale, fromFile.amount, fromFile.currency),
+                  amount: formatMoney(locale, figure.amount, figure.currency),
+                  date: formatDate(locale, figure.date),
                 })
-              : "",
+              : t("importAccounts.engine.line.computed"),
+            !figure && r.balanceAbsent ? t("importAccounts.engine.line.absent") : "",
           ]
             .filter(Boolean)
             .join(" · "),
@@ -822,8 +806,6 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     .filter((x) => picks.has(x.id) && currencyUnknown(x.row))
     .map((x) => ({ ...x, choice: choices.get(x.id) ?? x.choice }));
   const made = createdCount(counted) + given.length;
-  const lacking =
-    lackingCount(counted) + given.filter((x) => Object.keys(x.choice.balances ?? {}).length === 0).length;
   const news = clean
     ? counted.filter(
         (x) =>
@@ -848,12 +830,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
               ? "importAccounts.status.unchosen"
               : "importAccounts.status.unchosen.many",
         )
-      : lacking === 0
-        ? t("importAccounts.status", { count: formatNumber(locale, String(made)) })
-        : t("importAccounts.status.lacking", {
-            count: formatNumber(locale, String(made)),
-            lacking: formatNumber(locale, String(lacking)),
-          });
+      : t("importAccounts.status", { count: formatNumber(locale, String(made)) });
   const tableRows = shown.filter((s) => !isCard(s)).map((s) => rowView(s) as TableRow);
   // The cards of each file, with its questions that no single card holds before them.
   const fileCards = [...step.engine.keys()].flatMap((fileId) => [

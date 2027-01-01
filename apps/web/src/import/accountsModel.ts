@@ -14,7 +14,7 @@ export interface Choice {
   readonly accountId?: string;
   /** The id of the row it is added to. */
   readonly into?: string;
-  /** FR 8: the balance for today of an account that will be made, by currency, as decimal text (never a number). */
+  /** FR 8: the file's balance of an account that will be made, by currency, as decimal text (never a number). */
   readonly balances?: Readonly<Record<string, string>>;
   /**
    * IMP-02@main-flows FR 3, AC3 (G14 part 2): with «Це мій наявний», the currencies of the file chosen to be added to the
@@ -28,7 +28,7 @@ export interface Choice {
   readonly byDefault?: true;
 }
 
-/** The balance given or offered, as a choice's map: none — `undefined` (the key is absent, not an empty object). */
+/** The balances as a choice's map: none — `undefined` (the key is absent, not an empty object). */
 const balancesOf = (
   list: readonly { readonly currency: string; readonly amount: string }[],
 ): Choice["balances"] =>
@@ -39,21 +39,18 @@ export const offeredBalance = (r: AccountRow): Choice["balances"] =>
   r.suggestedBalance ? balancesOf([r.suggestedBalance]) : undefined;
 
 /**
- * FR 7, FR 8: the choice of a row read again with another currency — the old offer that the person left as it was gives
- * way to the file's closing balance as it is read now, and so does a cleared one; a typed balance stays.
+ * FR 7, FR 8: the choice of a row read again — a new account takes the file's balance as it is read now, and nothing
+ * else: the person types no balance in the import.
  */
-export function reoffered(c: Choice, before: AccountRow, now: AccountRow): Choice {
-  const old = before.suggestedBalance;
-  const offer = now.suggestedBalance;
-  if (c.action !== "create" || (old?.currency === offer?.currency && old?.amount === offer?.amount)) return c;
-  const typed = Object.entries(c.balances ?? {}).filter(
-    ([currency, amount]) => !(old && currency === old.currency && amount === old.amount),
-  );
-  const balances = { ...(offer ? { [offer.currency]: offer.amount } : {}), ...Object.fromEntries(typed) };
+export function reoffered(c: Choice, now: AccountRow): Choice {
+  if (c.action !== "create") return c;
+  const offer = offeredBalance(now);
+  const same = JSON.stringify(c.balances) === JSON.stringify(offer);
+  if (same) return c;
   return {
     action: "create",
     ...(c.byDefault ? { byDefault: true as const } : {}),
-    ...(Object.keys(balances).length > 0 ? { balances } : {}),
+    ...(offer ? { balances: offer } : {}),
   };
 }
 
@@ -273,13 +270,13 @@ export const currencyUnknown = (r: AccountRow): boolean => {
 };
 
 /** FR 7: the one currency of an account the server read as such; null — several, none, or the server does not say. */
-const onlyCurrency = (r: AccountRow): string | null => {
+export const onlyCurrency = (r: AccountRow): string | null => {
   const reading = readingOf(r);
   return reading && !reading.multiCurrency ? reading.currency : null;
 };
 
 /** The balances of an account in one currency are of that currency only (FR 8). */
-const balancesFor = (r: AccountRow, balances: Choice["balances"]): [string, string][] => {
+export const balancesFor = (r: AccountRow, balances: Choice["balances"]): [string, string][] => {
   const one = onlyCurrency(r);
   return Object.entries(balances ?? {}).filter(([currency]) => one === null || currency === one);
 };
@@ -338,7 +335,7 @@ const withFallback = (list: readonly string[], fallback: string | null): readonl
 
 /**
  * `fallback` — the space's currency: an account that will be made from a file that names no currency (IMP-15: a sheet or a
- * column of a table without a currency column) is made in it, so the row shows it and its balance field.
+ * column of a table without a currency column) is made in it, so the row shows it.
  */
 export function shownRows(
   rows: readonly AccountRow[],
@@ -401,10 +398,6 @@ const made = (s: Shown): boolean => s.choice.action === "create" && !currencyUnk
 
 /** FR 8: the accounts that will be made — the rows shown with «Створити рахунок» that can be made. */
 export const createdCount = (shown: readonly Shown[]): number => shown.filter(made).length;
-
-/** FR 8: the accounts that will be made with no balance for today in any currency (the balance is then incomplete). */
-export const lackingCount = (shown: readonly Shown[]): number =>
-  shown.filter((s) => made(s) && Object.keys(s.choice.balances ?? {}).length === 0).length;
 
 /** FR 6 (AC30): the bank and the card the file names for its one account, as row data. */
 export interface Facts {
@@ -477,7 +470,7 @@ export const splitDecisions = (files: readonly OwnFile[]): readonly FileAccountD
 
 /**
  * IMP-08@main-flows FR 21: «Об’єднати» — the offered rows as one row, `head` (a row whose currency is known) first; the
- * account takes the chosen account of the head, else it is made with the balance the person typed on one of the rows.
+ * account takes the chosen account of the head, else it is made (with the balance the files offer).
  */
 export function joinedOffer(
   head: AccountRow,
@@ -486,9 +479,6 @@ export function joinedOffer(
   choices: ReadonlyMap<string, Choice>,
 ): { readonly row: AccountRow; readonly choice: Choice } {
   const own = choices.get(rowId(head));
-  const typed = members
-    .map((r) => ({ given: choices.get(rowId(r))?.balances, offered: offeredBalance(r) }))
-    .find((x) => x.given && JSON.stringify(x.given) !== JSON.stringify(x.offered))?.given;
   return {
     row: {
       ...head,
@@ -496,9 +486,6 @@ export function joinedOffer(
       name,
       joined: { status: "offered", reasons: head.offer?.reasons ?? [], gaps: [] },
     },
-    choice:
-      own?.action === "existing" && own.accountId
-        ? own
-        : { action: "create", ...(typed ? { balances: typed } : {}) },
+    choice: own?.action === "existing" && own.accountId ? own : { action: "create" },
   };
 }
