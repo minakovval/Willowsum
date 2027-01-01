@@ -1,33 +1,22 @@
-import { useId } from "react";
-import { useI18n } from "@willowsum/i18n";
-import { Button, Icon } from "@willowsum/ui";
-import { failureOf } from "../../auth/failure.ts";
-import { budgetFailureKey } from "./model.ts";
+import { useI18n, type MessageKey } from "@willowsum/i18n";
+import { ErrorState } from "@willowsum/ui";
+import type { Outcome } from "../../auth/api.ts";
+import { loadError } from "../../states/loadError.ts";
 
-/**
- * The error card of the budget pages (П-13): «✕ Не вдалося завантажити бюджет», what failed in the budget's words (never
- * the sign-in's), «Спробувати ще раз» and «Код: …» of the API's answer.
- */
+/** The error card of the budget pages (П-13, CMP-24): what did not load, in the budget's words. */
 export function BudgetError({
   failure,
   onRetry,
+  what = "planning.budget.error.body",
 }: {
-  failure: Parameters<typeof failureOf>[0];
+  failure: Exclude<Outcome<unknown>, { ok: true }>;
   onRetry: () => void;
+  what?: MessageKey;
 }) {
   const { t } = useI18n();
-  const titleId = useId();
-  const code = failureOf(failure).code;
   return (
-    <section className="ws-card bud-card" role="alert" aria-labelledby={titleId}>
-      <h2 id={titleId} className="ws-text-heading-3 bud-card-title">
-        <Icon name="close" size={16} /> {t("planning.budget.error.title")}
-      </h2>
-      <p className="ws-muted">{t(budgetFailureKey(failure))}</p>
-      <p>
-        <Button label={t("planning.budget.error.retry")} onClick={onRetry} />
-      </p>
-      {code ? <p className="ws-muted">{t("planning.budget.error.code", { code })}</p> : null}
+    <section className="ws-card bud-card">
+      <ErrorState placement="area" role="status" {...loadError(t, failure, what)} onRetry={onRetry} />
     </section>
   );
 }

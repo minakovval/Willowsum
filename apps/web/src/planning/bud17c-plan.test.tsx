@@ -4,6 +4,7 @@ import { colors } from "@willowsum/ui";
 import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, plain, problem, resetAuthState, SUPPORT_ID, type Reply } from "../auth/testing.tsx";
 import { BudgetPlanPage } from "./plan/BudgetPlanPage.tsx";
+import { findLoadError } from "../testing/findError.ts";
 
 /**
  * BUD-17@poc b) (wave 2, row 127): S-126 «Бюджет → План» on `GET /v1/budget/plan-grid` and
@@ -566,7 +567,7 @@ describe("BUD-17@poc «Бюджет → План» (S-126)", () => {
       [PATHS.grid]: () => (fail ? problem(500, "INTERNAL") : { status: 200, body: grid() }),
     });
     show(fake.client);
-    const alert = await screen.findByRole("alert");
+    const alert = await findLoadError();
     expect(plain(alert.textContent ?? "")).toContain("Не вдалося завантажити план");
     expect(plain(alert.textContent ?? "")).toContain(`Код: ${SUPPORT_ID}`);
     fail = false;

@@ -86,21 +86,6 @@ button.app-quiet-link {
   margin-block-end: var(--ws-space-4);
 }
 
-.debts-error {
-  display: grid;
-  justify-items: start;
-  gap: var(--ws-space-2);
-}
-
-.debts-error p {
-  margin: 0;
-}
-
-.debts-error-title {
-  color: var(--ws-loss);
-  font-weight: 600;
-}
-
 .debts-summary dl {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1390,20 +1375,8 @@ code {
   overflow: hidden;
 }
 
-.rec-error,
 .rec-form-card {
   padding: var(--ws-card-padding);
-}
-
-.rec-error h2 {
-  display: flex;
-  align-items: center;
-  gap: var(--ws-space-2);
-  margin: 0 0 var(--ws-space-2);
-}
-
-.rec-code {
-  font-size: var(--ws-text-caption-size);
 }
 
 .rec-section-head {

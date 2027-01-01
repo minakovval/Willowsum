@@ -17,6 +17,7 @@ import { dateTrigger, pickDate } from "../testing/pickDate.ts";
 import { endSession } from "../auth/session.ts";
 import { resetNavigationSession } from "../routing/session.ts";
 import { filteredTransactionsPath } from "./filters.ts";
+import { findLoadError } from "../testing/findError.ts";
 
 /**
  * FIN-03@poc AC21, FR 34; DAT-01@poc FR 7; CMP-32@poc — the filters of S-046 «Транзакції» (canvas
@@ -612,11 +613,10 @@ describe("FIN-03@poc FR 34, DAT-01@poc FR 7: filters from a link and back", () =
         ? problem(422, "LIMIT_REACHED")
         : listReply(call, url),
     );
-    await waitFor(() =>
-      expect(plain(screen.getByRole("alert").textContent)).toContain("Категорія має понад 20 000 транзакцій"),
-    );
-    expect(plain(screen.getByRole("alert").textContent)).not.toContain("Перевірте з’єднання");
-    expect(within(screen.getByRole("alert")).queryByRole("button")).toBeNull();
+    const alert = await findLoadError();
+    expect(plain(alert.textContent)).toContain("Категорія має понад 20 000 транзакцій");
+    expect(plain(alert.textContent)).not.toContain("Перевірте з’єднання");
+    expect(within(alert).queryByRole("button")).toBeNull();
   });
 
   it("FIN-03@poc FR 22: «Категорії» of the panel chooses categories by name", async () => {

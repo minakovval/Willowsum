@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatDate, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Banner, Button, ChangedValue, ConfirmDialog, Skeleton, WizardBar, EmptyState } from "@willowsum/ui";
+import {
+  Banner,
+  Button,
+  ChangedValue,
+  ConfirmDialog,
+  Skeleton,
+  WizardBar,
+  ErrorState,
+  EmptyState,
+} from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { NotFoundPage } from "../../pages/NotFoundPage.tsx";
 import { AppLayout } from "../../pages/AppLayout.tsx";
@@ -293,23 +302,18 @@ function Memory({ accountId }: { accountId: string }) {
             <Skeleton variant="text" lines={5} />
           </div>
         ) : load.kind === "error" ? (
-          <Banner
-            tone="error"
-            title={t("accounts.error.title")}
-            text={[
-              t("accountMemory.error"),
-              load.supportId ? t("accounts.error.code", { code: load.supportId }) : "",
-            ]
-              .join(" ")
-              .trim()}
-            action={{
-              label: t("accounts.error.retry"),
-              onAction: () => {
+          <div className="ws-card">
+            <ErrorState
+              placement="area"
+              role="status"
+              text={t("accountMemory.error")}
+              code={load.supportId}
+              onRetry={() => {
                 setLoad({ kind: "loading" });
                 void read();
-              },
-            }}
-          />
+              }}
+            />
+          </div>
         ) : formats.length === 0 ? (
           notice ? null : (
             <div className="ws-card">

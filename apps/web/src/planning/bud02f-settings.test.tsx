@@ -6,6 +6,7 @@ import { fakeApi, plain, problem, resetAuthState, type Reply } from "../auth/tes
 import { canonicalPath, resolveRoute } from "../routing/routes.ts";
 import { BudgetPage } from "./BudgetPage.tsx";
 import { BudgetSettingsPage } from "./budget/SettingsPage.tsx";
+import { findLoadError } from "../testing/findError.ts";
 
 /**
  * BUD-02@poc f) (wave 2, row 125): S-128 «Налаштування бюджету · Рахунки бюджету» and S-288 «Загальне». The page alone,
@@ -162,7 +163,7 @@ describe("BUD-02@poc f) S-128 «Рахунки бюджету»", () => {
 
   it("BUD-02@poc AC14: a failed load shows the error state with «Спробувати ще раз» and the code", async () => {
     mount("accounts", { "GET /v1/budget/accounts": problem(503, "MODULE_UNAVAILABLE") });
-    const alert = await screen.findByRole("alert");
+    const alert = await findLoadError();
     expect(within(alert).getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
     expect(alert.textContent).toContain("Код:");
   });

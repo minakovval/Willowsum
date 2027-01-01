@@ -13,15 +13,15 @@ import {
   type StepState,
   UnsavedDialog,
 } from "@willowsum/ui";
+import { BudgetError } from "./BudgetError.tsx";
 import { outcome, useAuthApi } from "../../auth/api.ts";
-import { failureOf } from "../../auth/failure.ts";
-import { ActionBar, Icon, StatusMark } from "@willowsum/ui";
+import { ActionBar, StatusMark } from "@willowsum/ui";
 import { useLoad } from "../../recurring/data.ts";
 import { BUDGET, childPath, IMPORT_WIZARD_PATH } from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
 import { useDocumentTitle } from "../../useDocumentTitle.ts";
 import "./budget.css";
-import { budgetFailureKey, monthOf } from "./model.ts";
+import { monthOf } from "./model.ts";
 import {
   DistributionStep,
   LimitsFormulas,
@@ -108,20 +108,7 @@ export function BudgetWizardPage() {
   return (
     <FocusShell title={title} closeLabel={t("shell.close")} onClose={close}>
       {result.state === "error" ? (
-        <section className="ws-card bud-card" role="alert" aria-labelledby="bud-wiz-error">
-          <h2 id="bud-wiz-error" className="ws-text-heading-3 bud-card-title">
-            <Icon name="close" size={16} /> {t("planning.budget.error.title")}
-          </h2>
-          <p className="ws-muted">{t(budgetFailureKey(result.failure))}</p>
-          <p>
-            <Button label={t("planning.budget.error.retry")} onClick={reload} />
-          </p>
-          {failureOf(result.failure).code ? (
-            <p className="ws-muted">
-              {t("planning.budget.error.code", { code: failureOf(result.failure).code ?? "" })}
-            </p>
-          ) : null}
-        </section>
+        <BudgetError failure={result.failure} onRetry={reload} />
       ) : data?.kind === "ready" ? (
         <Wizard data={data} onClose={close} />
       ) : (

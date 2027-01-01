@@ -6,6 +6,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../../auth/api.ts";
 import { fakeApi, plain, problem, resetAuthState, type Reply } from "../../auth/testing.tsx";
 import { CompareScreen } from "./ComparePage.tsx";
+import { findLoadError } from "../../testing/findError.ts";
 
 /**
  * BUD-06@poc b) (wave 2, row 132): S-132 «Порівняння» and S-290 «Рік: план і факт» with the period picker CMP-72@poc, on
@@ -917,7 +918,7 @@ describe("BUD-06@poc «Стани інтерфейсу»", () => {
   it("BUD-06@poc EC error: «Не вдалося побудувати порівняння» with «Спробувати ще раз» that asks again", async () => {
     let fail = true;
     open(api(() => (fail ? problem(500, "INTERNAL") : { status: 200, body: compare() })));
-    expect((await screen.findByRole("alert")).textContent).toContain("Не вдалося побудувати порівняння");
+    expect((await findLoadError()).textContent).toContain("Не вдалося побудувати порівняння");
     expect(screen.getByText(/^Код: /)).toBeTruthy();
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
@@ -929,9 +930,7 @@ describe("BUD-06@poc «Стани інтерфейсу»", () => {
 
   it("BUD-06@poc EC error: a function that is off (404) is said plainly, not as a broken table", async () => {
     open(api(() => problem(404, "NOT_FOUND")));
-    expect((await screen.findByRole("alert")).textContent).toMatch(
-      /Не вдалося побудувати порівняння|тимчасово недоступне/,
-    );
+    expect((await findLoadError()).textContent).toContain("Не вдалося побудувати порівняння");
   });
 });
 

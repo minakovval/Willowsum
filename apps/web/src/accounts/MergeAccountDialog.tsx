@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, Dialog, Icon, Skeleton, type DialogAction, FieldError } from "@willowsum/ui";
+import { Dialog, Icon, Skeleton, type DialogAction, ErrorState, FieldError } from "@willowsum/ui";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import { useAccounts, type Account } from "./api.ts";
 import type { AccountDetail } from "./card.ts";
@@ -193,13 +193,11 @@ export function MergeAccountDialog({
           <Skeleton variant="row" lines={3} leading="circle" />
         </div>
       ) : accounts.state.kind !== "ready" ? (
-        <div className="aclose-error" role="alert">
-          <p>{t("accountMerge.error.list")}</p>
-          {accounts.state.kind === "error" && accounts.state.supportId ? (
-            <p>{t("accounts.error.code", { code: accounts.state.supportId })}</p>
-          ) : null}
-          <Button label={t("accounts.error.retry")} onClick={accounts.retry} />
-        </div>
+        <ErrorState
+          text={t("accountMerge.error.list")}
+          code={accounts.state.kind === "error" ? accounts.state.supportId : undefined}
+          onRetry={accounts.retry}
+        />
       ) : (
         <fieldset className="aclose-options" aria-describedby={pickError ? `${groupId}-err` : undefined}>
           <legend className="ws-field-label">{t("accountMerge.pick")}</legend>
