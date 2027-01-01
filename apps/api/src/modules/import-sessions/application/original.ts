@@ -5,7 +5,7 @@ import type {
   TableWindow,
   TableWindowRequest,
 } from "../../file-parsers/index.ts";
-import { maskCells, type MaskColumn } from "../domain/index.ts";
+import { maskCells, maskLabelled, type MaskColumn } from "../domain/index.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { chosenBy, parsePurpose, type ParseTx, type SealedParse } from "./parse.ts";
@@ -104,8 +104,11 @@ export type ColumnsRead = Pick<StatementAnalysis, "table" | "columns">;
 /** A row's cells masked; the columns mean something only below the header (the preamble has its own layout). */
 function masker(read: ColumnsRead | undefined, headerRow: number | null) {
   const columns = read ? maskColumns(read.columns) : [];
+  // The preamble and the header have no columns: a number there is told by the label beside it.
   return (row: number, cells: readonly string[]) =>
-    maskCells(cells, headerRow === null || row > headerRow ? columns : []);
+    headerRow === null || row <= headerRow
+      ? maskLabelled(cells, maskCells(cells))
+      : maskCells(cells, columns);
 }
 
 /** The page with every cell masked; `read` — the parse's columns, where they are those of the page. Pure. */

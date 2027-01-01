@@ -35,6 +35,7 @@ export {
 export {
   completes,
   duplicateKey,
+  duplicateKeys,
   normalizeDescription,
   outcomeCounts,
   planBatch,

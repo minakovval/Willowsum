@@ -102,6 +102,15 @@ export interface IncomingRow {
    */
   readonly legacyDescription?: string | null;
   /**
+   * IMP-04 FR 1: `description` and `legacyDescription` as the mask of earlier imports stored them (it left some forms of
+   * a number whole). Further keys, tried like the legacy one, so a file imported then adds no duplicate now; a number of
+   * the row never reaches the books. Absent — the same.
+   */
+  readonly oldMaskDescription?: string;
+  readonly oldMaskLegacyDescription?: string;
+  /** IMP-04@main-flows FR 3: the table row's fingerprint over the text of the earlier mask. Absent — the same. */
+  readonly oldSheetFingerprint?: string;
+  /**
    * IMP-18@main-flows FR 1: the row is a row of the user's own table, written with this fingerprint (`fingerprintRows`).
    * Absent or null — a statement row.
    */
@@ -327,6 +336,30 @@ export function duplicateKey(
   ]);
 }
 
+/**
+ * The row's further descriptions a stored transaction may hold, in the order they are tried: the earlier mask's text (the
+ * most exact), the row's own, the earlier mask's legacy text, the legacy one; each text once.
+ */
+function textsOf(r: IncomingRow): readonly (string | null)[] {
+  const further = [r.oldMaskLegacyDescription, r.legacyDescription].map((t) => t ?? undefined);
+  const texts = [r.oldMaskDescription, bankSide(r).description, ...further];
+  const seen = new Set<string>();
+  return texts.map((text) => {
+    if (text === undefined) return null;
+    const normalized = normalizeDescription(text);
+    if (seen.has(normalized)) return null;
+    seen.add(normalized);
+    return text;
+  });
+}
+
+/** FR 1: every duplicate key of a row — by its text and by the texts earlier imports stored for it. */
+export function duplicateKeys(accountId: string, r: IncomingRow): readonly string[] {
+  return textsOf(r).flatMap((description) =>
+    description === null ? [] : [duplicateKey(accountId, { ...bankSide(r), description })],
+  );
+}
+
 const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
 const LAST_DAY = "9999-12-31";
 /** Never past the last day the books take: a year of five digits is no date for the candidates' read. */
@@ -394,12 +427,14 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
       if (t.bankStatus === "processing" && t.source === "imported" && !t.merged && !t.transfer)
         push(processing, duplicateKey(input.accountId, { ...t, amount: bankAmount(t) }), t);
     for (const r of [...input.failed].sort((a, b) => a.row - b.row)) {
-      const match = (processing.get(keyOf(r)) ?? []).find(
-        (t) =>
-          !used.has(t.transactionId) &&
-          // IMP-18@import FR 4: two identifiers are two operations.
-          (!r.operationKey || !t.operationKey || r.operationKey === t.operationKey),
-      );
+      const match = duplicateKeys(input.accountId, r)
+        .flatMap((key) => processing.get(key) ?? [])
+        .find(
+          (t) =>
+            !used.has(t.transactionId) &&
+            // IMP-18@import FR 4: two identifiers are two operations.
+            (!r.operationKey || !t.operationKey || r.operationKey === t.operationKey),
+        );
       if (!match) continue;
       used.add(match.transactionId);
       reverts.push({ row: r.row, occurrence: 1, kind: "revert", reverts: match.transactionId });
@@ -423,7 +458,13 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
         own.set(t.importRow.row, t);
     for (const r of ordered) {
       const t = r.consented ? own.get(r.row) : undefined;
-      if (!t || keyOf(r) !== duplicateKey(input.accountId, { ...t, amount: bankAmount(t) })) continue;
+      if (
+        !t ||
+        !duplicateKeys(input.accountId, r).includes(
+          duplicateKey(input.accountId, { ...t, amount: bankAmount(t) }),
+        )
+      )
+        continue;
       used.add(t.transactionId);
       duplicateOf.set(r.row, t.transactionId);
     }
@@ -485,20 +526,18 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
 
   // FR 1, FR 4: an exact balance match first. A pending transaction is a key match only for a pending row (FR 6
   // otherwise).
-  // #696: then, for the rows still without a match, the same passes with the legacy description's key.
-  const legacyKey = (r: IncomingRow) =>
-    r.legacyDescription === undefined ||
-    r.legacyDescription === null ||
-    normalizeDescription(r.legacyDescription) === normalizeDescription(bankSide(r).description)
+  // Text by text (`textsOf`: the earlier mask's, the row's own, the legacy ones of #696), each over the rows still
+  // without a match, the same balance passes.
+  const textKeys = [0, 1, 2, 3].map((i) => (r: IncomingRow) => {
+    const description = textsOf(r)[i] ?? null;
+    return description === null && i !== 1
       ? null
-      : duplicateKey(input.accountId, { ...bankSide(r), description: r.legacyDescription });
+      : duplicateKey(input.accountId, { ...bankSide(r), description });
+  });
   const balancePasses = input.creditCard
     ? (["value", "size", "none"] as const)
     : (["value", "none"] as const);
-  for (const [keyFor, pass] of [
-    ...balancePasses.map((p) => [keyOf, p] as const),
-    ...balancePasses.map((p) => [legacyKey, p] as const),
-  ])
+  for (const [keyFor, pass] of textKeys.flatMap((keyFor) => balancePasses.map((p) => [keyFor, p] as const)))
     for (const r of claiming) {
       if (duplicateOf.has(r.row)) continue;
       const rowKey = keyFor(r);
@@ -613,10 +652,7 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
       }
     // IMP-18@import FR 4: two identifiers are two operations — a row with one is compared by the text only with the
     // transactions without one (`bare`), so many rows of one text stay linear.
-    const texts = [
-      (r: IncomingRow) => bankSide(r).description,
-      (r: IncomingRow) => r.legacyDescription ?? undefined,
-    ];
+    const texts = [1, 0, 3, 2].map((i) => (r: IncomingRow) => textsOf(r)[i] ?? (i === 1 ? null : undefined));
     for (const [rowKey, knownKey] of byText)
       for (const textOf of texts)
         for (const withId of [true, false])
