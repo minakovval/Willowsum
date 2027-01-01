@@ -1,7 +1,9 @@
 import { formatPercent, useI18n, useT, type MessageKey } from "@willowsum/i18n";
 import { Icon, Progress } from "@willowsum/ui";
-import { childPath, DEBTS, type ChildId } from "../routing/routes.ts";
+import { accountSettingsPath, childPath, DEBTS, type ChildId } from "../routing/routes.ts";
+import { hrefFor } from "../routing/useHashPath.ts";
 import type { Debt } from "./api.ts";
+import { isCard } from "./model.ts";
 
 export type DebtsTab = "list" | "plan" | "strategy" | "progress";
 
@@ -50,6 +52,38 @@ export function PaidBar({ debt }: { debt: Debt }) {
       className="debts-paid"
     />
   );
+}
+
+/** FR 2: without a rate or a payment (a card: without «Гасити щомісяця: …») there is no calculation. */
+export const lacksTerms = (d: Debt): boolean => d.termsMissing || d.base === null;
+
+/** Why there is no date: «не погашаються» only when a calculated debt says so, not for missing terms (FR 2, FR 3). */
+export const noDateKey = (debts: readonly Debt[]): MessageKey =>
+  !debts.some((d) => !lacksTerms(d) && d.base?.status !== "paid") && debts.some(lacksTerms)
+    ? "debts.summary.unknown"
+    : "debts.summary.never";
+
+/** What a debt left out of the calculation lacks, as the action to take (FR 2). */
+const termsAction = (d: Debt): MessageKey => {
+  if (isCard(d)) return "debts.terms.cardAmount";
+  if (d.annualRate === null && d.monthlyPayment !== null) return "debts.terms.rate";
+  if (d.monthlyPayment === null && d.annualRate !== null) return "debts.terms.payment";
+  return "debts.terms.both";
+};
+
+/**
+ * FR 2: the debts left out for lack of terms, each as a link that names the action and the debt (rule 10.4) and leads
+ * to where it is done: a loan — the account's settings; a card — «План погашення», which asks for its amount.
+ */
+export function MissingTerms({ debts }: { debts: readonly Debt[] }) {
+  const t = useT();
+  return debts.filter(lacksTerms).map((d) => (
+    <p key={d.accountId} className="debts-small">
+      <a href={hrefFor(isCard(d) ? tabPath("plan") : accountSettingsPath(d.accountId))}>
+        {t(termsAction(d), { name: d.name })}
+      </a>
+    </p>
+  ));
 }
 
 /** FR 10: every result carries «Розрахунок за введеними даними, не фінансова порада». */

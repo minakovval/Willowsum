@@ -144,6 +144,8 @@ export interface ParseJob {
   readonly columns?: TableColumn[] | undefined;
   /** ENG-08@engine FR 16: a re-read the app starts itself of the old engine's reading stays with the old engine. */
   readonly oldReading?: boolean | undefined;
+  /** ENG-05@engine FR 7: the account the file keeps was picked by the server, never named by the person. */
+  readonly picked?: boolean | undefined;
 }
 
 /** The answers kept with a file (ENG-08@engine FR 6), of their shape; none kept — empty. */
@@ -337,6 +339,13 @@ export async function requestParse(
       const now = await toldOf(moved, t.fileId, t.accountId, decisions);
       columns = await beforeReread(tx, moved, batchId, t.fileId, was, now, reopened, at);
     }
+    // Read before the parse row loses its sealed rows. A request that repeats the account the file is bound to (the web
+    // does) names nothing new, so the mark stays.
+    const picked =
+      moved !== null &&
+      t.accountId !== null &&
+      sameId(t.accountId, stored.get(t.fileId)?.accountId ?? null) &&
+      (await pickedBefore(tx, moved, batchId, t.fileId));
     const parse: FileParse = {
       batchFileId: t.fileId,
       batchId,
@@ -362,6 +371,7 @@ export async function requestParse(
       parseId: parse.parseId,
       ...(t.initial ? { initial: true } : {}),
       ...(columns && { columns }),
+      ...(picked ? { picked: true } : {}),
     });
   }
   const state = batch.state === "processing" ? batch.state : move(batch.state, "processing");
@@ -561,6 +571,20 @@ export interface EngineReread {
   readonly before: readonly Decided[];
 }
 
+/** ENG-05@engine FR 7: whether the server picked the account the file was read for. */
+async function pickedBefore(
+  tx: ParseBatchesTx,
+  { ports, householdId }: EngineReread,
+  batchId: string,
+  fileId: string,
+): Promise<boolean> {
+  const parse = (await tx.parses(batchId, fileId)).find((p) => p.batchFileId === fileId);
+  if (!parse?.rowsSealed || !ports.open) return false;
+  const purpose = parsePurpose(fileId, parse.parseId);
+  const plain = await ports.open(householdId, purpose, parse.rowsSealed);
+  return (JSON.parse(new TextDecoder().decode(plain)) as SealedParse).picked === true;
+}
+
 /** What the engine is told of the file's account under these decisions. */
 async function toldOf(
   { ports, householdId }: EngineReread,
@@ -749,6 +773,8 @@ export interface SealedParse {
   readonly engine?: EngineReading;
   /** ENG-09@engine FR 3, FR 5: what account memory offers for the open fields; absent — nothing. */
   readonly remembered?: readonly RememberedTable[];
+  /** ENG-05@engine FR 7: the server picked the file's account itself; absent — the person named it, or there is none. */
+  readonly picked?: true;
 }
 
 /** The encoding and delimiter a reading chose, as read options. */
@@ -879,7 +905,10 @@ export async function runParse(
           changes: lostChanges(lost),
         }),
       );
-    return done("failed", { refusalCode: code, rowsSealed: null, rowCount: null });
+    // ENG-05@engine FR 7: the mark is sealed with the rows, so an account the server picked goes with them: the next
+    // reading picks it anew, never takes it for one the person named.
+    const unbound = job.picked ? { accountId: null } : {};
+    return done("failed", { refusalCode: code, rowsSealed: null, rowCount: null, ...unbound });
   };
   if (!file?.fileId) return refuse("FILE_MISSING");
   // IMP-01 FR 4: an XLSX book is read as a table; the XLS reader is a later part, so an accepted XLS is refused with its
@@ -940,6 +969,7 @@ export async function runParse(
     throw error;
   }
   const { recipe, recipeFormat } = read;
+  const picked = accountId !== null && (!chosen || job.picked === true);
   let anew: EngineAnswer | null = null;
   if (!corrected) {
     try {
@@ -951,6 +981,7 @@ export async function runParse(
         uploadedAt: file.createdAt,
         accountId,
         account,
+        picked,
         debt: account !== null && READ_BY_KIND.has(account.kind),
         old: read.parsed,
       };
@@ -997,6 +1028,7 @@ export async function runParse(
     ...(corrected ? { corrected: true as const } : {}),
     ...(made ? { engine: made.engine } : {}),
     ...(anew && !("refusal" in anew) && anew.remembered ? { remembered: anew.remembered } : {}),
+    ...(picked ? { picked: true as const } : {}),
   };
   // The worker bounds the answer in characters; as UTF-8 it can be three times that. Over the stored ceiling the file
   // is refused for good, never retried (a job that fails on every attempt would keep the batch «в обробці»).

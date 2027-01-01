@@ -1,6 +1,7 @@
 import { Decimal } from "@willowsum/domain-kernel";
 import type { EventFiller, StatementChecks, StatementEvent } from "../../file-parsers/index.ts";
 import { maskNumbers } from "../domain/index.ts";
+import { maskText } from "./mask-text.ts";
 
 /**
  * IMP-05@main-flows: an empty amount filled from a column of no role, by the person's explicit choice (decision
@@ -49,12 +50,17 @@ export function fillChoice(fileId: string, decisions: readonly FillDecided[]): F
     : null;
 }
 
+const cleanHeader = (header: string): string => header.replace(/\p{Cc}/gu, " ").replace(/\p{Cs}/gu, "\uFFFD");
+
 /**
- * The header as a decision keeps it, unsealed: an IBAN or a card number masked (NFR-01 FR 5), and no character the
- * database refuses in a JSON text.
+ * The header as a decision keeps it, unsealed: an account or card number masked as in any text of a file (NFR-01 FR 5,
+ * ENG-05@engine AC 15), and no character the database refuses in a JSON text.
  */
-export const keptHeader = (header: string): string =>
-  maskNumbers(header.replace(/\p{Cc}/gu, " ").replace(/\p{Cs}/gu, "\uFFFD"))!;
+export const keptHeader = (header: string): string => maskText(cleanHeader(header));
+
+/** Is `kept` the header of a stored decision — as kept now, or as one saved before kept it (`maskNumbers` only)? */
+export const isKeptHeader = (kept: string, header: string): boolean =>
+  kept === keptHeader(header) || kept === maskNumbers(cleanHeader(header));
 
 /**
  * The values of a row that may fill its amount. Never a zero: the apply would leave the row out unnoticed instead of

@@ -46,6 +46,25 @@ describe("ENG-05@engine FR 7: a type column in words the engine does not know", 
       "Info",
       ["Direct debit", "Direct debit", "Money in", "Direct debit", "Money in"],
     ],
+    [
+      "two phrases, one of them once",
+      "Info",
+      ["Direct debit", "Direct debit", "Money in", "Direct debit", "Direct debit"],
+    ],
+    [
+      "two phrases in different letter case",
+      "Info",
+      ["Direct debit", "DIRECT DEBIT", "Money in", "Direct debit", "money in"],
+    ],
+    ["two codes under another name", "Info", ["1", "1", "2", "1", "2"]],
+    ["a type and a code", "Type/Code", ["Direct debit", "Standing order", "Money in", "Direct debit", "Fee"]],
+    ["a side in short", "D/C", ["Out of it", "Out of it", "Into it", "Sent on", "Into it"]],
+    [
+      "a German name",
+      "Buchungsart",
+      ["Lastschrift", "Dauerauftrag", "Gutschrift", "Lastschrift", "Gutschrift"],
+    ],
+    ["repeating phrases", "Transaction", ["Sent on", "Sent on", "Into it", "Sent on", "Into it"]],
   ])("%s: the question stays", (_, header, words) => {
     const reading = typed(header, words);
     expect(bySign(reading)).toBe(false);
@@ -54,6 +73,7 @@ describe("ENG-05@engine FR 7: a type column in words the engine does not know", 
 
   it.each([
     ["the type of a card", "Card type", ["Gold card", "Blue card", "Red card", "Gold card", "Blue card"]],
+    ["descriptions", "Transaction", ["Shop one", "Shop two", "Work", "Shop three", "Book gift"]],
     ["one type in every row", "Type", ["Card row", "Card row", "Card row", "Card row", "Card row"]],
   ])("%s: nothing is asked", (_, header, words) => {
     expect(bySign(typed(header, words))).toBe(true);

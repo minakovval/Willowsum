@@ -234,8 +234,18 @@
   justify-content: flex-end;
 }
 
-.review-group-error {
+.review-group-error,
+.review-group-note {
   padding: 0 var(--ws-space-4) var(--ws-space-3);
+}
+
+/* BUD-01@poc AC25: «Лишити без категорії» and «Обрати категорію» under the row, so that the columns stay in line. */
+.review-group-choose {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ws-space-2);
 }
 
 .review-group-panel {
@@ -366,6 +376,7 @@
 
 .review-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--ws-space-2);
