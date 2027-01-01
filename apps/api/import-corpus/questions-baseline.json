@@ -276,8 +276,8 @@
     "uk-currency-above.csv": 2,
     "en-currency-column.csv": 1,
     "uk-no-year.csv": {
-      "questions": 2,
-      "contradicted": ["amount", "delimiter"],
+      "questions": 3,
+      "contradicted": ["delimiter"],
       "rows": "№17, №18"
     },
     "en-no-year-period.csv": 1,

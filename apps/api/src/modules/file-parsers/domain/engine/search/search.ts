@@ -16,6 +16,7 @@ import {
   readDateCell,
   operationDateMarks,
   type OperationDateMark,
+  yearOffers,
   yearQuestion,
   type DateDecision,
   type MainDates,
@@ -177,7 +178,17 @@ export interface SearchInput {
 export type OpenField =
   | { readonly field: "number"; readonly variants: readonly DecimalMark[] }
   | { readonly field: "date-order"; readonly variants: readonly DateOrder[] }
-  | { readonly field: "year"; readonly columns: readonly number[] }
+  /** FR 5: the year of the latest date written without one; `record` is the row of that date. */
+  | {
+      readonly field: "year";
+      readonly columns: readonly number[];
+      readonly record: number;
+      /** The years to offer, the likeliest first, with example rows as each dates them. */
+      readonly offered: readonly {
+        readonly year: number;
+        readonly reads: readonly { readonly record: number; readonly date: string }[];
+      }[];
+    }
   | { readonly field: "primary-date"; readonly variants: readonly number[] }
   /** «Чи правильний рік?»: the latest date of the main column leaves its year in doubt (FR 3). */
   | {
@@ -2349,7 +2360,19 @@ function searchWith(
   const order = dates && dateQuestion(dates);
   if (order) open.push({ field: "date-order", variants: order.variants });
   const year = dates && yearQuestion(dates);
-  if (year) open.push({ field: "year", columns: year.columns.map((i) => table.dates[i]!) });
+  if (year) {
+    const offered = yearOffers(dates!).map((offer) => ({
+      year: offer.year,
+      reads: offer.dates.map(({ row, date }) => ({ record: table.data[row]!, date })),
+    }));
+    const latest = offered[0]?.reads.reduce((a, b) => (b.date > a.date ? b : a)).record;
+    open.push({
+      field: "year",
+      columns: year.columns.map((i) => table.dates[i]!),
+      record: latest ?? table.data[year.examples[0]!.row]!,
+      offered,
+    });
+  }
   if (dates?.primary?.basis === "open") {
     const variants = dates.primary.alive.map((i) => table.dates[Number(i)]!);
     open.push({ field: "primary-date", variants });

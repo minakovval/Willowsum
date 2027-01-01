@@ -69,9 +69,11 @@ describe("the year of dates that print none", () => {
     expect(field?.variants.map(({ answers }) => answers.tables?.[1]?.year)).toEqual([2025]);
   });
 
-  it("ENG-08@engine FR 2: rows that cross a new year are offered no single year", () => {
+  it("ENG-04@engine edge case 1: rows that cross a new year are offered no single year for both", () => {
     const across = ["Date;Description;Amount", "30.12.;Kiosk;-4.50", "02.01.;Bakery;-2.10"];
-    expect(open(answered(across), "year")?.variants).toEqual([]);
+    const field = open(answered(across), "year");
+    expect(field?.variants.map(({ answers }) => answers.tables?.[1]?.year)).toEqual([2026, 2025]);
+    expect(operations(withYear(across, 2026)).map(([date]) => date)).toEqual(["2025-12-30", "2026-01-02"]);
   });
 
   const years = (rows: readonly string[], uploadedOn: string) =>
@@ -79,10 +81,17 @@ describe("the year of dates that print none", () => {
       ({ answers }) => answers.tables?.[1]?.year,
     );
 
-  it("ENG-08@engine FR 2: rows from November to February cross a new year without December or January", () => {
+  it("ENG-04@engine edge case 1: rows from November to February cross a new year without December or January", () => {
     const rows = ["20.11.;Kiosk;-4.50", "28.11.;Bakery;-2.10", "15.02.;Refund;3.00", "20.02.;Kiosk;-7.00"];
-    expect(years(rows, "2026-03-01")).toEqual([]);
-    expect(years([...rows].reverse(), "2026-03-01")).toEqual([]);
+    const dates = ["2025-11-20", "2025-11-28", "2026-02-15", "2026-02-20"];
+    for (const [order, expected] of [
+      [rows, dates],
+      [[...rows].reverse(), [...dates].reverse()],
+    ] as const) {
+      expect(years(order, "2026-03-01")).toEqual([2026, 2025]);
+      const taken = withYear(["Date;Description;Amount", ...order], 2026);
+      expect(operations(taken).map(([date]) => date)).toEqual(expected);
+    }
   });
 
   it("ENG-08@engine FR 2: a proven order of day and month tells which rows a year puts after the upload", () => {
@@ -97,22 +106,25 @@ describe("the year of dates that print none", () => {
     expect(years(rows, "2026-06-01")).toEqual([2026, 2025]);
   });
 
+  const ofTwo = (rows: readonly string[], uploadedOn: string, more = {}) =>
+    read(
+      ["Date;Posting date;Description;Amount", ...rows],
+      { tables: { 1: { roles: { amount: 3, balance: null }, ...more } } },
+      uploadedOn,
+    );
   const yearsOfTwo = (rows: readonly string[], uploadedOn: string, more = {}) =>
-    open(
-      read(
-        ["Date;Posting date;Description;Amount", ...rows],
-        { tables: { 1: { roles: { amount: 3, balance: null }, ...more } } },
-        uploadedOn,
-      ),
-      "year",
-    )?.variants.map(({ answers }) => answers.tables?.[1]?.year);
+    open(ofTwo(rows, uploadedOn, more), "year")?.variants.map(({ answers }) => answers.tables?.[1]?.year);
 
-  it("ENG-08@engine FR 2: rows of December posted in January are offered no single year", () => {
+  it("ENG-04@engine edge case 1: rows of December posted in January are dated in two years", () => {
     const rows = ["29.12.;02.01.;Kiosk;-4.50", "30.12.;03.01.;Bakery;-2.10", "31.12.;04.01.;Cafe;-3.10"];
     expect(yearsOfTwo(rows, "2026-01-15")).toEqual([]);
-    expect(yearsOfTwo(rows, "2026-01-15", { dateOrder: "dmy" })).toEqual([]);
+    const dated = (more: object) =>
+      operations(ofTwo(rows, "2026-01-15", { dateOrder: "dmy", year: 2026, ...more })).map(([date]) => date);
+    expect(yearsOfTwo(rows, "2026-01-15", { dateOrder: "dmy" })).toEqual([2026, 2025]);
+    expect(dated({ primaryDate: 0 })).toEqual(["2025-12-29", "2025-12-30", "2025-12-31"]);
+    expect(dated({ primaryDate: 1 })).toEqual(["2026-01-02", "2026-01-03", "2026-01-04"]);
     const later = ["20.11.;15.02.;Kiosk;-4.50", "21.11.;16.02.;Bakery;-2.10"];
-    expect(yearsOfTwo(later, "2026-03-01")).toEqual([]);
+    expect(yearsOfTwo(later, "2026-03-01")).toEqual([2026, 2025]);
   });
 
   it("ENG-08@engine FR 2: two date columns of one year are offered it", () => {

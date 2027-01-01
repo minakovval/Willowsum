@@ -6672,6 +6672,7 @@ export const uk = {
   "importRead.mark.afterUpload": "дата пізніша за день завантаження файлу",
   "importRead.mark.monthDoubtful": "назва місяця різними мовами означає різні місяці",
   "importRead.mark.yearPlace": "не ясно, де в даті рік, а де день",
+  "importRead.mark.yearDoubt": "виписка може захоплювати два роки, перевірте рік",
   "importRead.mark.calendar": "рік переведено з буддійського календаря",
   "importRead.mark.dateOrder": "дати у файлі записані в різному порядку",
   "importRead.change": "Змінити суму",

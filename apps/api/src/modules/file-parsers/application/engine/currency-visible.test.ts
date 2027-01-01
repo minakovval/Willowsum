@@ -201,6 +201,31 @@ describe("ENG-05@engine FR 3: a shown currency the question did not offer", () =
     );
   });
 
+  it("ENG-08@engine FR 2: nothing is added to a list that settles the date order too", () => {
+    const rows = AMOUNTS.map((a, at) => `0${at + 1}.05.2026;${NAMES[at]};${a};USD;${BALANCES[at]}`);
+    const reading = csv(["Rates in euro", "Date;Description;Amount;Currency;Balance", ...rows], "GBP");
+    const listOf = (name: string) =>
+      reading.open.find((field) => field.field === name)!.variants.map((variant) => variant.answers);
+    expect(offered(reading)).toEqual(["GBP", "USD", "GBP", "USD"]);
+    expect(listOf("date-order")).toEqual(listOf("currency"));
+  });
+
+  it("ENG-08@engine FR 2: nothing is added to a list that settles the direction too", () => {
+    const rows = AMOUNTS.map(
+      (a, at) => `${13 + at}.05.2026;${NAMES[at]};${a.replace("-", "")};${at + 1},10;USD`,
+    );
+    const reading = readEngineFile(
+      new TextEncoder().encode(["Rates in euro", "Date;Description;Amount;Sum;Currency", ...rows].join("\n")),
+      { uploadedOn: "2026-07-01", account: { id: "acc-1", currency: "UAH", holds: "money" } },
+      { tables: { "2": { roles: { amount: 2, balance: null } } } },
+      zlibUnzip,
+    );
+    const listOf = (name: string) =>
+      reading.open.find((field) => field.field === name)!.variants.map((variant) => variant.answers);
+    expect(offered(reading)).toEqual(["by-row", "by-row", "UAH"]);
+    expect(listOf("direction")).toEqual(listOf("currency"));
+  });
+
   it("ENG-05@engine FR 3: of a sign several currencies share none is added", () => {
     const shown = offered(csv(withColumn("Sums in £", "$"), "UAH"));
     expect(shown).toEqual(offered(csv(withColumn("Sums", "$"), "UAH")));

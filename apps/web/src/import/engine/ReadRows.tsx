@@ -95,6 +95,7 @@ const MARK_WORDS: Readonly<Record<string, string>> = {
   afterUpload: "after-upload",
   monthDoubtful: "month-doubtful",
   yearPlace: "year-place-doubtful",
+  yearDoubt: "year-doubtful",
   calendar: "calendar-inferred",
   dateOrder: "conflicting-orders",
 };
