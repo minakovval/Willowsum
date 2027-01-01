@@ -193,30 +193,16 @@ function Origin({
         <Value differs={differs === "manual"}>{t("review.dupes.origin.manual")}</Value>
       </p>
     );
-  const file = t("review.dupes.origin.file", { file: origin.fileName });
-  const row = t("review.dupes.origin.row", { row: String(origin.row) });
-  if (differs === "manual")
-    return (
-      <p>
-        <Value differs>
-          {file}, {row}
-        </Value>
-      </p>
-    );
-  // The file's name alone is marked, not the word before it.
+  // A name and a row are marked apart, each when it differs; the words before them are not.
   const [before, after] = t("review.dupes.origin.file", { file: "\n" }).split("\n");
   return (
     <p>
-      {differs === "file" ? (
-        <>
-          <span className="dupes-same">{before}</span>
-          <Value differs>{origin.fileName}</Value>
-          <span className="dupes-same">{after}, </span>
-        </>
-      ) : (
-        <span className="dupes-same">{file}, </span>
-      )}
-      <Value differs={differs === "row" || (differs === "sameName" && rowDiffers)}>{row}</Value>
+      <span className="dupes-same">{before}</span>
+      <Value differs={differs === "manual" || differs === "file"}>{origin.fileName}</Value>
+      <span className="dupes-same">{after}, </span>
+      <Value differs={differs === "manual" || (differs !== null && rowDiffers)}>
+        {t("review.dupes.origin.row", { row: String(origin.row) })}
+      </Value>
     </p>
   );
 }

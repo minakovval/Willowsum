@@ -401,15 +401,20 @@ describe("FIN-03@main-flows FR 5: a pair identical in date, name and amount says
     return { row, cells, marks, why: cells[3]! };
   };
 
-  it("FIN-03@main-flows FR 5: two files — each cell names its file and row, only the file names are marked", async () => {
+  it("FIN-03@main-flows FR 5: two files, different names and rows — the name and the row are marked in both cells", async () => {
     const { cells, marks, why } = await open(
       file("monobank-lystopad.csv", 12),
       file("monobank-hruden.csv", 3),
     );
     expect(cells[0]).toContain("Файл monobank-lystopad.csv, рядок 12");
     expect(cells[1]).toContain("Файл monobank-hruden.csv, рядок 3");
-    expect(marks).toEqual(["monobank-lystopad.csv", "monobank-hruden.csv"]);
+    expect(marks).toEqual(["monobank-lystopad.csv", "рядок 12", "monobank-hruden.csv", "рядок 3"]);
     expect(why).toContain("З різних файлів");
+  });
+
+  it("FIN-03@main-flows FR 5: two files, different names, the same row — only the names are marked", async () => {
+    const { marks } = await open(file("monobank-lystopad.csv", 7), file("monobank-hruden.csv", 7));
+    expect(marks).toEqual(["monobank-lystopad.csv", "monobank-hruden.csv"]);
   });
 
   it("FIN-03@main-flows FR 5: one file, different rows — only the rows are marked", async () => {
@@ -455,9 +460,9 @@ describe("FIN-03@main-flows FR 5: a pair identical in date, name and amount says
     expect(why).toContain("From different files with the same name");
   });
 
-  it("FIN-03@main-flows FR 5: manual and file — both lines are marked whole", async () => {
+  it("FIN-03@main-flows FR 5: manual and file — «entered by hand», the file's name and its row are marked", async () => {
     const { marks, why } = await open(manual, file("vypyska.csv", 2));
-    expect(marks).toEqual(["Введено вручну", "Файл vypyska.csv, рядок 2"]);
+    expect(marks).toEqual(["Введено вручну", "vypyska.csv", "рядок 2"]);
     expect(why).toContain("Одна введена вручну");
   });
 

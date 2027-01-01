@@ -1112,6 +1112,24 @@ describe("FIN-03@main-flows FR 5: each side of a pair says where it came from", 
     expect(named.map((p) => (p as { sameFile?: boolean }).sameFile)).toEqual(named.map(() => false));
   });
 
+  it("FIN-03@main-flows FR 5: one file's operation shown twice, «В обробці» and done — sameFile is true", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(
+      space,
+      "hold.csv",
+      text([
+        "Дата;Сума;Опис;Статус",
+        "05.04.2026;-45.00;SYNTH HOLD;В обробці",
+        "05.04.2026;-45.00;SYNTH HOLD;Виконано",
+        "20.04.2026;10.00;Повернення;Виконано",
+      ]),
+    );
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    const listed = await proposals(space);
+    expect(listed.items.map((p) => (p as { sameFile?: boolean }).sameFile)).toEqual([true]);
+  });
+
   it("FIN-03@main-flows FR 5: a manual and a file's record — «manual» beside the file; a stored doubtful pair has origins too", async () => {
     const space = await newSpace();
     const manual = await call(space, "POST", "/v1/transactions", {
@@ -1166,5 +1184,28 @@ describe("FIN-03@main-flows FR 5: each side of a pair says where it came from", 
       own.batchId,
     ]);
     expect(await cafe(mine)).toEqual([]);
+  });
+
+  it("FIN-03@main-flows FR 5 (sec2993): the directory's own query names only the space's files, without the database policy", async () => {
+    const mine = await newSpace();
+    const theirs = await newSpace();
+    const own = await twoFiles(mine);
+    const other = await twoFiles(theirs);
+    // The owner's connection is not held by row-level security: only the query's own household filter is left.
+    const unguarded = {
+      inHousehold: (_: string, run: (q: unknown) => unknown) =>
+        run({
+          query: (sql: string, params: unknown[]) =>
+            db.owner.query(
+              sql.replace(/\b(FROM|JOIN) (batch_files|batches)\b/g, "$1 import_sessions.$2"),
+              params,
+            ),
+        }),
+    } as unknown as Parameters<typeof createImportBatchDirectory>[0];
+    const names = await createImportBatchDirectory(unguarded).fileNames(mine.householdId, [
+      ...own.fileIds,
+      ...other.fileIds,
+    ]);
+    expect([...names.keys()].sort()).toEqual([...own.fileIds].sort());
   });
 });
