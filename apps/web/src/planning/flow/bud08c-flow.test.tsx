@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { HideAmountsProvider } from "@willowsum/ui";
@@ -348,6 +351,19 @@ describe("BUD-08@poc FR 2: the view «Місяць»", () => {
     expect(hint).toContain("Відпустка в Італії 250 €");
     expect(hint).toContain(`${LONG_GOAL} 500 €`);
     expect(hint).toContain("750 €");
+  });
+});
+
+describe("BUD-08@poc FR 2: one main figure (owner 2026-12-31)", () => {
+  it("BUD-08@poc FR 2: the net flow is the one large figure; income, spending and the savings rate are 18 px semibold", async () => {
+    open();
+    await ready();
+    const minor = [...document.querySelectorAll(".flow-kpi")].map((k) => k.getAttribute("data-minor"));
+    expect(minor).toEqual(["true", "true", null, "true"]);
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "flow.css"), "utf8");
+    const rule = /\n\.flow-kpi\[data-minor\] \.flow-kpi-value\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toContain("font-size: var(--ws-text-heading-3-size);");
+    expect(rule).toContain("font-weight: var(--ws-text-heading-3-weight);");
   });
 });
 

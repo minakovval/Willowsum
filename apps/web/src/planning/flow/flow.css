@@ -60,6 +60,14 @@
   overflow-wrap: anywhere;
 }
 
+/* The net flow is the one large figure; the other three are a step smaller. */
+.flow-kpi[data-minor] .flow-kpi-value {
+  font-size: var(--ws-text-heading-3-size);
+  line-height: var(--ws-text-heading-3-line);
+  font-weight: var(--ws-text-heading-3-weight);
+  letter-spacing: var(--ws-text-heading-3-tracking);
+}
+
 .flow-kpi-hint {
   font-size: var(--ws-text-body-sm-size);
   overflow-wrap: anywhere;
