@@ -34,6 +34,7 @@ import {
   createTransferCandidates,
 } from "../src/modules/transactions/index.ts";
 import { principalHeader } from "./http.ts";
+import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { testParts, testServer } from "./test-server.ts";
 
@@ -753,7 +754,7 @@ describe("IMP-17@poc FR 3, IMP-04@main-flows FR 7: a crashed apply is finished w
     const batchId = await crashedWithUpdate(space);
     const res = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
     expect(res.statusCode, res.body).toBe(200);
-    expect(res.body).not.toContain('"finish"');
+    expect(leakText(res.body)).not.toContain('"finish"');
     await recover(space);
     expect(await steps(space.householdId)).toMatchObject([
       { state: "pending", choice: "update", closing: "1450.00" },

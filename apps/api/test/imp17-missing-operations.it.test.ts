@@ -727,4 +727,102 @@ describe("IMP-17@engine: a mismatch and what the apply does with it", () => {
       expect(await chosen(space, older.batchId)).toEqual(["keep"]);
     },
   );
+
+  const typedOperation = async (space: Space, accountId: string, date: string) => {
+    const added = await call(space, "POST", "/v1/transactions", {
+      accountId,
+      amount: { amount: "-10.00", currency: "EUR" },
+      date,
+      counterparty: "Синтетична пекарня",
+    });
+    expect(added.statusCode, added.body).toBe(201);
+    await work(space.householdId);
+  };
+
+  it.each(Object.entries(finishes))(
+    "IMP-17@poc FR 3, IMP-04@main-flows FR 7: %s keeps the «update» the person chose when the account has newer operations but no newer balance",
+    async (_, finished) => {
+      const space = await newSpace();
+      const made = await existing(space);
+      await typedOperation(space, made, "2026-11-19");
+      const older = await reviewed(space, swapped("05"), made);
+      expect((await choose(space, older, "update")).statusCode).toBe(200);
+      await crashed(space, older.batchId);
+      await finished(space, older.batchId);
+      await work(space.householdId);
+      expect(await steps(older.batchId)).toEqual([{ choice: "update", state: "done" }]);
+      // 810,00 at the end of the file, the later operation on top of it.
+      expect(await balanceOf(space, made)).toBe(800);
+    },
+  );
+
+  it.each(Object.entries(finishes))(
+    "IMP-17@poc FR 3, IMP-04@main-flows FR 7: %s keeps the «update» the person chose for a file when another file of the batch brings later operations",
+    async (_, finished) => {
+      const space = await newSpace();
+      const made = await existing(space);
+      space.eur = made;
+      const batch = await parsedBatch(space, [
+        { name: "traven.csv", bytes: text([HEAD, ...swapped("05")]) },
+        { name: "cherven.csv", bytes: text([HEAD, ...month("06")]) },
+      ]);
+      const read = async (file: string) =>
+        (
+          (await call(space, "GET", `/v1/import/batches/${batch.batchId}/files/${file}/reading`)).json() as {
+            reading: { parseId: string };
+          }
+        ).reading.parseId;
+      for (const fileId of batch.fileIds) {
+        const answered = await call(
+          space,
+          "POST",
+          `/v1/import/batches/${batch.batchId}/files/${fileId}/reading/answers`,
+          {
+            parseId: await read(fileId),
+            set: {
+              tables: {
+                "1": {
+                  roles: { amount: 2, balance: 4 },
+                  direction: [{ field: "table", value: "as-marked" }],
+                },
+              },
+            },
+          },
+        );
+        expect(answered.statusCode, answered.body).toBe(200);
+        await work(space.householdId);
+      }
+      for (const fileId of batch.fileIds)
+        await decide(space, batch.batchId, [{ kind: "rows-reviewed", fileId, parseId: await read(fileId) }]);
+      const said = await choose(space, { batchId: batch.batchId, file: batch.fileIds[0]! }, "update");
+      expect(said.statusCode, said.body).toBe(200);
+      await crashed(space, batch.batchId);
+      await finished(space, batch.batchId);
+      await work(space.householdId);
+      expect(await steps(batch.batchId)).toContainEqual({ choice: "update", state: "done" });
+      // As an apply that did not crash: 810,00 at the end of May, June's −190,00 on top of it.
+      expect(await balanceOf(space, made)).toBe(620);
+    },
+  );
+
+  it.each(Object.entries(finishes))(
+    "IMP-17@engine FR 6: %s leaves the balance the person typed meanwhile, though they chose «update» for the file",
+    async (_, finished) => {
+      const space = await newSpace();
+      const made = await existing(space);
+      const older = await reviewed(space, swapped("05"), made);
+      expect((await choose(space, older, "update")).statusCode).toBe(200);
+      await crashed(space, older.batchId);
+      await work(space.householdId);
+      const typed = await call(space, "POST", `/v1/accounts/${made}/balance`, {
+        balance: { amount: "777.00", currency: "EUR" },
+      });
+      expect(typed.statusCode, typed.body).toBe(200);
+      await work(space.householdId);
+      await finished(space, older.batchId);
+      await work(space.householdId);
+      expect(await balanceOf(space, made)).toBe(777);
+      expect(await steps(older.batchId)).toEqual([]);
+    },
+  );
 });

@@ -421,6 +421,8 @@ export type BalanceAuto = "update" | "keep" | "keep-newer";
 export interface AccountBalanceState {
   /** The date of its latest operation or balance; null — none. */
   readonly latest: string | null;
+  /** The date of its latest balance alone; null — none, absent — not told (then `latest` stands for it). */
+  readonly balanceOn?: string | null;
   /** A statement cannot change it (a manual account's permanent adjustment). */
   readonly locked: boolean;
   /** A file that ends before the account was opened changes nothing. */

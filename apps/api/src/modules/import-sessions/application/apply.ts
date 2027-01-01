@@ -2279,8 +2279,9 @@ function finishPlan(
 
 /**
  * IMP-17@engine FR 6: a kept plan is finished later than it was judged. A file's balance is left out when its account has
- * newer data by now (a newer file, the person's own correction or operation): it never overwrites them. That is every
- * «update», whoever chose it, and the opening balance the server took from the file for an account the batch made.
+ * newer data by now: it never overwrites them. What the server chose by itself (an «update», the opening balance of an
+ * account the batch made) gives way to a newer operation or balance; an «update» the person chose only to a newer
+ * balance (IMP-17@poc FR 3) — later operations, the batch's own other files among them, stand on top of it.
  */
 async function withoutOvertaken(plan: FinishPlan, read: ApplyPorts["statementState"]): Promise<FinishPlan> {
   if (!read) return plan;
@@ -2296,7 +2297,9 @@ async function withoutOvertaken(plan: FinishPlan, read: ApplyPorts["statementSta
       : undefined;
     if (s.choice !== "update" && !own) continue;
     const state = await read(s.accountId, s.currency);
-    if ((state?.latest ?? "") <= s.end) continue;
+    const newest =
+      auto.has(s.batchFileId) || state?.balanceOn === undefined ? state?.latest : state.balanceOn;
+    if ((newest ?? "") <= s.end) continue;
     overtaken.add(s.batchFileId);
     if (own) stale.add(own);
   }
