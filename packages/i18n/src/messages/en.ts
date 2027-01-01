@@ -928,7 +928,7 @@ export const en: Messages = {
   "accountSettings.creditCard": "The “Repay monthly” amount is set in the payoff plan.",
   "accountSettings.openPlan": "Payoff plan",
   "accountSettings.nothing": "There is nothing to change here for an account of this type.",
-  "accountSettings.error.load": "The account settings could not be shown.",
+  "accountSettings.error.load": "Couldn’t show the account settings.",
   "accountSettings.error.save.title": "Error. Could not save",
   "accountSettings.error.save.text": "What you typed is still in the form — try again.",
   "accountSettings.error.rateClear": "The rate cannot be removed. Enter a new rate.",
