@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ownerQuery } from "../../api/test/e2e-support.ts";
 import { eur, dayOf, monthOf, shiftMonth, World } from "./world.ts";
 import { worldToday } from "./today.ts";
 
@@ -195,12 +196,30 @@ test("BUD-02@poc AC34: «перевитрата менше 1 €» and «май�
   });
   await expect(main().locator('.ws-usage[data-state="almost"]')).toHaveCount(1);
   await p.evaluate(() => document.fonts.ready);
-  const past = await row.locator("xpath=ancestor::table").evaluate((table) => {
-    const card = table.closest(".ws-card")!;
-    const style = getComputedStyle(card);
-    const px = (value: string) => Number(value.replace("px", ""));
-    const inner = card.getBoundingClientRect().right - px(style.paddingRight) - px(style.borderRightWidth);
-    return table.getBoundingClientRect().right - inner;
-  });
-  expect(past).toBeLessThanOrEqual(0.5);
+  const past = () =>
+    row.locator("xpath=ancestor::table").evaluate((table) => {
+      const card = table.closest(".ws-card")!;
+      const style = getComputedStyle(card);
+      const px = (value: string) => Number(value.replace("px", ""));
+      const inner = card.getBoundingClientRect().right - px(style.paddingRight) - px(style.borderRightWidth);
+      return table.getBoundingClientRect().right - inner;
+    });
+  expect(await past()).toBeLessThanOrEqual(0.5);
+
+  // The longest names a category may have (60 characters): words, and one word without a space.
+  const names = {
+    Продукти: "Продукти".padEnd(60, "довгеслово"),
+    "Кафе і ресторани": "Кафе і ресторани з друзями та родиною у вихідні й на свята 12",
+  };
+  for (const [name, long] of Object.entries(names))
+    await ownerQuery(world.databaseUrl, "UPDATE categories.categories SET name = $2 WHERE id = $1", [
+      await world.categoryId(name),
+      [...long].slice(0, 60).join(""),
+    ]);
+  await p.goto("about:blank");
+  await p.goto(`/#/planning/budget?period=${month}`);
+  await expect(main().getByRole("row", { name: /^Продуктидовгеслово/ })).toBeVisible({ timeout: 15_000 });
+  await p.evaluate(() => document.fonts.ready);
+  expect(await past()).toBeLessThanOrEqual(0.5);
+  await p.screenshot({ path: `${shotDir}/ds01-ac37-small-overspend-1280.png`, fullPage: true });
 });

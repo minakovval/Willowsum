@@ -1,4 +1,4 @@
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { colors } from "@willowsum/ui";
@@ -217,5 +217,19 @@ describe("DS-01@poc AC37, BUD-02@poc AC34: sums and shares below one unit", () =
         .getAttribute("title")!
         .replace(/\u00a0/g, " "),
     ).toBe("✕ перевищено · −1 € (менше 1 %)");
+  });
+
+  it("DS-01@poc AC37: the remainder counted while a limit is typed follows the same rule", async () => {
+    await open([cat(1, "Транспорт", "100.00", "100.40")]);
+    fireEvent.click(rowOf("Транспорт").querySelector(".bud-limit-value")!);
+    const input = within(rowOf("Транспорт")).getByRole("textbox");
+    expect(left("Транспорт")).toBe("перевитрата менше 1 €");
+    fireEvent.change(input, { target: { value: "101" } });
+    expect(left("Транспорт")).toBe("менше 1 €");
+  });
+
+  it("DS-01@poc FR 25: the share in the tooltip is rounded to the nearest percent", async () => {
+    await open([cat(1, "Транспорт", "1000.00", "1016.00")]);
+    expect(plain(usage("Транспорт").getAttribute("title"))).toBe("✕ перевищено · −16 € (+2 %)");
   });
 });
