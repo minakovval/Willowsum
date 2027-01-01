@@ -88,9 +88,11 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
     await page.getByRole("button", { name: "Ще дії" }).click();
     await page.getByRole("menuitem", { name: "Розділити" }).click();
     const split = page.getByRole("dialog", { name: "Розділити транзакцію" });
-    await split.getByRole("combobox", { name: "Категорія частини 1" }).selectOption({ label: "Аптека" });
+    await split.getByRole("button", { name: /^Категорія частини 1 / }).click();
+    await split.getByRole("option", { name: "Аптека", exact: true }).click();
     await split.getByRole("textbox", { name: "Сума частини 1" }).fill("12,00");
-    await split.getByRole("combobox", { name: "Категорія частини 2" }).selectOption({ label: "Продукти" });
+    await split.getByRole("button", { name: /^Категорія частини 2 / }).click();
+    await split.getByRole("option", { name: "Продукти", exact: true }).click();
     await split.getByRole("textbox", { name: "Сума частини 2" }).fill("8,00");
     await split.getByRole("button", { name: "Зберегти" }).click();
     await expect(split).toBeHidden();

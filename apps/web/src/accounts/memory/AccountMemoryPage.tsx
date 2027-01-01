@@ -31,6 +31,7 @@ import {
   type Format,
   type Sum,
 } from "./memoryModel.ts";
+import { Crumbs } from "../AccountCardPage.tsx";
 import "../../import/import.css";
 import "./account-memory.css";
 
@@ -281,9 +282,10 @@ function Memory({ accountId }: { accountId: string }) {
   return (
     <AppLayout sectionId="money" pageId={ACCOUNTS.id}>
       <div className="imp">
-        <p>
-          <a href={hrefFor(accountPath(accountId))}>{t("accountMemory.back")}</a>
-        </p>
+        <Crumbs
+          trail={[{ label: data?.name ?? t("accountMemory.crumb"), href: hrefFor(accountPath(accountId)) }]}
+          current={title}
+        />
         <h1 ref={heading} tabIndex={-1}>
           {title}
         </h1>

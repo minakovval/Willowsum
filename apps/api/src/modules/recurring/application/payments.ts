@@ -7,7 +7,9 @@ import {
   nextDate,
   type PaymentFields,
   type PaymentIssue,
+  type PaymentTerms,
   type RejectedSeries,
+  termsSince,
 } from "../domain/index.ts";
 import type { Decisions, Proposal } from "./proposals.ts";
 
@@ -30,6 +32,8 @@ export interface StoredPayment extends PaymentFields {
   readonly current: Money | null;
   /** FR 10 «Залишити»: misses are counted anew from this day (row 26). */
   readonly keptOn: string | null;
+  /** FR 23: the terms it had before its changes, oldest first (migrations/0006_payment_terms.sql); omitted — none. */
+  readonly former?: readonly PaymentTerms[];
 }
 
 /** A user's mark on one charge (FR 20, FR 21; migrations/0004_charge_marks.sql). */
@@ -62,8 +66,15 @@ export interface RecurringTx {
   /** Serialises the decisions on one merchant's proposals until the commit (a confirm and a reject at once). */
   lockMerchant(householdId: string, merchantId: string): Promise<void>;
   insertRejection(householdId: string, rejection: StoredRejection): Promise<void>;
-  /** BUD-01 FR 8: the payments of `sourceId` get `targetId`; returns the payments moved. */
-  moveCategory(householdId: string, sourceId: string, targetId: string): Promise<StoredPayment[]>;
+  /**
+   * BUD-01 FR 8: the payments of `sourceId` get `targetId`; returns those moved: `present` — the category of the payment
+   * now, `former` (FR 23) — that of terms it had before.
+   */
+  moveCategory(
+    householdId: string,
+    sourceId: string,
+    targetId: string,
+  ): Promise<{ readonly id: string; readonly present: boolean; readonly former: boolean }[]>;
   categoriesInUse(householdId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
   /** BUD-01@PoC AC 23: how many regular payments of the space have the category. */
   categoryPayments(householdId: string, categoryId: string): Promise<number>;
@@ -89,8 +100,26 @@ export interface RecurringTx {
     holds: readonly StoredHold[],
     keptOn: string | null,
   ): Promise<StoredPayment>;
-  /** FR 11: the current expected amount, if it is still `before` (compare and set); false — another read wrote it. */
-  setCurrentAmount(householdId: string, id: string, before: Money | null, after: Money): Promise<boolean>;
+  /**
+   * FR 11: the current expected amount, if it is still `before` and the payment still at `version` (compare and set);
+   * false — another read wrote it, or the payment changed since it was read.
+   */
+  setCurrentAmount(
+    householdId: string,
+    id: string,
+    before: Money | null,
+    after: Money,
+    version: number,
+  ): Promise<boolean>;
+  /**
+   * FR 23: the payment's fields, current amount and, if `added`, one more former span (the version + 1). Returns the
+   * payment.
+   */
+  updatePayment(
+    householdId: string,
+    payment: StoredPayment,
+    added: (PaymentTerms & { readonly id: string }) | null,
+  ): Promise<StoredPayment>;
 }
 
 /**
@@ -179,6 +208,15 @@ function paymentFields(p: StoredPayment): Record<string, string | null> {
     merchantId: p.merchantId,
     source: p.source,
   };
+}
+
+/** FR 23: the fields an edit changed, for the audit entry; the amount and the currency as shown (FR 11). */
+export function changedFields(before: StoredPayment, after: StoredPayment): RecurringHandOff["changes"] {
+  const shown = (p: StoredPayment) => paymentFields({ ...p, expected: p.current ?? p.expected });
+  const was = shown(before);
+  return Object.entries(shown(after))
+    .filter(([field, value]) => was[field] !== value)
+    .map(([field, value]) => ({ field, before: was[field] ?? null, after: value }));
 }
 
 const created = (fields: Record<string, string | null>) =>
@@ -339,14 +377,18 @@ export async function applyCategoryMerge(
   householdId: string,
   merge: { readonly sourceId: string; readonly targetId: string },
 ): Promise<void> {
-  for (const before of await tx.moveCategory(householdId, merge.sourceId, merge.targetId))
+  const move = { before: merge.sourceId, after: merge.targetId };
+  for (const moved of await tx.moveCategory(householdId, merge.sourceId, merge.targetId))
     await tx.enqueueHandOff({
       entity: "recurring.payment",
-      entityId: before.id,
+      entityId: moved.id,
       actorAccountId: null,
       action: "update",
       changeId: newId(),
-      changes: [{ field: "categoryId", before: merge.sourceId, after: merge.targetId }],
+      changes: [
+        ...(moved.present ? [{ field: "categoryId", ...move }] : []),
+        ...(moved.former ? [{ field: "formerCategoryId", ...move }] : []),
+      ],
     });
 }
 
@@ -355,11 +397,13 @@ export async function applyCategoryMerge(
  * next date — the first one after a pause; null while paused until «Відновити» or marked cancelled.
  */
 export function nextPaymentDate(
-  p: Pick<PaymentFields, "anchorDate" | "frequency" | "endDate">,
+  p: Pick<StoredPayment, "anchorDate" | "frequency" | "endDate" | "former">,
   today: string,
   holds: readonly Hold[] = [],
 ): string | null {
-  let next = nextDate(p.anchorDate, p.frequency, today);
+  // FR 23: no date of the present terms before the day they rule from.
+  const since = termsSince(p.former);
+  let next = nextDate(p.anchorDate, p.frequency, since !== null && since > today ? since : today);
   for (;;) {
     if (p.endDate !== null && next > p.endDate) return null;
     const hold = holds.find((h) => next >= h.from && (h.until === null || next <= h.until));
