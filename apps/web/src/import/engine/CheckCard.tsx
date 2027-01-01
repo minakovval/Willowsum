@@ -13,9 +13,12 @@ import {
 } from "@willowsum/ui";
 import { useAuthApi } from "../../auth/api.ts";
 import type { BalanceChoice, ChecksumQuestion } from "../questionsModel.ts";
+import type { ReviewFile } from "../reviewModel.ts";
 import type { CardFailure } from "./ConfirmCard.tsx";
-import { sumText } from "./cardModel.ts";
+import { isDecimalText, sumText } from "./cardModel.ts";
 import { gapsOf, type Break } from "./gap.ts";
+import { Gaps, magnitude, pluralForm } from "./Gaps.tsx";
+import { Decimal } from "@willowsum/domain-kernel";
 import {
   countOut,
   FileStatus,
@@ -45,6 +48,8 @@ export interface CheckCardProps {
   readonly named: boolean;
   readonly round: number;
   readonly checksum: ChecksumQuestion | null;
+  /** The statement's closing balance and end date as the server took them; null — it took none. */
+  readonly bounds?: ReviewFile["bounds"] | null;
   /** The review's row numbers the server asks to look at; null — no look is asked. */
   readonly looked: readonly number[] | null;
   /** How many rows the server asks to look at: `looked` lists at most the first 100 of them. */
@@ -83,9 +88,20 @@ export function CheckCard(props: CheckCardProps) {
   const mismatch = checksum !== null || bad !== undefined;
   const atBalance = shown?.status.groups.every((g) => g.status !== "mismatch" || ofBalance(g.difference));
   // Until the reading says what kind of check failed, the figure is not shown: it may be a count.
-  const heading = bad?.difference
-    ? (countOut(t, locale, bad.difference) ?? t("importCheck.title", { difference: sum }))
-    : t("importRead.status.mismatch.short");
+  const places = bad?.breaks?.count ?? 0;
+  // A balance out with no place to show: said in plain words, the difference stands in the sentence under it.
+  const unplaced =
+    places === 0 && shown?.status.groups.length === 1 && atBalance === true && !!bad?.difference;
+  const heading =
+    places > 0
+      ? t(`importCheck.pairs.title.${pluralForm(locale, places)}` as MessageKey, {
+          count: formatNumber(locale, String(places)),
+        })
+      : unplaced
+        ? t(shown.answers.balance ? "importCheck.unmatched.typed" : "importCheck.unmatched.title")
+        : bad?.difference
+          ? (countOut(t, locale, bad.difference) ?? t("importCheck.title", { difference: sum }))
+          : t("importRead.status.mismatch.short");
   // Only counts are off: no check of a balance failed, so the choice about it needs a reason said.
   const failedGroups = shown?.status.groups.filter((g) => g.status === "mismatch") ?? [];
   const countOnly =
@@ -96,8 +112,31 @@ export function CheckCard(props: CheckCardProps) {
   const why = waits
     ? "importCheck.choose"
     : props.seen === "error"
-      ? "importRead.error"
+      ? "importCheck.rows.failed"
       : "importQ.engine.loading";
+  const bounds = props.bounds;
+  const closing = bounds?.closing ?? null;
+  const typed = shown?.answers.balance !== undefined;
+  /** What each choice is called and what it does (IMP-17@engine FR 4); the server says which there are. */
+  const card = (choice: BalanceChoice) => {
+    if (choice === "keep")
+      return [
+        t("importCheck.card.keep"),
+        // The mark on the account stands only where its balance could be taken from the file.
+        t(checksum?.choices.includes("update") ? "importCheck.card.badge" : "importCheck.then.keep"),
+      ] as const;
+    return [
+      closing === null
+        ? t("importReview.flag.checksum-mismatch.update")
+        : t(typed ? "importCheck.card.typed" : "importCheck.card.file", {
+            amount: sumText(locale, closing, bounds!.currency),
+          }),
+      bounds?.end
+        ? t("importCheck.card.on", { date: formatDate(locale, bounds.end) })
+        : t("importCheck.then.update"),
+    ] as const;
+  };
+  const operations = shown?.counts.operations ?? 0;
   return (
     <section
       className="ws-card imp-q"
@@ -140,6 +179,7 @@ export function CheckCard(props: CheckCardProps) {
           reading={shown}
           mismatch={mismatch}
           atBalance={atBalance === true}
+          closing={closing}
           drafts={drafts}
           answers={answers}
           listOpen={listOpen}
@@ -149,11 +189,11 @@ export function CheckCard(props: CheckCardProps) {
       ) : null}
       {checksum ? (
         <>
-          <h4>{t("importCheck.choice")}</h4>
+          <h4>{t("importCheck.balance")}</h4>
           {countOnly ? <p className="imp-q-text">{t("importCheck.choice.count")}</p> : null}
           <ChoiceGroup
             mode="select"
-            label={t("importCheck.choice")}
+            label={t("importCheck.balance")}
             value={checksum.selected}
             onChange={(v) => {
               if (v === null || !shown || props.posting) return;
@@ -164,13 +204,19 @@ export function CheckCard(props: CheckCardProps) {
             <div className="imp-card-variants">
               {checksum.choices.map((c) => (
                 <ChoiceCard key={c} value={c} disabled={!shown} className="imp-card-option">
-                  <strong>{t(`importReview.flag.checksum-mismatch.${c}` as MessageKey)}</strong>
-                  <span className="imp-note">{t(`importCheck.then.${c}` as MessageKey)}</span>
+                  <strong>{card(c)[0]}</strong>
+                  <span className="imp-note">{card(c)[1]}</span>
                 </ChoiceCard>
               ))}
             </div>
           </ChoiceGroup>
-          <p className="imp-note">{t("importCheck.notAdded")}</p>
+          <p className="imp-note">
+            {shown && checksum.choices.length > 1
+              ? t(`importCheck.both.${pluralForm(locale, operations)}` as MessageKey, {
+                  count: formatNumber(locale, String(operations)),
+                })
+              : t("importCheck.notAdded")}
+          </p>
         </>
       ) : null}
       <div className="imp-q-foot">
@@ -204,6 +250,7 @@ interface ReadProps {
   readonly mismatch: boolean;
   /** The failed checks are of a balance: a row may be said to break it. */
   readonly atBalance: boolean;
+  readonly closing: string | null;
   readonly drafts: ReadRowsProps["drafts"];
   readonly answers: ReturnType<typeof useAnswers>;
   readonly listOpen: boolean;
@@ -220,7 +267,13 @@ function Read(props: CheckCardProps & ReadProps) {
   const [tries, setTries] = useState(0);
   const records = reading.status.groups.flatMap((g) => g.review).join(",");
   const rows = (looked ?? []).join(",");
-  const followed = mismatch && atBalance && reading.status.groups.length <= 1;
+  const [group] = reading.status.groups;
+  const alone = reading.status.groups.length === 1;
+  const breaks = alone && group!.breaks && group!.breaks.count > 0 ? group!.breaks : null;
+  // The server looked for the places: none is guessed here. Only a reading stored earlier has none of its own.
+  const unsearched = group?.breaks === undefined;
+  const followed = mismatch && atBalance && reading.status.groups.length <= 1 && unsearched;
+  const paired = new Set(breaks?.pairs.flatMap((p) => [p.before.record, p.after.record]));
   const starts = reading.tables.map((x) => x.firstRecord).join(",");
   const { onStale, onShown, lookedCount } = props;
   useEffect(() => {
@@ -269,9 +322,13 @@ function Read(props: CheckCardProps & ReadProps) {
       const cut = around.slice(0, SHOWN);
       // With no balance printed at the rows, the check names all of them: none is where it breaks.
       const running = all.some((r) => r.balance !== null);
-      const marked = broken.size > 0 ? broken : mismatch && atBalance && running ? record : new Set<number>();
+      // A server that looked for the places and found none leaves no row to be marked as the break.
+      const named = unsearched && mismatch && atBalance && running ? record : new Set<number>();
+      const marked = broken.size > 0 ? broken : named;
       const wantedCount = Math.max(record.size, number.size, around.filter(flagged).length, lookedCount);
-      setFound({ rows: cut, breaks, marked, all, count: cut.filter(flagged).length, of: wantedCount });
+      const count = cut.filter(flagged).length;
+      const listed = cut.filter(flagged).map((r) => r.record);
+      setFound({ rows: cut, breaks, marked, all, count, of: wantedCount, flagged: listed });
     })();
     return () => {
       live = false;
@@ -285,6 +342,7 @@ function Read(props: CheckCardProps & ReadProps) {
     lookedCount,
     starts,
     followed,
+    unsearched,
     mismatch,
     atBalance,
     reading.parseId,
@@ -310,14 +368,25 @@ function Read(props: CheckCardProps & ReadProps) {
     view: "operations",
     kind: null,
   };
+  // With the pairs shown, the list of rows to look at is only for a row that is in none of them.
+  const near = typeof found === "object" && found.rows.length > 0;
+  const beyond = near && (!breaks || found.flagged.some((record) => !paired.has(record)));
+  const difference = alone && !breaks && mismatch && atBalance ? (group!.difference ?? null) : null;
   return (
     <>
-      <FileStatus reading={reading} short={mismatch} />
+      {breaks ? (
+        <Gaps breaks={breaks} currency={group!.currency} />
+      ) : (
+        <FileStatus reading={reading} short={mismatch} />
+      )}
+      {difference ? (
+        <Unmatched reading={reading} bounds={props.bounds ?? null} difference={difference} />
+      ) : null}
       {found === "loading" ? <Skeleton variant="row" /> : null}
       {found === "error" ? (
         <ErrorState
           role="alert"
-          text={t("importRead.error")}
+          text={t("importCheck.rows.failed")}
           onRetry={() => {
             setFound("loading");
             setTries((n) => n + 1);
@@ -325,13 +394,13 @@ function Read(props: CheckCardProps & ReadProps) {
           }}
         />
       ) : null}
-      {typeof found === "object" && found.rows.length > 0 ? (
+      {beyond ? (
         <NearRows
           found={found}
           title={t(found.marked.size > 0 ? "importCheck.gap" : "importCheck.look.rows")}
         />
       ) : null}
-      {typeof found === "object" && found.count < found.of ? (
+      {typeof found === "object" && beyond && found.count < found.of ? (
         <p className="imp-note">{t("importCheck.shown", { n: num(found.count), total: num(found.of) })}</p>
       ) : null}
       <Disclosure
@@ -353,6 +422,69 @@ interface Around {
   readonly marked: ReadonlySet<number>;
   readonly count: number;
   readonly of: number;
+  readonly flagged: readonly number[];
+}
+
+/** IMP-17@engine FR 4: with no pair to show, what does not match is said in words. */
+function Unmatched({
+  reading,
+  bounds,
+  difference,
+}: {
+  reading: Reading;
+  bounds: ReviewFile["bounds"] | null;
+  difference: NonNullable<Reading["status"]["groups"][number]["difference"]>;
+}) {
+  const { t, locale } = useI18n();
+  const currency = reading.status.groups[0]!.currency;
+  const money = (value: string) => sumText(locale, value, currency);
+  const closing = bounds?.closing ?? null;
+  const off = money(magnitude(difference.value));
+  const ends = difference.kind === "closing-balance";
+  const sums = [closing, difference.value].every((v) => v !== null && isDecimalText(v));
+  // With the closing one the only figure of the file, its sentence says it all, the date included.
+  const alone = ends && sums && !bounds?.opening;
+  const dated = alone && !reading.answers.balance && bounds?.end;
+  // The file's own figures, where the reading has them; a typed one is not the file's.
+  const printed =
+    reading.answers.balance || alone
+      ? []
+      : ([
+          ["opening", bounds?.opening, bounds?.start],
+          ["closing", closing, bounds?.end],
+        ] as const);
+  return (
+    <>
+      <p className="imp-q-text">
+        {ends && sums
+          ? t(`importCheck.sum.${reading.answers.balance ? "typed" : dated ? "closing.dated" : "closing"}`, {
+              ...(dated && { date: formatDate(locale, dated) }),
+              computed: money(new Decimal(closing!).minus(difference.value).toFixed()),
+              closing: money(closing!),
+              difference: off,
+            })
+          : t(
+              // An opening figure that is off leaves the rows following each other: it is the ends that differ.
+              ends || difference.kind === "opening-balance"
+                ? "importCheck.sum.ends"
+                : difference.kind === "previous-closing-balance"
+                  ? "importCheck.sum.previous"
+                  : "importCheck.sum.rows",
+              { difference: off },
+            )}
+      </p>
+      {printed.map(([end, value, date]) =>
+        value ? (
+          <p key={end} className="imp-q-text">
+            {t(`importCheck.file.${end}${date ? "" : ".undated"}` as MessageKey, {
+              amount: sumText(locale, value, bounds!.currency),
+              ...(date && { date: formatDate(locale, date) }),
+            })}
+          </p>
+        ) : null,
+      )}
+    </>
+  );
 }
 
 /** The rows around the gap; the broken one says so in words. */

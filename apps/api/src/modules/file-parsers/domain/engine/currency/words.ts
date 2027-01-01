@@ -223,6 +223,38 @@ export const PURCHASE_HEADERS: readonly string[] = [
   "waluta transakcji",
   "waluta operacji",
 ];
+/** The starts of the words of a cashback or a reward, a money beside the purchase that is never the purchase. */
+export const CASHBACK_STEMS: readonly string[] = [
+  "cashback",
+  "reward",
+  "bonus",
+  "кешбек",
+  "кешбэк",
+  "кэшбэк",
+  "кэшбек",
+  "бонус",
+];
+/**
+ * What may stand beside a cashback in the name of its own column, with a currency code. Any other word («net of», «без»,
+ * «operation») may make the column the purchase, so the name then says nothing.
+ */
+export const BESIDE_CASHBACK: readonly string[] = [
+  ...[
+    "cash",
+    "back",
+    "amount",
+    "sum",
+    "total",
+    "value",
+    "earned",
+    "received",
+    "accrued",
+    "credited",
+    "points",
+  ],
+  ...["сума", "сумма", "разом", "всього", "нараховано", "нарахований", "отримано", "отриманий", "зараховано"],
+  ...["начислено", "получено", "бали", "баллы", "грн", "betrag", "montant", "importe"],
+];
 export const CONVERTED_HEADER =
   /(?:^|\s)(?:sum|amount|total|сума|betrag|montant|importe)\s+(?:in|en|в|у)\s+([a-z]{3})(?![\p{L}])/u;
 

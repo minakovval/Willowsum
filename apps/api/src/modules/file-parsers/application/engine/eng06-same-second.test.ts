@@ -524,4 +524,27 @@ describe("operations of one second in a file with a column of types", () => {
     expect(operations).toHaveLength(TRUE.length);
     for (const [at, { amount }] of operations.entries()) expect([null, TRUE[at]]).toContain(amount);
   });
+
+  it("ENG-03@engine FR 5: a type that keeps one side stays one question where the order of a second is open", () => {
+    const file = [
+      "Date and time;Description;Type;Amount;Balance",
+      "15.05.2026 10:05:28;Shop 0;Payment;35.30;979.60",
+      "16.05.2026 10:06:35;Shop 1;Transfer;40.40;939.20",
+      "17.05.2026 10:07:42;Shop 2;Deposit;45.50;984.70",
+      "18.05.2026 10:08:49;Shop 3;Payment;50.60;934.10",
+      "19.05.2026 10:09:56;Shop 4;Deposit;15.00;949.10",
+      "19.05.2026 10:09:56;Shop 5;Payment;10.00;939.10",
+      "19.05.2026 10:09:56;Shop 6;Deposit;5.00;944.10",
+      "20.05.2026 10:00:03;Shop 7;Payment;12.70;931.40",
+      "21.05.2026 10:01:10;Shop 8;Deposit;60.00;991.40",
+      "22.05.2026 10:02:17;Shop 9;Transfer;21.15;970.25",
+    ];
+    let reading = read(file);
+    if (reading.open[0]?.field === "amount") reading = read(file, reading.open[0].variants[0]!.answers);
+    // Three types, so three questions: the type that keeps one side is asked about once, not row by row.
+    const asks = reading.open.map(
+      (field) => `${field.field} ${/"type":"(\w+)"/.exec(JSON.stringify(field.variants))?.[1]}`,
+    );
+    expect(asks).toEqual(["direction Payment", "direction Transfer", "direction Deposit"]);
+  });
 });
