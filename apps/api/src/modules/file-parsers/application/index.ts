@@ -21,7 +21,7 @@ export type { WorkbookAccounts } from "./workbook-accounts.ts";
 // ENG-08: the new engine's reading of a whole file; run only in the isolated parse worker.
 export { readEngineFile } from "./engine/read-engine-file.ts";
 export { statementOfEngine } from "./engine/to-statement.ts";
-export { headerCurrencyHints } from "./engine/header-currencies.ts";
+export { accountCurrencyHints } from "./engine/header-currencies.ts";
 // The shape of a person's answers, checked where they arrive as where they are read.
 export { ANSWER_CODES, ANSWER_LIST_MAX, shapedAnswers, TABLE_ANSWER_KEYS } from "./engine/answers.ts";
 export { balanceTarget, withBalance } from "./engine/entered.ts";

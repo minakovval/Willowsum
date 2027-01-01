@@ -36,6 +36,7 @@ import {
   isoDate,
   parseDate,
 } from "../../domain/engine/index.ts";
+import { currencyOrderOf, orderedFields, type ColumnsOfTable } from "./currency-order.ts";
 import { codeOf } from "./answers.ts";
 import { factsOf } from "./facts.ts";
 import { masked } from "./plain.ts";
@@ -326,8 +327,33 @@ export function compose(
     .filter((record) => !settled.has(record))
     .sort((a, b) => a - b);
 
+  const engineTables = statements.map((read) => tableOf(source, read, blockOf));
+  // ENG-05@engine FR 3: what each table shows of its currency orders its question; one order for the file, or none.
+  const orders: (readonly string[])[] = [];
+  // Looked up by record: a hostile file holds tens of thousands of tables.
+  const placeOf = new Map(tables.map((table, at) => [table.firstRecord, { found: table, at }]));
+  const openOfTables = statements.flatMap((read, at) => {
+    const own = openOf(read, source, input.uploadedOn);
+    const { found, at: place } = placeOf.get(read.first)!;
+    const signs = source.signs?.(found);
+    const order = currencyOrderOf({
+      cells,
+      found,
+      table: engineTables[at] as ColumnsOfTable,
+      open: own,
+      around: beside[place]!.around,
+      sheet: sheets.findLast(({ start }) => start <= read.first)!.name,
+      ...(signs && { formatTexts: signs.formatTexts }),
+      chosen: chosenCurrency,
+      country: input.country ?? null,
+    });
+    if (order.length > 0) orders.push(order);
+    return orderedFields(own, order);
+  });
+  const currencyOrder = new Set(orders.map((order) => order.join())).size === 1 ? orders[0]! : null;
+
   const open: EngineOpenField[] = [
-    ...statements.flatMap((read) => openOf(read, source, input.uploadedOn)),
+    ...openOfTables,
     ...years
       .filter((year) => !confirmed.includes(year))
       .map((year) => oldYearOf(reads, asked, year, confirmed)),
@@ -337,7 +363,7 @@ export function compose(
   return {
     engineVersion: ENGINE_VERSION,
     refused,
-    tables: statements.map((read) => tableOf(source, read, blockOf)),
+    tables: engineTables,
     open,
     ...(accounts?.choices && {
       splitChoices: accounts.choices.includes("several") ? ["one", "several"] : ["one"],
@@ -361,6 +387,7 @@ export function compose(
       example: block.records[0] ?? block.waiting[0] ?? null,
     })),
     ...(unreadCurrency !== null && { unreadCurrency }),
+    ...(currencyOrder && { currencyOrder }),
     skippedSheets: skipped.map(({ name, reason }) => ({ name: masked(name), reason })),
     report: withUnplaced(
       source,

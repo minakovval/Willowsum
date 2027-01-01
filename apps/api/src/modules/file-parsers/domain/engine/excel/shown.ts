@@ -3,7 +3,7 @@
 import { Decimal } from "@willowsum/domain-kernel";
 
 import type { FoundTable } from "../table/find.ts";
-import { signedAmount, signedColumn, type NumberCell } from "./signs.ts";
+import { signedAmount, signedColumn, textOfFormat, type NumberCell } from "./signs.ts";
 import type { CellStyle } from "./styles.ts";
 import { CELL_KINDS, type CellKind } from "./values.ts";
 
@@ -15,6 +15,8 @@ export interface FormatSigns {
   readonly marked: ReadonlySet<number>;
   /** Columns with a format that cannot be told: their values are as stored, and their direction is open. */
   readonly unknown: ReadonlySet<number>;
+  /** The texts the formats of a column's numbers show, each once: a currency may be named there (ENG-05@engine FR 3). */
+  readonly formatTexts: (column: number) => readonly string[];
 }
 
 export interface ShownBook {
@@ -90,10 +92,20 @@ export function shownBook(
         write(record, column, amount.value.toFixed());
     }
   }
+  const formatTexts = (table: FoundTable, column: number): readonly string[] => {
+    const used = new Set<number>();
+    for (let record = table.firstRecord; record <= table.lastRecord; record++) {
+      const cell = numberAt(record, column);
+      if (cell) used.add(cell.style);
+    }
+    const texts = [...used].flatMap((style) => textOfFormat(styles[style]?.code ?? "") ?? []);
+    return [...new Set(texts)];
+  };
   return {
     cells: shown,
     signs: (table) => ({
       word: (record, column) => words.get(record)?.get(column) ?? null,
+      formatTexts: (column) => formatTexts(table, column),
       ...found.get(table.firstRecord)!,
     }),
   };
