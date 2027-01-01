@@ -103,6 +103,8 @@ function otherMoney(
   amountColumns: readonly number[],
   balanceColumn: number | null,
   isNone: (header: string) => boolean = isNoPartner,
+  /** Whether what the column prints in the row is known to be neither the money before the fee nor after it. */
+  isTold: (figure: Figure, row: number) => boolean = () => false,
 ) {
   const figures = partners(table, amountColumns, balanceColumn).filter(
     (f) => !isNone(table.headers[f.column]!),
@@ -111,7 +113,8 @@ function otherMoney(
     ({ column, balance }) => !balance && !isNone(table.headers[column]!),
   );
   return (row: number): boolean =>
-    figures.some((figure) => moves(figure, row)) || unread.some(({ filled }) => filled[row]);
+    figures.some((figure) => moves(figure, row) && !isTold(figure, row)) ||
+    unread.some(({ filled }) => filled[row]);
 }
 
 /**
@@ -192,12 +195,18 @@ export interface FeeProofInput {
   readonly signed: ReadonlyMap<number, Decimal | null>;
   /** The account's currency in the row; null while unknown. */
   readonly currencyOf: (record: number) => string | null;
+  /** By record: the purchase in another currency than the account's, without a sign; null where there is none. */
+  readonly abroadOf: (record: number) => Decimal | null;
+  /** The columns of merchant codes: no money. */
+  readonly codes: ReadonlySet<number>;
 }
 
 /**
  * The records whose fee the printed balances prove to be in the amount (ENG-03 FR 8): in every way the chain holds, the
  * account moved between the balance before the row and its own by the amount alone. The fee of such a row is recorded,
  * never taken off. Not where the operation next to the row takes exactly that fee: the bank may have charged it apart.
+ * Nor beside other money of the account's currency that is neither this amount nor the amount before the fee. The same
+ * amount printed twice, and a purchase in another currency, are no pair of a gross and a net: there the chain decides.
  */
 export function includedFees(input: FeeProofInput): ReadonlyMap<number, Decimal> {
   const { table, amountColumns, balanceColumn, operations, parts, holding } = input;
@@ -209,11 +218,23 @@ export function includedFees(input: FeeProofInput): ReadonlyMap<number, Decimal>
   if (amountColumns.includes(figure.column) || holding.length === 0) return found;
   const signs = new Set(figure.values.flatMap((v) => (v && !v.isZero() ? [v.isNegative()] : [])));
   if (signs.size > 1) return found;
-  const { third } = thirdColumn(table, amountColumns, balanceColumn);
+  const { third, agrees } = thirdColumn(table, amountColumns, balanceColumn);
+  // Only a row with a fee tells a column of the money before it: without one the two amounts are equal anyway.
+  const gross = table.data.some((_, row) => feeCell(table, row)!.fee && agrees(row)) ? third : undefined;
+  const same = (value: Decimal | null | undefined, other: Decimal | null | undefined) =>
+    !!value && !!other && value.abs().equals(other.abs());
+  const isAbroad = ({ values }: Figure, row: number) => same(values[row], input.abroadOf(table.data[row]!));
   // A cashback or a reward is no sum of the purchase, so beside the fee it is no doubt.
-  const beside = otherMoney(table, amountColumns, balanceColumn, (header) => {
-    return isNoPartner(header) || namesCashback(header);
-  });
+  const beside = otherMoney(
+    table,
+    amountColumns,
+    balanceColumn,
+    (header) => isNoPartner(header) || namesCashback(header),
+    (figure, row) =>
+      input.codes.has(figure.column) ||
+      isAbroad(figure, row) ||
+      (figure !== gross && same(figure.values[row], input.signed.get(table.data[row]!))),
+  );
   // By way the chain holds, the place of each operation in it: looked up, so the proof stays linear in the rows.
   const ways = holding.map(({ chronological }) => ({
     chronological,
@@ -241,8 +262,9 @@ export function includedFees(input: FeeProofInput): ReadonlyMap<number, Decimal>
     if (table.feeCurrencies.some((codes) => !currency || !codes.includes(currency))) return;
     const printed = `${table.feeCodes[row] ?? ""}`.split(/[ ,]+/).filter(Boolean);
     if (printed.some((code) => code !== currency) || table.feeUnknown[row]) return;
-    // A column that prints the money before the fee must give this amount; other money that agrees nowhere is a doubt.
-    if (third ? !third.values[row]?.abs().equals(signed.plus(fee).abs()) : beside(row)) return;
+    // A column that prints the money before the fee must give this amount; other money nothing tells is a doubt.
+    const before = gross && !isAbroad(gross, row) ? gross : null;
+    if (before ? !same(before.values[row], signed.plus(fee)) : beside(row)) return;
     const links = ways.every(({ chronological, placeOf }) => {
       const at = placeOf.get(i);
       if (at === undefined) return false;

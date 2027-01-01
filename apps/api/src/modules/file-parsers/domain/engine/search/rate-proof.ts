@@ -26,9 +26,10 @@ const isRate = (table: Table, { column, values, unread }: Figure): boolean =>
   values.some(Boolean) &&
   values.every((value) => !value || value.gt(0));
 
-const isMcc = (cells: readonly (readonly string[])[], table: Table, column: number): boolean =>
+/** A column of merchant codes, by its header and its values: never money. A sheet drops the zero of «0742». */
+export const isMcc = (cells: readonly (readonly string[])[], table: Table, column: number): boolean =>
   wordsOf(table.headers[column]!).includes("mcc") &&
-  filled(cells, table, column).every((cell) => /^\d{4}$/.test(cell.trim()));
+  filled(cells, table, column).every((cell) => /^\d{3,4}$/.test(cell.trim()));
 
 const namesBalance = ({ hint }: Figure): boolean => hint.balance && !hint.amount;
 

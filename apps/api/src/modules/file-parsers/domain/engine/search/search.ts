@@ -70,7 +70,7 @@ import {
   uncheckedFees,
   type FeeCell,
 } from "./fee.ts";
-import { isNoAmount, rateProofOf } from "./rate-proof.ts";
+import { isMcc, isNoAmount, rateProofOf } from "./rate-proof.ts";
 import {
   moneyOf,
   unreadCurrencyOf,
@@ -1933,6 +1933,12 @@ function provenFees(
     holding,
     signed,
     currencyOf: (record) => own?.rows.get(record)?.currency ?? null,
+    abroadOf: (record) => {
+      const { currency, original } = own?.rows.get(record) ?? {};
+      const abroad = !!currency && !!original?.currency && original.currency !== currency;
+      return abroad ? original.amount : null;
+    },
+    codes: new Set([...feeTable.figures.keys()].filter((column) => isMcc(input.cells, feeTable, column))),
   });
 }
 

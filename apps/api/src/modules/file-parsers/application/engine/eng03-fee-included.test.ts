@@ -44,6 +44,8 @@ interface File {
   readonly feeText?: (row: Row, i: number) => string;
   /** A column of a cashback beside the fee, with figures in every outgoing row. */
   readonly cashback?: boolean;
+  /** The cell of a column of merchant codes. */
+  readonly code?: (i: number) => string;
 }
 
 /** What the card paid for, before the fee: in euros a fortieth of what the account moved by. */
@@ -59,6 +61,7 @@ function file({
   purchase = bought,
   feeText = (row) => (row.fee === null ? "—" : money(row.fee)),
   cashback = false,
+  code,
 }: File = {}): string[] {
   let left = OPENING;
   const body = rows.map((row, i) => {
@@ -72,6 +75,7 @@ function file({
       row.foreign ? "EUR" : "UAH",
       feeText(row, i),
       ...(cashback ? [row.moved < 0 ? money(Math.round(-row.moved / 100)) : "—"] : []),
+      ...(code ? [code(i)] : []),
       ...(balance ? [money(left)] : []),
     ].join(";");
   });
@@ -83,6 +87,7 @@ function file({
     "Operation currency",
     feeHeader,
     ...(cashback ? ["Cashback amount (UAH)"] : []),
+    ...(code ? ["MCC"] : []),
     ...(balance ? ["Balance"] : []),
   ].join(";");
   const above = opening ? [`;Opening balance;;${money(OPENING)}`, `;Closing balance;;${money(left)}`] : [];
@@ -196,17 +201,67 @@ describe("ENG-03 a fee whose place the balances do not settle", () => {
   const markedAt = (own: ReturnType<typeof read>) =>
     own.unchecked.flatMap((marked, i) => (marked ? [i] : []));
 
-  it("ENG-03@engine FR 8: a fee stays marked where the purchase beside it equals the amount without it", () => {
+  const inFourth = (i: number) => i % 4 === 0;
+
+  it("ENG-03@engine FR 8: is recorded where the purchase beside it is the same amount printed twice", () => {
     const own = read(file({ rows: rowsWith(() => true), purchase: withoutFee }));
-    expect(own.unchecked).toEqual(ROWS.map(() => true));
+    expect(own.unchecked).toEqual(NONE);
+    expect(own.fees).toEqual(ROWS.map(() => 2.5));
   });
 
-  it("ENG-03@engine FR 8: a fee stays marked beside a purchase that agrees in no row, among purchases abroad", () => {
-    const rows = rowsWith(
-      (i) => i % 4 === 0,
-      (i) => i % 4 !== 0,
-    );
-    const own = read(file({ rows, purchase: withoutFee }));
+  it("ENG-03@engine FR 8: is recorded beside a purchase in another currency", () => {
+    const own = read(file({ rows: rowsWith(inFourth, inFourth), purchase: withoutFee }));
+    expect(own.unchecked).toEqual(NONE);
+    expect(own.fees.flatMap((fee, i) => (fee === 2.5 ? [i] : []))).toEqual([0, 4, 8]);
+  });
+
+  it.each([
+    ["in no row", () => true],
+    ["in one row with a fee", (i: number) => i !== 4],
+  ])(
+    "ENG-03@engine FR 8: a fee stays marked where the purchase in the account's currency agrees %s",
+    (_, differs) => {
+      const rows = rowsWith(inFourth, (i) => !inFourth(i));
+      const own = read(
+        file({
+          rows,
+          purchase: (row) => {
+            if (row.foreign) return row.moved / 40;
+            return row.moved + (differs(rows.indexOf(row)) ? 100 : 250);
+          },
+        }),
+      );
+      expect(markedAt(own)).toEqual([0, 4, 8].filter(differs));
+    },
+  );
+
+  it("ENG-03@engine FR 8: is recorded beside a merchant code, also one without its first zero", () => {
+    const own = read(file({ purchase: null, code: (i) => (i === 4 ? "742" : `${5411 + i}`) }));
+    expect(own.fees).toEqual(FEES);
+    expect(own.unchecked).toEqual(NONE);
+  });
+
+  it("ENG-03@engine FR 8: a column named as a code that prints money keeps the mark", () => {
+    const own = read(file({ purchase: null, code: (i) => `${11 + i}.50` }));
+    expect(own.unchecked).toEqual(CHARGED);
+  });
+
+  it("ENG-03@engine FR 8: the share of rows without a fee does not change what the same amount twice means", () => {
+    const own = read(file({ rows: rowsWith(inFourth), purchase: withoutFee }));
+    expect(own.unchecked).toEqual(NONE);
+    expect(own.fees.flatMap((fee, i) => (fee === 2.5 ? [i] : []))).toEqual([0, 4, 8]);
+  });
+
+  it("ENG-03@engine FR 8: beside a column proven to be before the fee, the same amount twice stays marked", () => {
+    const rows = rowsWith(inFourth, (i) => i === 8);
+    const purchase = (row: Row) => (row === rows[4] ? row.moved : bought(row));
+    const own = read(file({ rows, purchase }));
+    expect(markedAt(own)).toEqual([4]);
+  });
+
+  it("ENG-03@engine FR 8: a fee stays marked beside a purchase whose currency nothing names", () => {
+    const lines = file({ rows: rowsWith(inFourth, inFourth), purchase: withoutFee });
+    const own = read(lines.map((line) => line.replace(";EUR;", ";???;")));
     expect(markedAt(own)).toEqual([0, 4, 8]);
   });
 
