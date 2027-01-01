@@ -87,6 +87,8 @@ export interface EngineFile {
   readonly uploadedAt: Date;
   readonly accountId: string | null;
   readonly account: { readonly currencies: readonly string[] } | null;
+  /** The server picked the account itself from the file's facts (IMP-08 FR 2): the person did not choose it. */
+  readonly picked?: boolean | undefined;
   /** The account is a card or a loan. */
   readonly debt: boolean;
   /** The old reading of the same bytes. */
@@ -172,8 +174,9 @@ async function inputOf(tx: Previous, file: Omit<EngineFile, "old">) {
     chosenCurrency,
     ...(accountId === null && told === "money" && { newAccountHolds: told }),
     // The step «Рахунки» may be skipped or make a new account itself (IMP-08@main-flows FR 6, FR 22), and its decision
-    // looks the same as the person's own. So only an account that exists was surely chosen (ENG-05@engine FR 7).
-    ...(accountId === null && { askSigns: true as const }),
+    // looks the same as the person's own. So only an existing account the person named was surely chosen, not one the
+    // server picked from the file's facts (ENG-05@engine FR 7).
+    ...((accountId === null || file.picked) && { askSigns: true as const }),
     previous: await previousOf(tx, file),
   };
   return { input, holds };

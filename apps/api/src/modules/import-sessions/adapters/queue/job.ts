@@ -49,6 +49,7 @@ const parseSchema = z.strictObject({
   parseId: z.uuid(),
   initial: z.boolean().optional(),
   oldReading: z.boolean().optional(),
+  picked: z.boolean().optional(),
   // ENG-05@engine FR 10: the amount columns of the reading being replaced — numbers of columns and records only.
   columns: z
     .array(
