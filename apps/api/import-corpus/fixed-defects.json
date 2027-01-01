@@ -477,5 +477,29 @@
       "file": "scripts/lib/measure/next-defects-files.test.ts",
       "name": "ENG-12@engine FR 15 #2460: a short UTF-8 file with only a currency sign in a column name is read as Windows-1251"
     }
+  },
+  {
+    "issue": 2515,
+    "title": "a history file with a «Tax amount» takes the purchase sum with the account's currency",
+    "file": "defects/d2515-history-third-sum.csv",
+    "origin": {
+      "kind": "invented"
+    },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-currency.test.ts",
+      "name": "ENG-12@engine FR 15 #2515: a history file with a «Tax amount» takes the purchase sum with the account's currency"
+    }
+  },
+  {
+    "issue": 2549,
+    "title": "a history file mixes the sum and the currency of two sides where a side's name is in no list",
+    "file": "defects/d2549-history-side-name.csv",
+    "origin": {
+      "kind": "invented"
+    },
+    "newEngineTest": {
+      "file": "scripts/lib/measure/next-defects-currency.test.ts",
+      "name": "ENG-12@engine FR 15 #2549: a history file mixes the sum and the currency of two sides where a side's name is in no list"
+    }
   }
 ]
