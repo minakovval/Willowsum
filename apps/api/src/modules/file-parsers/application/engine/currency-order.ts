@@ -72,19 +72,30 @@ const codeOf = (variant: EngineVariant, table: number): string | null => {
 };
 
 /**
- * The currency question with what the file shows first. Only the codes change places: «each row its own» keeps its place,
- * and a single shown code the question does not offer is added. No question appears or goes.
+ * The currency question with what the file shows first. Only the codes change places: «each row its own» keeps its place.
+ * A single shown code the question does not offer is added where `adding`. No question appears or goes.
  */
-export function orderedCurrencyField(field: EngineOpenField, order: readonly string[]): EngineOpenField {
+function orderedCurrencyField(
+  field: EngineOpenField,
+  order: readonly string[],
+  adding: boolean,
+): EngineOpenField {
   const table = field.table;
-  if (field.field !== "currency" || table === null || order.length === 0) return field;
+  if (table === null) return field;
   const codes = field.variants.filter((variant) => codeOf(variant, table) !== null);
   const like = codes[0];
   if (!like) return field;
   const [sole] = order;
-  if (order.length === 1 && !codes.some((variant) => codeOf(variant, table) === sole)) {
+  const offered = new Set(codes.map((variant) => codeOf(variant, table)));
+  // A code offered twice settles more than the currency: a copy of one of its variants would hide the other.
+  if (adding && order.length === 1 && !offered.has(sole!) && offered.size === codes.length) {
     const answers = like.answers.tables![String(table)]!;
-    codes.push({ answers: { tables: { [table]: { ...answers, currency: { kind: "one", code: sole! } } } } });
+    // The same rows in another money (ENG-08@engine FR 2): a variant without them reads as «the row cannot be read».
+    const reads = like.reads?.map((read) => read && { ...(read as object), currency: sole });
+    codes.push({
+      answers: { tables: { [table]: { ...answers, currency: { kind: "one", code: sole! } } } },
+      ...(reads && { reads }),
+    });
   }
   const rank = (variant: EngineVariant) => {
     const at = order.indexOf(codeOf(variant, table)!);
@@ -97,4 +108,27 @@ export function orderedCurrencyField(field: EngineOpenField, order: readonly str
     codeOf(variant, table) === null ? variant : codes[next++]!,
   );
   return { ...field, variants: [...variants, ...codes.slice(next)] };
+}
+
+/**
+ * The open fields of one table, its currency question ordered. Where whole readings of a row settle several fields, those
+ * fields share one list and are asked as one question (ENG-08@engine FR 2): each takes the new order of that list, and
+ * nothing is added to it.
+ */
+export function orderedFields(
+  fields: readonly EngineOpenField[],
+  order: readonly string[],
+): readonly EngineOpenField[] {
+  const currency = fields.find((field) => field.field === "currency");
+  if (!currency || order.length === 0) return fields;
+  const listOf = ({ variants }: EngineOpenField) => JSON.stringify(variants.map(({ answers }) => answers));
+  const list = listOf(currency);
+  const sharing = fields.filter(
+    (field) => field !== currency && field.table === currency.table && listOf(field) === list,
+  );
+  const ordered = orderedCurrencyField(currency, order, sharing.length === 0);
+  return fields.map((field) => {
+    if (field === currency) return ordered;
+    return sharing.includes(field) ? { ...field, variants: ordered.variants } : field;
+  });
 }

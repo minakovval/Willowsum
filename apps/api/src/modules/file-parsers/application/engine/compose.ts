@@ -36,7 +36,7 @@ import {
   isoDate,
   parseDate,
 } from "../../domain/engine/index.ts";
-import { currencyOrderOf, orderedCurrencyField, type ColumnsOfTable } from "./currency-order.ts";
+import { currencyOrderOf, orderedFields, type ColumnsOfTable } from "./currency-order.ts";
 import { codeOf } from "./answers.ts";
 import { factsOf } from "./facts.ts";
 import { masked } from "./plain.ts";
@@ -348,7 +348,7 @@ export function compose(
       country: input.country ?? null,
     });
     if (order.length > 0) orders.push(order);
-    return own.map((field) => orderedCurrencyField(field, order));
+    return orderedFields(own, order);
   });
   const currencyOrder = new Set(orders.map((order) => order.join())).size === 1 ? orders[0]! : null;
 

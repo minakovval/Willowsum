@@ -169,7 +169,51 @@ describe("ENG-05@engine FR 3: what a file shows of its currency is offered first
   });
 });
 
+describe("ENG-08@engine FR 2: whole readings of one row stay one question", () => {
+  it("ENG-05@engine FR 3, ENG-08@engine FR 2: the currency and the direction keep one list in one order", () => {
+    const rows = AMOUNTS.map((a, at) => `${13 + at}.05.2026;${NAMES[at]};${a}`);
+    const reading = readEngineFile(
+      new TextEncoder().encode(["Date;Description;Amount €", ...rows].join("\n")),
+      { uploadedOn: "2026-07-01", account: { id: "acc-1", currency: "UAH", holds: "money" } },
+      { tables: { "1": { roles: { amount: 2, balance: null } } } },
+      zlibUnzip,
+    );
+    const listOf = (name: string) =>
+      reading.open.find((field) => field.field === name)!.variants.map((variant) => variant.answers);
+    expect(offered(reading)).toEqual(["EUR", "EUR", "UAH", "UAH"]);
+    expect(listOf("direction")).toEqual(listOf("currency"));
+  });
+});
+
+describe("ENG-05@engine FR 3: a shown currency the question did not offer", () => {
+  const withColumn = (line: string, cell: string) => [
+    line,
+    "Date;Description;Amount;Currency;Balance",
+    ...AMOUNTS.map((a, at) => `${13 + at}.05.2026;${NAMES[at]};${a};${cell};${BALANCES[at]}`),
+  ];
+
+  it("ENG-05@engine FR 3, ENG-08@engine FR 2: it is added first and shows the row as the others do", () => {
+    const reading = csv(withColumn("Rates in euro", "$"), "UAH");
+    const variants = reading.open.find((field) => field.field === "currency")!.variants;
+    expect(offered(reading).slice(0, 2)).toEqual(["EUR", "UAH"]);
+    expect(variants[0]!.reads).toEqual(
+      variants[1]!.reads!.map((read) => read && { ...(read as object), currency: "EUR" }),
+    );
+  });
+
+  it("ENG-05@engine FR 3: of a sign several currencies share none is added", () => {
+    const shown = offered(csv(withColumn("Sums in £", "$"), "UAH"));
+    expect(shown).toEqual(offered(csv(withColumn("Sums", "$"), "UAH")));
+  });
+});
+
 describe("ENG-05@engine FR 3: evidence that contradicts itself puts nothing first", () => {
+  it("ENG-05@engine FR 3: a contradiction of the sum column is not settled by a line", () => {
+    expect(hints(csv(file({ amount: '"Сума, ₴"', cell: (f) => `${f} €`, above: ["Sums in €"] })))).toEqual(
+      [],
+    );
+  });
+
   it("ENG-05@engine FR 3: two signs of one level", () => {
     expect(hints(csv(file({ above: ["Суми в €", "Комісії в ₴"] })))).toEqual([]);
   });
@@ -184,6 +228,10 @@ describe("ENG-05@engine FR 3: evidence that contradicts itself puts nothing firs
     const rows = AMOUNTS.map((a, at) => `${13 + at}.05.2026;${NAMES[at]};${a} €;${a}`);
     const reading = csv([`Date;Description;${lines[0]}`, ...rows]);
     expect(hints(reading)).toEqual([]);
+  });
+
+  it("ENG-05@engine FR 2: the sign beside the sums of an «original» column is not the account's", () => {
+    expect(hints(csv(file({ amount: '"Original amount, €"', cell: (f) => `${f} €` })))).toEqual([]);
   });
 });
 
