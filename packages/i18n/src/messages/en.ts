@@ -6572,6 +6572,8 @@ export const en: Messages = {
     "The closing balance in the file is not the opening balance plus the transactions. Difference {difference}.",
   "importCheck.sum.rows":
     "The balances in the rows of the file do not follow the amounts of the transactions. Difference {difference}.",
+  "importCheck.sum.previous":
+    "The balances in the file do not follow on from the previous statement of the account. Difference {difference}.",
   "importCheck.unmatched.title": "The balance in the file does not match the transactions",
   "importCheck.unmatched.typed": "The balance you entered does not match the transactions",
   "importCheck.file.opening": "Opening balance in the file: {amount} on {date}",

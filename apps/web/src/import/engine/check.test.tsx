@@ -1507,6 +1507,20 @@ describe("IMP-17@engine: the places where the balances do not follow the operati
     expect(plain(c.textContent)).not.toContain("Рядки біля розриву");
   });
 
+  it.each([
+    ["opening-balance", "Кінцевий залишок у файлі не дорівнює початковому залишку плюс операції."],
+    ["previous-closing-balance", "Залишки у файлі не продовжують попередню виписку рахунку."],
+  ] as const)("IMP-17@engine AC6: a mismatch of %s does not blame the rows", async (kind, words) => {
+    const reading = unmatched();
+    const [group] = reading.status.groups;
+    const groups = [{ ...group!, difference: { kind, value: "-7.00" } }];
+    const told = { ...reading, status: { ...reading.status, groups } };
+    show(api({ reading: told, mismatch: true, bounds: BOUNDS }, operations).client);
+    const c = await card(OUT);
+    expect(plain(c.textContent)).toContain(words);
+    expect(plain(c.textContent)).not.toContain("Залишки в рядках файлу не відповідають");
+  });
+
   it("IMP-17@engine AC6: with both balances read, each is shown with its date", async () => {
     const bounds = { ...BOUNDS, opening: "1000.00" };
     show(api({ reading: unmatched(), mismatch: true, bounds }, operations).client);

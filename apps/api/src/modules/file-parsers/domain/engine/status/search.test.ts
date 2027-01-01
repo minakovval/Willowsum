@@ -292,6 +292,26 @@ describe("status of what the search shows", () => {
     ]);
   });
 
+  it("IMP-17@engine AC3, IMP-17@engine AC5: with the balance column among the roles a broken chain still gives its pair", () => {
+    const chosen = {
+      answers: {
+        table: 0,
+        roles: { amount: 2, balance: 3 },
+        direction: [{ field: "table", value: "as-marked" }],
+      },
+    } as const;
+    const rows = statement(CENTS);
+    rows[4]![2] = "-1,99";
+    for (const file of [rows, [...rows].reverse()]) {
+      const [pair] = only(search(file, chosen)).breaks!.pairs;
+      expect([pair!.before.date, pair!.after.date, pair!.expected]).toEqual([
+        "2026-01-16",
+        "2026-01-17",
+        "1440.41",
+      ]);
+    }
+  });
+
   it("ENG-07@engine, FR 8: a printed total that no rows give is a mismatch, a grand total is not", () => {
     const rows = statement([-10000, -20000, -5000, -2500]);
     const total = (cents: number) => ["", "Total", money(cents), ""];

@@ -3,6 +3,7 @@
 import type { Decimal } from "@willowsum/domain-kernel";
 
 import type { BalanceMeaning } from "../direction/decide.ts";
+import { timeOrder } from "../facts/ties.ts";
 
 /** The most pairs a reading keeps; `count` says how many there are. */
 export const MAX_PAIRS = 50;
@@ -27,7 +28,6 @@ export interface BreakPair {
 }
 
 export interface Breaks {
-  // eslint-disable-next-line no-restricted-syntax -- a count of places, not an amount.
   readonly count: number;
   readonly pairs: readonly BreakPair[];
 }
@@ -46,21 +46,52 @@ export interface BreakInput {
   /** The place of the record among the data rows of the file. */
   readonly rowOf: (record: number) => number | undefined;
   readonly means: BalanceMeaning | null;
+  /** The printed date and time of the record, where it prints a time of day. */
+  readonly momentOf?: (record: number) => string | undefined;
+  /** The moments of the rows that are in no operation: an unread one may stand anywhere among its moment. */
+  readonly leftOut?: readonly string[];
 }
 
-function linked(input: BreakInput, debt: boolean) {
+interface Linked {
+  readonly found: readonly BreakPair[];
+  readonly links: number;
+  /** A link fails among rows of one moment whose order cannot be told: no place is certain then. */
+  readonly doubt: boolean;
+}
+
+/** The links of the rows, the balance printed after its operation or before it. */
+function linked(input: BreakInput, debt: boolean, place: "after" | "before"): Linked {
   const { operations, balanceOf, textOf, rowOf } = input;
+  const rows = operations.map((operation) => ({
+    ...operation,
+    balance: balanceOf(operation.record),
+    moment: input.momentOf?.(operation.record),
+  }));
+  // ENG-06@engine FR 3: rows of one moment follow the balances, in whatever order the file lists them.
+  const { sequence } = timeOrder(rows, [...rows.keys()], place, debt ? "debt" : "money");
+  // A run of one moment with a figure missing keeps the order of the file, which proves nothing.
+  const unread = new Set([
+    ...(input.leftOut ?? []),
+    ...rows.flatMap((row) => (row.amount && row.balance ? [] : (row.moment ?? []))),
+  ]);
   const found: BreakPair[] = [];
   let links = 0;
-  for (let i = 1; i < operations.length; i++) {
-    const [first, next] = [operations[i - 1]!, operations[i]!];
-    const [from, to] = [rowOf(first.record), rowOf(next.record)];
+  let doubt = false;
+  for (let i = 1; i < rows.length; i++) {
+    // The places stand beside each other in the file; a run of one moment fills the same places in another order.
+    const [from, to] = [rowOf(rows[i - 1]!.record), rowOf(rows[i]!.record)];
     if (from === undefined || to === undefined || Math.abs(to - from) !== 1) continue;
-    const [before, after] = [balanceOf(first.record), balanceOf(next.record)];
+    const [first, next] = [rows[sequence[i - 1]!]!, rows[sequence[i]!]!];
+    const [before, after] = [first.balance, next.balance];
     if (!before || !after || !first.amount || !next.amount) continue;
     links++;
-    const expected = debt ? before.minus(next.amount) : before.plus(next.amount);
+    const change = place === "after" ? next.amount : first.amount;
+    const expected = debt ? before.minus(change) : before.plus(change);
     if (expected.equals(after)) continue;
+    const { moment } = next;
+    doubt ||=
+      (moment !== undefined && moment === first.moment) ||
+      [first.moment, moment].some((one) => one !== undefined && unread.has(one));
     const row = (operation: typeof first, balance: Decimal): BreakRow => ({
       record: operation.record,
       date: operation.date,
@@ -75,17 +106,25 @@ function linked(input: BreakInput, debt: boolean) {
       difference: after.minus(expected).toFixed(),
     });
   }
-  return { found, links };
+  return { found, links, doubt };
 }
+
+const placesOf = ({ found }: Linked): string =>
+  found.map((pair) => `${pair.before.record} ${pair.after.record} ${pair.expected}`).join("|");
 
 export function breakPairs(input: BreakInput): Breaks {
   const signs = input.means === null ? [false, true] : [input.means === "debt"];
   const [best, other] = signs
-    .map((debt) => linked(input, debt))
+    .map((debt) => linked(input, debt, "after"))
     .sort((a, b) => a.found.length - b.found.length);
-  const { found, links } = best!;
+  const { found, links, doubt } = best!;
   // Half of the links off, or both signs as good: these balances are not of these amounts.
   if (found.length === 0 || found.length * 2 >= links || other?.found.length === found.length)
+    return NO_BREAKS;
+  if (doubt) return NO_BREAKS;
+  // Balances printed before their operations fit as well or better: the expected one would be of another row.
+  const earlier = signs.map((debt) => linked(input, debt, "before"));
+  if (earlier.some((way) => way.found.length <= found.length && placesOf(way) !== placesOf(best!)))
     return NO_BREAKS;
   return { count: found.length, pairs: found.slice(0, MAX_PAIRS) };
 }

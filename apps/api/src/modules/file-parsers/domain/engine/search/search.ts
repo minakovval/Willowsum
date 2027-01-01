@@ -22,7 +22,7 @@ import {
   statementPeriod,
 } from "../dates/column.ts";
 import { parseDate, type DateOrder } from "../dates/parse.ts";
-import { rowOrder, type DateColumn } from "../direction/chain.ts";
+import { rowOrder, type DateColumn, type RowOrder } from "../direction/chain.ts";
 import type { FormatSigns } from "../excel/shown.ts";
 import {
   answerDirection,
@@ -1806,7 +1806,6 @@ function unreadCurrency(
   );
 }
 
-/** The reading without the rows that moved no money: what the status counts. */
 /** IMP-17@engine: a mismatch of balances says where, when the file is in one currency and its order is known. */
 function withBreaks(
   status: FileStatus | null,
@@ -1815,28 +1814,38 @@ function withBreaks(
     readonly table: Table;
     readonly cells: readonly (readonly string[])[];
     readonly column: number | undefined;
+    /** The order the dates of the file prove; null where they prove none or a balance is still asked about. */
+    readonly order: RowOrder | null;
+    /** The operations whose sum was calculated at a rate. */
+    readonly rated: ReadonlySet<number>;
   } | null,
 ): FileStatus | null {
   const [group, ...others] = status?.groups ?? [];
   if (!seen || !group || others.length > 0 || group.status !== "mismatch") return status;
   if (group.difference?.kind.startsWith("count-")) return status;
-  const { of, table, cells, column } = seen;
-  const { operations, chronological } = of.reading;
-  const byRecord = new Map(operations.map((operation) => [operation.record, operation]));
+  const { of, table, cells, column, order, rated } = seen;
+  const { operations, ledger } = of.reading;
+  // Not `chronological`: a chosen balance whose chain is broken leaves that one unknown, and here it is broken.
+  const inTime = order === "newest-first" ? [...operations].reverse() : operations;
+  const moments = new Map(ledger.records.map((record) => [record.index, record.moment]));
+  const counted = new Set(operations.map((operation) => operation.record));
   const values = column === undefined ? undefined : table.figures.get(column)!.values;
   const rowOf = new Map(table.data.map((record, row) => [record, row]));
   const oneCurrency = new Set(operations.map((operation) => operation.currency)).size === 1;
   // Balances printed below zero without a sign are not the figures of the column as they stand.
   const breaks =
-    values && chronological && oneCurrency && !of.below
+    values && order && oneCurrency && !of.below
       ? breakPairs({
-          operations: chronological.flatMap((record) => byRecord.get(record) ?? []),
+          // ENG-06@engine FR 9: a sum calculated at a rate breaks nothing.
+          operations: inTime.map((row) => (rated.has(row.record) ? { ...row, amount: null } : row)),
+          momentOf: (record) => moments.get(record),
+          leftOut: ledger.records.flatMap((row) => (counted.has(row.index) ? [] : (row.moment ?? []))),
           balanceOf: (record) => values[rowOf.get(record) ?? -1] ?? null,
           textOf: (record) =>
             table.texts
               .map((text) => (cells[record]![text] ?? "").trim())
               .filter(Boolean)
-              .join(" ") || null,
+              .join(" · ") || null,
           rowOf: (record) => rowOf.get(record),
           means: of.balanceMeans,
         })
@@ -1844,6 +1853,7 @@ function withBreaks(
   return { ...status!, groups: [{ ...group, breaks }] };
 }
 
+/** The reading without the rows that moved no money: what the status counts. */
 function movedOf(reading: SearchReading, { pending, voided }: RowStates): SearchReading {
   if (pending.size + voided.size === 0) return reading;
   const moved = (record: number) => !pending.has(record) && !voided.has(record);
@@ -2387,7 +2397,14 @@ function searchWith(input: SearchInput, { seen }: Prepared, table: Table, work: 
             apartFromStates(context, read!, reading, new Set(asked.map((field) => field.value))),
           )
         : told,
-      of && { of, table, cells: input.cells, column: pairedBy },
+      of && {
+        of,
+        table,
+        cells: input.cells,
+        column: pairedBy,
+        rated: new Set(reading!.operations.flatMap((row) => (row.rateDate === undefined ? [] : row.record))),
+        order: balance === undefined ? null : rowOrder(read!.direction.dateColumns),
+      },
     ),
     live: chosen.live,
     chain: read?.chain.state ?? null,

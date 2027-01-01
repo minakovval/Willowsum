@@ -70,6 +70,13 @@ describe("IMP-17: the places where the balances of the rows do not add up", () =
     expect(breakPairs(input(debt, { means: null })).count).toBe(1);
   });
 
+  it("IMP-17@engine AC6: balances printed before their operations give no made-up pairs", () => {
+    // Each row prints what was there before it; one −10 is missing before the ninth.
+    const before = [1000, 990, 980, 970, 960, 935, 925, 915, 895, 885];
+    const rows = before.map((balance, i) => [i + 1, i === 4 ? "-25" : "-10", `${balance}`] as const);
+    expect(breakPairs(input(rows))).toEqual({ count: 0, pairs: [] });
+  });
+
   it("IMP-17@engine AC6: no pair is guessed", () => {
     const none = { count: 0, pairs: [] };
     // Half of the links off: the balances are not of these amounts.
@@ -79,5 +86,15 @@ describe("IMP-17: the places where the balances of the rows do not add up", () =
     // An unknown amount or balance says nothing about its link.
     expect(breakPairs(input([ONE[0], ONE[1], [3, null, "72"], ONE[3]]))).toEqual(none);
     expect(breakPairs(input([ONE[0], [2, "-5", null], ONE[2], ONE[3]]))).toEqual(none);
+  });
+
+  it("IMP-17@engine AC6: half of the links off, or both signs fitting alike, gives no pair", () => {
+    const rows = ["90", "80", "75", "65", "60", "50"].map((left, i) => [i + 1, "-10", left] as const);
+    expect(breakPairs(input(rows)).count).toBe(2);
+    expect(breakPairs(input(rows.slice(0, 5))).count).toBe(0);
+    // Money or debt is not known, and the one row that moves money fits neither.
+    const still = ["0", "0", "0", "5", "0", "0", "0"];
+    const unsigned = still.map((amount, i) => [i + 1, amount, i < 3 ? "90" : "91"] as const);
+    expect(breakPairs(input(unsigned, { means: null })).count).toBe(0);
   });
 });

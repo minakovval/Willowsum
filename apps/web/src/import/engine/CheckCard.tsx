@@ -463,7 +463,15 @@ function Unmatched({
               closing: money(closing!),
               difference: off,
             })
-          : t(ends ? "importCheck.sum.ends" : "importCheck.sum.rows", { difference: off })}
+          : t(
+              // An opening figure that is off leaves the rows following each other: it is the ends that differ.
+              ends || difference.kind === "opening-balance"
+                ? "importCheck.sum.ends"
+                : difference.kind === "previous-closing-balance"
+                  ? "importCheck.sum.previous"
+                  : "importCheck.sum.rows",
+              { difference: off },
+            )}
       </p>
       {printed.map(([end, value, date]) =>
         value ? (
