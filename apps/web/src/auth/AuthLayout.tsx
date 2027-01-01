@@ -65,7 +65,14 @@ export function Notice({
       </span>
       <span className="auth-notice-text">
         {tone === "error" && <b>{t("auth.error.word")} </b>}
-        {title && <b>{title} </b>}
+        {/* The title has no full stop: the body starts on its own line, a screen reader gets a hidden stop. */}
+        {title && (
+          <>
+            <b>{title}</b>
+            <span className="ws-visually-hidden">. </span>
+            <br />
+          </>
+        )}
         {children}
         {code && <span className="auth-notice-code">{t("auth.error.code", { code })}</span>}
       </span>

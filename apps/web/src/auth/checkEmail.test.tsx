@@ -29,14 +29,14 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("ACC-01@poc S-002 check your email", () => {
-  it("shows the address; «Змінити email» and «Увійти» are there", () => {
+  it("shows the address; «Змінити пошту» and «Увійти» are there", () => {
     signedUp();
     renderAt("#/signup/check-email", fakeApi({}).client);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Перевірте пошту");
     expect(plain(screen.getByText(/Ми надіслали посилання/).textContent)).toBe(
       "Ми надіслали посилання для підтвердження на olena@example.com. Відкрийте його протягом 24 годин — після підтвердження можна буде увійти.",
     );
-    expect(screen.getByRole("button", { name: "Змінити email" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Змінити пошту" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Увійти" }).getAttribute("href")).toBe("#/login");
   });
 
@@ -105,13 +105,13 @@ describe("ACC-01@poc S-002 check your email", () => {
     expect(resendButton().getAttribute("aria-disabled")).toBeNull();
   });
 
-  it("AC23, FR 13: «Змінити email» closes this sign-up and returns to the form with the fields filled in", async () => {
+  it("AC23, FR 13: «Змінити пошту» closes this sign-up and returns to the form with the fields filled in", async () => {
     signedUp();
     const { client, calls } = fakeApi({
       "POST /v1/registrations/change-email": { status: 200, body: { status: "closed" } },
     });
     renderAt("#/signup/check-email", client);
-    fireEvent.click(screen.getByRole("button", { name: "Змінити email" }));
+    fireEvent.click(screen.getByRole("button", { name: "Змінити пошту" }));
     await waitFor(() =>
       expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Створити акаунт"),
     );
@@ -124,25 +124,25 @@ describe("ACC-01@poc S-002 check your email", () => {
       },
     ]);
     expect((screen.getByRole("textbox", { name: /^Ім’я/ }) as HTMLInputElement).value).toBe("Олена Коваль");
-    expect((screen.getByRole("textbox", { name: /^Email/ }) as HTMLInputElement).value).toBe(
+    expect((screen.getByRole("textbox", { name: /^Пошта/ }) as HTMLInputElement).value).toBe(
       "olena@example.com",
     );
     expect((screen.getByLabelText(/^Пароль/, { selector: "input" }) as HTMLInputElement).value).toBe("");
   });
 
-  it("«Змінити email» with a sign-up the server no longer knows still returns to the form", async () => {
+  it("«Змінити пошту» with a sign-up the server no longer knows still returns to the form", async () => {
     signedUp();
     const { client } = fakeApi({ "POST /v1/registrations/change-email": problem(404, "NOT_FOUND") });
     renderAt("#/signup/check-email", client);
-    fireEvent.click(screen.getByRole("button", { name: "Змінити email" }));
+    fireEvent.click(screen.getByRole("button", { name: "Змінити пошту" }));
     await waitFor(() => expect(window.location.hash).toBe("#/signup"));
   });
 
-  it("A failed «Змінити email» (server error) stays on the screen with the message and the code", async () => {
+  it("A failed «Змінити пошту» (server error) stays on the screen with the message and the code", async () => {
     signedUp();
     const { client } = fakeApi({ "POST /v1/registrations/change-email": problem(500, "INTERNAL") });
     renderAt("#/signup/check-email", client);
-    fireEvent.click(screen.getByRole("button", { name: "Змінити email" }));
+    fireEvent.click(screen.getByRole("button", { name: "Змінити пошту" }));
     const alert = await screen.findByRole("alert");
     expect(plain(alert.textContent)).toContain(`Код: ${SUPPORT_ID}`);
     expect(window.location.hash).toBe("#/signup/check-email");

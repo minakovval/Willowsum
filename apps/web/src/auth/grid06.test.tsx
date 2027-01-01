@@ -66,14 +66,14 @@ describe("GRID-06@poc sign-in and onboarding page grids", () => {
       "POST /v1/sessions": problem(429, "SIGN_IN_LOCKED", { "retry-after": "900" }),
     });
     renderAt("#/login", client);
-    fireEvent.change(screen.getByRole("textbox", { name: /^Email/ }), {
+    fireEvent.change(screen.getByRole("textbox", { name: /^Пошта/ }), {
       target: { value: "olena@example.com" },
     });
     fireEvent.change(screen.getByLabelText(/^Пароль/, { selector: "input" }), {
       target: { value: "wrong one" },
     });
     fireEvent.click(screen.getByRole("button", { name: /^Увійти/ }));
-    expect(plain((await screen.findByRole("alert")).textContent)).toContain("Вхід тимчасово заблоковано.");
+    expect(plain((await screen.findByRole("alert")).textContent)).toContain("Вхід тимчасово заблоковано");
     const captcha = screen.getByRole("checkbox", { name: "Я не робот" });
     expect(screen.getByRole("main").contains(captcha)).toBe(true);
     expect(screen.getByRole("button", { name: /^Увійти · 15:00/ }).getAttribute("aria-disabled")).toBe(
@@ -103,7 +103,7 @@ describe("GRID-06@poc sign-in and onboarding page grids", () => {
         "#/login",
         fakeApi({ "POST /v1/sessions": problem(401, "INVALID_CREDENTIALS") }).client,
       );
-      fireEvent.change(screen.getByRole("textbox", { name: /^Email/ }), { target: { value: address } });
+      fireEvent.change(screen.getByRole("textbox", { name: /^Пошта/ }), { target: { value: address } });
       fireEvent.change(screen.getByLabelText(/^Пароль/, { selector: "input" }), {
         target: { value: "anything at all" },
       });
@@ -111,7 +111,7 @@ describe("GRID-06@poc sign-in and onboarding page grids", () => {
       texts.push(plain((await screen.findByRole("alert")).textContent));
       view.unmount();
     }
-    expect(texts[0]).toContain("Невірний email або пароль");
+    expect(texts[0]).toContain("Пошта або пароль не підійшли — перевірте й введіть ще раз");
     expect(texts[1]).toBe(texts[0]);
   });
 });

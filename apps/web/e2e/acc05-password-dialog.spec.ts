@@ -13,7 +13,7 @@ test("ACC-05@poc FR 5: «Змінити пароль» dialog at 1280 px — fie
   const who = stack.person();
   await signUp(page, who);
   await page.goto(await stack.confirmationLink(who.email));
-  await expect(h1(page)).toHaveText("Email підтверджено");
+  await expect(h1(page)).toHaveText("Пошту підтверджено");
   await signIn(page, who.email, who.password);
   await expect(page).toHaveURL(/#\/money\/transactions$/);
   await page.goto("/#/settings/profile");
@@ -31,7 +31,7 @@ test("ACC-05@poc FR 5: «Змінити пароль» dialog at 1280 px — fie
   await dialog.getByLabel(/^Поточний пароль/).fill("wrong synthetic current password");
   await dialog.getByLabel(/^Новий пароль/).fill(next);
   await dialog.getByRole("button", { name: "Змінити пароль" }).click();
-  await expect(dialog.getByText("Пароль неправильний")).toBeVisible();
+  await expect(dialog.getByText("Пароль не підійшов — введіть його ще раз")).toBeVisible();
   await expect(dialog.getByLabel(/^Новий пароль/)).toHaveValue(next);
   await page.screenshot({ path: `${dir}/acc05-password-dialog-wrong-1280.png` });
   // The lockout answer (faked): the text with the time, only «Закрити» left.

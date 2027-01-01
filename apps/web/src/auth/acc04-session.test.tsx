@@ -51,7 +51,7 @@ describe("ACC-04@poc web session", () => {
     fireEvent.pointerDown(document.body);
     await waitFor(() => expect(heading()).toBe("Вхід"));
     const notice = screen.getByText(/Сесію завершено через бездіяльність/).closest('[role="status"]')!;
-    expect(plain(notice.textContent)).toContain("Сесію завершено через бездіяльність.");
+    expect(plain(notice.textContent)).toContain("Сесію завершено через бездіяльність");
     expect(plain(notice.textContent)).toContain("Минуло 15 хвилин без дій.");
     // The marker is an icon next to the words: not the colour alone (NFR-08).
     expect(notice.querySelector(".auth-notice-icon svg")).not.toBeNull();
@@ -178,7 +178,7 @@ describe("ACC-04@poc web session", () => {
     const stored = [...Object.values({ ...localStorage }), ...Object.values({ ...sessionStorage })].join(" ");
     expect(stored).not.toContain("Оренда квартири");
 
-    fireEvent.change(screen.getByRole("textbox", { name: /^Email/ }), {
+    fireEvent.change(screen.getByRole("textbox", { name: /^Пошта/ }), {
       target: { value: "olena@example.com" },
     });
     fireEvent.change(screen.getByLabelText(/^Пароль/, { selector: "input" }), {
@@ -245,7 +245,7 @@ describe("ACC-04@poc web session", () => {
   it("ACC-04@poc AC7: until the password is changed, the right password gets «Спершу змініть пароль»", async () => {
     const { client } = fakeApi({ "POST /v1/sessions": problem(403, "PASSWORD_RESET_REQUIRED") });
     renderAt("#/login", client);
-    fireEvent.change(screen.getByRole("textbox", { name: /^Email/ }), {
+    fireEvent.change(screen.getByRole("textbox", { name: /^Пошта/ }), {
       target: { value: "olena@example.com" },
     });
     fireEvent.change(screen.getByLabelText(/^Пароль/, { selector: "input" }), {
@@ -283,7 +283,7 @@ describe("ACC-04@poc web session", () => {
       "GET /v1/session": SESSION_OK,
     });
     renderAt("#/login", client);
-    fireEvent.change(screen.getByRole("textbox", { name: /^Email/ }), {
+    fireEvent.change(screen.getByRole("textbox", { name: /^Пошта/ }), {
       target: { value: "olena@example.com" },
     });
     fireEvent.change(screen.getByLabelText(/^Пароль/, { selector: "input" }), {

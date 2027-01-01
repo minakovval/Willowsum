@@ -219,6 +219,8 @@ export interface EngineTable {
     readonly date: number | null;
   };
   readonly operations: readonly EngineOperation[];
+  /** ENG-05@engine FR 3: rows per currency of the currency columns not named as the account's: codes and counts only. */
+  readonly purchaseCodes?: readonly { readonly code: string; readonly records: number }[];
   /** The records of the operations, oldest first; null when the order is not known. */
   readonly chronological: readonly number[] | null;
 }
