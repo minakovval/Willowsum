@@ -89,9 +89,9 @@ test("FIN-03@main-flows FR 5: «До розбору» shows «Можливі д�
 }) => {
   await answerApi(page);
   await page.goto("/#/money/transactions/review");
-  const card = page.getByRole("article", { name: "Можливий дубль" });
+  const card = page.getByRole("row", { name: "Можливий дубль" });
   await expect(page.getByRole("heading", { name: "Можливі дублі · 1" })).toBeVisible();
-  await expect(card.getByRole("button", { name: "Об’єднати" })).toBeVisible();
-  await expect(card.getByRole("button", { name: "Не дубль" })).toBeVisible();
+  await expect(card.getByRole("button", { name: /^Об’єднати:/ })).toBeVisible();
+  await expect(card.getByRole("button", { name: /^Не дубль:/ })).toBeVisible();
   await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/fin03-g19-doubtful-1280.png" });
 });

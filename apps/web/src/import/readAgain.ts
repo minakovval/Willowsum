@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { Outcome } from "../auth/api.ts";
+import { forgetShared } from "./api.ts";
 
 /**
  * ENG-08@engine FR 16: the space left the new engine while a draft it read is not applied. A write is then refused with
@@ -13,6 +14,7 @@ const listeners = new Set<Listener>();
 
 /** Tells the steps of the batch that its files have to be read again. */
 export function tellReadAgain(batchId: string): void {
+  forgetShared();
   for (const l of listeners) l(batchId);
 }
 

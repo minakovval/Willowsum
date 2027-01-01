@@ -165,7 +165,8 @@ function NewCategory({
 export function CategoriesStep({ batchId }: { batchId: string }) {
   const { t, locale } = useI18n();
   const step = useCategoriesStep(batchId);
-  const quiet = useReviewQuiet(batchId);
+  // IMP-08@main-flows FR 6: a skipped «Рахунки» shows its account on «Перевірка», so that step is not passed by.
+  const nothingToCheck = useReviewQuiet(batchId);
   const { view } = step;
   const [filter, setFilter] = useState<Filter>("all");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -176,7 +177,8 @@ export function CategoriesStep({ batchId }: { batchId: string }) {
 
   const here: WizardStep = "categories";
   // IMP-08@main-flows AC 26: opening this step clears the «!» of the row.
-  const { row, steps } = useWizardRow(t, batchId, here);
+  const { row, steps, accountsSkipped } = useWizardRow(t, batchId, here);
+  const quiet = nothingToCheck && !accountsSkipped;
   const head = (
     <Stepper
       size="page"
