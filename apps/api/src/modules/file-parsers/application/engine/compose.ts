@@ -118,6 +118,29 @@ function printsMoney(source: Source, record: number): boolean {
   });
 }
 
+/** Every figure of these records stands in a check that passed, and nothing else with digits does. */
+function allCompared(
+  cells: Source["cells"],
+  records: readonly number[],
+  groups: readonly GroupStatus[],
+): boolean {
+  if (records.length === 0) return true;
+  const compared = new Set(
+    groups.flatMap(({ checks }) =>
+      checks.flatMap(({ state, reference }) =>
+        state === "passed" && reference?.origin === "printed" && "column" in reference
+          ? [`${reference.record}:${reference.column}`]
+          : [],
+      ),
+    ),
+  );
+  return records.every((record) =>
+    cells[record]!.every(
+      (cell, column) => !/\p{Nd}/u.test(withoutDates(cell)) || compared.has(`${record}:${column}`),
+    ),
+  );
+}
+
 const previousOf = (previous: EngineInput["previous"], money: Money): PreviousStatement | null =>
   previous
     ? {
@@ -344,10 +367,12 @@ export function compose(
     )
     .map((group) => capped(group, doubt));
   // ENG-05@engine FR 7: printed totals that do not fit «minus is money out» say otherwise, so the direction is asked.
+  // So does money outside the tables that no passed check compared: it may be a balance in a layout or a name the
+  // engine does not know.
   if (
     !input.askSigns &&
     reads.some(({ result }) => bySign(result)) &&
-    fileStatusOf(groups).status === "mismatch"
+    (fileStatusOf(groups).status === "mismatch" || !allCompared(cells, outsideMoney, groups))
   ) {
     return compose(source, { ...input, askSigns: true }, answers, money);
   }
