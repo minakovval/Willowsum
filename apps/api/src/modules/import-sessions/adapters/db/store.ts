@@ -1,3 +1,4 @@
+import { shortFileName } from "@willowsum/domain-kernel";
 import type { HouseholdQueryRunner, ModuleDatabase } from "../../../../platform/db/module-db.ts";
 import type {
   Batch,
@@ -86,7 +87,7 @@ const file = (r: FileRow): BatchFile => ({
   id: r.id,
   batchId: r.batch_id,
   position: r.position,
-  fileName: r.file_name,
+  fileName: shortFileName(r.file_name),
   fileId: r.file_id,
   format: r.format,
   sizeBytes: r.size_bytes === null ? null : Number(r.size_bytes),

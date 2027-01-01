@@ -21,6 +21,7 @@ import {
   type ParseState,
   type ResolvedLabelAnswer,
 } from "../domain/index.ts";
+import { shownHistory, type ShownHistory } from "./history-shown.ts";
 import { maskText } from "./mask-text.ts";
 import {
   BatchNotFoundError,
@@ -785,11 +786,27 @@ export async function retryHistoryRead(
 export interface HistoryView {
   readonly batch: Batch;
   readonly parse: HistoryFileParse;
-  /** null until read (or refused). */
+  /** null until read (or refused). As shown (`shownHistory`): no full account or card number. */
   readonly parsed: HistoryParse | null;
-  /** The confirmation's answers; null — not confirmed. */
+  /** The confirmation's answers, in the words of `parsed`; null — not confirmed. */
   readonly answers: HistoryAnswers | null;
 }
+
+/** ENG-05@engine AC 15: a label's texts as `shownHistory` shows them. */
+const shownLabel = <L extends { readonly category: string | null; readonly subcategory: string | null }>(
+  label: L,
+): L => ({ ...label, category: maskText(label.category), subcategory: maskText(label.subcategory) });
+
+/** Answers in the words of the shown read: one saved before it was masked names the raw values. */
+const shownAnswers = (a: HistoryAnswers, shown: ShownHistory): HistoryAnswers => ({
+  ...a,
+  transferValues: a.transferValues.map(shown.mark),
+  accounts: a.accounts.map((x) => ({ ...x, value: shown.account(x.value) })),
+  ...(a.labels ? { labels: a.labels.map((l) => ({ ...l, variants: l.variants.map(shownLabel) })) } : {}),
+  ...(a.operationKinds
+    ? { operationKinds: a.operationKinds.map((k) => ({ ...k, value: shown.mark(k.value) })) }
+    : {}),
+});
 
 type Open = (purpose: string, sealed: Uint8Array) => Promise<Uint8Array>;
 
@@ -797,12 +814,26 @@ const decode = <T>(plain: Uint8Array): T => JSON.parse(new TextDecoder().decode(
 
 /** The review step's data (FR 5): the batch, its read and, once confirmed, the answers. EC9: open for 30 days. */
 export async function historyViewOf(tx: HistoryTx, open: Open, batchId: string): Promise<HistoryView> {
+  const { batch, parse, parsed, answers } = await readHistory(tx, open, batchId);
+  return { batch, parse, parsed, answers };
+}
+
+/** `historyViewOf` with the labelling of its values (null until read). */
+async function readHistory(
+  tx: HistoryTx,
+  open: Open,
+  batchId: string,
+): Promise<HistoryView & { readonly shown: ShownHistory | null }> {
   const batch = await tx.findBatch(batchId);
   const parse = batch ? await tx.historyParse(batchId) : null;
   if (!batch || !parse) throw new BatchNotFoundError();
-  const parsed =
+  const shown =
     parse.parseSealed !== null
-      ? decode<HistoryParse>(await open(historyPurpose(parse.batchFileId, parse.parseId), parse.parseSealed))
+      ? shownHistory(
+          decode<HistoryParse>(
+            await open(historyPurpose(parse.batchFileId, parse.parseId), parse.parseSealed),
+          ),
+        )
       : null;
   const answers =
     parse.answersSealed !== null
@@ -810,7 +841,13 @@ export async function historyViewOf(tx: HistoryTx, open: Open, batchId: string):
           await open(answersPurpose(parse.batchFileId, parse.parseId), parse.answersSealed),
         )
       : null;
-  return { batch, parse, parsed, answers };
+  return {
+    batch,
+    parse,
+    parsed: shown?.parsed ?? null,
+    answers: answers && shown ? shownAnswers(answers, shown) : answers,
+    shown,
+  };
 }
 
 /** The engine's suggestion of the values that mark a transfer (FR 5), until the user answers. */
@@ -845,13 +882,12 @@ export async function confirmHistoryFile(
 ): Promise<Handed<HistoryView>> {
   const locked = await tx.lockBatch(batchId);
   if (!locked) throw new BatchNotFoundError();
-  const view = await historyViewOf(tx, ports.open, batchId);
-  const { parse, parsed } = view;
+  const { parse, parsed, shown } = await readHistory(tx, ports.open, batchId);
   if (parse.confirmedAt) throw new HistoryConfirmed();
-  if (parse.parseId !== input.parseId || locked.state !== "parsed" || !parsed)
+  if (parse.parseId !== input.parseId || locked.state !== "parsed" || !parsed || !shown)
     throw new BatchStateErrorFor(locked.state);
   if (parsed.missing.length > 0) throw new HistoryNotReady(parsed.missing);
-  const kinds = input.operationKinds ?? [];
+  const kinds = (input.operationKinds ?? []).map((k) => ({ ...k, value: shown.mark(k.value) }));
   const typeValues = new Set((parsed.operationTypes?.values ?? []).map((v) => v.value));
   kinds.forEach((k, i) => {
     if (!typeValues.has(k.value) || kinds.findIndex((x) => x.value === k.value) !== i)
@@ -860,13 +896,14 @@ export async function confirmHistoryFile(
   const rows = historyRowsOf(parsed, kinds);
   const known = new Set(parsed.transfers.values.map((v) => v.value));
   const transferValues =
-    input.transferValues ?? (kinds.length > 0 ? transfersOf(parsed, kinds) : suggestedTransfers(parsed));
+    input.transferValues?.map(shown.mark) ??
+    (kinds.length > 0 ? transfersOf(parsed, kinds) : suggestedTransfers(parsed));
   transferValues.forEach((v, i) => {
     if (!known.has(v)) throw new HistoryAnswerRefused("transferValues", i);
   });
   const marked = classifyRows(rows, new Set(transferValues));
   const counts = labelCounts(marked.read);
-  const choices = input.labels ?? [];
+  const choices = (input.labels ?? []).map(shownLabel);
   let action: LabelAction | undefined;
   if (ports.labels) {
     const planned = await ports.labels.plan(counts, choices);
@@ -875,7 +912,7 @@ export async function confirmHistoryFile(
   }
   const { read, summary } = action ? classifyRows(rows, new Set(transferValues), action) : marked;
   const accountsInFile = new Set(read.flatMap((r) => (r.account === null ? [] : [r.account])));
-  const accounts = input.accounts ?? [];
+  const accounts = (input.accounts ?? []).map((a) => ({ ...a, value: shown.account(a.value) }));
   accounts.forEach((a, i) => {
     if (!accountsInFile.has(a.value) || accounts.findIndex((b) => b.value === a.value) !== i)
       throw new HistoryAnswerRefused("accounts", i);

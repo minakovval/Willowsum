@@ -499,7 +499,7 @@ export function presentRecognition(
       category: r.category,
       subcategory: r.subcategory,
       transfer: r.transferMark !== null && transfers.has(r.transferMark),
-      tags: r.tags,
+      tags: r.tags && maskText(r.tags),
       account: r.account,
     })),
     labels: {
