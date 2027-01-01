@@ -459,7 +459,7 @@ describe("BUD-19@poc S-144 «План погашення»", () => {
     expect(api.calls.find((c) => c.path === `/v1/debts/${VISA}/scenario`)?.body).toEqual({});
   });
 
-  it("BUD-19@poc FR 1: the debt has «Додатковий платіж / міс.», «Додати разовий платіж», «Як рахуємо» and the link to the card of the account", async () => {
+  it("BUD-19@poc FR 1: the debt has «Додатковий платіж / міс.», «Додати разовий платіж», «Як рахуємо» and the link to the settings of the loan", async () => {
     renderTab("plan", planApi().client);
     await screen.findByText("Погашення через 26 міс.");
     expect(field(/Додатковий платіж/)).toBeTruthy();
@@ -472,8 +472,8 @@ describe("BUD-19@poc S-144 «План погашення»", () => {
     fireEvent.click(how);
     expect(tip.hidden).toBe(false);
     expect(how.parentElement!.textContent).toContain("Результат");
-    expect(screen.getByRole("link", { name: /^Відкрити рахунок «/ }).getAttribute("href")).toBe(
-      `#/money/accounts/${VISA}`,
+    expect(screen.getByRole("link", { name: /^Налаштування рахунку «/ }).getAttribute("href")).toBe(
+      `#/money/accounts/${VISA}/settings`,
     );
   });
 
