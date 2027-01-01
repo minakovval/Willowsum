@@ -1221,7 +1221,7 @@ describe("/gallery/tokens (DS-22)", () => {
     const { container } = renderDemo("g-selection-bar", "gallery.selectionBar.title", <SelectionBarDemo />);
     expect(container.querySelector("#g-selection-bar")!.textContent).toBe("Панель вибору");
     const at = container.querySelector<HTMLElement>('[data-case="selection-bar"]')!;
-    const [bar, busy] = within(at).getAllByRole("toolbar", { name: "Дії з вибраними записами" });
+    const [bar, busy] = within(at).getAllByRole("toolbar", { name: "Дії з вибраним" });
     expect(norm(bar!.textContent)).toContain("Вибрано 10· Сума +2 935,26 €");
     act(() =>
       within(bar!)
@@ -1242,7 +1242,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(button.getAttribute("aria-haspopup")).toBe("dialog");
     expect([...at.querySelectorAll(".ws-filter-chip")].map((c) => norm(c.textContent))).toEqual([
       "Рахунки: 2",
-      "Тип: списання",
+      "Тип: витрати",
     ]);
     act(() => button.click());
     const panel = within(at).getByRole("dialog", { name: "Фільтри" });
@@ -1255,7 +1255,7 @@ describe("/gallery/tokens (DS-22)", () => {
         .getByRole("button", { name: /^Рахунки:/ })
         .getAttribute("aria-label"),
     ).toBe(norm("Рахунки: Поточний ··4417, Кредитна ··9021"));
-    act(() => within(at).getByRole("button", { name: "Прибрати фільтр: Тип — списання" }).click());
+    act(() => within(at).getByRole("button", { name: "Прибрати фільтр: Тип — витрати" }).click());
     expect(within(at).getByRole("button", { name: "Фільтри · 1" })).toBeTruthy();
   });
 
@@ -1418,7 +1418,7 @@ describe("/gallery/tokens: CMP-21@poc Dialog section", () => {
     const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
     const wide = at("table-wide");
     expect(norm(wide.querySelector("[data-testid='table-summary']")!.textContent)).toBe(
-      "128 записів · 1 284 560,00 €",
+      "128 рядків · 1 284 560,00 €",
     );
     const head = within(wide).getByRole("columnheader", { name: /Вартість/ });
     expect(head.getAttribute("aria-sort")).toBe("descending");
@@ -1440,7 +1440,7 @@ describe("/gallery/tokens: CMP-21@poc Dialog section", () => {
     expect(at("table-480").querySelector(".ws-dtable-wrap")).not.toBeNull();
     expect(at("table-flat").querySelector(".ws-dtable-wrap--flat")).not.toBeNull();
     expect(at("table-loading").querySelector("[aria-busy='true']")).not.toBeNull();
-    expect(at("table-empty").textContent).toContain("Записів немає");
+    expect(at("table-empty").textContent).toContain("Даних немає");
     const error = within(at("table-error")).getByRole("alert");
     expect(error.textContent).toContain("Код: WS-4F2A");
   });

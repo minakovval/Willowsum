@@ -67,11 +67,11 @@ describe("BUD-07@poc EC6: series found in history are a list of their own", () =
   it("BUD-07@poc EC6, FR 4: says where the data ends and when each was last charged, never a forecast date; «Ще діє», «Вже ні»", async () => {
     renderAt(PAGE, api({ "GET /v1/recurring/proposals": proposals([CURRENT, proposal(1)]) }).client);
     const list = await history();
-    expect(plain(screen.getByText(/Операції на рахунках цих платежів/).textContent)).toBe(
-      "Операції на рахунках цих платежів обриваються в грудні 2025. Чи платежі ще діють?",
+    expect(plain(screen.getByText(/Транзакції на рахунках цих платежів/).textContent)).toBe(
+      "Транзакції на рахунках цих платежів обриваються в грудні 2025. Чи платежі ще діють?",
     );
     const [row] = within(list).getAllByRole("listitem");
-    expect(plain(row!.textContent)).toContain("щомісяця · останній 14 грудня 2025 · 3 списання");
+    expect(plain(row!.textContent)).toContain("щомісяця · останній 14 грудня 2025 · 3 витрати");
     expect(row!.textContent).not.toMatch(/наступне|2027/);
     expect(within(row!).getByRole("button", { name: "Ще діє: Сервіс 1" }).textContent).toContain("Ще діє");
     expect(within(row!).getByRole("button", { name: "Вже ні: Сервіс 1" }).textContent).toContain("Вже ні");
@@ -120,7 +120,7 @@ describe("BUD-07@poc «Стани інтерфейсу»: the empty state does n
   it("BUD-07@poc «Стани інтерфейсу» empty, nothing found: how the search works", async () => {
     renderAt(PAGE, api({ "GET /v1/recurring/proposals": proposals([]) }).client);
     expect(plain((await emptyState()).textContent)).toContain(
-      "Додайте платіж вручну. Повторювані списання застосунок знайде сам, щойно побачить щонайменше три схожі.",
+      "Додайте платіж вручну. Повторювані витрати застосунок знайде сам, щойно побачить щонайменше три схожі.",
     );
   });
 
@@ -134,7 +134,7 @@ describe("BUD-07@poc «Стани інтерфейсу»: the empty state does n
   it("BUD-07@poc FR 5: transactions without a counterparty — said plainly", async () => {
     renderAt(PAGE, api({ "GET /v1/recurring/proposals": proposals([], true) }).client);
     expect(plain((await emptyState()).textContent)).toContain(
-      "Додайте платіж вручну. У ваших операціях не вказано контрагента, тож знайти повторювані списання застосунок не може.",
+      "Додайте платіж вручну. У ваших транзакціях не вказано отримувача, тож знайти повторювані витрати застосунок не може.",
     );
   });
 });

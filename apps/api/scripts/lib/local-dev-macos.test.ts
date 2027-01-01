@@ -156,6 +156,10 @@ describe("#363 item 4: leftovers of an earlier run are stopped only when they ar
     ).toEqual([{ name: "api", pid: 4242, identity: "Mon Nov 16 10:00:00 2026 node main.ts --role api" }]);
   });
 
+  // Above Linux pid_max (at most 4194304): no real process, the test runner included, can have such a pid, and
+  // cleanLeftovers always skips its own.
+  const FAKE_PID = 5_000_000;
+
   function fakeControl(identities: Map<number, string>) {
     const signals: string[] = [];
     const control: ProcessControl = {
@@ -172,25 +176,25 @@ describe("#363 item 4: leftovers of an earlier run are stopped only when they ar
 
   it("a pid now used by a foreign program (other start time or command line) is never signalled", async () => {
     const identities = new Map([
-      [5001, "Mon Nov 16 11:00:00 2026 /usr/bin/ssh -fN colima"],
-      [5002, "Mon Nov 16 10:00:01 2026 node /repo/apps/api/src/main.ts --role api"],
+      [FAKE_PID + 5001, "Mon Nov 16 11:00:00 2026 /usr/bin/ssh -fN colima"],
+      [FAKE_PID + 5002, "Mon Nov 16 10:00:01 2026 node /repo/apps/api/src/main.ts --role api"],
     ]);
     const { control, signals } = fakeControl(identities);
     const stopped = await cleanLeftovers(
       [
         {
           name: "scheduler",
-          pid: 5001,
+          pid: FAKE_PID + 5001,
           identity: "Mon Nov 16 10:00:02 2026 node /repo/apps/api/src/main.ts --role scheduler",
         },
         {
           name: "api",
-          pid: 5002,
+          pid: FAKE_PID + 5002,
           identity: "Mon Nov 16 10:00:00 2026 node /repo/apps/api/src/main.ts --role api",
         },
         {
           name: "worker",
-          pid: 5003,
+          pid: FAKE_PID + 5003,
           identity: "Mon Nov 16 10:00:01 2026 node /repo/apps/api/src/main.ts --role worker",
         },
       ],
@@ -202,18 +206,30 @@ describe("#363 item 4: leftovers of an earlier run are stopped only when they ar
 
   it("the earlier script first (it releases the cluster lock), then each child's process group", async () => {
     const entries: PidEntry[] = [
-      { name: PARENT_ENTRY, pid: 6000, identity: "t0 node /repo/apps/api/scripts/local-dev.ts" },
-      { name: "api", pid: 6001, identity: "t1 node /repo/apps/api/src/main.ts --role api" },
-      { name: "web", pid: 6004, identity: "t4 node /repo/node_modules/vite/bin/vite.js --port 5173" },
+      { name: PARENT_ENTRY, pid: FAKE_PID + 6000, identity: "t0 node /repo/apps/api/scripts/local-dev.ts" },
+      { name: "api", pid: FAKE_PID + 6001, identity: "t1 node /repo/apps/api/src/main.ts --role api" },
+      {
+        name: "web",
+        pid: FAKE_PID + 6004,
+        identity: "t4 node /repo/node_modules/vite/bin/vite.js --port 5173",
+      },
     ];
     const identities = new Map(entries.map((e) => [e.pid, e.identity]));
     const { control, signals } = fakeControl(identities);
-    expect((await cleanLeftovers(entries, control)).map((e) => e.pid)).toEqual([6000, 6001, 6004]);
-    expect(signals).toEqual(["6000 SIGTERM", "-6001 SIGTERM", "-6004 SIGTERM"]);
+    expect((await cleanLeftovers(entries, control)).map((e) => e.pid)).toEqual([
+      FAKE_PID + 6000,
+      FAKE_PID + 6001,
+      FAKE_PID + 6004,
+    ]);
+    expect(signals).toEqual([
+      `${FAKE_PID + 6000} SIGTERM`,
+      `-${FAKE_PID + 6001} SIGTERM`,
+      `-${FAKE_PID + 6004} SIGTERM`,
+    ]);
   });
 
   it("a process that does not stop in time gets SIGKILL", async () => {
-    const entry: PidEntry = { name: "api", pid: 6101, identity: "t node main.ts --role api" };
+    const entry: PidEntry = { name: "api", pid: FAKE_PID + 6101, identity: "t node main.ts --role api" };
     const signals: string[] = [];
     const control: ProcessControl = {
       identityOf: () => entry.identity, // ignores SIGTERM
@@ -222,7 +238,7 @@ describe("#363 item 4: leftovers of an earlier run are stopped only when they ar
       log: () => {},
     };
     await cleanLeftovers([entry], control, 1_000);
-    expect(signals).toEqual(["-6101 SIGTERM", "-6101 SIGKILL"]);
+    expect(signals).toEqual([`-${FAKE_PID + 6101} SIGTERM`, `-${FAKE_PID + 6101} SIGKILL`]);
   });
 
   it("on this machine: stops a real leftover of ours and leaves a live foreign process alone", async () => {

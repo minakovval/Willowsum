@@ -103,6 +103,7 @@ export const FLAGS = {
     kind: "release",
     owner: "product-owner",
     reviewBy: "2027-02-12",
+    fullyEnabledOn: "2027-01-01",
     description:
       "Реєстрація, підтвердження email, вхід і вихід (ACC-01); до входу простору немає, тож діє лише етап «all»",
   },

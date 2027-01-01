@@ -4,7 +4,7 @@ import {
   formatDate,
   formatDelta,
   formatMoneyWhole,
-  isBelowUnit,
+  formatMoneyWholeOrBelow,
   useI18n,
   type Locale,
   type MessageKey,
@@ -411,12 +411,8 @@ function Tables({
   const money = (m: { amount: string; currency: string }) => formatMoneyWhole(locale, m.amount, m.currency);
   const dash = t(K("dash"));
   // What is left of the plan has no arrow and no sign; below one unit it reads like a change («менше 1 €»).
-  const left = (m: { amount: string; currency: string }) => {
-    const amount = m.amount.replace(/^-/, "");
-    return isBelowUnit(amount)
-      ? t("delta.belowUnit", { value: money({ ...m, amount: "1" }) })
-      : money({ ...m, amount });
-  };
+  const left = (m: { amount: string; currency: string }) =>
+    formatMoneyWholeOrBelow(locale, m.amount.replace(/^-/, ""), m.currency);
 
   // FR 12: a period that has not ended says so, and no difference reads as if it had (guide 19.5).
   const running = compare.inProgress;

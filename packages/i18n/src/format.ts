@@ -246,6 +246,34 @@ export function isBelowUnit(value: string): boolean {
   return /^[-+]?0+\.\d*[1-9]\d*$/.test(value);
 }
 
+/** «менше {value}»: how an amount or a share below one of its units reads. */
+const lessThan = (locale: Locale, one: string) => translate(locale, "delta.belowUnit", { value: one });
+
+/**
+ * DS-04 FR 2: an amount in whole units, and one that is not zero but below one unit reads «менше 1 €», never «0 €».
+ * That text has no sign: the caller says in words what a negative amount is.
+ */
+export function formatMoneyWholeOrBelow(locale: Locale, value: string, currency: string): string {
+  return isBelowUnit(value)
+    ? lessThan(locale, formatMoneyWhole(locale, "1", currency))
+    : formatMoneyWhole(locale, value, currency);
+}
+
+/**
+ * DS-01 FR 25: a share in percent, `exact` above 0 and below 1 reads «менше 1 %»; otherwise `shown`, the whole percent
+ * the caller has rounded its own way.
+ */
+export function formatPercentOrBelow(
+  locale: Locale,
+  exact: string,
+  shown: string,
+  options: PercentFormatOptions = {},
+): string {
+  return isBelowUnit(exact)
+    ? lessThan(locale, formatPercent(locale, "1"))
+    : formatPercent(locale, shown, options);
+}
+
 /** One change shown with an arrow (DS-04 FR 4, FR 14). Values are decimal strings with their sign. */
 export interface DeltaInput {
   /** The change of an amount; shown in whole units of its currency unless `digits` says otherwise. */

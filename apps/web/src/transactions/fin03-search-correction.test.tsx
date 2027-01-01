@@ -129,7 +129,7 @@ describe("FIN-03@poc FR 43: «Транзакції», a search with a typo", () 
     await type("Сільппо");
     await screen.findByText(/Показано результати для «Сільпо»/);
     act(() => screen.getByRole("checkbox", { name: "Вибрати сторінку" }).click());
-    const bar = () => screen.getByRole("toolbar", { name: "Дії з вибраними записами" });
+    const bar = () => screen.getByRole("toolbar", { name: "Дії з вибраним" });
     await act(async () =>
       within(bar())
         .getByRole("button", { name: /^Вибрати\sвсі\s2\sза\sфільтром$/ })

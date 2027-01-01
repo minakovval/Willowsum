@@ -16,8 +16,8 @@ export interface CardHeaderProps {
 }
 
 /**
- * DS-24@ui-base FR 1 (R1) card header: the title in sentence case (Е-1 2: capitals only for table headings and group
- * labels), one line, then two, then an ellipsis with the full text in a tooltip; the actions and «…» at the end.
+ * DS-24@ui-base FR 1 (R1) card header: the title in sentence case (nothing is written in capitals), one line, then two,
+ * then an ellipsis with the full text in a tooltip; the actions and «…» at the end.
  */
 export function CardHeader({ title, id, level = 2, actions, more }: CardHeaderProps) {
   const Heading = `h${level}` as "h2" | "h3";

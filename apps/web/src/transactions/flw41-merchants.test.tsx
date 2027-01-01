@@ -9,7 +9,7 @@ import type { DetailData } from "./detail.ts";
 
 /**
  * FLW-41@poc FR 1, FR 2 (BUD-14@poc FR 2, FR 3, AC1, AC16) in S-047 «Деталь транзакції»: the merchant with initials and
- * «Оригінальний опис: …»; «Перейменувати мерчанта», «Об'єднати з іншим», «Роз'єднати». The card with the fake API; synthetic data.
+ * «Оригінальний опис: …»; «Перейменувати отримувача / платника», «Об'єднати з іншим», «Роз'єднати». The card with the fake API; synthetic data.
  */
 const ACC = "00000000-0000-4000-8000-000000000001";
 const TX = "00000000-0000-4000-8000-0000000000aa";
@@ -102,9 +102,9 @@ vi.setConfig({ testTimeout: 20000 });
 
 /** Owner 2026-12-10: the pencil next to the name; the scope «В усіх» renames the merchant for the space. */
 async function renameDialog() {
-  fireEvent.click(await screen.findByRole("button", { name: "Змінити мерчанта" }));
-  const dialog = await screen.findByRole("dialog", { name: "Змінити мерчанта" });
-  fireEvent.click(await within(dialog).findByRole("radio", { name: /^В усіх/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Змінити отримувача" }));
+  const dialog = await screen.findByRole("dialog", { name: "Змінити отримувача" });
+  fireEvent.click(await within(dialog).findByRole("radio", { name: /^У всіх/ }));
   return dialog;
 }
 async function menuItem(name: string) {
@@ -140,13 +140,13 @@ describe("FLW-41@poc FR 1: the merchant and «Оригінальний опис�
     );
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("SILPO 1234"));
     fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
-    expect(screen.queryByRole("menuitem", { name: "Об’єднати мерчанта з іншим" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Об’єднати отримувача з іншим" })).toBeNull();
     expect(screen.queryByText(/Оригінальний опис/)).toBeNull();
   });
 });
 
-describe("FLW-41@poc FR 2: the pencil «Змінити мерчанта», «Об'єднати мерчанта з іншим», «Роз'єднати» in «…»", () => {
-  it("FLW-41@poc FR 2: «Перейменувати мерчанта» sends the new name for the space and the details show it with the original description unchanged (BUD-14@poc FR 3)", async () => {
+describe("FLW-41@poc FR 2: the pencil «Змінити отримувача», «Об'єднати мерчанта з іншим», «Роз'єднати» in «…»", () => {
+  it("FLW-41@poc FR 2: «Перейменувати отримувача / платника» sends the new name for the space and the details show it with the original description unchanged (BUD-14@poc FR 3)", async () => {
     const state: State = { name: "SILPO", original: "SILPO 1234", joined: false, channel: null };
     const fake = show(state, {
       [`PATCH /v1/merchants/${M1}`]: (c) => {
@@ -180,7 +180,7 @@ describe("FLW-41@poc FR 2: the pencil «Змінити мерчанта», «О�
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
     expect(await within(dialog).findByText(/Не вдалося виконати запит: причина на нашому боці/)).toBeTruthy();
-    expect(screen.getByRole("dialog", { name: "Змінити мерчанта" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Змінити отримувача" })).toBeTruthy();
   });
 
   it("FLW-41@poc FR 2: «Об'єднати з іншим» «Starbucks Coffee» — the merchant of the body joins the shown one, and «Роз'єднати» is offered (BUD-14@poc AC1)", async () => {
@@ -196,14 +196,14 @@ describe("FLW-41@poc FR 2: the pencil «Змінити мерчанта», «О�
         return { status: 200, body: merchant(M1, "Starbucks", "ST") };
       },
     });
-    fireEvent.click(await menuItem("Об’єднати мерчанта з іншим"));
+    fireEvent.click(await menuItem("Об’єднати отримувача з іншим"));
     const dialog = await screen.findByRole("dialog", { name: "Об’єднати «Starbucks» з…" });
     // The merchant itself is not offered.
     await within(dialog).findByText("Starbucks Coffee");
     expect(within(dialog).queryByText("Транзакцій: 3")).toBeNull();
     expect(within(dialog).getByText("Транзакцій: 18")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Об’єднати" }));
-    expect(await within(dialog).findByText("Оберіть мерчанта.")).toBeTruthy();
+    expect(await within(dialog).findByText("Оберіть отримувача / платника.")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("radio", { name: /Starbucks Coffee/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Об’єднати" }));
     await waitFor(() =>
@@ -233,6 +233,8 @@ describe("FLW-41@poc FR 2: the pencil «Змінити мерчанта», «О�
       { [`POST /v1/merchants/${M2}/unmerge`]: () => problem(403, "FORBIDDEN") },
     );
     fireEvent.click(await menuItem("Роз’єднати"));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/Не вдалося роз’єднати мерчантів/);
+    expect((await screen.findByRole("alert")).textContent).toMatch(
+      /Не вдалося роз’єднати отримувачів \/ платників/,
+    );
   });
 });

@@ -901,7 +901,7 @@ describe("BUD-06@poc FR 2: the budget's first period from the middle of a month"
       "#/planning/budget/compare?type=month&period=2026-10&base=previous",
     );
     await screen.findByRole("table", { name: "Витрати" });
-    expect(screen.getByText("Записів немає")).toBeTruthy();
+    expect(screen.getByText("Даних немає")).toBeTruthy();
     expect(screen.queryByRole("table", { name: "Доходи" })).toBeNull();
   });
 });

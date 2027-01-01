@@ -164,8 +164,8 @@ function page(world: World = {}) {
   return { api, state };
 }
 
-const bar = () => screen.getByRole("toolbar", { name: "Дії з вибраними записами" });
-const queryBar = () => screen.queryByRole("toolbar", { name: "Дії з вибраними записами" });
+const bar = () => screen.getByRole("toolbar", { name: "Дії з вибраним" });
+const queryBar = () => screen.queryByRole("toolbar", { name: "Дії з вибраним" });
 const box = (name: RegExp) => screen.getByRole("checkbox", { name });
 const all = () => screen.getByRole("checkbox", { name: /^Вибрати всі/ }) as HTMLInputElement;
 const action = (name: string) => {

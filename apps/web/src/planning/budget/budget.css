@@ -105,6 +105,14 @@
   text-align: start;
 }
 
+/* The button of a row has its own inner space; with more beside it a row «майже вичерпано · 99 %» or «перевитрата
+   менше 1 €» makes the table wider than its card at 1280 px. */
+.bud-table thead th:last-child,
+.bud-table .bud-menu,
+.bud-table .bud-group-add {
+  padding-inline-start: 0;
+}
+
 /* П-2 (redesign note 43, DS-08): the header row has a background instead of a line; label style 12/16, 500. */
 .bud-table thead th {
   background: var(--ws-surface-300);
@@ -113,7 +121,6 @@
   line-height: var(--ws-text-label-line);
   font-weight: var(--ws-text-label-weight);
   letter-spacing: var(--ws-text-label-tracking);
-  text-transform: uppercase;
 }
 
 .bud-group th {
@@ -175,8 +182,6 @@
   margin: 0;
   font-size: var(--ws-text-label-size);
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--ws-ink-muted);
 }
 
@@ -696,12 +701,12 @@
 }
 /* The field shows «1 234 567,89» with its currency in full. */
 .bud-limit-main .ws-field {
-  inline-size: calc(var(--ws-space-8) * 2 + var(--ws-space-7));
+  inline-size: calc(var(--ws-space-8) * 2 + var(--ws-space-6));
 }
 /* From 1280 px every row keeps the room of the open field, so no column moves when one opens; narrower, the 8-column card has no room to spare. */
 @media (min-width: 80rem) {
   .bud-limit-main {
-    min-inline-size: calc(var(--ws-space-8) * 2 + var(--ws-space-7));
+    min-inline-size: calc(var(--ws-space-8) * 2 + var(--ws-space-6));
   }
 }
 .bud-limit-cell .ws-card-filter-reset {

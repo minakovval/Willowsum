@@ -25,11 +25,11 @@ describe("DS-08@poc П-2: the card «Категорії»", () => {
     expect(rule(budget, ".bud-group th")).toMatch(/font-size: var\(--ws-text-body-sm-size\)/);
   });
 
-  it("DS-08@poc business rule 3: the header row is on a background in the label style (12/16, 500, upper case) and the rows have no lines", () => {
+  it("DS-08@poc business rule 3: the header row is on a background in the label style (12/16, 500, sentence case) and the rows have no lines", () => {
     const head = rule(budget, ".bud-table thead th");
     expect(head).toMatch(/background: var\(--ws-surface-300\)/);
     expect(head).toMatch(/font-weight: var\(--ws-text-label-weight\)/);
-    expect(head).toMatch(/text-transform: uppercase/);
+    expect(head).not.toMatch(/text-transform/);
     expect(rule(budget, ".bud-table th,\n.bud-table td")).not.toMatch(/border-block-end/);
   });
 

@@ -55,13 +55,13 @@ function Bar({ onApplied = () => {} }: { onApplied?: (accounts: string[], type: 
         </FilterRow>
         <FilterRow
           label="Тип"
-          summary={draft.type.length ? "Списання" : "Списання і надходження"}
+          summary={draft.type.length ? "Списання" : "Витрати і надходження"}
           unset={draft.type.length === 0}
         >
           <FilterChecks
             label="Тип"
             multiple={false}
-            anyLabel="Списання і надходження"
+            anyLabel="Витрати і надходження"
             options={[
               { value: "out", label: "Списання" },
               { value: "in", label: "Надходження" },

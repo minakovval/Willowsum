@@ -531,14 +531,14 @@ describe("BUD-02@poc: the base of the wizard is the last months with data", () =
   it.each([
     [
       { reason: "uncategorized", count: 42 },
-      "Операції є, але 42 з них без категорії.",
+      "Транзакції є, але 42 з них без категорії.",
       "Призначити категорії",
       "#/money/transactions/review",
     ],
-    [{ reason: "no-transactions", count: 0 }, "Операцій ще немає.", "Імпортувати виписки", "#/import"],
+    [{ reason: "no-transactions", count: 0 }, "Транзакцій ще немає.", "Імпортувати виписки", "#/import"],
     [
       { reason: "too-few-months", count: 0 },
-      "повних місяців з операціями ще немає",
+      "повних місяців з транзакціями ще немає",
       "Імпортувати виписки",
       "#/import",
     ],

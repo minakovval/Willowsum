@@ -420,7 +420,7 @@ describe("FIN-03@poc c): the table of «Транзакції» (S-046)", () => {
     expect(salary.closest("tr")!.querySelector(".ws-tx-cell-type")?.textContent).toBe("дохід");
   });
 
-  it("FIN-03@poc FR 13: the name of a record is the counterparty, else the bank's description as it is, «Без контрагента» only when both are empty; the type is no label under the amount", async () => {
+  it("FIN-03@poc FR 13: the name of a record is the counterparty, else the bank's description as it is, «Без отримувача / платника» only when both are empty; the type is no label under the amount", async () => {
     const rows = [
       tx(3, { counterparty: "ФОП Коваленко О. В.", bankDescription: "FOP KOVALENKO" }),
       tx(4, { counterparty: null, bankDescription: "NOVA POSHTA 1724" }),
@@ -431,8 +431,8 @@ describe("FIN-03@poc c): the table of «Транзакції» (S-046)", () => {
     await screen.findByRole("link", { name: /^ФОП Коваленко О\. В\.,/ });
     expect(screen.getByRole("link", { name: /^NOVA POSHTA 1724,/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /^Переказ з картки 5375…4411,/ })).toBeTruthy();
-    const empty = screen.getByRole("link", { name: /^Без контрагента,/ });
-    expect(screen.getAllByRole("link", { name: /^Без контрагента,/ })).toHaveLength(1);
+    const empty = screen.getByRole("link", { name: /^Без отримувача \/ платника,/ });
+    expect(screen.getAllByRole("link", { name: /^Без отримувача \/ платника,/ })).toHaveLength(1);
     // The type is the cell of its own column; the amount cell only holds the card-form copy, hidden from readers.
     const row = empty.closest<HTMLElement>("tr")!;
     expect(row.querySelector(".ws-tx-cell-type")?.textContent).toBe("витрата");
@@ -753,7 +753,7 @@ describe("FIN-03@poc c): header, tabs and toolbar", () => {
 });
 
 describe("FIN-03@poc c): the totals and the states of the list", () => {
-  it("DAT-01@poc FR 12: «Надходження», «Списання», «Різниця» in the profile currency with signs; converted totals say so, approximate ones say «приблизно» and how many went at the nearest rate, partial ones «без N записів: немає курсу»", async () => {
+  it("DAT-01@poc FR 12: «Надходження», «Списання», «Різниця» in the profile currency with signs; converted totals say so, approximate ones say «приблизно» and how many went at the nearest rate, partial ones «без N транзакцій: немає курсу»", async () => {
     const summary = {
       currency: "EUR",
       income: total("3400.00", { converted: true }),
@@ -770,7 +770,7 @@ describe("FIN-03@poc c): the totals and the states of the list", () => {
     await loaded();
     const totals = screen.getByRole("group", { name: "Підсумки списку" });
     expect(plain(totals.textContent)).toBe(
-      "Надходження +3 400,00 €Списання −165,00 €Різниця +3 235,00 €конвертовано · у EUR за курсом на дату операціїприблизно · 1 транзакція за найближчим курсом · без 2 записів: немає курсу",
+      "Надходження +3 400,00 €Витрати −165,00 €Різниця +3 235,00 €конвертовано · у EUR за курсом на дату транзакціїприблизно · 1 транзакція за найближчим курсом · без 2 транзакцій: немає курсу",
     );
   });
 
@@ -781,7 +781,7 @@ describe("FIN-03@poc c): the totals and the states of the list", () => {
     await loaded();
     const totals = screen.getByRole("group", { name: "Підсумки списку" });
     expect(totals.textContent).not.toMatch(/€/);
-    expect(plain(totals.textContent)).toContain("без 1 запису: немає курсу");
+    expect(plain(totals.textContent)).toContain("без 1 транзакції: немає курсу");
   });
 
   it("GRID-02@main-flows FR 1, FLW-19@main-flows AC1, FIN-03@main-flows AC1, FIN-03@poc AC19: a space without transactions — «Транзакцій ще немає» with «Додати дані з файлів» and «Додати вручну», which opens «Нова транзакція»", async () => {

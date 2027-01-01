@@ -108,7 +108,7 @@ test("IMP-03@poc FR 32, FR 33, FR 34: bulk actions of «Пропозиції» a
 
     await tick(p, /500,00/);
     await tick(p, /46,00/);
-    const bar = p.getByRole("toolbar", { name: "Дії з вибраними записами" }).locator("..");
+    const bar = p.getByRole("toolbar", { name: "Дії з вибраним" }).locator("..");
     await expect(p.locator(".ws-selection-count")).toHaveText("Вибрано 2");
     await expect(bar).toContainText(/Сума\s546,00\s€/);
     // The square starts where the card's text starts, a gap from the title as in «Вибрати всі»; its target is 44 px.

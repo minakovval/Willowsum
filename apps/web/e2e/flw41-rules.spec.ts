@@ -93,7 +93,7 @@ test("FLW-41@poc FR 4, FLW-41@poc FR 5: the dialog has conditions (field, operat
   const dialog = p.getByRole("dialog", { name: "Правило категорії" });
   await expect(dialog.getByRole("group", { name: /Умови/ })).toBeVisible();
   await expect(dialog.getByLabel("Поле").locator("option").filter({ hasNotText: "Оберіть" })).toHaveText([
-    "Мерчант",
+    "Отримувач / платник",
     "Опис",
     "Сума",
     "Рахунок",

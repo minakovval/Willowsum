@@ -110,7 +110,6 @@ const typeClass = (name: string, s: TypeStyle): string =>
     `  line-height: ${cssVar(`text-${name}-line`)};`,
     `  font-weight: ${cssVar(`text-${name}-weight`)};`,
     `  letter-spacing: ${cssVar(`text-${name}-tracking`)};`,
-    ...(s.uppercase ? ["  text-transform: uppercase;"] : []),
     ...(s.tabularNumbers ? ["  font-variant-numeric: tabular-nums;"] : []),
     "}",
   ].join("\n");
