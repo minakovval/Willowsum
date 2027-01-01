@@ -44,20 +44,22 @@ test("IMP-06@main-flows FR 1, IMP-08@main-flows FR 3: the editor shows the detec
         const item = items.nth(i);
         const letter = (await item.locator(".imr-reading-letter").innerText()).trim();
         const text = (await item.locator(".imr-reading-role").innerText()).trim();
-        const select = page.getByRole("combobox", { name: `Роль колонки ${letter}` });
-        const label = await select.evaluate((el: HTMLSelectElement) => el.options[el.selectedIndex]!.text);
+        const select = page.getByRole("button", { name: new RegExp(`^Роль колонки ${letter} `) });
+        const label = await select.locator(".ws-select-value").innerText();
         expect(label, `column ${letter}`).toBe(
           text.startsWith("Частина дати") ? `${text} (визначила система)` : text,
         );
       }
     };
     await agree();
-    await expect(page.getByRole("combobox", { name: "Роль колонки E" })).toHaveValue("date");
+    await expect(page.getByRole("button", { name: "Роль колонки E Дата", exact: true })).toBeVisible();
     await expect(reading.getByText("Operation amount")).toBeVisible();
     // «Сума в валюті картки» is the amount, «Operation amount» — the amount of the purchase beside it.
-    await expect(page.getByRole("combobox", { name: "Роль колонки N" })).toHaveValue("amount");
-    await expect(page.getByRole("combobox", { name: "Роль колонки P" })).toHaveValue("original-amount");
-    await expect(page.getByRole("combobox", { name: "Роль колонки L" })).toHaveValue("account");
+    await expect(page.getByRole("button", { name: "Роль колонки N Сума", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Роль колонки P Оригінальна сума", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Роль колонки L Рахунок", exact: true })).toBeVisible();
 
     const unread = page.getByTestId("unread-rows");
     await expect(unread).toContainText(
@@ -66,7 +68,8 @@ test("IMP-06@main-flows FR 1, IMP-08@main-flows FR 3: the editor shows the detec
     await expect(unread.getByText(/Рядок \d+ — немає суми/).first()).toBeVisible();
 
     // A change of a role is the person's choice and reads the file again.
-    await page.getByRole("combobox", { name: "Роль колонки G" }).selectOption("note");
+    await page.getByRole("button", { name: /^Роль колонки G / }).click();
+    await page.getByRole("option", { name: "Нотатка", exact: true }).click();
     const itemG = reading.locator("li", { has: page.getByText("G", { exact: true }) });
     await expect(itemG.getByText("Нотатка")).toBeVisible({ timeout: 25_000 });
     await expect(itemG.getByText("ваш вибір")).toBeVisible();

@@ -1,4 +1,5 @@
 // Public interface of the categorization module (ARC-01 FR 2). Other modules import only this file.
+import { placesReader } from "./adapters/places.ts";
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import type { EventSubscription, WorkerQueue } from "../../platform/queue/index.ts";
@@ -298,10 +299,13 @@ export function categorizationRulePorts(deps: {
     readonly flagging: OneSidedFlagging;
     readonly enabled: (householdId: string) => Promise<boolean>;
   };
+  /** BUD-14@main-flows FR 11: the directory of the base of places (`WS_PLACES_DIR`); absent — nothing is looked up. */
+  readonly placesDir?: string;
 }): CategorizationRulePorts {
   const transfers = deps.transfers;
   return {
     ...(deps.tags ? { tags: deps.tags } : {}),
+    ...(deps.placesDir !== undefined ? { places: placesReader(deps.placesDir) } : {}),
     ...(transfers
       ? {
           transfers: {

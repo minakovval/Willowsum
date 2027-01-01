@@ -2153,6 +2153,11 @@ code {
   min-width: 0;
 }
 
+.tx-month-category {
+  flex: 1;
+  min-width: 0;
+}
+
 .tx-part-amount {
   position: relative;
   flex: none;

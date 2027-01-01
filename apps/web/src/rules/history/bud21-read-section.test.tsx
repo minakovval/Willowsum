@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { CATALOGUES, I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import type { Recognition } from "./api.ts";
@@ -290,5 +290,18 @@ describe("BUD-21@poc FR 31: a value of the operation-type column the system plac
     expect(item.textContent).toContain("Вибір системи: за знаком суми");
     const byWord = screen.getByRole("combobox", { name: /Витрата/ }).closest(".hist-kind") as HTMLElement;
     expect(byWord.textContent).not.toContain("за знаком суми");
+  });
+});
+
+describe("BUD-21@poc FR 4: the technical details of the file", () => {
+  it("BUD-21@poc FR 4: «Кодування», «Роздільник» and the header row are behind «Технічні подробиці файлу», closed at first", () => {
+    const region = showRead();
+    expect(within(region).queryByText(/Кодування: UTF-8/)).toBeNull();
+    fireEvent.click(within(region).getByRole("button", { name: "Технічні подробиці файлу" }));
+    expect(within(region).getByText(/Кодування: UTF-8/)).toBeTruthy();
+  });
+
+  it("BUD-21@poc FR 5: a word of the examples table is never broken to fit a column", () => {
+    expect(stylesheet).toMatch(/\.hist-table \.hist-wrap \{[^}]*overflow-wrap: normal;/);
   });
 });

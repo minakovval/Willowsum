@@ -62,7 +62,8 @@ test("IMP-09@poc AC5: read wrongly → fixed in the editor → saved as a templa
     await expect(page.getByRole("heading", { level: 1, name: "Правила розбору" })).toBeVisible({
       timeout: 25_000,
     });
-    await page.getByRole("combobox", { name: "Роль колонки B" }).selectOption("amount");
+    await page.getByRole("button", { name: /^Роль колонки B / }).click();
+    await page.getByRole("option", { name: "Сума", exact: true }).click();
     await page.getByRole("button", { name: "Зберегти як шаблон" }).click();
     const dialog = page.getByRole("dialog", { name: "Зберегти як шаблон" });
     await dialog.getByRole("textbox", { name: /Назва шаблону/ }).fill("Синтетичний банк, CSV");
