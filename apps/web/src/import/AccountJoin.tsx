@@ -1,3 +1,4 @@
+import { shortFileName } from "@willowsum/domain-kernel";
 import { formatDate, useI18n, type MessageKey } from "@willowsum/i18n";
 import { Banner, Button, Disclosure } from "@willowsum/ui";
 import type { AccountRow } from "./accountsApi.ts";
@@ -104,7 +105,9 @@ export function JoinedNote({
             panel={
               <ul className="imp-acc-files imp-note">
                 {known.map((f) => (
-                  <li key={f.id}>{f.period ? `${f.name} · ${days(f.period)}` : f.name}</li>
+                  <li key={f.id}>
+                    {f.period ? `${shortFileName(f.name)} · ${days(f.period)}` : shortFileName(f.name)}
+                  </li>
                 ))}
               </ul>
             }

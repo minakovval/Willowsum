@@ -1,3 +1,4 @@
+import { shortFileName } from "@willowsum/domain-kernel";
 import { createHash } from "node:crypto";
 import { FILE_LIMITS, reject } from "../domain/index.ts";
 import { signLink, verifyLink, type LinkKey } from "./signed-link.ts";
@@ -104,17 +105,23 @@ export interface StoreRequest {
 }
 
 const FILE_NAME_MAX = 255;
+// Far beyond what is kept, so a number is shortened before the cut; it bounds the work on a name of any length.
+const FILE_NAME_READ_MAX = 1000;
 /** IMP-01@import FR 16: archives one process holds unpacked at once; a further one is refused (429) once unpacked. */
 export const OPEN_ARCHIVES_MAX = 2;
 
-/** A file name safe to keep: one line, no path, at most 255 characters; «file» when nothing is left. */
+/**
+ * A file name safe to keep: one line, no path, no full account or card number (ENG-05@engine AC 15), at most 255
+ * characters; «file» when nothing is left.
+ */
 export function cleanFileName(name: string): string {
   const base = name.normalize("NFC").split(/[\\/]/).pop() ?? "";
   const clean = [
     // eslint-disable-next-line no-control-regex -- control characters are what this removes
     ...base.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069"]/g, "").trim(),
   ];
-  return clean.length === 0 ? "file" : clean.slice(0, FILE_NAME_MAX).join("");
+  if (clean.length === 0) return "file";
+  return [...shortFileName(clean.slice(0, FILE_NAME_READ_MAX).join(""))].slice(0, FILE_NAME_MAX).join("");
 }
 
 function objectKey(householdId: string, fileId: string): string {

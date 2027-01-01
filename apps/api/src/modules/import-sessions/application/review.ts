@@ -10,7 +10,7 @@ import {
 } from "../../file-parsers/index.ts";
 import { isCurrencyAcceptedOn, isCurrencyCode } from "@willowsum/domain-kernel";
 import type { FileChecks } from "./account-balances.ts";
-import { filledAfterGroup, keptHeader, withFilledSigns } from "./fill-amount.ts";
+import { filledAfterGroup, isKeptHeader, keptHeader, withFilledSigns } from "./fill-amount.ts";
 import { typedRows, checkedFields, type RowFacts, type RowFields } from "./typed-fields.ts";
 import { createdAccountId, OWN_ACCOUNT } from "./account-ids.ts";
 import { categoryKey, cutLabel } from "./category-ids.ts";
@@ -483,8 +483,10 @@ export function checkDecision(
       if (column === null) return { kind, fileId, column: null, currency: null };
       const rows = eventRows?.get(fileId);
       const offered = !rows || !("get" in rows) ? [] : offeredBy(rows, column);
-      const header = offered[0] && keptHeader(offered[0][1].header);
-      if (header === undefined || (d.header !== undefined && d.header !== header)) return refuse();
+      const printed = offered[0]?.[1].header;
+      if (printed === undefined || (d.header !== undefined && !isKeptHeader(d.header, printed)))
+        return refuse();
+      const header = keptHeader(printed);
       if (
         currency === null ||
         !isCurrencyCode(currency) ||

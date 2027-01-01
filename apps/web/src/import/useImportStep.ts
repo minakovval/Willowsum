@@ -1,3 +1,4 @@
+import { shortFileName } from "@willowsum/domain-kernel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import {
@@ -53,15 +54,18 @@ function withoutRow(
   files: BatchDetail["fileList"],
   known: ReadonlySet<string>,
 ): ReadonlySet<string> {
-  const names = files.filter((f) => !known.has(f.id)).map((f) => f.fileName.normalize("NFC"));
+  const names = files.filter((f) => !known.has(f.id)).map((f) => asKept(f.fileName));
   const out = new Set<string>();
   for (const l of sent) {
-    const at = names.indexOf(l.name.normalize("NFC"));
+    const at = names.indexOf(asKept(l.name));
     if (at < 0) out.add(l.key);
     else names.splice(at, 1);
   }
   return out;
 }
+
+/** A file's name as the server answers it: no full account or card number (ENG-05@engine AC 15). */
+const asKept = (name: string): string => shortFileName(name.normalize("NFC"));
 
 const supportOf = (o: Failure): string | undefined => (o.kind === "problem" ? o.supportId : undefined);
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -482,7 +486,7 @@ export function useImportStep(
             }),
           );
           const same = b.data.fileList.find(
-            (f) => !known.current.has(f.id) && f.fileName.normalize("NFC") === row.name.normalize("NFC"),
+            (f) => !known.current.has(f.id) && asKept(f.fileName) === asKept(row.name),
           );
           return { reread: unkept.has(row.key) ? row.key : (same?.id ?? "") };
         }
