@@ -1282,6 +1282,9 @@ export const uk = {
   "planning.budget.wizard.period.mid.other":
     "Ви починаєте посеред періоду: сьогодні {day} {month}, до кінця місяця {left} дня з {all}. Як порахувати перший період?",
   "planning.budget.wizard.period.mid.label": "Ви починаєте посеред періоду",
+  "planning.budget.wizard.period.lastDay":
+    "Сьогодні {day} {month}, останній день місяця. З якого дня рахувати бюджет?",
+  "planning.budget.wizard.period.lastDay.label": "З якого дня рахувати бюджет",
   "planning.budget.wizard.period.choose": "Оберіть, як порахувати перший період",
   "planning.budget.wizard.start.period": "З 1 {month}",
   "planning.budget.wizard.start.period.body":
@@ -1289,7 +1292,9 @@ export const uk = {
   "planning.budget.wizard.start.next": "З наступного місяця ({next})",
   "planning.budget.wizard.start.next.body": "{month} не рахується.",
   "planning.budget.wizard.start.proportional": "Пропорційно на {from}–{to} {month} ({left}/{all})",
-  "planning.budget.wizard.start.proportionalDay": "Пропорційно на {to} {month} ({left}/{all})",
+  "planning.budget.wizard.start.proportionalDay": "Лише {to} {month}",
+  "planning.budget.wizard.start.proportionalDay.body":
+    "Ліміти, план доходу й заощадження порахуємо за один день. З наступного місяця повні суми.",
   "planning.budget.wizard.start.proportional.body":
     "Ліміти, план доходу і заощадження × {left}/{all}. З наступного місяця — повні суми.",
   "planning.budget.wizard.limits.title": "Ліміти категорій",

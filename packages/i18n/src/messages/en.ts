@@ -1291,6 +1291,9 @@ export const en: Messages = {
   "planning.budget.wizard.period.mid.other":
     "You are starting mid-period: today is {month} {day}, {left} days of {all} are left this month. How should the first period be counted?",
   "planning.budget.wizard.period.mid.label": "You are starting mid-period",
+  "planning.budget.wizard.period.lastDay":
+    "Today is {month} {day}, the last day of the month. From which day should the budget be counted?",
+  "planning.budget.wizard.period.lastDay.label": "From which day to count the budget",
   "planning.budget.wizard.period.choose": "Choose how to count the first period",
   "planning.budget.wizard.start.period": "From {month} 1",
   "planning.budget.wizard.start.period.body":
@@ -1298,7 +1301,9 @@ export const en: Messages = {
   "planning.budget.wizard.start.next": "From next month ({next})",
   "planning.budget.wizard.start.next.body": "{month} is not counted.",
   "planning.budget.wizard.start.proportional": "Pro rata for {month} {from}–{to} ({left}/{all})",
-  "planning.budget.wizard.start.proportionalDay": "Pro rata for {month} {to} ({left}/{all})",
+  "planning.budget.wizard.start.proportionalDay": "{month} {to} only",
+  "planning.budget.wizard.start.proportionalDay.body":
+    "Limits, income plan and savings are counted for one day. From next month, the full amounts.",
   "planning.budget.wizard.start.proportional.body":
     "Limits, income plan and savings × {left}/{all}. From next month — the full amounts.",
   "planning.budget.wizard.limits.title": "Category limits",
