@@ -4,7 +4,9 @@
   min-inline-size: 0;
 }
 
-/* The breakdown opens under the heading, from the card's left edge (as on the board), not from the «›» button. */
+/* The breakdown opens under the heading, from the card's left edge (as on the board), not from the «›» button. Where
+   the card is in the right column (`.plan-span-4` of planning.css) it lines up with the right edge and opens to the
+   left, or it would run past the window. */
 .bud-spend-head {
   position: relative;
   display: grid;
@@ -12,6 +14,12 @@
 
 .bud-spend-head .ws-popover-host {
   position: static;
+}
+
+@media (min-width: 1024px) {
+  .bud-spend-head .ws-popover {
+    inset-inline: auto 0;
+  }
 }
 
 .bud-spend-head > div,
@@ -110,8 +118,16 @@
 .bud-spend-break {
   display: grid;
   gap: var(--ws-space-3);
-  inline-size: min(calc(var(--ws-space-6) * 14), 90vw);
-  max-block-size: 70vh;
+  /* The box clips what leaves it: the inner room keeps the focus rings and hit areas of its edge controls whole, and
+     the negative margin leaves the content where it was. */
+  margin: calc(-1 * var(--ws-space-2));
+  padding: var(--ws-space-2);
+  inline-size: calc(min(calc(var(--ws-space-6) * 14), 90vw) + 2 * var(--ws-space-2));
+  /* Down to the window's edge (`Popover`) less its own padding and border: a scroll of the page would close it. */
+  max-block-size: max(
+    calc(var(--ws-space-8) * 3),
+    min(70vh, calc(var(--ws-popover-room, 100vh) - 2 * (var(--ws-space-4) - var(--ws-space-2)) - 2px))
+  );
   overflow-y: auto;
 }
 
@@ -200,7 +216,13 @@
 /* BUD-03@poc AC14: the choice of a category for a payment without one, inside the warning of the breakdown. */
 .bud-spend-nocat {
   display: grid;
-  justify-items: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--ws-space-2);
+  inline-size: 100%;
   margin-block-start: var(--ws-space-2);
+}
+
+/* The field keeps one width whatever is chosen; the button keeps its own. */
+.bud-spend-nocat > .ws-button {
+  justify-self: start;
 }

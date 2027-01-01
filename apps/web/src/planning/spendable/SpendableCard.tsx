@@ -320,7 +320,8 @@ function Breakdown({
   };
 
   return (
-    <div className="bud-spend-break">
+    // `data-panel-layer`: the open list of the category choice is a layer, not cut by this scrolling box (CMP-03).
+    <div className="bud-spend-break" data-panel-layer="">
       <div className="bud-spend-break-head">
         <h3 ref={heading} tabIndex={-1} className="ws-text-heading-3 bud-card-title">
           {t("planning.spend.breakdown.title")}

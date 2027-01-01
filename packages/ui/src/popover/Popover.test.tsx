@@ -46,6 +46,18 @@ describe("CMP-61@poc Popover", () => {
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Сума" }));
   });
 
+  it("CMP-61@poc: tells its content the room left down to the window's edge", () => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+      top: 396,
+      bottom: 500,
+      height: 104,
+    } as DOMRect);
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(800);
+    render(<Case />);
+    fireEvent.click(screen.getByRole("button", { name: "Внести" }));
+    expect(screen.getByRole("dialog").style.getPropertyValue("--ws-popover-room")).toBe("396px");
+  });
+
   it("CMP-61@poc AC8: Esc closes the popover and focus returns to the button", () => {
     render(<Case />);
     const button = screen.getByRole("button", { name: "Внести" });
