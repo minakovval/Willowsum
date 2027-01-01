@@ -252,7 +252,7 @@ fi
 # 4. Delivery (ADR-0016, variant (а)): the application project, the one delivery script and the fetcher that starts it.
 #    The server looks into its delivery bucket itself (willowsum-fetch-release.timer, about every minute) and runs
 #    only a release signed by the owner's run of delivery.yml. The Run Command user (ocarun) has no delivery rule any
-#    more (the weekly restore drill has its own, backup/setup-backup.sh), is not in the docker group (equal to root) and
+#    more (the weekly restore drill is a timer, backup/setup-backup.sh), is not in the docker group (equal to root) and
 #    cannot reach the instance metadata. The app is started only by the delivery script, never here.
 log "delivery script and application project"
 command -v jq >/dev/null 2>&1 || apt-get install -y -qq jq >/dev/null
@@ -286,7 +286,7 @@ if id -u ocarun >/dev/null 2>&1; then
     printf 'WARNING: another sudoers rule lets ocarun run everything. Not changed here: remove it by hand.\n' >&2
   fi
 else
-  log "no Run Command user yet (plugin off): run this script again after enabling it (browser-task-12)"
+  log "no Run Command user (plugin off): nothing to restrict"
 fi
 
 # 5. Checks that only read: SSH stays key-only (set by the image; this script does not change it), proxy is up.

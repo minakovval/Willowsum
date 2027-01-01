@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Weekly check that the latest copy can be restored (release cloud C7a; CICD-07@cloud FR 3, NFR-16@cloud FR 6, FR 8).
-# Installed by setup-backup.sh as /opt/willowsum/restore-drill; the Run Command user may run it with no arguments only
-# (sudoers, setup-backup.sh). There is no staging (Q-068 «а»): the throwaway environment is one container and one folder
+# Installed by setup-backup.sh as /opt/willowsum/restore-drill; started as root, with no arguments, by the server's own
+# weekly timer (willowsum-restore-drill.timer). Without WS_DRILL_IMAGE the drill is switched off. There is no staging (Q-068 «а»): the throwaway environment is one container and one folder
 # on this same server, part of production. Steps:
 #   1. an environment left by an earlier run older than 6 hours is destroyed and the owner gets the letter (kind `drill`);
 #   2. the drill image, when the server does not hold it, is pulled by digest (drill-image-pull: the delivery's login with
@@ -41,6 +41,7 @@ now() { echo "${WS_DRILL_NOW:-$(date +%s)}"; }
 [ "$(value WS_BACKUP_ENABLED)" = 1 ] || { log "WS_BACKUP_ENABLED is not 1: copies are off"; exit 0; }
 bucket="$(value WS_BACKUP_BUCKET)"; region="$(value WS_BACKUP_REGION)"; namespace="$(value WS_BACKUP_NAMESPACE)"
 image="$(value WS_DRILL_IMAGE)"; db="$(value WS_DRILL_DB)"; db="${db:-willowsum}"
+[ -n "$image" ] || { log "WS_DRILL_IMAGE is not set: the drill is switched off"; exit 0; }
 [[ "$bucket" =~ ^[A-Za-z0-9._-]+$ ]] || die "WS_BACKUP_BUCKET is not a bucket name"
 [[ "$region" =~ ^eu-[a-z]+-[0-9]+$ ]] || die "WS_BACKUP_REGION must be an EU region (eu-*)"
 [[ "$namespace" =~ ^[a-z0-9]+$ ]] || die "WS_BACKUP_NAMESPACE is not set"
@@ -80,7 +81,7 @@ finish() {
     extra="$extra destroyed=no"
   fi
   [ "$rc" -eq 0 ] || result=failed
-  # One line, fixed form, numbers and fixed words only: the Run Command output and the journal read it.
+  # One line, fixed form, numbers and fixed words only: the journal and the result file.
   line="$(date -u +%Y-%m-%dT%H:%M:%SZ) result=$result step=$step$extra"
   printf '%s\n' "$line" >"$state/last-result.tmp" && mv -f "$state/last-result.tmp" "$state/last-result"
   # The time of the last good drill (epoch seconds): backup-health alarms when it is older than 8 days (CICD-07 FR 3).
@@ -99,6 +100,7 @@ finish() {
   exit "$rc"
 }
 trap finish EXIT
+trap 'exit 143' HUP INT TERM # a stop or the time limit of the unit: a failed run, cleaned up by finish
 
 # 1. Leftovers of an earlier run: destroyed in any case; older than 6 hours is an alarm; one that cannot be destroyed
 #    fails the run after the letter.

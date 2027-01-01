@@ -79,7 +79,7 @@
 
 ### Крок 7. `tofu apply` (лише власник)
 
-Власник локально в `infra/start-owner`: у `secrets.auto.tfvars` (поза git) задає `delivery_group = "'Default'/'willowsum-deploy'"`, робить `tofu plan -var-file=env/production.tfvars` — очікуване: create `oci_objectstorage_bucket.delivery` і його правило життєвого циклу; `oci_identity_policy.delivery` — create (або update in-place: два оператори на відро замість Run Command); update in-place `oci_identity_policy.server` (три оператори на відро доставки); `oci_identity_policy.run_command_target` — лише для групи перевірки (update in-place, а без `drill_group` — destroy саме цієї політики); будь-який інший replace чи destroy — зупинитися. Потім `tofu apply`.
+Власник локально в `infra/start-owner`: у `secrets.auto.tfvars` (поза git) задає `delivery_group = "'Default'/'willowsum-deploy'"`, робить `tofu plan -var-file=env/production.tfvars` — очікуване: create `oci_objectstorage_bucket.delivery` і його правило життєвого циклу; `oci_identity_policy.delivery` — create (або update in-place: два оператори на відро замість Run Command); update in-place `oci_identity_policy.server` (три оператори на відро доставки); `oci_identity_policy.run_command_target` і `drill` у коді більше немає (тижнева перевірка йде за таймером сервера): destroy, лише якщо вони були створені; будь-який інший replace чи destroy — зупинитися. Потім `tofu apply`.
 
 ### Крок 8. Сервер (лише власник, у своєму сеансі SSH)
 

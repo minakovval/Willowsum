@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { REPO_ROOT } from '../lib/hcl.mjs';
 
@@ -65,31 +65,30 @@ function sandbox({ enabled = '1', image = IMAGE } = {}) {
     'backup.env',
     `WS_BACKUP_ENABLED=${enabled}\nWS_BACKUP_BUCKET=willowsum-production-backups\nWS_BACKUP_REGION=eu-madrid-3\nWS_BACKUP_NAMESPACE=synthns\nWS_DRILL_IMAGE=${image}\n`,
   );
-  const run = (extra = {}) =>
-    spawnSync('bash', [DRILL], {
-      encoding: 'utf8',
-      env: {
-        PATH: `${path.join(root, 'bin')}:${process.env.PATH}`,
-        WS_BACKUP_ENV: path.join(root, 'backup.env'),
-        WS_DRILL_STATE: path.join(root, 'state'),
-        WS_RCLONE: path.join(root, 'bin/rclone'),
-        WS_ALERT_SEND: path.join(root, 'alert-send'),
-        WS_DRILL_INSIDE: path.join(root, 'inside'),
-        WS_DRILL_CIPHER: path.join(root, 'cipher.conf'),
-        WS_APP_DIR: root,
-        WS_DRILL_PULL: path.join(REPO_ROOT, 'infra/server/backup/drill-image-pull'),
-        WS_REGISTRY_LIB: path.join(REPO_ROOT, 'infra/server/registry-login.sh'),
-        WS_DRILL_PGRUN: '',
-        WS_DRILL_NOW: String(NOW),
-        FAKE_LOG: path.join(root, 'log'),
-        FAKE_VOL: path.join(root, 'vol'),
-        ...extra,
-      },
-    });
+  const env = (extra) => ({
+    PATH: `${path.join(root, 'bin')}:${process.env.PATH}`,
+    WS_BACKUP_ENV: path.join(root, 'backup.env'),
+    WS_DRILL_STATE: path.join(root, 'state'),
+    WS_RCLONE: path.join(root, 'bin/rclone'),
+    WS_ALERT_SEND: path.join(root, 'alert-send'),
+    WS_DRILL_INSIDE: path.join(root, 'inside'),
+    WS_DRILL_CIPHER: path.join(root, 'cipher.conf'),
+    WS_APP_DIR: root,
+    WS_DRILL_PULL: path.join(REPO_ROOT, 'infra/server/backup/drill-image-pull'),
+    WS_REGISTRY_LIB: path.join(REPO_ROOT, 'infra/server/registry-login.sh'),
+    WS_DRILL_PGRUN: '',
+    WS_DRILL_NOW: String(NOW),
+    FAKE_LOG: path.join(root, 'log'),
+    FAKE_VOL: path.join(root, 'vol'),
+    ...extra,
+  });
+  const run = (extra = {}) => spawnSync('bash', [DRILL], { encoding: 'utf8', env: env(extra) });
+  // in its own process group, so that it can be stopped as systemd stops a unit
+  const start = (extra) => spawn('bash', [DRILL], { detached: true, stdio: 'ignore', env: env(extra) });
   const log = () => (fs.existsSync(path.join(root, 'log')) ? fs.readFileSync(path.join(root, 'log'), 'utf8').trim().split('\n') : []);
   const left = () => fs.readdirSync(path.join(root, 'state')).filter((n) => n.startsWith('drill-'));
   const last = () => fs.readFileSync(path.join(root, 'state/last-result'), 'utf8').trim();
-  return { root, w, run, log, left, last };
+  return { root, w, run, start, log, left, last };
 }
 
 test('CICD-07@cloud FR 3: a good drill restores the latest copy, checks the ledger and writes the actual RPO and RTO', () => {
@@ -167,11 +166,33 @@ test('NFR-16@cloud FR 8: restored counts are compared with the live counts up to
 });
 
 test('NFR-16@cloud FR 6: the restore uses the pinned image only, the drill refuses a tag', () => {
-  for (const image of ['postgres:16', 'example.invalid/pg@sha256:abc', '']) {
+  for (const image of ['postgres:16', 'example.invalid/pg@sha256:abc']) {
     const r = sandbox({ image }).run();
     assert.equal(r.status, 1, image);
     assert.match(r.stderr, /pinned by digest/);
   }
+});
+
+test('CICD-07@cloud FR 3: without WS_DRILL_IMAGE the drill is switched off: exit 0, no call, no letter, no result', () => {
+  const s = sandbox({ image: '' });
+  const r = s.run();
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /switched off/);
+  assert.deepEqual(s.log(), []);
+  assert.ok(!fs.existsSync(path.join(s.root, 'state/last-result')));
+});
+
+test('CICD-07@cloud FR 3: a drill stopped by the time limit of its unit is a failed one: cleaned up, with its letter', async () => {
+  const s = sandbox();
+  const child = s.start({ FAKE_RESTORE_SLEEP: '30' });
+  const done = new Promise((resolve) => child.on('exit', resolve));
+  const vol = path.join(s.root, 'vol');
+  for (let i = 0; i < 300 && !fs.existsSync(vol); i += 1) await new Promise((r) => setTimeout(r, 50));
+  assert.ok(fs.existsSync(vol), 'the container has started');
+  process.kill(-child.pid, 'SIGTERM');
+  assert.equal(await done, 143);
+  assert.deepEqual(s.left(), []);
+  assert.deepEqual(s.log().filter((l) => l.startsWith('ALERT')), ['ALERT drillfail=restore']);
 });
 
 test('CICD-07@cloud FR 3: an environment older than 6 hours is destroyed and the owner gets the letter; a younger one does not', () => {
@@ -225,10 +246,32 @@ test('CICD-07@cloud FR 3: static rules of the script', () => {
   assert.doesNotMatch(inside, /curl|rclone|wget|ssh/);
 });
 
-test('NFR-16@cloud FR 6: setup installs the drill and lets the Run Command user run it with no arguments', () => {
+test('CICD-07@cloud FR 3: the server starts the drill itself: a weekly timer, a run missed while the server was off starts after boot', () => {
+  const timer = code(read('willowsum-restore-drill.timer'));
+  assert.match(timer, /^OnCalendar=Sun \*-\*-\* 04:30:00 UTC$/m);
+  assert.match(timer, /^Persistent=true$/m);
+  assert.match(timer, /^WantedBy=timers\.target$/m);
+});
+
+test('CICD-07@cloud FR 3: the unit runs the drill once, as root, with no arguments, and gives it more time than its own limits', () => {
+  const unit = code(read('willowsum-restore-drill.service'));
+  assert.match(unit, /^Type=oneshot$/m);
+  assert.match(unit, /^ExecStart=\/opt\/willowsum\/restore-drill$/m);
+  assert.doesNotMatch(unit, /^(User|Environment|EnvironmentFile)=/m);
+  const [, h = '0', min = '0'] = unit.match(/^TimeoutStartSec=(?:(\d+)h)?(?:(\d+)min)?$/m);
+  const script = code(read('restore-drill'));
+  // the script's own limits, in seconds: the pull of the image and the restore
+  const limits = [...script.matchAll(/^(?:pull_wait|wait_s)="\$\{WS_DRILL_\w+:-(\d+)\}"/gm)].map(([, n]) => Number(n) / 60);
+  assert.equal(limits.length, 2);
+  assert.ok(Number(h) * 60 + Number(min) > limits[0] + limits[1]);
+});
+
+test('NFR-16@cloud FR 6: setup installs and enables the timer and leaves the Run Command user no right to the drill', () => {
   const setup = code(read('setup-backup.sh'));
-  assert.match(setup, /restore-drill/);
-  assert.match(setup, /ocarun ALL=\(root\) NOPASSWD: \/opt\/willowsum\/restore-drill ""/);
+  assert.match(setup, /^timers="[^"]*willowsum-restore-drill\.timer[^"]*"$/m);
+  for (const f of ['willowsum-restore-drill.service', 'willowsum-restore-drill.timer']) assert.ok(setup.split(f).length > 2, f);
+  assert.match(setup, /^rm -f \/etc\/sudoers\.d\/willowsum-restore-drill$/m);
+  assert.doesNotMatch(setup, /ocarun ALL=|NOPASSWD/);
 });
 
 test('CICD-07@cloud FR 3: a failed drill sends one letter with the failed step, a good one none and writes the time of the last success', () => {
