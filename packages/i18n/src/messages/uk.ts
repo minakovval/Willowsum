@@ -4689,6 +4689,7 @@ export const uk = {
   "importAccounts.engine.line": "Новий рахунок {currency}",
   "importAccounts.engine.line.balance": "залишок {amount} на {date}",
   "importAccounts.engine.line.computed": "залишок порахуємо з операцій",
+  "importAccounts.engine.line.absent": "у файлі залишків немає",
   "importAccounts.engine.answer": "Ваша відповідь:",
   "importAccounts.engine.suggestion": "Пропозиція:",
   "importAccounts.engine.change": "Змінити: {name}",

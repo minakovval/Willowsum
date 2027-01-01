@@ -6,7 +6,9 @@ import type { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import {
   createAccountDirectory,
+  createAccountsWorkerQueue,
   createFileAccountCreation,
+  createWalletProvisioner,
   type AccountsServices,
 } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
@@ -50,6 +52,8 @@ let accountsServices: AccountsServices;
 let fileAccounts: ReturnType<typeof createFileAccountCreation>;
 /** The port of the new engine's flag: off, but for the files whose reading is its own. */
 let engineOn = false;
+/** The journal has not taken the rows yet: module accounts answers every balance `postings-pending`. */
+let journalBusy = false;
 
 interface Space {
   readonly accountId: string;
@@ -205,7 +209,9 @@ beforeAll(async () => {
   fileAccounts = {
     create: (householdId, actor, input) => real.create(householdId, actor, input),
     setOpeningBalance: (householdId, actor, accountId, balance) =>
-      real.setOpeningBalance(householdId, actor, accountId, balance),
+      journalBusy
+        ? Promise.resolve({ kind: "postings-pending" as const })
+        : real.setOpeningBalance(householdId, actor, accountId, balance),
   };
   app = testServer(db, {
     accounts: accountsServices,
@@ -224,6 +230,7 @@ beforeAll(async () => {
       apply: {
         transactions: createImportedTransactions(db.databases.for("transactions"), {
           accounts,
+          wallets: createWalletProvisioner(db.databases.for("accounts"), { newId: randomUUID }),
           ledger,
           audit,
           newId: randomUUID,
@@ -359,6 +366,39 @@ describe("FIN-01@main-flows FR 2, AC1; IMP-08@main-flows FR 8: the balance for t
     expect(counts["balances-set"]).toBeUndefined();
   });
 
+  it("IMP-08@main-flows FR 8: a file's balance that could not be set is not replaced by the sum of the operations as if it were given", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "odyn.csv", bytes: SINGLE }], false);
+    const file = batch.fileIds[0]!;
+    await decide(space, batch.batchId, [
+      create(file, "own", { name: "Мій рахунок", balances: [{ currency: "EUR", amount: "1000.25" }] }),
+      flag(file),
+    ]);
+    journalBusy = true;
+    try {
+      expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    } finally {
+      journalBusy = false;
+    }
+    expect((await resultCounts(space, batch.batchId))["balances-pending"]).toBe(1);
+    const [made] = await accountsOfSpace(space.householdId);
+    expect((await balancesOf(space, made!.id)).EUR!.set).toBe(false);
+  });
+
+  it("IMP-08@main-flows FR 8: a file's balance equal to the sum of its operations counts as given (no opening event)", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "odyn.csv", bytes: SINGLE }], false);
+    const file = batch.fileIds[0]!;
+    await decide(space, batch.batchId, [
+      create(file, "own", { name: "Мій рахунок", balances: [{ currency: "EUR", amount: "-75" }] }),
+      flag(file),
+    ]);
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const [made] = await accountsOfSpace(space.householdId);
+    expect((await balancesOf(space, made!.id)).EUR).toEqual({ amount: -75, set: true });
+    expect(await openingEntries(made!.id)).toBe(0);
+  });
+
   it("IMP-08@main-flows FR 8: of a file with several accounts each account gets its own balance; an account without one holds the sum of its operations", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
@@ -375,6 +415,64 @@ describe("FIN-01@main-flows FR 2, AC1; IMP-08@main-flows FR 8: the balance for t
     expect((await balancesOf(space, cash.id)).EUR).toEqual({ amount: -150.5, set: true });
     expect((await resultCounts(space, batch.batchId))["accounts-without-balance"]).toBe(1);
   });
+
+  it.each([
+    ["without a balance", []],
+    ["with its own balance", [{ currency: "EUR", amount: "1000.25" }]],
+  ])(
+    "IMP-08@main-flows FR 8, FIN-01@main-flows FR 2: a wallet a later import adds to an account made from a file %s is not asked for its balance",
+    async (_, given) => {
+      const space = await newSpace();
+      const first = await parsedBatch(space, [{ name: "odyn.csv", bytes: SINGLE }], false);
+      await decide(space, first.batchId, [
+        create(first.fileIds[0]!, "own", { name: "Мій рахунок", balances: given }),
+        flag(first.fileIds[0]!),
+      ]);
+      expect((await apply(space, first.batchId)).statusCode).toBe(200);
+      const [made] = await accountsOfSpace(space.householdId);
+      space.eur = made!.id;
+      const usd = text(["Дата;Опис;Сума;Валюта", "20.03.2026;Coffee;-10.00;USD", "21.03.2026;Tea;-5.00;USD"]);
+      const second = await parsedBatch(space, [{ name: "usd.csv", bytes: usd }]);
+      const file = second.fileIds[0]!;
+      const decided = await decide(space, second.batchId, [
+        {
+          kind: "file-account",
+          fileId: file,
+          account: "own",
+          action: "existing",
+          accountId: made!.id,
+          addCurrencies: ["USD"],
+        },
+        flag(file),
+      ]);
+      expect(decided.statusCode, decided.body).toBe(200);
+      const applied = await apply(space, second.batchId);
+      expect(applied.statusCode, applied.body).toBe(200);
+      // The added wallet's ledger account is opened by the accounts hand-off job.
+      const worker = createWorker({
+        queues: [
+          createAccountsWorkerQueue(db.databases.for("accounts"), {
+            ledger: createLedger(db.databases.for("ledger")),
+            liabilities: accountsServices.deps.liabilities,
+            audit,
+          }),
+        ],
+        households: async () => [space.householdId],
+        retryDelayMs: () => 0,
+      });
+      try {
+        for (let i = 0; i < 8; i++) {
+          if ((await worker.tick()) === 0) break;
+          await worker.idle();
+        }
+      } finally {
+        await worker.stop();
+      }
+      const balances = await balancesOf(space, made!.id);
+      expect([balances.EUR!.set, balances.USD!.set]).toEqual([true, true]);
+      expect(await openingEntries(made!.id)).toBe(given.length);
+    },
+  );
 
   it("IMP-08@main-flows FR 8: an account of the space the person picked («Це мій наявний»), made from a file earlier, takes the balance too; a hand-made one refuses it and the apply stands", async () => {
     const space = await newSpace();

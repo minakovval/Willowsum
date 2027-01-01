@@ -171,6 +171,8 @@ export interface AccountsTx {
     subaccountId: string,
     statement: { readonly balance: string; readonly on: string } | null,
   ): Promise<void>;
+  /** IMP-08@main-flows FR 8: the balance given equals the sum of the operations, so no opening event says it. */
+  setBalanceFromOperations(householdId: string, subaccountId: string): Promise<void>;
   enqueueHandOff(householdId: string, handOff: HandOff, changeId: string): Promise<void>;
   /** FIN-12 FR 12: the merged account closed on `closedOn`, pointing at the account kept (its row locked). */
   markMerged(householdId: string, accountId: string, keptId: string, closedOn: string): Promise<void>;
@@ -446,6 +448,8 @@ export async function createAccount(
     readonly fromFile?: boolean | null | undefined;
     /** IMP-08@main-flows FR 8: set by `createFileAccount` alone; the route's body has no such field. */
     readonly balanceFromOperations?: true;
+    /** The currencies whose balance the file has and the apply sets later: not given until then. */
+    readonly balancesToCome?: readonly string[];
   },
   /** IMP-08@main-flows FR 8 (G3): the id the account is made under, so a retry of the same step finds it. */
   accountId?: string,
@@ -501,7 +505,8 @@ export async function createAccount(
       // The ledger account is opened by the hand-off under this id, after the commit (ARC-04).
       ledgerAccountId: deps.newId(),
       balanceDate: opening.date,
-      balanceFromOperations: input.balanceFromOperations === true,
+      balanceFromOperations:
+        input.balanceFromOperations === true && !input.balancesToCome?.includes(opening.balance.currency),
     };
     await tx.insertSubaccount(householdId, subaccount);
     subaccounts.push(subaccount);
@@ -552,7 +557,7 @@ export async function createFileAccount(
   deps: AccountsDeps,
   tx: AccountsTx,
   caller: Caller,
-  input: NewAccountInput & { readonly id: string },
+  input: NewAccountInput & { readonly id: string; readonly balancesToCome?: readonly string[] },
 ): Promise<CreateResult | { readonly kind: "exists"; readonly accountId: string }> {
   await tx.lockCreations(caller.householdId);
   if (await tx.account(caller.householdId, input.id)) return { kind: "exists", accountId: input.id };

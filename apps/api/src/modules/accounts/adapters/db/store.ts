@@ -300,6 +300,12 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
         [householdId, subaccountId, statement?.balance ?? null, statement?.on ?? null],
       );
     },
+    async setBalanceFromOperations(householdId, subaccountId) {
+      await q.query(
+        `UPDATE subaccounts SET balance_from_operations = true WHERE household_id = $1 AND id = $2`,
+        [householdId, subaccountId],
+      );
+    },
     enqueueHandOff: (householdId, handOff, changeId) =>
       enqueueHandOff({ ...q, householdId }, handOff, changeId),
     async pendingManaged(householdId, accountId) {

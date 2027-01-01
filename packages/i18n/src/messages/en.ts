@@ -4728,6 +4728,7 @@ export const en: Messages = {
   "importAccounts.engine.line": "New account {currency}",
   "importAccounts.engine.line.balance": "balance {amount} on {date}",
   "importAccounts.engine.line.computed": "balance counted from the operations",
+  "importAccounts.engine.line.absent": "the file has no balances",
   "importAccounts.engine.answer": "Your answer:",
   "importAccounts.engine.suggestion": "Suggested:",
   "importAccounts.engine.change": "Change: {name}",

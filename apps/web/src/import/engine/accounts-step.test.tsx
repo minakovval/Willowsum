@@ -326,6 +326,18 @@ describe("IMP-08@main-flows FR 22: «Рахунки» asks each thing once", () 
     expect((await card("known")).queryByRole("textbox")).toBeNull();
   });
 
+  it("IMP-08@main-flows FR 8: the one line of a new account also says the file has no balances", async () => {
+    renderAt(
+      at,
+      api({ rows: [row(F1, "bare", { balanceAbsent: true, currency: "UAH", currencyBasis: "file" })] })
+        .client,
+    );
+    const one = await card("bare");
+    expect(
+      one.getByText("Новий рахунок у гривні · залишок порахуємо з операцій · у файлі залишків немає"),
+    ).toBeTruthy();
+  });
+
   it.each(["XAU", "BTC"])(
     "ENG-05@engine FR 3: %s, which an account cannot be kept in, is neither offered nor selected",
     async (code) => {

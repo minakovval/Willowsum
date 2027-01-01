@@ -713,6 +713,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                   date: formatDate(locale, figure.date),
                 })
               : t("importAccounts.engine.line.computed"),
+            !figure && r.balanceAbsent ? t("importAccounts.engine.line.absent") : "",
           ]
             .filter(Boolean)
             .join(" · "),
