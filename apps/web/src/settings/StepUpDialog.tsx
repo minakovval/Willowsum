@@ -15,7 +15,7 @@ export type StepUpAction = "password-change" | "clear-data";
  * modal dialog that asks only for the current password right before the action — no code by email, no passkey.
  * - The password goes to `POST /v1/session/step-up` and is cleared from the field after every answer; it is never
  *   kept anywhere else. The one-time confirmation it returns goes straight to `onConfirmed` and is not stored.
- * - A wrong password: the general «Пароль неправильний», no hint and no count of attempts left.
+ * - A wrong password: the general «Пароль не підійшов — введіть його ще раз», no hint and no count of attempts left.
  * - The lockout (429 `SIGN_IN_LOCKED`): «Вхід тимчасово заблоковано. Спробуйте через N хв», the time from
  *   `Retry-After`; the field and «Підтвердити» go, only «Закрити» stays (the server may have ended the session).
  * - `again`: an earlier confirmation was not accepted (used, expired, another action), so the password is asked

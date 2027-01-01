@@ -72,7 +72,7 @@ export async function signUp(page: Page, who: Person): Promise<void> {
   await page.goto("/#/signup");
   await expect(h1(page)).toHaveText("Створити акаунт");
   await page.getByLabel(/^Ім’я/).fill(who.name);
-  await page.getByRole("textbox", { name: /^Email/ }).fill(who.email);
+  await page.getByRole("textbox", { name: /^Пошта/ }).fill(who.email);
   await page
     .getByLabel(/^Пароль/, { exact: false })
     .first()
@@ -86,7 +86,7 @@ export async function signUp(page: Page, who: Person): Promise<void> {
 export async function signIn(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/#/login");
   await expect(h1(page)).toHaveText("Вхід");
-  await page.getByRole("textbox", { name: /^Email/ }).fill(email);
+  await page.getByRole("textbox", { name: /^Пошта/ }).fill(email);
   await page
     .getByLabel(/^Пароль/)
     .first()

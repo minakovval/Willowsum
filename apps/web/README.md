@@ -22,7 +22,7 @@ rewrites.
 | `/settings` | | «Налаштування», from the profile menu |
 | `/signup` | `#/signup` | S-001 «Реєстрація» (focus mode, no navigation) |
 | `/signup/check-email` | | S-002 «Перевірте пошту» with «Надіслати ще раз» (countdown) and «Змінити email»; without a sign-up in progress it opens `/signup` |
-| `/verify` | `#/verify?token=…` | The confirmation link of the letter; S-003 «Посилання недійсне»; a used link opens `/login` (or «Бюджет» with a session). The token is in the fragment and leaves the address bar once read |
+| `/verify` | `#/verify?token=…` | The confirmation link of the letter; S-003 «Посилання не працює»; a used link opens `/login` (or «Бюджет» with a session). The token is in the fragment and leaves the address bar once read |
 | `/login` | `#/login` | S-004 «Вхід» with the lockout, CAPTCHA and «Спершу підтвердіть email» states |
 | anything else | | «Сторінку не знайдено» with «На Бюджет» |
 | `/gallery/tokens` | `#/gallery/tokens` | DS-22 sample page: colours of both themes with computed contrast, chart palette, amounts, type scale, spacing, radii, shadows and overlay, layers, motion, breakpoints, icons, the mark. Theme, language and «Приховати суми» switches; design version links v1 / v2 (release ds, row B2: every token frame carries `data-design` and `data-theme`). Not linked from the navigation; `noindex` |

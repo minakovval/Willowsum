@@ -5,7 +5,7 @@ import { pathFromHash } from "../routing/useHashPath.ts";
 import { hashParam, VERIFY_PATH } from "./navigation.ts";
 import { fakeApi, plain, problem, renderAt, resetAuthState, SUPPORT_ID, TOKEN } from "./testing.tsx";
 
-/** ACC-01@poc: the confirmation link page and S-003 «Посилання недійсне» (canvas PocLinkInvalid): AC5, AC6, AC24. */
+/** ACC-01@poc: the confirmation link page and S-003 «Посилання не працює» (canvas PocLinkInvalid): AC5, AC6, AC24. */
 const link = `#/verify?token=${TOKEN}`;
 const h1 = () => screen.getByRole("heading", { level: 1 }).textContent;
 const confirmation = (result: string) => ({ status: 200, body: { result } });
@@ -19,7 +19,7 @@ describe("ACC-01@poc confirmation link", () => {
   it("AC5: a valid link confirms the email once (also under StrictMode), creates no session and offers «Увійти» (FLW-01@poc FR 3)", async () => {
     const { client, calls } = fakeApi({ "POST /v1/email-confirmations": confirmation("confirmed") });
     renderAt(link, client, { strict: true });
-    await waitFor(() => expect(h1()).toBe("Email підтверджено"));
+    await waitFor(() => expect(h1()).toBe("Пошту підтверджено"));
     expect(calls).toEqual([
       {
         method: "POST",
@@ -34,7 +34,7 @@ describe("ACC-01@poc confirmation link", () => {
   it("the token leaves the address bar once read (it is single use; the fragment never reaches a server)", async () => {
     const { client } = fakeApi({ "POST /v1/email-confirmations": confirmation("confirmed") });
     renderAt(link, client);
-    await waitFor(() => expect(h1()).toBe("Email підтверджено"));
+    await waitFor(() => expect(h1()).toBe("Пошту підтверджено"));
     expect(window.location.hash).toBe("#/verify");
     expect(window.location.href).not.toContain(TOKEN);
   });
@@ -45,13 +45,13 @@ describe("ACC-01@poc confirmation link", () => {
     expect(screen.getByRole("status").textContent).toBe("Перевіряємо посилання…");
   });
 
-  it("AC6: a link older than 24 h opens «Посилання недійсне» with «Надіслати ще раз», which sends a new link (FLW-01@poc AC5)", async () => {
+  it("AC6: a link older than 24 h opens «Посилання не працює» with «Надіслати ще раз», which sends a new link (FLW-01@poc AC5)", async () => {
     const { client, calls } = fakeApi({
       "POST /v1/email-confirmations": confirmation("expired"),
       "POST /v1/email-confirmations/resend": { status: 200, body: { status: "sent", resendAfterS: 60 } },
     });
     renderAt(link, client);
-    await waitFor(() => expect(h1()).toBe("Посилання недійсне"));
+    await waitFor(() => expect(h1()).toBe("Посилання не працює"));
     expect(screen.getByText(/прострочене або вже використане/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Надіслати ще раз" }));
     await waitFor(() => expect(screen.getByText(/Нове посилання надіслано/)).toBeTruthy());
@@ -100,10 +100,10 @@ describe("ACC-01@poc confirmation link", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/planning/budget"));
   });
 
-  it("a malformed or unknown link: «Посилання недійсне» without resend, with the ways back", async () => {
+  it("a malformed or unknown link: «Посилання не працює» without resend, with the ways back", async () => {
     const { client, calls } = fakeApi({ "POST /v1/email-confirmations": confirmation("invalid") });
     renderAt("#/verify?token=short", client);
-    expect(h1()).toBe("Посилання недійсне");
+    expect(h1()).toBe("Посилання не працює");
     expect(calls).toEqual([]);
     expect(screen.queryByRole("button", { name: /Надіслати ще раз/ })).toBeNull();
     expect(screen.getByRole("link", { name: "Зареєструватися" }).getAttribute("href")).toBe("#/signup");
@@ -113,7 +113,7 @@ describe("ACC-01@poc confirmation link", () => {
   it("a well-formed token the server does not know reads the same", async () => {
     const { client } = fakeApi({ "POST /v1/email-confirmations": confirmation("invalid") });
     renderAt(link, client);
-    await waitFor(() => expect(screen.getByText(/Посилання для підтвердження неправильне/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Посилання для підтвердження не працює/)).toBeTruthy());
     expect(screen.queryByRole("button", { name: /Надіслати ще раз/ })).toBeNull();
   });
 
@@ -133,7 +133,7 @@ describe("ACC-01@poc confirmation link", () => {
       "Не вдалося з’єднатися. Спробуйте ще раз",
     );
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
-    await waitFor(() => expect(h1()).toBe("Email підтверджено"));
+    await waitFor(() => expect(h1()).toBe("Пошту підтверджено"));
   });
 
   it("the function hidden by its flag (404): a plain message with the code", async () => {
