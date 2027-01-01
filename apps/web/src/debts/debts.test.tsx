@@ -1253,24 +1253,22 @@ describe("BUD-19@poc FR 2: a debt whose terms are not given", () => {
   const UNKNOWN = "Ще не можна розрахувати";
   const summaryOf = async () => screen.findByRole("region", { name: "Підсумок боргів" });
   const settingsLink = (summary: HTMLElement, name: string) =>
-    within(summary).getByRole("link", { name: `Налаштування рахунку «${name}»` });
+    within(summary).getByRole("link", { name: new RegExp(`^Вказати .*: ${name}$`) });
   const noRate: Debt = { ...parents, monthlyPayment: eur("50.00") };
   const noPayment: Debt = { ...parents, annualRate: "5" };
 
   it.each([
-    ["a rate", noRate],
-    ["a payment", noPayment],
+    ["a rate", noRate, "Вказати ставку: Позика від батьків"],
+    ["a payment", noPayment, "Вказати щомісячний платіж: Позика від батьків"],
+    ["both", parents, "Вказати ставку і платіж: Позика від батьків"],
   ])(
     "BUD-19@poc FR 2: a loan without %s — asked to enter it, with a link to its settings",
-    async (_, debt) => {
+    async (_, debt, action) => {
       renderAt("#/planning/debts", withDebts([debt]).client);
       const summary = await summaryOf();
       expect(within(summary).getByText(UNKNOWN)).toBeTruthy();
       expect(within(summary).queryByText(NEVER)).toBeNull();
-      expect(summary.textContent).toContain(
-        "Вкажіть ставку і платіж, щоб розрахувати план: «Позика від батьків»",
-      );
-      expect(settingsLink(summary, "Позика від батьків").getAttribute("href")).toBe(
+      expect(within(summary).getByRole("link", { name: action }).getAttribute("href")).toBe(
         `#/money/accounts/${PARENTS}/settings`,
       );
     },
@@ -1281,11 +1279,11 @@ describe("BUD-19@poc FR 2: a debt whose terms are not given", () => {
     const summary = await summaryOf();
     expect(within(summary).getByText(UNKNOWN)).toBeTruthy();
     expect(within(summary).queryByText(NEVER)).toBeNull();
-    expect(summary.textContent).toContain("Вкажіть, скільки щомісяця гасите з картки: «Універсальна»");
-    expect(summary.textContent).not.toContain("Вкажіть ставку і платіж");
-    expect(within(summary).getByRole("link", { name: "«Універсальна»" }).getAttribute("href")).toBe(
-      "#/planning/debts/plan",
-    );
+    expect(within(summary).queryByRole("link", { name: /ставку/ })).toBeNull();
+    const link = within(summary).getByRole("link", {
+      name: "Вказати суму щомісячного погашення: Універсальна",
+    });
+    expect(link.getAttribute("href")).toBe("#/planning/debts/plan");
   });
 
   it("BUD-19@poc FR 2: a known month for the others, and the debt left out named with its settings", async () => {
@@ -1301,9 +1299,7 @@ describe("BUD-19@poc FR 2: a debt whose terms are not given", () => {
     renderAt("#/planning/debts", withDebts([stuckLoan, parents]).client);
     const summary = await summaryOf();
     expect(within(summary).getByText(NEVER)).toBeTruthy();
-    expect(summary.textContent).toContain(
-      "Вкажіть ставку і платіж, щоб розрахувати план: «Позика від батьків»",
-    );
+    expect(settingsLink(summary, "Позика від батьків")).toBeTruthy();
     expect(within(summary).queryByRole("link", { name: /Універсальна/ })).toBeNull();
     expect(screen.getByText("«Універсальна»: за цих умов борг не зменшується.")).toBeTruthy();
     expect(screen.queryByText("«Позика від батьків»: за цих умов борг не зменшується.")).toBeNull();
@@ -1314,7 +1310,7 @@ describe("BUD-19@poc FR 2: a debt whose terms are not given", () => {
     const summary = await summaryOf();
     expect(within(summary).getByText(/лютий 2028/)).toBeTruthy();
     expect(within(summary).queryByRole("link")).toBeNull();
-    expect(summary.textContent).not.toContain("Вкажіть");
+    expect(summary.textContent).not.toContain("Вказати");
   });
 
   it("BUD-19@poc FR 2: «Платежі на місяць» names the debt whose payment it does not count", async () => {
@@ -1343,7 +1339,7 @@ describe("BUD-19@poc FR 2: a debt whose terms are not given", () => {
     renderAt("#/planning/debts/progress", withDebts([parents]).client);
     expect(await screen.findByText(UNKNOWN)).toBeTruthy();
     expect(screen.queryByText(NEVER)).toBeNull();
-    expect(screen.getByRole("link", { name: "Налаштування рахунку «Позика від батьків»" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Вказати ставку і платіж: Позика від батьків" })).toBeTruthy();
   });
 
   it("BUD-19@poc FR 2: «Стратегія» says the months and the interest leave out the debt without terms", async () => {

@@ -564,7 +564,7 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
     expect(rows.map((r) => plain(r.querySelector(".review-group-row")!.textContent))).toEqual([
       "SShell5 транзакційПальне−50,00 €Підтвердити 5",
       // BUD-01@poc AC25: no plain «Підтвердити» without a category.
-      "UUber5 транзакційБез категорії−50,00 €Лишити без категоріїОбрати категорію",
+      "UUber5 транзакційБез категорії−50,00 €Лишити 5 без категоріїОбрати категорію для 5",
       "SStarbucks1 транзакціяКафе і ресторани−6,40 €Підтвердити 1",
       "AAmazon1 транзакціяДім−84,99 €Підтвердити 1",
     ]);
@@ -635,7 +635,7 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
         within(groups)
           .getAllByRole("listitem")
           .map((r) => plain(r.querySelector(".review-group-row")!.textContent)),
-      ).toEqual(["SShell2 транзакціїБез категорії−50,00 €Лишити без категоріїОбрати категорію"]);
+      ).toEqual(["SShell2 транзакціїБез категорії−50,00 €Лишити 2 без категоріїОбрати категорію для 2"]);
       expect(screen.queryByRole("heading", { name: /^Без отримувача \/ платника · 5/ })).toBeNull();
       // The list header counts the merchant groups' transactions only (2), not the 5 without a merchant.
       expect(plain(document.querySelector(".review-group-list-head")!.textContent)).toContain(
@@ -1771,8 +1771,8 @@ describe("BUD-01@poc AC25 (#2948): no silent confirmation without a category", (
   it("BUD-01@poc AC25: the group of 12 has no «Підтвердити» — only «Обрати категорію» and «Лишити без категорії»; nothing is sent", async () => {
     const { api, actions } = uncategorisedGroup();
     open(api);
-    await screen.findByRole("button", { name: nm("Лишити без категорії") });
-    expect(named("Обрати категорію")).toBeTruthy();
+    await screen.findByRole("button", { name: nm("Лишити 12 без категорії") });
+    expect(named("Обрати категорію для 12")).toBeTruthy();
     expect(named("Підтвердити 12")).toBeNull();
     expect(actions).toEqual([]);
   });
@@ -1780,7 +1780,7 @@ describe("BUD-01@poc AC25 (#2948): no silent confirmation without a category", (
   it("BUD-01@poc AC25: «Лишити без категорії» confirms all 12 as they are; «Відмінити» brings them back", async () => {
     const { api, actions, undone } = uncategorisedGroup();
     open(api);
-    const leave = await screen.findByRole("button", { name: nm("Лишити без категорії") });
+    const leave = await screen.findByRole("button", { name: nm("Лишити 12 без категорії") });
     await act(async () => leave.click());
     await waitFor(() => expect(progress()).toBe("12 з 13 · лишилось 1"));
     expect(actions).toEqual([{ action: "transactions.confirm-category", ids: dozen, params: {} }]);
@@ -1797,7 +1797,7 @@ describe("BUD-01@poc AC25 (#2948): no silent confirmation without a category", (
   it("BUD-01@poc AC25: «Обрати категорію» sets the picked category on all 12, then confirms them", async () => {
     const { api, actions } = uncategorisedGroup();
     open(api);
-    const choose = await screen.findByRole("button", { name: nm("Обрати категорію") });
+    const choose = await screen.findByRole("button", { name: nm("Обрати категорію для 12") });
     act(() => choose.click());
     await pick("Пальне");
     await waitFor(() => expect(actions).toHaveLength(2));
@@ -1816,7 +1816,7 @@ describe("BUD-01@poc AC25 (#2948): no silent confirmation without a category", (
         "У групі різні категорії або є транзакції без категорії: «Підтвердити» призначить усім «Дім».",
       ),
     ).toBeTruthy();
-    expect(named("Лишити без категорії")).toBeNull();
+    expect(named("Лишити 12 без категорії")).toBeNull();
     await act(async () => screen.getByRole("button", { name: nm("Підтвердити 12") }).click());
     await waitFor(() => expect(actions).toHaveLength(2));
     expect(actions[0]).toEqual({
@@ -1830,9 +1830,22 @@ describe("BUD-01@poc AC25 (#2948): no silent confirmation without a category", (
     const { api } = uncategorisedGroup({ suggestedCategoryId: FOOD });
     open(api);
     await screen.findByRole("button", { name: nm("Підтвердити 12") });
-    expect(named("Лишити без категорії")).toBeNull();
-    expect(named("Обрати категорію")).toBeNull();
+    expect(named("Лишити 12 без категорії")).toBeNull();
+    expect(named("Обрати категорію для 12")).toBeNull();
     expect(screen.queryByText(/без категорії/i)).toBeNull();
+  });
+
+  it("BUD-01@poc AC25: a group of one transaction keeps both labels without a number", async () => {
+    const { api } = space({
+      queue: twelve(),
+      groups: [
+        group("g-one", "Сільпо", 1, "-10.00", { suggestedCategoryId: null }),
+        group("g-shell", "Shell", 2, "-50.00"),
+      ],
+    });
+    open(api);
+    await screen.findByRole("button", { name: nm("Лишити без категорії") });
+    expect(named("Обрати категорію")).toBeTruthy();
   });
 
   async function card1() {

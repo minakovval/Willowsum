@@ -190,7 +190,7 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
     // The rest of the queue is confirmed: «Усе розібрано».
     await page.goto("/#/money/transactions/review");
     const done = page.getByRole("heading", { name: "Усе розібрано" });
-    const confirm = page.getByRole("button", { name: /^(Підтвердити|Лишити без категорії)/ }).first();
+    const confirm = page.getByRole("button", { name: /^(Підтвердити|Лишити (\d+ )?без категорії)/ }).first();
     await expect(async () => {
       await expect(done.or(confirm)).toBeVisible();
       if (await done.isVisible()) return;

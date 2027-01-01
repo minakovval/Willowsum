@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import { formatPercent, useI18n, useT, type MessageKey } from "@willowsum/i18n";
 import { Icon, Progress } from "@willowsum/ui";
 import { accountSettingsPath, childPath, DEBTS, type ChildId } from "../routing/routes.ts";
@@ -64,40 +63,27 @@ export const noDateKey = (debts: readonly Debt[]): MessageKey =>
     ? "debts.summary.unknown"
     : "debts.summary.never";
 
+/** What a debt left out of the calculation lacks, as the action to take (FR 2). */
+const termsAction = (d: Debt): MessageKey => {
+  if (isCard(d)) return "debts.terms.cardAmount";
+  if (d.annualRate === null && d.monthlyPayment !== null) return "debts.terms.rate";
+  if (d.monthlyPayment === null && d.annualRate !== null) return "debts.terms.payment";
+  return "debts.terms.both";
+};
+
 /**
- * FR 2: the debts left out for lack of terms, by name, each linked to where they are entered: a loan — the account's
- * settings; a card — «План погашення», which asks for its amount.
+ * FR 2: the debts left out for lack of terms, each as a link that names the action and the debt (rule 10.4) and leads
+ * to where it is done: a loan — the account's settings; a card — «План погашення», which asks for its amount.
  */
 export function MissingTerms({ debts }: { debts: readonly Debt[] }) {
   const t = useT();
-  const missing = debts.filter(lacksTerms);
-  const groups = [
-    { key: "debts.termsMissing", list: missing.filter((d) => !isCard(d)) },
-    { key: "debts.card.amountHint", list: missing.filter(isCard) },
-  ] as const;
-  return groups
-    .filter((g) => g.list.length > 0)
-    .map((g) => (
-      <p key={g.key} className="ws-muted debts-small">
-        {t(g.key)}
-        {": "}
-        {g.list.map((d, i) => (
-          <Fragment key={d.accountId}>
-            {i > 0 ? ", " : null}
-            {isCard(d) ? (
-              <a href={hrefFor(tabPath("plan"))}>«{d.name}»</a>
-            ) : (
-              <a
-                href={hrefFor(accountSettingsPath(d.accountId))}
-                aria-label={t("accountSettings.open.named", { name: d.name })}
-              >
-                «{d.name}»
-              </a>
-            )}
-          </Fragment>
-        ))}
-      </p>
-    ));
+  return debts.filter(lacksTerms).map((d) => (
+    <p key={d.accountId} className="debts-small">
+      <a href={hrefFor(isCard(d) ? tabPath("plan") : accountSettingsPath(d.accountId))}>
+        {t(termsAction(d), { name: d.name })}
+      </a>
+    </p>
+  ));
 }
 
 /** FR 10: every result carries «Розрахунок за введеними даними, не фінансова порада». */

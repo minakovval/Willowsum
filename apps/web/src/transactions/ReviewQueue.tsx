@@ -827,12 +827,13 @@ function GroupItem({
           // BUD-01@poc AC25: without a category there is no plain «Підтвердити»; the two choices take their own line.
           <span className="review-group-choose">
             <Button
-              label={t("review.leave")}
+              // Rule 1.8: a button of a group says how many transactions it touches.
+              label={group.count > 1 ? t("review.leave.count", { count: selected }) : t("review.leave")}
               disabled={selected === 0 || busy}
               onClick={() => void confirm()}
             />
             <Button
-              label={t("review.choose")}
+              label={group.count > 1 ? t("review.choose.count", { count: selected }) : t("review.choose")}
               loading={busy}
               disabled={selected === 0}
               onClick={() => setEditing(true)}
