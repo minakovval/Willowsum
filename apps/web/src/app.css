@@ -1708,20 +1708,6 @@ code {
   margin: 0;
 }
 
-.rec-form-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ws-space-2);
-  min-width: 0;
-}
-
-.rec-form-saved {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ws-space-2);
-}
-
 .rec-loan-hint {
   display: flex;
   gap: var(--ws-space-2);
