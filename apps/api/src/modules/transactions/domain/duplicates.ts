@@ -46,7 +46,7 @@ export function mergeIssues(
   }
   if (duplicateHasDuplicates) issues.push({ field: "duplicateId", issue: "has_duplicates" });
   // The operation counts once (FR 11): a posted duplicate is never merged into an «Очікує» one, which would take the
-  // operation out of the balance; the user merges the other way («Об'єднати з іншою» on the posted one).
+  // operation out of the balance. Two imported ones are swapped before this check (mergeRoles), the posted one stays.
   if (kept.status === "pending" && duplicate.status !== "pending")
     issues.push({ field: "transactionId", issue: "pending" });
   if (kept.accountId !== duplicate.accountId)
@@ -60,15 +60,35 @@ export function mergeIssues(
  * FR 11, FR 17 (AC26): who stays in a merge the user asked for on `requested` with `other`. Of a manual and an imported
  * transaction the imported one stays, whichever side the user acted on: the bank's posting is kept and the manual one's
  * reversed, so the operation counts once and the balance matches the bank; the manual one's category goes over to it
- * (`intoBank`). Otherwise the one acted on stays. `swapped` — the one acted on is the duplicate: issues name its field.
+ * (`intoBank`). Of two imported ones with one «Очікує» the posted one stays the same way (FR 24, `replacesPending`).
+ * Otherwise the one acted on stays. `swapped` — the one acted on is the duplicate: issues name its field.
  */
-export function mergeRoles<T extends { readonly source: "manual" | "imported" }>(
+export function mergeRoles<
+  T extends { readonly source: "manual" | "imported"; readonly status?: "posted" | "pending" },
+>(
   requested: T,
   other: T,
 ): { readonly kept: T; readonly duplicate: T; readonly swapped: boolean; readonly intoBank: boolean } {
-  const swapped = requested.source === "manual" && other.source === "imported";
+  const swapped =
+    (requested.source === "manual" && other.source === "imported") || replacesPending(other, requested);
   const [kept, duplicate] = swapped ? [other, requested] : [requested, other];
   return { kept, duplicate, swapped, intoBank: kept.source === "imported" && duplicate.source === "manual" };
+}
+
+/**
+ * FIN-03@poc FR 24: the bank's posted transaction replaces its «Очікує» one — both imported, `duplicate` the pending one.
+ * The person's work on it goes over to `kept` on «Об'єднати» and comes back off with «Роз'єднати».
+ */
+export function replacesPending(
+  kept: { readonly source: "manual" | "imported"; readonly status?: "posted" | "pending" },
+  duplicate: { readonly source: "manual" | "imported"; readonly status?: "posted" | "pending" },
+): boolean {
+  return (
+    kept.source === "imported" &&
+    duplicate.source === "imported" &&
+    kept.status === "posted" &&
+    duplicate.status === "pending"
+  );
 }
 
 /**

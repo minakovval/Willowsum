@@ -25,7 +25,8 @@ export type TransactionCreated = z.infer<typeof transactionCreated.schema>;
  * «Злито з імпортом» (IMP-04@PoC FR 5; #658): an import batch's row merged with a manual transaction — the bank's
  * transaction (`transactionId`) stays, the manual one (`duplicateId`) is merged into it. Written to the outbox in the
  * transaction of the apply's write, and of the user's «Об'єднати» of a manual and an imported transaction (FIN-03@PoC
- * FR 11, FR 17). Module categorization carries the manual one's category to the bank's transaction
+ * FR 11, FR 17), or of the bank's «Очікує» one into its «Проведена» (FR 24; `duplicateId` is then the pending one).
+ * Module categorization carries the duplicate's category to the bank's transaction
  * (FR 5: «ручна транзакція зберігає категорію»). Identifiers only.
  */
 export const transactionImportMerged = defineEvent({
@@ -53,9 +54,10 @@ export type TransactionImportMerged = z.infer<typeof transactionImportMerged.sch
 
 /**
  * «Роз'єднати» of a manual transaction (`duplicateId`) merged into the bank's (`transactionId`) — FIN-03@PoC FR 11, edge
- * case 4 (owner, 2026-11-28, question 1 — a). Written to the outbox in the transaction of the unmerge. Module
- * categorization takes the category the bank's transaction took from the manual one at the merge off it again, unless
- * it changed since. `mergeVersion` — the manual one's row version the unmerge wrote. Identifiers only.
+ * case 4 (owner, 2026-11-28, question 1 — a); also of the bank's «Очікує» one merged into its «Проведена» (FR 24). Written
+ * to the outbox in the transaction of the unmerge. Module categorization takes the category the bank's transaction took
+ * from the duplicate at the merge off it again, unless it changed since. `mergeVersion` — the duplicate's row version
+ * the unmerge wrote. Identifiers only.
  */
 export const transactionImportUnmerged = defineEvent({
   name: "transactions.import-unmerged",

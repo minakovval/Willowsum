@@ -4,6 +4,7 @@ import {
   issuesOfRequest,
   mergeIssues,
   mergeRoles,
+  replacesPending,
   waitsForBank,
   type FieldIssue,
 } from "../domain/index.ts";
@@ -59,7 +60,9 @@ async function enqueue(
  * an imported transaction the imported one stays whichever the user acted on (FR 11, FR 17, AC26; domain mergeRoles):
  * the manual one is merged into it — not a split one, whose parts would not go over — and `transactions.import-merged`
  * in the outbox gives the bank's transaction the manual one's category (module categorization). Not while the bank's one
- * is «Очікує» (FR 38, owner 2026-11-28): `pending`. The result is the one that stays.
+ * is «Очікує» (FR 38, owner 2026-11-28): `pending`. Of two imported ones with one «Очікує» the posted one stays the same
+ * way (FR 24) and takes the person's note, tags, «Одноразова витрата», category and — the amounts equal — split; a split
+ * of another amount would not go over: `split`. The result is the one that stays.
  */
 export async function mergeDuplicate(
   deps: TransactionsDeps,
@@ -90,7 +93,12 @@ export async function mergeDuplicate(
     const issues = mergeIssues(kept, duplicate, nested).filter(
       (i) => !(waits && i.issue === "pending") && !(stored && i.issue === "amount_mismatch"),
     );
-    if (intoBank && duplicate.split !== null) issues.push({ field: "duplicateId", issue: "split" });
+    const fromPending = replacesPending(kept, duplicate);
+    // The split goes over only onto the same amount (a stored doubtful pair may differ); never lost silently.
+    const splitStays =
+      fromPending && duplicate.split !== null && kept.split === null && !kept.amount.equals(duplicate.amount);
+    if ((intoBank && duplicate.split !== null) || splitStays)
+      issues.push({ field: "duplicateId", issue: "split" });
     if (issues.length > 0) return { kind: "invalid", issues: issuesOfRequest(issues, swapped) };
     if (waits) return { kind: "pending" };
     if (await anyClosed(deps, tx, householdId, [kept])) return { kind: "closed" };
@@ -102,14 +110,22 @@ export async function mergeDuplicate(
     });
     const handOffs = [await enqueue(tx, caller, "merge", duplicate, merged)];
     let stays = kept;
-    if (intoBank) {
+    if (intoBank || fromPending) {
       // FR 11 «ручна транзакція зберігає … нотатки», BUD-13 FR 1 tags, BUD-06 FR 8 «Одноразова витрата»: the record that
       // stays takes them, as on an import's merge (IMP-04 FR 5); its own are kept. Texts only: no journal change.
       const tagIds = [...new Set([...kept.tagIds, ...duplicate.tagIds])];
       const note = kept.note ?? duplicate.note;
       const oneOff = kept.oneOff || duplicate.oneOff;
-      if (note !== kept.note || tagIds.length !== kept.tagIds.length || oneOff !== kept.oneOff) {
-        stays = await tx.update(householdId, { ...kept, note, tagIds, oneOff, version: kept.version + 1 });
+      // A split manual one is refused above; a pending bank one's split goes over (FR 24).
+      const split = kept.split ?? duplicate.split;
+      if (
+        note !== kept.note ||
+        tagIds.length !== kept.tagIds.length ||
+        oneOff !== kept.oneOff ||
+        split !== kept.split
+      ) {
+        const next = { ...kept, note, tagIds, oneOff, split, version: kept.version + 1 };
+        stays = await tx.update(householdId, next);
         handOffs.push(await enqueue(tx, caller, "update", kept, stays));
       }
       await tx.publishImportMerged(householdId, {
@@ -126,7 +142,8 @@ export async function mergeDuplicate(
 /**
  * «Роз'єднати» (edge case 4): on a merged duplicate it comes back alone; on the transaction that stays every duplicate
  * merged into it comes back. Each is shown again with its own fields and journal event; nothing merged — nothing changes.
- * A manual one given back by the bank's takes back the category it gave it (`transactions.import-unmerged`, FR 11).
+ * A manual one given back by the bank's takes back the category it gave it (`transactions.import-unmerged`, FR 11); the
+ * bank's «Очікує» one given back by the posted one (FR 24) also takes back what went over to it.
  */
 export async function unmergeDuplicate(
   deps: TransactionsDeps,
@@ -172,8 +189,11 @@ export async function unmergeDuplicate(
       // IMP-04@main-flows FR 6, FIN-03@main-flows FR 4: the table's twin gives back what the statement side took from
       // it — the fingerprint, the split, the note and the tags it did not have of its own and nobody changed by hand.
       const twin = isTableTwin(kept, duplicate);
-      if (twin) {
-        const next = withoutTableValues(kept, duplicate);
+      const fromPending = !twin && replacesPending(kept, duplicate);
+      if (twin || fromPending) {
+        const next: StoredTransaction = twin
+          ? withoutTableValues(kept, duplicate)
+          : withoutPendingValues(kept, duplicate);
         if (next !== kept) {
           const stripped = await tx.update(householdId, { ...next, version: kept.version + 1 });
           handOffs.push(await enqueue(tx, caller, "update", kept, stripped));
@@ -183,7 +203,7 @@ export async function unmergeDuplicate(
       }
       // FR 11, edge case 4 (owner, 2026-11-28): the category the bank's transaction took from the manual one at the
       // merge is taken off it again (module categorization), so the expense is not counted twice in the category.
-      if (kept.source === "imported" && (duplicate.source === "manual" || twin))
+      if (kept.source === "imported" && (duplicate.source === "manual" || twin || fromPending))
         await tx.publishImportUnmerged(householdId, {
           transactionId: kept.id,
           duplicateId: duplicate.id,
@@ -243,6 +263,21 @@ export function withoutTableValues(kept: StoredTransaction, twin: StoredTransact
     tagIds,
     oneOff: !byHand.has("oneOff") && twin.oneOff ? false : kept.oneOff,
   };
+}
+
+/**
+ * FIN-03@poc FR 24: what the posted transaction took from the bank's «Очікує» one goes back with «Роз'єднати», by the
+ * rule of the table's twin (`withoutTableValues`); its own table fingerprint stays. Returns `kept` itself when nothing
+ * changes.
+ */
+export function withoutPendingValues(kept: StoredTransaction, pending: StoredTransaction): StoredTransaction {
+  const next = withoutTableValues(kept, pending);
+  const same =
+    next.split === kept.split &&
+    next.note === kept.note &&
+    next.tagIds.length === kept.tagIds.length &&
+    next.oneOff === kept.oneOff;
+  return same ? kept : { ...next, sheetFingerprint: kept.sheetFingerprint };
 }
 
 /**
