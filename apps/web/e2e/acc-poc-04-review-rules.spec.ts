@@ -181,7 +181,7 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
     await page.goto(`/#/money/transactions/${created.id}`);
     await page.getByRole("button", { name: "Змінити мерчанта" }).click();
     const rename = page.getByRole("dialog", { name: "Змінити мерчанта" });
-    await rename.getByRole("radio", { name: /^В усіх/ }).check({ force: true });
+    await rename.getByRole("radio", { name: /^У всіх/ }).check({ force: true });
     await rename.getByRole("textbox", { name: /Назва/ }).fill("Кав'ярня «Синтетика»");
     await rename.getByRole("button", { name: "Зберегти" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Кав'ярня «Синтетика»" })).toBeVisible();

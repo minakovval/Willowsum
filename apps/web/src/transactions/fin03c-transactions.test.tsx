@@ -753,7 +753,7 @@ describe("FIN-03@poc c): header, tabs and toolbar", () => {
 });
 
 describe("FIN-03@poc c): the totals and the states of the list", () => {
-  it("DAT-01@poc FR 12: «Надходження», «Списання», «Різниця» in the profile currency with signs; converted totals say so, approximate ones say «приблизно» and how many went at the nearest rate, partial ones «без N записів: немає курсу»", async () => {
+  it("DAT-01@poc FR 12: «Надходження», «Списання», «Різниця» in the profile currency with signs; converted totals say so, approximate ones say «приблизно» and how many went at the nearest rate, partial ones «без N транзакцій: немає курсу»", async () => {
     const summary = {
       currency: "EUR",
       income: total("3400.00", { converted: true }),
@@ -770,7 +770,7 @@ describe("FIN-03@poc c): the totals and the states of the list", () => {
     await loaded();
     const totals = screen.getByRole("group", { name: "Підсумки списку" });
     expect(plain(totals.textContent)).toBe(
-      "Надходження +3 400,00 €Списання −165,00 €Різниця +3 235,00 €конвертовано · у EUR за курсом на дату операціїприблизно · 1 транзакція за найближчим курсом · без 2 записів: немає курсу",
+      "Надходження +3 400,00 €Витрати −165,00 €Різниця +3 235,00 €конвертовано · у EUR за курсом на дату транзакціїприблизно · 1 транзакція за найближчим курсом · без 2 транзакцій: немає курсу",
     );
   });
 
@@ -781,7 +781,7 @@ describe("FIN-03@poc c): the totals and the states of the list", () => {
     await loaded();
     const totals = screen.getByRole("group", { name: "Підсумки списку" });
     expect(totals.textContent).not.toMatch(/€/);
-    expect(plain(totals.textContent)).toContain("без 1 запису: немає курсу");
+    expect(plain(totals.textContent)).toContain("без 1 транзакції: немає курсу");
   });
 
   it("GRID-02@main-flows FR 1, FLW-19@main-flows AC1, FIN-03@main-flows AC1, FIN-03@poc AC19: a space without transactions — «Транзакцій ще немає» with «Додати дані з файлів» and «Додати вручну», which opens «Нова транзакція»", async () => {

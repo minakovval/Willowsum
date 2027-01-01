@@ -227,8 +227,8 @@ describe("FIN-03@poc d): «Нова транзакція» (S-048)", () => {
       within(type)
         .getAllByRole("radio")
         .map((r) => r.closest("label")?.textContent),
-    ).toEqual(["Списання", "Надходження", "Переказ між рахунками"]);
-    expect((within(type).getByRole("radio", { name: "Списання" }) as HTMLInputElement).checked).toBe(true);
+    ).toEqual(["Витрата", "Надходження", "Переказ між рахунками"]);
+    expect((within(type).getByRole("radio", { name: "Витрата" }) as HTMLInputElement).checked).toBe(true);
     for (const name of [/^Сума/, /^Рахунок/, /^Дата/])
       expect(within(dialog()).getAllByText(name.source.slice(1)).length).toBeGreaterThan(0);
     expect(

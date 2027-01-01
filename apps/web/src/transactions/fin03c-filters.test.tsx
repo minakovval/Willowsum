@@ -258,7 +258,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     expect(range()).toBe("1–25 з 30");
     fireEvent.click(filtersButton());
     check("Рахунки", "Поточний ··4417");
-    check("Тип", "Списання");
+    check("Тип", "Витрати");
     // Nothing is applied until «Застосувати».
     expect(lastFilters()).toEqual([]);
     apply();
@@ -280,7 +280,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     expect(within(toolbar()).getAllByRole("button", { name: /^Фільтри/ })).toHaveLength(1);
     fireEvent.click(filtersButton());
     check("Рахунки", "Поточний ··4417");
-    check("Тип", "Списання");
+    check("Тип", "Витрати");
     apply();
     await waitFor(() => expect(filtersButton().textContent).toBe("Фільтри · 2"));
     const bar = filtersButton().closest(".ws-filter-bar")!;
@@ -297,7 +297,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     expect(toolbar().compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect([...list.querySelectorAll(".ws-filter-chip")].map((c) => plain(c.textContent))).toEqual([
       "Рахунок: Поточний ··4417",
-      "Тип: списання",
+      "Тип: витрати",
     ]);
     // The panel belongs to the bar and starts at the button's edge, right under it.
     fireEvent.click(filtersButton());
@@ -334,7 +334,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
       "Період: Будь-який",
       "Рахунки: Усі",
       "Категорії: Усі",
-      "Тип: Списання і надходження",
+      "Тип: Витрати і надходження",
       "Сума: Будь-яка",
       "Стан: Будь-який",
       "Теги: Будь-які",
@@ -355,11 +355,11 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     await loaded();
     fireEvent.click(filtersButton());
     check("Рахунки", "Поточний ··4417", "Ощадний ··1180");
-    check("Тип", "Списання");
+    check("Тип", "Витрати");
     apply();
     await waitFor(() => expect(lastFilters()).toEqual([`accountId.in:${ACC},${ACC3}`, "type.eq:out"]));
     expect(filtersButton().textContent).toBe("Фільтри · 2");
-    expect(chips()).toEqual(["Рахунки: 2", "Тип: списання"]);
+    expect(chips()).toEqual(["Рахунки: 2", "Тип: витрати"]);
     expect(
       screen.getByRole("button", { name: "Прибрати фільтр: Рахунки — Поточний ··4417, Ощадний ··1180" }),
     ).toBeTruthy();
@@ -368,7 +368,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     expect(rowButton("Рахунки").hasAttribute("data-unset")).toBe(false);
     expect(rowButton("Сума").hasAttribute("data-unset")).toBe(true);
     fireEvent.keyDown(panel(), { key: "Escape" });
-    fireEvent.click(screen.getByRole("button", { name: "Прибрати фільтр: Тип — списання" }));
+    fireEvent.click(screen.getByRole("button", { name: "Прибрати фільтр: Тип — витрати" }));
     await waitFor(() => expect(lastFilters()).toEqual([`accountId.in:${ACC},${ACC3}`]));
     expect(filtersButton().textContent).toBe("Фільтри · 1");
     expect(chips()).toEqual(["Рахунки: 2"]);

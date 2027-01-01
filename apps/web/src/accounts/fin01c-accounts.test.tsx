@@ -540,7 +540,7 @@ describe("FIN-01@poc c) S-050 «Рахунки»", () => {
     expect(screen.getByText("4 300,00 ₴", { selector: ".accounts-subrow .accounts-small" })).toBeTruthy();
   });
 
-  it("FIN-01@poc AC24: a credit card with a 5 000,00 € limit, 1 200,00 € debt and a 55-day grace period shows «пільговий період 55 днів» without a date; a card with no grace period shows none", async () => {
+  it("FIN-01@poc AC24: a credit card with a 5 000,00 € limit, 1 200,00 € debt and a 55-day grace period shows «пільговий період, днів: 55» without a date; a card with no grace period shows none", async () => {
     const withGrace = account({
       ...card,
       name: "Кредитна з пільговим",
@@ -554,7 +554,7 @@ describe("FIN-01@poc c) S-050 «Рахунки»", () => {
     renderAt("#/money/accounts", api([withGrace, without]).client);
     const row = (await screen.findByText("Кредитна з пільговим")).closest("tr")!;
     expect(plain(row.textContent)).toContain(
-      "Ліміт 5 000,00 € · доступно 3 800,00 € · пільговий період 55 днів",
+      "Ліміт 5 000,00 € · доступно 3 800,00 € · пільговий період, днів: 55",
     );
     expect(row.textContent).not.toMatch(/\d{1,2}[./]\d{1,2}[./]\d{2,4}|\d{4}-\d{2}-\d{2}/);
     const bare = screen.getByText("Кредитна без пільгового").closest("tr")!;
