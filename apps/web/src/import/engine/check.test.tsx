@@ -35,6 +35,8 @@ interface Model {
   /** The sum that does not add up, and the rows the server asks to look at. */
   mismatch?: boolean;
   look?: readonly number[];
+  /** The statement's balances as the parse keeps them; default: none. */
+  bounds?: { start: string | null; end: string | null; closing: string | null; currency: string };
   /** The account the file is bound to; default: none. */
   account?: string;
   /** A second file like the first: then each card has its own «Я переглянув рядки». */
@@ -111,6 +113,7 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply> = {}) {
           rowCount: 3,
           checks: {
             currency: "EUR",
+            ...(m.bounds && { bounds: m.bounds }),
             flags: m.mismatch ? [{ code: "checksum-mismatch", difference: "250.00" }] : [],
             ...(m.reading && { engine: { open: open(), review: null, systemAnswered: 0 } }),
           },
@@ -198,10 +201,10 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply> = {}) {
   return fakeApi(handlers);
 }
 
-const show = (client: ReturnType<typeof api>["client"]) => {
+const show = (client: ReturnType<typeof api>["client"], locale: "uk" | "en" = "uk") => {
   window.location.hash = `#${importPath(BATCH, "review")}`;
   return render(
-    <I18nProvider initialLocale="uk">
+    <I18nProvider initialLocale={locale}>
       <AuthApiProvider value={client}>
         <main>
           <QuestionsStep batchId={BATCH} />
@@ -267,6 +270,8 @@ afterEach(cleanup);
 const apply = () => screen.getByText("Застосувати").closest("a, button") as HTMLElement;
 const title = (name: RegExp) =>
   waitFor(() => expect(plain(screen.getByRole("heading", { level: 2 }).textContent)).toMatch(name));
+/** The heading of a balance out with no place named; the difference stands in the sentence under it. */
+const OUT = /^Залишок у файлі не збігається з операціями$/;
 const card = async (name: RegExp) =>
   (await screen.findByRole("heading", { level: 3, name })).closest("section") as HTMLElement;
 /** «Я переглянув рядки», once the rows are on screen. */
@@ -317,9 +322,9 @@ describe("ENG-08@engine: «Не сходиться» and «Перегляньт�
   it("IMP-08@engine AC3: the card of a file out of balance names the status, the account and the currency", async () => {
     const { client, calls } = api({ reading: gap(), mismatch: true, look: [3] }, operations);
     show(client);
-    const c = await card(/^Не сходиться на/);
+    const c = await card(OUT);
     await within(c).findByText("Purchase 2");
-    // The difference is the heading's; the status does not say it a second time.
+    // The difference stands in the heading and in the sentence of what does not match; the status does not repeat it.
     expect(plain(c.textContent)).toContain("•• 1234 · EUR · Не сходиться");
     expect(plain(c.textContent).match(/250,00/g)).toHaveLength(1);
     expect(await within(c).findByText("Purchase 2")).toBeTruthy();
@@ -327,15 +332,15 @@ describe("ENG-08@engine: «Не сходиться» and «Перегляньт�
     expect(within(c).queryByText("Purchase 5")).toBeNull();
     expect(within(c).getByRole("table", { name: "Рядки біля розриву" })).toBeTruthy();
     expect(plain(c.textContent)).toContain("200,00 €");
-    expect(plain(c.textContent)).toContain("Відсутню операцію ми самі не додаємо.");
+    expect(plain(c.textContent)).toMatch(/запишемо в обох випадках\./);
     expect(within(c).queryByRole("button", { name: /Додати/ })).toBeNull();
     expect(within(c).getByRole("link", { name: "Виправити правила" })).toBeTruthy();
     expect(within(c).getByRole("link", { name: /Пропустити файл/ })).toBeTruthy();
     await open(c, /^Показати всі операції: 4$/);
     expect(await within(c).findByText("Purchase 5")).toBeTruthy();
-    expect(screen.getAllByRole("heading", { level: 3, name: /сходяться|сходиться|збігаються/ })).toHaveLength(
-      1,
-    );
+    expect(
+      screen.getAllByRole("heading", { level: 3, name: /сходяться|сходиться|збігаються|збігається/ }),
+    ).toHaveLength(1);
     expect(posted(calls)).toEqual([]);
   });
 
@@ -354,7 +359,7 @@ describe("ENG-08@engine: «Не сходиться» and «Перегляньт�
         rowsRoute(() => ({ items: [...items].reverse() })),
       ).client,
     );
-    const c = await card(/^Не сходиться на/);
+    const c = await card(OUT);
     const table = await within(c).findByRole("table");
     const broken = within(table).getByText(/Тут залишок не сходиться/);
     expect(plain(broken.textContent)).toBe("Тут залишок не сходиться: мав би бути 0,20 €");
@@ -385,7 +390,8 @@ describe("ENG-08@engine: «Не сходиться» and «Перегляньт�
         rowsRoute(() => ({ items })),
       ).client,
     );
-    const c = await card(/^Не сходиться на 250$/);
+    const c = await card(OUT);
+    expect(plain(c.textContent)).toContain("Різниця 250.");
     const table = await within(c).findByRole("table");
     const cells = within(table)
       .getAllByRole("row")
@@ -425,7 +431,7 @@ describe("ENG-08@engine: «Не сходиться» and «Перегляньт�
         rowsRoute(() => ({ items })),
       ).client,
     );
-    const c = await card(/^Не сходиться на/);
+    const c = await card(OUT);
     const word = await within(c).findByText("комісію не звірено");
     expect(word.closest("tr")!.textContent).toContain("Purchase 3");
   });
@@ -459,7 +465,8 @@ describe("ENG-08@engine: «Не сходиться» and «Перегляньт�
         rowsRoute(() => ({ items })),
       ).client,
     );
-    const c = await card(/^Не сходиться на …9012$/);
+    const c = await card(OUT);
+    expect(plain(c.textContent)).toContain("Різниця …9012.");
     const table = await within(c).findByRole("table");
     expect(within(table).getByText("…9010")).toBeTruthy();
     expect(within(table).getByText("…9011")).toBeTruthy();
@@ -471,7 +478,7 @@ describe("ENG-08@engine: «Не сходиться» and «Перегляньт�
 
   it("ENG-08@engine FR11: «Виправити правила» stands once for the file, and its name once", async () => {
     show(api({ reading: gap(), mismatch: true, look: [3] }, operations).client);
-    const c = await card(/^Не сходиться на/);
+    const c = await card(OUT);
     await within(c).findByRole("table");
     expect(screen.getAllByText("Виправити правила")).toHaveLength(1);
     expect(screen.getAllByText("synthetic.csv")).toHaveLength(1);
@@ -480,7 +487,7 @@ describe("ENG-08@engine: «Не сходиться» and «Перегляньт�
   it("ENG-08@engine AC18 FR14: «Я переглянув рядки» waits for the balance choice and says why; both send the reading's parse", async () => {
     const { client, calls } = api({ reading: gap(), mismatch: true, look: [3] }, operations);
     show(client);
-    const c = await card(/^Не сходиться на/);
+    const c = await card(OUT);
     // With one file the main action of the step is the look; the card has no second button.
     const looked = await screen.findByRole("button", { name: "Я переглянув рядки" });
     expect(c.contains(looked)).toBe(false);
@@ -491,11 +498,13 @@ describe("ENG-08@engine: «Не сходиться» and «Перегляньт�
     );
     expect(c.querySelector('[aria-checked="true"]')).toBeNull();
     // Both choices stand under their question, each saying what it will do.
-    expect(within(c).getByRole("heading", { level: 4, name: "Що робити із залишком?" })).toBeTruthy();
+    expect(
+      within(c).getByRole("heading", { level: 4, name: "Який залишок поставити рахунку?" }),
+    ).toBeTruthy();
     expect(c.querySelectorAll(".imp-card-variants [role=radio]")).toHaveLength(2);
     expect(c.textContent).toContain("Залишок рахунку стане таким, як у файлі.");
-    expect(c.textContent).toContain("Залишок рахунку зміниться лише на суму операцій.");
-    await userEvent.click(await within(c).findByRole("radio", { name: /без оновлення/ }));
+    expect(c.textContent).toContain("рахунок матиме позначку «Залишок відрізняється від виписки»");
+    await userEvent.click(await within(c).findByRole("radio", { name: /Поки не ставити/ }));
     await waitFor(() =>
       expect(posted(calls)).toEqual([{ kind: "balance", fileId: F1, choice: "keep", parseId: PARSE }]),
     );
@@ -631,9 +640,9 @@ describe("ENG-08@engine: the words of a refused answer", () => {
       },
     );
     show(client);
-    const c = await card(/^Не сходиться на/);
+    const c = await card(OUT);
     await within(c).findByRole("table");
-    await userEvent.click(within(c).getByRole("radio", { name: /без оновлення/ }));
+    await userEvent.click(within(c).getByRole("radio", { name: /Поки не ставити/ }));
     expect(
       await within(c).findByText(
         "Файл тим часом прочитано заново, тому відповідь не збережено. Перевірте картку ще раз.",
@@ -866,7 +875,7 @@ describe("ENG-08@engine: the card claims no more than it knows", () => {
         rowsRoute(() => ({ items: [1, 2, 3].map((n) => row(n)) })),
       ).client,
     );
-    const c = await card(/^Не сходиться на/);
+    const c = await card(OUT);
     await within(c).findByRole("table", { name: "Рядки, на які варто глянути" });
     expect(plain(c.textContent)).not.toContain("Тут залишок не сходиться");
   });
@@ -917,7 +926,7 @@ describe("ENG-08@engine: «Не сходиться», nothing goes unsaid or uns
     const { client } = api({ reading: gap(), mismatch: true }, operations);
     holdPost(client, 2);
     show(client);
-    const c = await card(/^Не сходиться на/);
+    const c = await card(OUT);
     await within(c).findByRole("button", { name: /^Показати всі операції/ });
     await userEvent.click(within(c).getAllByRole("radio")[0]!);
     await waitFor(() => expect(apply().getAttribute("aria-disabled")).not.toBe("true"));
@@ -929,9 +938,9 @@ describe("ENG-08@engine: «Не сходиться», nothing goes unsaid or uns
     const { client } = api({ reading: gap(), mismatch: true }, operations);
     const sent = holdPost(client, 1);
     show(client);
-    const c = await card(/^Не сходиться на/);
+    const c = await card(OUT);
     await within(c).findByRole("button", { name: /^Показати всі операції/ });
-    await userEvent.click(within(c).getByRole("radio", { name: /без оновлення/ }));
+    await userEvent.click(within(c).getByRole("radio", { name: /Поки не ставити/ }));
     await userEvent.click(within(c).getAllByRole("radio")[0]!);
     expect(sent()).toBe(1);
   });
@@ -943,7 +952,7 @@ describe("ENG-08@engine: «Не сходиться», nothing goes unsaid or uns
       skippedSheets: [{ name: "March", reason: "rows-unread" }],
     };
     show(api({ reading, mismatch: true }, operations).client);
-    await card(/^Не сходиться на/);
+    await card(OUT);
     expect(await screen.findByText("March")).toBeTruthy();
   });
 
@@ -962,13 +971,12 @@ describe("ENG-08@engine: «Не сходиться», nothing goes unsaid or uns
     const c = await card(/^Не сходиться/);
     await userEvent.click(await within(c).findByRole("button", { name: /Спробувати|Повторити/ }));
     await within(c).findByRole("button", { name: /^Показати всі операції/ });
-    await userEvent.click(within(c).getByRole("radio", { name: /без оновлення/ }));
+    await userEvent.click(within(c).getByRole("radio", { name: /Поки не ставити/ }));
     await waitFor(() =>
       expect(posted(calls)).toEqual([{ kind: "balance", fileId: F1, choice: "keep", parseId: PARSE2 }]),
     );
-    expect(plain(within(c).getByRole("heading", { level: 3 }).textContent)).toBe(
-      "Не сходиться на 9 000,00 €",
-    );
+    expect(plain(within(c).getByRole("heading", { level: 3 }).textContent)).toMatch(OUT);
+    expect(plain(c.textContent)).toContain("Різниця 9 000,00 €.");
   });
 
   it("ENG-08@engine FR7: the note about choices to make again goes once the file is answered again", async () => {
@@ -990,19 +998,19 @@ describe("ENG-08@engine: «Не сходиться», nothing goes unsaid or uns
     await open(rows, /^Операції: 4$/);
     await open(rows, /^Змінити відповідь: /);
     await screen.findByText("Доведеться вибрати заново: 3");
-    const c = await card(/^Не сходиться на/);
+    const c = await card(OUT);
     await within(c).findByRole("button", { name: /^Показати всі операції/ });
-    await userEvent.click(within(c).getByRole("radio", { name: /без оновлення/ }));
+    await userEvent.click(within(c).getByRole("radio", { name: /Поки не ставити/ }));
     // The balance is chosen again, the two rows are not.
     expect(await screen.findByText("Доведеться вибрати заново: 2")).toBeTruthy();
   });
 
   it("ENG-08@engine FR11: an answered card no longer stands as blocking", async () => {
     show(api({ reading: gap(), mismatch: true }, operations).client);
-    const c = await card(/^Не сходиться на/);
+    const c = await card(OUT);
     await within(c).findByRole("button", { name: /^Показати всі операції/ });
     expect(c.hasAttribute("data-blocking")).toBe(true);
-    await userEvent.click(within(c).getByRole("radio", { name: /без оновлення/ }));
+    await userEvent.click(within(c).getByRole("radio", { name: /Поки не ставити/ }));
     await waitFor(() => expect(c.hasAttribute("data-blocking")).toBe(false));
   });
 
@@ -1015,9 +1023,9 @@ describe("ENG-08@engine: «Не сходиться», nothing goes unsaid or uns
       },
     );
     show(client);
-    const c = await card(/^Не сходиться на/);
+    const c = await card(OUT);
     await within(c).findByRole("button", { name: /^Показати всі операції/ });
-    await userEvent.click(within(c).getByRole("radio", { name: /без оновлення/ }));
+    await userEvent.click(within(c).getByRole("radio", { name: /Поки не ставити/ }));
     const alert = await within(c).findByRole("alert");
     expect(alert.textContent).toMatch(/Код: \S/);
   });
@@ -1221,7 +1229,7 @@ describe("ENG-08@engine: the list of all transactions on «Не сходитьс
   const answers = (calls: Call[]) => calls.filter((c) => c.path.endsWith("/reading/answers"));
   /** The card of a file out of balance with a sum typed in its list and sent. */
   const typed = async () => {
-    const c = await card(/^Не сходиться на/);
+    const c = await card(OUT);
     await open(c, /^Показати всі операції: 4$/);
     await within(c).findByRole("button", { name: /^Змінити суму/ });
     await open(c, /^Змінити суму/);
@@ -1301,7 +1309,7 @@ describe("ENG-08@engine: the list of all transactions on «Не сходитьс
         rowsRoute(() => ({ items: [byRate()] })),
       );
       show(client);
-      const check = await card(/^Не сходиться на/);
+      const check = await card(OUT);
       const rows = await card(/^У файлі/);
       const c = from === "the card of the rows" ? check : rows;
       if (c === check) await typed();
@@ -1358,11 +1366,11 @@ describe("ENG-07@engine: a printed figure that is no balance", () => {
     show(api({ reading: printed("count-all", "-2"), mismatch: true }, operations).client);
     const c = await card(/^Не сходиться: у файлі надруковано іншу кількість операцій/);
     const note = await within(c).findByText(words);
-    const choice = within(c).getByRole("radiogroup", { name: "Що робити із залишком?" });
+    const choice = within(c).getByRole("radiogroup", { name: "Який залишок поставити рахунку?" });
     expect(note.compareDocumentPosition(choice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     cleanup();
     show(api({ reading: gap(), mismatch: true }, operations).client);
-    const other = await card(/^Не сходиться на/);
+    const other = await card(OUT);
     await within(other).findByRole("table");
     expect(within(other).queryByText(words)).toBeNull();
   });
@@ -1405,5 +1413,147 @@ describe("ENG-07@engine: a printed figure that is no balance", () => {
     expect(said).not.toContain("€ ");
     expect(said).not.toMatch(/[-−]\d/);
     expect(said).not.toMatch(/\d[.,]00/);
+  });
+});
+
+const pair = (n: number) => ({
+  before: { record: 2 * n, date: "2026-11-12", text: `Cafe ${n}`, amount: "-203.57", balance: "-170.98" },
+  after: {
+    record: 2 * n + 1,
+    date: "2026-11-13",
+    text: `Pharmacy ${n}`,
+    amount: "-220.94",
+    balance: "-384.92",
+  },
+  expected: "-391.92",
+  difference: "7",
+});
+/** `gap()` whose server told where the balances break, `count` places of it. */
+const paired = (count: number) => {
+  const reading = gap();
+  const pairs = Array.from({ length: count }, (_, i) => pair(i + 1));
+  const [group] = reading.status.groups;
+  const groups = [{ ...group!, review: [2, 3], breaks: { count, pairs } }];
+  return { ...reading, status: { ...reading.status, groups } };
+};
+const BOUNDS = { start: "2026-11-01", end: "2026-11-26", closing: "103267.02", currency: "EUR" };
+
+describe("IMP-17@engine: the places where the balances do not follow the operations", () => {
+  it("IMP-17@engine FR 4, IMP-17@engine AC3: one break shows the two neighbouring rows, what should stand between them and the choice", async () => {
+    show(api({ reading: paired(1), mismatch: true, bounds: BOUNDS }, operations).client);
+    const c = await card(/^Залишки у файлі не збігаються з операціями в 1\s+місці$/);
+    const table = await within(c).findByRole("table");
+    const rows = within(table)
+      .getAllByRole("row")
+      .map((r) => plain(r.textContent));
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).toBe("ДатаОпераціяСумаЗалишок у файлі");
+    expect(rows[1]).toContain("Cafe 1");
+    expect(rows[2]).toBe(
+      "Після наступної операції мало бути −391,92 €, а у файлі −384,92 €. Різниця 7,00 €.",
+    );
+    expect(rows[3]).toContain("Pharmacy 1");
+    expect(rows[3]).toContain("(не збігається)");
+    expect(c.textContent).toContain("Можливо, у файлі бракує операції.");
+    // No second list of rows and no status line beside the pairs.
+    expect(plain(c.textContent)).not.toContain("Рядки біля розриву");
+    expect(plain(c.textContent)).not.toContain("EUR · Не сходиться");
+    const [file, keep] = within(c).getAllByRole("radio");
+    expect(plain(file!.textContent)).toContain("103 267,02 €, як у файліна 26 лист. 2026 р.");
+    expect(plain(keep!.textContent)).toContain(
+      "Поки не ставитирахунок матиме позначку «Залишок відрізняється від виписки»",
+    );
+    expect(c.querySelector('[aria-checked="true"]')).toBeNull();
+    expect(plain(c.textContent)).toContain("Усі 4 операції запишемо в обох випадках.");
+    expect(plain(document.body.textContent)).toContain("4 операції · виберіть залишок");
+  });
+
+  it("IMP-17@engine AC4: of several breaks the count is the true one, one is shown and the rest on demand", async () => {
+    show(api({ reading: paired(5), mismatch: true }, operations).client);
+    const c = await card(/^Залишки у файлі не збігаються з операціями в 5\s+місцях$/);
+    await waitFor(() => expect(within(c).getAllByRole("table")).toHaveLength(1));
+    await userEvent.click(within(c).getByRole("button", { name: "Показати ще 4" }));
+    expect(within(c).getAllByRole("table")).toHaveLength(5);
+    expect(within(c).queryByRole("button", { name: /^Показати ще/ })).toBeNull();
+  });
+
+  const unmatched = (answers: Reading["answers"] = {}) => {
+    const reading = gap();
+    const [group] = reading.status.groups;
+    const groups = [
+      {
+        ...group!,
+        difference: { kind: "closing-balance" as const, value: "-7.00" },
+        breaks: { count: 0, pairs: [] },
+      },
+    ];
+    return { ...reading, answers, status: { ...reading.status, groups } };
+  };
+
+  it("IMP-17@engine AC6: with no pair the card says in words what does not match, and names no rows", async () => {
+    const told = unmatched();
+    show(api({ reading: told, mismatch: true, bounds: BOUNDS }, operations).client);
+    const c = await card(OUT);
+    // The difference and the only balance of the file the reading has are each said once, the date with it.
+    expect(plain(c.textContent).split("7,00 €")).toHaveLength(2);
+    expect(plain(c.textContent)).not.toContain("Кінцевий залишок у файлі:");
+    expect(plain(c.textContent)).not.toContain("Початковий залишок у файлі");
+    expect(plain(c.textContent)).toContain(
+      "Початковий залишок плюс операції дають 103 274,02 €, а кінцевий залишок у файлі на 26 лист. 2026 р. — 103 267,02 €. Різниця 7,00 €.",
+    );
+    expect(plain(c.textContent)).not.toContain("Після наступної операції");
+    // The rows the check names are listed to look at, none of them as the place of a break.
+    await within(c).findByRole("table", { name: "Рядки, на які варто глянути" });
+    expect(plain(c.textContent)).not.toContain("Рядки біля розриву");
+  });
+
+  it.each([
+    ["opening-balance", "Кінцевий залишок у файлі не дорівнює початковому залишку плюс операції."],
+    ["previous-closing-balance", "Залишки у файлі не продовжують попередню виписку рахунку."],
+  ] as const)("IMP-17@engine AC6: a mismatch of %s does not blame the rows", async (kind, words) => {
+    const reading = unmatched();
+    const [group] = reading.status.groups;
+    const groups = [{ ...group!, difference: { kind, value: "-7.00" } }];
+    const told = { ...reading, status: { ...reading.status, groups } };
+    show(api({ reading: told, mismatch: true, bounds: BOUNDS }, operations).client);
+    const c = await card(OUT);
+    expect(plain(c.textContent)).toContain(words);
+    expect(plain(c.textContent)).not.toContain("Залишки в рядках файлу не відповідають");
+  });
+
+  it("IMP-17@engine AC6: with both balances read, each is shown with its date", async () => {
+    const bounds = { ...BOUNDS, opening: "1000.00" };
+    show(api({ reading: unmatched(), mismatch: true, bounds }, operations).client);
+    const c = await card(OUT);
+    expect(plain(c.textContent)).toContain("Початковий залишок у файлі: 1 000,00 € на 1 лист. 2026 р.");
+    expect(plain(c.textContent)).toContain("Кінцевий залишок у файлі: 103 267,02 € на 26 лист. 2026 р.");
+  });
+
+  it("IMP-17@engine AC6: a typed balance is not called the file's", async () => {
+    const told = unmatched({ balance: { closing: "103267.02" } });
+    show(api({ reading: told, mismatch: true, bounds: BOUNDS }, operations).client);
+    const c = await card(/^Введений залишок не збігається з операціями$/);
+    expect(plain(c.textContent)).not.toContain("залишок у файлі:");
+  });
+
+  it("IMP-17@engine FR 4: rows that could not be loaded are named where they would stand", async () => {
+    show(
+      api(
+        { reading: paired(1), mismatch: true, look: [2] },
+        rowsRoute(() => problem(500, "INTERNAL_ERROR")),
+      ).client,
+    );
+    const c = await card(/^Залишки у файлі не збігаються з операціями в 1\s+місці$/);
+    const alert = await within(c).findByRole("alert");
+    expect(alert.textContent).toContain("Не вдалося завантажити рядки, які варто переглянути.");
+    expect(within(c).getByRole("table")).toBeTruthy();
+  });
+
+  it("IMP-17@engine FR 4: the English card calls every operation a transaction", async () => {
+    show(api({ reading: paired(1), mismatch: true, bounds: BOUNDS }, operations).client, "en");
+    const c = await screen.findByRole("region", { name: /do not match the transactions/ });
+    await within(c).findByRole("table");
+    expect(c.textContent).toMatch(/transaction/i);
+    expect(c.textContent).not.toMatch(/operation/i);
   });
 });

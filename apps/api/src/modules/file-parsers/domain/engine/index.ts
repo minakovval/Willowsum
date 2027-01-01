@@ -237,6 +237,7 @@ export { decodeSingleByte } from "./text/tables.ts";
 export type { SingleByteEncoding } from "./text/tables.ts";
 export { statusOf } from "./status/reading.ts";
 export { fileStatusOf } from "./status/decide.ts";
+export type { BreakRow, Breaks } from "./status/breaks.ts";
 export { figureLines, type FigureLine } from "./status/figures.ts";
 export { confirmedLines, onlyInforms } from "./status/header-lines.ts";
 export { wordingOf } from "./table/totals.ts";

@@ -10,7 +10,11 @@ import {
   readAmountText,
   RefusedDates,
   RequiredHint,
+  SearchSelect,
+  Select,
+  selectVariant,
   Skeleton,
+  type SelectOption,
   UnsavedDialog,
   useAmountPaste,
   useRefusedDates,
@@ -337,13 +341,8 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
           required
           value={v.frequency}
           onChange={(x) => set("frequency", x as Frequency)}
-        >
-          {FREQUENCIES.map((f) => (
-            <option key={f} value={f}>
-              {t(FREQUENCY_KEYS[f])}
-            </option>
-          ))}
-        </Choice>
+          options={FREQUENCIES.map((f) => ({ value: f, label: t(FREQUENCY_KEYS[f]) }))}
+        />
         <RefusedDates.Provider value={dates.report}>
           <DateField
             label={t("recurring.form.anchorDate")}
@@ -361,14 +360,9 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
         value={v.categoryId}
         onChange={(x) => set("categoryId", x)}
         error={refused.categoryId}
-      >
-        <option value="">{t("recurring.noCategory")}</option>
-        {categories.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </Choice>
+        none={t("recurring.noCategory")}
+        options={categories.map((c) => ({ value: c.id, label: c.name }))}
+      />
       <Choice
         label={t("recurring.form.account")}
         value={v.accountId}
@@ -379,14 +373,9 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
           setRefused((old) => ({ ...old, accountId: undefined }));
         }}
         error={refused.accountId}
-      >
-        <option value="">{t("recurring.noAccount")}</option>
-        {accounts.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.label}
-          </option>
-        ))}
-      </Choice>
+        none={t("recurring.noAccount")}
+        options={accounts.map((a) => ({ value: a.id, label: a.label }))}
+      />
       <RefusedDates.Provider value={dates.report}>
         <DateField
           label={t("recurring.form.endDate")}
@@ -586,29 +575,27 @@ function Choice({
   value,
   onChange,
   error,
-  children,
+  options,
+  none,
 }: {
   label: string;
   required?: boolean;
   value: string;
   onChange: (value: string) => void;
   error?: MessageKey | undefined;
-  children: ReactNode;
+  options: readonly SelectOption[];
+  /** The choice «nothing» («Без категорії»); left out when one must be taken. */
+  none?: string;
 }) {
-  return (
-    <Frame label={label} required={required} error={error}>
-      {({ id, describedBy, invalid }) => (
-        <select
-          id={id}
-          className="auth-input"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          aria-invalid={invalid || undefined}
-          aria-describedby={describedBy}
-        >
-          {children}
-        </select>
-      )}
-    </Frame>
+  const { t } = useI18n();
+  const shared = { label, required, value, onChange, error: error ? t(error) : undefined };
+  // A long list is the «з пошуком» variant (CMP-03 AC4), where «nothing» is a row too, to go back to it.
+  return none !== undefined && selectVariant(options.length) === "search" ? (
+    <SearchSelect
+      {...shared}
+      groups={[{ id: "all", title: "", options: [{ value: "", label: none }, ...options] }]}
+    />
+  ) : (
+    <Select {...shared} options={options} {...(none === undefined ? {} : { placeholder: none })} />
   );
 }

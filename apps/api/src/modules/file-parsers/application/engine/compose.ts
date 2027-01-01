@@ -17,7 +17,9 @@ import {
   type AccountsAnswers,
   type AccountsInput,
   type AccountsReading,
+  type BreakRow,
   type FoundTable,
+  type GroupStatus,
   type LedgerRecord,
   type OpenField,
   type PreviousStatement,
@@ -308,7 +310,7 @@ export function compose(
         ? "meaning-unknown"
         : null;
   const groups = statements
-    .flatMap((read) => tableGroups(cells, read, blocks, beside[reads.indexOf(read)]!.around))
+    .flatMap((read) => tableGroups(cells, read, blocks, beside[reads.indexOf(read)]!.around).map(shownBreaks))
     .map((group) => capped(group, doubt));
   // ENG-07@engine FR 7: a balance line a check confirmed is no unrecognised record. With several tables or accounts
   // it is unclear whose line it is.
@@ -667,6 +669,18 @@ function withUnplaced(
       text: shownWords(cells[record]!),
     }));
   return [...report, ...rest];
+}
+
+/** IMP-17@engine FR 4: the words of a pair are shown like those of every other row, no account or card number whole. */
+function shownBreaks(group: GroupStatus): GroupStatus {
+  if (!group.breaks) return group;
+  const shown = (row: BreakRow): BreakRow => ({ ...row, text: row.text && shownWords([row.text]) });
+  const pairs = group.breaks.pairs.map((pair) => ({
+    ...pair,
+    before: shown(pair.before),
+    after: shown(pair.after),
+  }));
+  return { ...group, breaks: { ...group.breaks, pairs } };
 }
 
 /** A column of types may be the only words of the file: what is no mark of a direction stays in the description. */

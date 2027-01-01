@@ -182,6 +182,8 @@ export interface FieldStateProps {
   hint?: string | undefined;
   /** What to do, without the word «Помилка» («Оберіть валюту рахунку.»); the field adds the marker and the word. */
   error?: string | undefined;
+  /** Marks the control as wrong with no text of its own: the reason is said elsewhere on the screen. */
+  invalid?: boolean | undefined;
   required?: boolean | undefined;
   disabled?: boolean | undefined;
   /** Why the field is disabled, shown beside it (DS-06 AC7). */
@@ -217,23 +219,24 @@ export function SelectFrame({
 }) {
   const t = useT();
   const { label, hint, error, required, disabled, disabledReason, loading, className } = props;
-  const invalid = Boolean(error) && !disabled;
+  const invalid = (Boolean(error) || Boolean(props.invalid)) && !disabled;
   const ids = {
     control: `${base}-control`,
     label: `${base}-label`,
     note: `${base}-note`,
     reason: `${base}-reason`,
   };
-  const note = invalid ? (
-    <p id={ids.note} className="ws-select-error" role="alert">
-      <Icon name="warning" size={16} />
-      <span>{t("select.error", { message: error ?? "" })}</span>
-    </p>
-  ) : hint ? (
-    <p id={ids.note} className="ws-select-hint">
-      {hint}
-    </p>
-  ) : null;
+  const note =
+    invalid && error ? (
+      <p id={ids.note} className="ws-select-error" role="alert">
+        <Icon name="warning" size={16} />
+        <span>{t("select.error", { message: error })}</span>
+      </p>
+    ) : hint ? (
+      <p id={ids.note} className="ws-select-hint">
+        {hint}
+      </p>
+    ) : null;
   const reason =
     disabled && disabledReason ? (
       <p id={ids.reason} className="ws-disabled-reason">

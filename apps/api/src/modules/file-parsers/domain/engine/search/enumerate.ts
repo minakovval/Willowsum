@@ -391,6 +391,8 @@ export interface Enumeration {
   readonly survivors: readonly RoleSet[];
   /** Where the longest holding or header-backed chain breaks; only without any survivor. */
   readonly broken: Broken | null;
+  /** The balance column the broken chain was walked over. */
+  readonly breakColumn?: number;
   /** Of `broken`: the balance there minus what the rows give. */
   readonly difference: string | null;
   readonly checked: number;
@@ -689,8 +691,8 @@ export function breakOf(
   table: Table,
   scaled: ReadonlyMap<number, Scaled>,
   sets: readonly RoleSet[],
-): { readonly broken: Broken; readonly difference: string } | null {
-  let best: { held: number; broken: Broken; off: bigint } | null = null;
+): { readonly broken: Broken; readonly difference: string; readonly breakColumn: number } | null {
+  let best: { held: number; broken: Broken; off: bigint; column: number } | null = null;
   const budget = newBudget();
   for (const { amount, balance } of sets) {
     if (balance === null) continue;
@@ -714,7 +716,7 @@ export function breakOf(
       const named = table.figures.get(balance)!.hint.balance;
       const chain = named || (walked.held >= 3 && walked.held * 2 > walked.links);
       if (chain && walked.broken && walked.held > (best?.held ?? -1)) {
-        best = { held: walked.held, broken: walked.broken, off: walked.off };
+        best = { held: walked.held, broken: walked.broken, off: walked.off, column: balance };
       }
     }
   }
@@ -725,5 +727,5 @@ export function breakOf(
     for (const value of values) if (value) places = Math.max(places, value.decimalPlaces());
   }
   const difference = new Decimal(best.off.toString()).dividedBy(new Decimal("10").pow(places)).toFixed();
-  return { broken: best.broken, difference };
+  return { broken: best.broken, difference, breakColumn: best.column };
 }

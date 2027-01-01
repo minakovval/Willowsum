@@ -95,6 +95,20 @@ const variantRead = z.object({
   rateDate: z.string().optional(),
 });
 
+const breakRow = z.object({
+  record: z.number().int(),
+  date: z.string().nullable(),
+  text: z.string().nullable(),
+  amount: z.string(),
+  balance: z.string(),
+});
+const breakPair = z.object({
+  before: breakRow,
+  after: breakRow,
+  expected: z.string(),
+  difference: z.string(),
+});
+
 const readingSchema = z.object({
   parseId: z.uuid(),
   status: z.object({
@@ -107,6 +121,8 @@ const readingSchema = z.object({
         reason: code,
         difference: z.object({ kind: code, value: z.string() }).nullable(),
         review: z.array(z.number().int()),
+        /** IMP-17@engine: pairs of neighbouring rows around each break; absent in a reading stored earlier. */
+        breaks: z.object({ count: z.number().int(), pairs: z.array(breakPair) }).optional(),
       }),
     ),
     outOfMovement: z.array(z.number().int()),

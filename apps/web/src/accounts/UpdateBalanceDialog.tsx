@@ -56,7 +56,8 @@ export function UpdateBalanceDialog({
   const start = fromCurrency && statementValue(fromCurrency) !== null ? fromCurrency : undefined;
   const [currency, setCurrency] = useState(start ?? account.currencies[0]?.currency ?? "");
   const [value, setValue] = useState<string | null>(start ? statementValue(start) : null);
-  const [required, setRequired] = useState(false);
+  // The text in the field is not an amount: it is named as something to correct, not to fill.
+  const [invalid, setInvalid] = useState(false);
   const [refused, setRefused] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<{ key: MessageKey; supportId?: string | undefined } | null>(null);
@@ -84,11 +85,7 @@ export function UpdateBalanceDialog({
   }
 
   const submit = async () => {
-    if (!current) return;
-    if (value === null) {
-      setRequired(true);
-      return;
-    }
+    if (!current || value === null) return;
     setBusy(true);
     setFailure(null);
     const o = await updateBalance(api, account.id, { amount: value, currency: current.currency });
@@ -117,17 +114,27 @@ export function UpdateBalanceDialog({
       open
       onClose={onCancel}
       title={t("accountBalance.title")}
+      closeLabel={t("accountBalance.closeLabel")}
       align="start"
       actions={[
         { label: t("accountBalance.cancel"), onClick: onCancel },
         {
           label: t("accountBalance.action"),
           variant: "primary",
+          disabled: value === null,
           busyLabel: t("accountBalance.busy"),
           onClick: () => void submit(),
         },
       ]}
       busy={busy}
+      // UX guide 7.7: the inactive button says what keeps it so.
+      note={
+        value === null
+          ? t(invalid ? "dialog.form.reason.fix" : "dialog.form.reason.fill", {
+              fields: t("accountBalance.field"),
+            })
+          : undefined
+      }
       error={
         failure ? (
           <>
@@ -145,6 +152,7 @@ export function UpdateBalanceDialog({
           onChange={(c) => {
             setCurrency(c);
             setValue(start ? statementValue(c) : null);
+            setInvalid(false);
           }}
           options={account.currencies.map((c) => ({ value: c.currency, label: c.currency }))}
         />
@@ -165,14 +173,9 @@ export function UpdateBalanceDialog({
           currency={current.currency}
           value={value}
           hint={t(debt ? "accountBalance.hint.debt" : "accountBalance.hint")}
-          error={
-            required && value === null
-              ? t("accountBalance.error.required")
-              : refused
-                ? t("accountBalance.error.amount")
-                : undefined
-          }
-          onChange={(v) => {
+          error={refused ? t("accountBalance.error.amount") : undefined}
+          onChange={(v, problem) => {
+            setInvalid(problem !== null);
             setFailure(null);
             setRefused(false);
             setValue(v);

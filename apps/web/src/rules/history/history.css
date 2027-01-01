@@ -64,6 +64,11 @@
   border-radius: var(--ws-radius-md);
 }
 
+/* In the table a word is never broken to squeeze a column: the table scrolls inside its own box instead. */
+.hist-table .hist-wrap {
+  overflow-wrap: normal;
+}
+
 /* Long names and one long word never widen the page. */
 .hist-wrap {
   overflow-wrap: anywhere;

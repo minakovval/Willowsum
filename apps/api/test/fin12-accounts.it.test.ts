@@ -894,7 +894,7 @@ async function statementAccount(space: Space) {
 }
 
 describe("IMP-17@poc: the balance a statement leaves behind", () => {
-  it("IMP-17@poc AC2: «Застосувати й оновити залишок до виписки» — one −10,00 € «Коригування» dated the statement's end, the balance 640,00 €, the budget's spending only 350,00 €", async () => {
+  it("IMP-17@poc AC2, IMP-17@import AC9: «Застосувати й оновити залишок до виписки» — one −10,00 € «Коригування» dated the statement's end, the balance 640,00 €, the budget's spending only 350,00 €", async () => {
     const space = await newSpace();
     const acc = await statementAccount(space);
     expect(await balance(space, acc.id)).toEqual({ amount: "650", currency: "EUR" });
@@ -925,7 +925,7 @@ describe("IMP-17@poc: the balance a statement leaves behind", () => {
     expect(created).toMatchObject({ action: "create", channel: "import", actorKind: "user" });
   });
 
-  it("IMP-17@poc AC3 (server part: the account read model): «Застосувати без оновлення залишку» — the balance stays 650,00 €, the card shows the difference 10,00 € and 640,00 € for «Оновити залишок»", async () => {
+  it("IMP-17@poc AC3, IMP-17@import AC10 (server part: the account read model): «Застосувати без оновлення залишку» — the balance stays 650,00 €, the card shows the difference 10,00 € and 640,00 € for «Оновити залишок»", async () => {
     const space = await newSpace();
     const acc = await statementAccount(space);
 
