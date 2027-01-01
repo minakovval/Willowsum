@@ -57073,6 +57073,114 @@
                                           "minimum": -9007199254740991,
                                           "maximum": 9007199254740991
                                         }
+                                      },
+                                      "breaks": {
+                                        "type": "object",
+                                        "properties": {
+                                          "count": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "pairs": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "before": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "record": {
+                                                      "type": "integer",
+                                                      "minimum": -9007199254740991,
+                                                      "maximum": 9007199254740991
+                                                    },
+                                                    "date": {
+                                                      "type": [
+                                                        "string",
+                                                        "null"
+                                                      ]
+                                                    },
+                                                    "text": {
+                                                      "type": [
+                                                        "string",
+                                                        "null"
+                                                      ]
+                                                    },
+                                                    "amount": {
+                                                      "type": "string"
+                                                    },
+                                                    "balance": {
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "record",
+                                                    "date",
+                                                    "text",
+                                                    "amount",
+                                                    "balance"
+                                                  ],
+                                                  "additionalProperties": false
+                                                },
+                                                "after": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "record": {
+                                                      "type": "integer",
+                                                      "minimum": -9007199254740991,
+                                                      "maximum": 9007199254740991
+                                                    },
+                                                    "date": {
+                                                      "type": [
+                                                        "string",
+                                                        "null"
+                                                      ]
+                                                    },
+                                                    "text": {
+                                                      "type": [
+                                                        "string",
+                                                        "null"
+                                                      ]
+                                                    },
+                                                    "amount": {
+                                                      "type": "string"
+                                                    },
+                                                    "balance": {
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "record",
+                                                    "date",
+                                                    "text",
+                                                    "amount",
+                                                    "balance"
+                                                  ],
+                                                  "additionalProperties": false
+                                                },
+                                                "expected": {
+                                                  "type": "string"
+                                                },
+                                                "difference": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "before",
+                                                "after",
+                                                "expected",
+                                                "difference"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "count",
+                                          "pairs"
+                                        ],
+                                        "additionalProperties": false
                                       }
                                     },
                                     "required": [

@@ -109,6 +109,12 @@
   color: var(--ws-ink);
   font-weight: 700;
 }
+/* IMP-17@engine FR 4: what should stand between the two rows of a break. */
+.imp-filerow .imp-check-pair td {
+  max-inline-size: none;
+  background: var(--ws-tint-warning);
+  color: var(--ws-on-warning);
+}
 .imp-filerow-more {
   display: flex;
   align-items: center;

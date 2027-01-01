@@ -27,6 +27,7 @@ import { peekNewPairs, spendNewPairs } from "./newPairs.ts";
 import { DuplicatesCompare } from "./DuplicatesCompare.tsx";
 import { ReimportReview } from "./reimport/ReimportReview.tsx";
 import { rowsText } from "./model.ts";
+import { pluralForm } from "./engine/Gaps.tsx";
 import { CheckCard } from "./engine/CheckCard.tsx";
 import { FileRows, type FileReading } from "./engine/ReadRows.tsx";
 import { doubtOf } from "./engine/doubt.ts";
@@ -430,6 +431,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         file={nameOf(fileId)}
         round={step.round}
         checksum={checksum}
+        bounds={view.files.find((f) => f.fileId === fileId)?.bounds ?? null}
         looked={lookOf(fileId)}
         lookedCount={askedLook(fileId)?.count ?? 0}
         named={view.files.length > 1}
@@ -760,7 +762,14 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   };
 
   const files = view.files.length;
-  const status = t("importQ.status", { rows: rowsText(t, locale, rows), files: num(files) });
+  // IMP-17@engine FR 4: while the card of a file waits for its balance, the bar says so.
+  const unchosen = questions.find((c) => c.kind === "checksum" && ofCard(c) && c.selected === null);
+  const waiting = unchosen ? readings.get(unchosen.fileId) : undefined;
+  const operations = typeof waiting === "object" ? waiting?.counts.operations : undefined;
+  const status =
+    files === 1 && operations !== undefined
+      ? t(`importCheck.footer.${pluralForm(locale, operations)}` as MessageKey, { count: num(operations) })
+      : t("importQ.status", { rows: rowsText(t, locale, rows), files: num(files) });
   const lookReading = looker === null ? undefined : readings.get(looker);
   const lookSeen = looker === null ? undefined : shownRows.get(looker);
   // With no reading (the server has none, or it is not here yet) no rows were shown: nothing to confirm.
