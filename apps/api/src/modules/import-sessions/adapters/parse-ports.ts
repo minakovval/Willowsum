@@ -8,6 +8,7 @@ import {
   type HistoryParser,
   type HistoryReadOptions,
   type Institution,
+  type ParseBudget,
   type StatementOptions,
   type StatementParse,
   type StatementParser,
@@ -79,6 +80,7 @@ export interface ParseModules {
     bytes: Uint8Array,
     input: EngineInput,
     answers: EngineAnswers,
+    budget?: ParseBudget,
   ) => Promise<EngineReading>;
   /** The old reading and the new engine's in one turn of that worker. */
   readonly readBoth?: (
@@ -86,6 +88,7 @@ export interface ParseModules {
     statement: StatementOptions,
     input: Omit<EngineInput, "country">,
     answers: EngineAnswers,
+    budget?: ParseBudget,
   ) => Promise<BothReadings>;
 }
 
@@ -185,7 +188,7 @@ export function parsePorts(modules: ParseModules): ParsePorts {
       if (!account || account.status !== "active") return null;
       return { currencies: account.subaccounts.map((s) => s.currency), kind: account.kind };
     },
-    parse: (householdId, bytes, options, statement, binding) =>
+    parse: (householdId, bytes, options, statement, binding, budget) =>
       inWorker(async () =>
         withinAccounts(
           await modules.parser.parse(
@@ -198,6 +201,7 @@ export function parsePorts(modules: ParseModules): ParsePorts {
                   opener: await modules.keys.fieldOpener(householdId, ACCOUNT_VALUE_FIELD),
                 })
               : undefined,
+            budget,
           ),
         ),
       ),
@@ -229,8 +233,8 @@ export function parsePorts(modules: ParseModules): ParsePorts {
       : {}),
     ...(modules.readEngine
       ? {
-          readEngine: (bytes: Uint8Array, input: EngineInput, answers: EngineAnswers) =>
-            inWorker(() => modules.readEngine!(bytes, input, answers)),
+          readEngine: (bytes: Uint8Array, input: EngineInput, answers: EngineAnswers, budget?: ParseBudget) =>
+            inWorker(() => modules.readEngine!(bytes, input, answers, budget)),
         }
       : {}),
     ...(modules.readBoth
@@ -241,9 +245,10 @@ export function parsePorts(modules: ParseModules): ParsePorts {
             statement: StatementOptions,
             input: Omit<EngineInput, "country">,
             answers: EngineAnswers,
+            budget?: ParseBudget,
           ) =>
             inWorker(async () => {
-              const both = await modules.readBoth!(bytes, statement, input, answers);
+              const both = await modules.readBoth!(bytes, statement, input, answers, budget);
               return { old: withinAccounts(both.old), engine: both.engine };
             }),
         }

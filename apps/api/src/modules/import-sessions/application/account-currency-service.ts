@@ -222,6 +222,34 @@ const sumOf = (e: StatementEvent | undefined, facts: StatementEvent | undefined)
   return operation ? new Decimal(amount).toFixed() : null;
 };
 
+/**
+ * The choice checked against the batch as stored, with every refusal of the choice and of the batch's state, and no
+ * sealed reading opened.
+ */
+export async function checkedChoice(
+  tx: ReviewBatchesTx & ParseTx,
+  walletsOf: (accountId: string) => Promise<readonly string[] | undefined>,
+  batchId: string,
+  input: CurrencyInput,
+) {
+  const batch = await tx.findBatch(batchId);
+  if (!batch) throw new BatchNotFoundError();
+  if (batch.state !== "parsed" && batch.state !== "needs-review") throw new BatchStateErrorFor(batch.state);
+  const reviews = await tx.reviews(batchId);
+  const decisions = await tx.decisions(batchId);
+  const over = choiceOver(input, reviews, decisions);
+  const parse = (await tx.parses(batchId, input.fileId)).find((p) => p.batchFileId === input.fileId);
+  if (parse?.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
+  const accountId = existingAccountOf(
+    decisions.map((d) => d.decision),
+    over.review,
+    over.chosen.account,
+  );
+  const held = accountId === null ? undefined : await walletsOf(accountId);
+  if (held && !sameAsAccount(over.chosen, held)) throw new DecisionRefused("ACCOUNT_CURRENCY_MISMATCH", 0);
+  return { batch, reviews, decisions, held, ...over };
+}
+
 /** What the choice would change; the space account's wallets come from `walletsOf` (it wins: another is refused). */
 export async function previewAccountCurrency(
   tx: ReviewBatchesTx & ParseTx,
@@ -232,20 +260,15 @@ export async function previewAccountCurrency(
   /** By file, the new engine's reading with the choice; a file without one shows its stored rows relabelled. */
   rereads: ReadonlyMap<string, RereadRows> = new Map(),
 ) {
-  const batch = await tx.findBatch(batchId);
-  if (!batch) throw new BatchNotFoundError();
-  if (batch.state !== "parsed" && batch.state !== "needs-review") throw new BatchStateErrorFor(batch.state);
-  const reviews = await tx.reviews(batchId);
-  const decisions = await tx.decisions(batchId);
-  const { review, now, files, chosen, next } = choiceOver(input, reviews, decisions);
+  const { batch, decisions, held, review, now, files, chosen, next } = await checkedChoice(
+    tx,
+    walletsOf,
+    batchId,
+    input,
+  );
   const sealed = await currencySource(tx, open, batchId, input.fileId);
   if (!sealed) throw new BatchStateErrorFor(batch.state);
   const key = chosen.account;
-  const all = decisions.map((d) => d.decision);
-  const accountId = existingAccountOf(all, review, key);
-  const held = accountId === null ? undefined : await walletsOf(accountId);
-  if (held && !sameAsAccount(chosen, held)) throw new DecisionRefused("ACCOUNT_CURRENCY_MISMATCH", 0);
-
   let rowsChanged = 0;
   let rowsToAsk = 0;
   const examples: CurrencyExample[] = [];

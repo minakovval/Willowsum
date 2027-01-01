@@ -11,7 +11,7 @@ import { suggestedBalanceOf } from "./account-currency.ts";
 import { statementBalances } from "./apply.ts";
 import type { BatchFile } from "./batches.ts";
 import { maskedEngine } from "./engine-checks.ts";
-import { runParse, type FileParse, type ParseBatchesTx, type ParsePorts } from "./parse.ts";
+import { ParseRefused, runParse, type FileParse, type ParseBatchesTx, type ParsePorts } from "./parse.ts";
 import { carryDecisions } from "./reparse.ts";
 import {
   type AccountBalanceState,
@@ -84,6 +84,8 @@ interface Given {
   readonly kind?: "current" | "credit-card";
   /** Decisions already stored for the batch when the file is read. */
   readonly stored?: readonly Decided[];
+  /** The second reading of the file ends in this error. */
+  readonly secondFails?: Error;
 }
 
 /** The parse step over one file, and what it left: the review and the decisions still stored. */
@@ -134,11 +136,13 @@ async function read(given: Given) {
       async (...args: never[]) =>
         own[name]?.(...args),
   }) as unknown as ParseBatchesTx;
-  const readEngine = vi.fn<NonNullable<ParsePorts["readEngine"]>>((from, input, answers) =>
-    once(["engine", [...from], input, answers], () =>
+  let made = 0;
+  const readEngine = vi.fn<NonNullable<ParsePorts["readEngine"]>>(async (from, input, answers) => {
+    if (++made === 2 && given.secondFails) throw given.secondFails;
+    return once(["engine", [...from], input, answers], () =>
       parser.readEngine(() => Promise.resolve(from), input, answers),
-    ),
-  );
+    );
+  });
   const ports: ParsePorts = {
     original: async () => bytes,
     recipe: async () => null,
@@ -468,6 +472,15 @@ describe("ENG-07@engine FR 9: an answer to nothing asked", () => {
     });
     expect(got.engine).toMatchObject({ open: [], review: null });
     expect(got.reads).toBe(2);
+  });
+
+  it("ARC-06@poc FR 4: no time left to tell what was asked — the answer waives nothing, the look stays", async () => {
+    const text = "Date;Description;Amount;Balance\n13.05.2026;Shop;-150.00;850.00\n14.05.2026;Cafe;-50.00;";
+    const answers = { tables: { "1": { ...ASKED, roles: { amount: 2, balance: 3 } } } };
+    const got = await read({ text, answers, secondFails: new ParseRefused("BACKGROUND_PARSE_TIMEOUT") });
+    expect(got.engine?.review).not.toBeNull();
+    expect(codes(got.review)).toEqual(["review-rows"]);
+    await expect(read({ text, answers, secondFails: new Error("no file") })).rejects.toThrow("no file");
   });
 
   it.each([

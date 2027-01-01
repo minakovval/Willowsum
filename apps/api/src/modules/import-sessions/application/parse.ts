@@ -17,6 +17,7 @@ import {
   type StatementEvent,
   shapedAnswers,
   type EngineAnswers,
+  type ParseBudget,
 } from "../../file-parsers/index.ts";
 import type { OrderingTemplate } from "../../import-recipes/index.ts";
 import {
@@ -69,6 +70,9 @@ import {
   type NewEnginePorts,
   pinEngine,
 } from "./engine-read.ts";
+import { budgeted, ParseRefused } from "./parse-budget.ts";
+
+export { ParseRefused };
 import type { Decided, DecisionInput, FileReview } from "./review.ts";
 
 /**
@@ -732,22 +736,13 @@ export interface ParsePorts extends NewEnginePorts {
     options: ReadOptions,
     statement: StatementOptions,
     binding: ParseRecipe["binding"],
+    budget?: ParseBudget,
   ): Promise<StatementParse>;
   seal(householdId: string, purpose: string, plaintext: Uint8Array): Promise<Uint8Array>;
   /** Opens what `seal` sealed; absent — no answers of the new engine are kept. */
   open?(householdId: string, purpose: string, sealed: Uint8Array): Promise<Uint8Array>;
   /** BUD-21 FR 3, FR 4: a history file's read in the isolated worker; absent — history jobs are not taken. */
   parseHistory?(householdId: string, bytes: Uint8Array, options: HistoryReadOptions): Promise<HistoryParse>;
-}
-
-/** The parse was refused (a ceiling, a damaged file, the account binding): the file's rejection code. */
-export class ParseRefused extends Error {
-  readonly code: string;
-  constructor(code: string) {
-    super(`Parse refused: ${code}`);
-    this.name = "ParseRefused";
-    this.code = code;
-  }
 }
 
 /** What is sealed per file: the reading, the analysis and the rows (never the checks: they are in `file_checks`). */
@@ -858,10 +853,12 @@ export function statementOptionsFor(
 export async function runParse(
   deps: BatchesDeps,
   tx: ParseBatchesTx,
-  ports: ParsePorts,
+  given: ParsePorts,
   householdId: string,
   job: ParseJob,
 ): Promise<readonly BatchHandOff[]> {
+  // One budget of worker time for all this job reads of the file.
+  const ports = budgeted(given);
   const parse = await tx.lockParse(job.batchFileId);
   if (!parse || parse.parseId !== job.parseId || parse.state !== "pending") return [];
   const batch = await tx.findBatch(job.batchId);

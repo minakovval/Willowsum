@@ -1025,8 +1025,8 @@ export function workerQueues(
                     audit,
                   }),
                 ]),
-                readEngine: (bytes, input, answers) =>
-                  importParser.readEngine(() => Promise.resolve(bytes), input, answers),
+                readEngine: (bytes, input, answers, budget) =>
+                  importParser.readEngine(() => Promise.resolve(bytes), input, answers, budget),
                 parser: importParser,
                 history: importParser,
               },

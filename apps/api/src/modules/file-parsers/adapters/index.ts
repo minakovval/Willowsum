@@ -5,6 +5,8 @@ export {
   PARSE_ENGINE_VERSION,
   PARSE_PROFILE_SET_VERSION,
   PARSE_LIMITS,
+  parseBudget,
+  type ParseBudget,
   StatementParseError,
 } from "./isolation/run.ts";
 export type {

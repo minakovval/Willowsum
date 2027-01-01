@@ -25,4 +25,17 @@ describe("Security review #803: the re-parse gate", () => {
     expect(() => gate.enter("a", 0)).not.toThrow();
     expect(() => gate.enter("a", 0)).toThrow(ReparseBusy);
   });
+
+  it("IMP-19@main-flows FR 2: a work over several files takes the hour's room of each, and one turn", () => {
+    const gate = createReparseGate(7, 2, () => 0);
+    const first = gate.enter("a", 1, 3);
+    expect(() => gate.enter("a", 1, 4)).toThrow(ParseRateLimited);
+    // Refused: nothing was taken of the room, and one file still fits beside the three.
+    const second = gate.enter("a", 0, 2);
+    expect(() => gate.enter("a", 0)).toThrow(ReparseBusy);
+    first();
+    second();
+    expect(() => gate.enter("a", 2)).toThrow(ParseRateLimited);
+    expect(() => gate.enter("a", 1)).not.toThrow();
+  });
 });

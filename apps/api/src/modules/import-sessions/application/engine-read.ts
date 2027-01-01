@@ -11,6 +11,7 @@ import {
   type EnginePrevious,
   type EngineReading,
   type EngineStatement,
+  type ParseBudget,
   type StatementOptions,
   type StatementParse,
 } from "../../file-parsers/index.ts";
@@ -25,6 +26,7 @@ import { contradicting, fillFromMemory, type RememberedTable } from "./account-m
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { readAtRates, type DailyRates } from "./debited-by-rate.ts";
 import { without } from "./engine-answers.ts";
+import { timedOut } from "./parse-budget.ts";
 import type { Decided } from "./review.ts";
 
 /** The ports of the new engine, part of the parse step's. */
@@ -44,7 +46,12 @@ export interface NewEnginePorts {
     day: string,
   ): Promise<string | null>;
   /** The new engine's reading of the bytes, in the isolated worker; absent — there is none. */
-  readEngine?(bytes: Uint8Array, input: EngineInput, answers: EngineAnswers): Promise<EngineReading>;
+  readEngine?(
+    bytes: Uint8Array,
+    input: EngineInput,
+    answers: EngineAnswers,
+    budget?: ParseBudget,
+  ): Promise<EngineReading>;
   /**
    * FR 5: the old reading of a file read with no recipe and the engine's, in one turn of the worker; absent — the two
    * are read one after the other.
@@ -55,6 +62,7 @@ export interface NewEnginePorts {
     statement: StatementOptions,
     input: Omit<EngineInput, "country">,
     answers: EngineAnswers,
+    budget?: ParseBudget,
   ): Promise<BothReadings>;
   /** ENG-09@engine FR 3: the confirmed formats of an account, read for hints only; absent — there are none. */
   accountMemory?: Pick<ImportRecipesAccountMemory, "find">;
@@ -238,8 +246,14 @@ async function askedOf(
   // is a proof or a mismatch (FR 12), never an answer to what was asked about the rows.
   const used = without(answers, reading.rejected).answers;
   if (!Object.keys(used).some((key) => key !== "encoding" && key !== "balance")) return false;
-  const bare = await ports.readEngine?.(bytes, input, used.encoding ? { encoding: used.encoding } : {});
-  return bare?.open.some(({ blocks }) => blocks) ?? false;
+  try {
+    const bare = await ports.readEngine?.(bytes, input, used.encoding ? { encoding: used.encoding } : {});
+    return bare?.open.some(({ blocks }) => blocks) ?? false;
+  } catch (error) {
+    // No time to tell whether the answers answered what was asked: they waive nothing, the look stays.
+    if (timedOut(error)) return false;
+    throw error;
+  }
 }
 
 /** FR 9: the most operations of an account one file is compared with; over it the card is not checked. */
