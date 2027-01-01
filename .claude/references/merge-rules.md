@@ -1,13 +1,13 @@
 # Merge rules (AGENTS.md steps 5–7, detail)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-31
+**Створено:** 2026-11-13 · **Оновлено:** 2027-01-01
 
 Read when you review or merge a full PR, or a PR acts on the cloud or production.
 
 ## Light PR
 
-Owner, 2026-12-23, until the first server launch
-([log](../../docs/decisions/log/2026-12-23-owner-second-simplification.md)). `isLightPr` (`tools/pr-rules/lib/light.mjs`)
+Owner, 2026-12-23 ([log](../../docs/decisions/log/2026-12-23-owner-second-simplification.md)); since 2027-01-01 with no
+end date ([log](../../docs/decisions/log/2027-01-01-owner-light-process-stays.md)). `isLightPr` (`tools/pr-rules/lib/light.mjs`)
 decides by the labels and the files at the head; an unknown or cut file list is a full PR.
 
 - No review verdict is needed; green CI is enough. A review somebody did post counts: «Changes requested» blocks until a
