@@ -483,9 +483,6 @@ describe("ENG-08@engine FR 16: the reading engine is switched per space", () => 
     const space = await newSpace();
     const b = await parsed(space, FILE);
     await answerOpen(space, b);
-    // Its sign is taken from the two signs and proven by nothing, so the rows are looked at (ENG-05@engine FR 7).
-    const looked = await rowsReviewed(space, b, (await shown(space, b))!.parseId);
-    expect(looked.statusCode, looked.body).toBe(200);
     const applied = await apply(space, b);
     expect(applied.statusCode, applied.body).toBe(200);
 

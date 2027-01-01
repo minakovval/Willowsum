@@ -5,7 +5,6 @@ import { DomainError } from "@willowsum/domain-kernel";
 import {
   answerOwed,
   decideOwed,
-  namesDebt,
   newWork,
   printedSignFirst,
   readOnce,
@@ -22,14 +21,12 @@ import type { EngineRejected, EngineTableAnswers } from "./types.ts";
 
 export interface TableFile {
   /** Everything of the search's input that does not change with an answer. */
-  readonly input: Omit<SearchInput, "balanceMeans" | "answers" | "signCloses">;
+  readonly input: Omit<SearchInput, "balanceMeans" | "answers">;
   readonly table: FoundTable;
   /** What the account the person imports into holds. */
   readonly holds: "money" | "debt" | null;
   /** The texts of the file beside the table that are no operation, for money or debt. */
   readonly texts: readonly string[];
-  /** A minus may be taken for an expense without a question (ENG-03 FR 5); false where something asks. */
-  readonly signsClose?: boolean;
   readonly oldYear: number | undefined;
 }
 
@@ -68,20 +65,13 @@ export function readTable(
   rejected: EngineRejected[],
 ): TableRead {
   const first = file.table.firstRecord;
-  // Only an account the person chose holds money here: with no type known the question stays.
-  const signCloses = !!file.signsClose && file.holds === "money" && !namesDebt(file.texts);
   const run = (own: EngineTableAnswers) => {
     let refusedMoney: string | null = null;
     let last: Work | null = null;
     // The variants of a reading are run only for the one that is shown: see below.
     const search = (balanceMeans: "money" | "debt" | null, answered = own) => {
       const reading = (last = nextWork(last));
-      const input = {
-        ...file.input,
-        balanceMeans,
-        answers: searchAnswers(first, answered, file.oldYear),
-        ...(signCloses && answered.moneyOrDebt !== "debt" && { signCloses }),
-      };
+      const input = { ...file.input, balanceMeans, answers: searchAnswers(first, answered, file.oldYear) };
       return { reading, read: within(work, reading, () => readOnce(input, reading)) };
     };
     const used = own.moneyOrDebt ?? (file.holds === "money" ? "money" : null);

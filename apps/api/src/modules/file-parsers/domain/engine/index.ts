@@ -172,7 +172,7 @@ export type {
   CurrencyFileMark,
   TextColumn,
 } from "./currency/decide.ts";
-export { answerOwed, decideOwed, namesDebt, OwedError } from "./owed/decide.ts";
+export { answerOwed, decideOwed, OwedError } from "./owed/decide.ts";
 export type { Owed, OwedExample, OwedField, OwedInput, OwedQuestion, OwedSign } from "./owed/decide.ts";
 export { accountQuestions, AccountsError, answerAccounts, decideAccounts, SKIP } from "./accounts/decide.ts";
 export type {

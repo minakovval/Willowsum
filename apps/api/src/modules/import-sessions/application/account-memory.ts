@@ -23,7 +23,7 @@ import { without } from "./engine-answers.ts";
 
 /** The words of one list that are kept, and the different tables one file is searched for. */
 const WORDS = 50;
-export const SEARCHES = 20;
+const SEARCHES = 20;
 /** A state word the engine masked: only its record is told, so it names no word of another file. */
 const BY_RECORD = /^#\d+$/;
 
@@ -71,7 +71,7 @@ export function fileTableOf(table: EngineTable): FileTable {
  * A file as memory is searched with it: a date order or decimal mark the person chose is the value of a field, not the
  * look of the file, so their correction does not say that the bank changed the column (FR 2).
  */
-export function searchedTable(table: EngineTable): FileTable {
+function searchedTable(table: EngineTable): FileTable {
   const { headed, columns } = fileTableOf(table);
   const chosen = (fact: { readonly basis: string; readonly columns: readonly number[] } | undefined) =>
     new Set(fact?.basis === "person" ? fact.columns : []);

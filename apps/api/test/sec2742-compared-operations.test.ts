@@ -13,13 +13,7 @@ import {
 } from "../src/modules/import-sessions/application/account-memory.ts";
 import { readAnew } from "../src/modules/import-sessions/application/engine-read.ts";
 
-// One sign only: with both in the file the sign is not asked at all (ENG-05@engine FR 7).
-const LINES = [
-  "Date;Description;Amount",
-  "03.04.2026;A;-10.00",
-  "05.04.2026;B;-5.00",
-  "07.04.2026;C;-100.00",
-];
+const LINES = ["Date;Description;Amount", "03.04.2026;A;-10.00", "05.04.2026;B;-5.00", "07.04.2026;C;100.00"];
 const found = {
   formatId: "format-1",
   version: 1,
@@ -48,7 +42,7 @@ const stored = (id: number, date: string, amount: string, description: string, m
 const SAME = [
   stored(1, "2026-04-03", "-10", "A"),
   stored(2, "2026-04-05", "-5", "B"),
-  stored(3, "2026-04-07", "-100", "C"),
+  stored(3, "2026-04-07", "100", "C"),
 ];
 
 const file = {

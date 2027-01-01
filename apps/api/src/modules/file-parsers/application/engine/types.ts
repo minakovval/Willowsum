@@ -40,8 +40,6 @@ export interface EngineInput {
   readonly chosenCurrency?: string | null;
   /** ENG-08@engine FR 4: the person is creating the account, which holds money; it has no id to be `account` yet. */
   readonly newAccountHolds?: "money";
-  /** ENG-09@engine FR 3: account memory speaks of the direction, so one column with both signs is asked (ENG-03 FR 5). */
-  readonly askSigns?: true;
   readonly previous?: EnginePrevious | null;
 }
 
@@ -211,8 +209,6 @@ export interface EngineTable {
    * opposite: memory carries no answer about the table's sign from or to such a file (ENG-09@engine FR 2, FR 4).
    */
   readonly plusOnly?: true;
-  /** ENG-03@engine FR 5: the direction was taken from the two signs of the column, not proven and not answered. */
-  readonly bySign?: true;
   readonly roles: {
     readonly amount: RoleSet["amount"] | null;
     readonly balance: RoleSet["balance"];

@@ -39,9 +39,7 @@ export function engineChecksOf(
   const printed =
     groups.some(({ opening, closing }) => opening !== null || closing !== null) ||
     operations.some(({ balance }) => balance !== null);
-  // ENG-03@engine FR 5: a direction taken from the two signs was answered by nobody.
-  const bySign = reading.tables.some((table) => table.bySign);
-  const proven = status.startsWith("verified") || (printed && answered && open.length === 0 && !bySign);
+  const proven = status.startsWith("verified") || (printed && answered && open.length === 0);
   // ENG-07@engine FR 12: a typed balance over a start nobody printed or confirmed still asks for a look.
   const unconfirmed = status === "verified-by-person" && reading.entered?.startConfirmed !== true;
   const clean = !mismatch && !unrecognised && marked.length === 0 && !reading.review && !unconfirmed;

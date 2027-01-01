@@ -342,23 +342,13 @@ describe("signs that only a number format shows", () => {
   it.each([
     ["minus", minusShown],
     ["DR and CR", lettered],
-  ])(
-    "ENG-13@engine FR 7: without a balance the %s signs of a card are still the person's to take",
-    (_, shown) => {
-      const file = bookOf(BLACK, shown, null);
-      const before = read(file, {}, input("debt"));
-      expect(asked(before)).toEqual(["amount"]);
-      const [first, second] = before.open[0]!.variants;
-      expect(amounts(read(file, first!.answers, input("debt")))).toEqual(signed());
-      expect(amounts(read(file, second!.answers, input("debt")))).toEqual(signed(-1));
-    },
-  );
-
-  it("ENG-03@engine FR 5: on a money account the minus of a format is an expense, one reading offered", () => {
-    const file = bookOf(BLACK, minusShown, null);
+  ])("ENG-13@engine FR 7: without a balance the %s signs are still the person's to take", (_, shown) => {
+    const file = bookOf(BLACK, shown, null);
     const before = read(file);
-    expect(before.open[0]!.variants).toHaveLength(1);
-    expect(amounts(read(file, before.open[0]!.variants[0]!.answers))).toEqual(signed());
+    expect(asked(before)).toEqual(["amount"]);
+    const [first, second] = before.open[0]!.variants;
+    expect(amounts(read(file, first!.answers))).toEqual(signed());
+    expect(amounts(read(file, second!.answers))).toEqual(signed(-1));
   });
 
   it("ENG-13@engine FR 7: DR and CR formats on an overdrawn account are a question for the whole table", () => {

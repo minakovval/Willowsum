@@ -69,11 +69,6 @@ export interface DirectionInput {
   readonly headerContradicts: boolean;
   /** The sides of the headers where the caller reads them itself; else `sideOfHeader` of each. */
   readonly headerSides?: readonly (Side | null)[];
-  /**
-   * The person chose an account with money and nothing outside the figures speaks against a minus being an expense
-   * (FR 5): one column of sums with both signs is then not asked about.
-   */
-  readonly signCloses?: boolean;
   /** Only the dates prove the order of the rows; without them the chain proves nothing. */
   readonly dateColumns: readonly DateColumn[];
   /** The other numeric columns, for the running total threshold. */
@@ -606,42 +601,12 @@ function tableRule(
   const proven = agreed
     ? { value, because: byChain ? ("balance-chain" as const) : ("opening-closing-balance" as const) }
     : null;
-  // Balances must be absent or hold under «as marked» alone: broken or ambiguous ones leave the question.
-  const linked = input.rows.some((row) => row.balance !== null);
-  const unopposed =
-    !linked || (input.balanceMeans === "money" && !unknown && alive.size === 1 && alive.has("as-marked"));
   return {
-    rule:
-      !proven && unopposed && minusIsExpense(input, drafts)
-        ? MINUS_IS_EXPENSE
-        : ruleOf(order, proven, because),
+    rule: ruleOf(order, proven, because),
     unlinked: alive.size > 0 ? [...unlinked].sort((a, b) => a - b) : [...input.rows.keys()],
     holds: alive.size > 0,
     byEnds: agreed && byEnds === value,
   };
-}
-
-/** Closed without a proof: the person may still say «reversed», and nothing is proven by it. */
-const MINUS_IS_EXPENSE = makeRule<DirectionChoice>({
-  field: "direction",
-  value: "as-marked",
-  basis: "strong",
-  because: "both-signs",
-  rejected: [{ value: "reversed", because: "both-signs" }],
-});
-
-/** Whether the one column of sums has both signs and no printed figure or header says otherwise (FR 5). */
-function minusIsExpense(input: DirectionInput, drafts: readonly Draft[]): boolean {
-  if (!input.signCloses || input.balanceMeans === "debt" || input.headerContradicts) return false;
-  if (input.headers.length !== 1 || input.opening !== null || input.closing !== null) return false;
-  // A table of marks (DR, CR) or of words of a side is asked as before.
-  if (drafts.some(({ word }) => word === "in" || word === "out")) return false;
-  if (input.rows.some(({ cells }) => cells[0]?.word)) return false;
-  const side = input.headerSides ? input.headerSides[0] : sideOfHeader(input.headers[0]!);
-  const amounts = input.rows.flatMap(({ cells }) =>
-    cells[0] && !cells[0].value.isZero() ? [cells[0].value] : [],
-  );
-  return side !== "out" && amounts.some((v) => v.isNegative()) && amounts.some((v) => !v.isNegative());
 }
 
 /**
