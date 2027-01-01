@@ -2861,7 +2861,7 @@ export const uk = {
   "recurring.edit.saved.off": "вимкнено",
   "recurring.edit.saved.noDate": "без дати",
   "recurring.edit.take": "Взяти збережене",
-  "recurring.edit.error.title": "Помилка. Не вдалося завантажити платіж",
+  "recurring.edit.error.title": "Не вдалося завантажити платіж.",
   "recurring.edit.refreshFailed": "Не вдалося оновити дані.",
   "recurring.edit.notFound.title": "Платіж не знайдено",
   "recurring.edit.notFound.text": "Його могли видалити, або посилання застаріло.",

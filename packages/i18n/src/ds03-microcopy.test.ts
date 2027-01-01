@@ -167,6 +167,7 @@ describe("DS-03@poc: error texts (FR 6, FR 7)", () => {
     "planning.goals.spend.error.load",
     "settings.error.load",
     "recurring.error.title",
+    "recurring.edit.error.title",
     "pairs.error.title",
     "history.error.load",
   ];

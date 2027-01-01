@@ -2882,7 +2882,7 @@ export const en: Messages = {
   "recurring.edit.saved.off": "off",
   "recurring.edit.saved.noDate": "no date",
   "recurring.edit.take": "Use the saved one",
-  "recurring.edit.error.title": "Error. Could not load the payment",
+  "recurring.edit.error.title": "Couldn’t load the payment.",
   "recurring.edit.refreshFailed": "Could not refresh the data.",
   "recurring.edit.notFound.title": "Payment not found",
   "recurring.edit.notFound.text": "It may have been deleted, or the link is out of date.",

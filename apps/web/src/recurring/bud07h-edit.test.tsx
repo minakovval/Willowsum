@@ -13,6 +13,7 @@ import {
   type Reply,
 } from "../auth/testing.tsx";
 import { RECURRING } from "../routing/routes.ts";
+import { findLoadError } from "../testing/findError.ts";
 import { dateText, pickDate } from "../testing/pickDate.ts";
 import { EditRecurringPaymentPage } from "./EditRecurringPaymentPage.tsx";
 
@@ -501,8 +502,9 @@ describe("BUD-07@poc FR 23: «Змінити платіж»", () => {
         },
       ).client,
     );
-    const retry = await screen.findByRole("button", { name: "Спробувати ще раз" });
-    expect(screen.getByRole("heading", { name: "Помилка. Не вдалося завантажити платіж" })).toBeTruthy();
+    const alert = await findLoadError();
+    expect(alert.textContent).toContain("Не вдалося завантажити платіж.");
+    const retry = within(alert).getByRole("button", { name: "Спробувати ще раз" });
     fail = false;
     fireEvent.click(retry);
     expect(await screen.findByRole("button", { name: "Зберегти" })).toBeTruthy();
