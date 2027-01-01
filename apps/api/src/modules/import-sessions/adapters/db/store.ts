@@ -27,6 +27,8 @@ import { addedWalletsTx } from "./added-wallets.ts";
 import { createdAccountsTx } from "./created-accounts.ts";
 import { createdCategoriesTx } from "./created-categories.ts";
 import { openingBalancesTx } from "./opening-balances.ts";
+import { openingStepsTx } from "./opening-steps.ts";
+import type { OpeningStepTx } from "../../application/opening-steps.ts";
 import type { OpeningBalancesTx } from "../../application/rollback-cleanup.ts";
 import type { CreatedCategoriesTx } from "../../application/created-categories.ts";
 import type { AddedWalletsTx } from "../../application/added-wallets.ts";
@@ -737,6 +739,7 @@ export function applyTx(
   AddedWalletsTx &
   CreatedCategoriesTx &
   OpeningBalancesTx &
+  OpeningStepTx &
   RollbackTx &
   PairingTx &
   ErrorFileTx {
@@ -747,6 +750,7 @@ export function applyTx(
     ...addedWalletsTx(q),
     ...createdCategoriesTx(q),
     ...openingBalancesTx(q),
+    ...openingStepsTx(q),
     async databaseClockAhead(appNow) {
       const { rows } = await q.query<{ ahead: number }>(
         `SELECT (extract(epoch FROM clock_timestamp()) * 1000 - $1::float8)::float8 AS ahead`,

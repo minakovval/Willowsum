@@ -211,3 +211,30 @@ export async function importOrigin(
     ? { source: r.source, batchId: r.import_batch_id, fileId: r.import_file_id, row: r.import_row }
     : null;
 }
+
+/**
+ * IMP-08@main-flows FR 8 (issue #2687): the account's operations in the currency as the balance counts them (a pending, a
+ * merged, a rolled-back one and a hidden manual one do not), dated up to `day` — the batch's own and those recorded more
+ * than `ageMs` ago.
+ */
+export async function importWalletTotal(
+  q: ModuleQueryRunner,
+  householdId: string,
+  query: {
+    readonly accountId: string;
+    readonly currency: string;
+    readonly batchId: string;
+    readonly day: string;
+    readonly ageMs: number;
+  },
+): Promise<string> {
+  const { rows } = await q.query<{ total: string }>(
+    `SELECT COALESCE(SUM(amount), 0)::text AS total FROM transactions
+      WHERE household_id = $1 AND account_id = $2 AND currency = $3 AND occurred_on <= $5::date
+        AND rolled_back_at IS NULL AND merged_into IS NULL AND status <> 'pending'
+        AND NOT (hidden AND source = 'manual')
+        AND (import_batch_id = $4 OR created_at <= now() - $6::float8 * interval '1 millisecond')`,
+    [householdId, query.accountId, query.currency, query.batchId, query.day, query.ageMs],
+  );
+  return rows[0]!.total;
+}

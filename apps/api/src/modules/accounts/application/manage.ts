@@ -510,12 +510,80 @@ export async function updateBalance(
   return { kind: "updated", changed: true, handOff, adjustment: null, balance: target };
 }
 
+export interface SaidEarlier {
+  /** The space's «today» then. */
+  readonly day: string;
+  /** The account's operations in the currency then, a decimal string. */
+  readonly operations: string;
+  /** The marks (`balanceStateOf`) under which nothing newer has been said about the balance. */
+  readonly expected: readonly string[];
+}
+
+/**
+ * What has been said about a currency's balance, as a mark that changes with every new word of it: the opening event in
+ * effect, «the sum of the operations is the balance», the adjustments of «Оновити залишок». Ids and a flag only.
+ */
+async function saidStateOf(
+  deps: AccountsDeps,
+  householdId: string,
+  subaccount: { readonly id: string; readonly balanceFromOperations?: boolean },
+): Promise<string> {
+  const source = { module: "accounts", id: subaccount.id };
+  const ids = async (type: "opening-balance" | "balance-adjustment") =>
+    (await deps.ledger.liveEntries(householdId, source, type))
+      .map((e) => e.id)
+      .sort()
+      .join(",");
+  return [
+    await ids("opening-balance"),
+    subaccount.balanceFromOperations === true ? "operations" : "",
+    await ids("balance-adjustment"),
+  ].join("|");
+}
+
+export async function balanceStateOf(
+  deps: AccountsDeps,
+  tx: AccountsTx,
+  householdId: string,
+  accountId: string,
+  currency: string,
+): Promise<{ readonly state: string; readonly day: string } | null> {
+  const subaccount = (await tx.subaccounts(householdId, accountId)).find((s) => s.currency === currency);
+  if (!subaccount) return null;
+  return {
+    state: await saidStateOf(deps, householdId, subaccount),
+    day: await deps.today(householdId),
+  };
+}
+
 /**
  * FIN-01@main-flows FR 2, AC1: the balance today of an account created from a file (source `import`). «Початковий
  * залишок» is one event of the subaccount, dated the earliest transaction of the account (today when it has none), for
  * «залишок на сьогодні − сума транзакцій рахунку» (the journal's balance without the opening event). Entered again, the
  * same event is corrected. A manual account keeps the rule of its opening balance: it is refused here.
  */
+export function setOpeningBalance(
+  deps: AccountsDeps,
+  tx: AccountsTx,
+  caller: Caller,
+  accountId: string,
+  input: { readonly amount: string; readonly currency: string },
+  settled: Settled,
+): Promise<ManageRefusal | { readonly kind: "set"; readonly handOff: ManagedHandOff | null }>;
+export function setOpeningBalance(
+  deps: AccountsDeps,
+  tx: AccountsTx,
+  caller: Caller,
+  accountId: string,
+  input: { readonly amount: string; readonly currency: string },
+  settled: Settled,
+  said: SaidEarlier | undefined,
+): Promise<
+  | ManageRefusal
+  | { readonly kind: "set"; readonly handOff: ManagedHandOff | null }
+  | { readonly kind: "superseded" }
+  | { readonly kind: "changed-since" }
+>;
 export async function setOpeningBalance(
   deps: AccountsDeps,
   tx: AccountsTx,
@@ -523,7 +591,14 @@ export async function setOpeningBalance(
   accountId: string,
   input: { readonly amount: string; readonly currency: string },
   settled: Settled,
-): Promise<ManageRefusal | { readonly kind: "set"; readonly handOff: ManagedHandOff | null }> {
+  /** The figure was said earlier (an import's apply, IMP-08@main-flows FR 8, issue #2687). */
+  said?: SaidEarlier,
+): Promise<
+  | ManageRefusal
+  | { readonly kind: "set"; readonly handOff: ManagedHandOff | null }
+  | { readonly kind: "superseded" }
+  | { readonly kind: "changed-since" }
+> {
   const { householdId } = caller;
   const account = await managedAccount(deps, tx, householdId, accountId, settled);
   if (refused(account)) return account;
@@ -535,7 +610,7 @@ export async function setOpeningBalance(
   if (!subaccount) return { kind: "invalid", issues: [{ field: "balance.currency", issue: "invalid" }] };
   const target = typedBalance(account.kind, input.amount, input.currency);
   if (!target) return { kind: "invalid", issues: [{ field: "balance.amount", issue: "invalid" }] };
-  const today = await deps.today(householdId);
+  const today = said?.day ?? (await deps.today(householdId));
   if (!isCurrencyAcceptedOn(input.currency, today))
     return { kind: "invalid", issues: [{ field: "balance.currency", issue: "invalid" }] };
   const source = { module: "accounts", id: subaccount.id };
@@ -554,6 +629,17 @@ export async function setOpeningBalance(
       : opening.isZero()
         ? null
         : { kind: "post", amount: opening.toDecimalString() };
+  if (said) {
+    // Under the account's lock. The figure already standing (this very write, made before) is not a newer one.
+    const stands = !plan && (live !== undefined || subaccount.balanceFromOperations === true);
+    if (!stands && !said.expected.includes(await saidStateOf(deps, householdId, subaccount)))
+      return { kind: "superseded" };
+    // The figure was over the operations of then: over any others it would take them into the opening balance.
+    let operations = journal.minus(before);
+    for (const entry of await deps.ledger.liveEntries(householdId, source, "balance-adjustment"))
+      operations = operations.minus(adjustmentOf(entry, subaccount).amount);
+    if (!operations.equals(Money.of(said.operations, subaccount.currency))) return { kind: "changed-since" };
+  }
   if (!plan) {
     if (!live) await tx.setBalanceFromOperations(householdId, subaccount.id);
     return { kind: "set", handOff: null };

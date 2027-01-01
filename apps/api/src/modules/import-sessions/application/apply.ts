@@ -81,6 +81,7 @@ import {
   type BalanceOutcome,
   type BalanceToSet,
 } from "./opening-balances.ts";
+import type { BalanceSnapshot, NewOpeningStep, OpeningStepTx } from "./opening-steps.ts";
 import {
   ADD_CURRENCIES_MAX,
   balanceStates,
@@ -247,7 +248,8 @@ export type ApplyBatchesTx = ReviewBatchesTx &
   CreatedAccountsTx &
   AddedWalletsTx &
   CreatedCategoriesTx &
-  OpeningBalancesTx & {
+  OpeningBalancesTx &
+  OpeningStepTx & {
     /**
      * IMP-18@main-flows FR 3 (#1873): how many milliseconds the database clock (the one that stamps a transaction's
      * `created_at`) is ahead of the application clock reading `appNow`; negative when behind.
@@ -329,6 +331,17 @@ export interface ApplyPorts {
     readonly amount: string;
     readonly currency: string;
   }) => Promise<BalanceOutcome>;
+  /**
+   * IMP-08@main-flows FR 8 (issue #2687): what is known of the account now, for a balance that could not be set — it is
+   * then kept as a step and set by a job. Null — no such account. Absent — nothing is kept.
+   */
+  readonly balanceSnapshot?: (input: {
+    readonly batchId: string;
+    readonly accountId: string;
+    readonly currency: string;
+    /** When the apply started: what was entered after it is not part of the figure. */
+    readonly asOf: Date;
+  }) => Promise<BalanceSnapshot | null>;
   /**
    * IMP-16@main-flows FR 3, issue #1653 item 2: module accounts' `openingBalanceOf` for the caller's space — the figure an
    * account has now, kept with the batch before it is set so «Скасувати імпорт» can put it back. Absent — a balance is
@@ -1095,17 +1108,32 @@ async function check(
  * The batch's balances for today (G3 part 2), each account's figure now kept with the batch first (issue #1653 item 2),
  * then handed to module accounts. Idempotent: a retried apply, a joined one and the recovery set the same figure again
  * (the earlier value recorded stays the first one). A figure whose earlier value could not be kept is not set.
+ * `left` — the figures not set yet because the journal has not taken the rows (or not tried): the finish keeps them.
  */
 export async function setBatchBalances(
   deps: Pick<Deps, "now">,
   ports: Pick<ApplyPorts, "run" | "setOpeningBalance" | "openingBalanceOf">,
   batchId: string,
   balances: readonly BalanceToSet[],
+  /** Told the figures not set yet because the journal has not taken the rows (or not tried): the finish keeps them. */
+  leaving?: (left: readonly BalanceToSet[]) => void,
 ): Promise<BalanceCounts> {
-  const set = ports.setOpeningBalance;
-  if (!set || balances.length === 0) return {};
+  const apply = ports.setOpeningBalance;
+  if (!apply || balances.length === 0) return {};
+  const done = new Set<string>();
+  const set: typeof apply = async (b) => {
+    const outcome = await apply(b);
+    // A final answer, set or refused: nothing to try again.
+    if (outcome.kind !== "postings-pending") done.add(`${b.accountId}:${b.currency}`);
+    return outcome;
+  };
+  const report = () => leaving?.(balances.filter((b) => !done.has(`${b.accountId}:${b.currency}`)));
   const read = ports.openingBalanceOf;
-  if (!read) return setBalances(balances, set);
+  if (!read) {
+    const counts = await setBalances(balances, set);
+    report();
+    return counts;
+  }
   const { ready, skipped } = await recordOpeningsBefore(
     read,
     (rows) => ports.run((tx) => tx.recordOpeningsBefore(batchId, rows, deps.now())),
@@ -1129,9 +1157,38 @@ export async function setBatchBalances(
       // Left unrecorded.
     }
   }
+  report();
   return skipped > 0
     ? { ...counts, "balances-pending": (counts["balances-pending"] ?? 0) + skipped }
     : counts;
+}
+
+/** The figures a finish keeps: those the apply gave, and the steps for the ones it could not set (issue #2687). */
+export interface GivenBalances {
+  readonly saidAt: Date;
+  readonly given: readonly BalanceToSet[];
+  readonly steps: readonly NewOpeningStep[];
+}
+
+/** What is known of each account whose figure is left, read now, before the finish. */
+async function givenBalances(
+  ports: Pick<ApplyPorts, "balanceSnapshot">,
+  batchId: string,
+  actorId: string,
+  saidAt: Date,
+  given: readonly BalanceToSet[],
+  left: readonly BalanceToSet[],
+): Promise<GivenBalances | undefined> {
+  const read = ports.balanceSnapshot;
+  if (!read || given.length === 0) return undefined;
+  const steps: NewOpeningStep[] = [];
+  for (const b of left) {
+    const { accountId, currency } = b;
+    // A failure to read leaves the step refused, not lost.
+    const snapshot = await read({ batchId, accountId, currency, asOf: saidAt }).catch(() => null);
+    steps.push({ ...b, batchId, actorId, saidAt, snapshot });
+  }
+  return { saidAt, given, steps };
 }
 
 export interface Applied {
@@ -1214,6 +1271,7 @@ async function finish(
   statements: readonly StatementBalance[],
   system: string = "",
   chosen: readonly { readonly fileId: string; readonly choice: "update" | "keep" }[] = [],
+  balances?: GivenBalances,
 ): Promise<Handed<Applied>> {
   return run(async (tx) => {
     const batch = await tx.lockBatch(batchId);
@@ -1263,6 +1321,11 @@ async function finish(
     }
     // IMP-17 FR 3, FR 4: the balance steps, once, in this transaction.
     if (statements.length > 0) await tx.recordStatements(batchId, actorId, statements);
+    // Issue #2687: the balances left for a job, in this transaction; the apply's figures outrank earlier batches' steps.
+    if (balances) {
+      await tx.supersedeOpeningSteps(batchId, balances.saidAt, balances.given);
+      if (balances.steps.length > 0) await tx.recordOpeningSteps(balances.steps);
+    }
     // IMP-17@engine: what the server chose where nothing was asked stands in the history as a person's choice does.
     for (const { fileId, choice } of chosen)
       await tx.upsertDecision(batchId, {
@@ -1802,8 +1865,16 @@ export async function applyBatch(
 
   // G3 part 2: the balances for today, now that the rows are in the journal's way — each account dates its «Початковий
   // залишок» at its first transaction. Idempotent, so a retried or joined apply sets the same figure again.
-  if (balances.length > 0)
-    counts = { ...counts, ...(await setBatchBalances(deps, ports, batchId, balances)) };
+  let given: GivenBalances | undefined;
+  if (balances.length > 0) {
+    let left: readonly BalanceToSet[] = balances;
+    counts = {
+      ...counts,
+      ...(await setBatchBalances(deps, ports, batchId, balances, (l) => (left = l))),
+    };
+    const saidAt = (await ports.run((tx) => tx.application(batchId)))?.appliedAt ?? deps.now();
+    given = await givenBalances(ports, batchId, actorId, saidAt, balances, left);
+  }
   const without = withoutBalance(checked.creates, balances);
   if (without > 0) counts = { ...counts, "accounts-without-balance": without };
 
@@ -1820,6 +1891,7 @@ export async function applyBatch(
     checked.files.flatMap(({ plan }) =>
       plan.balanceAuto && plan.balance ? [{ fileId: plan.fileId, choice: plan.balance }] : [],
     ),
+    given,
   );
   // ENG-09@engine FR 1: only the apply that wrote the batch tells memory; the rows are written whatever becomes of it.
   if (memory && finished.result.first)
@@ -2238,7 +2310,9 @@ export async function recoverStuckApplications(
   deps: Deps,
   ports: Pick<ApplyPorts, "run" | "settle"> & {
     /** Issue #1653 item 1: the balance ports for the person who applied (module accounts); absent — none are set. */
-    readonly balances?: (actorId: string) => Pick<ApplyPorts, "setOpeningBalance" | "openingBalanceOf">;
+    readonly balances?: (
+      actorId: string,
+    ) => Pick<ApplyPorts, "setOpeningBalance" | "openingBalanceOf" | "balanceSnapshot">;
   },
 ): Promise<Handed<{ readonly settled: number; readonly failed: number }>> {
   const before = new Date(deps.now().getTime() - STUCK_AFTER_MS);
@@ -2270,16 +2344,28 @@ export async function recoverStuckApplications(
     if (counts) {
       // Issue #1653 item 1: the apply that crashed after its rows were written never set the batch's balances; the
       // recovery does (idempotent: a figure set already is corrected to itself, the earlier value kept stays the first).
+      const own = ports.balances?.(a.appliedBy) ?? {};
+      // Told nothing (a failure): every figure is left for its step.
+      let left: readonly BalanceToSet[] = balances;
       const set = await setBatchBalances(
         deps,
-        { run: ports.run, ...(ports.balances?.(a.appliedBy) ?? {}) },
+        { run: ports.run, ...own },
         a.batchId,
         balances,
+        (l) => (left = l),
       ).catch(() => ({}));
-      const withBalances = { ...counts, ...set };
-      const done = await finish(deps, ports.run, a.batchId, a.attemptId, withBalances, a.appliedBy, []).catch(
-        () => null,
-      );
+      const done = await finish(
+        deps,
+        ports.run,
+        a.batchId,
+        a.attemptId,
+        { ...counts, ...set },
+        a.appliedBy,
+        [],
+        "",
+        [],
+        await givenBalances(own, a.batchId, a.appliedBy, a.appliedAt, balances, left),
+      ).catch(() => null);
       if (!done) {
         failed += 1;
         continue;

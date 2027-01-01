@@ -21,6 +21,7 @@ function world(options: {
   const rollbacks: unknown[] = [];
   const audit: { changes: { field: string; after: string | null }[]; actorAccountId: string }[] = [];
   const tx = {
+    cancelOpeningSteps: async () => undefined,
     lockBatch: async () => ({ id: BATCH, state }),
     rollbackOf: async () => stored,
     application: async () => ({ appliedAt: APPLIED, inProgress: options.inProgress ?? false }),

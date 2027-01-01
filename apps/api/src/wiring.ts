@@ -862,6 +862,8 @@ export function workerQueues(
   loanInterest?: Parameters<typeof createNetWorthHoldings>[0]["loanInterest"],
   /** BUD-14@main-flows FR 11: the directory of the base of places (`WS_PLACES_DIR`). */
   placesDir?: string,
+  /** IMP-08@main-flows FR 8 (issue #2687): the balances an import's apply could not set, set once the journal can. */
+  openingAccounts?: NonNullable<Parameters<typeof createImportSessionsWorkerQueue>[5]>["accounts"],
 ): {
   readonly queues: readonly WorkerQueue[];
   readonly subscriptions: readonly EventSubscription[];
@@ -1069,6 +1071,9 @@ export function workerQueues(
             }
           : undefined,
         statements ? { accounts: statements, newId: randomUUID } : undefined,
+        openingAccounts
+          ? { accounts: openingAccounts, now: () => systemClock.now(), newId: randomUUID }
+          : undefined,
       ),
       // IMP-06 a: the audit entries of saved and deleted parsing recipes (ADR-0015).
       createImportRecipesWorkerQueue(databases.for("import-recipes"), audit),

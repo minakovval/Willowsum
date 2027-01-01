@@ -107,6 +107,7 @@ import {
   READ_AGAIN,
   READ_AGAIN_MESSAGE,
   ReadAgainRequired,
+  balanceSnapshot,
 } from "../../application/index.ts";
 import {
   ACCOUNT_MATCHES,
@@ -2317,6 +2318,18 @@ export const applyImportBatchRoute = defineRoute({
                   apply.accounts!.create(householdId, userId, { id: accountId, ...rest }),
                 setOpeningBalance: ({ accountId, ...balance }) =>
                   apply.accounts!.setOpeningBalance(householdId, userId, accountId, balance),
+                ...(apply.accounts.balanceState
+                  ? {
+                      balanceSnapshot: (input) =>
+                        balanceSnapshot(
+                          { balanceState: (h, a, c) => apply.accounts!.balanceState!(h, a, c) },
+                          apply.transactions,
+                          householdId,
+                          input,
+                          deps.now(),
+                        ),
+                    }
+                  : {}),
                 // Issue #1653 item 2: the figure now, kept with the batch before it is set (the cancel puts it back).
                 ...(apply.cleanup
                   ? {

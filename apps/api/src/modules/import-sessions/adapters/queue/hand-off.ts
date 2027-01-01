@@ -12,6 +12,9 @@ import {
   markHistoryReadStarted,
   runHistoryParse,
   restoreSkippedRows,
+  runOpeningStep,
+  OpeningStepDeferred,
+  type OpeningStepAccounts,
   runParse,
   runStatementStep,
   StatementStepRefused,
@@ -24,7 +27,16 @@ import {
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import { applyTx, batchesTx, historyTx } from "../db/store.ts";
 import { statementsTx } from "../db/statements.ts";
-import { HAND_OFF_JOB, PARSE_FILE_JOB, PARSE_HISTORY_JOB, RESTORE_JOB, STATEMENT_JOB } from "./job.ts";
+import { openingStepsTx } from "../db/opening-steps.ts";
+import { openingBalancesTx } from "../db/opening-balances.ts";
+import {
+  HAND_OFF_JOB,
+  OPENING_JOB,
+  PARSE_FILE_JOB,
+  PARSE_HISTORY_JOB,
+  RESTORE_JOB,
+  STATEMENT_JOB,
+} from "./job.ts";
 
 /**
  * The worker's import-sessions queue (src/wiring.ts): the hand-off's handler writes the audit entry through the audit
@@ -51,6 +63,15 @@ export function batchesWorkerQueue(
    * (`import-sessions.statement-balance`); without it no such job is taken (it waits queued).
    */
   statements?: { readonly accounts: StatementAccounts; readonly newId: () => string },
+  /**
+   * IMP-08@main-flows FR 8 (issue #2687): the balances the apply could not set (`import-sessions.opening-balance`);
+   * without it no such job is taken (it waits queued).
+   */
+  openings?: {
+    readonly accounts: (householdId: string) => OpeningStepAccounts;
+    readonly newId: () => string;
+    readonly now: () => Date;
+  },
 ): WorkerQueue {
   return {
     store: postgresJobStore(db),
@@ -89,6 +110,35 @@ export function batchesWorkerQueue(
                   // used; #1158). Past the queue's bound the deferral fails the job visibly, as before.
                   if (error instanceof StatementStepRefused && error.refusal === "postings-pending")
                     throw new JobDeferred();
+                  throw error;
+                }
+              },
+            }),
+          ]
+        : []),
+      ...(openings
+        ? [
+            defineJobHandler({
+              job: OPENING_JOB,
+              // The job's own transaction holds the step's row while the account is asked, so «Скасувати імпорт» waits.
+              run: async (job, q) => {
+                try {
+                  await runOpeningStep(
+                    {
+                      accounts: openings.accounts(job.householdId),
+                      own: (work) => db.inHousehold(job.householdId, (own) => work(openingBalancesTx(own))),
+                      newId: openings.newId,
+                      now: openings.now,
+                    },
+                    {
+                      ...openingStepsTx(q),
+                      ...openingBalancesTx(q),
+                      enqueueHandOff: batchesTx(q).enqueueHandOff,
+                    },
+                    job.payload,
+                  );
+                } catch (error) {
+                  if (error instanceof OpeningStepDeferred) throw new JobDeferred();
                   throw error;
                 }
               },
@@ -183,6 +233,7 @@ export async function requeueDeadHandOffs(db: ModuleDatabase, householdId: strin
     (await requeueDeadJobs(db, householdId, PARSE_FILE_JOB.name)) +
     (await requeueDeadJobs(db, householdId, PARSE_HISTORY_JOB.name)) +
     (await requeueDeadJobs(db, householdId, RESTORE_JOB.name)) +
-    (await requeueDeadJobs(db, householdId, STATEMENT_JOB.name))
+    (await requeueDeadJobs(db, householdId, STATEMENT_JOB.name)) +
+    (await requeueDeadJobs(db, householdId, OPENING_JOB.name))
   );
 }
