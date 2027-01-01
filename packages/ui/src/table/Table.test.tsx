@@ -121,19 +121,19 @@ describe("CMP-26@poc Table", () => {
     expect(outside).toEqual([]);
   });
 
-  it("CMP-26@poc AC4: 128 records show «128 записів» and the total above the table", () => {
+  it("CMP-26@poc AC4: 128 records show «128 рядків» and the total above the table", () => {
     render(ui({ summary: { count: 128, total: "1 284 560,00 €" } }));
     const summary = screen.getByTestId("table-summary");
-    expect(norm(summary.textContent)).toBe("128 записів · 1 284 560,00 €");
+    expect(norm(summary.textContent)).toBe("128 рядків · 1 284 560,00 €");
     const table = screen.getByRole("table");
     expect(summary.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("CMP-26@poc FR «Будова»: the count takes the plural form of the language (1, 2, 5)", () => {
     for (const [n, text] of [
-      [1, "1 запис"],
-      [2, "2 записи"],
-      [5, "5 записів"],
+      [1, "1 рядок"],
+      [2, "2 рядки"],
+      [5, "5 рядків"],
     ] as const) {
       const { unmount } = render(ui({ summary: { count: n } }));
       expect(norm(screen.getByTestId("table-summary").textContent)).toBe(text);
@@ -255,7 +255,7 @@ describe("CMP-26@poc Table", () => {
 
   it("CMP-26@poc FR «Стани»: empty shows the shared EmptyState (CMP-23) with a title and a text, or the consumer's own (CMP-23@poc AC6)", () => {
     const { container, rerender } = render(ui({ state: "empty", rows: [] }));
-    expect(screen.getByRole("heading", { name: "Записів немає" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Даних немає" })).toBeTruthy();
     expect(container.querySelector('.ws-state[data-state="empty"][data-placement="block"]')).not.toBeNull();
     rerender(ui({ state: "empty", rows: [], empty: <p>Рахунків ще немає</p> }));
     expect(screen.getByText("Рахунків ще немає")).toBeTruthy();
@@ -348,7 +348,7 @@ describe("CMP-26@poc Table", () => {
         <Table caption="Accounts" columns={COLUMNS} rows={[]} state="empty" summary={{ count: 3 }} />
       </I18nProvider>,
     );
-    expect(norm(html)).toContain("No records");
-    expect(norm(html)).toContain("3 records");
+    expect(norm(html)).toContain("No data");
+    expect(norm(html)).toContain("3 rows");
   });
 });

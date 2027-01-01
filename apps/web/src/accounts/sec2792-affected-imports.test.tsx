@@ -255,7 +255,7 @@ it("ENG-09@engine FR 7: an import of two affected files is one row with both nam
     "synthetic-1.csv",
     "synthetic-9.csv",
   ]);
-  expect(plain(row.textContent).match(/Операцій в імпорті: 4/g)).toHaveLength(1);
+  expect(plain(row.textContent).match(/Транзакцій в імпорті: 4/g)).toHaveLength(1);
 });
 
 it.each([

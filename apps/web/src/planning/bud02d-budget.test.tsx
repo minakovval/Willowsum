@@ -532,7 +532,7 @@ describe("BUD-02@poc d) FR 9, FR 20: sorting and the filter of the card «Кат
     expect(plain(document.querySelector(".bud-summary")!.textContent)).toContain(
       "Перевитрата76 €у 4 категоріях",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Прибрати фільтр: Група — родина" }));
+    fireEvent.click(screen.getByRole("button", { name: "Прибрати фільтр: Група — Родина" }));
     expect(names()).toHaveLength(7);
   });
 

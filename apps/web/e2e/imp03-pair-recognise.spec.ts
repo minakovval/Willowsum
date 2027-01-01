@@ -140,7 +140,7 @@ test("IMP-03@poc FR 35: a pair's sides are recognisable, open their operation an
       ).toEqual(Array(6).fill(0));
       await p.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
 
-      const link = refund.getByRole("link", { name: /^Відкрити операцію: Покупка/ });
+      const link = refund.getByRole("link", { name: /^Відкрити транзакцію: Покупка/ });
       await link.focus();
       await p.keyboard.press("Enter");
       await expect(p).toHaveURL(new RegExp(`#/money/transactions/${purchase}$`));

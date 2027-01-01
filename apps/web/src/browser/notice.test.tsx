@@ -24,7 +24,7 @@ describe("NFR-07@poc EC1: unsupported-browser notice", () => {
       </I18nProvider>,
     );
     const notice = screen.getByRole("status");
-    expect(notice.textContent).toContain("Цей браузер не підтримується.");
+    expect(notice.textContent).toContain("Цей браузер не підтримується");
     expect(notice.textContent).toContain("Chrome, Edge і Safari");
     expect(notice.querySelector("svg")).toBeTruthy();
   });

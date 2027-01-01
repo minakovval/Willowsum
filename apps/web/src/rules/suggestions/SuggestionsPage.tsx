@@ -353,7 +353,16 @@ function Body() {
                       size="sm"
                       current={id === step ? "step" : undefined}
                       // The step's number and, apart from it, how many rules it has.
-                      label={`${i + 1}. ${t(`suggestions.step.${id}`)} · ${counted(t, locale, "suggestions.rule", id === "confident" ? confident.length : unsure.length)}`}
+                      label={t("suggestions.step.label", {
+                        number: i + 1,
+                        step: t(`suggestions.step.${id}`),
+                        rules: counted(
+                          t,
+                          locale,
+                          "suggestions.rule",
+                          id === "confident" ? confident.length : unsure.length,
+                        ),
+                      })}
                       onClick={() => setChosenStep(id)}
                     />
                   </li>
@@ -611,7 +620,9 @@ function Check({ view }: { view: NonNullable<Extract<Page, { kind: "ready" }>["v
       {existing?.descriptionsDiffer ? (
         <p className="sug-warning" role="status">
           <span aria-hidden="true">! </span>
-          {t("suggestions.warning.descriptions", { matched: existing.matched, total: existing.imported })}
+          {counted(t, locale, "suggestions.warning.descriptions", existing.imported, {
+            matched: String(existing.matched),
+          })}
         </p>
       ) : null}
     </>

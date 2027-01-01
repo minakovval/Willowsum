@@ -299,7 +299,7 @@ export function CategoriesCard({
       chip(
         `type:${v}`,
         t("planning.budget.filter.typeField"),
-        t(TYPE_KEYS[v]),
+        t(TYPE_KEYS[v]).toLowerCase(),
         "planning.budget.filter.chipType",
       ),
     ),
@@ -307,7 +307,7 @@ export function CategoriesCard({
       chip(
         `state:${v}`,
         t("planning.budget.filter.stateField"),
-        t(STATE_KEYS[v]),
+        t(STATE_KEYS[v]).toLowerCase(),
         "planning.budget.filter.chipState",
       ),
     ),
@@ -321,7 +321,7 @@ export function CategoriesCard({
     ),
   ];
   function chip(id: string, field: string, value: string, key: MessageKey): FilterChipItem {
-    return { id, field, value: value.toLowerCase(), text: t(key, { value: value.toLowerCase() }) };
+    return { id, field, value, text: t(key, { value }) };
   }
   const remove = (id: string) => {
     const [axis, value = ""] = id.split(/:(.*)/s);

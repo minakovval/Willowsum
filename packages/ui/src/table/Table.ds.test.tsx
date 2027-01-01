@@ -63,10 +63,10 @@ describe("CMP-26@ds sorting (FR 3)", () => {
 });
 
 describe("CMP-26@ds structure and content (FR 1, 4, 5, 6)", () => {
-  it("CMP-26@ds AC4, FR1: 128 records show «128 записів» and the total above the table", () => {
+  it("CMP-26@ds AC4, FR1: 128 records show «128 рядків» and the total above the table", () => {
     render(ui({ summary: { count: 128, total: "1 284 560,00 €" } }));
     const summary = screen.getByTestId("table-summary");
-    expect(norm(summary.textContent)).toBe("128 записів · 1 284 560,00 €");
+    expect(norm(summary.textContent)).toBe("128 рядків · 1 284 560,00 €");
     expect(
       summary.compareDocumentPosition(screen.getByRole("table")) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();

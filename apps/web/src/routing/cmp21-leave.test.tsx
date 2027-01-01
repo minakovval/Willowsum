@@ -370,7 +370,7 @@ describe("CMP-21@ds FR 6: «Нова транзакція»", () => {
     await openForm();
     const dialog = await form();
     await act(async () => within(dialog).getByRole("radio", { name: "Надходження" }).click());
-    await act(async () => within(dialog).getByRole("radio", { name: "Списання" }).click());
+    await act(async () => within(dialog).getByRole("radio", { name: "Витрата" }).click());
     expect(tabAsks()).toBe(false);
     await press(dialog, "Закрити");
     noQuestion();

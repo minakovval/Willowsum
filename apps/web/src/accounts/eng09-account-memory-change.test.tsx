@@ -65,7 +65,7 @@ describe("ENG-09@engine: a change", () => {
     save();
     const list = await screen.findByRole("region", { name: "Раніше додано за старою відповіддю" });
     expect(plain(list.textContent)).toContain("synthetic-1.csv");
-    expect(plain(list.textContent)).toContain("Операцій в імпорті: 41");
+    expect(plain(list.textContent)).toContain("Транзакцій в імпорті: 41");
     expect(screen.getByText("Діятимуть із наступного файлу.")).toBeTruthy();
     expect(screen.getByText("Змін немає")).toBeTruthy();
     expect(writes(calls)).toEqual([
@@ -232,8 +232,8 @@ describe("ENG-09@engine: a change", () => {
     },
     {
       was: field("primaryDate", null, [1]),
-      label: "Дата операції",
-      act: () => set("Дата операції", "3"),
+      label: "Дата транзакції",
+      act: () => set("Дата транзакції", "3"),
       sent: [null, [3]],
     },
     {
@@ -250,7 +250,7 @@ describe("ENG-09@engine: a change", () => {
     },
     {
       was: field("states", [{ value: "ok", meaning: "passed" }], [3]),
-      label: "Стани операцій",
+      label: "Стани транзакцій",
       act: () => set("Стан «ok»", "void"),
       sent: [[{ value: "ok", meaning: "void" }], [3]],
     },
