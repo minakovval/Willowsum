@@ -4,6 +4,7 @@ import { newIdempotencyKey } from "@willowsum/api-contract";
 import { formatMoney, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
 import {
   AmountField,
+  ChangedValue,
   DateField,
   Field,
   FormDialog,
@@ -136,6 +137,8 @@ function GoalForm({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const sent = useRef<{ body: string; key: string } | null>(null);
+  // BUD-05@PoC EC1: «Зменшити конверт» lands on the amount it changed.
+  const startInput = useRef<HTMLInputElement | null>(null);
   const emergency = v.template === "emergency";
   // FR 10, AC 3: the average monthly expenses come from the API (a server sum), read once the template is chosen.
   const [cushion, setCushion] = useState<CushionAverage | "none" | null>(null);
@@ -305,8 +308,17 @@ function GoalForm({
   const free = !goal && v.kind === "envelope" && account ? freeOn(account, goals) : null;
   // BUD-05@PoC EC1: what «Зменшити конверт» did to the start amount, while the part is still that envelope. Sentences,
   // and what to do about the rest: another envelope can give only if the account has one.
+  // Shown only while the part and the amount are still as proposed, so the line stays true.
+  const proposed =
+    reduce !== undefined &&
+    goal !== undefined &&
+    v.kind === "envelope" &&
+    v.accountId === (goal.part.accountId ?? "") &&
+    !v.startProblem &&
+    v.start !== null &&
+    new Decimal(v.start).equals(reduce.after.amount);
   const reducedLine =
-    reduce && goal && v.kind === "envelope" && v.accountId === (goal.part.accountId ?? "")
+    reduce && goal && proposed
       ? [
           t("planning.goals.shortfall.reduced", {
             amount: formatMoney(locale, reduce.by.amount, reduce.by.currency),
@@ -333,10 +345,20 @@ function GoalForm({
       const start = v.start ?? "0";
       const percent = progressOf(start, target);
       // After a reduce the field already shows the new start amount: only the progress is added.
-      if (reducedLine)
-        return percent === null
-          ? reducedLine
-          : `${reducedLine} ${t("planning.goals.shortfall.progress", { percent: shownPercent(percent) })}`;
+      if (reducedLine && reduce)
+        return (
+          <>
+            <span className="goal-reduced-change">
+              <ChangedValue
+                before={formatMoney(locale, reduce.start.amount, reduce.start.currency)}
+                after={formatMoney(locale, reduce.after.amount, reduce.after.currency)}
+              />
+            </span>
+            {percent === null
+              ? reducedLine
+              : `${reducedLine} ${t("planning.goals.shortfall.progress", { percent: shownPercent(percent) })}`}
+          </>
+        );
       return [
         free && !overBy
           ? t("planning.goals.new.freeAfter", {
@@ -568,17 +590,23 @@ function GoalForm({
           />
         ) : null}
         {ownStart ? (
-          <AmountField
-            label={t("planning.goals.new.start")}
-            currency={currency}
-            value={v.start}
-            hint={startHint}
-            onChange={(value, problem) =>
-              setV((old) => ({ ...old, start: value, startProblem: problem !== null }))
-            }
-            onBlur={form.leave("start")}
-            error={v.startProblem ? undefined : (overText ?? form.errorOf("start"))}
-          />
+          <div
+            ref={(el) => {
+              if (form.step === WHERE) startInput.current = el?.querySelector("input") ?? null;
+            }}
+          >
+            <AmountField
+              label={t("planning.goals.new.start")}
+              currency={currency}
+              value={v.start}
+              hint={startHint}
+              onChange={(value, problem) =>
+                setV((old) => ({ ...old, start: value, startProblem: problem !== null }))
+              }
+              onBlur={form.leave("start")}
+              error={v.startProblem ? undefined : (overText ?? form.errorOf("start"))}
+            />
+          </div>
         ) : startHint ? (
           <p className="ws-muted goal-form-note">{startHint}</p>
         ) : null}
@@ -597,6 +625,7 @@ function GoalForm({
       fields={fields}
       editing={goal !== undefined}
       initialStep={reduce ? WHERE : undefined}
+      initialFocus={reduce ? startInput : undefined}
       // The reduced start is a change not saved yet: closing asks «Зберегти зміни?» (CMP-21 FR 24).
       dirty={reduce && goal ? Object.keys(patchBody(v, goal)).length > 0 : undefined}
       submitLabel={t(goal ? "planning.goals.edit.submit" : "planning.goals.new.submit")}

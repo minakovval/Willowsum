@@ -132,7 +132,9 @@ test("BUD-05@poc EC1: the warning with the shortfall and «Зменшити ко
   await chooser.getByRole("button", { name: "Далі" }).click();
   const edit = page.getByRole("dialog", { name: "Змінити ціль" });
   const start = edit.getByRole("textbox", { name: /^Стартова сума/ });
+  await expect(start).toBeFocused();
   await expect(start).toHaveValue(/1\s?265\s?432,11/);
+  await expect(edit.locator("ins")).toContainText(/1\s265\s432,11/);
   await expect(edit).toContainText("Стартову суму зменшено на 1 234 567,89");
   await page.screenshot({
     path: process.env["WS_SHOT_EDIT"] ?? "test-results/envelope-shortfall-edit-1280.png",

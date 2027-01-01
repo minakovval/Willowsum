@@ -299,6 +299,38 @@ describe("BUD-05@poc EC1: the account balance fell below the envelopes on it", (
     expect(checkedIn(await openChooser())).toEqual([true, false]);
   });
 
+  it("BUD-05@poc EC1: «Змінити ціль» from «Зменшити конверт» focuses «Стартова сума» and shows the old and new start «було → стало» while the amount and account stay as proposed", async () => {
+    open(api([VACATION]));
+    fireEvent.click(
+      within(warningOf(await card("Відпустка в Італії"))!).getByRole("button", { name: "Зменшити конверт" }),
+    );
+    await screen.findByRole("dialog", { name: "Змінити ціль" });
+    await waitFor(() => expect(document.activeElement).toBe(startField()));
+    const change = () => [
+      plain(shownStep().querySelector("del")?.textContent ?? ""),
+      plain(shownStep().querySelector("ins")?.textContent ?? ""),
+    ];
+    expect(change()).toEqual(["було 1 000,00 €", "стало 700,00 €"]);
+    fireEvent.change(startField(), { target: { value: "500" } });
+    expect(change()).toEqual(["", ""]);
+    expect(plain(shownStep().textContent)).not.toContain("Стартову суму зменшено");
+    fireEvent.change(startField(), { target: { value: "700" } });
+    expect(change()).toEqual(["було 1 000,00 €", "стало 700,00 €"]);
+    fireEvent.change(within(shownStep()).getByRole("combobox", { name: /^Рахунок/ }), {
+      target: { value: ACC_RESERVE },
+    });
+    expect(change()).toEqual(["", ""]);
+  });
+
+  it("BUD-05@poc EC1: «Змінити ціль» from the card keeps its own focus: the first field, not «Стартова сума»", async () => {
+    open(api([VACATION]));
+    const section = await card("Відпустка в Італії");
+    fireEvent.click(within(section).getByRole("button", { name: /^Змінити/ }));
+    await screen.findByRole("dialog", { name: "Змінити ціль" });
+    await waitFor(() => expect(shownStep().contains(document.activeElement)).toBe(true));
+    expect(shownStep().dataset["step"]).toBe("0");
+  });
+
   it("BUD-05@poc EC1: with one goal on the account, «Змінити ціль» says what will still be missing, without advising another goal", async () => {
     open(api([covered(VACATION, "-1300.00")]));
     fireEvent.click(

@@ -70,6 +70,8 @@ export interface FormDialogProps extends Pick<
    * step with the reduced start amount). Every step is passed when editing, so any of them can be the first one shown.
    */
   initialStep?: number | undefined;
+  /** Where focus goes on opening, when not the first field (`Dialog` `initialFocus`). */
+  initialFocus?: DialogProps["initialFocus"];
   /**
    * The reason line of an inactive action, for a form whose own text differs from the general one
    * («Щоб додати рахунок, заповніть: {fields}»). Each gets the field names joined; each falls back to the general text.
@@ -134,6 +136,7 @@ export function FormDialog({
   onSubmit,
   editing = false,
   initialStep,
+  initialFocus,
   reason,
   hints,
   dirty,
@@ -294,6 +297,7 @@ export function FormDialog({
       alert={asking ? true : undefined}
       closeLabel={asking ? undefined : closeLabel}
       align="start"
+      initialFocus={initialFocus}
       bar={asking ? "equal" : "form"}
       busy={busy}
       error={error}
