@@ -11,6 +11,7 @@ import {
   compareTable,
   defaultBase,
   periodFigures,
+  uncountedDays,
   yearTable,
   type BudgetCategory,
   type CompareSelection,
@@ -418,24 +419,38 @@ describe("BUD-06@poc a): the table of categories", () => {
     expect(t.expenses.categories[0]!.difference!.percent).toBe("20.0");
   });
 
-  it("BUD-06@poc FR 1: «± до плану» compares the plan with the budget period's fact (a proportional first period from its first day); the base columns with the whole window", () => {
+  it("BUD-06@poc FR 1: «± до плану» and the difference with the base compare the same fact, the one of the row", () => {
     const t = compareTable({
       currency: "EUR",
-      current: sums([
-        ["groceries", "-170"],
-        ["groceries", "-120"],
-      ]),
+      current: sums([["groceries", "-120"]]),
       base: { sums: sums([["groceries", "-200"]]), divisor: 1 },
       plans: [plan({ groceries: "130" })],
-      planCurrent: sums([["groceries", "-120"]]),
     });
     expect(t.expenses.categories[0]).toMatchObject({
-      current: eur("290"),
+      current: eur("120"),
       plan: eur("130"),
       planDifference: { amount: eur("-10"), direction: "down", tone: "gain-soft" },
-      difference: { amount: eur("90") },
+      difference: { amount: eur("-80") },
     });
     expect(t.expenses.total.planDifference).toMatchObject({ amount: eur("-10") });
+  });
+
+  it("BUD-06@poc FR 2, FR 3: the days before a first period's start are left out of its month and of the months it is compared with, by day number", () => {
+    const days = (since: string | null, months: string[], length: number) =>
+      uncountedDays(since, months, length).map((w) => `${w.from}…${w.to}`);
+    expect(days(null, ["2026-10"], 1)).toEqual([]);
+    expect(days("2026-10-18", ["2026-10"], 1)).toEqual(["2026-10-01…2026-10-17"]);
+    // An average over months: each of them.
+    expect(days("2026-10-18", ["2026-08", "2026-09"], 1)).toEqual([
+      "2026-08-01…2026-08-17",
+      "2026-09-01…2026-09-17",
+    ]);
+    // A quarter: only the month in the same place of it; a year: the same month.
+    expect(days("2026-11-18", ["2026-07", "2026-08", "2026-09"], 3)).toEqual(["2026-08-01…2026-08-17"]);
+    expect(days("2026-11-18", ["2025-10", "2025-11", "2025-12"], 12)).toEqual(["2025-11-01…2025-11-17"]);
+    // The 31st is the last day of a shorter month; the 1st leaves nothing out.
+    expect(days("2026-03-31", ["2026-02"], 1)).toEqual(["2026-02-01…2026-02-27"]);
+    expect(days("2026-10-01", ["2026-10"], 1)).toEqual([]);
   });
 
   it("BUD-06@poc AC9 (server part): the plan of a category is its limit by the snapshot; a category «Поза планом» has none («–»)", () => {
