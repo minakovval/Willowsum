@@ -6,7 +6,7 @@ import { namedWorkbook } from "../../../../test/xlsx.test-helper.ts";
 import { isolatedStatementParser } from "../../file-parsers/index.ts";
 import type { BatchFile, BatchHandOff } from "./batches.ts";
 import { reopenedByAccount, without } from "./engine-answers.ts";
-import { engineReadingOf, plainMoney, rowCounts } from "./engine-reading.ts";
+import { engineReadingOf, engineRowsOf, plainMoney, rowCounts } from "./engine-reading.ts";
 import {
   requestParse,
   rereadForKind,
@@ -652,6 +652,38 @@ describe("ENG-08@engine FR 13: what the audit, the errors and the answers shown 
       expected: "-7.5",
       difference: "100.25",
     });
+  });
+
+  /** The reading of SECRET with the first operation's fields replaced. */
+  const withOperation = async (over: Readonly<Record<string, unknown>>) => {
+    const w = await world(SECRET);
+    const sealed = w.sealed();
+    const [table, ...others] = sealed.engine!.tables;
+    const [operation, ...rest] = table!.operations;
+    const operations = [{ ...operation!, ...over }, ...rest];
+    const engine = { ...sealed.engine!, tables: [{ ...table!, operations }, ...others] };
+    await w.tx.upsertParse({ ...w.parse(), rowsSealed: encode(JSON.stringify({ ...sealed, engine })) });
+    const rows = { view: "operations" as const, limit: 1, after: null };
+    return (await engineRowsOf(w.ctx, BATCH, FILE, rows)).rows[0]!;
+  };
+
+  it("ENG-05@engine FR 6: a card number written over several cells of a row shows its last 4 only", async () => {
+    for (const parts of [
+      ["4111", "1111", "2222", "3334"],
+      ["3711", "222222", "33334"],
+    ]) {
+      const { text } = await withOperation({ text: ["Переказ", ...parts].join(" · ") });
+      expect(text).toContain(parts.at(-1)!.slice(-4));
+      expect(text).not.toContain(parts[0]);
+      expect(text).not.toContain(parts[1]);
+    }
+  });
+
+  it("ENG-05@engine FR 6: a sum of 12 whole digits with decimals is shown as a sum, a whole number is not", async () => {
+    const amount = "-123456789012.5";
+    const balance = "900000000000.25";
+    const shown = await withOperation({ amount, balance, fee: "4111111111111111" });
+    expect(shown).toMatchObject({ amount, balance, fee: "…1111" });
   });
 
   it("ENG-08@engine FR 2: an answer touches a table's operations and its unrecognised rows, no other line", () => {

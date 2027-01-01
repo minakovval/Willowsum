@@ -19,7 +19,7 @@ import type {
   EventLeg,
   StatementEvent,
 } from "../../file-parsers/index.ts";
-import { maskNumbers, type BatchState } from "../domain/index.ts";
+import { maskCells, maskNumbers, type BatchState } from "../domain/index.ts";
 import {
   accountCurrencies,
   accountParts,
@@ -383,7 +383,7 @@ export function summaryOf(
   };
 }
 
-const maskText = (t: string): string => maskNumbers(t) ?? t;
+const maskText = (t: string): string => maskCells([t])[0]!;
 
 function maskEvidence(e: Evidence): Evidence {
   return {
