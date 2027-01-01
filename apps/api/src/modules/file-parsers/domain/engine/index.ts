@@ -172,7 +172,7 @@ export type {
   CurrencyFileMark,
   TextColumn,
 } from "./currency/decide.ts";
-export { answerOwed, decideOwed, OwedError } from "./owed/decide.ts";
+export { answerOwed, decideOwed, namesDebt, OwedError } from "./owed/decide.ts";
 export type { Owed, OwedExample, OwedField, OwedInput, OwedQuestion, OwedSign } from "./owed/decide.ts";
 export { accountQuestions, AccountsError, answerAccounts, decideAccounts, SKIP } from "./accounts/decide.ts";
 export type {
@@ -242,7 +242,7 @@ export { fileStatusOf } from "./status/decide.ts";
 export type { BreakRow, Breaks } from "./status/breaks.ts";
 export { figureLines, type FigureLine } from "./status/figures.ts";
 export { confirmedLines, onlyInforms } from "./status/header-lines.ts";
-export { wordingOf } from "./table/totals.ts";
+export { namesBalance, wordingOf } from "./table/totals.ts";
 export { shownText } from "./accounts/identity.ts";
 export { collectEvidence, figuresDepend } from "./text/evidence.ts";
 export { SINGLE_BYTE_ENCODINGS } from "./text/tables.ts";
