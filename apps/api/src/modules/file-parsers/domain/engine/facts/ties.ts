@@ -281,7 +281,9 @@ export function momentsOf(rows: number, columns: readonly (readonly string[])[])
  * backwards.
  */
 export function timeOrder(
-  records: readonly (LedgerRecord | undefined)[],
+  records: readonly (
+    (Pick<LedgerRecord, "amount" | "balance"> & { readonly moment?: string | undefined }) | undefined
+  )[],
   oldestFirst: readonly number[],
   balancePlace: "after" | "before",
   balanceMeans: "money" | "debt",

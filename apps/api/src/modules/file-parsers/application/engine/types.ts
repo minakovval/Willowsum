@@ -3,6 +3,7 @@
 import type {
   Basis,
   Because,
+  Breaks,
   DateOrder,
   DecimalMark,
   DirectionAnswer,
@@ -252,6 +253,8 @@ export interface EngineGroup {
     readonly state: string;
     readonly unlinked: readonly number[];
   }[];
+  /** IMP-17@engine FR 4, as `GroupStatus.breaks`; absent in an older sealed reading. */
+  readonly breaks?: Breaks;
 }
 
 export interface EngineStatus {

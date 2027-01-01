@@ -2,6 +2,7 @@
 // own, the file takes the worst. «Verified» needs printed figures that cover the amount of every operation; in doubt a
 // check is impossible and the status «unverified». Pure and linear in the operations; reading the figures out of the
 // file is the caller's.
+import type { Breaks } from "./breaks.ts";
 import { AMOUNT_MAX_INTEGER_DIGITS, AMOUNT_MAX_SCALE, Decimal } from "@willowsum/domain-kernel";
 
 import {
@@ -113,6 +114,8 @@ export interface GroupStatus {
    * notice, never a failed check; absent without a gap.
    */
   readonly gap?: string;
+  /** IMP-17@engine: the places the balances of the rows break, of a mismatch; absent in a reading stored earlier. */
+  readonly breaks?: Breaks;
   readonly checks: readonly Check[];
   readonly question: MismatchQuestion | null;
   /**
