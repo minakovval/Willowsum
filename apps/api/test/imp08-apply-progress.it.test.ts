@@ -434,7 +434,7 @@ describe("IMP-08@main-flows FR 13: «Зупинити» the running write", () =
       )
     ).rows.filter((r) => r.changes.some((c) => c.field === "apply.stop"));
 
-  it("IMP-08@main-flows FR 13, AC: stopped while writing — no transactions, the batch as before, applied again", async () => {
+  it("IMP-08@main-flows FR 13, AC75: stopped while writing — no transactions, the batch as before, applied again", async () => {
     const space = await newSpace();
     const { batchId } = await parsedBatch(space, pausing);
     const before = (await read(space, batchId)).json().state as string;
@@ -540,7 +540,7 @@ describe("IMP-08@main-flows FR 6: the count of what «Застосувати» w
     return res.json() as { toWrite: { accountId: string; rows: number }[] | null };
   };
 
-  it("IMP-08@main-flows FR 6: new rows are counted, rows the account already has are not — the same number the apply writes", async () => {
+  it("IMP-08@main-flows FR 6, AC76: new rows are counted, rows the account already has are not — the same number the apply writes", async () => {
     const space = await newSpace();
     const first = await parsedBatch(space, [
       {

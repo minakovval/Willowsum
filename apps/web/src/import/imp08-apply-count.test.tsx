@@ -78,7 +78,7 @@ describe("IMP-08@main-flows FR 6: the status line before «Застосуват�
   });
   afterEach(cleanup);
 
-  it("IMP-08@main-flows FR 6: «Перевірка» says how many transactions go to how many accounts", async () => {
+  it("IMP-08@main-flows FR 6, AC76: «Перевірка» says how many transactions go to how many accounts", async () => {
     open("review", { accountId: A, over: duplicates(counted) });
     await waitFor(() => expect(text()).toContain(SAID));
     expect(apply()?.getAttribute("aria-disabled")).not.toBe("true");
