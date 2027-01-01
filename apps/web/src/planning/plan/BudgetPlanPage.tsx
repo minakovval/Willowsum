@@ -7,17 +7,16 @@ import {
   Icon,
   readAmountText,
   Skeleton,
-  Button,
   IconButton,
   EmptyState,
 } from "@willowsum/ui";
 import { Decimal } from "@willowsum/domain-kernel";
+import { BudgetError } from "../budget/BudgetError.tsx";
 import { AppLayout } from "../../pages/AppLayout.tsx";
 import { BUDGET, childPath } from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
 import { useDocumentTitle } from "../../useDocumentTitle.ts";
 import { useAuthApi, outcome } from "../../auth/api.ts";
-import { failureOf } from "../../auth/failure.ts";
 import { useLoad } from "../../recurring/data.ts";
 import { BudgetShell } from "../BudgetShell.tsx";
 import "../budget/budget.css";
@@ -165,27 +164,14 @@ function BudgetPlanPageBody({ today }: { today: string }) {
     [api, locale, reload, result, ready, t, today, view],
   );
 
-  const failure = result.state === "error" ? failureOf(result.failure) : null;
-
   return (
     <AppLayout sectionId={BUDGET.sectionId} pageId={BUDGET.id}>
       <BudgetShell selected="plan" settings={data?.kind !== "none"}>
         {view ? (
           <p className="ws-muted plan-subtitle">{t("planning.plan.subtitle", { currency: view.currency })}</p>
         ) : null}
-        {result.state === "error" && failure ? (
-          <section className="ws-card bud-card" role="alert" aria-labelledby="plan-error-title">
-            <h2 id="plan-error-title" className="ws-text-heading-3 bud-card-title">
-              <Icon name="close" size={16} /> {t("planning.plan.error.title")}
-            </h2>
-            <p className="ws-muted">{t("planning.budget.error.body")}</p>
-            <p>
-              <Button label={t("planning.budget.error.retry")} onClick={reload} />
-            </p>
-            {failure.code ? (
-              <p className="ws-muted">{t("planning.budget.error.code", { code: failure.code })}</p>
-            ) : null}
-          </section>
+        {result.state === "error" ? (
+          <BudgetError failure={result.failure} onRetry={reload} what="planning.plan.error.title" />
         ) : !data ? (
           <section className="ws-card bud-card" aria-label={t("planning.plan.table")}>
             <Skeleton variant="row" lines={8} />

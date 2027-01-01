@@ -416,7 +416,7 @@ describe("BUD-02@poc d) «Стани інтерфейсу»", () => {
         "GET /v1/budget": (() => (fail ? problem(500, "INTERNAL") : { status: 200, body: BUDGET })) as never,
       }).client,
     );
-    expect(await screen.findByText("Помилка. Не вдалося завантажити бюджет")).toBeTruthy();
+    expect(await screen.findByText("Не вдалося завантажити бюджет.")).toBeTruthy();
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
     expect(await screen.findByRole("table")).toBeTruthy();
@@ -609,7 +609,7 @@ describe("BUD-02@poc d) owner decisions of 2026-11-18 and the fix round", () => 
 
   it("BUD-02@poc UI error: a 404 on the budget is shown in the budget's words, not as a sign-in outage", async () => {
     renderAt(PAGE, api({ "GET /v1/budget": problem(404, "NOT_FOUND") }).client);
-    expect(await screen.findByText("Бюджет зараз недоступний. Спробуйте пізніше")).toBeTruthy();
+    expect(await screen.findByText("Не вдалося завантажити бюджет.")).toBeTruthy();
     expect(screen.queryByText(/Реєстрація і вхід/)).toBeNull();
   });
 });

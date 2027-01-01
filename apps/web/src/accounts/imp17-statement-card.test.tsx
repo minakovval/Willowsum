@@ -14,6 +14,7 @@ import {
   withTestSpace,
 } from "../auth/testing.tsx";
 import type { AccountDetail } from "./card.ts";
+import { findLoadError } from "../testing/findError.ts";
 
 /**
  * IMP-17@poc FR 4 and the card part of AC3 — on S-053 «Картка рахунку» the mark «Залишок відрізняється від виписки на N»
@@ -218,7 +219,7 @@ describe("IMP-17@poc FR 4 / AC3: the mark on the account card", () => {
 
   it("IMP-17@poc FR 4 / AC3 (refused): the card failing to read shows the error with «Код: …» and no mark; a refused update keeps the dialog, the value and the mark", async () => {
     renderAt(at, api(problem(500, "INTERNAL")).client);
-    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(await findLoadError()).toBeTruthy();
     expect(screen.queryByRole("status", { name: /відрізняється/ })).toBeNull();
   });
 

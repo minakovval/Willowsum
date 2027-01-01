@@ -16,6 +16,7 @@ import {
   withTestSpace,
 } from "../auth/testing.tsx";
 import type { Account, AccountsSummary } from "./api.ts";
+import { findLoadError } from "../testing/findError.ts";
 
 /**
  * FIN-01@poc c) and GRID-02@poc — S-050 «Рахунки» and S-051 «Додати рахунок» on `GET /v1/accounts` and
@@ -623,7 +624,7 @@ describe("FIN-01@poc c) S-050 «Рахунки»", () => {
           fail ? problem(500, "INTERNAL") : { status: 200, body: { items: [current], nextCursor: null } },
       }).client,
     );
-    const alert = await screen.findByRole("alert");
+    const alert = await findLoadError();
     expect(plain(alert.textContent)).toContain("✕ Помилка");
     expect(plain(alert.textContent)).toContain("Не вдалося завантажити рахунки.");
     expect(plain(alert.textContent)).toContain(`Код: ${SUPPORT_ID}`);
@@ -639,7 +640,7 @@ describe("FIN-01@poc c) S-050 «Рахунки»", () => {
     );
     await screen.findByText("Щоденний");
     const card = screen.getByRole("region", { name: "Гроші разом" });
-    expect(plain((await within(card).findByRole("alert")).textContent)).toBe(
+    expect(plain((await findLoadError(card)).textContent)).toContain(
       "Не вдалося показати картку. Решта сторінки працює.",
     );
     expect(within(card).getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();

@@ -9,8 +9,8 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Button, Disclosure, formatPeriodRange, Skeleton, StatusMark, IconButton } from "@willowsum/ui";
-import { failureOf } from "../../auth/failure.ts";
+import { Disclosure, formatPeriodRange, Skeleton, StatusMark, IconButton, ErrorState } from "@willowsum/ui";
+import { loadError } from "../../states/loadError.ts";
 import { useLoad } from "../../recurring/data.ts";
 import { chargeMark } from "../../recurring/status.tsx";
 import { shortDate } from "../../recurring/format.ts";
@@ -217,17 +217,11 @@ function Largest({ period }: { period: string }) {
         {result.state === "loading" ? (
           <Skeleton variant="row" lines={3} />
         ) : (
-          <div role="alert">
-            <p className="ws-muted">{t("planning.compare.error.text")}</p>
-            <p>
-              <Button label={t("planning.budget.error.retry")} onClick={reload} />
-            </p>
-            {failureOf(result.failure).code ? (
-              <p className="ws-muted">
-                {t("planning.budget.error.code", { code: failureOf(result.failure).code ?? "" })}
-              </p>
-            ) : null}
-          </div>
+          <ErrorState
+            role="status"
+            {...loadError(t, result.failure, "planning.compare.error.text")}
+            onRetry={reload}
+          />
         )}
       </section>
     );

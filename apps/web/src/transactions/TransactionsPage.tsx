@@ -24,6 +24,7 @@ import {
   type MenuItem,
   type PageTab,
   type TransactionColumn,
+  ErrorState,
   EmptyState,
 } from "@willowsum/ui";
 import { ListParams } from "./ListParams.tsx";
@@ -683,7 +684,7 @@ function NoResults({ query }: { query: string }) {
   );
 }
 
-/** «✕ Помилка», what failed, «Спробувати ще раз» and «Код: …» (canvas PocMoneyTxError, PocStates). */
+/** The list did not load (canvas PocMoneyTxError, CMP-24); «tooMany» asks for a filter, a retry would not help. */
 function ListError({
   supportId,
   tooMany,
@@ -695,11 +696,14 @@ function ListError({
 }) {
   const t = useT();
   return (
-    <section className="ws-card tx-state" role="alert">
-      <p className="tx-error-title">{t("tx.error.title")}</p>
-      <p>{t(tooMany ? "tx.error.tooMany" : "tx.error.body")}</p>
-      {tooMany ? null : <Button label={t("tx.error.retry")} onClick={retry} />}
-      {supportId ? <p className="ws-muted">{t("tx.error.code", { code: supportId })}</p> : null}
+    <section className="ws-card tx-state">
+      <ErrorState
+        placement="area"
+        role="status"
+        text={t(tooMany ? "tx.error.tooMany" : "tx.error.body")}
+        code={supportId}
+        onRetry={tooMany ? undefined : retry}
+      />
     </section>
   );
 }

@@ -45,7 +45,7 @@ describe("sec probes PR359", () => {
   it("401 on GET: placeholder kept, page shows error, no PATCH", async () => {
     const { client, calls } = fakeApi({ "GET /v1/space": problem(401, "UNAUTHENTICATED") });
     renderAt("#/settings/household", client);
-    await screen.findByRole("alert");
+    await screen.findByRole("status");
     expect(calls.every((c) => c.method === "GET")).toBe(true);
     expect(screen.queryByRole("textbox", { name: /Назва простору/ })).toBeNull();
   });
