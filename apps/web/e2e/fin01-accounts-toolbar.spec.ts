@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures.ts";
+import { answerSession, expect, test } from "./fixtures.ts";
+
+test.beforeEach(({ page }) => answerSession(page));
 
 /**
  * FIN-01@poc FR 23 and FIN-12@poc AC18 in a real browser at 1280 × 880 px: the list toolbar of «Рахунки» with

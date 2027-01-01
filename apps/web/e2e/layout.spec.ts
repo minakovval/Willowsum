@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import { layout as tokens, widthClasses } from "@willowsum/ui/tokens";
-import { answerSpace, expect, h1, test } from "./fixtures.ts";
+import { answerSession, answerSpace, expect, h1, test } from "./fixtures.ts";
+
+test.beforeEach(({ page }) => answerSession(page));
 
 /** NFR-07@poc: the desktop layout at a window 1280 px wide (П-25), in Chromium and WebKit. */
 test.describe("NFR-07@poc: desktop layout at 1280 px", () => {

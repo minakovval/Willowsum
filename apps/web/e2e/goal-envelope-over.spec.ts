@@ -1,4 +1,6 @@
-import { expect, test } from "./fixtures.ts";
+import { answerSession, expect, test } from "./fixtures.ts";
+
+test.beforeEach(({ page }) => answerSession(page));
 
 /**
  * BUD-05@poc AC4 in a real browser at 1280 px: an envelope that makes the free balance of the account negative shows
