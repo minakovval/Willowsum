@@ -1128,6 +1128,10 @@ export interface DuplicateSide {
   /** FIN-03@main-flows FR 5: the text of the record, for the list of pairs (absent before the read adds them). */
   readonly counterparty?: string | null;
   readonly description?: string | null;
+  /** …and where it came from: by hand, or a file and its row (both null without a file). */
+  readonly source?: Source;
+  readonly importFileId?: string | null;
+  readonly importRow?: number | null;
 }
 
 interface DuplicateRow {
@@ -1289,7 +1293,13 @@ async function storedDoubtful(
 export async function duplicateCandidates(
   q: ModuleQueryRunner,
   householdId: string,
-  query: { readonly windowDays: number; readonly limit: number; readonly importBatchId?: string },
+  query: {
+    readonly windowDays: number;
+    readonly limit: number;
+    readonly importBatchId?: string;
+    /** Each side also says where it came from (`source`, `importFileId`, `importRow`). */
+    readonly withOrigin?: boolean;
+  },
 ): Promise<
   { readonly first: DuplicateSide; readonly second: DuplicateSide; readonly doubt?: StoredDoubt }[]
 > {
@@ -1331,11 +1341,19 @@ export async function duplicateCandidates(
   const newest = (p: (typeof all)[number]) => (p.first.date > p.second.date ? p.first.date : p.second.date);
   all.sort((x, y) => (newest(x) < newest(y) ? 1 : newest(x) > newest(y) ? -1 : 0));
   const kept = all.slice(0, query.limit);
-  // FIN-03@main-flows FR 5: the counterparty and the description of both sides, read once for the pairs kept.
+  // FIN-03@main-flows FR 5: the text and the origin of both sides, read once for the pairs kept.
   const ids = [...new Set(kept.flatMap((p) => [p.first.transactionId, p.second.transactionId]))];
   if (ids.length === 0) return kept;
-  const texts = await q.query<{ id: string; counterparty: string | null; description: string | null }>(
-    `SELECT id, counterparty, description FROM transactions WHERE household_id = $1 AND id = ANY($2::uuid[])`,
+  const texts = await q.query<{
+    id: string;
+    counterparty: string | null;
+    description: string | null;
+    source: Source;
+    import_file_id: string | null;
+    import_row: number | null;
+  }>(
+    `SELECT id, counterparty, description, source, import_file_id, import_row
+       FROM transactions WHERE household_id = $1 AND id = ANY($2::uuid[])`,
     [householdId, ids],
   );
   const textOf = new Map(texts.rows.map((r) => [r.id, r]));
@@ -1343,7 +1361,10 @@ export async function duplicateCandidates(
     ...s,
     counterparty: textOf.get(s.transactionId)?.counterparty ?? null,
     description: textOf.get(s.transactionId)?.description ?? null,
+    ...(query.withOrigin ? originFacts(textOf.get(s.transactionId)) : {}),
   });
+  const originFacts = (r: (typeof texts.rows)[number] | undefined) =>
+    r ? { source: r.source, importFileId: r.import_file_id, importRow: r.import_row } : {};
   return kept.map((p) => ({ ...p, first: withText(p.first), second: withText(p.second) }));
 }
 

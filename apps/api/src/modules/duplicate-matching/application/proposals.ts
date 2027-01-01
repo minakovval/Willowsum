@@ -15,7 +15,12 @@ export interface DuplicateDeps {
   readonly candidates: {
     candidatePairs(
       householdId: string,
-      query: { readonly windowDays: number; readonly limit: number; readonly importBatchId?: string },
+      query: {
+        readonly windowDays: number;
+        readonly limit: number;
+        readonly importBatchId?: string;
+        readonly withOrigin?: boolean;
+      },
     ): Promise<readonly DuplicatePair[]>;
   };
 }
@@ -29,6 +34,7 @@ export async function listDuplicates(
   const found = await deps.candidates.candidatePairs(householdId, {
     ...candidateQuery,
     limit: CANDIDATES_MAX + 1,
+    withOrigin: true,
     ...(importBatchId ? { importBatchId } : {}),
   });
   // A stored doubtful pair (AC12) is open by the import's own plan; the rest are judged by the rule.

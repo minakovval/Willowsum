@@ -33,6 +33,25 @@ const daysApart = (p: DoubtfulPair) =>
 const namesDiffer = (p: DoubtfulPair) => nameOf(p.first) !== nameOf(p.second);
 const amountsDiffer = (p: DoubtfulPair) =>
   p.first.amount.amount !== p.second.amount.amount || p.first.amount.currency !== p.second.amount.currency;
+/** Nothing shown tells the sides apart: only then each cell says where its record came from (FR 5). */
+const alike = (p: DoubtfulPair) => p.first.date === p.second.date && !namesDiffer(p) && !amountsDiffer(p);
+
+/** What differs between the two origins; `null` when it cannot be said (one unknown, or nothing differs). */
+function originDifference({ first: a, second: b }: DoubtfulPair): "manual" | "file" | "row" | null {
+  const x = a.origin;
+  const y = b.origin;
+  if (!x || !y) return null;
+  if (x.kind === "manual" || y.kind === "manual") return x.kind === y.kind ? null : "manual";
+  if (x.fileName !== y.fileName) return "file";
+  return x.row === y.row ? null : "row";
+}
+
+const ORIGIN_REASONS = {
+  manual: "review.dupes.origin.oneManual",
+  file: "review.dupes.origin.differentFiles",
+  row: "review.dupes.origin.differentRows",
+} as const satisfies Record<string, MessageKey>;
+
 const keyOf = (p: DoubtfulPair) => `${p.first.transactionId}:${p.second.transactionId}`;
 
 /**
@@ -144,6 +163,44 @@ function Amount({ side }: { side: Side }) {
   );
 }
 
+function Origin({ side, differs }: { side: Side; differs: ReturnType<typeof originDifference> }) {
+  const { t } = useI18n();
+  const origin = side.origin;
+  if (!origin) return null;
+  if (origin.kind === "manual")
+    return (
+      <p>
+        <Value differs={differs === "manual"}>{t("review.dupes.origin.manual")}</Value>
+      </p>
+    );
+  const file = t("review.dupes.origin.file", { file: origin.fileName });
+  const row = t("review.dupes.origin.row", { row: String(origin.row) });
+  if (differs === "manual")
+    return (
+      <p>
+        <Value differs>
+          {file}, {row}
+        </Value>
+      </p>
+    );
+  // The file's name alone is marked, not the word before it.
+  const [before, after] = t("review.dupes.origin.file", { file: "\n" }).split("\n");
+  return (
+    <p>
+      {differs === "file" ? (
+        <>
+          <span className="dupes-same">{before}</span>
+          <Value differs>{origin.fileName}</Value>
+          <span className="dupes-same">{after}, </span>
+        </>
+      ) : (
+        <span className="dupes-same">{file}, </span>
+      )}
+      <Value differs={differs === "row"}>{row}</Value>
+    </p>
+  );
+}
+
 /** «Чому тут»: the days between, then everything else that differs and why an import stored the pair. */
 function reasons(p: DoubtfulPair, locale: Locale, t: ReturnType<typeof useI18n>["t"]): readonly string[] {
   const days = daysApart(p);
@@ -154,6 +211,8 @@ function reasons(p: DoubtfulPair, locale: Locale, t: ReturnType<typeof useI18n>[
       : t(`review.dupes.daysApart.${form}` as MessageKey, { count: String(days) }),
   ];
   if (namesDiffer(p)) why.push(t("review.dupes.namesDiffer"));
+  const origins = alike(p) ? originDifference(p) : null;
+  if (origins) why.push(t(ORIGIN_REASONS[origins]));
   const diff = p.amountDifference;
   if (amountsDiffer(p))
     why.push(
@@ -201,7 +260,7 @@ function Row({
   };
   const name = (side: Side) => nameOf(side) || t("accountCard.tx.noCounterparty");
   const record = (side: Side, column: MessageKey) => (
-    <td role="cell" data-label={t(column)}>
+    <td role="cell" className={alike(p) ? "dupes-alike" : undefined} data-label={t(column)}>
       <div>
         <p>
           <Value differs={dateDiffers}>{formatDate(locale, side.date)}</Value>
@@ -209,6 +268,7 @@ function Row({
         <p>
           <Value differs={namesDiffer(p)}>{name(side)}</Value>
         </p>
+        {alike(p) ? <Origin side={side} differs={originDifference(p)} /> : null}
         {amountsDiffer(p) ? (
           <p className="ws-tabular">
             <Value differs>
