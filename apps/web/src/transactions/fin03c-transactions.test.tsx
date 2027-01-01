@@ -753,7 +753,7 @@ describe("FIN-03@poc c): header, tabs and toolbar", () => {
 });
 
 describe("FIN-03@poc c): the totals and the states of the list", () => {
-  it("DAT-01@poc FR 12: «Надходження», «Списання», «Різниця» in the profile currency with signs; converted totals say so, approximate ones say «приблизно» and how many went at the nearest rate, partial ones «без N транзакцій: немає курсу»", async () => {
+  it("DAT-01@poc FR 12: «Доходи», «Витрати», «Різниця» in the profile currency with signs; converted totals say so, approximate ones say «приблизно» and how many went at the nearest rate, partial ones «без N транзакцій: немає курсу»", async () => {
     const summary = {
       currency: "EUR",
       income: total("3400.00", { converted: true }),
@@ -770,7 +770,7 @@ describe("FIN-03@poc c): the totals and the states of the list", () => {
     await loaded();
     const totals = screen.getByRole("group", { name: "Підсумки списку" });
     expect(plain(totals.textContent)).toBe(
-      "Надходження +3 400,00 €Витрати −165,00 €Різниця +3 235,00 €конвертовано · у EUR за курсом на дату транзакціїприблизно · 1 транзакція за найближчим курсом · без 2 транзакцій: немає курсу",
+      "Доходи +3 400,00 €Витрати −165,00 €Різниця +3 235,00 €конвертовано · у EUR за курсом на дату транзакціїприблизно · 1 транзакція за найближчим курсом · без 2 транзакцій: немає курсу",
     );
   });
 
