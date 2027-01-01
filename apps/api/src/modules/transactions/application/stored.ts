@@ -60,8 +60,8 @@ export interface StoredTransaction {
    */
   readonly bankStatus?: "processing" | "failed";
   /**
-   * The bank's description as imported, so the person's own text is told from it (IMP-01 FR 16) and given back by
-   * «Роз'єднати» (FIN-03@poc FR 24). Absent — the bank gave none, or a manual one.
+   * IMP-01 FR 16: the bank's text as imported, read with `bankStatus` only (so a replaced «в обробці» one tells the
+   * person's own text from the bank's); absent otherwise.
    */
   readonly bankDescription?: string | null;
   /**
@@ -86,6 +86,18 @@ export interface StoredTransaction {
   readonly superseded?: boolean | undefined;
   /** FIN-03@accounts FR 44: the person's amount and date the bank's completed row differs from. Written on insert only; an update keeps it. */
   readonly edited?: { readonly amount: Money | null; readonly date: string | null } | undefined;
+  /** FIN-03@poc FR 24 (0033_merge_carried.sql). Read only when there is one; absent in a write — kept as stored. */
+  readonly mergeCarried?: MergeCarried | null | undefined;
+}
+
+/** FIN-03@poc FR 24: what «Об'єднати» took from an «Очікує» row to the «Проведена» one `into`, and what it replaced. */
+export interface MergeCarried {
+  readonly into: string;
+  readonly fields: readonly ("counterparty" | "description" | "note" | "oneOff" | "split")[];
+  readonly tagIds: readonly string[];
+  /** The bank's own texts the carried ones replaced. */
+  readonly counterparty: string | null;
+  readonly description: string | null;
 }
 
 /** IMP-04@main-flows FR 6: an imported transaction from the user's table alone — a statement row is merged into it. */

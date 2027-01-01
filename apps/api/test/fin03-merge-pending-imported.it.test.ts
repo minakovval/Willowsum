@@ -13,7 +13,7 @@ import { createFxRates } from "../src/modules/fx-rates/index.ts";
 import { createAccountDirectory, type AccountDirectory } from "../src/modules/accounts/index.ts";
 import { createCategoryDirectory } from "../src/modules/categories/index.ts";
 import { createCategoryTransactions } from "../src/modules/categorization/index.ts";
-import { createImportedTransactions } from "../src/modules/transactions/index.ts";
+import { createImportedTransactions, createTransactionRuleTags } from "../src/modules/transactions/index.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
 import { testParts, testServer } from "./test-server.ts";
 
@@ -487,12 +487,11 @@ describe("FIN-03@poc FR 24: «Об'єднати» of the bank's «Очікує»
 
       await ok(space, "DELETE", `/v1/transactions/${posted}/merge`);
       await runWorker(space.householdId);
-      // The bank's name is not stored apart from the row: the typed one stays (a limit of «Роз'єднати»).
       expect(await get(space, posted)).toMatchObject({
-        counterparty: "Синтетична назва",
+        counterparty: "SYNTH CAFE",
         description: "SYNTH CAFE *0001",
       });
-      expect(await manualFieldsOf(posted)).toEqual(["counterparty"]);
+      expect(await manualFieldsOf(posted)).toEqual([]);
       expect(await get(space, pending)).toMatchObject(typed);
     });
 
@@ -686,5 +685,38 @@ describe("FIN-03@poc FR 24: «Об'єднати» of the bank's «Очікує»
     expect(await get(space, pending)).toMatchObject({ hidden: false, mergedInto: null });
     expect(await get(space, posted)).toMatchObject({ hidden: false, mergedInto: null });
     expect(await balance(space, a)).toBe("70");
+  });
+
+  /** A category rule's tags: not a change by hand, so nothing marks them as the transaction's own. */
+  const ruleTag = async (space: Space, id: string) => {
+    const rules = createTransactionRuleTags({
+      db: db.databases.for("transactions"),
+      accounts: directory,
+      newId: randomUUID,
+      flags: { isEnabled: async () => true },
+    });
+    const added = await rules.addTags(space.householdId, id, ["тег-правила"], space.accountId);
+    expect(added.kind).toBe("changed");
+  };
+
+  for (const kind of ["«Проведена»", "«Очікує»"] as const)
+    it(`FIN-03@poc FR 24: a rule's tag both had — «Роз'єднати» leaves it on the ${kind} one that stayed`, async () => {
+      const { space, a, pending, posted } = await twoOfBank();
+      const stays = kind === "«Проведена»" ? posted : await pendingImported(space, a, "-30.00", "2026-10-10");
+      await ruleTag(space, pending);
+      await ruleTag(space, stays);
+      await ok(space, "POST", `/v1/transactions/${stays}/merge`, { duplicateId: pending });
+      await ok(space, "DELETE", `/v1/transactions/${stays}/merge`);
+      expect(await tagsOf(space, stays)).toEqual(["тег-правила"]);
+      expect(await tagsOf(space, pending)).toEqual(["тег-правила"]);
+    });
+
+  it("FIN-03@poc FR 24: the same description typed on both — «Роз'єднати» leaves the posted one's own", async () => {
+    const { space, pending, posted } = await twoOfBank();
+    for (const id of [pending, posted])
+      await ok(space, "PATCH", `/v1/transactions/${id}`, { description: "однаковий опис" });
+    expect((await merge(space, pending, posted, "pending")).statusCode).toBe(200);
+    await ok(space, "DELETE", `/v1/transactions/${posted}/merge`);
+    expect((await get(space, posted)).description).toBe("однаковий опис");
   });
 });
