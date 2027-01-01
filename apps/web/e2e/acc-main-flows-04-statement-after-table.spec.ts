@@ -74,7 +74,7 @@ test("IMP-04@main-flows scenario 4: a bank statement after the table merges the 
     const proposals = await world.api<{ count: number }>("GET", "/v1/duplicate-proposals");
     expect(proposals.count).toBe(1);
     await page.goto("/#/money/transactions/review");
-    await expect(page.getByRole("article", { name: "Можливий дубль" })).toBeVisible();
+    await expect(page.getByRole("row", { name: "Можливий дубль" })).toBeVisible();
     // «Роз’єднати» on a merged record gives the table's transaction back: two records again.
     const search = encodeURIComponent(`search.has:${cash(data)[0]!.description}`);
     const merged = (

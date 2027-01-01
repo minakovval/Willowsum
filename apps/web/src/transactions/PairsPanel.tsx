@@ -550,7 +550,7 @@ const same = (a: string, b: string) =>
  * operation it is — the counterparty, a description that differs, the category — and links to it; `name` tells the link of
  * one side from the other's. Without it (one-sided transfers, doubtful pairs) one line of text, as before.
  */
-export function Side({
+function Side({
   side: s,
   names,
   label,

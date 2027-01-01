@@ -68,24 +68,32 @@ describe("FIN-03@main-flows FR 5: «Можливий дубль» pairs in «Д�
   it("FIN-03@main-flows AC3: Spotify −9,99 € and −10,99 € show as «Можливий дубль» with the difference; «Не дубль» sends the pair and the pair leaves", async () => {
     const api = space();
     show(api);
-    const card = await screen.findByRole("article", { name: "Можливий дубль" });
+    const card = await screen.findByRole("row", { name: "Можливий дубль" });
     expect(plain(card.textContent)).toContain("−9,99 €");
     expect(plain(card.textContent)).toContain("−10,99 €");
     expect(plain(card.textContent)).toContain("Різниця в сумі 1,00 €");
     expect(screen.getByRole("heading", { name: "Можливі дублі · 1" })).toBeTruthy();
-    await act(async () => within(card).getByRole("button", { name: "Не дубль" }).click());
+    await act(async () =>
+      within(card)
+        .getByRole("button", { name: /^Не дубль:/ })
+        .click(),
+    );
     expect(posts(api, "/not-duplicate")[0]?.body).toEqual({ counterpartId: B });
-    await waitFor(() => expect(screen.queryByRole("article")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("row")).toBeNull());
     expect(screen.queryByRole("heading")).toBeNull();
   });
 
   it("FIN-03@main-flows AC4: «Об'єднати» merges the second into the first and the pair leaves the list", async () => {
     const api = space();
     show(api);
-    const card = await screen.findByRole("article", { name: "Можливий дубль" });
-    await act(async () => within(card).getByRole("button", { name: "Об’єднати" }).click());
+    const card = await screen.findByRole("row", { name: "Можливий дубль" });
+    await act(async () =>
+      within(card)
+        .getByRole("button", { name: /^Об’єднати:/ })
+        .click(),
+    );
     expect(posts(api, "/merge")[0]?.body).toEqual({ duplicateId: B });
-    await waitFor(() => expect(screen.queryByRole("article")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("row")).toBeNull());
   });
 
   it("FIN-03@main-flows FR 5: a refused decision says why and keeps the pair; no pairs, or a list that cannot be read, show nothing", async () => {
@@ -96,10 +104,14 @@ describe("FIN-03@main-flows FR 5: «Можливий дубль» pairs in «Д�
       },
     });
     show(refused);
-    const card = await screen.findByRole("article", { name: "Можливий дубль" });
-    await act(async () => within(card).getByRole("button", { name: "Об’єднати" }).click());
+    const card = await screen.findByRole("row", { name: "Можливий дубль" });
+    await act(async () =>
+      within(card)
+        .getByRole("button", { name: /^Об’єднати:/ })
+        .click(),
+    );
     expect((await screen.findByRole("alert")).textContent).toBeTruthy();
-    expect(screen.getByRole("article", { name: "Можливий дубль" })).toBeTruthy();
+    expect(screen.getByRole("row", { name: "Можливий дубль" })).toBeTruthy();
     cleanup();
     const none = space({}, []);
     const { container } = show(none);
@@ -134,7 +146,7 @@ describe("FIN-03@main-flows FR 5: «Можливий дубль» pairs in «Д�
       }),
     ]);
     show(api);
-    const card = await screen.findByRole("article", { name: "Можливий дубль" });
+    const card = await screen.findByRole("row", { name: "Можливий дубль" });
     expect(within(card).getByText("Spotify (таблиця)")).toBeTruthy();
     expect(within(card).getByText("SPOTIFY AB")).toBeTruthy();
   });
@@ -143,14 +155,153 @@ describe("FIN-03@main-flows FR 5: «Можливий дубль» pairs in «Д�
     const api = space({}, [{ reason: "amount" } as unknown as ReturnType<typeof pair>]);
     show(api);
     await waitFor(() => expect(api.calls.some((c) => c.path === "/v1/accounts")).toBe(true));
-    expect(screen.queryByRole("article")).toBeNull();
+    expect(screen.queryByRole("row")).toBeNull();
     expect(screen.queryByRole("heading")).toBeNull();
   });
 
   it("FIN-03@main-flows FR 5: the texts exist in English", async () => {
     show(space(), "en");
-    const card = await screen.findByRole("article", { name: "Possible duplicate" });
-    expect(within(card).getByRole("button", { name: "Not a duplicate" })).toBeTruthy();
-    expect(within(card).getByRole("button", { name: "Merge" })).toBeTruthy();
+    const card = await screen.findByRole("row", { name: "Possible duplicate" });
+    expect(within(card).getByRole("button", { name: /^Not a duplicate:/ })).toBeTruthy();
+    expect(within(card).getByRole("button", { name: /^Merge:/ })).toBeTruthy();
+  });
+});
+
+describe("FIN-03@main-flows FR 5, AC19: one list to compare, what differs is marked and said", () => {
+  const C = "00000000-0000-4000-8000-0000000000c1";
+  const D = "00000000-0000-4000-8000-0000000000d1";
+  const OTHER = "00000000-0000-4000-8000-000000000002";
+  const side = (transactionId: string, date: string, description: string, amount = "-85", account = ACC) => ({
+    transactionId,
+    accountId: account,
+    amount: eur(amount),
+    date,
+    description,
+  });
+  const like = (first: string, second: string, over: Record<string, unknown> = {}) => ({
+    first: side(first, "2025-11-03", "Кав'ярня «Ранок»"),
+    second: side(second, "2025-11-04", "Кав'ярня «Ранок»"),
+    ...over,
+  });
+  const marks = (row: HTMLElement) => [...row.querySelectorAll("mark")].map((m) => plain(m.textContent));
+  const rows = async () => await screen.findAllByRole("row", { name: "Можливий дубль" });
+
+  it("FIN-03@main-flows AC19: only the dates that differ are marked; the intro names the one account and says the sums are the same", async () => {
+    show(space({}, [like(A, B) as never]));
+    const [row] = await rows();
+    expect(marks(row!)).toEqual(["3 лист. 2025 р.", "4 лист. 2025 р."]);
+    expect(plain(row!.textContent)).toContain("Різниця 1 день");
+    expect(plain(row!.textContent)).not.toContain("Назви різні");
+    expect(plain(row!.textContent)).not.toContain("Поточний");
+    expect(
+      screen.getByText(
+        "Поточний ··4417. У кожній парі рахунок і сума однакові, а дати близькі. Кольором виділено те, чим записи відрізняються.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
+      "Перший запис",
+      "Другий запис",
+      "Сума",
+      "Чому тут",
+      "Дії",
+    ]);
+  });
+
+  it("FIN-03@main-flows AC19: on the same day the dates are not marked and different names are; such pairs go last", async () => {
+    show(
+      space({}, [
+        {
+          first: side(A, "2025-11-03", "Аптека «Липа»"),
+          second: side(B, "2025-11-03", "Книгарня «Сова»"),
+        } as never,
+        like(C, D) as never,
+      ]),
+    );
+    const [first, last] = await rows();
+    expect(plain(first!.textContent)).toContain("Кав'ярня «Ранок»");
+    expect(marks(last!)).toEqual(["Аптека «Липа»", "Книгарня «Сова»"]);
+    expect(plain(last!.textContent)).toContain("Той самий день");
+    expect(plain(last!.textContent)).toContain("Назви різні");
+  });
+
+  it("FIN-03@main-flows AC19: different sums show both, marked; several accounts are named in the rows, not in the intro", async () => {
+    show(
+      space({}, [
+        like(A, B, {
+          second: side(B, "2025-11-05", "Кав'ярня «Ранок»", "-86"),
+          reason: "refund",
+          amountDifference: eur("1.00"),
+        }) as never,
+        like(C, D, {
+          first: side(C, "2025-11-03", "Тренажерний зал", "-85", OTHER),
+          second: side(D, "2025-11-08", "Тренажерний зал", "-85", OTHER),
+          reason: "date",
+        }) as never,
+      ]),
+    );
+    const [sums, far] = await rows();
+    expect(marks(sums!).filter((m) => m.includes("€"))).toEqual(["−85,00 €", "−86,00 €"]);
+    expect(plain(sums!.textContent)).toContain("Різниця 2 дні");
+    expect(plain(sums!.textContent)).toContain("Різниця в сумі 1,00 €");
+    expect(plain(sums!.textContent)).toContain("Схоже на повернення");
+    expect(plain(sums!.textContent)).toContain("Поточний ··4417");
+    expect(plain(far!.textContent)).toContain("Різниця 5 днів");
+    expect(marks(far!).filter((m) => m.includes("€"))).toEqual([]);
+    expect(
+      screen.getByText("У кожній парі рахунок однаковий. Кольором виділено те, чим записи відрізняються."),
+    ).toBeTruthy();
+  });
+
+  it("FIN-03@main-flows FR 5: a refused decision shows in its own row; the buttons' names tell the rows apart; focus moves to the next row", async () => {
+    const open = {
+      items: [
+        like(A, B),
+        like(C, D, {
+          first: side(C, "2025-11-10", "Міський трамвай"),
+          second: side(D, "2025-11-10", "Міський трамвай"),
+        }),
+      ],
+    };
+    const api = space({
+      "GET /v1/duplicate-proposals": () => ({
+        status: 200,
+        body: { count: open.items.length, items: open.items, more: false },
+      }),
+      [`POST /v1/transactions/${C}/merge`]: {
+        status: 409,
+        body: { type: "about:blank", title: "x", status: 409, code: "TRANSACTION_IN_TRANSFER" },
+      },
+      [`POST /v1/transactions/${A}/not-duplicate`]: () => {
+        open.items.shift();
+        return { status: 200, body: {} };
+      },
+    });
+    show(api);
+    const [first, second] = await rows();
+    const names = screen
+      .getAllByRole("button", { name: /^Об’єднати:/ })
+      .map((b) => b.getAttribute("aria-label"));
+    expect(new Set(names).size).toBe(2);
+    await act(async () =>
+      within(second!)
+        .getByRole("button", { name: /^Об’єднати:/ })
+        .click(),
+    );
+    expect(within(second!).getByRole("alert")).toBeTruthy();
+    expect(within(first!).queryByRole("alert")).toBeNull();
+    await act(async () =>
+      within(first!)
+        .getByRole("button", { name: /^Не дубль:/ })
+        .click(),
+    );
+    await waitFor(async () => expect(await rows()).toHaveLength(1));
+    await waitFor(() => expect(document.activeElement?.closest("tr")).toBe(second));
+  });
+
+  it("FIN-03@main-flows AC19: the words of a pair exist in English", async () => {
+    show(space({}, [like(A, B) as never]), "en");
+    const row = await screen.findByRole("row", { name: "Possible duplicate" });
+    expect(row.textContent).toContain("day apart");
+    expect(screen.getByRole("columnheader", { name: "Why here" })).toBeTruthy();
   });
 });
