@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "level": "review",
-  "builtAt": "2027-01-01T05:02:47.546Z",
+  "builtAt": "2027-01-01T05:44:44.541Z",
   "blocks": [
     {
       "id": "d7-batch",
@@ -30,9 +30,9 @@
   },
   "breakdown": {
     "schema": 1,
-    "anchor": "2026-12-30",
-    "from": "2026-12-03",
-    "to": "2026-12-30",
+    "anchor": "2026-12-31",
+    "from": "2026-12-04",
+    "to": "2026-12-31",
     "listMax": 200,
     "directions": [
       {
@@ -239,43 +239,57 @@
           2804,
           2806,
           2808,
-          2819
+          2819,
+          2825,
+          2827,
+          2828,
+          2836,
+          2844,
+          2849,
+          2852,
+          2856,
+          2862,
+          2864,
+          2865,
+          2866,
+          2867,
+          2874,
+          2883,
+          2885,
+          2892,
+          2894
         ],
-        "tokens": 1287548473,
-        "prTokens": 1287548473,
+        "tokens": 1386433557,
+        "prTokens": 1386433557,
         "leadTokens": 0,
         "sessionTokens": 0,
         "roles": [
           {
             "role": "a",
-            "tokens": 200170508
+            "tokens": 144077957
           },
           {
             "role": "c",
-            "tokens": 152154701
+            "tokens": 136301501
           },
           {
             "role": "f",
-            "tokens": 59857867
+            "tokens": 53971735
           },
           {
             "role": "r",
-            "tokens": 196499555
+            "tokens": 193913694
           },
           {
             "role": "s",
-            "tokens": 230856617
-          },
-          {
-            "role": "y",
-            "tokens": 612477
+            "tokens": 228963957
           }
         ],
-        "lines": 58955,
+        "lines": 53350,
         "durMedianMin": null,
-        "qualityPrs": 125,
-        "secondRound": 105,
-        "reworkShare": 25.5
+        "qualityPrs": 121,
+        "secondRound": 96,
+        "reworkShare": 25.3
       },
       {
         "name": "Координація без PR",
@@ -391,39 +405,56 @@
           2806,
           2818,
           2819,
-          2822
+          2822,
+          2825,
+          2832,
+          2844,
+          2845,
+          2846,
+          2850,
+          2851,
+          2858,
+          2865,
+          2866,
+          2867,
+          2871,
+          2873,
+          2875,
+          2881,
+          2887,
+          2890
         ],
-        "tokens": 439899174,
-        "prTokens": 439899174,
+        "tokens": 475802712,
+        "prTokens": 475802712,
         "leadTokens": 0,
         "sessionTokens": 0,
         "roles": [
           {
             "role": "a",
-            "tokens": 124655825
+            "tokens": 86220133
           },
           {
             "role": "c",
-            "tokens": 33484121
+            "tokens": 48258023
           },
           {
             "role": "f",
-            "tokens": 17601130
+            "tokens": 11420605
           },
           {
             "role": "r",
-            "tokens": 39538706
+            "tokens": 42675295
           },
           {
             "role": "s",
-            "tokens": 37286402
+            "tokens": 39262035
           }
         ],
-        "lines": 14321,
+        "lines": 13902,
         "durMedianMin": null,
-        "qualityPrs": 40,
-        "secondRound": 21,
-        "reworkShare": 19.8
+        "qualityPrs": 41,
+        "secondRound": 22,
+        "reworkShare": 25.4
       },
       {
         "name": "Дизайн-система (спільні компоненти)",
@@ -473,20 +504,28 @@
           2798,
           2800,
           2806,
-          2819
+          2819,
+          2832,
+          2845,
+          2846,
+          2850,
+          2851,
+          2871,
+          2875,
+          2881
         ],
-        "tokens": 307170407,
-        "prTokens": 307170407,
+        "tokens": 324593254,
+        "prTokens": 324593254,
         "leadTokens": 0,
         "sessionTokens": 0,
         "roles": [
           {
             "role": "a",
-            "tokens": 47025561
+            "tokens": 36077803
           },
           {
             "role": "c",
-            "tokens": 8724964
+            "tokens": 17536290
           },
           {
             "role": "f",
@@ -494,18 +533,18 @@
           },
           {
             "role": "r",
-            "tokens": 4199886
+            "tokens": 6769663
           },
           {
             "role": "s",
-            "tokens": 1806212
+            "tokens": 4327581
           }
         ],
-        "lines": 1922,
+        "lines": 2381,
         "durMedianMin": null,
-        "qualityPrs": 7,
-        "secondRound": 3,
-        "reworkShare": 14.9
+        "qualityPrs": 9,
+        "secondRound": 5,
+        "reworkShare": 27.7
       },
       {
         "name": "Інфраструктура, деплой, версії",
@@ -531,33 +570,41 @@
           2243,
           2252,
           2806,
-          2808
+          2808,
+          2829,
+          2860,
+          2878,
+          2884
         ],
-        "tokens": 97621886,
-        "prTokens": 97621886,
+        "tokens": 99921376,
+        "prTokens": 99921376,
         "leadTokens": 0,
         "sessionTokens": 0,
         "roles": [
           {
             "role": "a",
-            "tokens": 4057815
+            "tokens": 4135625
           },
           {
             "role": "c",
-            "tokens": 13749
+            "tokens": 41171
+          },
+          {
+            "role": "f",
+            "tokens": 50393
           },
           {
             "role": "r",
-            "tokens": 9028
+            "tokens": 558279
           },
           {
             "role": "s",
-            "tokens": 9893
+            "tokens": 1604509
           }
         ],
-        "lines": 2,
+        "lines": 42,
         "durMedianMin": null,
-        "qualityPrs": 1,
+        "qualityPrs": 2,
         "secondRound": 0,
         "reworkShare": 0
       },
@@ -599,32 +646,35 @@
           2786,
           2800,
           2804,
-          2806
+          2806,
+          2850,
+          2860,
+          2890
         ],
-        "tokens": 58098329,
-        "prTokens": 58098329,
+        "tokens": 58397711,
+        "prTokens": 58397711,
         "leadTokens": 0,
         "sessionTokens": 0,
         "roles": [
           {
             "role": "a",
-            "tokens": 2004837
+            "tokens": 2017806
           },
           {
             "role": "c",
-            "tokens": 2345267
+            "tokens": 2389683
           },
           {
             "role": "f",
-            "tokens": 1203205
+            "tokens": 1207605
           },
           {
             "role": "r",
-            "tokens": 2699800
+            "tokens": 2757233
           },
           {
             "role": "s",
-            "tokens": 1477181
+            "tokens": 1494161
           }
         ],
         "lines": 1032,
@@ -632,21 +682,6 @@
         "qualityPrs": 4,
         "secondRound": 2,
         "reworkShare": 42.8
-      },
-      {
-        "name": "Спілкування з власником і рішення",
-        "group": "Координація й сесії",
-        "prs": [],
-        "tokens": 50591807,
-        "prTokens": 0,
-        "leadTokens": 50591807,
-        "sessionTokens": 0,
-        "roles": [],
-        "lines": null,
-        "durMedianMin": null,
-        "qualityPrs": 0,
-        "secondRound": null,
-        "reworkShare": null
       },
       {
         "name": "Перевірки процесу й CI",
@@ -672,100 +707,57 @@
           2799,
           2804,
           2805,
-          2810
+          2810,
+          2829,
+          2878,
+          2879
         ],
-        "tokens": 47697657,
-        "prTokens": 47697657,
+        "tokens": 52644440,
+        "prTokens": 52644440,
         "leadTokens": 0,
         "sessionTokens": 0,
         "roles": [
           {
             "role": "a",
-            "tokens": 11463744
+            "tokens": 12810586
           },
           {
             "role": "c",
-            "tokens": 2742051
+            "tokens": 3302235
           },
           {
             "role": "f",
-            "tokens": 1781362
+            "tokens": 2271565
           },
           {
             "role": "r",
-            "tokens": 5883296
+            "tokens": 7027255
           },
           {
             "role": "s",
-            "tokens": 2809804
+            "tokens": 4191786
           }
         ],
-        "lines": 537,
+        "lines": 873,
         "durMedianMin": null,
-        "qualityPrs": 6,
-        "secondRound": 3,
-        "reworkShare": 17.8
+        "qualityPrs": 9,
+        "secondRound": 4,
+        "reworkShare": 20.5
       },
       {
-        "name": "Планування",
-        "group": "Вимоги й плани",
-        "prs": [
-          2117,
-          2128,
-          2131,
-          2141,
-          2142,
-          2145,
-          2146,
-          2151,
-          2159,
-          2160,
-          2161,
-          2176,
-          2178,
-          2189,
-          2192,
-          2227,
-          2229,
-          2238,
-          2249,
-          2259,
-          2265,
-          2320,
-          2361,
-          2468,
-          2481,
-          2529,
-          2683,
-          2814
-        ],
-        "tokens": 26281909,
-        "prTokens": 26281909,
-        "leadTokens": 0,
+        "name": "Спілкування з власником і рішення",
+        "group": "Координація й сесії",
+        "prs": [],
+        "tokens": 50591807,
+        "prTokens": 0,
+        "leadTokens": 50591807,
         "sessionTokens": 0,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 2706554
-          },
-          {
-            "role": "c",
-            "tokens": 113683
-          },
-          {
-            "role": "r",
-            "tokens": 1485676
-          },
-          {
-            "role": "s",
-            "tokens": 571970
-          }
-        ],
-        "lines": 255,
+        "roles": [],
+        "lines": null,
         "durMedianMin": null,
-        "qualityPrs": 3,
-        "secondRound": 1,
-        "reworkShare": 2.6
+        "qualityPrs": 0,
+        "secondRound": null,
+        "reworkShare": null
       },
       {
         "name": "Сторонні сервіси й консолі",
@@ -798,39 +790,113 @@
           2787,
           2790,
           2791,
-          2806
+          2806,
+          2859,
+          2860,
+          2878,
+          2884
         ],
-        "tokens": 25146716,
-        "prTokens": 25146716,
+        "tokens": 29866424,
+        "prTokens": 29866424,
         "leadTokens": 0,
         "sessionTokens": 0,
         "roles": [
           {
             "role": "a",
-            "tokens": 50388
+            "tokens": 1126768
           },
           {
             "role": "c",
-            "tokens": 519919
+            "tokens": 536607
           },
           {
             "role": "f",
-            "tokens": 13062
+            "tokens": 378226
           },
           {
             "role": "r",
-            "tokens": 972418
+            "tokens": 2420487
           },
           {
             "role": "s",
-            "tokens": 848237
+            "tokens": 2661645
           }
         ],
-        "lines": 71,
+        "lines": 237,
         "durMedianMin": null,
-        "qualityPrs": 1,
-        "secondRound": 1,
-        "reworkShare": 27.6
+        "qualityPrs": 2,
+        "secondRound": 2,
+        "reworkShare": 14.6
+      },
+      {
+        "name": "Планування",
+        "group": "Вимоги й плани",
+        "prs": [
+          2117,
+          2128,
+          2131,
+          2141,
+          2142,
+          2145,
+          2146,
+          2151,
+          2159,
+          2160,
+          2161,
+          2176,
+          2178,
+          2189,
+          2192,
+          2227,
+          2229,
+          2238,
+          2249,
+          2259,
+          2265,
+          2320,
+          2361,
+          2468,
+          2481,
+          2529,
+          2683,
+          2814,
+          2829,
+          2843,
+          2846,
+          2860,
+          2864
+        ],
+        "tokens": 27556376,
+        "prTokens": 27556376,
+        "leadTokens": 0,
+        "sessionTokens": 0,
+        "roles": [
+          {
+            "role": "a",
+            "tokens": 425079
+          },
+          {
+            "role": "c",
+            "tokens": 259923
+          },
+          {
+            "role": "f",
+            "tokens": 135580
+          },
+          {
+            "role": "r",
+            "tokens": 837071
+          },
+          {
+            "role": "s",
+            "tokens": 560745
+          }
+        ],
+        "lines": 193,
+        "durMedianMin": null,
+        "qualityPrs": 2,
+        "secondRound": 0,
+        "reworkShare": 0
       },
       {
         "name": "Інструменти якості продукту",
@@ -868,11 +934,11 @@
         "roles": [
           {
             "role": "a",
-            "tokens": 1003702
+            "tokens": 139944
           },
           {
             "role": "c",
-            "tokens": 2405555
+            "tokens": 758670
           },
           {
             "role": "f",
@@ -880,18 +946,18 @@
           },
           {
             "role": "r",
-            "tokens": 5033864
+            "tokens": 2904756
           },
           {
             "role": "s",
-            "tokens": 3473176
+            "tokens": 1991846
           }
         ],
-        "lines": 133,
+        "lines": 122,
         "durMedianMin": null,
-        "qualityPrs": 3,
-        "secondRound": 3,
-        "reworkShare": 30
+        "qualityPrs": 1,
+        "secondRound": 1,
+        "reworkShare": 28.3
       },
       {
         "name": "Вимоги (лише коли більше нічого немає)",
@@ -936,39 +1002,43 @@
           2636,
           2700,
           2800,
-          2816
+          2816,
+          2829,
+          2859,
+          2879,
+          2884
         ],
-        "tokens": 13529413,
-        "prTokens": 13529413,
+        "tokens": 17928419,
+        "prTokens": 17928419,
         "leadTokens": 0,
         "sessionTokens": 0,
         "roles": [
           {
             "role": "a",
-            "tokens": 788785
+            "tokens": 826197
           },
           {
             "role": "c",
-            "tokens": 763084
+            "tokens": 1652475
           },
           {
             "role": "f",
-            "tokens": 5614
+            "tokens": 482105
           },
           {
             "role": "r",
-            "tokens": 7428618
+            "tokens": 9726688
           },
           {
             "role": "s",
-            "tokens": 81695
+            "tokens": 493764
           }
         ],
-        "lines": 201,
+        "lines": 256,
         "durMedianMin": null,
         "qualityPrs": 6,
-        "secondRound": 3,
-        "reworkShare": 8.6
+        "secondRound": 4,
+        "reworkShare": 10.4
       },
       {
         "name": "Відновлення після перезапуску",
@@ -1057,10 +1127,6 @@
         "sessionTokens": 0,
         "roles": [
           {
-            "role": "a",
-            "tokens": 2513337
-          },
-          {
             "role": "c",
             "tokens": 13749
           },
@@ -1073,11 +1139,11 @@
             "tokens": 9893
           }
         ],
-        "lines": 21,
+        "lines": null,
         "durMedianMin": null,
-        "qualityPrs": 1,
-        "secondRound": 0,
-        "reworkShare": 0
+        "qualityPrs": 0,
+        "secondRound": null,
+        "reworkShare": null
       },
       {
         "name": "Журнал рішень (лише коли більше нічого немає)",
@@ -1104,13 +1170,28 @@
         "group": "Продукт",
         "prs": [
           2236,
-          2256
+          2256,
+          2856,
+          2885
         ],
-        "tokens": 552895,
-        "prTokens": 552895,
+        "tokens": 1385723,
+        "prTokens": 1385723,
         "leadTokens": 0,
         "sessionTokens": 0,
-        "roles": [],
+        "roles": [
+          {
+            "role": "c",
+            "tokens": 7937
+          },
+          {
+            "role": "r",
+            "tokens": 468437
+          },
+          {
+            "role": "s",
+            "tokens": 356454
+          }
+        ],
         "lines": null,
         "durMedianMin": null,
         "qualityPrs": 0,
@@ -1148,6 +1229,1952 @@
       }
     ],
     "prs": [
+      {
+        "pr": 2894,
+        "date": "2026-12-31",
+        "work": "робота",
+        "dir": "Сервер і дані",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Сервер і дані",
+            "lines": 556
+          }
+        ],
+        "lines": 1724,
+        "sp": 8,
+        "tokens": 4885239,
+        "roles": [
+          {
+            "role": "c",
+            "tokens": 724517,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 1743658,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 2417064,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2894,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 272.8,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2892,
+        "date": "2026-12-31",
+        "work": "робота",
+        "dir": "Сервер і дані",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Сервер і дані",
+            "lines": 685
+          }
+        ],
+        "lines": 1084,
+        "sp": 5,
+        "tokens": 2156804,
+        "roles": [
+          {
+            "role": "c",
+            "tokens": 458639,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "f",
+            "tokens": 463012,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 744393,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 490760,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2892,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 318.7,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2890,
+        "date": "2026-12-31",
+        "work": "дефект",
+        "dir": "Інтерфейс (екрани продукту)",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Інтерфейс (екрани продукту)",
+            "lines": 27
+          },
+          {
+            "name": "Дизайн і флоу",
+            "lines": 2
+          }
+        ],
+        "lines": 167,
+        "sp": 1,
+        "tokens": 2062394,
+        "roles": [
+          {
+            "role": "c",
+            "tokens": 644037,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 1418357,
+            "ms": null,
+            "archive": true
+          }
+        ],
+        "archive": 2890,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 355.7,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2887,
+        "date": "2026-12-31",
+        "work": "робота",
+        "dir": "Інтерфейс (екрани продукту)",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Інтерфейс (екрани продукту)",
+            "lines": 276
+          }
+        ],
+        "lines": 629,
+        "sp": 3,
+        "tokens": 3108011,
+        "roles": [
+          {
+            "role": "c",
+            "tokens": 1211611,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 733789,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 1162611,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2887,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 255.9,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2885,
+        "date": "2026-12-31",
+        "work": "робота",
+        "dir": "Сервер і дані",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Сервер і дані",
+            "lines": 309
+          },
+          {
+            "name": "Безпека: сканери й модель загроз",
+            "lines": 4
+          }
+        ],
+        "lines": 350,
+        "sp": 2,
+        "tokens": 1847192,
+        "roles": [
+          {
+            "role": "c",
+            "tokens": 621088,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 740376,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 485728,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2885,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 243.3,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2884,
+        "date": "2026-12-31",
+        "work": "дефект",
+        "dir": "Інфраструктура, деплой, версії",
+        "group": "Експлуатація",
+        "dirLines": [
+          {
+            "name": "Інфраструктура, деплой, версії",
+            "lines": 40
+          },
+          {
+            "name": "Правила й навички агентів",
+            "lines": 6
+          },
+          {
+            "name": "Сторонні сервіси й консолі",
+            "lines": 6
+          }
+        ],
+        "lines": 86,
+        "sp": 1,
+        "tokens": 1810889,
+        "roles": [
+          {
+            "role": "r",
+            "tokens": 342285,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 1468604,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2884,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 1,
+        "secondRound": false,
+        "round2": null,
+        "ciMin": 207.4,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2883,
+        "date": "2026-12-31",
+        "work": "зміна обсягу",
+        "dir": "Сервер і дані",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Сервер і дані",
+            "lines": 54
+          }
+        ],
+        "lines": 230,
+        "sp": 2,
+        "tokens": 2537854,
+        "roles": [
+          {
+            "role": "c",
+            "tokens": 709667,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 812695,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 1015492,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2883,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 205.1,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2881,
+        "date": "2026-12-31",
+        "work": "робота",
+        "dir": "Інтерфейс (екрани продукту)",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Інтерфейс (екрани продукту)",
+            "lines": 774
+          },
+          {
+            "name": "Дизайн-система (спільні компоненти)",
+            "lines": 22
+          }
+        ],
+        "lines": 1101,
+        "sp": 5,
+        "tokens": 715292,
+        "roles": [
+          {
+            "role": "r",
+            "tokens": 686170,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 29122,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2881,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 1,
+        "secondRound": false,
+        "round2": null,
+        "ciMin": 592.1,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2879,
+        "date": "2026-12-31",
+        "work": "накладні",
+        "dir": "Перевірки процесу й CI",
+        "group": "Процес розробки",
+        "dirLines": [
+          {
+            "name": "Перевірки процесу й CI",
+            "lines": 180
+          },
+          {
+            "name": "Правила й навички агентів",
+            "lines": 5
+          }
+        ],
+        "lines": 337,
+        "sp": 2,
+        "tokens": 2623646,
+        "roles": [
+          {
+            "role": "a",
+            "tokens": 1384254,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 434877,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 804515,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2879,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 1,
+        "secondRound": false,
+        "round2": null,
+        "ciMin": 92.9,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2878,
+        "date": "2026-12-31",
+        "work": "дефект",
+        "dir": "Перевірки процесу й CI",
+        "group": "Процес розробки",
+        "dirLines": [
+          {
+            "name": "Перевірки процесу й CI",
+            "lines": 13
+          },
+          {
+            "name": "Інфраструктура, деплой, версії",
+            "lines": 12
+          },
+          {
+            "name": "Сторонні сервіси й консолі",
+            "lines": 8
+          }
+        ],
+        "lines": 91,
+        "sp": 1,
+        "tokens": 1442442,
+        "roles": [
+          {
+            "role": "r",
+            "tokens": 474670,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 967772,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2878,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 1,
+        "secondRound": false,
+        "round2": null,
+        "ciMin": 171.8,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2875,
+        "date": "2026-12-31",
+        "work": "робота",
+        "dir": "Дизайн-система (спільні компоненти)",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Дизайн-система (спільні компоненти)",
+            "lines": 318
+          },
+          {
+            "name": "Інтерфейс (екрани продукту)",
+            "lines": 224
+          }
+        ],
+        "lines": 999,
+        "sp": 5,
+        "tokens": 6600069,
+        "roles": [
+          {
+            "role": "c",
+            "tokens": 3097086,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 2277380,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 1225603,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2875,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 318,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2874,
+        "date": "2026-12-31",
+        "work": "робота",
+        "dir": "Сервер і дані",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Сервер і дані",
+            "lines": 775
+          }
+        ],
+        "lines": 1521,
+        "sp": 8,
+        "tokens": 11062730,
+        "roles": [
+          {
+            "role": "c",
+            "tokens": 5553086,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "f",
+            "tokens": 1014635,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 1587829,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 2907180,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2874,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 489,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2873,
+        "date": "2026-12-31",
+        "work": "дефект",
+        "dir": "Інтерфейс (екрани продукту)",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Інтерфейс (екрани продукту)",
+            "lines": 312
+          }
+        ],
+        "lines": 632,
+        "sp": 3,
+        "tokens": 2385328,
+        "roles": [
+          {
+            "role": "c",
+            "tokens": 2061391,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 323937,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2873,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 341,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2871,
+        "date": "2026-12-31",
+        "work": "дефект",
+        "dir": "Інтерфейс (екрани продукту)",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Інтерфейс (екрани продукту)",
+            "lines": 275
+          },
+          {
+            "name": "Дизайн-система (спільні компоненти)",
+            "lines": 64
+          }
+        ],
+        "lines": 725,
+        "sp": 5,
+        "tokens": 140562,
+        "roles": [
+          {
+            "role": "r",
+            "tokens": 140562,
+            "ms": null,
+            "archive": true
+          }
+        ],
+        "archive": 2871,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 1,
+        "secondRound": false,
+        "round2": null,
+        "ciMin": 204.1,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2867,
+        "date": "2026-12-31",
+        "work": "робота",
+        "dir": "Сервер і дані",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Сервер і дані",
+            "lines": 418
+          },
+          {
+            "name": "Інтерфейс (екрани продукту)",
+            "lines": 149
+          }
+        ],
+        "lines": 1478,
+        "sp": 8,
+        "tokens": 6051757,
+        "roles": [
+          {
+            "role": "c",
+            "tokens": 2914906,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 1707771,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 1429080,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2867,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 822.4,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2866,
+        "date": "2026-12-31",
+        "work": "робота",
+        "dir": "Сервер і дані",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Сервер і дані",
+            "lines": 145
+          },
+          {
+            "name": "Інтерфейс (екрани продукту)",
+            "lines": 9
+          }
+        ],
+        "lines": 519,
+        "sp": 3,
+        "tokens": 5925320,
+        "roles": [
+          {
+            "role": "c",
+            "tokens": 2867485,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 918560,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 2139275,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2866,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 456.9,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2865,
+        "date": "2026-12-31",
+        "work": "дефект",
+        "dir": "Сервер і дані",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Сервер і дані",
+            "lines": 106
+          },
+          {
+            "name": "Інтерфейс (екрани продукту)",
+            "lines": 73
+          }
+        ],
+        "lines": 560,
+        "sp": 3,
+        "tokens": 4733885,
+        "roles": [
+          {
+            "role": "c",
+            "tokens": 1535932,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 1470392,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 1727561,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2865,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 557.8,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2864,
+        "date": "2026-12-31",
+        "work": "робота",
+        "dir": "Сервер і дані",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Сервер і дані",
+            "lines": 156
+          },
+          {
+            "name": "Планування",
+            "lines": 7
+          }
+        ],
+        "lines": 467,
+        "sp": 3,
+        "tokens": 3579952,
+        "roles": [
+          {
+            "role": "c",
+            "tokens": 442294,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 555177,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 2582481,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2864,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 218.9,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2862,
+        "date": "2026-12-31",
+        "work": "робота",
+        "dir": "Сервер і дані",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Сервер і дані",
+            "lines": 286
+          }
+        ],
+        "lines": 887,
+        "sp": 5,
+        "tokens": 1985846,
+        "roles": [
+          {
+            "role": "r",
+            "tokens": 1967021,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 18825,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2862,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 1,
+        "secondRound": false,
+        "round2": null,
+        "ciMin": 231.6,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2860,
+        "date": "2026-12-31",
+        "work": "робота",
+        "dir": "Сторонні сервіси й консолі",
+        "group": "Експлуатація",
+        "dirLines": [
+          {
+            "name": "Сторонні сервіси й консолі",
+            "lines": 166
+          },
+          {
+            "name": "Планування",
+            "lines": 18
+          },
+          {
+            "name": "Інфраструктура, деплой, версії",
+            "lines": 12
+          },
+          {
+            "name": "Дизайн і флоу",
+            "lines": 2
+          }
+        ],
+        "lines": 235,
+        "sp": 2,
+        "tokens": 4827904,
+        "roles": [
+          {
+            "role": "a",
+            "tokens": 1283874,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "f",
+            "tokens": 435557,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 1427450,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 1681023,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2860,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 205,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2859,
+        "date": "2026-12-31",
+        "work": "накладні",
+        "dir": "Правила й навички агентів",
+        "group": "Процес розробки",
+        "dirLines": [
+          {
+            "name": "Правила й навички агентів",
+            "lines": 62
+          },
+          {
+            "name": "Сторонні сервіси й консолі",
+            "lines": 3
+          }
+        ],
+        "lines": 94,
+        "sp": 1,
+        "tokens": 2457848,
+        "roles": [
+          {
+            "role": "c",
+            "tokens": 361565,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 2096283,
+            "ms": null,
+            "archive": true
+          }
+        ],
+        "archive": 2859,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 159.5,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2858,
+        "date": "2026-12-31",
+        "work": "дефект",
+        "dir": "Інтерфейс (екрани продукту)",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Інтерфейс (екрани продукту)",
+            "lines": 116
+          }
+        ],
+        "lines": 217,
+        "sp": 2,
+        "tokens": 131124,
+        "roles": [
+          {
+            "role": "r",
+            "tokens": 131124,
+            "ms": null,
+            "archive": true
+          }
+        ],
+        "archive": 2858,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 1,
+        "secondRound": false,
+        "round2": null,
+        "ciMin": 187.2,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2856,
+        "date": "2026-12-31",
+        "work": "робота",
+        "dir": "Сервер і дані",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Сервер і дані",
+            "lines": 518
+          },
+          {
+            "name": "Безпека: сканери й модель загроз",
+            "lines": 35
+          }
+        ],
+        "lines": 686,
+        "sp": 5,
+        "tokens": 12785715,
+        "roles": [
+          {
+            "role": "r",
+            "tokens": 7251811,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 5533904,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2856,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 1,
+        "secondRound": false,
+        "round2": null,
+        "ciMin": 146,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2852,
+        "date": "2026-12-31",
+        "work": "робота",
+        "dir": "Сервер і дані",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Сервер і дані",
+            "lines": 79
+          }
+        ],
+        "lines": 271,
+        "sp": 2,
+        "tokens": 10013232,
+        "roles": [
+          {
+            "role": "a",
+            "tokens": 5515582,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "c",
+            "tokens": 853540,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 2483533,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 1160577,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2852,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 255.5,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2851,
+        "date": "2026-12-31",
+        "work": "робота",
+        "dir": "Дизайн-система (спільні компоненти)",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Дизайн-система (спільні компоненти)",
+            "lines": 491
+          },
+          {
+            "name": "Інтерфейс (екрани продукту)",
+            "lines": 142
+          }
+        ],
+        "lines": 1287,
+        "sp": 5,
+        "tokens": 13469467,
+        "roles": [
+          {
+            "role": "a",
+            "tokens": 3174253,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "c",
+            "tokens": 7056952,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 915779,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 2322483,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2851,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 187.4,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2850,
+        "date": "2026-12-31",
+        "work": "дефект",
+        "dir": "Дизайн-система (спільні компоненти)",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Дизайн-система (спільні компоненти)",
+            "lines": 14
+          },
+          {
+            "name": "Дизайн і флоу",
+            "lines": 2
+          },
+          {
+            "name": "Інтерфейс (екрани продукту)",
+            "lines": 2
+          }
+        ],
+        "lines": 72,
+        "sp": 1,
+        "tokens": 975426,
+        "roles": [
+          {
+            "role": "r",
+            "tokens": 975426,
+            "ms": null,
+            "archive": true
+          }
+        ],
+        "archive": 2850,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 1,
+        "secondRound": false,
+        "round2": null,
+        "ciMin": 117.6,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2849,
+        "date": "2026-12-31",
+        "work": "дефект",
+        "dir": "Сервер і дані",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Сервер і дані",
+            "lines": 162
+          }
+        ],
+        "lines": 497,
+        "sp": 3,
+        "tokens": 7411785,
+        "roles": [
+          {
+            "role": "c",
+            "tokens": 1086154,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "f",
+            "tokens": 656222,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 1650662,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 4018747,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2849,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 177.3,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2846,
+        "date": "2026-12-31",
+        "work": "дефект",
+        "dir": "Інтерфейс (екрани продукту)",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Інтерфейс (екрани продукту)",
+            "lines": 254
+          },
+          {
+            "name": "Дизайн-система (спільні компоненти)",
+            "lines": 49
+          },
+          {
+            "name": "Планування",
+            "lines": 4
+          }
+        ],
+        "lines": 756,
+        "sp": 5,
+        "tokens": 10072828,
+        "roles": [
+          {
+            "role": "c",
+            "tokens": 10072828,
+            "ms": null,
+            "archive": true
+          }
+        ],
+        "archive": 2846,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 214.7,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2845,
+        "date": "2026-12-31",
+        "work": "робота",
+        "dir": "Інтерфейс (екрани продукту)",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Інтерфейс (екрани продукту)",
+            "lines": 126
+          },
+          {
+            "name": "Дизайн-система (спільні компоненти)",
+            "lines": 8
+          }
+        ],
+        "lines": 271,
+        "sp": 2,
+        "tokens": 5093412,
+        "roles": [
+          {
+            "role": "a",
+            "tokens": 5093412,
+            "ms": null,
+            "archive": true
+          }
+        ],
+        "archive": 2845,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 1,
+        "secondRound": false,
+        "round2": null,
+        "ciMin": 92.7,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2844,
+        "date": "2026-12-31",
+        "work": "дефект",
+        "dir": "Сервер і дані",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Сервер і дані",
+            "lines": 78
+          },
+          {
+            "name": "Інтерфейс (екрани продукту)",
+            "lines": 6
+          }
+        ],
+        "lines": 200,
+        "sp": 2,
+        "tokens": 1883955,
+        "roles": [
+          {
+            "role": "r",
+            "tokens": 614957,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 1268998,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2844,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 1,
+        "secondRound": false,
+        "round2": null,
+        "ciMin": 50,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2843,
+        "date": "2026-12-31",
+        "work": "накладні",
+        "dir": "Планування",
+        "group": "Вимоги й плани",
+        "dirLines": [
+          {
+            "name": "Планування",
+            "lines": 10
+          }
+        ],
+        "lines": 20,
+        "sp": 1,
+        "tokens": 193083,
+        "roles": [
+          {
+            "role": "a",
+            "tokens": 193083,
+            "ms": null,
+            "archive": true
+          }
+        ],
+        "archive": 2843,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 1,
+        "secondRound": false,
+        "round2": null,
+        "ciMin": 11.5,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2836,
+        "date": "2026-12-31",
+        "work": "дефект",
+        "dir": "Сервер і дані",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Сервер і дані",
+            "lines": 14
+          }
+        ],
+        "lines": 76,
+        "sp": 1,
+        "tokens": 1824425,
+        "roles": [
+          {
+            "role": "r",
+            "tokens": 431765,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 1392660,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2836,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 1,
+        "secondRound": false,
+        "round2": null,
+        "ciMin": 44.3,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2832,
+        "date": "2026-12-31",
+        "work": "робота",
+        "dir": "Інтерфейс (екрани продукту)",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Інтерфейс (екрани продукту)",
+            "lines": 218
+          },
+          {
+            "name": "Дизайн-система (спільні компоненти)",
+            "lines": 24
+          }
+        ],
+        "lines": 429,
+        "sp": 3,
+        "tokens": 3890485,
+        "roles": [
+          {
+            "role": "a",
+            "tokens": 3219117,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 671368,
+            "ms": null,
+            "archive": true
+          }
+        ],
+        "archive": 2832,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 1,
+        "secondRound": false,
+        "round2": null,
+        "ciMin": 277.4,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2829,
+        "date": "2026-12-31",
+        "work": "накладні",
+        "dir": "Перевірки процесу й CI",
+        "group": "Процес розробки",
+        "dirLines": [
+          {
+            "name": "Перевірки процесу й CI",
+            "lines": 143
+          },
+          {
+            "name": "Правила й навички агентів",
+            "lines": 139
+          },
+          {
+            "name": "Планування",
+            "lines": 28
+          },
+          {
+            "name": "Інфраструктура, деплой, версії",
+            "lines": 7
+          }
+        ],
+        "lines": 461,
+        "sp": 3,
+        "tokens": 4047427,
+        "roles": [
+          {
+            "role": "c",
+            "tokens": 1241806,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "f",
+            "tokens": 1086675,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 1215234,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 503712,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2829,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 65,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2828,
+        "date": "2026-12-31",
+        "work": "дефект",
+        "dir": "Сервер і дані",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Сервер і дані",
+            "lines": 130
+          }
+        ],
+        "lines": 327,
+        "sp": 2,
+        "tokens": 2766682,
+        "roles": [
+          {
+            "role": "r",
+            "tokens": 1307985,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 1458697,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2828,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 1,
+        "secondRound": false,
+        "round2": null,
+        "ciMin": 58.1,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2827,
+        "date": "2026-12-31",
+        "work": "накладні",
+        "dir": "Сервер і дані",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Сервер і дані",
+            "lines": 124
+          }
+        ],
+        "lines": 694,
+        "sp": 5,
+        "tokens": 10383995,
+        "roles": [
+          {
+            "role": "c",
+            "tokens": 2647548,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 4216111,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 3520336,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2827,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 2,
+        "secondRound": true,
+        "round2": null,
+        "ciMin": 81.8,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
+      {
+        "pr": 2825,
+        "date": "2026-12-31",
+        "work": "дефект",
+        "dir": "Сервер і дані",
+        "group": "Продукт",
+        "dirLines": [
+          {
+            "name": "Сервер і дані",
+            "lines": 34
+          },
+          {
+            "name": "Інтерфейс (екрани продукту)",
+            "lines": 3
+          }
+        ],
+        "lines": 107,
+        "sp": 1,
+        "tokens": 13099128,
+        "roles": [
+          {
+            "role": "a",
+            "tokens": 11997460,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "r",
+            "tokens": 559782,
+            "ms": null,
+            "archive": true
+          },
+          {
+            "role": "s",
+            "tokens": 541886,
+            "ms": null,
+            "archive": false
+          }
+        ],
+        "archive": 2825,
+        "timeline": [
+          {
+            "kind": "перший брифінг",
+            "at": "2026-12-31T00:00:00.000Z"
+          }
+        ],
+        "rounds": 1,
+        "secondRound": false,
+        "round2": null,
+        "ciMin": 59.4,
+        "ciRuns": null,
+        "syncs": null,
+        "conflicts": null,
+        "durMin": null,
+        "remarks": null
+      },
       {
         "pr": 2822,
         "date": "2026-12-30",
@@ -9815,1977 +11842,19 @@
         "conflicts": null,
         "durMin": null,
         "remarks": null
-      },
-      {
-        "pr": 2509,
-        "date": "2026-12-24",
-        "work": "дефект",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 180
-          }
-        ],
-        "lines": 542,
-        "sp": 3,
-        "tokens": 8898805,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 4613655,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "c",
-            "tokens": 982391,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 926681,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 2376078,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2509,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T16:31:37.954Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 65.7,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2508,
-        "date": "2026-12-24",
-        "work": "робота",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 174
-          }
-        ],
-        "lines": 693,
-        "sp": 5,
-        "tokens": 4098615,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 2350076,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 757613,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 990926,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2508,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T22:04:48.811Z"
-          }
-        ],
-        "rounds": 1,
-        "secondRound": false,
-        "round2": null,
-        "ciMin": 55.2,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2507,
-        "date": "2026-12-24",
-        "work": "робота",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 410
-          }
-        ],
-        "lines": 854,
-        "sp": 5,
-        "tokens": 2144228,
-        "roles": [
-          {
-            "role": "c",
-            "tokens": 1022990,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 541962,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 579276,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2507,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T22:20:40.027Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 73.7,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2502,
-        "date": "2026-12-24",
-        "work": "робота",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 763
-          }
-        ],
-        "lines": 1108,
-        "sp": 5,
-        "tokens": 1882425,
-        "roles": [
-          {
-            "role": "c",
-            "tokens": 232790,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 931908,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 717727,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2502,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T21:30:56.999Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 52.2,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2500,
-        "date": "2026-12-24",
-        "work": "робота",
-        "dir": "Інтерфейс (екрани продукту)",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Інтерфейс (екрани продукту)",
-            "lines": 780
-          }
-        ],
-        "lines": 1359,
-        "sp": 8,
-        "tokens": 12560586,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 12560586,
-            "ms": null,
-            "archive": true
-          }
-        ],
-        "archive": 2500,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T12:45:56.168Z"
-          }
-        ],
-        "rounds": 1,
-        "secondRound": false,
-        "round2": null,
-        "ciMin": 94.4,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2499,
-        "date": "2026-12-24",
-        "work": "дефект",
-        "dir": "Інтерфейс (екрани продукту)",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Інтерфейс (екрани продукту)",
-            "lines": 7
-          }
-        ],
-        "lines": 73,
-        "sp": 1,
-        "tokens": 442754,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 442754,
-            "ms": null,
-            "archive": true
-          }
-        ],
-        "archive": 2499,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T20:01:43.686Z"
-          }
-        ],
-        "rounds": 1,
-        "secondRound": false,
-        "round2": null,
-        "ciMin": 116.3,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2497,
-        "date": "2026-12-24",
-        "work": "робота",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 1806
-          }
-        ],
-        "lines": 2292,
-        "sp": 8,
-        "tokens": 1503482,
-        "roles": [
-          {
-            "role": "c",
-            "tokens": 311747,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 782045,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 409690,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2497,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T19:56:03.195Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 74.5,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2496,
-        "date": "2026-12-24",
-        "work": "дефект",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 179
-          }
-        ],
-        "lines": 640,
-        "sp": 3,
-        "tokens": 15340775,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 4202035,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "c",
-            "tokens": 2084848,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "f",
-            "tokens": 4821298,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 1824986,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 2407608,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2496,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T18:36:29.216Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 94.8,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2495,
-        "date": "2026-12-24",
-        "work": "робота",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 590
-          }
-        ],
-        "lines": 1198,
-        "sp": 5,
-        "tokens": 10175705,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 7297079,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "c",
-            "tokens": 406325,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 1115931,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 1356370,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2495,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T06:38:30.196Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 132.4,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2493,
-        "date": "2026-12-24",
-        "work": "дефект",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 252
-          }
-        ],
-        "lines": 829,
-        "sp": 5,
-        "tokens": 11311531,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 2464921,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "c",
-            "tokens": 5780521,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "f",
-            "tokens": 1442326,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 889515,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 734248,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2493,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T17:11:52.904Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 156.2,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2490,
-        "date": "2026-12-24",
-        "work": "дефект",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 78
-          }
-        ],
-        "lines": 457,
-        "sp": 3,
-        "tokens": 13204635,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 8073140,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "c",
-            "tokens": 1372809,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 1275505,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 2483181,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2490,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T13:00:15.397Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 106.7,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2488,
-        "date": "2026-12-24",
-        "work": "накладні",
-        "dir": "Локальне середовище й оцінювач",
-        "group": "Експлуатація",
-        "dirLines": [
-          {
-            "name": "Локальне середовище й оцінювач",
-            "lines": 21
-          }
-        ],
-        "lines": 27,
-        "sp": 1,
-        "tokens": 2513337,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 2513337,
-            "ms": null,
-            "archive": true
-          }
-        ],
-        "archive": 2488,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T16:49:20.559Z"
-          }
-        ],
-        "rounds": 1,
-        "secondRound": false,
-        "round2": null,
-        "ciMin": 64.1,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2486,
-        "date": "2026-12-24",
-        "work": "робота",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 2292
-          }
-        ],
-        "lines": 2630,
-        "sp": 13,
-        "tokens": 5605507,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 1844971,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "c",
-            "tokens": 1559006,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 1327649,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 873881,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2486,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T15:56:38.475Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 136.2,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2483,
-        "date": "2026-12-24",
-        "work": "робота",
-        "dir": "Інтерфейс (екрани продукту)",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Інтерфейс (екрани продукту)",
-            "lines": 565
-          },
-          {
-            "name": "Дизайн-система (спільні компоненти)",
-            "lines": 10
-          }
-        ],
-        "lines": 992,
-        "sp": 5,
-        "tokens": 12926369,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 12926369,
-            "ms": null,
-            "archive": true
-          }
-        ],
-        "archive": 2483,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T05:37:21.913Z"
-          }
-        ],
-        "rounds": 1,
-        "secondRound": false,
-        "round2": null,
-        "ciMin": 162.8,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2482,
-        "date": "2026-12-24",
-        "work": "робота",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 928
-          }
-        ],
-        "lines": 2208,
-        "sp": 8,
-        "tokens": 16569454,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 8142619,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "c",
-            "tokens": 3275166,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 2701529,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 2450140,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2482,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T12:06:44.728Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 114.1,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2481,
-        "date": "2026-12-24",
-        "work": "зміна обсягу",
-        "dir": "Планування",
-        "group": "Вимоги й плани",
-        "dirLines": [
-          {
-            "name": "Планування",
-            "lines": 3
-          },
-          {
-            "name": "Інструменти якості продукту",
-            "lines": 1
-          }
-        ],
-        "lines": 194,
-        "sp": 2,
-        "tokens": 4159148,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 3455032,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "c",
-            "tokens": 151577,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 552539,
-            "ms": null,
-            "archive": true
-          }
-        ],
-        "archive": 2481,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T14:51:50.254Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 48.8,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2479,
-        "date": "2026-12-24",
-        "work": "дефект",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 52
-          }
-        ],
-        "lines": 246,
-        "sp": 2,
-        "tokens": 3860006,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 1651398,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "c",
-            "tokens": 414185,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 1794423,
-            "ms": null,
-            "archive": true
-          }
-        ],
-        "archive": 2479,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T14:59:58.730Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 81,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2476,
-        "date": "2026-12-24",
-        "work": "зміна обсягу",
-        "dir": "Інструменти якості продукту",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Інструменти якості продукту",
-            "lines": 5
-          }
-        ],
-        "lines": 749,
-        "sp": 5,
-        "tokens": 2965841,
-        "roles": [
-          {
-            "role": "c",
-            "tokens": 1179139,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 1038672,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 748030,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2476,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T14:33:51.474Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 51.6,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2475,
-        "date": "2026-12-24",
-        "work": "дефект",
-        "dir": "Дизайн-система (спільні компоненти)",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Дизайн-система (спільні компоненти)",
-            "lines": 364
-          },
-          {
-            "name": "Інтерфейс (екрани продукту)",
-            "lines": 202
-          }
-        ],
-        "lines": 806,
-        "sp": 5,
-        "tokens": 20749667,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 20749667,
-            "ms": null,
-            "archive": true
-          }
-        ],
-        "archive": 2475,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T11:06:57.826Z"
-          }
-        ],
-        "rounds": 1,
-        "secondRound": false,
-        "round2": null,
-        "ciMin": 123.7,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2473,
-        "date": "2026-12-24",
-        "work": "зміна обсягу",
-        "dir": "Інструменти якості продукту",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Інструменти якості продукту",
-            "lines": 6
-          }
-        ],
-        "lines": 783,
-        "sp": 5,
-        "tokens": 2021008,
-        "roles": [
-          {
-            "role": "c",
-            "tokens": 429852,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 894893,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 696263,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2473,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T13:50:55.948Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 51.7,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2469,
-        "date": "2026-12-24",
-        "work": "робота",
-        "dir": "Інтерфейс (екрани продукту)",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Інтерфейс (екрани продукту)",
-            "lines": 560
-          }
-        ],
-        "lines": 1235,
-        "sp": 5,
-        "tokens": 13721394,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 7892144,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "f",
-            "tokens": 5829250,
-            "ms": null,
-            "archive": true
-          }
-        ],
-        "archive": 2469,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T06:41:37.414Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 141.9,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2468,
-        "date": "2026-12-24",
-        "work": "зміна обсягу",
-        "dir": "Планування",
-        "group": "Вимоги й плани",
-        "dirLines": [
-          {
-            "name": "Планування",
-            "lines": 69
-          },
-          {
-            "name": "Інструменти якості продукту",
-            "lines": 8
-          },
-          {
-            "name": "Перевірки процесу й CI",
-            "lines": 2
-          },
-          {
-            "name": "Сервер і дані",
-            "lines": 1
-          }
-        ],
-        "lines": 119,
-        "sp": 1,
-        "tokens": 944453,
-        "roles": [
-          {
-            "role": "r",
-            "tokens": 574087,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 370366,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2468,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T13:01:22.574Z"
-          }
-        ],
-        "rounds": 1,
-        "secondRound": false,
-        "round2": null,
-        "ciMin": 50.9,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2467,
-        "date": "2026-12-24",
-        "work": "дефект",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 231
-          }
-        ],
-        "lines": 707,
-        "sp": 5,
-        "tokens": 10402201,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 4749578,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "c",
-            "tokens": 1416302,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 1472161,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 2764160,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2467,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T11:57:15.168Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 148.2,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2466,
-        "date": "2026-12-24",
-        "work": "дефект",
-        "dir": "Інтерфейс (екрани продукту)",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Інтерфейс (екрани продукту)",
-            "lines": 323
-          }
-        ],
-        "lines": 982,
-        "sp": 5,
-        "tokens": 2356535,
-        "roles": [
-          {
-            "role": "c",
-            "tokens": 387011,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 1204576,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 764948,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2466,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T12:39:53.005Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 107.2,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2463,
-        "date": "2026-12-24",
-        "work": "дефект",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 115
-          },
-          {
-            "name": "Інтерфейс (екрани продукту)",
-            "lines": 23
-          }
-        ],
-        "lines": 621,
-        "sp": 3,
-        "tokens": 11793933,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 3601858,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "c",
-            "tokens": 2192319,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "f",
-            "tokens": 2107652,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 1349634,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 2542470,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2463,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T11:52:17.079Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 224.2,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2461,
-        "date": "2026-12-24",
-        "work": "робота",
-        "dir": "Інтерфейс (екрани продукту)",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Інтерфейс (екрани продукту)",
-            "lines": 88
-          }
-        ],
-        "lines": 314,
-        "sp": 2,
-        "tokens": 2788546,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 2788546,
-            "ms": null,
-            "archive": true
-          }
-        ],
-        "archive": 2461,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T05:03:05.402Z"
-          }
-        ],
-        "rounds": 1,
-        "secondRound": false,
-        "round2": null,
-        "ciMin": 131.4,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2455,
-        "date": "2026-12-24",
-        "work": "робота",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 659
-          },
-          {
-            "name": "Інтерфейс (екрани продукту)",
-            "lines": 2
-          }
-        ],
-        "lines": 1865,
-        "sp": 8,
-        "tokens": 16621450,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 8212121,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "c",
-            "tokens": 2888021,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 2848874,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 2672434,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2455,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T10:24:42.575Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 248.4,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2451,
-        "date": "2026-12-24",
-        "work": "дефект",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 205
-          }
-        ],
-        "lines": 825,
-        "sp": 5,
-        "tokens": 10279457,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 4915523,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "c",
-            "tokens": 1521291,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 1153881,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 2688762,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2451,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T10:10:53.162Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 121,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2450,
-        "date": "2026-12-24",
-        "work": "робота",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 790
-          }
-        ],
-        "lines": 1708,
-        "sp": 8,
-        "tokens": 13126443,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 4782899,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "c",
-            "tokens": 3331194,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 4399873,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "y",
-            "tokens": 612477,
-            "ms": null,
-            "archive": true
-          }
-        ],
-        "archive": 2450,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T05:24:42.731Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 177.2,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2449,
-        "date": "2026-12-24",
-        "work": "дефект",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 108
-          }
-        ],
-        "lines": 412,
-        "sp": 3,
-        "tokens": 3493798,
-        "roles": [
-          {
-            "role": "c",
-            "tokens": 668392,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 927346,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 1898060,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2449,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T09:35:09.161Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 77.9,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2447,
-        "date": "2026-12-24",
-        "work": "дефект",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 36
-          }
-        ],
-        "lines": 669,
-        "sp": 3,
-        "tokens": 9689434,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 3800407,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "c",
-            "tokens": 2021843,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 1541182,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 2326002,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2447,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T07:26:27.171Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 168.6,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2445,
-        "date": "2026-12-24",
-        "work": "дефект",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 272
-          },
-          {
-            "name": "Інтерфейс (екрани продукту)",
-            "lines": 92
-          }
-        ],
-        "lines": 1581,
-        "sp": 8,
-        "tokens": 7576180,
-        "roles": [
-          {
-            "role": "c",
-            "tokens": 3271048,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 1497365,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 2807767,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2445,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T08:20:43.724Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 312.7,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2444,
-        "date": "2026-12-24",
-        "work": "робота",
-        "dir": "Інтерфейс (екрани продукту)",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Інтерфейс (екрани продукту)",
-            "lines": 235
-          }
-        ],
-        "lines": 575,
-        "sp": 3,
-        "tokens": 1971397,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 1971397,
-            "ms": null,
-            "archive": true
-          }
-        ],
-        "archive": 2444,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T03:40:07.612Z"
-          }
-        ],
-        "rounds": 1,
-        "secondRound": false,
-        "round2": null,
-        "ciMin": 235.9,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2443,
-        "date": "2026-12-24",
-        "work": "дефект",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 93
-          }
-        ],
-        "lines": 500,
-        "sp": 3,
-        "tokens": 5844539,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 2047913,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "c",
-            "tokens": 692848,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 1630080,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 1473698,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2443,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T07:47:06.835Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 161.1,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2442,
-        "date": "2026-12-24",
-        "work": "дефект",
-        "dir": "Сервер і дані",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Сервер і дані",
-            "lines": 21
-          }
-        ],
-        "lines": 208,
-        "sp": 2,
-        "tokens": 2304362,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 507790,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "c",
-            "tokens": 435998,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 581323,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "s",
-            "tokens": 779251,
-            "ms": null,
-            "archive": false
-          }
-        ],
-        "archive": 2442,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T07:48:44.059Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 162.5,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2441,
-        "date": "2026-12-24",
-        "work": "накладні",
-        "dir": "Правила й навички агентів",
-        "group": "Процес розробки",
-        "dirLines": [
-          {
-            "name": "Правила й навички агентів",
-            "lines": 7
-          },
-          {
-            "name": "Дизайн і флоу",
-            "lines": 4
-          }
-        ],
-        "lines": 30,
-        "sp": 1,
-        "tokens": 448757,
-        "roles": [
-          {
-            "role": "r",
-            "tokens": 448757,
-            "ms": null,
-            "archive": true
-          }
-        ],
-        "archive": 2441,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T07:53:13.034Z"
-          }
-        ],
-        "rounds": 1,
-        "secondRound": false,
-        "round2": null,
-        "ciMin": 50.6,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
-      },
-      {
-        "pr": 2440,
-        "date": "2026-12-24",
-        "work": "робота",
-        "dir": "Інтерфейс (екрани продукту)",
-        "group": "Продукт",
-        "dirLines": [
-          {
-            "name": "Інтерфейс (екрани продукту)",
-            "lines": 239
-          },
-          {
-            "name": "Дизайн-система (спільні компоненти)",
-            "lines": 78
-          }
-        ],
-        "lines": 568,
-        "sp": 3,
-        "tokens": 3653709,
-        "roles": [
-          {
-            "role": "a",
-            "tokens": 1886379,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "c",
-            "tokens": 355098,
-            "ms": null,
-            "archive": true
-          },
-          {
-            "role": "r",
-            "tokens": 1412232,
-            "ms": null,
-            "archive": true
-          }
-        ],
-        "archive": 2440,
-        "timeline": [
-          {
-            "kind": "перший брифінг",
-            "at": "2026-12-24T07:27:55.548Z"
-          }
-        ],
-        "rounds": 2,
-        "secondRound": true,
-        "round2": null,
-        "ciMin": 120.3,
-        "ciRuns": null,
-        "syncs": null,
-        "conflicts": null,
-        "durMin": null,
-        "remarks": null
       }
     ],
     "leadDays": [
+      {
+        "date": "2026-12-31",
+        "tokens": 1106128324,
+        "byPr": null,
+        "byCause": null,
+        "byDirection": null,
+        "compactions": null,
+        "restarts": null,
+        "waitMin": null
+      },
       {
         "date": "2026-12-30",
         "tokens": 394441469,
@@ -12962,47 +13031,9 @@
         "compactions": null,
         "restarts": null,
         "waitMin": null
-      },
-      {
-        "date": "2026-12-03",
-        "tokens": 300660245,
-        "byPr": null,
-        "byCause": null,
-        "byDirection": null,
-        "compactions": null,
-        "restarts": null,
-        "waitMin": null
       }
     ],
     "sessions": [
-      {
-        "id": "2026-12-03-1",
-        "date": "2026-12-03",
-        "name": "Вимоги",
-        "tokens": 427945,
-        "directions": [
-          {
-            "name": "Вимоги",
-            "tokens": 427945,
-            "share": 100
-          }
-        ],
-        "prs": []
-      },
-      {
-        "id": "2026-12-03-2",
-        "date": "2026-12-03",
-        "name": "накладні",
-        "tokens": 17485613,
-        "directions": [
-          {
-            "name": "накладні",
-            "tokens": 17485613,
-            "share": 100
-          }
-        ],
-        "prs": []
-      },
       {
         "id": "2026-12-04-1",
         "date": "2026-12-04",
@@ -13284,6 +13315,34 @@
           {
             "name": "Вимоги",
             "tokens": 2651308,
+            "share": 100
+          }
+        ],
+        "prs": []
+      },
+      {
+        "id": "2026-12-31-1",
+        "date": "2026-12-31",
+        "name": "Вимоги",
+        "tokens": 43426018,
+        "directions": [
+          {
+            "name": "Вимоги",
+            "tokens": 43426018,
+            "share": 100
+          }
+        ],
+        "prs": []
+      },
+      {
+        "id": "2026-12-31-2",
+        "date": "2026-12-31",
+        "name": "Вимоги",
+        "tokens": 2737729,
+        "directions": [
+          {
+            "name": "Вимоги",
+            "tokens": 2737729,
             "share": 100
           }
         ],
