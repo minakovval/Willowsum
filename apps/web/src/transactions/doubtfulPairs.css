@@ -79,7 +79,17 @@
   gap: var(--ws-space-2);
 }
 
+.dupes-failure {
+  display: grid;
+  justify-items: end;
+  gap: var(--ws-space-2);
+  margin-block-start: var(--ws-space-2);
+}
+
 .dupes-error {
+  display: flex;
+  gap: var(--ws-space-2);
+  align-items: flex-start;
   color: var(--ws-loss);
   font-weight: 600;
 }
@@ -111,5 +121,9 @@
 
   .dupes-actions {
     justify-content: flex-start;
+  }
+
+  .dupes-failure {
+    justify-items: start;
   }
 }

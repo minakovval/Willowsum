@@ -342,7 +342,7 @@ describe("FIN-03@PoC FR 12: the possible duplicates, their order and limit", () 
   });
 });
 
-describe("FIN-03@main-flows FR 5: two operations of one imported file are no possible duplicate", () => {
+describe("FIN-03@main-flows FR 5: two operations of one imported file in the same state are no possible duplicate", () => {
   const FILE = id(701);
   const OTHER_FILE = id(702);
   const pairsOf = async (h: string, batch?: string) =>
@@ -366,6 +366,21 @@ describe("FIN-03@main-flows FR 5: two operations of one imported file are no pos
     expect(await pairsOf(h)).toEqual([]);
     expect(await pairsOf(h, BATCH)).toEqual([]);
     expect(await inSpace(h, (q) => transactionsTx(q).duplicatesForHiding(h, id(1), "", WINDOW))).toEqual([]);
+  });
+
+  it("FIN-03@main-flows AC20: two rows of one file, one «Очікує» and one posted, are a pair, also for the import's result", async () => {
+    const h = await spaceOf({ ...row(1, "2025-11-03", FILE), pending: true }, row(2, "2025-11-04", FILE));
+    expect(await pairsOf(h)).toEqual([[1, 2]]);
+    expect(await pairsOf(h, BATCH)).toEqual([[1, 2]]);
+  });
+
+  it("FIN-03@main-flows AC16: two «Очікує» rows of one file are no pair", async () => {
+    const h = await spaceOf(
+      { ...row(1, "2025-11-03", FILE), pending: true },
+      { ...row(2, "2025-11-04", FILE), pending: true },
+    );
+    expect(await pairsOf(h)).toEqual([]);
+    expect(await pairsOf(h, BATCH)).toEqual([]);
   });
 
   it("FIN-03@main-flows AC17: the same rows of two files of one import are a pair, also for the import's result", async () => {

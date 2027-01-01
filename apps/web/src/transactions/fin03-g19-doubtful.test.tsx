@@ -195,12 +195,12 @@ describe("FIN-03@main-flows FR 5, AC19: one list to compare, what differs is mar
     expect(plain(row!.textContent)).not.toContain("Поточний");
     expect(
       screen.getByText(
-        "Поточний ··4417. У кожній парі рахунок і сума однакові, а дати близькі. Кольором виділено те, чим записи відрізняються.",
+        "Поточний ··4417. У кожній парі рахунок і сума однакові, а дати близькі. Кольором виділено те, чим вони відрізняються.",
       ),
     ).toBeTruthy();
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
-      "Перший запис",
-      "Другий запис",
+      "Перша транзакція",
+      "Друга транзакція",
       "Сума",
       "Чому тут",
       "Дії",
@@ -241,6 +241,14 @@ describe("FIN-03@main-flows FR 5, AC19: one list to compare, what differs is mar
     );
     const [sums, far] = await rows();
     expect(marks(sums!).filter((m) => m.includes("€"))).toEqual(["−85,00 €", "−86,00 €"]);
+    // Each sum is in the cell of its own transaction; the «Сума» column says only that they differ.
+    const cells = within(sums!)
+      .getAllByRole("cell")
+      .map((c) => plain(c.textContent));
+    expect(cells[0]).toContain("−85,00 €");
+    expect(cells[0]).not.toContain("−86,00 €");
+    expect(cells[1]).toContain("−86,00 €");
+    expect(cells[2]).toBe("Різні");
     expect(plain(sums!.textContent)).toContain("Різниця 2 дні");
     expect(plain(sums!.textContent)).toContain("Різниця в сумі 1,00 €");
     expect(plain(sums!.textContent)).toContain("Схоже на повернення");
@@ -248,7 +256,7 @@ describe("FIN-03@main-flows FR 5, AC19: one list to compare, what differs is mar
     expect(plain(far!.textContent)).toContain("Різниця 5 днів");
     expect(marks(far!).filter((m) => m.includes("€"))).toEqual([]);
     expect(
-      screen.getByText("У кожній парі рахунок однаковий. Кольором виділено те, чим записи відрізняються."),
+      screen.getByText("У кожній парі рахунок однаковий. Кольором виділено те, чим вони відрізняються."),
     ).toBeTruthy();
   });
 
@@ -296,6 +304,58 @@ describe("FIN-03@main-flows FR 5, AC19: one list to compare, what differs is mar
     );
     await waitFor(async () => expect(await rows()).toHaveLength(1));
     await waitFor(() => expect(document.activeElement?.closest("tr")).toBe(second));
+  });
+
+  it("FIN-03@main-flows AC19: names that differ only in spaces are the same name", async () => {
+    show(
+      space({}, [
+        like(A, B, {
+          first: side(A, "2025-11-03", "  ATB   MARKET "),
+          second: side(B, "2025-11-04", "ATB MARKET"),
+        }) as never,
+      ]),
+    );
+    const [row] = await rows();
+    expect(marks(row!)).toEqual(["3 лист. 2025 р.", "4 лист. 2025 р."]);
+    expect(plain(row!.textContent)).not.toContain("Назви різні");
+  });
+
+  it.each(["TRANSACTION_IN_TRANSFER", "VERSION_CONFLICT", "NOT_FOUND"])(
+    "FIN-03@main-flows FR 5: %s asks to refresh the list — «Оновити список» reads it again",
+    async (code) => {
+      const api = space({
+        [`POST /v1/transactions/${A}/merge`]: {
+          status: 409,
+          body: { type: "about:blank", title: "x", status: 409, code },
+        },
+      });
+      show(api);
+      const row = await screen.findByRole("row", { name: "Можливий дубль" });
+      await act(async () =>
+        within(row)
+          .getByRole("button", { name: /^Об’єднати:/ })
+          .click(),
+      );
+      expect(within(row).getByRole("alert").querySelector("svg")).toBeTruthy();
+      const reads = () => api.calls.filter((c) => c.path === "/v1/duplicate-proposals").length;
+      expect(reads()).toBe(1);
+      await act(async () => within(row).getByRole("button", { name: "Оновити список" }).click());
+      await waitFor(() => expect(reads()).toBe(2));
+      expect(within(row).queryByRole("alert")).toBeNull();
+      expect(document.activeElement?.closest("tr")).toBe(row);
+    },
+  );
+
+  it("FIN-03@main-flows FR 5: another error of a row has no «Оновити список»", async () => {
+    show(space({ [`POST /v1/transactions/${A}/merge`]: { status: 500, body: {} } }));
+    const row = await screen.findByRole("row", { name: "Можливий дубль" });
+    await act(async () =>
+      within(row)
+        .getByRole("button", { name: /^Об’єднати:/ })
+        .click(),
+    );
+    expect(within(row).getByRole("alert")).toBeTruthy();
+    expect(within(row).queryByRole("button", { name: "Оновити список" })).toBeNull();
   });
 
   it("FIN-03@main-flows AC19: the words of a pair exist in English", async () => {

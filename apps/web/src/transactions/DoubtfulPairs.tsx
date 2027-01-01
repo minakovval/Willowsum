@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatDate, formatMoney, speakMoney, useI18n, type Locale, type MessageKey } from "@willowsum/i18n";
-import { Button, MAIN_ID } from "@willowsum/ui";
+import { Button, Icon, MAIN_ID } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
 import { dismissPair, mergePair, useDoubtful, type DoubtfulPair } from "./doubtful.ts";
 import { pairFailure } from "./pairs.ts";
@@ -19,7 +19,15 @@ const CLOSE_DAYS = 3;
 
 type Side = DoubtfulPair["first"];
 
-const nameOf = (side: Side) => (side.description || side.counterparty || "").trim();
+/** The refusals whose text asks to refresh the list: the row offers it. */
+const STALE: ReadonlySet<MessageKey> = new Set([
+  "pairs.error.versionConflict",
+  "pairs.error.notFound",
+  "pairs.error.inTransfer",
+]);
+
+/** Names that differ only in spaces are the same name. */
+const nameOf = (side: Side) => (side.description || side.counterparty || "").replace(/\s+/g, " ").trim();
 const daysApart = (p: DoubtfulPair) =>
   Math.round(Math.abs(Date.parse(p.second.date) - Date.parse(p.first.date)) / 86_400_000);
 const namesDiffer = (p: DoubtfulPair) => nameOf(p.first) !== nameOf(p.second);
@@ -184,6 +192,13 @@ function Row({
     } else setFailure(pairFailure(o));
   };
   const dateDiffers = p.first.date !== p.second.date;
+  const actions = useRef<HTMLDivElement>(null);
+  const refresh = () => {
+    // The button goes with the error: focus stays in the row, or moves on if the row leaves.
+    actions.current?.querySelector("button")?.focus();
+    setFailure(null);
+    onDone();
+  };
   const name = (side: Side) => nameOf(side) || t("accountCard.tx.noCounterparty");
   const record = (side: Side, column: MessageKey) => (
     <td role="cell" data-label={t(column)}>
@@ -194,6 +209,13 @@ function Row({
         <p>
           <Value differs={namesDiffer(p)}>{name(side)}</Value>
         </p>
+        {amountsDiffer(p) ? (
+          <p className="ws-tabular">
+            <Value differs>
+              <Amount side={side} />
+            </Value>
+          </p>
+        ) : null}
       </div>
     </td>
   );
@@ -210,19 +232,7 @@ function Row({
       {record(p.first, "review.dupes.column.first")}
       {record(p.second, "review.dupes.column.second")}
       <td role="cell" className="dupes-amount ws-tabular" data-label={t("review.dupes.column.amount")}>
-        <div>
-          {amountsDiffer(p) ? (
-            [p.first, p.second].map((side) => (
-              <p key={side.transactionId}>
-                <mark className="dupes-diff">
-                  <Amount side={side} />
-                </mark>
-              </p>
-            ))
-          ) : (
-            <Amount side={p.first} />
-          )}
-        </div>
+        <div>{amountsDiffer(p) ? t("review.dupes.amountsDiffer") : <Amount side={p.first} />}</div>
       </td>
       <td role="cell" data-label={t("review.dupes.column.why")}>
         <div>
@@ -235,7 +245,7 @@ function Row({
         </div>
       </td>
       <td role="cell" className="dupes-decide">
-        <div className="dupes-actions">
+        <div className="dupes-actions" ref={actions}>
           <Button
             label={t("txDetail.merge")}
             ariaLabel={named(t("txDetail.merge"))}
@@ -251,10 +261,16 @@ function Row({
           />
         </div>
         {failure ? (
-          <p className="dupes-error" role="alert">
-            {t(failure.key)}
-            {failure.code ? ` ${t("state.error.code", { code: failure.code })}` : ""}
-          </p>
+          <div className="dupes-failure">
+            <p className="dupes-error" role="alert">
+              <Icon name="warning" size={16} />
+              <span>
+                {t(failure.key)}
+                {failure.code ? ` ${t("state.error.code", { code: failure.code })}` : ""}
+              </span>
+            </p>
+            {STALE.has(failure.key) ? <Button label={t("review.dupes.refresh")} onClick={refresh} /> : null}
+          </div>
         ) : null}
       </td>
     </tr>
