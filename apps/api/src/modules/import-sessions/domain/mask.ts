@@ -1,5 +1,3 @@
-import { EVENT_LIMITS } from "../../file-parsers/index.ts";
-
 /** IMP-05 business rule: an IBAN or a card or account number in a bank's text shows only its last 4 characters. */
 export function maskNumbers(text: string | null): string | null {
   if (text === null) return null;
@@ -154,19 +152,6 @@ export function maskCells(
     from = to - 1;
   }
   return out;
-}
-
-const JOIN = EVENT_LIMITS.descriptionJoin;
-
-/**
- * IMP-05 business rule, ENG-05@engine FR 6: a text of the file as the books store it and a screen shows it — the parts
- * of a joined description as cells (a number split over several columns), then the whole of it (`maskCells`: any
- * separators, a number the text calls an account). Masked once more it stays the same.
- */
-export function maskText(text: string): string;
-export function maskText(text: string | null): string | null;
-export function maskText(text: string | null): string | null {
-  return text === null ? null : maskCells([maskCells(text.split(JOIN)).join(JOIN)])[0]!;
 }
 
 // A label is a short cell of words; a label of a sum names an account too («Залишок на рахунку»).

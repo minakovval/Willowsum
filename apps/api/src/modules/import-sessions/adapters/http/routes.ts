@@ -121,7 +121,8 @@ import { PROPOSAL_KINDS } from "../../domain/index.ts";
 import { applyTx, batchesTx } from "../db/store.ts";
 import { memoryFailed } from "../parse-ports.ts";
 import { formatUsesTx } from "../db/format-uses.ts";
-import { maskNumbers, maskText, type AccountIbanTails } from "../../domain/index.ts";
+import { maskNumbers, type AccountIbanTails } from "../../domain/index.ts";
+import { maskText } from "../../application/mask-text.ts";
 
 export { maskNumbers };
 import { storageRejection } from "../parse-ports.ts";

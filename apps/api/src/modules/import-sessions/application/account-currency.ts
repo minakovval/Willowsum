@@ -1,5 +1,5 @@
 import { Decimal, isCurrencyCode } from "@willowsum/domain-kernel";
-import { maskText } from "../domain/index.ts";
+import { maskText } from "./mask-text.ts";
 import {
   cellText,
   headerCurrencies,

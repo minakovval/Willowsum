@@ -51,13 +51,13 @@ import {
   accountFor,
   reissuedFor,
   PARSE_FILES_PER_HOUR,
-  maskText,
   matchRows,
   type RowMatch,
   move,
   type BatchState,
   type IdentityRow,
 } from "../domain/index.ts";
+import { maskText } from "./mask-text.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import {
   accountCurrencies,

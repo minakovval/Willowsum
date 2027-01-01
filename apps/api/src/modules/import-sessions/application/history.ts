@@ -11,7 +11,6 @@ import {
   fileMayLeave,
   stateAfterFileLeft,
   labelCounts,
-  maskText,
   splitTags,
   withTransferLabel,
   move,
@@ -22,6 +21,7 @@ import {
   type ParseState,
   type ResolvedLabelAnswer,
 } from "../domain/index.ts";
+import { maskText } from "./mask-text.ts";
 import {
   BatchNotFoundError,
   BatchStateErrorFor,

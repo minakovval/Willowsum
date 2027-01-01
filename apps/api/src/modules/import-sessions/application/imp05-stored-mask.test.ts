@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { maskLabelled, maskText } from "./mask.ts";
+import { maskLabelled } from "../domain/index.ts";
+import { maskText } from "./mask-text.ts";
 
 /**
  * IMP-05 «Бізнес-правила», ENG-05@engine FR 6: the mask of a text the import stores. Every number is synthetic.

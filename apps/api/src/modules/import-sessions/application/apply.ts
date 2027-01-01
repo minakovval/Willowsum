@@ -32,7 +32,8 @@ import {
   type ImportWriteInput,
   type ImportWriteResult,
 } from "../../transactions/index.ts";
-import { maskNumbers, maskText, type BatchState } from "../domain/index.ts";
+import { maskNumbers, type BatchState } from "../domain/index.ts";
+import { maskText } from "./mask-text.ts";
 import {
   checkedResult,
   type ApplicationResult,

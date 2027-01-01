@@ -1,6 +1,6 @@
 // ENG-09@engine FR 9: before memory's hints are kept, the file is compared with the operations the account already has
 // and with where its previous statement ended. Pure but for the two ports, each asked at most once.
-import { maskText } from "../domain/mask.ts";
+import { maskText } from "./mask-text.ts";
 import { Decimal } from "@willowsum/domain-kernel";
 import { normalizeDescription } from "../../duplicate-matching/index.ts";
 import type { EngineAnswers, EngineReading } from "../../file-parsers/index.ts";

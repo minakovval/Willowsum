@@ -15,7 +15,7 @@ import {
 } from "../../file-parsers/index.ts";
 import type { ImportRecipesAccountMemory } from "../../import-recipes/index.ts";
 import { importedText, type ImportCandidates } from "../../transactions/index.ts";
-import { maskText } from "../domain/mask.ts";
+import { maskText } from "./mask-text.ts";
 import { MAX_FILE_ACCOUNTS } from "../domain/parse.ts";
 import { decisionAt, targetOf } from "./account-currency.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";

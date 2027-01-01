@@ -49,8 +49,8 @@ import {
   labelCounts,
   labelTree,
   maskCells,
-  maskText,
 } from "../../domain/index.ts";
+import { maskText } from "../../application/mask-text.ts";
 import { batchesTx, historyTx } from "../db/store.ts";
 import { storageRejection } from "../parse-ports.ts";
 import { decisionSchema, evidenceSchema, guessesSchema } from "./review-routes.ts";

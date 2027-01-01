@@ -19,7 +19,8 @@ import type {
   EventLeg,
   StatementEvent,
 } from "../../file-parsers/index.ts";
-import { accountColumns, maskCells, maskText, type BatchState } from "../domain/index.ts";
+import { accountColumns, maskCells, type BatchState } from "../domain/index.ts";
+import { maskText } from "./mask-text.ts";
 import {
   accountCurrencies,
   accountParts,
