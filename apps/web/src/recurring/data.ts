@@ -112,7 +112,7 @@ export async function loadAccounts(api: ApiClient): Promise<Map<string, AccountL
   return out;
 }
 
-async function loadCategories(api: ApiClient): Promise<Map<string, CategoryLabel>> {
+export async function loadCategories(api: ApiClient): Promise<Map<string, CategoryLabel>> {
   const o = await outcome(api.GET("/v1/categories"));
   return o.ok ? categoryLabels(o.data.groups) : new Map();
 }

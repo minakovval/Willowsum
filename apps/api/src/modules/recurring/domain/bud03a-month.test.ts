@@ -107,3 +107,36 @@ describe("BUD-03@poc FR 5: the month's charges of a regular payment", () => {
     expect(scheduleBetween("2020-03-15", "year", "2026-03-01", "2026-03-31")).toEqual(["2026-03-15"]);
   });
 });
+
+describe("BUD-03@poc AC14: the category chosen for a payment that had none", () => {
+  /** «Змінити платіж»: the weekly payment had `had` through 11 November, «c1» since. */
+  const edited = (had: string | null, type: "expense" | "income" = "expense") => {
+    const { p, t } = payment({
+      former: [
+        {
+          until: "2026-11-11",
+          type,
+          frequency: "week",
+          expected: eur("10"),
+          variable: false,
+          anchorDate: "2026-10-05",
+          endDate: null,
+          categoryId: had,
+          candidates: [paidOn("2026-11-02", "10")],
+        },
+      ],
+    });
+    return chargesInMonth(p, t, "2026-11", TODAY).map((c) => [c.dueOn, c.status, c.categoryId]);
+  };
+
+  it("BUD-03@poc AC14: an unpaid charge of before the choice takes the chosen category; a paid one stays as it was", () => {
+    expect(edited(null).slice(0, 2)).toEqual([
+      ["2026-11-02", "paid", null],
+      ["2026-11-09", "overdue", "c1"],
+    ]);
+  });
+
+  it("BUD-03@poc AC14: a charge that had a category of its own keeps it", () => {
+    expect(edited("c0")[1]).toEqual(["2026-11-09", "overdue", "c0"]);
+  });
+});

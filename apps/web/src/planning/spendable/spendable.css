@@ -196,3 +196,11 @@
 [data-design="v2"] .bud-spend-total {
   padding-inline-end: calc(var(--ws-icon-button-size, var(--ws-space-6)) + var(--ws-space-2));
 }
+
+/* BUD-03@poc AC14: the choice of a category for a payment without one, inside the warning of the breakdown. */
+.bud-spend-nocat {
+  display: grid;
+  justify-items: start;
+  gap: var(--ws-space-2);
+  margin-block-start: var(--ws-space-2);
+}

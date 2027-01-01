@@ -25,6 +25,7 @@ import {
   type SourceNames,
   type SpendableData,
 } from "./model.ts";
+import { NoCategory } from "./NoCategory.tsx";
 
 const FORMS = ["one", "few", "many", "other"] as const;
 const plural = (locale: string, count: number): (typeof FORMS)[number] => {
@@ -64,11 +65,15 @@ function goTo(region: string) {
  */
 export function SpendableCard({ period }: { period: string }) {
   const { t } = useI18n();
+  // A new `load` reads again without the skeleton: the open breakdown stays while its sums change (AC14).
+  const [round, setRound] = useState(0);
   const load = useCallback(
     (api: Parameters<typeof loadSpendable>[0]) => loadSpendable(api, period),
-    [period],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [period, round],
   );
   const { result, reload } = useLoad(load);
+  const refresh = useCallback(() => setRound((n) => n + 1), []);
   if (result.state === "ready" && result.data === null) return <PlanRegion name="spendable" span={4} />;
   return (
     <PlanRegion name="spendable" span={4} card>
@@ -88,13 +93,21 @@ export function SpendableCard({ period }: { period: string }) {
           />
         </section>
       ) : (
-        <Ready data={result.data!} onRetry={reload} />
+        <Ready data={result.data!} onRetry={reload} onSaved={refresh} />
       )}
     </PlanRegion>
   );
 }
 
-function Ready({ data, onRetry }: { data: SpendableData; onRetry: () => void }) {
+function Ready({
+  data,
+  onRetry,
+  onSaved,
+}: {
+  data: SpendableData;
+  onRetry: () => void;
+  onSaved: () => void;
+}) {
   const { t, locale } = useI18n();
   const { spendable, planOn } = data;
   const { figures, approximate } = spendable;
@@ -131,7 +144,7 @@ function Ready({ data, onRetry }: { data: SpendableData; onRetry: () => void }) 
               label={t("planning.spend.breakdown.title")}
               anchor={host}
             >
-              <Breakdown data={data} figures={figures} onClose={() => setOpen(false)} />
+              <Breakdown data={data} figures={figures} onClose={() => setOpen(false)} onSaved={onSaved} />
             </Popover>
           </span>
         ) : null}
@@ -257,10 +270,12 @@ function Breakdown({
   data,
   figures,
   onClose,
+  onSaved,
 }: {
   data: SpendableData;
   figures: Figures;
   onClose: () => void;
+  onSaved: () => void;
 }) {
   /** The popover closes first (it gives the focus back to «›» when it does), then the focus goes to the card. */
   const goAfterClose = (region: string) => {
@@ -287,13 +302,35 @@ function Breakdown({
   const approx = (on: boolean) => (on ? <StatusMark id="g.approximate" /> : null);
   const a = data.spendable.approximate;
   const income = figures.income;
+  // AC14: loans have no category by nature; paid and skipped payments are not in the list as unpaid ones.
+  const noCategory = [
+    ...new Set(
+      figures.regularPayments.items.flatMap((i) =>
+        i.kind === "recurring" && i.categoryId === null && i.paymentId !== null ? [i.paymentId] : [],
+      ),
+    ),
+  ];
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [saved, setSaved] = useState(false);
+  /** The choice leaves with its row: the focus stays in the breakdown, on its heading. */
+  const categorySaved = () => {
+    setSaved(true);
+    heading.current?.focus();
+    onSaved();
+  };
 
   return (
     <div className="bud-spend-break">
       <div className="bud-spend-break-head">
-        <h3 className="ws-text-heading-3 bud-card-title">{t("planning.spend.breakdown.title")}</h3>
+        <h3 ref={heading} tabIndex={-1} className="ws-text-heading-3 bud-card-title">
+          {t("planning.spend.breakdown.title")}
+        </h3>
         <IconButton icon="close" label={t("planning.spend.breakdown.close")} onClick={onClose} />
       </div>
+      <p role="status" className="ws-muted bud-sub">
+        {saved ? t("planning.spend.noCategory.saved") : ""}
+      </p>
+      {noCategory.length > 0 ? <NoCategory paymentIds={noCategory} onSaved={categorySaved} /> : null}
       <Source
         label={t("planning.spend.row.expectedIncome")}
         amount={money(income.value)}
