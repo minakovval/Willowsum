@@ -121,8 +121,14 @@ const LINE_SIGNS = Object.entries(LINE_PHRASES).map(
 );
 const isPurchase = phrases(PURCHASE_PHRASES);
 
+/** Whether a text names a purchase of the dictionary. */
+export const namesPurchase = (text: string): boolean => isPurchase(text);
+
 const lineSigns = (lines: readonly string[]): LineSign[] =>
   LINE_SIGNS.filter(([, named]) => lines.some(named)).map(([sign]) => sign);
+
+/** Whether a line of the file or a header is a sign of a debt (ENG-05 FR 7). */
+export const namesDebt = (lines: readonly string[]): boolean => lineSigns(lines).length > 0;
 
 /** Where a row would fall under the rule of the table, or else its own: the proven value, else the likelier one. */
 function likelySide(direction: Direction, index: number): Side | null {

@@ -37,6 +37,8 @@ export function balanceTarget(
     return null;
   // ENG-06@engine FR 9: a sum calculated at the app's rate proves nothing and breaks nothing, a typed balance too.
   if (operations.some(({ rateDate }) => rateDate !== undefined)) return null;
+  // ENG-03@engine FR 5: with a sum of zero a balance fits both directions, so it cannot prove one nobody answered.
+  if (reading.tables[0]!.bySign && sumOf(operations).isZero()) return null;
   return {
     currency,
     firstDay: operations.map(({ date }) => date!).sort()[0]!,
@@ -44,6 +46,9 @@ export function balanceTarget(
     opening: group.opening,
   };
 }
+
+const sumOf = (operations: readonly { readonly amount: string | null }[]): Decimal =>
+  operations.reduce((sum, { amount }) => sum.plus(new Decimal(amount!)), new Decimal("0"));
 
 export interface KnownStarts {
   /** The account's balance before `firstDay` in the app; null — it has none. */

@@ -11,7 +11,6 @@ import {
   fileMayLeave,
   stateAfterFileLeft,
   labelCounts,
-  maskNumbers,
   splitTags,
   withTransferLabel,
   move,
@@ -22,6 +21,7 @@ import {
   type ParseState,
   type ResolvedLabelAnswer,
 } from "../domain/index.ts";
+import { maskText } from "./mask-text.ts";
 import {
   BatchNotFoundError,
   BatchStateErrorFor,
@@ -999,18 +999,20 @@ export async function derivationRows(
       date: r.date!,
       amount: r.amount!,
       currency,
-      counterparty: r.counterparty,
-      description: r.description,
-      shown: maskNumbers(r.description ?? r.counterparty),
+      // ENG-05@engine FR 6: the derivation keeps these texts in its suggestions and rules, so they are masked here.
+      counterparty: maskText(r.counterparty),
+      description: maskText(r.description),
+      shown: maskText(r.description ?? r.counterparty),
       accountId,
       categoryId,
       transfer: r.transfer,
       // FR 8 (owner decision 2026-11-30): a transfer row's label is carried as its tag.
-      tags: r.transfer
+      tags: (r.transfer
         ? withTransferLabel(splitTags(r.tags).tags, r.category, r.subcategory)
-        : splitTags(r.tags).tags,
+        : splitTags(r.tags).tags
+      ).map((t) => maskText(t)),
       mcc: r.mcc ?? null,
-      ...(r.texts ? { texts: r.texts } : {}),
+      ...(r.texts ? { texts: r.texts.map((t) => maskText(t)) } : {}),
     });
   }
   return out;

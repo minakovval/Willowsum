@@ -15,7 +15,7 @@ import {
 } from "../../file-parsers/index.ts";
 import type { ImportRecipesAccountMemory } from "../../import-recipes/index.ts";
 import { importedText, type ImportCandidates } from "../../transactions/index.ts";
-import { maskNumbers } from "../domain/mask.ts";
+import { maskText } from "./mask-text.ts";
 import { MAX_FILE_ACCOUNTS } from "../domain/parse.ts";
 import { decisionAt, targetOf } from "./account-currency.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
@@ -165,6 +165,8 @@ async function inputOf(tx: Previous, file: Omit<EngineFile, "old">) {
     account: accountId === null || holds === null ? null : { id: accountId, currency: chosenCurrency, holds },
     chosenCurrency,
     ...(accountId === null && told === "money" && { newAccountHolds: told }),
+    // ENG-03@engine FR 5: the sign is still asked; the import does not tell yet whether the account's kind is a person's.
+    askSigns: true,
     previous: await previousOf(tx, file),
   };
   return { input, holds };
@@ -277,7 +279,7 @@ function historyOf(
     descriptions: new Map(
       made.parsed.events.events.map((e) => [
         e.row,
-        importedText(maskNumbers(e.description), "description") ?? null,
+        importedText(maskText(e.description), "description") ?? null,
       ]),
     ),
     currency: account.currencies.length === 1 ? account.currencies[0]! : null,

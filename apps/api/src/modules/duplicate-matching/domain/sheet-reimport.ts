@@ -38,6 +38,8 @@ export interface NewSheetRow {
   readonly row: number;
   readonly accountId: string;
   readonly fingerprint: string;
+  /** The row's fingerprint over the text as the mask of earlier imports stored it; absent — the same. */
+  readonly oldFingerprint?: string | undefined;
 }
 
 export type SheetRowGroup =
@@ -99,13 +101,16 @@ export function compareSheet(
   const ordered = [...incoming].sort((a, b) => a.row - b.row);
   const taken = new Set<string>();
   const unchanged = new Map<number, KnownSheetRow>();
-  for (const r of ordered) {
-    const k = byFingerprint.get(r.fingerprint);
-    if (k && !taken.has(k.transactionId)) {
-      taken.add(k.transactionId);
-      unchanged.set(r.row, k);
+  // The earlier mask's fingerprint first: it is the more exact one (it holds the whole text a stored row was made of).
+  for (const printOf of [(r: NewSheetRow) => r.oldFingerprint, (r: NewSheetRow) => r.fingerprint])
+    for (const r of ordered) {
+      const print = unchanged.has(r.row) ? undefined : printOf(r);
+      const k = print === undefined ? undefined : byFingerprint.get(print);
+      if (k && !taken.has(k.transactionId)) {
+        taken.add(k.transactionId);
+        unchanged.set(r.row, k);
+      }
     }
-  }
   const free = known.filter((k) => !taken.has(k.transactionId));
   // The free known rows indexed by every field left out: a row's candidates share all the other parts with it.
   const keyWithout = (p: FingerprintParts, left: FingerprintField) =>
@@ -127,15 +132,19 @@ export function compareSheet(
   const claims = new Map<string, number>();
   for (const r of ordered) {
     if (unchanged.has(r.row)) continue;
-    const mine = parseFingerprint(r.fingerprint);
     const found: { k: KnownSheetRow; field: FingerprintField }[] = [];
-    if (mine)
+    for (const print of [r.fingerprint, r.oldFingerprint]) {
+      const mine = print === undefined ? null : parseFingerprint(print);
+      if (!mine) continue;
       for (const f of FINGERPRINT_FIELDS)
         for (const { k, parts } of index.get(keyWithout(mine, f)) ?? []) {
           if (++work > SHEET_WORK_MAX) throw new PlanTooLargeError();
           if (k.accountId !== r.accountId) continue;
-          if (singleDifference(mine, parts) === f) found.push({ k, field: f });
+          // Found by the row's own fingerprint already: one candidate, not two.
+          if (singleDifference(mine, parts) === f && !found.some((x) => x.k === k))
+            found.push({ k, field: f });
         }
+    }
     candidatesOf.set(r.row, found);
     for (const f of found) claims.set(f.k.transactionId, (claims.get(f.k.transactionId) ?? 0) + 1);
   }

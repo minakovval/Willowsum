@@ -123,6 +123,7 @@ import { applyTx, batchesTx } from "../db/store.ts";
 import { memoryFailed } from "../parse-ports.ts";
 import { formatUsesTx } from "../db/format-uses.ts";
 import { maskNumbers, type AccountIbanTails } from "../../domain/index.ts";
+import { maskText } from "../../application/mask-text.ts";
 
 export { maskNumbers };
 import { storageRejection } from "../parse-ports.ts";
@@ -2109,9 +2110,9 @@ export const listImportFileRowsRoute = defineRoute({
         balance: e.balance,
         original: e.original ? { ...e.original } : null,
         rate: e.rate,
-        description: maskNumbers(e.description),
-        counterparty: maskNumbers(e.counterparty),
-        reference: maskNumbers(e.reference),
+        description: maskText(e.description),
+        counterparty: maskText(e.counterparty),
+        reference: maskText(e.reference),
         currencyMark: e.currencyMark
           ? { text: e.currencyMark.text, candidates: [...e.currencyMark.candidates] }
           : null,

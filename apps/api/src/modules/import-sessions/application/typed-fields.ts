@@ -2,7 +2,7 @@ import { usableFillers } from "./fill-amount.ts";
 import { currencyInfo, Decimal, isCurrencyAcceptedOn, isCurrencyCode, Money } from "@willowsum/domain-kernel";
 import type { StatementEvent } from "../../file-parsers/index.ts";
 import { counterpartyText, descriptionText, isCalendarDay } from "../../transactions/index.ts";
-import { maskNumbers } from "../domain/index.ts";
+import { maskText } from "./mask-text.ts";
 
 /**
  * IMP-05@main-flows FR 7: the fields of a row the person typed by hand before the write (decision `row-fields`). They are
@@ -113,7 +113,7 @@ export function checkedFields(
     // Checked as typed, then masked: a mask never lets a refused character through.
     const clean = rule(text);
     if (clean === undefined || clean === null) return "invalid";
-    out[name] = maskNumbers(clean)!;
+    out[name] = maskText(clean);
   }
   return out;
 }

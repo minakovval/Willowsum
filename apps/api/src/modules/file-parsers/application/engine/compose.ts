@@ -29,6 +29,7 @@ import {
   looksUnsplit,
   printedPeriod,
   type FormatSigns,
+  namesBalance,
   wordingOf,
   rowsOfTwoSums,
 } from "../../domain/engine/index.ts";
@@ -166,6 +167,19 @@ export function compose(
     return { above, around, period: printed };
   });
 
+  // ENG-05@engine FR 7: a balance printed beside the tables in any layout, or named by the header of another table, may
+  // say that the signs are reversed: no check holds it against them, so the direction is asked about.
+  const filled = (record: number) => !!cells[record]?.some((cell) => /\p{Nd}/u.test(cell));
+  const besideBalance = outside.some(
+    (record) =>
+      cells[record]!.some(namesBalance) &&
+      range(record, record + 4).some((near) => !inTable.has(near) && filled(near)),
+  );
+  const headed = tables.map(({ headerRecords }) =>
+    headerRecords.some((record) => cells[record]!.some(namesBalance)),
+  );
+  const headedCount = headed.filter(Boolean).length;
+  let signsClose = !input.askSigns && !besideBalance;
   const readAt = (at: number, previous: PreviousStatement | null, oldYear?: number) => {
     const table = tables[at]!;
     const own = answers.tables?.[String(table.firstRecord)] ?? {};
@@ -189,6 +203,7 @@ export function compose(
         table,
         holds: account?.holds ?? input.newAccountHolds ?? null,
         texts,
+        signsClose: signsClose && headedCount === (headed[at] ? 1 : 0),
         oldYear,
       },
       own,
@@ -220,6 +235,19 @@ export function compose(
   }
 
   const accounts = accountsOf(source, input, answers, reads, rejected);
+  // The chosen account says nothing of what another account of the file holds, so its rows are asked about.
+  const chosen = account ? account.id : null;
+  if (
+    // With the sum column still asked, its variants are read the same way the reading after the answer will be.
+    reads.some((read) => bySign(read.result) || read.result?.open.some(({ field }) => field === "amount")) &&
+    signsClose &&
+    accounts &&
+    (accounts.reading.blocks.length > 1 ||
+      accounts.reading.blocks.some(({ owner }) => owner.value !== chosen))
+  ) {
+    signsClose = false;
+    reads = reads.map((_, at) => readAt(at, previous, yearOf(at)));
+  }
   const blocks = accounts?.reading.blocks ?? [];
   // The statement before belongs to one account: with another owner or several accounts it proves nothing.
   if (previous && !(blocks.length === 1 && blocks[0]!.owner.value === account?.id)) {
@@ -308,8 +336,21 @@ export function compose(
         ? "meaning-unknown"
         : null;
   const groups = statements
-    .flatMap((read) => tableGroups(cells, read, blocks, beside[reads.indexOf(read)]!.around).map(shownBreaks))
+    .flatMap((read) =>
+      tableGroups(cells, read, blocks, beside[reads.indexOf(read)]!.around).map((group) =>
+        // ENG-03@engine FR 5: a direction taken from the two signs proves nothing.
+        capped(shownBreaks(group), bySign(read.result) ? "meaning-unknown" : null),
+      ),
+    )
     .map((group) => capped(group, doubt));
+  // ENG-05@engine FR 7: printed totals that do not fit «minus is money out» say otherwise, so the direction is asked.
+  if (
+    !input.askSigns &&
+    reads.some(({ result }) => bySign(result)) &&
+    fileStatusOf(groups).status === "mismatch"
+  ) {
+    return compose(source, { ...input, askSigns: true }, answers, money);
+  }
   // ENG-07@engine FR 7: a balance line a check confirmed is no unrecognised record. With several tables or accounts
   // it is unclear whose line it is.
   const settled =
@@ -712,6 +753,8 @@ function saysMore(result: SearchResult, column: number, cell: string): boolean {
   return result.columns[column]?.value === "direction" && sideOfWord(cell) === null;
 }
 
+const bySign = (result: SearchResult | null): boolean => result?.direction?.rule?.because === "both-signs";
+
 /** ENG-05@engine FR 3: how many rows of the table print each currency of a column not named as the account's. */
 function purchaseCodesOf(
   cells: Source["cells"],
@@ -776,6 +819,7 @@ function tableOf(
     roles: { amount: result.amount, balance: result.balance, date: result.mainDates?.column ?? null },
     facts,
     ...(plusOnly && { plusOnly }),
+    ...(bySign(result) && { bySign: true as const }),
     chronological: result.reading?.chronological ?? null,
     operations: (result.reading?.operations ?? []).map((operation) => ({
       ...operation,

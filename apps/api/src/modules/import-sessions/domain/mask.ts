@@ -29,7 +29,7 @@ const PARTED_ACCOUNT =
 const ACCOUNT_NUMBER = /[\d０-９](?:[^\p{L}\d０-９]{0,3}[\d０-９]){4,}/gu;
 // A number of 8 digits or more that the text itself calls an account or a card.
 const NAMED_NUMBER =
-  /((?:(?:рахун|сч[её]т|карт|account|acct|konto|rachun|card)\p{L}*|(?<!\p{L})(?:[рp]\/[рp]|a\/c|рах\.))[\s№#:.]{0,4})([\d０-９]{8,})/giu;
+  /((?:(?:рахун|сч[её]т|карт|account|acct|konto|rachun|card)\p{L}{0,20}|(?<!\p{L})(?:[рp]\/[рp]|a\/c|рах\.))[\s№#:.]{0,4})([\d０-９]{8,})/giu;
 const ACCOUNT_HEADER =
   /account|acct|iban|\bcard|\bkart[ae]|tarjeta|\bcarte\b|konto|rachun|cuenta|compte|conto|účt|рахун|сч[её]т|карт|(?<!\p{L})(?:рах\.|(?:[рp]\s?\/\s?[рp]|a\/c)(?!\p{L}))/iu;
 // A sum written with its two decimals: «Списано з рахунку», «Amount in account currency» name an account, hold sums.
@@ -151,5 +151,29 @@ export function maskCells(
     }
     from = to - 1;
   }
+  return out;
+}
+
+// A label is a short cell of words; a label of a sum names an account too («Залишок на рахунку»).
+const LABEL_MAX = 40;
+const SUM_LABEL = /залиш|остат|balance|сума|сумма|amount|total|всього|итог|разом|оборот/iu;
+const LABELLED_NUMBER = /^[\d０-９](?:[\s.-]{0,2}[\d０-９]){4,}$/u;
+
+/**
+ * ENG-05@engine AC 15: the preamble above a table has no columns — a number in the cell after a label that names an
+ * account or a card («Рахунок | 26001234567», empty cells between) shows its last 4. `cells` — as printed, `masked` —
+ * after `maskCells`. A date or a written sum stays.
+ */
+export function maskLabelled(cells: readonly string[], masked: readonly string[]): string[] {
+  const out = [...masked];
+  cells.forEach((cell, i) => {
+    const label = cell.trim();
+    if (label.length > LABEL_MAX || /\d/.test(label) || !ACCOUNT_HEADER.test(label) || SUM_LABEL.test(label))
+      return;
+    const j = cells.findIndex((c, k) => k > i && c.trim() !== "");
+    const value = cells[j]?.trim() ?? "";
+    if (!LABELLED_NUMBER.test(value) || WRITTEN_DATE.test(value) || WRITTEN_SUM.test(value)) return;
+    out[j] = `…${value.replace(/[\s.-]/g, "").slice(-4)}`;
+  });
   return out;
 }

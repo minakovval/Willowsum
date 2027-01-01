@@ -33,6 +33,8 @@ export const BECAUSE = [
   "running-total",
   "no-column",
   "no-proof",
+  /** FR 5: both signs in one column of sums on a money account; taken as printed, not proven. */
+  "both-signs",
   "person-answer",
   "one-reading",
   "same-both-ways",
