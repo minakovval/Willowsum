@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { buildServer } from "../src/platform/process/server.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
-import { personEntriesElsewhere } from "../src/wiring.ts";
+import { createWorker } from "../src/platform/queue/index.ts";
+import { personEntriesElsewhere, workerQueues } from "../src/wiring.ts";
 import { fakeFlags, principalHeader } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { testParts, testServer, WEB } from "./test-server.ts";
@@ -152,31 +153,48 @@ async function stored(pair: Pair) {
 }
 
 describe("FIN-03@poc FR 24: what other modules keep is never lost silently", () => {
-  it("the port `enteredElsewhere` not wired — refused, nothing written", async () => {
-    const pair = await twoOfBank();
-    const before = await stored(pair);
-    const res = await unwired.inject({
-      method: "POST",
-      url: `/v1/transactions/${pair.pending}/merge`,
-      headers: { origin: WEB, ...principalHeader({ userId: pair.userId, householdId: pair.householdId }) },
-      payload: { duplicateId: pair.posted },
-    });
-    expect(res.statusCode, res.body).toBe(400);
-    expect(res.json().errors).toEqual([expect.objectContaining({ path: "transactionId", issue: "pending" })]);
-    expect(await stored(pair)).toEqual(before);
-  });
+  it.each(["pending", "posted"] as const)(
+    "the port `enteredElsewhere` not wired, called on the %s one — refused, nothing written",
+    async (side) => {
+      const pair = await twoOfBank();
+      const before = await stored(pair);
+      const res = await unwired.inject({
+        method: "POST",
+        url: `/v1/transactions/${pair[side]}/merge`,
+        headers: { origin: WEB, ...principalHeader({ userId: pair.userId, householdId: pair.householdId }) },
+        payload: { duplicateId: pair[other(side)] },
+      });
+      expect(res.statusCode, res.body).toBe(400);
+      expect(res.json().errors).toEqual([
+        expect.objectContaining({
+          path: side === "pending" ? "transactionId" : "duplicateId",
+          issue: "pending",
+        }),
+      ]);
+      expect(await stored(pair)).toEqual(before);
+    },
+  );
 
-  it("a category «з файлу» — refused, nothing written", async () => {
+  it("a category «з файлу» — merged, and the posted one has it", async () => {
     const pair = await twoOfBank();
+    const category = randomUUID();
     await db.owner.query(
       `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
        VALUES ($1, $2, $3, 'file')`,
-      [pair.householdId, pair.pending, randomUUID()],
+      [pair.householdId, pair.pending, category],
     );
-    const before = await stored(pair);
     const res = await merge(pair, "pending");
-    expect(res.statusCode, res.body).toBe(400);
-    expect(res.json().errors).toEqual([expect.objectContaining({ path: "transactionId", issue: "pending" })]);
-    expect(await stored(pair)).toEqual(before);
+    expect(res.statusCode, res.body).toBe(200);
+    const worker = createWorker({
+      ...workerQueues(db.databases),
+      households: async () => [pair.householdId],
+    });
+    while ((await worker.tick()) > 0) await worker.idle();
+    await worker.stop();
+    const { rows } = await db.owner.query(
+      `SELECT category_id, source FROM categorization.transaction_categories WHERE transaction_id = $1`,
+      [pair.posted],
+    );
+    expect(rows).toEqual([{ category_id: category, source: "file" }]);
   });
 });

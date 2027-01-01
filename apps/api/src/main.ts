@@ -828,7 +828,7 @@ const server = buildServer({
               duplicates: createDuplicateCheck(),
               // IMP-01@engine FR 3: off, as the import's (below) — «Роз'єднати» reads the same switch.
               pendingOutsideBalance: () => Promise.resolve(false),
-              // FIN-03 FR 24: «Об'єднати» never hides an «Очікує» one holding a person's category or settled charge.
+              // FIN-03 FR 24: «Об'єднати» never hides an «Очікує» one that settles a charge or is in a refund pair.
               enteredElsewhere: personEntriesElsewhere(databases),
               // BUD-12 FR 7: «Підтвердити» on a card whose category was changed elsewhere is refused.
               categoryOf: createTransactionCategories(databases.for("categorization")),

@@ -87,31 +87,36 @@ export function pendingBesidePosted(requested: BankSide, other: BankSide): boole
 }
 
 /**
- * FR 24 «правки користувача зберігаються»: whether the bank's transaction holds anything a person entered, which hiding
- * it would take out of sight. The record of the fields changed by hand, and the values themselves for a row changed
- * before that record was kept. «Статус» is no such entry: the one that stays is «Проведена».
+ * FR 24: what a person entered on the bank's «Очікує» transaction that «Об'єднати» cannot carry to the «Проведена» one and
+ * so never hides silently: the account, amount or date changed by hand, «Це переказ», «Це не переказ». «Статус» is no such
+ * entry (the one that stays is «Проведена»), nor is the confirmation of «До розбору» (the person confirms the posted one).
  */
-export function enteredByPerson(t: {
-  readonly description: string | null;
-  readonly bankDescription?: string | null;
-  readonly note: string | null;
-  readonly tagIds: readonly string[];
-  readonly oneOff: boolean;
-  readonly split: object | null;
-  readonly review: "queued" | "confirmed" | null;
+export function staysOnPending(t: {
   readonly oneSided?: { readonly state: "flagged" | "marked" | "dismissed" } | null | undefined;
   readonly manualFields?: readonly string[] | undefined;
 }): boolean {
   return (
-    (t.manualFields ?? []).some((field) => field !== "status") ||
-    t.note !== null ||
-    t.tagIds.length > 0 ||
-    t.oneOff ||
-    t.split !== null ||
-    t.review === "confirmed" ||
-    (t.oneSided != null && t.oneSided.state !== "flagged") ||
-    (t.bankDescription != null && t.description !== t.bankDescription)
+    (t.manualFields ?? []).some((f) => f === "account" || f === "amount" || f === "date") ||
+    (t.oneSided != null && t.oneSided.state !== "flagged")
   );
+}
+
+/**
+ * FR 24 «правки користувача зберігаються»: which texts of a bank transaction the person typed — by the record of the fields
+ * changed by hand, and a description other than the bank's for a row changed before that record was kept.
+ */
+export function personTexts(t: {
+  readonly description: string | null;
+  readonly bankDescription?: string | null;
+  readonly manualFields?: readonly string[] | undefined;
+}): ("counterparty" | "description")[] {
+  const typed = (f: string) => t.manualFields?.includes(f) === true;
+  return [
+    ...(typed("counterparty") ? (["counterparty"] as const) : []),
+    ...(typed("description") || (t.bankDescription != null && t.description !== t.bankDescription)
+      ? (["description"] as const)
+      : []),
+  ];
 }
 
 /**

@@ -8,7 +8,7 @@ import {
   type PostingAccount,
 } from "../domain/index.ts";
 import { transactionAuditValues, type HandOffDeps, type TransactionHandOff } from "./hand-off.ts";
-import { isTableOnly, type NewStoredTransaction, type StoredTransaction } from "./stored.ts";
+import { isTableOnly, movedCarried, type NewStoredTransaction, type StoredTransaction } from "./stored.ts";
 import { CARRIED_TO_POSTED, manualFieldList, type ManualField } from "./manual-fields.ts";
 
 /**
@@ -984,6 +984,7 @@ export async function writeImport(
         if (!duplicate || duplicate.mergedInto !== replaced!.id) continue;
         const after = await tx.update(householdId, {
           ...duplicate,
+          ...movedCarried(duplicate, replaced!.id, row.id),
           mergedInto: row.id,
           version: duplicate.version + 1,
         });
