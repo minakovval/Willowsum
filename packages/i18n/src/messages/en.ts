@@ -240,7 +240,7 @@ export const en: Messages = {
     "Savings account for the large expenses of the whole family a year ahead and also Averyveryverylongwordwithoutspacesthatdoesnotfitanyline and some more text so it does not fit two lines",
   "gallery.templates.empty": "Full-width empty state",
   "gallery.templates.emptyNoRights": "Empty state without the right to act",
-  "gallery.templates.emptyTitle": "Add your first goal",
+  "gallery.templates.emptyTitle": "No goals yet",
   "gallery.templates.emptyText":
     "Save for a trip, a purchase or a safety cushion — you will see how much is saved and whether you make the date.",
   "gallery.templates.emptyAction": "New goal",
@@ -1637,7 +1637,7 @@ export const en: Messages = {
   "planning.budget.toolbar": "List controls",
   "planning.budget.resetFilters": "Reset filters",
   "planning.budget.noMatch": "No categories match these filters",
-  "planning.goals.empty.title": "Add your first goal",
+  "planning.goals.empty.title": "No goals yet",
   "planning.goals.empty.body":
     "Save for a trip, a purchase or a safety cushion — you will see how much is saved and whether you will make it by the date.",
   "planning.goals.summary.one": "{count} active goal",

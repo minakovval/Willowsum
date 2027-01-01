@@ -1,0 +1,32 @@
+// @vitest-environment node
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { cssDeclarations } from "@willowsum/ui/tokens";
+
+/** Small differences between the screens and the UX guide (#2736), on the stylesheets. */
+const css = (file: string) =>
+  cssDeclarations(readFileSync(fileURLToPath(new URL(file, import.meta.url)), "utf8"));
+
+function value(file: string, selector: string, property: string): string | undefined {
+  return css(file)
+    .filter((d) => d.selector === selector && d.property === property && d.atRules.length === 0)
+    .at(-1)?.value;
+}
+
+describe("UX guide: small gaps", () => {
+  it("GRID-00@poc: the step between cards of «Тренд», «Грошовий потік» and «Налаштування» is the grid gutter (#2736)", () => {
+    for (const [file, selector] of [
+      ["./planning/trend/trend.css", ".trend"],
+      ["./planning/flow/flow.css", ".flow-body"],
+      ["./planning/flow/flow.css", ".flow-main"],
+      ["./settings/settings.css", ".settings-form"],
+    ] as const)
+      expect(value(file, selector, "gap"), selector).toBe("var(--ws-gutter)");
+  });
+
+  it("the table of «Тренд» has no frame inside its card, and its scrolling is left as it is (#2736)", () => {
+    const file = "./planning/trend/trend.css";
+    expect(value(file, ".trend-card .ws-dtable-frame", "border")).toBe("0");
+    expect(value(file, ".trend-card .ws-dtable-frame", "overflow")).toBeUndefined();
+  });
+});
