@@ -1,10 +1,10 @@
 # Rules for AI agents working in this repository
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-12-31
+**Створено:** 2026-11-01 · **Оновлено:** 2027-01-01
 
 Read this file; everything else is opened only when a line here or a skill sends you there. A task that conflicts with
-these rules: stop and ask the owner. The product is at the concept stage: the light process below holds until the first
-server launch. No new rules, reports or audits until then, except the detailed cost accounting.
+these rules: stop and ask the owner. The light process below also holds after the first server launch (owner,
+2027-01-01). No new rules, reports or audits, except the detailed cost accounting.
 
 ## Where things are
 
