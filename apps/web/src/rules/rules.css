@@ -327,24 +327,29 @@
   margin: 0;
 }
 
+/* BUD-14@main-flows FR 4: one list in the dialog, groups parted by `ws-divided-item` (ux-guide 2.2); tokens only. */
 .rules-merge-groups,
 .rules-merge-rules {
   display: grid;
-  gap: var(--ws-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.rules-merge-rules {
+  gap: var(--ws-space-2);
+}
+
 .rules-merge-group {
   display: grid;
   gap: var(--ws-space-2);
-  padding: var(--ws-space-3);
+  padding-block: var(--ws-space-4);
   overflow-wrap: anywhere;
 }
 
 .rules-merge-head,
-.rules-merge-rules li {
+.rules-merge-rules li,
+.rules-merge-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -352,9 +357,35 @@
   gap: var(--ws-space-2);
 }
 
-.rules-merge-result,
+.rules-merge-rules li > span {
+  min-width: 0;
+}
+
+.rules-merge-title,
+.rules-merge-identical,
+.rules-merge-deleted,
 .rules-merge-affects {
   margin: 0;
+}
+
+.rules-merge-title {
+  font: inherit;
+  font-weight: 600;
+}
+
+.rules-merge-number,
+.rules-merge-same {
+  color: var(--ws-ink-muted);
+}
+
+/* As the difference in «Можливі дублі»: a mark and a heavier weight, never the colour alone. */
+.rules-merge-diff {
+  padding-inline: var(--ws-space-1);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-tint-warning);
+  color: inherit;
+  font-weight: 600;
+  box-decoration-break: clone;
 }
 
 /* Release ds, row D1 (design v2): the header, the toolbar and the notices do not touch what follows them. */
