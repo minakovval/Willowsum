@@ -43,7 +43,7 @@
   --ws-text-label-size: 0.6875rem;
   --ws-text-label-line: 0.875rem;
   --ws-text-label-weight: 500;
-  --ws-text-label-tracking: 0.14em;
+  --ws-text-label-tracking: 0em;
   --ws-text-action-family: var(--ws-font-sans);
   --ws-text-action-size: 0.9375rem;
   --ws-text-action-line: 1.25rem;
@@ -280,7 +280,7 @@
   --ws-text-label-size: 0.8125rem;
   --ws-text-label-line: 1rem;
   --ws-text-label-weight: 500;
-  --ws-text-label-tracking: 0.08em;
+  --ws-text-label-tracking: 0em;
   --ws-text-action-size: 0.9375rem;
   --ws-text-action-line: 1.25rem;
   --ws-text-action-weight: 600;
@@ -377,7 +377,7 @@
   --ws-text-label-size: 0.6875rem;
   --ws-text-label-line: 0.875rem;
   --ws-text-label-weight: 500;
-  --ws-text-label-tracking: 0.14em;
+  --ws-text-label-tracking: 0em;
   --ws-text-action-size: 0.9375rem;
   --ws-text-action-line: 1.25rem;
   --ws-text-action-weight: 500;
@@ -1200,7 +1200,6 @@
   line-height: var(--ws-text-label-line);
   font-weight: var(--ws-text-label-weight);
   letter-spacing: var(--ws-text-label-tracking);
-  text-transform: uppercase;
 }
 .ws-text-action {
   font-family: var(--ws-text-action-family);

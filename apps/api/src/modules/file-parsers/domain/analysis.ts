@@ -920,7 +920,7 @@ const withoutCurrency = (header: string): string =>
     .filter((w) => currenciesOf(w).length === 0)
     .join(" ");
 
-const namesPurchase = (header: string): boolean =>
+export const namesPurchase = (header: string): boolean =>
   headerMatch(header, [...HEADER_WORDS["original-amount"], ...debited.PURCHASE_AMOUNT_WORDS]) !== null;
 
 /** `charge` names the account's sum (a currency in it aside) and `other` the purchase's. */

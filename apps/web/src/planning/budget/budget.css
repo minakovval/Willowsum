@@ -113,7 +113,6 @@
   line-height: var(--ws-text-label-line);
   font-weight: var(--ws-text-label-weight);
   letter-spacing: var(--ws-text-label-tracking);
-  text-transform: uppercase;
 }
 
 .bud-group th {
@@ -175,8 +174,6 @@
   margin: 0;
   font-size: var(--ws-text-label-size);
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--ws-ink-muted);
 }
 

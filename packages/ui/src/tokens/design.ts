@@ -139,7 +139,7 @@ export const designOverrides: DesignSource = {
       "heading-2": { size: 20, lineHeight: 26, tracking: 0 },
       "heading-3": { tracking: 0 },
       body: { size: 15, lineHeight: 22 },
-      label: { size: 11, lineHeight: 14, tracking: 0.14 },
+      label: { size: 11, lineHeight: 14 },
       action: { weight: 500 },
       "amount-xl": { size: 50, lineHeight: 52, weight: 300 },
       "amount-l": { size: 32, lineHeight: 40, weight: 300, tracking: 0 },

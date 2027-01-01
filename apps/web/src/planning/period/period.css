@@ -39,6 +39,14 @@
   overflow-wrap: anywhere;
 }
 
+/* The net flow is the one large figure; the other three are a step smaller. */
+.per-figure[data-minor] .per-value {
+  font-size: var(--ws-text-heading-3-size);
+  line-height: var(--ws-text-heading-3-line);
+  font-weight: var(--ws-text-heading-3-weight);
+  letter-spacing: var(--ws-text-heading-3-tracking);
+}
+
 .per-hint {
   font-size: var(--ws-text-body-sm-size);
   overflow-wrap: anywhere;

@@ -104,7 +104,7 @@ li .ws-link {
   text-decoration: underline;
 }
 
-/* DS-08 item 3, «label»: 13/16 px, 500, capitals only, +8 % tracking — above amounts and groups. */
+/* DS-08 item 3, «label»: 13/16 px, 500, sentence case, normal tracking — above amounts and groups. */
 .ws-label {
   display: block;
   color: var(--ws-ink-muted);
@@ -113,7 +113,6 @@ li .ws-link {
   line-height: var(--ws-text-label-line);
   font-weight: var(--ws-text-label-weight);
   letter-spacing: var(--ws-text-label-tracking);
-  text-transform: uppercase;
 }
 
 /*

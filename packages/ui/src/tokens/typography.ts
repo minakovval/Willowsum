@@ -21,7 +21,6 @@ export interface TypeStyle {
   weight: 300 | 400 | 500 | 600;
   /** em; −0.03 is −3 %. */
   tracking: number;
-  uppercase?: true;
   tabularNumbers?: true;
   usage: string;
 }
@@ -89,9 +88,8 @@ export const typeScale = {
     size: 13,
     lineHeight: 16,
     weight: 500,
-    tracking: 0.08,
-    uppercase: true,
-    usage: "Labels above fields and amounts, capitals only",
+    tracking: 0,
+    usage: "Group captions and overlines, sentence case",
   },
   action: { family: "sans", size: 15, lineHeight: 20, weight: 600, tracking: 0, usage: "Button text" },
   "amount-xl": {
