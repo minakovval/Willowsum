@@ -80,8 +80,10 @@ function offered(sealed: SealedParse, read: CurrencyReading, oneAccount: boolean
   if (!engine || (read.currencyBasis !== "unknown" && read.currencyBasis !== "chosen")) return {};
   const hints = accountCurrencyHints(engine);
   const named = headerCurrencyHints(engine);
-  // Only a code printed in a column's name may be selected beforehand, and only while the file shows no other currency.
-  const column = hints.length === 1 && named.length === 1 ? headerCurrencyColumn(engine, named[0]!) : null;
+  // Only a code printed in a column's name may be selected beforehand, and only while all the file shows agrees with it:
+  // texts that fit no one currency leave the engine no order.
+  const agreed = named.length === 1 && hints.length === 1 && engine.currencyOrder?.[0] === named[0];
+  const column = agreed ? headerCurrencyColumn(engine, named[0]!) : null;
   const shown = hints.filter((code) => !named.includes(code));
   const purchases = oneAccount ? purchaseCurrencyCounts(engine) : [];
   return {

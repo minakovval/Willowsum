@@ -23152,6 +23152,7 @@ export interface operations {
                             currencyBasisColumn?: string | null;
                             currencyHintColumn?: string;
                             currencyHints?: string[];
+                            currencyHintsShown?: string[];
                             decision: ("existing" | "merge" | "skip" | "create") | null;
                             into: string | null;
                             joined: {

@@ -672,6 +672,20 @@ describe("ENG-05@engine FR 2, FR 3: a code in a sum column's name reaches «Ра
     expect(fields).toMatchObject({ currencyBasis: "unknown", currencyHints: ["UAH"] });
   });
 
+  it("ENG-05@engine FR 3: a sign names no column to propose by, and a code that another column's sign contradicts neither", async () => {
+    const sign = await fieldsOf(headed('"Card currency amount, ₴"', "Operation amount"));
+    expect(sign.fields.currencyHintsShown).toEqual(["UAH"]);
+    expect(sign.fields).not.toHaveProperty("currencyHintColumn");
+    const both = await fieldsOf(headed('"Card currency amount, €"', '"Operation amount, (UAH)"'));
+    expect(both.fields.currencyHints).toEqual(["UAH"]);
+    expect(both.fields).not.toHaveProperty("currencyHintColumn");
+  });
+
+  it("ENG-05@engine FR 3: a code in a column's name is no sign", async () => {
+    const { fields } = await fieldsOf(headed('"Card currency amount, (UAH)"', "Operation amount"));
+    expect(fields).not.toHaveProperty("currencyHintsShown");
+  });
+
   it("ENG-05@engine FR 3: names that print no code give no hint", async () => {
     const { fields } = await fieldsOf(headed("Card currency amount", "Operation amount"));
     expect(fields.currencyBasis).toBe("unknown");

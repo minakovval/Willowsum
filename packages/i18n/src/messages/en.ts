@@ -4690,6 +4690,7 @@ export const en: Messages = {
   "importAccounts.cur.unnamed.bought": "The currencies below appear only in individual purchases.",
   "importAccounts.cur.question.label": "Which currency is the account “{name}” in?",
   "importAccounts.cur.header": "named in an amount column",
+  "importAccounts.cur.shown": "matches a mark in the file",
   "importAccounts.cur.bought.one": "in {count} purchase",
   "importAccounts.cur.bought.few": "in {count} purchases",
   "importAccounts.cur.bought.many": "in {count} purchases",

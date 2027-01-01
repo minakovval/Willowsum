@@ -1448,15 +1448,18 @@ async function walletsOfTargets(
 const mutableHints = <
   T extends {
     readonly currencyHints?: readonly string[];
+    readonly currencyHintsShown?: readonly string[];
     readonly purchaseCurrencies?: readonly { readonly currency: string; readonly count: number }[];
   },
 >({
   currencyHints,
+  currencyHintsShown,
   purchaseCurrencies,
   ...rest
 }: T) => ({
   ...rest,
   ...(currencyHints && { currencyHints: [...currencyHints] }),
+  ...(currencyHintsShown && { currencyHintsShown: [...currencyHintsShown] }),
   ...(purchaseCurrencies && { purchaseCurrencies: purchaseCurrencies.map((p) => ({ ...p })) }),
 });
 
@@ -1538,11 +1541,16 @@ export const accountRowSchema = z.object({
   currencyBasis: z.enum(CURRENCY_BASES).meta({ "x-extensible-enum": true }).optional(),
   currencyBasisColumn: z.string().nullable().optional(),
   /**
-   * ENG-05@engine FR 2, FR 3: with «unknown», the codes the names of the sum columns print, the likelier first. An order
-   * of the choices only: none is proven or selected. Absent — the names print none.
+   * ENG-05@engine FR 2, FR 3: with «unknown», the currencies to offer first, the likelier first: what signs, names and
+   * formats in the file show, and the codes the names of the sum columns print. None is proven. Absent — there are none.
    */
   currencyHints: z.array(z.string()).optional(),
-  /** ENG-05@engine FR 3: the name of the column that prints the one hint, shown and account numbers masked. */
+  /** Those of `currencyHints` no column's name prints as a code: a sign may stand for several currencies. */
+  currencyHintsShown: z.array(z.string()).optional(),
+  /**
+   * ENG-05@engine FR 3: the name of the column that prints the one hint, shown and account numbers masked. Absent when
+   * the file shows another currency too, or shows the one only by a sign: nothing is selected beforehand then.
+   */
   currencyHintColumn: z.string().optional(),
   /** Rows per currency of a purchase column, of a file of one account; absent — the file has none. */
   purchaseCurrencies: z.array(z.object({ currency: z.string(), count: z.number().int() })).optional(),

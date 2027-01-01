@@ -256,6 +256,23 @@ describe("IMP-08@main-flows FR 22: «Рахунки» asks each thing once", () 
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
+  it.each([
+    ["one currency", ["UAH"]],
+    ["many currencies", ["USD", "CAD", "AUD", "NZD", "HKD", "SGD"]],
+  ])(
+    "IMP-08@main-flows AC66: a sign for %s is offered by its own words and selects nothing",
+    async (_, hints) => {
+      const rows = [row(F1, "synthetic-report", { currencyHints: hints, currencyHintsShown: hints })];
+      renderAt(at, api({ rows }).client);
+      await card("synthetic-report");
+      expect(checked()).toEqual([]);
+      expect(closed()).toBe(true);
+      expect(screen.getAllByText("підходить до позначки у файлі")).toHaveLength(Math.min(hints.length, 4));
+      expect(screen.queryByText("є в назві колонки суми")).toBeNull();
+      expect(screen.queryByText(/Запропонували/)).toBeNull();
+    },
+  );
+
   it("IMP-08@main-flows AC67: with accounts in the space, existing or new is asked once, the currency after «Створити рахунок»", async () => {
     renderAt(at, api({ accounts: [account] }).client);
     const one = await card("synthetic-report");

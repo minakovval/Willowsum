@@ -4651,6 +4651,7 @@ export const uk = {
   "importAccounts.cur.unnamed.bought": "Валюти нижче є лише в окремих покупках.",
   "importAccounts.cur.question.label": "У якій валюті рахунок «{name}»?",
   "importAccounts.cur.header": "є в назві колонки суми",
+  "importAccounts.cur.shown": "підходить до позначки у файлі",
   "importAccounts.cur.bought.one": "є у {count} покупці",
   "importAccounts.cur.bought.few": "є у {count} покупках",
   "importAccounts.cur.bought.many": "є у {count} покупках",

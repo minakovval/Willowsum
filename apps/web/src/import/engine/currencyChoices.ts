@@ -36,22 +36,32 @@ export function asksCurrency(row: AccountRow): boolean {
   );
 }
 
-/** The currency selected on the card: the picked one, else the saved one, else the only one an amount header names. */
+/** The only currency the file shows, by a code in an amount header: a sign alone selects nothing (ENG-05@engine FR 3). */
+const proposedOf = (row: AccountRow): string | null =>
+  row.currencyHintColumn && row.currencyHints?.length === 1 ? row.currencyHints[0]! : null;
+
+/** The currency selected on the card: the picked one, else the saved one, else the one to propose. */
 export const selectedCurrency = (row: AccountRow, picked: string | undefined): string | null =>
-  picked ?? row.currency ?? (row.currencyHints?.length === 1 ? row.currencyHints[0]! : null);
+  picked ?? row.currency ?? proposedOf(row);
+
+/** One sign stands for many currencies («$»): the rest are behind «Інша…». */
+const MOST_BY_SIGN = 4;
 
 export interface CurrencyOption {
   readonly code: string;
   readonly note: string | null;
 }
 
-/** The cards: what the amount headers name, then the currencies of the purchases, then the person's own choice. */
+/** The cards: what the file shows and its amount headers name, then the currencies of the purchases, then the person's own choice. */
 export function currencyOptions(t: T, locale: Locale, row: AccountRow): readonly CurrencyOption[] {
   const out: CurrencyOption[] = [];
   const add = (code: string, note: string | null) => {
     if (!out.some((o) => o.code === code)) out.push({ code, note });
   };
-  for (const code of row.currencyHints ?? []) add(code, t("importAccounts.cur.header"));
+  const bySign = (row.currencyHintsShown ?? []).slice(0, MOST_BY_SIGN);
+  for (const code of row.currencyHints ?? [])
+    if (!row.currencyHintsShown?.includes(code)) add(code, t("importAccounts.cur.header"));
+    else if (bySign.includes(code)) add(code, t("importAccounts.cur.shown"));
   for (const { currency, count } of row.purchaseCurrencies ?? [])
     add(currency, t(`importAccounts.cur.bought.${pluralForm(locale, count)}` as MessageKey, { count }));
   if (row.currency) add(row.currency, null);
@@ -60,7 +70,7 @@ export function currencyOptions(t: T, locale: Locale, row: AccountRow): readonly
 
 /** Why the header's currency is selected, with the column's name; null — it is not. */
 export function currencyReason(t: T, row: AccountRow, selected: string | null): string | null {
-  const hint = row.currencyHints?.length === 1 ? row.currencyHints[0]! : null;
+  const hint = proposedOf(row);
   const column = row.currencyHintColumn;
   if (!hint || hint !== selected || !column) return null;
   const others = (row.purchaseCurrencies ?? []).filter((p) => p.currency !== hint);

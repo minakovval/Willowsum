@@ -50532,6 +50532,12 @@
                               "type": "string"
                             }
                           },
+                          "currencyHintsShown": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "currencyHintColumn": {
                             "type": "string"
                           },
