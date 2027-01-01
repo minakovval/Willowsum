@@ -213,4 +213,14 @@ describe("BUD-07@poc FR 23: a changed payment takes transactions after the other
     expect(before).toContainEqual([DAY, "paid", `t-${DAY}`]);
     expect(await chargesOf([changed(A, { categoryId: "c1" }), B], "b")).toEqual(before);
   });
+
+  it("BUD-07@poc FR 23: a second change does not take what paid another's charge after the first one", async () => {
+    // A joined category c1 on 1 November, so B took the transaction of 10 November; then A's amount changes.
+    const B = make("b", "2026-10-01");
+    const once = changed(make("a", "2026-09-01", { categoryId: "c2" }), { categoryId: "c1" }, "2026-11-01");
+    const before = await chargesOf([once, B], "b");
+    expect(before).toContainEqual(["2026-11-10", "paid", "t-2026-11-10"]);
+    const twice = changed(once, { expected: Money.of("45", "EUR") }, "2026-12-01");
+    expect(await chargesOf([twice, B], "b")).toEqual(before);
+  });
 });

@@ -130,16 +130,25 @@ export async function trackSpace(
       { kind: h.kind, from: h.from, until: h.until },
     ]);
 
-  // FR 23: a changed payment has two turns — its former terms at its place, its present ones from the day they rule.
+  // FR 23: a changed payment has a turn per span of terms — the first at its place, each next one from the day it rules;
+  // so a later change moves no earlier span, and none of them takes what paid another payment's charge.
   const turns = payments
     .flatMap((p) => {
-      const since = termsSince(p.former);
-      return since === null
-        ? [{ p, present: true, date: p.createdOn, changed: false }]
-        : [
-            { p, present: false, date: p.createdOn, changed: false },
-            { p, present: true, date: since, changed: true },
-          ];
+      const former = p.former ?? [];
+      return [...former, null].flatMap((terms, span) =>
+        // A span that ended before the transactions read has no charge to match.
+        terms !== null && terms.until < from
+          ? []
+          : [
+              {
+                p,
+                span,
+                present: terms === null,
+                date: termsSince(former.slice(0, span)) ?? p.createdOn,
+                changed: span > 0,
+              },
+            ],
+      );
     })
     .sort(
       (a, b) =>
@@ -148,7 +157,9 @@ export async function trackSpace(
         Number(a.changed) - Number(b.changed) ||
         a.p.createdOn.localeCompare(b.p.createdOn) ||
         a.p.id.localeCompare(b.p.id),
-    );
+    )
+    // The payment's next turn matches its spans before anew: with no other payment between, one turn does.
+    .filter((t, i, all) => all[i + 1]?.p !== t.p);
   // FR 8: a transaction of a payment's merchant is that payment's — never another payment's by the category.
   const paymentMerchants = new Set(payments.flatMap((p) => (p.merchantId === null ? [] : [p.merchantId])));
   // FR 12: every transaction in another currency than a payment's, converted once per currency of a payment — one
@@ -168,21 +179,22 @@ export async function trackSpace(
   }
   const byPayment = new Map<string, Tracking>();
   const used = new Map<string, string>();
-  for (const { p, present } of turns) {
+  // Spans alike in type, category and currency share one list in all the payment's turns: many changes of the amount
+  // cost one pass over the transactions.
+  const matching = new Map<string, Candidate[]>();
+  for (const { p, span, present } of turns) {
     const own = marksOf.get(p.id) ?? new Map<string, ChargeMark>();
     const settled = new Set(
       [...own.values()].flatMap((m) => (m.kind === "settled" ? [m.transactionId] : [])),
     );
     // FR 23: each span of terms the payment had is matched by its own type, category and currency.
-    // Spans alike in these three share one list: many changes of the amount cost one pass over the transactions.
-    const lists = new Map<string, Candidate[]>();
-    const candidatesOf = (terms: Pick<StoredPayment, "type" | "categoryId" | "expected">): Candidate[] => {
+    const matchingOf = (terms: Pick<StoredPayment, "type" | "categoryId" | "expected">): Candidate[] => {
       const currency = terms.expected.currency;
-      const key = `${terms.type}:${terms.categoryId}:${currency}`;
-      const known = lists.get(key);
+      const key = `${p.id}:${terms.type}:${terms.categoryId}:${currency}`;
+      const known = matching.get(key);
       if (known) return known;
       const candidates: Candidate[] = [];
-      lists.set(key, candidates);
+      matching.set(key, candidates);
       for (const h of found) {
         if (typeOf(h) !== terms.type) continue;
         const ofMerchant: string | undefined =
@@ -193,9 +205,7 @@ export async function trackSpace(
           (ofMerchant === undefined || !paymentMerchants.has(ofMerchant)) &&
           terms.categoryId !== null &&
           categories.get(h.id) === terms.categoryId;
-        // Its own earlier turn does not keep a transaction from it: the same terms choose the same again.
-        const another = (taken.get(h.id) ?? p.id) !== p.id;
-        if (!settled.has(h.id) && (another || (!merchant && !category))) continue;
+        if (!settled.has(h.id) && !merchant && !category) continue;
         const amount = Money.of(h.amount.replace(/^-/, ""), h.currency);
         let value: Money | null = amount;
         let approximate = false;
@@ -217,6 +227,15 @@ export async function trackSpace(
       }
       return candidates.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
     };
+    // Its own earlier turn does not keep a transaction from it: the same terms choose the same again.
+    const free = new Map<Candidate[], Candidate[]>();
+    const candidatesOf = (terms: Parameters<typeof matchingOf>[0]): Candidate[] => {
+      const all = matchingOf(terms);
+      const known =
+        free.get(all) ?? all.filter((c) => settled.has(c.id) || (taken.get(c.id) ?? p.id) === p.id);
+      free.set(all, known);
+      return known;
+    };
     const tracking = trackPayment({
       frequency: p.frequency,
       anchorDate: p.anchorDate,
@@ -229,16 +248,15 @@ export async function trackSpace(
       variable: p.variable,
       marks: own,
       candidates: present ? candidatesOf(p) : [],
-      // A span that ended before the transactions read has no charge to match.
-      former: (p.former ?? []).flatMap((terms) =>
-        terms.until < from ? [] : [{ ...terms, candidates: candidatesOf(terms) }],
+      former: (p.former ?? []).flatMap((terms, i) =>
+        terms.until < from ? [] : [{ ...terms, candidates: i <= span ? candidatesOf(terms) : [] }],
       ),
       from,
       today,
     });
+    // What the turns before held and this one does not use is free again.
+    for (const [id, owner] of taken) if (owner === p.id && !settled.has(id)) taken.delete(id);
     if (present) {
-      // What the former terms' turn held and the whole payment does not use is free again.
-      for (const [id, owner] of taken) if (owner === p.id && !settled.has(id)) taken.delete(id);
       for (const id of tracking.used) used.set(id, p.id);
       byPayment.set(p.id, tracking);
     }

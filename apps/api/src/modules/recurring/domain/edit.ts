@@ -1,7 +1,6 @@
 import type { Money } from "@willowsum/domain-kernel";
 import type { PaymentFields, PaymentType } from "./payments.ts";
 import { addDays, type Frequency } from "./schedule.ts";
-import type { TrackedCharge } from "./tracking.ts";
 
 /**
  * «Змінити платіж» (BUD-07@PoC FR 23): «Зміни діють для майбутніх списань. Уже сплачені лишаться як були.» Charges are
@@ -36,6 +35,13 @@ export function termsSince(former: readonly PaymentTerms[] | undefined): string 
   return last ? addDays(last.until, 1) : null;
 }
 
+/** What an edit asks of a charge: a `TrackedCharge` fits (not imported: tracking.ts reads the terms from here). */
+export interface EditedCharge {
+  readonly dueOn: string;
+  readonly status: string;
+  readonly paidOn: string | null;
+}
+
 export interface PaymentEdit<P> {
   readonly payment: P;
   /** The span the edit adds to `former`; null — none. */
@@ -51,7 +57,7 @@ export interface PaymentEdit<P> {
 export function editPayment<P extends EditablePayment>(
   payment: P,
   fields: PaymentFields,
-  charges: readonly Pick<TrackedCharge, "dueOn" | "status" | "paidOn">[],
+  charges: readonly EditedCharge[],
   today: string,
 ): PaymentEdit<P> {
   const shown = payment.current ?? payment.expected;
