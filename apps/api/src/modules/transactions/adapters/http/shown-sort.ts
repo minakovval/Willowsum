@@ -108,7 +108,37 @@ export function shownSearchCondition(maps: ShownMaps, terms: readonly string[]):
   });
 }
 
+/** The most distinct names, and the most distinct descriptions, read for a corrected search (the most frequent). */
+export const SEARCH_TEXTS_MAX = 20_000;
+
+/**
+ * FIN-03@PoC FR 43: what the words of a corrected search may come from — the shown name, counterparty and description
+ * of the rows the list shows: the caller's space, `listed_hidden` as the list filters it (a rolled-back row is in
+ * neither). Names and descriptions are capped apart, so that unique descriptions never push the names out.
+ */
+export async function readSearchTexts(
+  q: ModuleQueryRunner,
+  householdId: string,
+  maps: ShownMaps,
+  hidden: boolean,
+): Promise<{ text: string; count: number }[]> {
+  const top = (text: string) =>
+    `(SELECT text, count(*)::int AS count FROM (SELECT ${text} AS text FROM rows) t
+       WHERE text <> '' GROUP BY text ORDER BY count DESC, text LIMIT $5::int)`;
+  const { rows } = await q.query<{ text: string; count: number }>(
+    `WITH rows AS (
+       SELECT concat_ws(' ', ${shownNameSql(1)}, NULLIF(counterparty, ${shownNameSql(1)})) AS name, description
+         FROM transactions WHERE household_id = $3 AND listed_hidden = $4)
+     ${top("name")} UNION ALL ${top("description")}`,
+    [JSON.stringify(maps.merchants), JSON.stringify(maps.accounts), householdId, hidden, SEARCH_TEXTS_MAX],
+  );
+  return rows;
+}
+
 const SEARCH_RE = /^search\.has:([\s\S]*)$/;
+
+/** The longest text of one `search.has`. */
+export const SEARCH_TEXT_MAX = 200;
 
 /** The request's filters without `search.has` (the route searches them itself), and their texts, validated as the list does. */
 export function takeSearchFilters(filter: readonly string[]): { rest: string[]; terms: string[] } {
@@ -121,7 +151,7 @@ export function takeSearchFilters(filter: readonly string[]): { rest: string[]; 
       continue;
     }
     const text = match[1]!;
-    if (text === "" || text.length > 200 || text.includes("\u0000"))
+    if (text === "" || text.length > SEARCH_TEXT_MAX || text.includes("\u0000"))
       throw new ApiProblem("VALIDATION_FAILED", {
         errors: [{ in: "query", path: "filter", issue: "invalid_value" }],
       });

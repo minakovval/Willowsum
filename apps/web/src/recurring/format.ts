@@ -1,3 +1,4 @@
+import { Decimal } from "@willowsum/domain-kernel";
 import {
   formatLocaleOf,
   formatMoney,
@@ -59,7 +60,7 @@ export function monthTitle(locale: Locale, isoDate: string): string {
 }
 
 /**
- * An expected amount: income with «+» (DS-04), a variable amount with «≈». Kopecks by default (the recurring page is a
+ * An expected amount: income with «+», an expense with «−» (DS-04), a variable amount with «≈». Kopecks by default (the recurring page is a
  * list of payments); `whole` is for the budget's card (DS-04 FR 2: budget views in whole units).
  */
 export function expectedText(
@@ -70,7 +71,9 @@ export function expectedText(
   variable: boolean,
   whole = false,
 ): string {
-  const text = (whole ? formatMoneyWhole : formatMoney)(locale, money.amount, money.currency, {
+  // The API gives the size of a charge; the type says which way the money goes.
+  const amount = type === "expense" ? new Decimal(money.amount).abs().negated().toFixed() : money.amount;
+  const text = (whole ? formatMoneyWhole : formatMoney)(locale, amount, money.currency, {
     signed: type === "income",
   });
   return variable ? t("recurring.approx", { amount: text }) : text;

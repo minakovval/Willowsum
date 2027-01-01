@@ -670,6 +670,8 @@ function PeriodStep({
     left: String(proportional?.days ?? ""),
     all: String(proportional?.daysInPeriod ?? ""),
   };
+  // The last day of a month: one day is left, so no «mid-period» and no fraction (owner 2027-01-01).
+  const lastDay = proportional !== undefined && proportional.from === proportional.to;
   const labels: Record<Start["start"], { title: string; body: string }> = {
     "period-start": {
       title: t("planning.budget.wizard.start.period", { month: genitive(t, current) }),
@@ -686,20 +688,24 @@ function PeriodStep({
         month: t(`planning.budget.month.${current.slice(5, 7)}` as MessageKey),
       }),
     },
-    proportional: {
-      // The last day of a month is one day, not a range.
-      title: t(
-        `planning.budget.wizard.start.proportional${proportional?.from === proportional?.to ? "Day" : ""}`,
-        {
-          from: String(Number((proportional?.from ?? "").slice(8, 10))),
-          to: String(Number((proportional?.to ?? "").slice(8, 10))),
-          month: params.month,
-          left: params.left,
-          all: params.all,
+    proportional: lastDay
+      ? {
+          title: t("planning.budget.wizard.start.proportionalDay", {
+            to: String(Number(proportional.to.slice(8, 10))),
+            month: params.month,
+          }),
+          body: t("planning.budget.wizard.start.proportionalDay.body"),
+        }
+      : {
+          title: t("planning.budget.wizard.start.proportional", {
+            from: String(Number((proportional?.from ?? "").slice(8, 10))),
+            to: String(Number((proportional?.to ?? "").slice(8, 10))),
+            month: params.month,
+            left: params.left,
+            all: params.all,
+          }),
+          body: t("planning.budget.wizard.start.proportional.body", { left: params.left, all: params.all }),
         },
-      ),
-      body: t("planning.budget.wizard.start.proportional.body", { left: params.left, all: params.all }),
-    },
   };
   return (
     <section aria-labelledby="bud-wiz-h" className="bud-wiz-step">
@@ -711,7 +717,9 @@ function PeriodStep({
         <>
           <p className="ws-measure">
             {t(
-              `planning.budget.wizard.period.mid.${rule === "zero" || rule === "two" ? "other" : rule}` as MessageKey,
+              lastDay
+                ? "planning.budget.wizard.period.lastDay"
+                : (`planning.budget.wizard.period.mid.${rule === "zero" || rule === "two" ? "other" : rule}` as MessageKey),
               {
                 day: params.day,
                 month: params.month,
@@ -722,7 +730,7 @@ function PeriodStep({
           </p>
           <div
             role="radiogroup"
-            aria-label={t("planning.budget.wizard.period.mid.label")}
+            aria-label={t(`planning.budget.wizard.period.${lastDay ? "lastDay" : "mid"}.label`)}
             className="bud-wiz-options"
           >
             {wizard.starts.map((s) => (

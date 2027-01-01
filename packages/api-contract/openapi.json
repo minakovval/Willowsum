@@ -103439,6 +103439,13 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "correctedSearch": {
+                      "description": "Only when `count` is 0 and the request has one `search.has`: the corrected query (typo, keyboard layout, transliteration) that matches under the same other filters, to ask for again; otherwise null",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "from": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -103659,6 +103666,7 @@
                     "page",
                     "pageSize",
                     "count",
+                    "correctedSearch",
                     "from",
                     "to",
                     "summary"

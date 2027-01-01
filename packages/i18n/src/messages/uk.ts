@@ -324,6 +324,8 @@ export const uk = {
   "tx.empty.body":
     "Транзакції з’являться з виписок банків чи вашої таблиці, а рахунки й категорії створяться з них самі.",
   "tx.empty.add": "Додати вручну",
+  "tx.corrected.text": "За запитом «{query}» нічого не знайдено. Показано результати для «{corrected}».",
+  "tx.corrected.reset": "Скинути пошук",
   "tx.noResults.title": "Нічого не знайдено",
   "tx.noResults.search": "Немає транзакцій «{query}». Спробуйте змінити або скинути фільтри.",
   "tx.error.title": "✕ Помилка",
@@ -1282,6 +1284,9 @@ export const uk = {
   "planning.budget.wizard.period.mid.other":
     "Ви починаєте посеред періоду: сьогодні {day} {month}, до кінця місяця {left} дня з {all}. Як порахувати перший період?",
   "planning.budget.wizard.period.mid.label": "Ви починаєте посеред періоду",
+  "planning.budget.wizard.period.lastDay":
+    "Сьогодні {day} {month}, останній день місяця. З якого дня рахувати бюджет?",
+  "planning.budget.wizard.period.lastDay.label": "З якого дня рахувати бюджет",
   "planning.budget.wizard.period.choose": "Оберіть, як порахувати перший період",
   "planning.budget.wizard.start.period": "З 1 {month}",
   "planning.budget.wizard.start.period.body":
@@ -1289,7 +1294,9 @@ export const uk = {
   "planning.budget.wizard.start.next": "З наступного місяця ({next})",
   "planning.budget.wizard.start.next.body": "{month} не рахується.",
   "planning.budget.wizard.start.proportional": "Пропорційно на {from}–{to} {month} ({left}/{all})",
-  "planning.budget.wizard.start.proportionalDay": "Пропорційно на {to} {month} ({left}/{all})",
+  "planning.budget.wizard.start.proportionalDay": "Лише {to} {month}",
+  "planning.budget.wizard.start.proportionalDay.body":
+    "Ліміти, план доходу й заощадження порахуємо за один день. З наступного місяця повні суми.",
   "planning.budget.wizard.start.proportional.body":
     "Ліміти, план доходу і заощадження × {left}/{all}. З наступного місяця — повні суми.",
   "planning.budget.wizard.limits.title": "Ліміти категорій",
@@ -2846,6 +2853,7 @@ export const uk = {
   "recurring.noCategory": "Без категорії",
   "recurring.noAccount": "Рахунок не вказано",
   "recurring.ended": "завершено",
+  "recurring.notYet": "ще не було",
   "recurring.form.name": "Назва",
   "recurring.form.amount": "Сума",
   "recurring.form.currency": "Валюта",
@@ -5421,6 +5429,7 @@ export const uk = {
   "importResult.errorFile.total": "Не взято рядків через помилки: {rows}. Файлів із такими рядками: {files}.",
   "importResult.errorFile.download": "Завантажити",
   "importResult.errorFile.label": "Файли помилок",
+  "importResult.errorFile.showAll": "Показати всі ({count})",
   "importResult.error.apply": "Не вдалося застосувати імпорт.",
   "importResult.error.applyNetwork": "Не вдалося застосувати імпорт. Перевірте з'єднання.",
   "importResult.error.safe": "Повторна спроба безпечна: імпорт буде застосовано лише один раз.",

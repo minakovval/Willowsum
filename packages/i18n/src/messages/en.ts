@@ -326,6 +326,8 @@ export const en: Messages = {
   "tx.empty.body":
     "Transactions come from your bank statements or spreadsheet, and the accounts and categories are created from them.",
   "tx.empty.add": "Add by hand",
+  "tx.corrected.text": "No transactions match “{query}”. Showing results for “{corrected}”.",
+  "tx.corrected.reset": "Clear search",
   "tx.noResults.title": "Nothing found",
   "tx.noResults.search": "No transactions match “{query}”. Try changing or resetting the filters.",
   "tx.error.title": "✕ Error",
@@ -1291,6 +1293,9 @@ export const en: Messages = {
   "planning.budget.wizard.period.mid.other":
     "You are starting mid-period: today is {month} {day}, {left} days of {all} are left this month. How should the first period be counted?",
   "planning.budget.wizard.period.mid.label": "You are starting mid-period",
+  "planning.budget.wizard.period.lastDay":
+    "Today is {month} {day}, the last day of the month. From which day should the budget be counted?",
+  "planning.budget.wizard.period.lastDay.label": "From which day to count the budget",
   "planning.budget.wizard.period.choose": "Choose how to count the first period",
   "planning.budget.wizard.start.period": "From {month} 1",
   "planning.budget.wizard.start.period.body":
@@ -1298,7 +1303,9 @@ export const en: Messages = {
   "planning.budget.wizard.start.next": "From next month ({next})",
   "planning.budget.wizard.start.next.body": "{month} is not counted.",
   "planning.budget.wizard.start.proportional": "Pro rata for {month} {from}–{to} ({left}/{all})",
-  "planning.budget.wizard.start.proportionalDay": "Pro rata for {month} {to} ({left}/{all})",
+  "planning.budget.wizard.start.proportionalDay": "{month} {to} only",
+  "planning.budget.wizard.start.proportionalDay.body":
+    "Limits, income plan and savings are counted for one day. From next month, the full amounts.",
   "planning.budget.wizard.start.proportional.body":
     "Limits, income plan and savings × {left}/{all}. From next month — the full amounts.",
   "planning.budget.wizard.limits.title": "Category limits",
@@ -2866,6 +2873,7 @@ export const en: Messages = {
   "recurring.noCategory": "No category",
   "recurring.noAccount": "No account",
   "recurring.ended": "ended",
+  "recurring.notYet": "none yet",
   "recurring.form.name": "Name",
   "recurring.form.amount": "Amount",
   "recurring.form.currency": "Currency",
@@ -5475,6 +5483,7 @@ export const en: Messages = {
   "importResult.errorFile.total": "Rows not taken because of errors: {rows}. Files with such rows: {files}.",
   "importResult.errorFile.download": "Download",
   "importResult.errorFile.label": "Error files",
+  "importResult.errorFile.showAll": "Show all ({count})",
   "importResult.error.apply": "The import could not be applied.",
   "importResult.error.applyNetwork": "The import could not be applied. Check your connection.",
   "importResult.error.safe": "Trying again is safe: the import is applied only once.",

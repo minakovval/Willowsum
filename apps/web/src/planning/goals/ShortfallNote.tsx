@@ -31,18 +31,18 @@ export function ShortfallNote({
 }) {
   const { t, locale } = useI18n();
   const [choosing, setChoosing] = useState(false);
-  const [picked, setPicked] = useState<string>(shortfall.options[0]?.goal.id ?? goal.id);
+  const [own, setPicked] = useState<string | null>(null);
   const [editing, setEditing] = useState<ReduceOption | null>(null);
   const money = (m: Money) => formatMoney(locale, m.amount, m.currency);
   const account = accounts.get(shortfall.accountId)?.label ?? "";
   const { options } = shortfall;
+  // The first goal that covers the whole difference is offered first (owner 2027-01-01); the user's pick wins.
+  const preferred = options.find((o) => new Decimal(o.left.amount).isZero()) ?? options[0];
+  const picked = options.some((o) => o.goal.id === own) ? own : preferred?.goal.id;
 
   const reduce = () => {
     if (options.length === 1) setEditing(options[0]!);
-    else {
-      setPicked(options[0]!.goal.id);
-      setChoosing(true);
-    }
+    else setChoosing(true);
   };
 
   return (
