@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2027-01-01T01:46:38.634Z",
-  "sha": "4873573cf74ccea560860ee6de8742afae69a4d1",
+  "generatedAt": "2027-01-01T02:53:26.742Z",
+  "sha": "95d067b048f55ea6bf4223393259d443cde4e70a",
   "releases": [
     {
       "release": "PoC",
@@ -28,20 +28,20 @@
       "release": "main-flows",
       "slices": 34,
       "FR": {
-        "covered": 181,
-        "total": 181
+        "covered": 182,
+        "total": 182
       },
       "AC": {
-        "covered": 245,
-        "total": 247
+        "covered": 251,
+        "total": 253
       },
       "EC": {
         "covered": 7,
         "total": 7
       },
       "items": {
-        "covered": 433,
-        "total": 435
+        "covered": 440,
+        "total": 442
       }
     },
     {
@@ -188,40 +188,40 @@
       "release": "budget",
       "slices": 29,
       "FR": {
-        "covered": 153,
-        "total": 337
+        "covered": 154,
+        "total": 338
       },
       "AC": {
-        "covered": 204,
-        "total": 359
+        "covered": 210,
+        "total": 365
       },
       "EC": {
         "covered": 68,
         "total": 124
       },
       "items": {
-        "covered": 425,
-        "total": 820
+        "covered": 432,
+        "total": 827
       }
     },
     {
       "release": "family",
       "slices": 104,
       "FR": {
-        "covered": 396,
-        "total": 1242
+        "covered": 397,
+        "total": 1243
       },
       "AC": {
-        "covered": 408,
-        "total": 1294
+        "covered": 414,
+        "total": 1300
       },
       "EC": {
         "covered": 109,
         "total": 337
       },
       "items": {
-        "covered": 913,
-        "total": 2873
+        "covered": 920,
+        "total": 2880
       }
     },
     {
@@ -428,20 +428,20 @@
       "release": "billing",
       "slices": 101,
       "FR": {
-        "covered": 172,
-        "total": 1079
+        "covered": 173,
+        "total": 1080
       },
       "AC": {
-        "covered": 205,
-        "total": 1052
+        "covered": 211,
+        "total": 1058
       },
       "EC": {
         "covered": 57,
         "total": 288
       },
       "items": {
-        "covered": 434,
-        "total": 2419
+        "covered": 441,
+        "total": 2426
       }
     },
     {
@@ -488,20 +488,20 @@
       "release": "mobile-apps",
       "slices": 88,
       "FR": {
-        "covered": 99,
-        "total": 989
+        "covered": 100,
+        "total": 990
       },
       "AC": {
-        "covered": 83,
-        "total": 918
+        "covered": 89,
+        "total": 924
       },
       "EC": {
         "covered": 43,
         "total": 290
       },
       "items": {
-        "covered": 225,
-        "total": 2197
+        "covered": 232,
+        "total": 2204
       }
     },
     {
@@ -913,8 +913,8 @@
     }
   ],
   "distinct": {
-    "covered": 4037,
-    "mentions": 25468
+    "covered": 4044,
+    "mentions": 25508
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1536,6 +1536,7 @@
     "BUD-14:2d799c457bf3e033",
     "BUD-14:2f121c6190f403eb",
     "BUD-14:2f19c80492763078",
+    "BUD-14:31b8ca0daa593ad7",
     "BUD-14:31bbaa0ddeeddfac",
     "BUD-14:3371b3e233d08744",
     "BUD-14:346ff2a404629448",
@@ -1546,6 +1547,7 @@
     "BUD-14:3f4a3db259093fa5",
     "BUD-14:439261995ca593b7",
     "BUD-14:4cfe85b8e3232478",
+    "BUD-14:4d23ab8d7c00160f",
     "BUD-14:4d2476e3b0161ee7",
     "BUD-14:4ffc6ec915dc9770",
     "BUD-14:539c0da581d89f98",
@@ -1572,20 +1574,24 @@
     "BUD-14:7fd5e93f127141da",
     "BUD-14:80d0626ce32485af",
     "BUD-14:85024e556c611306",
+    "BUD-14:8ae733859670ca05",
+    "BUD-14:8f0a1a225b0a12d0",
     "BUD-14:904c0bc25473ad60",
     "BUD-14:936416490c189d1d",
     "BUD-14:988b624071cf03b1",
     "BUD-14:a1d02aca30aed2bd",
+    "BUD-14:a3c89cc7f6494ca6",
     "BUD-14:a5ed4daa64cfd933",
-    "BUD-14:aa5ab9b9bb602212",
     "BUD-14:aa88d8897c10102b",
     "BUD-14:b0e0a7956601f4db",
     "BUD-14:b26c9bdabc32fc3e",
+    "BUD-14:b753f39ddf1ef5aa",
     "BUD-14:b780e492b6b644b7",
     "BUD-14:b8091aa6eff436c6",
     "BUD-14:b98e78bcbe97cb00",
     "BUD-14:c0869fd727d40508",
     "BUD-14:c13f4abf66df4ed9",
+    "BUD-14:c4b76db2a61766b2",
     "BUD-14:c5bd8b331d505239",
     "BUD-14:c72e1993cc71cfa6",
     "BUD-14:c89dc2c1b1e1a2fc",
@@ -1601,6 +1607,7 @@
     "BUD-14:e30c639e306f7b47",
     "BUD-14:e38abad2e486e01e",
     "BUD-14:e51f0aa7809279ee",
+    "BUD-14:ea035303a030cae8",
     "BUD-14:eb8d16c0601e7068",
     "BUD-14:ee156a4f7801a40e",
     "BUD-14:f11857b10875ec6b",
