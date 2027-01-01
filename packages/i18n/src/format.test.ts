@@ -1,4 +1,12 @@
-import { formatDate, formatDateTime, formatLocaleOf, formatMoney, formatNumber, LANGUAGES } from "./index.ts";
+import {
+  formatDate,
+  formatDateRange,
+  formatDateTime,
+  formatLocaleOf,
+  formatMoney,
+  formatNumber,
+  LANGUAGES,
+} from "./index.ts";
 
 /**
  * NFR-09@poc FR 3 (criterion «Формати»): dates, numbers, currencies and time zones follow the user's locale
@@ -96,6 +104,12 @@ describe("NFR-09@poc FR 3: currencies", () => {
 });
 
 describe("NFR-09@poc FR 3: dates and time zones", () => {
+  it("says once the parts that the ends of a period share", () => {
+    expect(plain(formatDateRange("uk", "2026-11-01", "2026-11-26"))).toBe("1–26 лист. 2026 р.");
+    expect(plain(formatDateRange("en", "2026-11-01", "2026-11-26"))).toMatch(/^1\s*–\s*26 Nov 2026$/);
+    expect(() => formatDateRange("uk", "2026-02-30", "2026-03-01")).toThrow(RangeError);
+  });
+
   it("NFR-09@poc FR 3: a calendar date is «day, short month, year» in each language", () => {
     expect(plain(formatDate("uk", "2026-10-26"))).toBe("26 жовт. 2026 р.");
     expect(plain(formatDate("en", "2026-10-26"))).toBe("26 Oct 2026");
