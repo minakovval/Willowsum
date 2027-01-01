@@ -35,20 +35,36 @@ export function splitConditions(rules: readonly Rule[]) {
 
 const bare = (word: string) => fold(word).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
 
+/** How many words two texts share from one end. */
+const run = (a: readonly string[], b: readonly string[]) => {
+  let n = 0;
+  while (n < a.length && n < b.length && a[n] === b[n]) n++;
+  return n;
+};
+
 /**
- * Each text cut into runs of words all the texts have and words they do not. Texts made of the same words (another
- * order or punctuation) differ as a whole: something must be marked.
+ * Each text cut into runs of words that differ and words that do not: those all the texts have, and the beginning or
+ * the end shared with another text that reads differently. Texts made of the same words (another order or punctuation)
+ * differ as a whole: something must be marked.
  */
 export function markDiffering(texts: readonly string[]): Part[][] {
   const sets = texts.map((text) => new Set(text.split(/\s+/).map(bare)));
   const common = (word: string) => bare(word) === "" || sets.every((set) => set.has(bare(word)));
   const whole = texts.every((text) => text.split(/\s+/).every(common));
-  return texts.map((text) => {
+  const keys = texts.map((text) => text.trim().split(/\s+/).map(bare));
+  return texts.map((text, t) => {
+    const own = keys[t]!;
+    const others = keys.filter((other) => other.join(" ") !== own.join(" "));
+    const start = Math.max(0, ...others.map((other) => run(own, other)));
+    const end = Math.max(0, ...others.map((other) => run(own.toReversed(), other.toReversed())));
     const parts: Part[] = [];
-    for (const word of text.trim().split(/\s+/)) {
+    const words = text.trim().split(/\s+/);
+    const marked = (i: number) => whole || (i >= start && i < own.length - end && !common(words[i]!));
+    for (const [i, word] of words.entries()) {
       const last = parts.at(-1);
-      // A lone dash or sign goes on with the run before it: it does not cut a mark in two.
-      const differs = bare(word) === "" ? (last?.differs ?? false) : whole || !common(word);
+      // A lone dash or sign between two marked words stays in the mark, so it does not cut it in two.
+      const next = own.findIndex((key, j) => j > i && key !== "");
+      const differs = bare(word) === "" ? Boolean(last?.differs) && next > i && marked(next) : marked(i);
       if (last && last.differs === differs) last.text += ` ${word}`;
       else {
         // The space between two runs belongs to neither mark.

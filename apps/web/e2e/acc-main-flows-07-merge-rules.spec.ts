@@ -102,7 +102,8 @@ test("BUD-14@main-flows scenario 7, AC5: two rules that conflict show both and a
     await expect(dialog.getByRole("listitem").filter({ hasText: /^№ 1 → Продукти/ })).toBeVisible();
     await expect(dialog.getByRole("listitem").filter({ hasText: /^№ 2 → Кафе і ресторани/ })).toBeVisible();
     await expect(dialog.getByRole("button", { name: /^Об'єднати:/ })).toHaveCount(0);
-    await dialog.getByRole("button", { name: "Лишити правило № 1, друге видалити" }).click();
+    await expect(dialog.getByText("Друге правило видалимо.")).toBeVisible();
+    await dialog.getByRole("button", { name: "Лишити це правило: № 1, Продукти" }).click();
     await expect(page.getByText("Можна об'єднати: 1 група правил")).toHaveCount(0);
     await expect(page.getByText("1 правило · порядок = пріоритет")).toBeVisible();
     await expect(page.getByRole("cell", { name: "Продукти" })).toBeVisible();

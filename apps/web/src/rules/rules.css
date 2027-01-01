@@ -327,7 +327,7 @@
   margin: 0;
 }
 
-/* BUD-14@main-flows FR 4: one list in the dialog, groups parted by a line (ux-guide 2.2); tokens only. */
+/* BUD-14@main-flows FR 4: one list in the dialog, groups parted by `ws-divided-item` (ux-guide 2.2); tokens only. */
 .rules-merge-groups,
 .rules-merge-rules {
   display: grid;
@@ -347,10 +347,6 @@
   overflow-wrap: anywhere;
 }
 
-.rules-merge-group + .rules-merge-group {
-  border-block-start: 1px solid var(--ws-line);
-}
-
 .rules-merge-head,
 .rules-merge-rules li,
 .rules-merge-foot {
@@ -367,6 +363,7 @@
 
 .rules-merge-title,
 .rules-merge-identical,
+.rules-merge-deleted,
 .rules-merge-affects {
   margin: 0;
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { Badge, Button, Dialog, IconButton } from "@willowsum/ui";
+import { Badge, Button, Dialog, FieldError, IconButton } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { UNDO_KEYS, useUndoToastKeys } from "../../toast/useUndoToastKeys.ts";
 import { categoryOf, codeOf, conditionText, counted, fieldName, type Refs, type Rule } from "../api.ts";
@@ -31,7 +31,8 @@ export function MergeOffer({
   const [open, setOpen] = useState(false);
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<MessageKey | null>(null);
+  /** The refusal, and the group whose button was pressed: it is said there. */
+  const [error, setError] = useState<{ groupId: string; key: MessageKey } | null>(null);
   const [notice, setNotice] = useState<{
     key: number;
     text: string;
@@ -56,9 +57,6 @@ export function MergeOffer({
   const say = (text: string, mergeId: string | null, failed = false) =>
     setNotice((prev) => ({ key: (prev?.key ?? 0) + 1, text, mergeId, error: failed }));
 
-  const refused = (code: string | undefined): MessageKey =>
-    code === "RULE_MERGE_CHANGED" ? "rules.merge.stale" : "rules.merge.error";
-
   const merge = async (group: MergeGroup, keepRuleId?: string) => {
     if (busy) return;
     setBusy(true);
@@ -76,8 +74,9 @@ export function MergeOffer({
       say(counted(t, locale, "rules.merge.done", o.data.mergedCount), o.data.mergeId);
       onChanged();
     } else {
-      setError(refused(codeOf(o)));
-      if (codeOf(o) === "RULE_MERGE_CHANGED") onChanged();
+      const stale = codeOf(o) === "RULE_MERGE_CHANGED";
+      setError({ groupId: group.id, key: stale ? "rules.merge.stale" : "rules.merge.error" });
+      if (stale) onChanged();
     }
   };
 
@@ -93,7 +92,10 @@ export function MergeOffer({
     if (o.ok) {
       settle();
       setGone((s) => new Set(s).add(group.id));
-    } else setError(refused(codeOf(o)));
+    } else {
+      setError({ groupId: group.id, key: "rules.merge.dismissError" });
+      if (codeOf(o) === "RULE_MERGE_CHANGED") onChanged();
+    }
   };
 
   const undo = (mergeId: string) => {
@@ -141,10 +143,15 @@ export function MergeOffer({
         size="wide"
         closeLabel={t("shell.close")}
         actions={[{ label: t("rules.merge.close"), onClick: () => setOpen(false), variant: "secondary" }]}
-        error={error ? t(error) : undefined}
+        // The group may be gone on re-reading the rules: then the refusal is said for the whole dialog.
+        error={
+          error && !groups.some((g) => g.id === error.groupId) ? (
+            <FieldError>{t(error.key)}</FieldError>
+          ) : undefined
+        }
       >
         <ul className="rules-merge-groups">
-          {groups.map((g) => {
+          {groups.map((g, index) => {
             const members = g.ruleIds.map(byId).filter((r): r is Rule => r !== undefined);
             const parts = g.kind === "mergeable" ? splitConditions(members) : null;
             // What the merged rule says: a condition the rules share in full, the merged one by its count only.
@@ -167,7 +174,12 @@ export function MergeOffer({
                   });
             const own = parts ? markDiffering(members.map(parts.own)) : [];
             return (
-              <li key={g.id} className="rules-merge-group" data-kind={g.kind}>
+              <li
+                key={g.id}
+                // The divider between groups is the shared one of a list item.
+                className={`rules-merge-group${index < groups.length - 1 ? " ws-divided-item" : ""}`}
+                data-kind={g.kind}
+              >
                 <div className="rules-merge-head">
                   <Badge
                     tone={g.kind === "conflict" ? "attention" : "info"}
@@ -193,7 +205,7 @@ export function MergeOffer({
                   </p>
                 ) : (
                   <ul className="rules-merge-rules">
-                    {members.map((r, index) => (
+                    {members.map((r, member) => (
                       <li key={r.id}>
                         <span>
                           <span className="rules-merge-number">
@@ -204,7 +216,7 @@ export function MergeOffer({
                               → <mark className="rules-merge-diff">{categoryName(r.categoryId)}</mark>
                             </>
                           ) : (
-                            own[index]!.map((part, i) =>
+                            own[member]!.map((part, i) =>
                               part.differs ? (
                                 <mark key={i} className="rules-merge-diff">
                                   {part.text}
@@ -220,7 +232,10 @@ export function MergeOffer({
                         {g.kind === "conflict" && canWrite ? (
                           <Button
                             label={t("rules.merge.keep")}
-                            ariaLabel={t("rules.merge.keepLabel", { position: r.position })}
+                            ariaLabel={t("rules.merge.keepLabel", {
+                              position: r.position,
+                              category: categoryName(r.categoryId),
+                            })}
                             onClick={() => void merge(g, r.id)}
                           />
                         ) : null}
@@ -228,6 +243,11 @@ export function MergeOffer({
                     ))}
                   </ul>
                 )}
+                {g.kind === "conflict" && canWrite ? (
+                  <p className="ws-muted rules-merge-deleted">
+                    {t(members.length > 2 ? "rules.merge.deletesOthers" : "rules.merge.deletesOther")}
+                  </p>
+                ) : null}
                 <div className="rules-merge-foot">
                   <p className="ws-muted rules-merge-affects">
                     {counted(t, locale, "rules.merge.affects", g.transactionCount)}
@@ -241,6 +261,7 @@ export function MergeOffer({
                     />
                   ) : null}
                 </div>
+                {error?.groupId === g.id ? <FieldError alert>{t(error.key)}</FieldError> : null}
               </li>
             );
           })}

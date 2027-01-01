@@ -14,6 +14,7 @@ import { resetNavigationSession } from "../../routing/session.ts";
 import { resetReviewCount } from "../../transactions/reviewCount.ts";
 import type { Condition, Rule } from "../api.ts";
 import type { MergeGroup } from "./api.ts";
+import { markDiffering } from "./differences.ts";
 
 /**
  * BUD-14@main-flows FR 4–FR 6 (AC2, AC4–AC8): «Можна об'єднати: N груп правил», «Переглянути», «Об'єднати», «×» and
@@ -268,7 +269,10 @@ describe("BUD-14@main-flows «Можна об'єднати»", () => {
     expect(rowsOf(dialog)).toEqual(["№ 1 → Продукти", "№ 2 → Кафе"]);
     expect(marked(dialog)).toEqual(["Продукти", "Кафе"]);
     expect(within(dialog).queryByRole("button", { name: /^Об'єднати/ })).toBeNull();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Лишити правило № 2, друге видалити" }));
+    // What happens to the other rule is said once; the name of each button starts with its visible label (WCAG 2.5.3).
+    expect(within(dialog).getByText("Друге правило видалимо.")).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Лишити це правило: № 1, Продукти" })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Лишити це правило: № 2, Кафе" }));
     expect(await screen.findByText("Об'єднано 2 правила")).toBeTruthy();
     expect(sent(a, "POST", "/v1/category-rules/merge")[0]!.body).toEqual({
       ruleIds: [ruleId(1), ruleId(2)],
@@ -347,20 +351,88 @@ describe("BUD-14@main-flows «Можна об'єднати»", () => {
     expect(await screen.findByText("Правила вже змінилися, об'єднання не відмінено")).toBeTruthy();
   });
 
-  it("BUD-14@main-flows FR 4: a merge the server refuses as stale (RULE_MERGE_CHANGED) keeps the dialog open with the reason; any other refusal says it could not merge", async () => {
+  it("BUD-14@main-flows FR 4: a conflict of three rules says that the other rules are deleted", async () => {
+    const a = api(
+      [
+        rule(1, [merchant("Сільпо")], FOOD),
+        rule(2, [merchant("Сільпо")], CAFE),
+        rule(3, [merchant("Сільпо")], CAFE),
+      ],
+      [
+        group({
+          ruleIds: [ruleId(1), ruleId(2), ruleId(3)],
+          kind: "conflict",
+          keepRuleId: null,
+          categoryId: null,
+          resultConditions: [merchant("Сільпо")],
+        }),
+      ],
+    );
+    renderAt(PATH, a.client);
+    fireEvent.click(await screen.findByRole("button", { name: "Переглянути" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Решту правил видалимо.")).toBeTruthy();
+    expect(within(dialog).queryByText("Друге правило видалимо.")).toBeNull();
+  });
+
+  it("BUD-14@main-flows FR 4: a refused merge says so inside the group whose button was pressed, announced, with the error icon; stale (RULE_MERGE_CHANGED) and other refusals differ", async () => {
     let code = "RULE_MERGE_CHANGED";
-    const a = api(THREE(), [THREE_GROUP()], {
+    const rules = [...THREE(), rule(4, [merchant("Кіоск")], CAFE), rule(5, [merchant("Ятка")], CAFE)];
+    const second = group({ ruleIds: [ruleId(4), ruleId(5)], categoryId: CAFE });
+    const a = api(rules, [THREE_GROUP(), second], {
       "POST /v1/category-rules/merge": () => problem(code === "RULE_MERGE_CHANGED" ? 409 : 500, code),
     });
     renderAt(PATH, a.client);
     fireEvent.click(await screen.findByRole("button", { name: "Переглянути" }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: /^Об'єднати:/ }));
-    expect(await within(dialog).findByText("Правила змінилися. Перегляньте список ще раз.")).toBeTruthy();
+    const groups = () => [...dialog.querySelectorAll<HTMLElement>(".rules-merge-group")];
+    const press = () => fireEvent.click(within(groups()[1]!).getByRole("button", { name: /^Об'єднати:/ }));
+    press();
+    const stale = await within(groups()[1]!).findByRole("alert");
+    expect(plain(stale.textContent)).toBe(
+      "Помилка. Не вдалося об'єднати: правила змінилися. Перегляньте список ще раз.",
+    );
+    expect(stale.querySelector("svg")).toBeTruthy();
+    expect(within(dialog).getAllByRole("alert")).toHaveLength(1);
     code = "INTERNAL";
+    press();
+    await waitFor(() =>
+      expect(plain(within(groups()[1]!).getByRole("alert").textContent)).toBe(
+        "Помилка. Не вдалося об'єднати правила. Спробуйте ще раз.",
+      ),
+    );
+    expect(within(dialog).getAllByRole("alert")).toHaveLength(1);
+    expect(screen.queryByText("Об'єднано 2 правила")).toBeNull();
+  });
+
+  it("BUD-14@main-flows FR 4: when the group of a stale merge is gone on re-reading, the error stays in the dialog", async () => {
+    const a = api(THREE(), [THREE_GROUP()], {
+      "POST /v1/category-rules/merge": () => {
+        a.state.rules = [...THREE()];
+        a.state.groups = [];
+        return problem(409, "RULE_MERGE_CHANGED");
+      },
+    });
+    renderAt(PATH, a.client);
+    fireEvent.click(await screen.findByRole("button", { name: "Переглянути" }));
+    const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: /^Об'єднати:/ }));
-    expect(await within(dialog).findByText("Не вдалося об'єднати правила. Спробуйте ще раз.")).toBeTruthy();
-    expect(screen.queryByText("Об'єднано 3 правила")).toBeNull();
+    await waitFor(() => expect(dialog.querySelector(".rules-merge-group")).toBeNull());
+    expect(plain(within(dialog).getByRole("alert").textContent)).toBe(
+      "Помилка. Не вдалося об'єднати: правила змінилися. Перегляньте список ще раз.",
+    );
+  });
+
+  it("BUD-14@main-flows FR 5: a refused «×» says so in its group", async () => {
+    const a = api(THREE(), [THREE_GROUP()], {
+      "POST /v1/category-rules/merge-groups/dismiss": problem(500, "INTERNAL"),
+    });
+    renderAt(PATH, a.client);
+    fireEvent.click(await screen.findByRole("button", { name: "Переглянути" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Не пропонувати цю групу/ }));
+    const alert = await within(dialog.querySelector<HTMLElement>(".rules-merge-group")!).findByRole("alert");
+    expect(plain(alert.textContent)).toBe("Помилка. Не вдалося прибрати групу. Спробуйте ще раз.");
   });
 
   it("BUD-14@main-flows AC8: no group from the server (UBER and BOLT with «містить») — no line above the table", async () => {
@@ -392,5 +464,43 @@ describe("BUD-14@main-flows «Можна об'єднати»", () => {
     // Rule ids ending in «10» are not valid in the helper's pattern, the fixtures stay within the first nine.
     renderAt(PATH, api(rules.slice(0, 9), groups).client);
     expect(await screen.findByText("Можна об'єднати: 5 груп правил")).toBeTruthy();
+  });
+});
+
+describe("BUD-14@main-flows FR 4 (ux-guide 1.11): the words that differ", () => {
+  const differing = (texts: string[]) =>
+    markDiffering(texts).map((parts) => parts.filter((p) => p.differs).map((p) => p.text));
+
+  it("a beginning or an end that only some values share is not marked; a value with nothing in common is marked whole", () => {
+    expect(
+      differing([
+        "Крамниця Тест, вул. Садова, Київ",
+        "Крамниця Тест, вул. Вокзальна, Київ",
+        "Ятка біля мосту",
+      ]),
+    ).toEqual([["Садова,"], ["Вокзальна,"], ["Ятка біля мосту"]]);
+    expect(differing(["Садова крамниця Тест", "Вокзальна крамниця Тест", "Ятка"])).toEqual([
+      ["Садова"],
+      ["Вокзальна"],
+      ["Ятка"],
+    ]);
+  });
+
+  it("a lone dash stays in a mark only between two words that differ", () => {
+    expect(differing(["Крамниця Садова — склад", "Крамниця Вокзальна — склад"])).toEqual([
+      ["Садова"],
+      ["Вокзальна"],
+    ]);
+    expect(differing(["Крамниця Вокзал — склад", "Крамниця Центр"])).toEqual([["Вокзал — склад"], ["Центр"]]);
+  });
+
+  it("whole words only; equal values do not hide what differs from the third", () => {
+    expect(differing(["Крамниця Садова", "Крамниця Садовий"])).toEqual([["Садова"], ["Садовий"]]);
+    expect(differing(["Крамниця Садова", "крамниця садова", "Крамниця Вокзальна", "Ятка"])).toEqual([
+      ["Садова"],
+      ["садова"],
+      ["Вокзальна"],
+      ["Ятка"],
+    ]);
   });
 });
