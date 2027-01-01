@@ -418,6 +418,98 @@ describe("FIN-12@poc FR 12: «Об'єднати з іншим рахунком»
   });
 });
 
+/** The amounts the 409 offers, by choice. */
+type Offered = { choice: string; amounts: { amount: string; currency: string }[] }[];
+
+describe("FIN-12@PoC AC20: the question shows the amount of each choice", () => {
+  /** A pair of credit cards: the balance typed is the debt, so the opening is negative. */
+  async function card(space: Space, debt: string): Promise<string> {
+    const res = await call(space, "POST", "/v1/accounts", {
+      kind: "credit-card",
+      name: "monobank Кредитка",
+      balance: { amount: debt, currency: "EUR" },
+      balanceDate: "2026-01-01",
+      creditLimit: "5000.00",
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    await runWorker(space.householdId);
+    return res.json().id as string;
+  }
+
+  it.each([
+    {
+      name: "a manual and an imported account with other dates",
+      make: async (s: Space) => [
+        await account(s, "1000.00"),
+        await account(s, "1200.00", "import", "2025-12-01"),
+      ],
+      offered: { manual: "1000", import: "1200", sum: "2200" },
+    },
+    {
+      name: "an account without an opening balance",
+      make: async (s: Space) => [await account(s, "0.00"), await account(s, "350.10")],
+      offered: { kept: "0", merged: "350.1", sum: "350.1" },
+    },
+    {
+      name: "two credit cards with debts",
+      make: async (s: Space) => [await card(s, "200.00"), await card(s, "49.90")],
+      offered: { kept: "-200", merged: "-49.9", sum: "-249.9" },
+    },
+  ])(
+    "FIN-12@PoC AC20: $name — the amount shown for a choice is the opening balance recorded after it",
+    async ({ make, offered }) => {
+      for (const [choice, amount] of Object.entries(offered)) {
+        const space = await newSpace();
+        const [kept, dup] = (await make(space)) as [string, string];
+        const question = await merge(space, kept, { mergeAccountId: dup });
+        expect(question.statusCode, question.body).toBe(409);
+        const choices = question.json().openingChoices as Offered;
+        expect(choices).toEqual(
+          Object.entries(offered).map(([c, a]) => ({
+            choice: c,
+            amounts: [{ amount: a, currency: "EUR" }],
+          })),
+        );
+
+        const res = await merge(space, kept, { mergeAccountId: dup, openingBalance: choice });
+        expect(res.statusCode, res.body).toBe(200);
+        await runWorker(space.householdId);
+        const shown = choices.find((c) => c.choice === choice)!.amounts[0]!.amount;
+        expect((await balances(space, kept)).opening).toBe(shown);
+        expect(shown).toBe(amount);
+      }
+    },
+  );
+
+  it("FIN-12@PoC AC20: nobody outside the two accounts learns an amount — another space, a scoped member, a viewer", async () => {
+    const space = await newSpace();
+    const stranger = await newSpace();
+    const kept = await account(space, "1000.00");
+    const dup = await account(space, "1234.00", "import");
+    const theirs = await account(stranger, "777.00");
+    const answers = [
+      { status: 404, res: await merge(stranger, kept, { mergeAccountId: dup }) },
+      { status: 404, res: await merge(stranger, kept, { mergeAccountId: theirs }) },
+      { status: 400, res: await merge(stranger, theirs, { mergeAccountId: dup }) },
+      ...(await Promise.all(
+        [
+          { role: "owner", scoped: true },
+          { role: "editor", scoped: true },
+          { role: "viewer", scoped: false },
+        ].map(async (principal) => ({
+          status: 403,
+          res: await call(space, "POST", `/v1/accounts/${kept}/merge`, { mergeAccountId: dup }, principal),
+        })),
+      )),
+    ];
+    for (const { status, res } of answers) {
+      expect(res.statusCode, res.body).toBe(status);
+      expect(res.json()).not.toHaveProperty("openingChoices");
+      expect(res.body).not.toMatch(/1000|1234|777/);
+    }
+  });
+});
+
 /**
  * FIN-12@accounts FR 13 (wave 5 row 13; the merge itself is #781): «Об'єднати з іншим рахунком» for the duplicates an
  * import or a connection leaves — only accounts of one group and one kind, transactions brought together with

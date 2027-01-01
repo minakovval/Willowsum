@@ -228,6 +228,79 @@ describe("FIN-12@poc FR 12 S-055 «Об'єднати рахунки»", () => {
     ]);
   });
 
+  const withAmounts = (openingChoices: unknown, over: Record<string, Handler> = {}) => {
+    const refusal = problem(409, "ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED");
+    if (typeof refusal === "string") throw new Error(refusal);
+    return api({
+      [`POST /v1/accounts/${KEPT_ID}/merge`]: (_url, body) =>
+        (body as { openingBalance?: string }).openingBalance
+          ? problem(500, "INTERNAL")
+          : { ...refusal, body: { ...(refusal.body as object), openingChoices } },
+      ...over,
+    });
+  };
+  const ask = async () => {
+    const dialog = await openMerge();
+    fireEvent.click(await within(dialog).findByRole("radio"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Об’єднати" }));
+    const question = await within(dialog).findByRole("group", {
+      name: "Початкові залишки рахунків різні. Який залишити?",
+    });
+    return { dialog, question };
+  };
+
+  it("FIN-12@PoC AC20: each choice shows its own amount and «Сума обох залишків» the ready result; after a failed merge they stay", async () => {
+    renderAt(
+      at,
+      withAmounts([
+        { choice: "manual", amounts: [eur("-1000")] },
+        { choice: "import", amounts: [eur("1200.5")] },
+        { choice: "sum", amounts: [eur("200.5")] },
+      ]).client,
+    );
+    const { dialog, question } = await ask();
+    const names = ["Залишок рахунку, створеного вручну", "Залишок рахунку з імпорту", "Сума обох залишків"];
+    const amounts = ["−1 000,00 €", "1 200,50 €", "200,50 €"];
+    const shown = () =>
+      within(question)
+        .getAllByRole("radio")
+        .map((o) =>
+          [...o.closest("label")!.querySelectorAll("b, .amerge-amount")].map((e) => plain(e.textContent)),
+        );
+    expect(shown()).toEqual(names.map((n, i) => [n, amounts[i]]));
+    // The amount is part of the choice's accessible name.
+    expect(within(question).getByRole("radio", { name: /Сума обох залишків\s+200,50\s€/ })).toBeTruthy();
+    fireEvent.click(within(question).getByRole("radio", { name: /Сума обох/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Об’єднати" }));
+    await within(dialog).findByText("Помилка. Не вдалося об’єднати рахунки. Спробуйте ще раз.");
+    expect(shown()).toEqual(names.map((n, i) => [n, amounts[i]]));
+    expect((within(question).getByRole("radio", { name: /Сума обох/ }) as HTMLInputElement).checked).toBe(
+      true,
+    );
+  });
+
+  it("FIN-12@PoC AC20: accounts that share several currencies — every currency's amount under its choice", async () => {
+    const usd = (amount: string) => ({ amount, currency: "USD" });
+    renderAt(
+      at,
+      withAmounts([
+        { choice: "manual", amounts: [eur("10"), usd("7")] },
+        { choice: "import", amounts: [eur("0"), usd("7")] },
+        { choice: "sum", amounts: [eur("10"), usd("14")] },
+      ]).client,
+    );
+    const { question } = await ask();
+    expect(
+      [...question.querySelectorAll(".amerge-amounts")].map((e) =>
+        [...e.querySelectorAll(".amerge-amount")].map((x) => plain(x.textContent)),
+      ),
+    ).toEqual([
+      ["10,00 €", "7,00 $"],
+      ["0,00 €", "7,00 $"],
+      ["10,00 €", "14,00 $"],
+    ]);
+  });
+
   it("FIN-12@poc AC20: two accounts of one source name the choices by role — «kept» (default), «merged», «sum»", async () => {
     renderAt(
       at,
