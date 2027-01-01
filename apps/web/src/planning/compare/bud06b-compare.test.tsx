@@ -1111,6 +1111,53 @@ describe("BUD-06@poc FR 12: a period that has not ended", () => {
     expect(all[10]).toContain("▼");
   });
 
+  it("BUD-06@poc FR 12: «Рік: план і факт» — «триває» also when the actual equals the plan or there is no plan; an excess shows; neither plan nor actual keeps the dash", async () => {
+    const body = yearBody();
+    // November (index 10) is running; `plan` null — no plan in any month.
+    const line = (fact: string, plan: string | null, diff: ReturnType<typeof change> | null) => ({
+      cells: body.months.map((m) => ({
+        fact: m.mode === "future" ? null : eur(fact),
+        plan: plan === null ? null : eur(plan),
+        difference: m.mode === "future" ? null : diff,
+      })),
+      total: eur(fact),
+      plan: plan === null ? null : eur(plan),
+      difference: diff,
+    });
+    const equal = change("0.00", "0.0", "none");
+    const over = change("20.00", "20.0", "loss");
+    open(
+      api(undefined, {
+        ...body,
+        income: line("2800.00", "2800.00", equal),
+        groups: [
+          {
+            groupId: G.daily,
+            ...line("120.00", "100.00", over),
+            categories: [
+              { categoryId: C.food, ...line("120.00", "100.00", over) },
+              { categoryId: C.cafe, ...line("40.00", null, null) },
+              { categoryId: C.fuel, ...line("0.00", null, null) },
+            ],
+          },
+        ],
+      }),
+      "#/planning/budget/compare?type=month&period=2026-10&view=year",
+      "2026-11-12",
+    );
+    const table = await screen.findByRole("table", { name: /план і факт за місяцями/ });
+    const running = (name: string) => [cells(rowOf(table, name))[11], cells(rowOf(table, name)).at(-1)];
+    const [income, total] = running("Дохід");
+    expect(income).toContain("триває");
+    expect(total).toBe("триває");
+    expect(running(NAMES[C.cafe])[0]).toContain("триває");
+    expect(running(NAMES[C.cafe])[1]).toBe("триває");
+    expect(running(NAMES[C.food]).join()).not.toContain("триває");
+    expect(running(NAMES[C.food])[1]).toContain("▲");
+    expect(running(NAMES[C.fuel]).join()).not.toContain("триває");
+    expect(running(NAMES[C.fuel])[1]).toBe("–");
+  });
+
   it("BUD-06@poc FR 12: a long period heading wraps and ends where its amounts end", () => {
     const css = readFileSync(join(process.cwd(), "src/planning/compare/compare.css"), "utf8");
     expect(css).toMatch(/\.cmp-body \.ws-dtable th\.ws-dtable-end \{\s*white-space: normal;/);
