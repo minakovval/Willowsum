@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { correctedSearches, MAX_WORDS, vocabularyOf } from "./search-correction.ts";
+import { correctedSearches, MAX_WORD_LENGTH, MAX_WORDS, vocabularyOf } from "./search-correction.ts";
 
 /** FIN-03@poc FR 43: the corrected query of a search that found nothing. Synthetic words only. */
 const words = (...texts: (string | [string, number])[]) =>
@@ -41,6 +41,22 @@ describe("FIN-03@poc FR 43: corrected search", () => {
     expect(first("silpo", v)).toBe("Сільпо");
     expect(first("нетфлікс", words("Netfliks"))).toBe("Netfliks");
     expect(first("fn,", v)).toBe("АТБ"); // «,» is «б»
+  });
+
+  it("FIN-03@poc AC39: the official spelling of a first є, ї, й, ю, я is no mistake", () => {
+    expect(first("yohurt", words("Йогурт"))).toBe("Йогурт");
+    expect(first("yohutr", words("Йогурт"))).toBe("Йогурт"); // and one mistake is still allowed
+    expect(first("yuliya", words("Юлія"))).toBe("Юлія");
+    expect(first("iohurt", words("Йогурт"))).toBe("Йогурт");
+    expect(first("югурт", words("Yuhurt"))).toBe("Yuhurt");
+  });
+
+  it("FIN-03@poc FR 43: a very long word is neither offered nor corrected", () => {
+    const long = "а".repeat(MAX_WORD_LENGTH);
+    expect(first(`${long.slice(1)}б`, words(long))).toBe(long);
+    expect(first(`${long}б`, words(`${long}а`))).toBeNull();
+    expect(vocabularyOf([{ text: `${long}а`, count: 1 }]).size).toBe(0);
+    expect(first(`${long}б`, words(long))).toBeNull();
   });
 
   it("FIN-03@poc EC4: й and ї are letters of their own, not diacritics", () => {

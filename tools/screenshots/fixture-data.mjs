@@ -266,6 +266,7 @@ export const TRANSACTIONS_PAGE = {
   page: 1,
   pageSize: 25,
   count: TRANSACTIONS.length,
+  correctedSearch: null,
   from: 1,
   to: TRANSACTIONS.length,
   summary: { currency: CURRENCY, income: sumOf("3650.00"), expense: sumOf("-1583.30"), difference: sumOf("2066.70") },

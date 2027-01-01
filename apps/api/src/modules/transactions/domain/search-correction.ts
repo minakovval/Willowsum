@@ -12,6 +12,10 @@
 export const MAX_WORDS = 50_000;
 /** A query of more words is not corrected (the search field takes 200 characters). */
 const MAX_QUERY_WORDS = 8;
+/** A longer word is neither offered nor corrected: the distance costs the product of the lengths. */
+export const MAX_WORD_LENGTH = 40;
+/** The most distinct spellings collected before the most frequent are kept (the texts come most frequent first). */
+const MAX_SPELLINGS = 4 * MAX_WORDS;
 
 export interface SearchText {
   readonly text: string;
@@ -25,6 +29,8 @@ interface Known {
   readonly count: number;
   /** Latin spelling, for the comparison across scripts. */
   readonly latin: string;
+  /** The same with the word-initial form (є, ї, й, ю, я); equal to `latin` for other words. */
+  readonly latinInitial: string;
   readonly cyrillic: boolean;
 }
 
@@ -46,14 +52,22 @@ function fold(word: string): string {
     .replace(/đ/g, "d");
 }
 
-// The national transliteration (CMU № 55, 2010), without the word-initial forms; the Russian letters for old records.
+// The national transliteration (CMU № 55, 2010); the Russian letters for old records.
 const LATIN: Readonly<Record<string, string>> = {
   а: "a", б: "b", в: "v", г: "h", ґ: "g", д: "d", е: "e", є: "ie", ж: "zh", з: "z", и: "y", і: "i", ї: "i", й: "i",
   к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "kh", ц: "ts", ч: "ch",
   ш: "sh", щ: "shch", ь: "", ю: "iu", я: "ia", ы: "y", э: "e", ё: "e", ъ: "", "'": "",
 }; // prettier-ignore
 
+/** The same letters at the start of a word: «Йогурт» is «Yohurt», though people write «Iohurt» too. */
+const LATIN_INITIAL: Readonly<Record<string, string>> = { є: "ye", ї: "yi", й: "y", ю: "yu", я: "ya" };
+
 const latinOf = (folded: string): string => [...folded].map((c) => LATIN[c] ?? c).join("");
+/** The spelling with the word-initial form; the same as `latinOf` when the first letter has none. */
+const latinInitialOf = (folded: string): string => {
+  const first = LATIN_INITIAL[folded[0] ?? ""];
+  return first === undefined ? latinOf(folded) : first + latinOf(folded.slice(1));
+};
 const isCyrillic = (text: string): boolean => /\p{Script=Cyrillic}/u.test(text);
 
 const EN_KEYS = "`qwertyuiop[]asdfghjkl;'zxcvbnm,.";
@@ -65,8 +79,11 @@ const toEnLayout = layout(UK_KEYS, EN_KEYS);
 
 export function vocabularyOf(texts: readonly SearchText[]): Vocabulary {
   const seen = new Map<string, number>();
-  for (const { text, count } of texts)
-    for (const word of new Set(text.match(WORD) ?? [])) seen.set(word, (seen.get(word) ?? 0) + count);
+  for (const { text, count } of texts) {
+    if (seen.size >= MAX_SPELLINGS) break;
+    for (const word of new Set(text.match(WORD) ?? []))
+      if (word.length <= MAX_WORD_LENGTH) seen.set(word, (seen.get(word) ?? 0) + count);
+  }
   // Each distinct spelling is folded once.
   const spellings = new Map<string, Map<string, number>>();
   for (const [word, count] of seen) {
@@ -76,7 +93,8 @@ export function vocabularyOf(texts: readonly SearchText[]): Vocabulary {
   const known = [...spellings].map(([key, forms]) => {
     const sorted = [...forms].sort((a, b) => b[1] - a[1] || order(a[0], b[0]));
     const count = sorted.reduce((n, [, c]) => n + c, 0);
-    return [key, { surface: sorted[0]![0], count, latin: latinOf(key), cyrillic: isCyrillic(key) }] as const;
+    const latin = { latin: latinOf(key), latinInitial: latinInitialOf(key) };
+    return [key, { surface: sorted[0]![0], count, ...latin, cyrillic: isCyrillic(key) }] as const;
   });
   known.sort((a, b) => b[1].count - a[1].count || order(a[0], b[0]));
   return new Map(known.slice(0, MAX_WORDS));
@@ -133,14 +151,19 @@ function matchWord(typed: string, vocabulary: Vocabulary): Match | null {
     part ??= known;
   }
   if (part) return { word: part.surface, mistakes: 0, count: part.count };
+  if (word.length > MAX_WORD_LENGTH) return null;
   const max = allowed(word);
   const latin = latinOf(word);
+  const latinInitial = latinInitialOf(word);
   const cyrillic = isCyrillic(word);
   let best: (Match & { readonly key: string }) | null = null;
   for (const [key, known] of vocabulary) {
     let mistakes = distance(word, key, max);
-    if (known.cyrillic !== cyrillic && latin !== "")
+    if (known.cyrillic !== cyrillic && latin !== "") {
       mistakes = Math.min(mistakes, distance(latin, known.latin, max));
+      if (latinInitial !== latin || known.latinInitial !== known.latin)
+        mistakes = Math.min(mistakes, distance(latinInitial, known.latinInitial, max));
+    }
     if (mistakes > max) continue;
     if (
       !best ||

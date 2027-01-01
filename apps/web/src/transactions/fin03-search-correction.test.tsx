@@ -106,6 +106,10 @@ describe("FIN-03@poc FR 43: «Транзакції», a search with a typo", () 
     expect(field().value).toBe("Сільппо");
     expect(searches.slice(-2)).toEqual(["search.has:Сільппо", "search.has:Сільпо"]);
     fireEvent.click(within(line.parentElement!).getByRole("button", { name: "Скинути пошук" }));
+    // until the whole list is there the old rows stay, and the line still names the search they answer
+    expect(line.textContent).toBe(
+      "За запитом «Сільппо» нічого не знайдено. Показано результати для «Сільпо».",
+    );
     await waitFor(() => expect(searches.at(-1)).toBe(""));
     expect(field().value).toBe("");
     expect(document.activeElement).toBe(field());
@@ -142,10 +146,7 @@ describe("FIN-03@poc FR 43: «Транзакції», a search with a typo", () 
   it("FIN-03@poc AC40: without a correction the «Нічого не знайдено» state stays", async () => {
     open();
     await type("zzzz");
-    const none = await screen.findByRole("region", { name: "Нічого не знайдено" });
-    fireEvent.click(within(none).getByRole("button", { name: "Скинути пошук" }));
-    await waitFor(() => expect(field().value).toBe(""));
-    expect(document.activeElement).toBe(field());
+    expect(await screen.findByRole("region", { name: "Нічого не знайдено" })).toBeTruthy();
     expect(screen.queryByText(/Показано результати для/)).toBeNull();
   });
 });

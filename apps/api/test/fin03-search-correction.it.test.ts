@@ -89,6 +89,13 @@ async function bankDescription(space: Space, id: string, text: string) {
   );
 }
 
+async function describeRow(space: Space, id: string, text: string) {
+  await db.owner.query(
+    `UPDATE transactions.transactions SET description = $3 WHERE household_id = $1 AND id = $2`,
+    [space.householdId, id, text],
+  );
+}
+
 /** The merchant of BUD-12 FR 14: its row in `merchants` and the key stored on the transaction. */
 async function link(space: Space, transactionId: string, key: string, name: string, mergedInto?: string) {
   await db.owner.query(
@@ -174,6 +181,19 @@ describe("FIN-03@poc FR 43: the search forgives typos", () => {
     expect((await search(space, "Rozetca")).corrected).toBe("Rozetka");
   });
 
+  it("FIN-03@poc AC38: the words of a description and of the second account of a transfer count too", async () => {
+    const space = await newSpace();
+    const acc = await account(space, "Основний");
+    const savings = await account(space, "Скарбничка");
+    await describeRow(space, await add(space, acc, "-3.00", "EUR", "ZK 7"), "оренда велосипеда");
+    const out = await add(space, acc, "-50.00", "EUR", null);
+    const into = await add(space, savings, "50.00", "EUR", null);
+    const paired = await call(space, "POST", `/v1/transactions/${out}/transfer`, { counterpartId: into });
+    expect(paired.statusCode, paired.body).toBeLessThan(300);
+    expect((await search(space, "велосепеда")).corrected).toBe("велосипеда");
+    expect((await search(space, "Скарбнчка")).corrected).toBe("Скарбничка");
+  });
+
   it("FIN-03@poc AC38: a search that finds rows is never corrected — a part of a word included", async () => {
     const { space } = await seed();
     expect(await search(space, "Сіль")).toEqual({ count: 1, corrected: null, items: 1 });
@@ -209,6 +229,15 @@ describe("FIN-03@poc FR 43: the search forgives typos", () => {
     expect((await search(space, "Сільппо")).corrected).toBeNull();
     // the list that shows hidden rows corrects from them
     expect((await search(space, "Сільппо", "&filter=hidden.eq:true")).corrected).toBe("Сільпо");
+  });
+
+  it("FIN-03@poc EC4: a word of another space does not even change which word is chosen", async () => {
+    const space = await newSpace();
+    await add(space, await account(space, "Основний"), "-1.00", "EUR", "Сільпу");
+    const theirs = await newSpace();
+    await add(theirs, await account(theirs, "Чужий"), "-1.00", "EUR", "Сільпо");
+    // «Сільпо» would win the tie by the alphabet, find no row here and leave no correction
+    expect((await search(space, "Сільпи")).corrected).toBe("Сільпу");
   });
 
   it("FIN-03@poc EC4: the words of a row rolled back with its import take no part, hidden rows asked or not", async () => {

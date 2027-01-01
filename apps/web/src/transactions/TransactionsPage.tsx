@@ -511,12 +511,12 @@ function TransactionsList({
         {!ready ? (
           <TransactionsSkeleton rows={view.pageSize} />
         ) : ready.count === 0 ? (
-          <NoResults query={view.search.trim()} filtered={filtered} onReset={resetSearch} />
+          <NoResults query={ready.search} />
         ) : (
           <>
             {corrected === null ? null : (
               <div className="tx-corrected" role="status">
-                <span>{t("tx.corrected.text", { query: view.search.trim(), corrected })}</span>
+                <span>{t("tx.corrected.text", { query: ready.search.trim(), corrected })}</span>
                 <Button variant="quiet" size="sm" label={t("tx.corrected.reset")} onClick={resetSearch} />
               </div>
             )}
@@ -685,10 +685,10 @@ function ListEmpty({ onAdd, draft }: { onAdd: () => void; draft: boolean }) {
 }
 
 /**
- * «Нічого не знайдено» (DS-03@PoC AC6). After a search: the advice names what narrows the list and the one action
- * clears the search. Filters alone: the advice to change them, no action (they are cleared in the toolbar chips).
+ * «Нічого не знайдено» with the hint to change the filters and no action button (DS-03@PoC AC6; the filters are
+ * changed or cleared in the toolbar and its chips).
  */
-function NoResults({ query, filtered, onReset }: { query: string; filtered: boolean; onReset: () => void }) {
+function NoResults({ query }: { query: string }) {
   const t = useT();
   return (
     <section className="ws-card tx-state" aria-labelledby="tx-none-title">
@@ -696,12 +696,7 @@ function NoResults({ query, filtered, onReset }: { query: string; filtered: bool
       <h2 id="tx-none-title" className="ws-text-heading-3">
         {t("tx.noResults.title")}
       </h2>
-      <p className="ws-muted">
-        {query
-          ? t(filtered ? "tx.noResults.searchFiltered" : "tx.noResults.search", { query })
-          : t("tx.noResults.filters")}
-      </p>
-      {query ? <Button label={t("tx.corrected.reset")} onClick={onReset} /> : null}
+      <p className="ws-muted">{query ? t("tx.noResults.search", { query }) : t("tx.noResults.filters")}</p>
     </section>
   );
 }

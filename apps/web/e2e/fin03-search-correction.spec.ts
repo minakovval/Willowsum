@@ -51,7 +51,7 @@ test("FIN-03@poc AC38, AC39: the search of «Транзакції» forgives a t
         await route.fulfill({ response, json: { ...(await response.json()), correctedSearch: null } });
       });
       await search.fill("Сільппо");
-      await expect(p.getByText("За запитом «Сільппо» транзакцій немає.", { exact: false })).toBeVisible();
+      await expect(p.getByText("Немає транзакцій «Сільппо».", { exact: false })).toBeVisible();
       await shot("before-typo");
     }
   } finally {

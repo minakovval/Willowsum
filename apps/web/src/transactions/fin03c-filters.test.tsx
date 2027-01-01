@@ -563,24 +563,6 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     expect(chips()).toEqual(["Отримувач / платник: ikea"]);
     expect(lastFilters()).toEqual([expect.anything()]);
   });
-
-  it("DS-03@poc AC6: with a search and filters the text names both, and «Скинути пошук» keeps the filters", async () => {
-    const { lastFilters } = open();
-    await loaded();
-    fireEvent.click(filtersButton());
-    typeIn("Отримувач / платник", { містить: "ikea" });
-    apply();
-    await screen.findByRole("heading", { name: "Нічого не знайдено" });
-    fireEvent.change(screen.getByRole("searchbox", { name: "Пошук транзакцій" }), {
-      target: { value: "obi" },
-    });
-    const text = "За запитом «obi» транзакцій немає. Перевірте написання і фільтри або скиньте пошук.";
-    const state = (await screen.findByText(text)).closest("section")!;
-    fireEvent.click(within(state).getByRole("button", { name: "Скинути пошук" }));
-    await waitFor(() => expect(lastFilters()).toHaveLength(1));
-    expect(chips()).toEqual(["Отримувач / платник: ikea"]);
-    expect((screen.getByRole("searchbox", { name: "Пошук транзакцій" }) as HTMLInputElement).value).toBe("");
-  });
 });
 
 describe("FIN-03@poc FR 34, DAT-01@poc FR 7: filters from a link and back", () => {

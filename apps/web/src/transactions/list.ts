@@ -106,6 +106,8 @@ export interface ListPage {
   readonly summary: ListSummary;
   /** FIN-03@PoC FR 43: the typed search found nothing and these are the rows of this corrected query; else null. */
   readonly corrected: string | null;
+  /** The typed search these rows answer; while the next page loads the field already holds another one. */
+  readonly search: string;
 }
 
 export type Loaded<T> =
@@ -205,7 +207,10 @@ export async function loadPage(api: ApiClient, view: ListView): Promise<Loaded<L
       possibleDuplicate: doubtful.has(item.id),
     };
   });
-  return { kind: "ready", data: { rows, count: list.data.count, summary: list.data.summary, corrected } };
+  return {
+    kind: "ready",
+    data: { rows, count: list.data.count, summary: list.data.summary, corrected, search: view.search },
+  };
 }
 
 /**

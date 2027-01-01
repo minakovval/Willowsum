@@ -329,9 +329,7 @@ export const en: Messages = {
   "tx.corrected.text": "No transactions match “{query}”. Showing results for “{corrected}”.",
   "tx.corrected.reset": "Clear search",
   "tx.noResults.title": "Nothing found",
-  "tx.noResults.search": "No transactions match “{query}”. Check the spelling or clear the search.",
-  "tx.noResults.searchFiltered":
-    "No transactions match “{query}”. Check the spelling and the filters, or clear the search.",
+  "tx.noResults.search": "No transactions match “{query}”. Try changing or resetting the filters.",
   "tx.error.title": "✕ Error",
   "tx.error.body": "Couldn’t load the transactions.",
   "tx.error.tooMany":

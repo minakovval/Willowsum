@@ -61,6 +61,11 @@
   margin-block-start: var(--ws-space-4);
 }
 
+/* The text names the typed query: one long word must not widen the page. */
+.tx-state p {
+  overflow-wrap: anywhere;
+}
+
 /*
  * S-036 «Дії з вибраними» (DAT-03@PoC b); canvas PocBulk, PocBulkProgress, PocBulkReport): the strip above the list
  * is the CMP-19 banner (only its place on the page here), and «Що станеться» in the dialog (`surface-inset`).
