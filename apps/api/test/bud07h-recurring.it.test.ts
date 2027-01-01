@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import type { buildServer } from "../src/platform/process/server.ts";
 import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import { fakeFlags, principalHeader } from "./http.ts";
+import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import type { HouseholdSpaces } from "../src/modules/household/index.ts";
@@ -359,7 +360,7 @@ describe("BUD-07@poc FR 23: «Змінити платіж» through the API", ()
     const foreign = await patch(stranger, id, body);
     const unknown = await patch(stranger, randomUUID(), body);
     expect([foreign.statusCode, unknown.statusCode]).toEqual([404, 404]);
-    expect(foreign.body).not.toContain("Спортзал");
+    expect(leakText(foreign.body)).not.toContain("Спортзал");
     for (const principal of [{ role: "viewer" }, { scoped: true }])
       expect((await patch(owner, id, body, principal)).statusCode).toBe(403);
     off.add("recurring.payments");
