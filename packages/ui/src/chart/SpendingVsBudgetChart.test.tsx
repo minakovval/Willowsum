@@ -317,7 +317,7 @@ describe("CHT-02@accounts functional requirements", () => {
     expect(Number(svgOf(spentTop).dataset.yMax)).toBeCloseTo((1200 + 29 * 80) * 1.1, 6);
     const ticks = [...spentTop.querySelectorAll("[data-axis='y'] text")];
     expect(ticks.length).toBeGreaterThan(1);
-    expect(flat(ticks[0]?.textContent)).toBe("0");
+    expect(flat(ticks[0]?.textContent)).toBe("0 €");
   });
 
   it("CHT-02@accounts FR11: the text summary names spent of budget over days, the plan, the end forecast and the exhaustion date; the table has «День», «Витрачено», «План», «Прогноз», «Заплановані платежі»", () => {

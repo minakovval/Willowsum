@@ -210,7 +210,7 @@ describe("BUD-02@poc i) wizard «Ліміти»: «План доходу» by in
     expect(plain(rowOf("Фриланс").textContent)).toContain("598 €");
     expect((within(rowOf("Фриланс")).getByRole("textbox") as HTMLInputElement).value).toContain("600");
     expect(within(section).getByRole("button", { name: "Додати категорію доходу" })).toBeTruthy();
-    expect(screen.getByText("категорія доходу без плану або «Нова категорія доходу»")).toBeTruthy();
+    expect(screen.getByText("Оберіть категорію без плану або створіть нову.")).toBeTruthy();
 
     type(/План доходу: Фриланс/, "700");
     expect(incomeSum()).toBe("сума категорій доходу 5 700 €");
