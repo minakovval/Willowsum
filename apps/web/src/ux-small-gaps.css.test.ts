@@ -29,4 +29,24 @@ describe("UX guide: small gaps", () => {
     expect(value(file, ".trend-card .ws-dtable-frame", "border")).toBe("0");
     expect(value(file, ".trend-card .ws-dtable-frame", "overflow")).toBeUndefined();
   });
+
+  it("GRID-00@poc: the step between cards of every tab of «Борги» is the grid gutter (#2736)", () => {
+    for (const [file, selector] of [
+      [
+        "./app.css",
+        ".debts-loading, .debts-error, .debts-summary, .debts-remaining, .debts-table, .debts-warning",
+      ],
+      [
+        "./debts/debts.css",
+        ".debts-pick, .debts-scenario, .debts-result, .debts-chart, .debts-prompt, .debts-calc-error, .debts-outcome",
+      ],
+      ["./debts/debts.css", ".debts-payoff"],
+    ] as const)
+      expect(value(file, selector, "margin-block-end"), selector).toBe("var(--ws-gutter)");
+    expect(value("./debts/debts.css", ".debts-plan-grid", "gap")).toBe("var(--ws-gutter)");
+  });
+
+  it("the title of the chart «Залишок боргу» stands a grid step above what is under it (#2736)", () => {
+    expect(value("./debts/debts.css", ".debts-chart-head", "margin-block-end")).toBe("var(--ws-space-4)");
+  });
 });

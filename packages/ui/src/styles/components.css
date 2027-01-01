@@ -8105,6 +8105,15 @@ button.ws-calendar-title:focus-visible,
   width: auto;
 }
 
+/* Beside «Фільтри» in the one toolbar row (#2736): the row holds the space under it, a narrow row wraps. */
+.ws-toolbar-start:has(> .ws-saved-views) {
+  flex-wrap: wrap;
+}
+
+.ws-toolbar-start > .ws-saved-views {
+  margin-block-end: 0;
+}
+
 .ws-datalist > .ws-banner {
   margin-block-end: var(--ws-space-3);
 }
