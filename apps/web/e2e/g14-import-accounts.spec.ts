@@ -612,7 +612,7 @@ test.describe("the currency line of a row, light theme, device scale 2", () => {
 });
 
 /**
- * IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account. The server's grouping is made here: a proven
+ * IMP-08@main-flows FR 21: files of one account. The server's grouping is made here: a proven
  * group is one row until the files get decisions of their own, an offered group stays separate rows with the offer.
  */
 test.describe("files of one account", () => {
