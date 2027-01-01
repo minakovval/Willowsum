@@ -32,6 +32,7 @@ import {
   pluralForm,
   proposalLine,
   rowId,
+  nameFromStem,
   stemOf,
   targetsOf,
   type Action,
@@ -443,7 +444,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
       .join(" · ");
     // The file of a row of one file, where the account's name does not already say it.
     const fileName = r.parts.length === 1 ? step.files.get(r.parts[0]!.fileId)?.name : undefined;
-    const file = fileName && name !== fileName && name !== stemOf(fileName) ? fileName : "";
+    const file = fileName && name !== fileName && name !== nameFromStem(stemOf(fileName)) ? fileName : "";
     const offeredAccount = proposalLine(r, choice, existing);
     // A period of one day is one date.
     const period = s.period

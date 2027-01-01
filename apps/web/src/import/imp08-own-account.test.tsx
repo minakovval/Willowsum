@@ -154,6 +154,50 @@ describe("IMP-08@main-flows FR 8 — a file's only account on «Рахунки»
     expect(namedFromFile([own() as unknown as AccountRow], new Map(), new Map())[0]!.name).toBeNull();
   });
 
+  it("ENG-05@engine AC15: a name taken from the file keeps only the last 4 digits of a long number", () => {
+    const number = ["2600", "1234", "5678", "90"].join("");
+    const card = ["4111", "1111", "2222", "3334"];
+    const named = (fileName: string) =>
+      namedFromFile([own() as unknown as AccountRow], new Map([[F1, fileName]]), new Map())[0]!.name;
+    expect(named(`vypyska ${number}.csv`)).toBe("vypyska …7890");
+    expect(named(`vypyska_${card.join("_")}.csv`)).toBe("vypyska_…3334");
+    expect(named(`vypyska ${card.join(" ")} 2026-03-01.csv`)).toBe("vypyska …3334 2026-03-01");
+    expect(named(`vypyska UA21${number}.csv`)).toBe("vypyska UA…7890");
+    // A year or a month inside a number does not cut it into short parts.
+    expect(named(`vypyska ${card[0]}.2025.01.${card[3]}.csv`)).toBe("vypyska …3334");
+    expect(named(`vypyska ${number} 2025.csv`)).toBe("vypyska …7890 2025");
+  });
+
+  it("ENG-05@engine AC15: a card's groups that read as years are not kept as years", () => {
+    const named = (fileName: string) =>
+      namedFromFile([own() as unknown as AccountRow], new Map([[F1, fileName]]), new Map())[0]!.name;
+    const group = "1".repeat(4);
+    const card = ["4111", group, group, "2034"];
+    expect(named(`vypyska ${card.join(" ")}.csv`)).toBe("vypyska …2034");
+    expect(named(`vypyska ${["4111", "2012", "2013", "2014"].join("-")}.csv`)).toBe("vypyska …2014");
+    expect(named(`vypyska ${["4111", group, "2011", "2034"].join("_")}.csv`)).toBe("vypyska …2034");
+    expect(named(`vypyska ${["4111", group, group, group].join(" - ")}.csv`)).toBe("vypyska …1111");
+    // Any other sign between the groups, also one that is not seen.
+    for (const sign of ["\u2014", "\u2011", "\u2212", ",", "+", "\u2022", ") (", "\u200b", "\u00ad"])
+      expect(named(`vypyska ${card.join(sign)}.csv`)).toBe("vypyska …2034");
+  });
+
+  it("ENG-05@engine AC15: dates, years, times and short numbers of a file's name stay", () => {
+    for (const stem of [
+      "rozbir-2024",
+      "vypyska 2023 2024",
+      "vypyska 2025-01-01_2025-03-31",
+      "vypyska 01.01.2025 - 31.03.2025",
+      "vypyska_20250101_20250331",
+      "vypyska 20250101120000",
+      "vypyska 2025-01",
+      "vypyska 1234567 2025",
+    ])
+      expect(
+        namedFromFile([own() as unknown as AccountRow], new Map([[F1, `${stem}.csv`]]), new Map())[0]!.name,
+      ).toBe(stem);
+  });
+
   it("IMP-08@main-flows FR 3, FR 8: «Перевірка» reviews a parsed file with no bound account — «Рахунки» decided where it goes", () => {
     const list = {
       fileList: [
