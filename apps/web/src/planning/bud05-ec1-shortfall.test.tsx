@@ -263,6 +263,8 @@ describe("BUD-05@poc EC1: the account balance fell below the envelopes on it", (
       .map((r) => plain(r.closest("label")!.textContent));
     expect(labels[0]).toContain("Ще бракуватиме 300,00 €: зніміть їх з іншої цілі");
     expect(labels[1]).not.toContain("бракуватиме");
+    // The sofa is preselected (it covers all); the user takes from the trip instead.
+    fireEvent.click(within(chooser).getAllByRole("radio")[0]!);
     fireEvent.click(within(chooser).getByRole("button", { name: "Далі" }));
     await screen.findByRole("dialog", { name: "Змінити ціль" });
     expect(plain(editDialog().textContent)).toContain(
@@ -270,6 +272,63 @@ describe("BUD-05@poc EC1: the account balance fell below the envelopes on it", (
     );
     expect(plain(editDialog().textContent)).not.toContain("стартова сума 0,00");
     expect(plain(startField().value)).toBe("0,00");
+  });
+
+  it("BUD-05@poc EC1: the first goal that covers the whole difference is preselected, the first one when none does; the user's own pick is kept", async () => {
+    const checkedIn = (chooser: HTMLElement) =>
+      (within(chooser).getAllByRole("radio") as HTMLInputElement[]).map((r) => r.checked);
+    const openChooser = async () => {
+      fireEvent.click(
+        within(warningOf(await card("Відпустка в Італії"))!).getByRole("button", {
+          name: "Зменшити конверт",
+        }),
+      );
+      return screen.findByRole("dialog", { name: "Зменшити конверт" });
+    };
+    open(api([covered(VACATION, "-1300.00"), covered(SOFA, "-1300.00")]));
+    let chooser = await openChooser();
+    expect(checkedIn(chooser)).toEqual([false, true]);
+    fireEvent.click(within(chooser).getAllByRole("radio")[0]!);
+    fireEvent.click(within(chooser).getByRole("button", { name: "Скасувати" }));
+    chooser = await openChooser();
+    expect(checkedIn(chooser)).toEqual([true, false]);
+    cleanup();
+
+    // Neither covers 5 000 €: the first stays checked.
+    open(api([covered(VACATION, "-5000.00"), covered(SOFA, "-5000.00")]));
+    expect(checkedIn(await openChooser())).toEqual([true, false]);
+  });
+
+  it("BUD-05@poc EC1: «Змінити ціль» from «Зменшити конверт» focuses «Стартова сума» and shows the old and new start «було → стало» while the amount and account stay as proposed", async () => {
+    open(api([VACATION]));
+    fireEvent.click(
+      within(warningOf(await card("Відпустка в Італії"))!).getByRole("button", { name: "Зменшити конверт" }),
+    );
+    await screen.findByRole("dialog", { name: "Змінити ціль" });
+    await waitFor(() => expect(document.activeElement).toBe(startField()));
+    const change = () => [
+      plain(shownStep().querySelector("del")?.textContent ?? ""),
+      plain(shownStep().querySelector("ins")?.textContent ?? ""),
+    ];
+    expect(change()).toEqual(["було 1 000,00 €", "стало 700,00 €"]);
+    fireEvent.change(startField(), { target: { value: "500" } });
+    expect(change()).toEqual(["", ""]);
+    expect(plain(shownStep().textContent)).not.toContain("Стартову суму зменшено");
+    fireEvent.change(startField(), { target: { value: "700" } });
+    expect(change()).toEqual(["було 1 000,00 €", "стало 700,00 €"]);
+    fireEvent.change(within(shownStep()).getByRole("combobox", { name: /^Рахунок/ }), {
+      target: { value: ACC_RESERVE },
+    });
+    expect(change()).toEqual(["", ""]);
+  });
+
+  it("BUD-05@poc EC1: «Змінити ціль» from the card keeps its own focus: the first field, not «Стартова сума»", async () => {
+    open(api([VACATION]));
+    const section = await card("Відпустка в Італії");
+    fireEvent.click(within(section).getByRole("button", { name: /^Змінити/ }));
+    await screen.findByRole("dialog", { name: "Змінити ціль" });
+    await waitFor(() => expect(shownStep().contains(document.activeElement)).toBe(true));
+    expect(shownStep().dataset["step"]).toBe("0");
   });
 
   it("BUD-05@poc EC1: with one goal on the account, «Змінити ціль» says what will still be missing, without advising another goal", async () => {

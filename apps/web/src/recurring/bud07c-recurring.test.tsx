@@ -269,7 +269,7 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     expect(plain(flat!.textContent)).toContain(
       "щомісяця · змінна · наступне 28 лист. · Поточний ··4417 · 6 списань",
     );
-    expect(plain(flat!.textContent)).toContain("≈ 90,00 €");
+    expect(plain(flat!.textContent)).toContain("≈ −90,00 €");
     expect(plain(screen.getByText(/· підтвердьте або відхиліть/).textContent)).toBe(
       "2 пропозиції · підтвердьте або відхиліть",
     );
@@ -365,12 +365,12 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
       plain(b.querySelector("th[scope='colgroup']")?.textContent),
     );
     expect(groups).toEqual(["Підписки · 2", "Інші платежі · 1", "Доходи · 1"]);
-    expect(cells(rowOf("^YouTube"))).toEqual(["щомісяця", "18 лист.", "Кредитна ··9021", "17,99 €", "", ""]);
+    expect(cells(rowOf("^YouTube"))).toEqual(["щомісяця", "18 лист.", "Кредитна ··9021", "−17,99 €", "", ""]);
     expect(cells(rowOf("^Квартплата"))).toEqual([
       "щомісяця",
       "28 лист.",
       "Поточний ··4417",
-      "≈ 90,00 €",
+      "≈ −90,00 €",
       "",
       "",
     ]);
@@ -395,7 +395,7 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
       "щомісяця",
       "18 лист.",
       "Рахунок не вказано",
-      "17,99 €",
+      "−17,99 €",
       "",
       "",
     ]);
@@ -920,7 +920,7 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     renderAt(PAGE, statusApi().client);
     await screen.findByRole("table");
     const youtube = cells(rowOf("^YouTube"));
-    expect(youtube[3]).toBe("17,99 €▲2,00 €Статус: Сума зросла з 15,99 € (18 жовт.)");
+    expect(youtube[3]).toBe("−17,99 €▲2,00 €Статус: Сума зросла з 15,99 € (18 жовт.)");
     expect(youtube[4]).toBe("✓Сплачено 18 жовт.Статус: Сплачено 18 жовт.");
     expect(cells(rowOf("^Spotify"))[4]).toContain("Сплачено із запізненням · 12 лист.");
     expect(cells(rowOf("^Квартплата"))[4]).toContain("Прострочено на 6 дн.");
@@ -1129,7 +1129,7 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     expect(screen.getByText("Прострочених списань немає.")).toBeTruthy();
     // Every payment's charges loaded: no «не завантажено» note above the calendar.
     expect(screen.queryByText(/Списання не завантажено/)).toBeNull();
-    expect(plain(screen.getByRole("region", { name: "Найближчі" }).textContent)).toContain("≈ 90,00 €");
+    expect(plain(screen.getByRole("region", { name: "Найближчі" }).textContent)).toContain("≈ −90,00 €");
   });
 
   it("BUD-07@poc FR 3: a variable expected amount has «≈» in the calendar as in the list; a paid amount does not", async () => {

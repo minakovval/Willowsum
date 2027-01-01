@@ -222,7 +222,7 @@ describe("BUD-02@poc e) S-122 «Спосіб»", () => {
 });
 
 describe("BUD-02@poc e) S-123 «Період»", () => {
-  it("BUD-02@poc AC15: on the last day of a month the pro-rata start names one day, not a range «31–31»", async () => {
+  it("BUD-02@poc FR 14: on the last day of a month the start names that day only: no «посеред періоду», no «1/30»", async () => {
     const last = wizard();
     mount({
       "GET /v1/budget/wizard": {
@@ -239,8 +239,20 @@ describe("BUD-02@poc e) S-123 «Період»", () => {
     await screen.findByRole("heading", { name: "Як створити бюджет?" });
     next();
     await screen.findByRole("heading", { name: "Період бюджету" });
-    expect(screen.getByText("Пропорційно на 30 листопада (1/30)")).toBeTruthy();
+    // Owner 2027-01-01: on the last day there is no «посеред періоду» and no «1/30».
+    expect(
+      screen.getByText("Сьогодні 30 листопада, останній день місяця. З якого дня рахувати бюджет?"),
+    ).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "З якого дня рахувати бюджет" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /^Лише\s30\sлистопада/ })).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Ліміти, план доходу й заощадження порахуємо за один день. З наступного місяця повні суми.",
+      ),
+    ).toBeTruthy();
+    expect(plain(document.body.textContent)).not.toContain("1/30");
     expect(document.body.textContent).not.toContain("30–30");
+    expect(document.body.innerHTML).not.toContain("посеред періоду");
   });
 
   it("BUD-02@poc AC15 and EC 3: in the middle of a month three starts are shown, none chosen, and «Далі» is inactive until one is (FLW-34@poc FR 5)", async () => {
@@ -250,6 +262,7 @@ describe("BUD-02@poc e) S-123 «Період»", () => {
     await screen.findByRole("heading", { name: "Період бюджету" });
     const radios = screen.getAllByRole("radio") as HTMLInputElement[];
     expect(radios.map((r) => r.checked)).toEqual([false, false, false]);
+    expect(screen.getByRole("radiogroup", { name: "Ви починаєте посеред періоду" })).toBeTruthy();
     expect(screen.getByText("З 1 листопада")).toBeTruthy();
     expect(screen.getByText("З наступного місяця (1 грудня)")).toBeTruthy();
     expect(screen.getByText("Пропорційно на 18–30 листопада (13/30)")).toBeTruthy();

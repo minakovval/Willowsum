@@ -94,9 +94,9 @@ const owner = (refusals: readonly Refusal[]): WizardStep[] =>
 function useUnfinished(batchId: string | null, current: WizardStep): ReadonlySet<WizardStep> | null {
   const api = useAuthApi();
   const [known, setKnown] = useState<{ at: string; steps: ReadonlySet<WizardStep> | null } | null>(null);
-  const at = batchId && current !== "files" ? `${batchId}/${current}` : null;
-  // ENG-08@engine FR 16: switched off in the middle of a step — the marks are asked anew.
+  // ENG-08@engine FR 16: switched off in the middle of a step — the marks are asked anew, the earlier ones not shown.
   const [round, setRound] = useState(0);
+  const at = batchId && current !== "files" ? `${batchId}/${current}/${round}` : null;
   useOnReadAgain(
     batchId ?? "",
     useCallback(() => setRound((n) => n + 1), []),
@@ -129,7 +129,7 @@ function useUnfinished(batchId: string | null, current: WizardStep): ReadonlySet
     return () => {
       live = false;
     };
-  }, [api, batchId, at, round]);
+  }, [api, batchId, at]);
   return known && known.at === at ? known.steps : null;
 }
 
