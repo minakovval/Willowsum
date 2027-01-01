@@ -198,6 +198,7 @@ function world(options: {
     createdAccounts: async () =>
       DATA.accounts.map((a) => ({ ...a, fileId: "f", key: "own", createdAt: APPLIED })),
     createdCategories: async () => DATA.categories,
+    cancelOpeningSteps: async () => undefined,
     openingsBefore: async () => DATA.openings,
     addedWallets: async () => [],
     skippedOf: async () => [],

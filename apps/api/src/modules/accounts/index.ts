@@ -32,6 +32,8 @@ import {
   reconcileStatement,
   rollbackStatement,
   setOpeningBalance,
+  balanceStateOf,
+  type SaidEarlier,
   openingBalanceOf,
   balanceBeforeDay,
   restoreOpeningBalance,
@@ -349,9 +351,31 @@ export interface FileAccountCreation {
     actorAccountId: string,
     accountId: string,
     balance: { readonly amount: string; readonly currency: string },
+    /**
+     * IMP-08@main-flows FR 8 (issue #2687): the figure was said earlier. `superseded` — something newer has been said
+     * about the balance since; `changed-since` — the account holds other operations than it did then. Both write nothing.
+     */
+    said?: SaidEarlier,
   ): Promise<{
-    readonly kind: "set" | "postings-pending" | "not-found" | "closed" | "not-from-file" | "invalid";
+    readonly kind:
+      | "set"
+      | "postings-pending"
+      | "not-found"
+      | "closed"
+      | "not-from-file"
+      | "invalid"
+      | "superseded"
+      | "changed-since";
   }>;
+  /**
+   * What has been said about the currency's balance (a mark: ids and a flag) and the space's «today»; null — no such
+   * account or currency in the space. Read only.
+   */
+  balanceState?(
+    householdId: string,
+    accountId: string,
+    currency: string,
+  ): Promise<{ readonly state: string; readonly day: string } | null>;
 }
 
 /** The country of a bank a file names: the file does not say, and the space's accounts are Ukrainian (ACC-06). */
@@ -363,7 +387,13 @@ export function createFileAccountCreation(
   services: AccountsServices,
 ): FileAccountCreation {
   return {
-    async setOpeningBalance(householdId, actorAccountId, accountId, balance) {
+    async balanceState(householdId, accountId, currency) {
+      const deps = await withTodayOnce(services.deps, householdId);
+      return db.inHousehold(householdId, (q) =>
+        balanceStateOf(deps, accountsTx(q), householdId, accountId, currency),
+      );
+    },
+    async setOpeningBalance(householdId, actorAccountId, accountId, balance, said) {
       const deps = await withTodayOnce(services.deps, householdId);
       // The other modules' postings of the account first (outside this module's transaction), then the change under the
       // account's lock, which refuses one saved since (`postings-pending`) — as the route does.
@@ -377,8 +407,10 @@ export function createFileAccountCreation(
           accountId,
           balance,
           settled,
+          said,
         ),
       );
+      if (result.kind === "superseded" || result.kind === "changed-since") return { kind: result.kind };
       if (result.kind === "set") {
         if (result.handOff)
           await applyHandOff(
