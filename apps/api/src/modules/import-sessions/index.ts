@@ -1,4 +1,5 @@
 // Public interface of the import-sessions module (ARC-01 FR 2). Other modules import only this file.
+import { shortFileName } from "@willowsum/domain-kernel";
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { eraseHouseholdImports } from "./adapters/db/erasure.ts";
 import { defineModule } from "../../platform/modules/define.ts";
@@ -194,7 +195,7 @@ export function createImportBatchDirectory(db: ModuleDatabase): {
             WHERE f.household_id = $1 AND f.id = ANY($2::uuid[]) AND b.deleting_at IS NULL`,
           [householdId, fileIds],
         );
-        return new Map(rows.map((r) => [r.id, r.file_name]));
+        return new Map(rows.map((r) => [r.id, shortFileName(r.file_name)]));
       }),
   };
 }
