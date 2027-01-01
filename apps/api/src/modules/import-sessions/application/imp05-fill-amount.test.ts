@@ -235,6 +235,18 @@ describe("IMP-05@main-flows (sec2482): what a filled amount may not do", () => {
     expect([carry(`Сума ${CARD}`), carry("Інше")]).toEqual([1, 0]);
   });
 
+  it("ENG-05@engine AC 15: the header kept masks a number it calls an account; a choice saved before holds", () => {
+    const header = "Сума з рахунку 26001234567";
+    const decision = stored(header);
+    expect(decision).toMatchObject({ header: "Сума з рахунку …4567" });
+    // As it was kept before: only `maskNumbers`, which leaves 11 digits.
+    const before: Decided = {
+      ...decided(choose()),
+      decision: { ...decision, header } as Decided["decision"],
+    };
+    expect(carryDecisions([before], review, new Map(), FILES, withHeader(header)).carried).toHaveLength(1);
+  });
+
   it("IMP-05@main-flows FR 10 (sec2482): a header with characters the database refuses is stored without them", () => {
     expect(stored(`Сума${String.fromCharCode(0)}EUR`)).toMatchObject({ header: "Сума EUR" });
     expect(stored(`Сума ${String.fromCharCode(0xd83d)}`)).toMatchObject({ header: "Сума \uFFFD" });

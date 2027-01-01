@@ -1,3 +1,4 @@
+import { shortFileName } from "@willowsum/domain-kernel";
 import type { ModuleDatabase } from "../../../../platform/db/module-db.ts";
 import type { FileKind, FilesStore, StoredFile } from "../../application/index.ts";
 
@@ -24,7 +25,7 @@ function fromRow(row: FileRow): StoredFile {
     kind: row.kind,
     format: row.format,
     contentType: row.content_type,
-    fileName: row.file_name,
+    fileName: shortFileName(row.file_name),
     sizeBytes: Number(row.size_bytes),
     sha256: row.sha256.toString("hex"),
     objectKey: row.object_key,

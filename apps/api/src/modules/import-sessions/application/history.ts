@@ -21,6 +21,7 @@ import {
   type ParseState,
   type ResolvedLabelAnswer,
 } from "../domain/index.ts";
+import { shownHistory, type ShownHistory } from "./history-shown.ts";
 import { maskText } from "./mask-text.ts";
 import {
   BatchNotFoundError,
@@ -785,11 +786,27 @@ export async function retryHistoryRead(
 export interface HistoryView {
   readonly batch: Batch;
   readonly parse: HistoryFileParse;
-  /** null until read (or refused). */
+  /** null until read (or refused). As shown (`shownHistory`): no full account or card number. */
   readonly parsed: HistoryParse | null;
-  /** The confirmation's answers; null — not confirmed. */
+  /** The confirmation's answers, in the words of `parsed`; null — not confirmed. */
   readonly answers: HistoryAnswers | null;
 }
+
+/** ENG-05@engine AC 15: a label's texts as `shownHistory` shows them. */
+const shownLabel = <L extends { readonly category: string | null; readonly subcategory: string | null }>(
+  label: L,
+): L => ({ ...label, category: maskText(label.category), subcategory: maskText(label.subcategory) });
+
+/** Answers in the words of the shown read: one saved before it was masked names the raw values. */
+const shownAnswers = (a: HistoryAnswers, shown: ShownHistory): HistoryAnswers => ({
+  ...a,
+  transferValues: a.transferValues.map(shown.mark),
+  accounts: a.accounts.map((x) => ({ ...x, value: shown.account(x.value) })),
+  ...(a.labels ? { labels: a.labels.map((l) => ({ ...l, variants: l.variants.map(shownLabel) })) } : {}),
+  ...(a.operationKinds
+    ? { operationKinds: a.operationKinds.map((k) => ({ ...k, value: shown.mark(k.value) })) }
+    : {}),
+});
 
 type Open = (purpose: string, sealed: Uint8Array) => Promise<Uint8Array>;
 
@@ -800,9 +817,13 @@ export async function historyViewOf(tx: HistoryTx, open: Open, batchId: string):
   const batch = await tx.findBatch(batchId);
   const parse = batch ? await tx.historyParse(batchId) : null;
   if (!batch || !parse) throw new BatchNotFoundError();
-  const parsed =
+  const shown =
     parse.parseSealed !== null
-      ? decode<HistoryParse>(await open(historyPurpose(parse.batchFileId, parse.parseId), parse.parseSealed))
+      ? shownHistory(
+          decode<HistoryParse>(
+            await open(historyPurpose(parse.batchFileId, parse.parseId), parse.parseSealed),
+          ),
+        )
       : null;
   const answers =
     parse.answersSealed !== null
@@ -810,7 +831,12 @@ export async function historyViewOf(tx: HistoryTx, open: Open, batchId: string):
           await open(answersPurpose(parse.batchFileId, parse.parseId), parse.answersSealed),
         )
       : null;
-  return { batch, parse, parsed, answers };
+  return {
+    batch,
+    parse,
+    parsed: shown?.parsed ?? null,
+    answers: answers && shown ? shownAnswers(answers, shown) : answers,
+  };
 }
 
 /** The engine's suggestion of the values that mark a transfer (FR 5), until the user answers. */
@@ -845,12 +871,12 @@ export async function confirmHistoryFile(
 ): Promise<Handed<HistoryView>> {
   const locked = await tx.lockBatch(batchId);
   if (!locked) throw new BatchNotFoundError();
-  const view = await historyViewOf(tx, ports.open, batchId);
-  const { parse, parsed } = view;
+  const { parse, parsed } = await historyViewOf(tx, ports.open, batchId);
   if (parse.confirmedAt) throw new HistoryConfirmed();
   if (parse.parseId !== input.parseId || locked.state !== "parsed" || !parsed)
     throw new BatchStateErrorFor(locked.state);
   if (parsed.missing.length > 0) throw new HistoryNotReady(parsed.missing);
+  // ENG-05 AC 15: the request speaks the labels only. Translating a raw value would let it test a guessed number.
   const kinds = input.operationKinds ?? [];
   const typeValues = new Set((parsed.operationTypes?.values ?? []).map((v) => v.value));
   kinds.forEach((k, i) => {
@@ -866,7 +892,7 @@ export async function confirmHistoryFile(
   });
   const marked = classifyRows(rows, new Set(transferValues));
   const counts = labelCounts(marked.read);
-  const choices = input.labels ?? [];
+  const choices = (input.labels ?? []).map(shownLabel);
   let action: LabelAction | undefined;
   if (ports.labels) {
     const planned = await ports.labels.plan(counts, choices);

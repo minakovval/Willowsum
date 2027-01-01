@@ -2,7 +2,9 @@ import { Money } from "@willowsum/domain-kernel";
 import {
   MERGE_MOVED_EVENTS,
   mergePlan,
+  openingsByChoice,
   otherEntriesRefusal,
+  type ChoiceOpenings,
   type MergeSide,
   type OpeningChoice,
 } from "../domain/index.ts";
@@ -14,7 +16,8 @@ import { finishPending, nothingSince, type ManageRefusal, type Settled } from ".
 
 export type MergeResult =
   | ManageRefusal
-  | { readonly kind: "opening-choice-required" }
+  /** `choices` — what the kept account's opening balances become with each choice (AC20). */
+  | { readonly kind: "opening-choice-required"; readonly choices: readonly ChoiceOpenings[] }
   /** `handOff` null — the account was merged into this one already (a repeated request; nothing written). */
   | { readonly kind: "merged"; readonly handOff: MergedHandOff | null };
 
@@ -95,7 +98,8 @@ export async function mergeAccounts(
   const keptSide = await sideOf(kept, keptSubs);
   const mergedSide = await sideOf(merged, mergedSubs);
   const plan = mergePlan(keptSide, mergedSide, input.openingBalance);
-  if (plan.kind === "opening-choice-required") return plan;
+  if (plan.kind === "opening-choice-required")
+    return { kind: plan.kind, choices: openingsByChoice(keptSide, mergedSide) };
   if (plan.kind === "invalid") return invalid(plan.field, plan.issue);
   // Owner decision 2026-11-28, 2 а: transfers move with the account. The transactions' ones are module transactions'
   // (its move); a closing's transfer is this module's — onto the kept account, or reversed when it was between the two.

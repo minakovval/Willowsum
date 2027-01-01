@@ -61,7 +61,10 @@ test("BUD-14@main-flows FR 4, FR 6, AC2, AC7: three rules of one category are of
     await page.screenshot({
       path: process.env["WS_SHOT"] ?? "test-results/acc-main-flows-07-merge-1280.png",
     });
-    await dialog.getByRole("button", { name: /^Об'єднати:/ }).click();
+    // One list in the dialog: the button is as wide as its label, not as the group.
+    const merge = dialog.getByRole("button", { name: /^Об'єднати:/ });
+    expect((await merge.boundingBox())!.width).toBeLessThan((await dialog.boundingBox())!.width / 2);
+    await merge.click();
     await expect(page.getByText("Об'єднано 3 правила")).toBeVisible();
     await expect(page.getByText(/Отримувач \/ платник — одне з 3/)).toBeVisible();
     await page.getByRole("button", { name: "Відмінити" }).click();
@@ -95,10 +98,12 @@ test("BUD-14@main-flows scenario 7, AC5: two rules that conflict show both and a
     await page.getByRole("button", { name: "Переглянути" }).click();
     const dialog = page.getByRole("dialog", { name: "Правила, які можна об'єднати" });
     await expect(dialog.getByText("Конфлікт: та сама умова, різні категорії")).toBeVisible();
-    await expect(dialog.getByText(/^№ 1: .*Synthetic Market/)).toBeVisible();
-    await expect(dialog.getByText(/^№ 2: .*Synthetic Market/)).toBeVisible();
+    await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(/Synthetic Market/);
+    await expect(dialog.getByRole("listitem").filter({ hasText: /^№ 1 → Продукти/ })).toBeVisible();
+    await expect(dialog.getByRole("listitem").filter({ hasText: /^№ 2 → Кафе і ресторани/ })).toBeVisible();
     await expect(dialog.getByRole("button", { name: /^Об'єднати:/ })).toHaveCount(0);
-    await dialog.getByRole("button", { name: "Лишити правило № 1, друге видалити" }).click();
+    await expect(dialog.getByText("Друге правило видалимо.")).toBeVisible();
+    await dialog.getByRole("button", { name: "Лишити це правило: № 1, Продукти" }).click();
     await expect(page.getByText("Можна об'єднати: 1 група правил")).toHaveCount(0);
     await expect(page.getByText("1 правило · порядок = пріоритет")).toBeVisible();
     await expect(page.getByRole("cell", { name: "Продукти" })).toBeVisible();
