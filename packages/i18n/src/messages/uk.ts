@@ -2533,12 +2533,12 @@ export const uk = {
   "gallery.amountDisplay.l": "l · символ розміру цифр",
   "gallery.deltaV2.intro":
     "Дизайн v2: колір зміни каже «краще» чи «гірше», а не напрям, у два щаблі: до 10 % включно — світлий, понад 10 % — насичений; без змін — brand.",
-  "gallery.deltaV2.betterSoft": "краще, до 10 %",
-  "gallery.deltaV2.betterStrong": "краще, понад 10 %",
-  "gallery.deltaV2.worseSoft": "гірше, до 10 %",
-  "gallery.deltaV2.worseStrong": "гірше, понад 10 %",
-  "gallery.deltaV2.flat": "без змін",
-  "gallery.deltaV2.liability": "зобов'язання зменшились — це краще",
+  "gallery.deltaV2.betterSoft": "Краще, до 10 %",
+  "gallery.deltaV2.betterStrong": "Краще, понад 10 %",
+  "gallery.deltaV2.worseSoft": "Гірше, до 10 %",
+  "gallery.deltaV2.worseStrong": "Гірше, понад 10 %",
+  "gallery.deltaV2.flat": "Без змін",
+  "gallery.deltaV2.liability": "Зобов'язання зменшились — це краще",
   "gallery.goalProgress.intro":
     "Дизайн v2: смуга цілі — 6 px, колір за шкалою цілі в точці відсотка; та сама смуга для боргу. У списку: вибрана ціль — інформаційне тло і лінія 3 px, «Головна» — плашка з зірочкою.",
   "gallery.goalProgress.goal": "Відпустка",

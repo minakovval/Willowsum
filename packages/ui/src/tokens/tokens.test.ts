@@ -321,7 +321,7 @@ describe("exact DS values", () => {
     expect(css).toContain("--ws-text-heading-1-size: 1.75rem;");
     expect(css).toContain("--ws-text-heading-1-line: 2.125rem;");
     expect(css).toMatch(/\.ws-text-amount-m \{[^}]*tabular-nums/);
-    expect(css).toMatch(/\.ws-text-label \{[^}]*uppercase/);
+    expect(css).not.toMatch(/text-transform/);
   });
 
   it("CMP-07 amount sizes by role: Inter Tight totals 32/40, 24/30, 18/24; Inter rows 14/20 (CMP-07@poc AC9)", () => {

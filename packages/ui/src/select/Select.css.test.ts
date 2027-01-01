@@ -104,7 +104,7 @@ describe("CMP-03@poc Select styles", () => {
     expect(rule(components, ".ws-list-button__value")).toContain("font-weight: 500;");
   });
 
-  it("CMP-03@poc panel: `surface-200`, 1 px `line`, radius 8, `shadow-popover`; a 36 px search field; 11 px group headings in capitals", () => {
+  it("CMP-03@poc panel: `surface-200`, 1 px `line`, radius 8, `shadow-popover`; a 36 px search field; 11 px group headings in sentence case", () => {
     const panel = rule(components, ".ws-dropdown-panel");
     expect(panel).toContain("background: var(--ws-surface-200);");
     expect(panel).toContain("border: 1px solid var(--ws-line);");
@@ -114,7 +114,7 @@ describe("CMP-03@poc Select styles", () => {
     const heading = rule(components, ".ws-select-group-title");
     expect(heading).toContain("font-size: var(--ws-text-badge-size);");
     expect(heading).toContain("font-weight: 600;");
-    expect(heading).toContain("text-transform: uppercase;");
+    expect(heading).not.toMatch(/text-transform|letter-spacing/);
   });
 
   it("CMP-03@poc NFR-08: every text pair is at least 4.5 : 1 and every control and mark at least 3 : 1, both themes", () => {

@@ -57,23 +57,22 @@ describe("DS-08@poc typography", () => {
     );
   });
 
-  it("DS-08@poc AC4: a label is 13/16 px, 500, capitals, tracking +8 %", () => {
+  it("DS-08@poc AC4: a label is 13/16 px, 500, sentence case, normal tracking", () => {
     expect(typeScale.label).toMatchObject({
       size: 13,
       lineHeight: 16,
       weight: 500,
-      tracking: 0.08,
-      uppercase: true,
+      tracking: 0,
     });
     expect(rule(".ws-label")).toMatchObject({
       "font-size": "var(--ws-text-label-size)",
       "line-height": "var(--ws-text-label-line)",
       "font-weight": "var(--ws-text-label-weight)",
       "letter-spacing": "var(--ws-text-label-tracking)",
-      "text-transform": "uppercase",
     });
+    expect(rule(".ws-label")["text-transform"]).toBeUndefined();
     expect(tokensCss).toContain("--ws-text-label-size: 0.8125rem;");
-    expect(tokensCss).toContain("--ws-text-label-tracking: 0.08em;");
+    expect(tokensCss).toContain("--ws-text-label-tracking: 0em;");
   });
 
   it("DS-08@poc AC5: a link inside a paragraph is underlined", () => {

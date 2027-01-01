@@ -1,6 +1,6 @@
 /*
  * CMP-69@ds / UX-09@ds / GRID-00@ds: the application shell. Small notes in sentence case take the `caption` style
- * (13 px); `label` is for capitals only. One form from 1280 px:
+ * (13 px); `label` is for group captions. One form from 1280 px:
  * a header with the sections and a row with the current section's pages under it. No side panel, bottom bar or rail.
  */
 
@@ -599,8 +599,6 @@ button.ws-menu-item {
   font-size: var(--ws-text-badge-size);
   line-height: var(--ws-text-badge-line);
   font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
 }
 
 .ws-menu-add .ws-menu-item {
