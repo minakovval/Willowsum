@@ -47,7 +47,7 @@ export function YearTable({ data, today }: { data: YearData; today: string }) {
     );
 
   const columns: TableColumn[] = [
-    { key: "category", label: t(K("col.category")), width: "14%" },
+    { key: "category", label: t(K("col.category")) },
     ...year.months.map((m): TableColumn => ({ key: m.period, label: month(m.period), type: "amount" })),
     { key: "total", label: t(K("year.col.total")), type: "amount" },
     { key: "plan", label: t(K("year.col.plan")), type: "amount" },
