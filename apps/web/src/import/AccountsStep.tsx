@@ -1,3 +1,4 @@
+import { shortFileName } from "@willowsum/domain-kernel";
 import { formatDate, formatMoney, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
 import {
   Banner,
@@ -428,7 +429,8 @@ export function AccountsStep({ batchId }: { batchId: string }) {
       .filter(Boolean)
       .join(" · ");
     // The file of a row of one file, where the account's name does not already say it.
-    const fileName = r.parts.length === 1 ? step.files.get(r.parts[0]!.fileId)?.name : undefined;
+    const ofFile = r.parts.length === 1 ? step.files.get(r.parts[0]!.fileId)?.name : undefined;
+    const fileName = ofFile && shortFileName(ofFile);
     const file = fileName && name !== fileName && name !== nameFromStem(stemOf(fileName)) ? fileName : "";
     const offeredAccount = proposalLine(r, choice, existing);
     // A period of one day is one date.

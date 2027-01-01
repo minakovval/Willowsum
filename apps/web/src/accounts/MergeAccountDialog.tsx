@@ -5,7 +5,13 @@ import { useAuthApi, type Outcome } from "../auth/api.ts";
 import { useAccounts, type Account } from "./api.ts";
 import type { AccountDetail } from "./card.ts";
 import { maskedNumber, money } from "./format.ts";
-import { fieldIssue, mergeAccount, openingChoicesFor, type OpeningChoice } from "./manage.ts";
+import {
+  fieldIssue,
+  mergeAccount,
+  openingChoicesFor,
+  type OpeningAmounts,
+  type OpeningChoice,
+} from "./manage.ts";
 
 /** «Ощадний ··1180» (canvas PocMoneyMergeAcc): the name with the mask. */
 function accountName(a: Pick<Account, "name" | "number">): string {
@@ -13,7 +19,7 @@ function accountName(a: Pick<Account, "name" | "number">): string {
   return mask ? `${a.name} ${mask}` : a.name;
 }
 
-/** «ПриватБанк · EUR · 18 400,00 €» — the institution, the currencies and the balance in the profile currency. */
+/** «ПриватБанк · EUR · 18 400,00 € зараз» — the institution, the currencies and today's balance in the profile currency. */
 function describe(
   a: Account,
   t: ReturnType<typeof useI18n>["t"],
@@ -22,7 +28,10 @@ function describe(
   return t("accountMerge.row", {
     institution: a.institution?.name ?? "—",
     currencies: a.currencies.map((c) => c.currency).join(", "),
-    balance: a.inProfileCurrency.total ? money(locale, a.inProfileCurrency.total) : "—",
+    // Marked as today's: the question below is about the opening balances.
+    balance: a.inProfileCurrency.total
+      ? t("accountMerge.row.balance", { amount: money(locale, a.inProfileCurrency.total) })
+      : "—",
   });
 }
 
@@ -34,7 +43,8 @@ const supportOf = (o: Exclude<Outcome<unknown>, { ok: true }>) =>
  * duplicate is picked from the active accounts of the same group and kind; the account the card belongs to is kept.
  * The opening balance is the user's choice (owner decision 2026-11-28, «питати користувача»): the question comes when
  * the server answers `ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED` (it alone knows the balances differ), with «manual» (or
- * «kept» for two accounts of one source) chosen. Transfers between the two accounts stop being transfers: the dialog
+ * «kept» for two accounts of one source) chosen; each choice shows the opening balance it leaves, as the
+ * server computed it. Transfers between the two accounts stop being transfers: the dialog
  * says so before and, once the server reports the count, after. Nothing is computed here.
  */
 export function MergeAccountDialog({
@@ -56,6 +66,7 @@ export function MergeAccountDialog({
   const [picked, setPicked] = useState("");
   const [choice, setChoice] = useState<OpeningChoice | null>(null);
   const [askChoice, setAskChoice] = useState(false);
+  const [amounts, setAmounts] = useState<OpeningAmounts>([]);
   const [pickError, setPickError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<{ key: MessageKey; supportId?: string | undefined } | null>(null);
@@ -88,6 +99,7 @@ export function MergeAccountDialog({
     // Another account may have other balances: the question is asked again if it matters.
     setAskChoice(false);
     setChoice(null);
+    setAmounts([]);
   };
 
   const submit = async () => {
@@ -111,7 +123,10 @@ export function MergeAccountDialog({
       const code = o.problem.code;
       if (code === "NOT_FOUND") return onGone();
       if (code === "ACCOUNT_CLOSED") return onMerged();
-      if (code === "ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED") return setAskChoice(true);
+      if (code === "ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED") {
+        setAmounts(o.problem.openingChoices ?? []);
+        return setAskChoice(true);
+      }
       if (code === "ACCOUNT_POSTINGS_PENDING") return setFailure({ key: "accountMerge.error.pending" });
       if (fieldIssue(o, "mergeAccountId") === "other_entries")
         return setFailure({ key: "accountMerge.error.other" });
@@ -208,6 +223,8 @@ export function MergeAccountDialog({
                   type="radio"
                   name={`${groupId}-pick`}
                   checked={picked === a.id}
+                  // Locked while the merge runs: its answer is about the account it was sent for.
+                  disabled={busy}
                   onChange={() => pick(a.id)}
                 />
                 <span className="aclose-option-body">
@@ -224,6 +241,11 @@ export function MergeAccountDialog({
           ) : null}
         </fieldset>
       )}
+      {other ? (
+        <p className="amerge-outcome">
+          {t("accountMerge.outcome", { kept: accountName(account), merged: accountName(other) })}
+        </p>
+      ) : null}
       <p className="abal-note" role="note">
         <Icon name="info" size={16} />
         <span>{t("accountMerge.duplicates")}</span>
@@ -235,25 +257,51 @@ export function MergeAccountDialog({
       {askChoice && other ? (
         <fieldset className="aclose-options">
           <legend className="ws-field-label">{t("accountMerge.opening.question")}</legend>
-          {choices.map((c) => (
-            <div key={c} className="aclose-option" data-checked={chosen === c || undefined}>
-              <label className="aclose-option-head">
-                <input
-                  type="radio"
-                  name={`${choiceId}-opening`}
-                  checked={chosen === c}
-                  onChange={() => setChoice(c)}
-                />
-                <span className="aclose-option-body">
-                  <b>
-                    {t(`accountMerge.opening.${c}`, {
-                      name: c === "kept" ? account.name : other.name,
-                    })}
-                  </b>
-                </span>
-              </label>
-            </div>
-          ))}
+          {choices.map((c) => {
+            const offered = amounts.find((a) => a.choice === c)?.amounts;
+            // «manual» and «import» do not say which of the two accounts they mean: the line under them does.
+            const source =
+              c === "manual" || c === "import" ? [account, other].find((a) => a.source === c) : undefined;
+            const sourceId = `${choiceId}-${c}`;
+            return (
+              <div key={c} className="aclose-option amerge-choice" data-checked={chosen === c || undefined}>
+                <label className="aclose-option-head">
+                  <input
+                    type="radio"
+                    name={`${choiceId}-opening`}
+                    checked={chosen === c}
+                    disabled={busy}
+                    aria-describedby={source ? sourceId : undefined}
+                    onChange={() => setChoice(c)}
+                  />
+                  <span className="aclose-option-body">
+                    <b>
+                      {t(`accountMerge.opening.${c}`, {
+                        name: c === "kept" ? account.name : other.name,
+                      })}
+                    </b>
+                  </span>
+                  {offered ? (
+                    <>
+                      {" "}
+                      <span className="amerge-amounts">
+                        {offered.map((a) => (
+                          <span key={a.currency} className="amerge-amount">
+                            {money(locale, a)}
+                          </span>
+                        ))}
+                      </span>
+                    </>
+                  ) : null}
+                </label>
+                {source ? (
+                  <span id={sourceId} className="ws-muted amerge-source">
+                    {accountName(source)}
+                  </span>
+                ) : null}
+              </div>
+            );
+          })}
         </fieldset>
       ) : null}
     </Dialog>

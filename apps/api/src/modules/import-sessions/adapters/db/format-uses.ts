@@ -1,3 +1,4 @@
+import { shortFileName } from "@willowsum/domain-kernel";
 import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
 import type { AppliedUse, FormatUse, FormatUsesTx } from "../../application/index.ts";
 import type { BatchState } from "../../domain/index.ts";
@@ -37,7 +38,7 @@ const applied = (r: AppliedRow): AppliedUse => ({
   applying: r.in_progress,
   appliedAt: r.applied_at,
   createdBy: r.created_by,
-  fileName: r.file_name,
+  fileName: shortFileName(r.file_name),
   counts: r.counts,
 });
 

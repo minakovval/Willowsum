@@ -3472,6 +3472,9 @@ export const uk = {
   "accountMerge.closeLabel": "Закрити",
   "accountMerge.pick": "Рахунок, з яким об’єднати",
   "accountMerge.row": "{institution} · {currencies} · {balance}",
+  "accountMerge.row.balance": "{amount} зараз",
+  "accountMerge.outcome":
+    "Лишиться «{kept}», а «{merged}» зникне зі списку рахунків. Скасувати об’єднання не можна.",
   "accountMerge.none": "Немає іншого активного рахунку тієї ж групи й типу.",
   "accountMerge.none.instead":
     "Якщо цей рахунок вам не потрібен, закрийте цей діалог і виберіть «Закрити рахунок» у меню «…».",
