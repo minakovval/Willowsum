@@ -39,6 +39,7 @@ import {
   type DirectionChoice,
   type DirectionInput,
 } from "../direction/decide.ts";
+import { isTypeWord } from "../direction/type-words.ts";
 import { sideOfBalanceMark, sideOfHeader, sideOfWord, type Side } from "../direction/words.ts";
 import type { ColumnFacts } from "../facts/columns.ts";
 import type { TableLayout } from "../layout.ts";
@@ -1284,8 +1285,9 @@ function directionOf(context: Context, chosen: Chosen, withEnds = true): Directi
 }
 
 /**
- * FR 5: a column mostly of marks of a side («D», «CR.»), or one of short single words that has a word of a side or only
- * two repeating words, may say which rows are money out: with such a column the signs do not close the direction.
+ * FR 5: a column mostly of marks of a side («D», «CR.») or of words of a type, or one of short single words that has a
+ * word of a side or only two repeating words, may say which rows are money out: with such a column the signs do not
+ * close the direction.
  */
 function mayHaveTypeColumn({ input, table }: Context, read: Read): boolean {
   if (read.direction.rows.some((row) => row.type !== null)) return true;
@@ -1293,6 +1295,9 @@ function mayHaveTypeColumn({ input, table }: Context, read: Read): boolean {
     const marks = read.operations.flatMap((record) => input.cells[record.index]![column]?.trim() || []);
     const sided = marks.filter((mark) => sideOfBalanceMark(mark) !== null).length;
     if (sided > 0 && 2 * sided >= marks.length) return true;
+    // Words of a type («Payment», «Deposit», «Fee»), however many: signed sums leave such a column without a role.
+    const types = marks.filter(isTypeWord);
+    if (new Set(types).size > 1 && 2 * types.length >= marks.length) return true;
     if (!marks.every((mark) => mark.length <= 12 && !/\s|\p{N}/u.test(mark))) return false;
     const two = new Set(marks).size === 2 && marks.length > 2;
     return two || marks.some((mark) => sideOfWord(mark) !== null);

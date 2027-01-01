@@ -104,6 +104,11 @@ describe("ENG-03@engine FR 5: one column with both signs on a money account", ()
     { name: "marks D and C", words: ["D", "D", "C", "D"] },
     { name: "words nobody reads", words: ["Оплата", "Оплата", "Поповнення", "Оплата"] },
     { name: "words read only in part", words: ["Debit", "Abc", "Credit", "Xyz"] },
+    { name: "marks D and C beside a phrase", words: ["D", "D", "C", "Monthly plan charge"] },
+    { name: "one word of a side among others", words: ["Debit", "Abc", "Bcd", "Cde"] },
+    { name: "three types", words: ["Оплата", "Оплата", "Поповнення", "Комісія"] },
+    { name: "three types in English", words: ["Payment", "Payment", "Deposit", "Fee"] },
+    { name: "types and a phrase", words: ["Payment", "Fee", "Deposit", "Monthly plan charge"] },
   ])("ENG-05@engine FR 7: a type column, $name: the question stays", ({ words }) => {
     const lines = ["10.00", "5.00", "-100.00", "20.00"].map(
       (amount, i) => `2026-06-${13 + i};Item ${i};${words[i]};${amount}`,

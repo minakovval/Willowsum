@@ -16,7 +16,7 @@ const lines = Array.from({ length: TABLES }, (_, i) => [
   "",
 ]).flat();
 
-async function searched(find: NonNullable<NewEnginePorts["accountMemory"]>["find"]) {
+async function searched(find: NonNullable<NewEnginePorts["accountMemory"]>["find"], tables = {}) {
   const memoryFailed = vi.fn();
   const ports: NewEnginePorts = {
     newEngine: async () => true,
@@ -36,10 +36,10 @@ async function searched(find: NonNullable<NewEnginePorts["accountMemory"]>["find
     old: { events: { events: [], country: null }, checks: { flags: [] } } as never,
   };
   const tx = { decisions: async () => [], previousStatement: async () => null };
-  const answer = await readAnew(tx, ports, file, async () => ({ accounts: { split: "one" } }));
+  const answer = await readAnew(tx, ports, file, async () => ({ accounts: { split: "one" }, tables }));
   if (!answer || !("made" in answer)) throw new Error("no statement");
   expect(answer.made.engine.tables).toHaveLength(TABLES);
-  return memoryFailed;
+  return { memoryFailed, engine: answer.made.engine };
 }
 
 it("ENG-09@engine FR 3: many tables of different looks ask memory a bounded number of times", async () => {
@@ -50,8 +50,19 @@ it("ENG-09@engine FR 3: many tables of different looks ask memory a bounded numb
 });
 
 it("ENG-09@engine FR 3: a memory that cannot be read is not asked again for every table", async () => {
-  const memoryFailed = await searched(async () => {
+  const { memoryFailed } = await searched(async () => {
     throw new Error("no key");
   });
   expect(memoryFailed.mock.calls.length).toBeLessThanOrEqual(5);
+});
+
+it("ENG-09@engine FR 4: tables memory was not searched for keep the question of the sign", async () => {
+  const sumTold = Array.from({ length: TABLES }, (_, i) => [
+    String(1 + lines.indexOf(`Date;Description;Amount;H${i}`)),
+    { roles: { amount: 2, balance: null } },
+  ]);
+  const { engine } = await searched(async () => null, Object.fromEntries(sumTold));
+  expect(engine.rejected).toEqual([]);
+  expect(engine.tables.filter(({ bySign }) => bySign)).toEqual([]);
+  expect(engine.open.filter(({ field }) => field === "direction")).toHaveLength(TABLES);
 });
