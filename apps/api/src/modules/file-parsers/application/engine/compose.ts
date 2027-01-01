@@ -29,7 +29,7 @@ import {
   looksUnsplit,
   printedPeriod,
   type FormatSigns,
-  mentionsBalance,
+  namesBalance,
   wordingOf,
   rowsOfTwoSums,
 } from "../../domain/engine/index.ts";
@@ -171,10 +171,12 @@ export function compose(
   // say that the signs are reversed: no check holds it against them, so the direction is asked about.
   const filled = (record: number) => !!cells[record]?.some((cell) => /\p{Nd}/u.test(cell));
   const besideBalance = outside.some(
-    (record) => cells[record]!.some(mentionsBalance) && (filled(record) || filled(record + 1)),
+    (record) =>
+      cells[record]!.some(namesBalance) &&
+      range(record, record + 4).some((near) => !inTable.has(near) && filled(near)),
   );
   const headed = tables.map(({ headerRecords }) =>
-    headerRecords.some((record) => cells[record]!.some(mentionsBalance)),
+    headerRecords.some((record) => cells[record]!.some(namesBalance)),
   );
   const headedCount = headed.filter(Boolean).length;
   let signsClose = !input.askSigns && !besideBalance;

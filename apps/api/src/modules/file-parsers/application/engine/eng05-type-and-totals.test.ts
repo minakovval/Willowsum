@@ -33,6 +33,13 @@ describe("ENG-05@engine FR 7: a type column in words the engine does not know", 
       "Тип операції",
       ["Перерахування", "Перерахування", "Зарахування", "Списання", "Зарахування"],
     ],
+    [
+      "another order of words",
+      "Type of transaction",
+      ["Direct debit", "Standing order", "Money in", "Direct debit", "Money in"],
+    ],
+    ["a short name", "Txn type", ["Direct debit", "Standing order", "Money in", "Direct debit", "Money in"]],
+    ["a colon", "Type:", ["Direct debit", "Standing order", "Money in", "Direct debit", "Money in"]],
     ["codes", "Transaction type", ["1", "1", "2", "1", "2"]],
     [
       "two phrases under another name",

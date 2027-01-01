@@ -37,6 +37,14 @@ describe("ENG-05@engine FR 7: a printed balance not proven with the signs", () =
       "in Ukrainian",
       ["Рахунок;Залишок на початок;Залишок на кінець", "Main;1000.00;995.00", HEADER, ...ROWS],
     ],
+    [
+      "with a line of currencies between the names and the figures",
+      ["Account;Opening balance;Closing balance", "No;EUR;EUR", "Main;1000.00;995.00", HEADER, ...ROWS],
+    ],
+    ["named «from» and «to»", ["Account;Balance from;Balance to", "Main;1000.00;995.00", HEADER, ...ROWS]],
+    ["a plain balance", ["Balance: 995.00", HEADER, ...ROWS]],
+    ["an available balance", ["Available balance;995.00", HEADER, ...ROWS]],
+    ["a plain balance under its name", ["Рахунок;Залишок", "Main;995.00", HEADER, ...ROWS]],
     ["both in one cell", ["Opening balance: 1000.00 Closing balance: 995.00", HEADER, ...ROWS]],
     [
       "with the account in the label",

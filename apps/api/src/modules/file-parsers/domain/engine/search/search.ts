@@ -47,7 +47,7 @@ import { buildLedger, NothingToImportError, type OpenChoice, type RecordLedger }
 import { numberQuestion, numberReader, readNumberCell, type NumberColumn } from "../numbers/column.ts";
 import type { DecimalMark } from "../numbers/parse.ts";
 import { layoutOf, type FoundTable } from "../table/find.ts";
-import { mentionsBalance } from "../table/totals.ts";
+import { namesBalance } from "../table/totals.ts";
 import { columnRules } from "./column-rules.ts";
 import {
   breakOf,
@@ -1287,7 +1287,7 @@ function directionOf(context: Context, chosen: Chosen, withEnds = true): Directi
 
 /** A header that names the type or the side of an operation, and not the type of a card or an account. */
 const TYPE_HEADER =
-  /^\s*(?:(?:transaction|operation|payment|entry|booking)\s+)?(?:type|code|direction)\s*$|^\s*(?:тип|вид|код|напрям|напрямок)(?:\s+(?:операції|транзакції|платежу|проведення))?\s*$|^\s*(?:dr|debit)\s*\/\s*(?:cr|credit)\s*$|^\s*(?:дебет|дт)\s*\/\s*(?:кредит|кт)\s*$/iu;
+  /^\s*(?:(?:transaction|operation|payment|entry|booking|trans\.?|txn)\s+)?(?:type|code|direction)\s*(?::\s*)?$|^\s*type\s+of\s+(?:transaction|operation|payment|entry)\s*$|^\s*(?:тип|вид|код|напрям|напрямок)(?:\s+(?:операції|транзакції|платежу|проведення))?\s*$|^\s*(?:dr|debit)\s*\/\s*(?:cr|credit)\s*$|^\s*(?:дебет|дт)\s*\/\s*(?:кредит|кт)\s*$/iu;
 
 /**
  * FR 5: a column mostly of marks of a side («D», «CR.») or of words of a type, or one of short single words that has a
@@ -1325,8 +1325,7 @@ function uncheckedBalance({ input, table, figureLines }: Context, { set, operati
   const counted = new Set(operations.map(({ index }) => index));
   const told = table.data.some(
     (record) =>
-      !counted.has(record) &&
-      table.texts.some((column) => mentionsBalance(input.cells[record]![column] ?? "")),
+      !counted.has(record) && table.texts.some((column) => namesBalance(input.cells[record]![column] ?? "")),
   );
   const lines = figureLines.some(
     ({ kind }) => kind === "opening" || kind === "closing" || kind === "balanceOn",
