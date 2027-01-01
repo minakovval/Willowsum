@@ -24,6 +24,7 @@ import { NotFoundPage } from "./pages/NotFoundPage.tsx";
 import { ImportPage } from "./importTemplates/TemplatesPage.tsx";
 import { ChildPage, SectionPage } from "./pages/SectionPage.tsx";
 import { NewRecurringPaymentPage } from "./recurring/NewRecurringPaymentPage.tsx";
+import { EditRecurringPaymentPage } from "./recurring/EditRecurringPaymentPage.tsx";
 import { RecurringPage } from "./recurring/RecurringPage.tsx";
 import { ProfileProvider } from "./settings/ProfileProvider.tsx";
 import { ProfilePage } from "./settings/ProfilePage.tsx";
@@ -160,6 +161,7 @@ function appPage(route: Exclude<Route, { kind: "gallery" }>) {
       // BUD-08@PoC b): S-134 «Грошовий потік».
       if (route.child.id === "budgetFlow") return <FlowPage />;
       if (route.child.id === "newRecurring") return <NewRecurringPaymentPage child={route.child} />;
+      if (route.child.id === "editRecurring") return <EditRecurringPaymentPage child={route.child} />;
       // FIN-03@PoC d): S-047 «Деталь транзакції».
       if (route.child.id === "transaction") return <TransactionDetailPage />;
       if (route.child.id === "transactionHistory") return <TransactionHistoryPage />;
