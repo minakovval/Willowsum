@@ -154,7 +154,7 @@ const target = () => path.join(root, `dir-${n}`);
 const plenty = () => ({ bavail: 1e9, bsize: 4096 });
 const get = (fake, more) => download({ dir: target(), release, fetch: fake.fetch, log: () => {}, statfs: plenty, ...more });
 
-test('BUD-14: download takes index.json first, then Ukraine, the EU and Britain, Switzerland, the rest', async () => {
+test('BUD-14@main-flows AC24: download takes index.json first, then Ukraine, the EU and Britain, Switzerland, the rest', async () => {
   assert.deepEqual(order(['US', 'CH', 'JP', 'GB', 'MC', 'DE', 'UA', 'NO']), ['UA', 'DE', 'GB', 'NO', 'CH', 'MC', 'JP', 'US']);
   const fake = fakeFetch();
   await get(fake);
@@ -165,7 +165,7 @@ test('BUD-14: download takes index.json first, then Ukraine, the EU and Britain,
   assert.deepEqual(again.asked, []);
 });
 
-test('BUD-14: download keeps nothing of a file that is longer or has another checksum, takes the others, and resumes next time', async () => {
+test('BUD-14@main-flows AC24: download keeps nothing of a file that is longer or has another checksum, takes the others, and resumes next time', async () => {
   const good = fs.readFileSync(path.join(out, 'UA.places'));
   const changed = Buffer.from(good);
   changed[changed.length - 1] ^= 1;
@@ -179,7 +179,7 @@ test('BUD-14: download keeps nothing of a file that is longer or has another che
   assert.deepEqual(fake.asked, ['UA.places']);
 });
 
-test('BUD-14: download refuses another index.json, and offline it gives up after three files in a row', async () => {
+test('BUD-14@main-flows AC24: download refuses another index.json, and offline it gives up after three files in a row', async () => {
   await assert.rejects(get(fakeFetch({ 'index.json': Buffer.from('{}') })), /index\.json/);
   assert.deepEqual(fs.readdirSync(target()), []);
   const down = new Error('offline');
