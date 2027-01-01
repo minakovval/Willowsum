@@ -280,8 +280,9 @@ install -d -m 0755 /etc/willowsum
 for f in willowsum-fetch-release.service willowsum-fetch-release.timer; do write_if_changed "/etc/systemd/system/$f" <"$here/$f"; done
 systemctl daemon-reload
 systemctl enable --now willowsum-fetch-release.timer >/dev/null 2>&1
-# The Run Command delivery of before (ADR-0016 variant (б)) is gone, its sudoers rules with it.
+# The Run Command delivery and drill start of before (ADR-0016 variant (б)) are gone, their sudoers rules with them.
 rm -f /etc/sudoers.d/willowsum-deploy
+rm -f /etc/sudoers.d/willowsum-restore-drill
 if id -u ocarun >/dev/null 2>&1; then
   if id -nG ocarun | tr ' ' '\n' | grep -qx docker; then log "removing ocarun from the docker group"; gpasswd -d ocarun docker >/dev/null; fi
   if sudo -l -U ocarun 2>/dev/null | grep -qE 'NOPASSWD: *ALL|\(ALL( : ALL)?\) *ALL'; then

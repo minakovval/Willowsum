@@ -17,6 +17,21 @@ const DRILL = path.join(DIR, 'restore-drill');
 const IMAGE = `xx.ocir.io/ns/willowsum/api@sha256:${'a'.repeat(64)}`;
 const NOW = 1_800_000_000;
 
+// Signals every process of the session that `leader` started, as systemd signals every process of a unit: `timeout`
+// makes a process group of its own, which a signal to the group of the script does not reach.
+function stopService(leader) {
+  const pids = fs.readdirSync('/proc').filter((n) => /^\d+$/.test(n)).map(Number).sort((a, b) => a - b);
+  for (const pid of pids) {
+    try {
+      const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+      // after the name in brackets: state, ppid, process group, session
+      if (Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[3]) === leader) process.kill(pid, 'SIGTERM');
+    } catch (e) {
+      if (e.code !== 'ENOENT' && e.code !== 'ESRCH') throw e; // the process has ended meanwhile
+    }
+  }
+}
+
 const RCLONE = `#!/usr/bin/env bash
 echo "RCLONE $*" >>"$FAKE_LOG"
 [ "\${FAKE_RCLONE_FAIL:-0}" = 1 ] && exit 1
@@ -83,12 +98,15 @@ function sandbox({ enabled = '1', image = IMAGE } = {}) {
     ...extra,
   });
   const run = (extra = {}) => spawnSync('bash', [DRILL], { encoding: 'utf8', env: env(extra) });
-  // in its own process group, so that it can be stopped as systemd stops a unit
+  // in its own session, so that it can be stopped as systemd stops a unit
   const start = (extra) => spawn('bash', [DRILL], { detached: true, stdio: 'ignore', env: env(extra) });
   const log = () => (fs.existsSync(path.join(root, 'log')) ? fs.readFileSync(path.join(root, 'log'), 'utf8').trim().split('\n') : []);
   const left = () => fs.readdirSync(path.join(root, 'state')).filter((n) => n.startsWith('drill-'));
   const last = () => fs.readFileSync(path.join(root, 'state/last-result'), 'utf8').trim();
-  return { root, w, run, start, log, left, last };
+  // while another process holds the drill's lock, as a drill that is running now does
+  const runLocked = (extra = {}) =>
+    spawnSync('flock', [path.join(root, 'state/drill.lock'), 'bash', DRILL], { encoding: 'utf8', env: env(extra) });
+  return { root, w, run, runLocked, start, log, left, last };
 }
 
 test('CICD-07@cloud FR 3: a good drill restores the latest copy, checks the ledger and writes the actual RPO and RTO', () => {
@@ -182,6 +200,38 @@ test('CICD-07@cloud FR 3: without WS_DRILL_IMAGE the drill is switched off: exit
   assert.ok(!fs.existsSync(path.join(s.root, 'state/last-result')));
 });
 
+test('CICD-07@cloud FR 3: switched off, the leftovers of an earlier killed drill are still destroyed', () => {
+  const s = sandbox({ image: '' });
+  const old = path.join(s.root, 'state/drill-old');
+  fs.mkdirSync(old, { recursive: true });
+  const t = new Date((NOW - 48 * 3600) * 1000);
+  fs.utimesSync(old, t, t);
+  const r = s.run();
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /switched off/);
+  assert.deepEqual(s.left(), []);
+  assert.deepEqual(s.log(), ['DOCKER rm -f willowsum-drill-old', 'DOCKER ps -aq --filter name=willowsum-drill-old', 'ALERT drill=2880']);
+  assert.ok(!fs.existsSync(path.join(s.root, 'state/last-result')));
+});
+
+test('CICD-07@cloud FR 3: switched off, the folder of a drill that is running now is kept', () => {
+  const s = sandbox({ image: '' });
+  fs.mkdirSync(path.join(s.root, 'state/drill-running'), { recursive: true });
+  const r = s.runLocked();
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /another drill is running/);
+  assert.deepEqual(s.left(), ['drill-running']);
+  assert.deepEqual(s.log(), []);
+});
+
+test('CICD-07@cloud FR 3: the unit gives a stopped drill more time than the limits of its clean-up', () => {
+  const finish = code(read('restore-drill')).match(/^finish\(\) \{$[\s\S]*?^\}$/m)[0];
+  const limits = [...finish.matchAll(/timeout -k (\d+) (\d+) /g)].map(([, k, t]) => Number(k) + Number(t));
+  assert.ok(limits.length > 0);
+  const [, min] = read('willowsum-restore-drill.service').match(/^TimeoutStopSec=(\d+)min$/m) ?? [];
+  assert.ok(Number(min) * 60 > limits.reduce((a, b) => a + b, 0));
+});
+
 test('CICD-07@cloud FR 3: a drill stopped by the time limit of its unit is a failed one: cleaned up, with its letter', async () => {
   const s = sandbox();
   const child = s.start({ FAKE_RESTORE_SLEEP: '30' });
@@ -189,8 +239,10 @@ test('CICD-07@cloud FR 3: a drill stopped by the time limit of its unit is a fai
   const vol = path.join(s.root, 'vol');
   for (let i = 0; i < 300 && !fs.existsSync(vol); i += 1) await new Promise((r) => setTimeout(r, 50));
   assert.ok(fs.existsSync(vol), 'the container has started');
-  process.kill(-child.pid, 'SIGTERM');
+  const stopped = Date.now();
+  stopService(child.pid);
   assert.equal(await done, 143);
+  assert.ok(Date.now() - stopped < 20_000, 'the stop ends the container call, it is not waited out');
   assert.deepEqual(s.left(), []);
   assert.deepEqual(s.log().filter((l) => l.startsWith('ALERT')), ['ALERT drillfail=restore']);
 });
