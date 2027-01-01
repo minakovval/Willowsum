@@ -44,6 +44,8 @@ export {
   reconcileStatement,
   rollbackStatement,
   statementAdjustment,
+  statementState,
+  type StatementState,
   reopenAccount,
   updateBalance,
   setOpeningBalance,

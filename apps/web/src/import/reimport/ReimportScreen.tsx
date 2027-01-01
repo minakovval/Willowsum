@@ -23,6 +23,7 @@ import {
   type Pill,
   type ShownRow,
 } from "./reimportModel.ts";
+import { useComparedAccounts } from "./useComparedAccounts.ts";
 
 /** The most decisions one apply takes (the server's ceiling); more is refused here, nothing is sent. */
 export const DECISIONS_MAX = 500;
@@ -104,6 +105,7 @@ export function ReimportScreen(props: {
     return base;
   }, [state, picked]);
 
+  const compared = useComparedAccounts([accountId]);
   const apply = useCallback(async () => {
     if (state.kind !== "ready" || busy) return;
     const decisions = decisionsOf(state.shown, choices);
@@ -164,6 +166,8 @@ export function ReimportScreen(props: {
         busy={busy}
         onApply={() => void apply()}
         applyError={applyError}
+        written={applied !== null}
+        accounts={compared}
       />
     </>
   );

@@ -1,7 +1,8 @@
 /* BUD-16@PoC b), S-133 «Тренд»: the filter row, the chart card and the table card; tokens only. */
+/* GRID-00: one step between cards, the grid gutter. */
 .trend {
   display: grid;
-  gap: var(--ws-space-4);
+  gap: var(--ws-gutter);
 }
 
 .trend-head {
@@ -58,4 +59,10 @@
 
 .trend-filter .ws-select-box {
   max-width: 24rem;
+}
+
+/* The card is the frame: the table inside it has none of its own; it still scrolls inside its box. */
+.trend-card .ws-dtable-frame {
+  border: 0;
+  border-radius: 0;
 }

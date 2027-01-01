@@ -1485,7 +1485,7 @@ describe("IMP-04@main-flows FR 4 — a re-imported table's «Взяти» and «
     },
   };
 
-  it("IMP-04@main-flows FR 4: the changed row's default «З таблиці» and the person's «Прибрати» are sent once, then the batch is applied", async () => {
+  it("IMP-04@main-flows FR 4: the changed row's default «Як у таблиці» and the person's «Прибрати» are sent once, then the batch is applied", async () => {
     holdPicks(BATCH, F1, new Map([["missing:00000000-0000-4000-8000-0000000000a3", "remove"]]));
     const { client, calls } = api({
       [`GET /v1/import/batches/${BATCH}/files/${F1}/comparison`]: () => COMPARED,

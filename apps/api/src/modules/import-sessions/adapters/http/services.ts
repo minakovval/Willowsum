@@ -224,6 +224,7 @@ export interface ApplyServices {
       | "removeImportedAccount"
       | "removeImportedWallet"
       | "openingBalanceOf"
+      | "statementState"
       | "walletCurrencies"
       | "walletsKept"
     >;

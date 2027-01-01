@@ -169,9 +169,9 @@ describe("BUD-05@poc c) S-136 «Цілі», S-137 card: the list and the card of
     ).toBeNull();
   });
 
-  it("GRID-04@poc EC2: without goals the list region keeps the empty state «Додайте першу ціль» (#541)", async () => {
+  it("GRID-04@poc EC2: without goals the list region keeps the empty state «Цілей ще немає» (#541)", async () => {
     open(api([]));
-    expect(await screen.findByRole("heading", { level: 2, name: "Додайте першу ціль" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "Цілей ще немає" })).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Список цілей" })).toBeNull();
   });
 
@@ -500,7 +500,7 @@ describe("BUD-05@poc FR 4, FR 6, FR 13: the card", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Закрити без витрати" }));
     const dialog = await screen.findByRole("dialog", { name: "Закрити без витрати «Ноутбук для Соні»?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Закрити без витрати" }));
-    expect(await screen.findByRole("heading", { level: 2, name: "Додайте першу ціль" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "Цілей ще немає" })).toBeTruthy();
     expect(fake.calls.some((c) => c.method === "POST" && c.path === `/v1/goals/${GOAL_C}/close`)).toBe(true);
   });
 

@@ -1,4 +1,4 @@
-import { act, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { formatDate } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { colors } from "@willowsum/ui";
@@ -1072,6 +1072,30 @@ describe("BUD-21@poc i) S-301 states", () => {
     ).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Завантажити файл історії" }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("region", { name: "Панель вибору" })).toBeNull();
+  });
+
+  it("BUD-21@poc FR 21: «Завантажити файл історії» is on the screen once — in the empty state itself, else in the header", async () => {
+    const uploads = () => screen.getAllByRole("button", { name: "Завантажити файл історії" });
+    const inHeader = () =>
+      within(screen.getByRole("heading", { level: 1 }).closest(".sug-head")!).queryByRole("button", {
+        name: "Завантажити файл історії",
+      });
+    open(fake({ [DERIVATIONS]: { status: 200, body: { items: [], pending: 0 } } }));
+    expect(await screen.findByText("Пропозицій немає")).toBeTruthy();
+    expect(uploads()).toHaveLength(1);
+    expect(inHeader()).toBeNull();
+    cleanup();
+    // A read file that gave no suggestion: the empty state has the action, «Видалити файл» stays in the header.
+    open(fake(serve([])));
+    expect(await screen.findByText("Пропозицій немає")).toBeTruthy();
+    expect(uploads()).toHaveLength(1);
+    expect(inHeader()).toBeNull();
+    expect(screen.getByRole("button", { name: "Видалити файл" })).toBeTruthy();
+    cleanup();
+    open(fake(serve([suggestion(1)])));
+    expect(await screen.findByRole("group", { name: /Щоденне › Продукти/ })).toBeTruthy();
+    expect(uploads()).toHaveLength(1);
+    expect(inHeader()).toBeTruthy();
   });
 
   it("BUD-21@poc FR 21 (too few rows): a derivation with no suggestion for a short file says how many rows a suggestion needs", async () => {

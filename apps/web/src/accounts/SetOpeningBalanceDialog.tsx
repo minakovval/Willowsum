@@ -90,6 +90,7 @@ export function SetOpeningBalanceDialog({
       open
       onClose={onCancel}
       title={t("accountOpening.title")}
+      closeLabel={t("shell.close")}
       align="start"
       actions={[
         { label: t("accountOpening.cancel"), onClick: onCancel },

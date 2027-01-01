@@ -10,6 +10,7 @@ import type {
   RoleSet,
   StateMeaning,
 } from "../../domain/engine/index.ts";
+import type { Looks } from "../../domain/engine/status/looks.ts";
 
 export interface EngineAccount {
   readonly id: string;
@@ -255,6 +256,8 @@ export interface EngineGroup {
   }[];
   /** IMP-17@engine FR 4, as `GroupStatus.breaks`; absent in an older sealed reading. */
   readonly breaks?: Breaks;
+  /** As `GroupStatus.looks`; absent in an older sealed reading. */
+  readonly looks?: Looks;
 }
 
 export interface EngineStatus {

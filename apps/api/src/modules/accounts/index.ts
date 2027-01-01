@@ -39,6 +39,8 @@ import {
   removeImportedWallet,
   walletsKeptByAccounts,
   statementAdjustment,
+  statementState,
+  type StatementState,
   settlePending,
   type HandOffDeps,
   type LoanInterest,
@@ -834,6 +836,8 @@ export interface ImportedAccountRollback {
    * rows add); null — no such account in the space. Read only.
    */
   walletCurrencies(householdId: string, accountId: string): Promise<readonly string[] | null>;
+  /** IMP-17@engine: the account's latest date in one currency, for a balance the import sets by itself. Read only. */
+  statementState(householdId: string, accountId: string, currency: string): Promise<StatementState | null>;
 }
 
 /** `db` is the accounts module's own database; `services` the same as the routes'. */
@@ -842,6 +846,12 @@ export function createImportedAccountRollback(
   services: AccountsServices,
 ): ImportedAccountRollback {
   return {
+    async statementState(householdId, accountId, currency) {
+      const deps = await withTodayOnce(services.deps, householdId);
+      return db.inHousehold(householdId, (q) =>
+        statementState(deps, accountsTx(q), householdId, accountId, currency),
+      );
+    },
     async openingBalanceOf(householdId, accountId, currency) {
       const deps = await withTodayOnce(services.deps, householdId);
       return db.inHousehold(householdId, (q) =>

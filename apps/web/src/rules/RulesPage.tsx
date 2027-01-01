@@ -7,11 +7,12 @@ import {
   ConfirmDialog,
   Field,
   Icon,
-  IconButton,
+  MoreActions,
   Skeleton,
   Link,
   ErrorState,
   EmptyState,
+  type MenuItem,
 } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { IMPORT_WIZARD_PATH, childPath } from "../routing/routes.ts";
@@ -28,9 +29,9 @@ import { AppToast } from "../toast/AppToast.tsx";
 /**
  * S-197 «Гроші › Транзакції › Правила» (BUD-14@PoC c), FR 4, 8, 10, 11, 15; canvas PocMoneyRules and its «Тексти»
  * board PocMoneyRulesTexts), the panel of the tab «Правила» of «Транзакції» (UX-09 № 32): the rules in priority
- * order — «#», «Умова», «Категорія», «Застосовано», «Увімкнено», the pencil «Змінити правило» (S-198) and
- * «Видалити» — a search, «Нове правило», and the order by the handle or by «Вище» / «Нижче». The server decides
- * everything (it applies the first matching rule, keeps the order, writes the audit); the screen holds no money
+ * order — «#», «Умова», «Категорія», «Застосовано», «Увімкнено» and «Ще дії» («Вище», «Нижче», «Змінити правило»
+ * (S-198), «Видалити»; CMP-61@PoC AC11) — a search, «Нове правило», and the order by the handle or by the menu. The
+ * server decides everything (it applies the first matching rule, keeps the order, writes the audit); the screen holds no money
  * logic. The heading and the tabs are the page header of «Транзакції».
  */
 export function RulesPanel({ onUploadOffered }: { onUploadOffered: (offered: boolean) => void }) {
@@ -118,8 +119,8 @@ function RulesBody({
   const [applying, setApplying] = useState(false);
   const dragged = useRef<string | null>(null);
   // WCAG 2.4.3: after «Вище» / «Нижче» the table is read again and React may re-insert the focused row, which drops
-  // the focus to the page; the same button of the same rule gets it back (the other one at the first or last place).
-  const refocus = useRef<{ id: string; dir: "up" | "down" } | null>(null);
+  // the focus to the page; «Ще дії» of the same rule, where the menu was opened, gets it back.
+  const refocus = useRef<string | null>(null);
 
   // BUD-21@main-flows FR 11: while the acceptance's toast tells its run, the bar does not say it a second time.
   const accepted = useAcceptedNotice();
@@ -156,7 +157,7 @@ function RulesBody({
 
   const move = (rule: Rule, position: number, keepFocus = false) => {
     if (position < 1 || position > list.length || position === rule.position) return;
-    refocus.current = keepFocus ? { id: rule.id, dir: position < rule.position ? "up" : "down" } : null;
+    refocus.current = keepFocus ? rule.id : null;
     void act(() =>
       outcome(
         api.POST("/v1/category-rules/{ruleId}/move", {
@@ -167,17 +168,14 @@ function RulesBody({
     );
   };
   useLayoutEffect(() => {
-    const want = refocus.current;
-    if (!want) return;
+    const id = refocus.current;
+    if (!id) return;
     refocus.current = null;
-    const row = document.getElementById(`rule-${want.id}`);
-    const named = (key: "rules.up" | "rules.down") =>
-      row?.querySelector<HTMLElement>(`button[aria-label="${t(key)}"]`) ?? null;
-    const [first, other] =
-      want.dir === "up" ? (["rules.up", "rules.down"] as const) : (["rules.down", "rules.up"] as const);
-    const button = named(first);
-    (button?.getAttribute("aria-disabled") === "true" ? named(other) : button)?.focus();
-  }, [rules, t]);
+    document
+      .getElementById(`rule-${id}`)
+      ?.querySelector<HTMLElement>('button[aria-haspopup="menu"]')
+      ?.focus();
+  }, [rules]);
 
   // BUD-14@PoC FR 7, AC6, AC15: «Відмінити» stays for 7 days, so the newest run that still runs or can be undone is
   // read when the page opens (the server's 20 newest), not only the run this page started.
@@ -484,6 +482,24 @@ function RuleRow({
       : []),
     ...(rule.enabled ? [] : [t("rules.disabled")]),
   ];
+  const actions: MenuItem[] = [
+    {
+      id: "up",
+      label: t("rules.up"),
+      icon: "chevron-up",
+      disabled: rule.position === 1 || busy,
+      onSelect: () => onMove(rule.position - 1),
+    },
+    {
+      id: "down",
+      label: t("rules.down"),
+      icon: "chevron-down",
+      disabled: rule.position === last || busy,
+      onSelect: () => onMove(rule.position + 1),
+    },
+    { id: "edit", label: t("rules.edit"), icon: "edit", onSelect: onEdit },
+    { id: "delete", label: t("rules.delete"), icon: "trash", danger: true, onSelect: onDelete },
+  ];
   return (
     <tr
       id={`rule-${rule.id}`}
@@ -559,20 +575,7 @@ function RuleRow({
         </label>
       </td>
       <td className="rules-actions">
-        <IconButton
-          icon="chevron-up"
-          label={t("rules.up")}
-          aria-disabled={rule.position === 1 || busy}
-          onClick={() => onMove(rule.position - 1)}
-        />
-        <IconButton
-          icon="chevron-down"
-          label={t("rules.down")}
-          aria-disabled={rule.position === last || busy}
-          onClick={() => onMove(rule.position + 1)}
-        />
-        <IconButton icon="edit" label={t("rules.edit")} onClick={onEdit} />
-        <IconButton icon="trash" label={t("rules.delete")} onClick={onDelete} />
+        <MoreActions items={actions} />
       </td>
     </tr>
   );
