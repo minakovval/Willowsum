@@ -138,7 +138,8 @@ export function balanceCurrency(review: FileReview, decisions: readonly Decided[
 /**
  * IMP-08@main-flows FR 8: the balance a statement file offers for its one account — its closing one, at its end, else
  * the one after its last row (`closingOfRows`: for a new account only, never a proven closing). One of
- * unknown meaning is not offered (IMP-17@poc FR 3, #2492): the person types it.
+ * unknown meaning is not offered (IMP-17@poc FR 3, #2492): the person types it. Nor is one the «в обробці» rows of the
+ * file are not shown to be in: they are written to the account too (`bounds.pendingRows`).
  */
 export function suggestedBalanceOf(review: FileReview, decisions: readonly Decided[]) {
   const { bounds, currency, engine, flags } = review.checks;
@@ -148,6 +149,7 @@ export function suggestedBalanceOf(review: FileReview, decisions: readonly Decid
   return bounds.end &&
     closing !== null &&
     !bounds.balanceUnclear &&
+    bounds.pendingRows !== "outside" &&
     currency &&
     balanceCurrency(review, decisions) !== null
     ? {
