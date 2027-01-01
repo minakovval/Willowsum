@@ -18,6 +18,7 @@ import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/mo
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
   createImportParsePorts,
+  createImportSessionsApplyRecovery,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
@@ -51,6 +52,9 @@ let engineOn = false;
 /** The journal has not taken the rows yet: module accounts answers every balance `postings-pending`. */
 let journalBusy = false;
 let failWrite = false;
+/** The next apply's process ends after its rows are committed, before the finish. */
+let crashAfterWrite = false;
+let imported: ReturnType<typeof createImportedTransactions>;
 
 interface Space {
   readonly accountId: string;
@@ -231,19 +235,25 @@ beforeAll(async () => {
       },
       apply: {
         transactions: (() => {
-          const real = createImportedTransactions(db.databases.for("transactions"), {
+          const real = (imported = createImportedTransactions(db.databases.for("transactions"), {
             accounts,
             ledger,
             audit,
             newId: randomUUID,
             now: clock.now,
-          });
+          }));
           return {
             ...real,
             write: (...args: Parameters<typeof real.write>) => {
               if (failWrite) {
                 failWrite = false;
                 return Promise.reject(new Error("synthetic outage"));
+              }
+              if (crashAfterWrite) {
+                crashAfterWrite = false;
+                return real.write(...args).then(() => {
+                  throw new Error("synthetic: the process ended");
+                });
               }
               return real.write(...args);
             },
@@ -510,5 +520,71 @@ describe("IMP-17@engine: a mismatch and what the apply does with it", () => {
     await work(space.householdId);
     expect(await chosen(space, batchId)).toEqual(["update"]);
     expect(await balanceOf(space, (await accountOfSpace(space.householdId))!)).toBe(810);
+  });
+
+  /** The apply of the batch, its process ended after the rows were committed. */
+  async function crashed(space: Space, batchId: string): Promise<void> {
+    crashAfterWrite = true;
+    expect((await apply(space, batchId)).statusCode).toBeGreaterThanOrEqual(500);
+  }
+
+  /** The scheduler's daily recovery, an hour after the applies started, as src/wiring.ts gives it. */
+  const recover = (space: Space) =>
+    createImportSessionsApplyRecovery({
+      db: db.databases.for("import-sessions"),
+      transactions: imported,
+      cleanup: {
+        accounts: {
+          ...createFileAccountCreation(db.databases.for("accounts"), accountsServices),
+          ...createImportedAccountRollback(db.databases.for("accounts"), accountsServices),
+        },
+        categories: { remove: () => Promise.reject(new Error("no category is made here")) },
+      },
+      audit,
+      households: async () => [space.householdId],
+      now: () => now + 3_600_000,
+      newId: randomUUID,
+    }).run();
+
+  it("IMP-17@engine AC8, IMP-04@main-flows FR 7: the recovery of a crashed apply gives the account the batch made the file's closing balance", async () => {
+    const space = await newSpace();
+    const { batchId } = await reviewed(space, missing("03"));
+    await crashed(space, batchId);
+    await recover(space);
+    await work(space.householdId);
+    expect(await balanceOf(space, (await accountOfSpace(space.householdId))!)).toBe(810);
+    expect(await chosen(space, batchId)).toEqual(["update"]);
+    expect((await steps(batchId)).map(({ choice }) => choice)).toEqual([null]);
+  });
+
+  it("IMP-17@engine AC9: a crashed apply of an older file leaves no step after the recovery", async () => {
+    const space = await newSpace();
+    const first = await reviewed(space, missing("05"));
+    expect((await apply(space, first.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    const made = (await accountOfSpace(space.householdId))!;
+    await db.owner.query(`UPDATE accounts.accounts SET opened_on = '2026-01-01' WHERE id = $1`, [made]);
+    const older = await reviewed(space, missing("04"), made);
+    await crashed(space, older.batchId);
+    await recover(space);
+    expect(await steps(older.batchId)).toEqual([]);
+    expect(await chosen(space, older.batchId)).toEqual(["keep"]);
+  });
+
+  it("IMP-17@engine AC9, IMP-04@main-flows FR 7: apply pressed again after a crash keeps the step judged before the rows, though a newer file was applied meanwhile", async () => {
+    const space = await newSpace();
+    const first = await reviewed(space, missing("03"));
+    expect((await apply(space, first.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    const made = (await accountOfSpace(space.householdId))!;
+    await db.owner.query(`UPDATE accounts.accounts SET opened_on = '2026-01-01' WHERE id = $1`, [made]);
+    const crashedOne = await reviewed(space, missing("05"), made);
+    await crashed(space, crashedOne.batchId);
+    const newer = await reviewed(space, missing("06"), made);
+    expect((await apply(space, newer.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    const again = await apply(space, crashedOne.batchId);
+    expect(again.statusCode, again.body).toBe(200);
+    expect((await steps(crashedOne.batchId)).map(({ choice }) => choice)).toEqual(["update"]);
   });
 });
