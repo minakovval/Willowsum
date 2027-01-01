@@ -2848,7 +2848,7 @@ export const uk = {
   "recurring.calendar.partial": "Для кожного платежу показано витрати до найближчої включно.",
   "recurring.calendar.more": "ще {count}",
   "recurring.calendar.dayTitle": "Платежі {date}",
-  "recurring.legend.charge": "Статус витрати",
+  "recurring.legend.charge": "Статус оплати",
   "recurring.legend.change": "Зміна суми",
   "recurring.legend.state": "Стан платежу",
   "recurring.legend.paid": "Сплачено",

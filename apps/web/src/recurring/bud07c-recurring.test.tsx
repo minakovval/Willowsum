@@ -1078,7 +1078,7 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     expect(grid.querySelector("[data-today]")?.getAttribute("data-date")).toBe("2026-11-16");
     const legend = document.querySelector(".rec-legend") as HTMLElement;
     const titles = [...legend.querySelectorAll(".rec-legend-group > .rec-label")].map((e) => e.textContent);
-    expect(titles).toEqual(["Статус витрати", "Зміна суми", "Стан платежу"]);
+    expect(titles).toEqual(["Статус оплати", "Зміна суми", "Стан платежу"]);
   });
 
   it("BUD-07@poc FR 9, guide 5.7: the amount of a day cell takes the small digits and is never cut", () => {
