@@ -26,6 +26,7 @@ import {
   type SearchResult,
   type DirectionAnswer,
   type Variant,
+  type Work,
   looksUnsplit,
   printedPeriod,
   type FormatSigns,
@@ -157,6 +158,8 @@ export function compose(
   input: EngineInput,
   answers: EngineAnswers,
   money: Money,
+  /** The second reading, with the signs asked, spends what the first one left. */
+  work: Work = newWork(),
 ): Omit<EngineReading, "refused" | "status" | "tables"> & {
   readonly refused: string | null;
   readonly status: unknown;
@@ -164,7 +167,6 @@ export function compose(
 } {
   const { cells, sheets, tables } = source;
   const rejected: EngineRejected[] = [];
-  const work = newWork();
   const account = input.account;
   const chosenCurrency =
     input.chosenCurrency !== undefined ? input.chosenCurrency : (account?.currency ?? null);
@@ -374,7 +376,7 @@ export function compose(
     reads.some(({ result }) => bySign(result)) &&
     (fileStatusOf(groups).status === "mismatch" || !allCompared(cells, outsideMoney, groups))
   ) {
-    return compose(source, { ...input, askSigns: true }, answers, money);
+    return compose(source, { ...input, askSigns: true }, answers, money, work);
   }
   // ENG-07@engine FR 7: a balance line a check confirmed is no unrecognised record. With several tables or accounts
   // it is unclear whose line it is.

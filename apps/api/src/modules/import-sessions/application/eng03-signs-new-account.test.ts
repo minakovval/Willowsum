@@ -1,4 +1,4 @@
-// ENG-05@engine FR 7 beside IMP-08@main-flows FR 22: an account the step made itself is no choice of the person.
+// ENG-05@engine FR 7 beside IMP-08@main-flows FR 22: an account still to be made may be the step's own, no choice of the person.
 // Every file here is invented.
 import { describe, expect, it } from "vitest";
 
@@ -29,24 +29,25 @@ const create = {
 };
 const tx = { decisions: async () => [create] as never, previousStatement: async () => null };
 
-async function asksSign(accounts: readonly unknown[]) {
+const money = { currencies: [{ currency: "UAH" }] } as never;
+
+async function asksSign(own: object = {}) {
   const ports: NewEnginePorts = {
     newEngine: async () => true,
     readEngine: (from, input, held) => parser.readEngine(() => Promise.resolve(from), input, held),
-    candidates: async () => accounts,
   };
   const answers = { tables: { "1": { roles: { amount: 2, balance: null } } } };
-  const answer = await readAnew(tx, ports, file, async () => answers);
+  const answer = await readAnew(tx, ports, { ...file, ...own }, async () => answers);
   if (!answer || !("made" in answer)) throw new Error("no statement");
   return answer.made.engine.open.some((o) => o.field === "direction");
 }
 
 describe("ENG-05@engine FR 7: the sign is closed only for an account the person chose", () => {
-  it("ENG-05@engine FR 7: in a space with no account the sign is asked", async () => {
-    expect(await asksSign([])).toBe(true);
+  it("ENG-05@engine FR 7: for a new account the sign is asked, for the step may have been skipped", async () => {
+    expect(await asksSign()).toBe(true);
   });
 
-  it("ENG-05@engine FR 7: «Створити» beside other accounts still closes it", async () => {
-    expect(await asksSign([{}])).toBe(false);
+  it("ENG-05@engine FR 7: an existing account with money closes it", async () => {
+    expect(await asksSign({ accountId: "a", account: money })).toBe(false);
   });
 });
