@@ -87,7 +87,7 @@ describe("DS-24@ui-base FR 1: table template", () => {
     );
     expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
     rerender(<TableTemplate caption="Транзакції" columns={columns} rows={[]} state="empty" />);
-    expect(screen.getByText("Записів немає")).toBeTruthy();
+    expect(screen.getByText("Даних немає")).toBeTruthy();
     rerender(
       <TableTemplate
         caption="Транзакції"

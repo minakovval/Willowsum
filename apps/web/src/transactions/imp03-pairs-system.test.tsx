@@ -251,8 +251,8 @@ describe("IMP-03@poc FR 31: one refund that several purchases fit", () => {
     expect(within(c).getByRole("radio", { name: new RegExp(LIKELY) })).toBe(radiosOf(c)[0]);
     expect(within(c).getAllByText(LIKELY)).toHaveLength(1);
     expect(confirm(c).getAttribute("aria-disabled")).not.toBe("true");
-    expect(within(c).getAllByRole("link", { name: /^Відкрити операцію/ })).toHaveLength(3);
-    // «Чому ці операції» says the chosen purchase's own evidence.
+    expect(within(c).getAllByRole("link", { name: /^Відкрити транзакцію/ })).toHaveLength(3);
+    // «Чому ці транзакції» says the chosen purchase's own evidence.
     expect(within(c).getByText("однакова сума")).toBeTruthy();
     fireEvent.click(confirm(c));
     // The suggested one is the list's first, whatever `outflow` the proposal names.

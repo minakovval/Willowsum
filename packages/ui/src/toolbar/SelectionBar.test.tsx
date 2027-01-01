@@ -56,7 +56,7 @@ function Driven() {
 describe("CMP-73@poc SelectionBar", () => {
   it("CMP-73@poc AC1, FR «Вміст»: «Вибрано 2 · Сума −238,90 €» (uk-UA, the currency after the number), one «Дії з вибраними ˅» and «×», no separate action buttons", () => {
     render(bar());
-    const toolbar = screen.getByRole("toolbar", { name: "Дії з вибраними записами" });
+    const toolbar = screen.getByRole("toolbar", { name: "Дії з вибраним" });
     expect(plain(toolbar.textContent)).toContain("Вибрано 2· Сума −238,90 €");
     const buttons = [...toolbar.querySelectorAll("button")].map(
       (b) => b.getAttribute("aria-label") ?? b.textContent,

@@ -49,7 +49,7 @@ describe("IMP-03@poc FR 33: the report of «Це переказ» and «Це н�
   it("names the action and the reason the validation gave", () => {
     banner();
     expect(shown()).toContain("Позначено переказом 2 з 3");
-    expect(shown()).toContain("Пропущено 1: операція ще не проведена.");
+    expect(shown()).toContain("Пропущено 1: транзакція ще не проведена.");
   });
 
   it("several reasons come with the count of each", () => {
@@ -64,7 +64,7 @@ describe("IMP-03@poc FR 33: the report of «Це переказ» and «Це н�
       ],
     });
     expect(shown()).toContain("Знято позначку переказу: 0 з 3");
-    expect(shown()).toContain("без змін — 1, прихована операція — 1, нульова сума — 1");
+    expect(shown()).toContain("без змін — 1, прихована транзакція — 1, нульова сума — 1");
   });
 
   it("the progress of a background run has its own title", () => {

@@ -615,7 +615,7 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
     open(handlers({ [`GET /v1/transactions/${TX}/history`]: () => ({ status: 200, body: answer }) }));
     await loaded();
     let dialog = await historyPage();
-    await waitFor(() => expect(plain(dialog.textContent)).toContain("Показано лише останні 2 змін."));
+    await waitFor(() => expect(plain(dialog.textContent)).toContain("Показано лише останні зміни: 2."));
     expect(plain(dialog.querySelector(".txd-history ul")?.textContent)).toMatch(
       /^Дата: було 1 лист\. 2026.* → стало 2 лист\. 2026/,
     );

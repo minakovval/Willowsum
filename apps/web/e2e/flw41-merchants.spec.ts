@@ -66,7 +66,7 @@ test("FLW-41@poc FR 1, FR 2: rename, merge and unmerge a merchant in the details
     // FR 2: the pencil «Змінити мерчанта», scope «В усіх» — the name changes for the space, the description stays.
     await p.getByRole("button", { name: "Змінити мерчанта" }).click();
     const rename = p.getByRole("dialog", { name: "Змінити мерчанта" });
-    await rename.getByRole("radio", { name: /^В усіх/ }).check({ force: true });
+    await rename.getByRole("radio", { name: /^У всіх/ }).check({ force: true });
     await rename.getByRole("textbox", { name: /Назва/ }).fill(LONG);
     await rename.getByRole("button", { name: "Зберегти" }).click();
     await expect(rename).toBeHidden();

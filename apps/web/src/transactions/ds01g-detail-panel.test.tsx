@@ -294,7 +294,7 @@ describe("DS-01@poc AC20: the details of a transaction as a side panel of the li
     open();
     await rowLink("Сільпо");
     fireEvent.click(screen.getByRole("checkbox", { name: "Вибрати Сільпо" }));
-    const bar = await screen.findByRole("toolbar", { name: "Дії з вибраними записами" });
+    const bar = await screen.findByRole("toolbar", { name: "Дії з вибраним" });
     await act(async () => within(bar).getByRole("button", { name: "Дії з вибраними" }).click());
     const item = screen.getByRole("menuitem", { name: "Змінити категорію" });
     expect(item.textContent).toBe("Змінити категорію");

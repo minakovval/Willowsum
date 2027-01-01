@@ -104,7 +104,7 @@ vi.setConfig({ testTimeout: 20000 });
 async function renameDialog() {
   fireEvent.click(await screen.findByRole("button", { name: "Змінити мерчанта" }));
   const dialog = await screen.findByRole("dialog", { name: "Змінити мерчанта" });
-  fireEvent.click(await within(dialog).findByRole("radio", { name: /^В усіх/ }));
+  fireEvent.click(await within(dialog).findByRole("radio", { name: /^У всіх/ }));
   return dialog;
 }
 async function menuItem(name: string) {

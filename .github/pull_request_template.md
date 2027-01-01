@@ -1,4 +1,4 @@
-<!-- Створено: 2026-11-01 · Оновлено: 2026-12-26 -->
+<!-- Створено: 2026-11-01 · Оновлено: 2027-01-01 -->
 <!-- Documents-only PR (Markdown, images, docs logs): delete everything below and write one or two sentences; for
      requirements or rules also the line `Рішення власника (YYYY-MM-DD): …`. -->
 
@@ -52,6 +52,9 @@
      without its line fails the description check. No new dependency: leave this section empty or delete it. -->
 
 ## How it was tested
+
+<!-- An existing test removed, skipped or changed in a light PR: CI warns (CICD-02 п. 2) unless the body has one line, not
+     in a comment or code: `Змінені тести: <requirement ID> — <reason, at least 20 characters>`. -->
 
 - [ ] One automated test per acceptance criterion and edge case
 - [ ] Permission tests for every role and a scoped member (if data access changed)

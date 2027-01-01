@@ -481,12 +481,12 @@ describe("IMP-03@poc FR 10, AC8: a «повернення» pair in «Пропо
 describe("IMP-03@poc FR 11, AC9: a «холд → списання» pair in «Пропозиції»", () => {
   it("IMP-03@poc FR 11: the hold card says which is the hold and which the charge, with the evidence and the consequence", async () => {
     pairsPage([HOLD_PAIR]);
-    const c = await card(/Холд → списання/);
-    expect(within(c).getByRole("heading", { name: "Холд → списання" })).toBeTruthy();
-    expect(plain(c.textContent)).toContain("Холд");
+    const c = await card(/Тимчасове блокування → витрата/);
+    expect(within(c).getByRole("heading", { name: "Тимчасове блокування → витрата" })).toBeTruthy();
+    expect(plain(c.textContent)).toContain("Тимчасове блокування");
     expect(plain(c.textContent)).toContain("Списання");
-    expect(within(c).getByText("сума збігається з холдом у межах 5 %")).toBeTruthy();
-    expect(plain(c.textContent)).toContain("холд буде приховано");
+    expect(within(c).getByText("сума збігається із заблокованою сумою у межах 5 %")).toBeTruthy();
+    expect(plain(c.textContent)).toContain("тимчасове блокування буде приховано");
     expect(screen.getByRole("radio", { name: "Пропозиції · 1" })).toBeTruthy();
   });
 
@@ -541,7 +541,7 @@ describe("IMP-03@poc FR 18, FR 10, FR 11: «Підтверджені» and «Р�
     expect(await screen.findAllByRole("article")).toHaveLength(3);
     expect(screen.getByRole("heading", { name: "Переказ" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Повернення" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Холд → списання" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Тимчасове блокування → витрата" })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Роз'єднати" })).toHaveLength(3);
     expect(screen.queryByText("Цей список ще не підключено: сервер поки не віддає його.")).toBeNull();
   });
@@ -600,7 +600,7 @@ describe("IMP-03@poc FR 18, FR 10, FR 11: «Підтверджені» and «Р�
     await screen.findByText("Підтверджених пар немає");
     expect(api.calls.find((c) => c.method === "DELETE")!.path).toBe(`/v1/hold-pairs/${HOLD}`);
     fireEvent.click(screen.getByRole("radio", { name: /^Пропозиції/ }));
-    await card(/Холд → списання/);
+    await card(/Тимчасове блокування → витрата/);
     expect(screen.getByRole("radio", { name: "Пропозиції · 1" })).toBeTruthy();
   });
 
@@ -1032,7 +1032,7 @@ describe("IMP-03@poc FR 14, FR 22: «Це переказ» and «Це не пе�
     const c = await card(/Односторонній переказ/);
     expect(
       within(c).getByText(
-        `друга частина переказу — на рахунку поза ${BRAND_NAME}; позначена операція не рахується витратою чи доходом`,
+        `друга частина переказу — на рахунку поза ${BRAND_NAME}; позначена транзакція не рахується витратою чи доходом`,
       ),
     ).toBeTruthy();
     expect(within(c).getByRole("button", { name: "Це переказ" })).toBeTruthy();
@@ -1183,7 +1183,7 @@ describe("IMP-03@poc FR 35: each side of a pair says which operation it is", () 
     texts("Синтетичний маркет", "SYNTHETIC MARKET 001", CATEGORY),
     texts("Синтетичний маркет", "синтетичний  МАРКЕТ", null),
   );
-  const open = (card: HTMLElement) => within(card).getAllByRole("link", { name: /^Відкрити операцію/ });
+  const open = (card: HTMLElement) => within(card).getAllByRole("link", { name: /^Відкрити транзакцію/ });
 
   it("IMP-03@poc FR 35: a side shows the counterparty, a differing description and the category, and nothing for no category", async () => {
     pairsPage([SHOP], { "GET /v1/categories": categories });
@@ -1243,7 +1243,7 @@ describe("IMP-03@poc FR 35: each side of a pair says which operation it is", () 
 
   it("IMP-03@poc FR 35: the line under the tab holds for all four kinds", async () => {
     pairsPage([proposal()]);
-    expect(await screen.findByText(/повернення й холди/)).toBeTruthy();
+    expect(await screen.findByText(/повернення й тимчасові блокування/)).toBeTruthy();
   });
 });
 

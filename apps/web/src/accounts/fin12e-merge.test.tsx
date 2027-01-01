@@ -314,7 +314,7 @@ describe("FIN-12@poc FR 12 S-055 «Об'єднати рахунки»", () => {
       },
     };
     go();
-    await within(dialog).findByText(/є записи, які не переносяться/);
+    await within(dialog).findByText(/є події активів, іпотеки чи оренди, які не переносяться/);
     reply.current = problem(500, "INTERNAL");
     go();
     await within(dialog).findByText("Помилка. Не вдалося об’єднати рахунки. Спробуйте ще раз.");
