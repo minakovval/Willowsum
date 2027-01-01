@@ -700,3 +700,70 @@ describe("ENG-05@engine FR 2, FR 3: a code in a sum column's name reaches «Ра
     expect(fields).not.toHaveProperty("currencyHints");
   });
 });
+
+describe("IMP-19@main-flows FR 2: the preview of a choice for joined files", () => {
+  const SECOND = "00000000-0000-4000-8000-0000000000f2";
+
+  /** The file and a second one put into its account, and what the preview opens, takes and reads. */
+  async function joined(perHour: number) {
+    const w = await world(PLAIN);
+    await w.choose(create, currency("EUR"));
+    const review = { ...w.review(), batchFileId: SECOND };
+    const parse = { ...w.parse(), batchFileId: SECOND };
+    const join: DecisionInput = {
+      kind: "file-account",
+      fileId: SECOND,
+      account: OWN_ACCOUNT,
+      action: "merge",
+      intoFile: FILE,
+    };
+    const { files, parses, reviews, decisions } = w.methods;
+    Object.assign(w.methods, {
+      files: () => [...(files!() as BatchFile[]), { ...(files!() as BatchFile[])[0]!, id: SECOND }],
+      parses: () => [...(parses!() as FileParse[]), parse],
+      lockParse: (_batch: string, file: string) => (file === SECOND ? parse : w.parse()),
+      reviews: () => [...(reviews!() as []), review],
+      decisions: () => [
+        ...(decisions as () => Decided[])(),
+        { ...decided(join), fileId: SECOND, slot: `file-account:${SECOND}:${OWN_ACCOUNT}` },
+      ],
+    });
+    const open = vi.fn(w.ctx.open);
+    const gate = createReparseGate(perHour, 2);
+    const enter = vi.spyOn(gate, "enter");
+    Object.assign(w.ctx, { open, gate });
+    const [engine, both] = [vi.mocked(w.ports.readEngine!), vi.mocked(w.ports.readBoth!)];
+    engine.mockClear();
+    both.mockClear();
+    /** The budget each read of the file was given. */
+    const reads = () => [...engine.mock.calls.map((c) => c[3]), ...both.mock.calls.map((c) => c[5])];
+    const readingsOpened = () =>
+      open.mock.calls.filter(([purpose]) => purpose.includes(w.parse().parseId.replaceAll("-", "")));
+    return { w, enter, reads, readingsOpened };
+  }
+
+  it("IMP-19@main-flows FR 2: two files read again are two of the hour's room and one budget of time", async () => {
+    const { w, enter, reads, readingsOpened } = await joined(200);
+    await w.preview("UAH");
+    expect(readingsOpened().length).toBeGreaterThanOrEqual(2);
+    expect(enter.mock.calls).toEqual([[HOUSEHOLD, 0, 2]]);
+    expect(reads().length).toBeGreaterThanOrEqual(2);
+    const budgets = new Set(reads());
+    expect(budgets.size).toBe(1);
+    expect([...budgets][0]).toBeDefined();
+  });
+
+  it("IMP-19@main-flows FR 2: a choice over the ceiling opens no reading and reads nothing", async () => {
+    const { w, reads, readingsOpened } = await joined(1);
+    await expect(w.preview("UAH")).rejects.toMatchObject({ name: "ParseRateLimited" });
+    expect(reads()).toEqual([]);
+    expect(readingsOpened()).toEqual([]);
+  });
+
+  it("IMP-19@main-flows FR 2: a choice that changes no file takes nothing of the hour", async () => {
+    const { w, enter, reads } = await joined(1);
+    await w.preview("EUR");
+    expect(enter).not.toHaveBeenCalled();
+    expect(reads()).toEqual([]);
+  });
+});

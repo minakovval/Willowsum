@@ -4,6 +4,7 @@ import type { Confirmed, FoundFormat, Recall } from "../../import-recipes/index.
 import { describe, expect, it, vi } from "vitest";
 import { fileTableOf, fillFromMemory, rememberable, type RememberedTable } from "./account-memory.ts";
 import { readAnew } from "./engine-read.ts";
+import { ParseRefused } from "./parse-budget.ts";
 import { shownRemembered } from "./engine-reading.ts";
 
 const ROLES = ["date", "description", "amount", "amount", "balance", "direction", "state", "currency", "fee"];
@@ -420,6 +421,67 @@ describe("ENG-09 requirement FR-3: the port in the parse step", () => {
     expect(find).not.toHaveBeenCalled();
     expect(await readAnew(tx, given, file, async () => ({}))).not.toHaveProperty("remembered");
     expect(memoryFailed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ARC-06@poc FR 4: no time left for the readings with memory's hints", () => {
+  const file = {
+    householdId: "h",
+    batchId: "b",
+    fileId: "f",
+    bytes: new Uint8Array(),
+    uploadedAt: new Date("2026-04-10T00:00:00Z"),
+    accountId: "a",
+    account: { currencies: ["EUR"] },
+    debt: false,
+    old: { events: { events: [], country: null }, checks: { flags: [] } } as never,
+  };
+  const tx = { decisions: async () => [], previousStatement: async () => null };
+
+  it("ARC-06@poc FR 4: the first reading stands with no hint, and the timeout is only logged", async () => {
+    const direction = [{ field: "table", value: "reversed" }] as const;
+    const first = reading({ blocks: [], open: [open("direction", [own({ direction })])] } as never);
+    let reads = 0;
+    const memoryFailed = vi.fn();
+    const ports = {
+      newEngine: async () => true,
+      readEngine: async () => {
+        if (++reads > 1) throw new ParseRefused("BACKGROUND_PARSE_TIMEOUT");
+        return first;
+      },
+      accountMemory: {
+        find: async () => found(told(own({ roles: { amount: 2, balance: null }, direction }))!),
+      },
+      memoryFailed,
+    };
+    const got = await readAnew(tx, ports, file, async () => ({}));
+    expect(reads).toBe(2);
+    expect(got).toHaveProperty("made");
+    expect(got).not.toHaveProperty("remembered");
+    expect(memoryFailed).toHaveBeenCalledTimes(1);
+
+    // What the file's own proof says against memory was found before that reading, and is still shown.
+    reads = 0;
+    const facts = { number: { basis: "proof", value: ",", columns: [2] } };
+    const proving = reading({ blocks: [], tables: [table(1, { facts } as never)], open: first.open });
+    const held = { number: { value: ".", columns: [3] } };
+    const confirmed = told(own({ roles: { amount: 2, balance: null }, direction }))!;
+    const got2 = await readAnew(
+      tx,
+      {
+        ...ports,
+        readEngine: async () => {
+          if (++reads > 1) throw new ParseRefused("BACKGROUND_PARSE_TIMEOUT");
+          return proving;
+        },
+        accountMemory: { find: async () => found(confirmed, { held } as never) },
+      },
+      file,
+      async () => ({}),
+    );
+    expect(got2).toHaveProperty("remembered.0.fields", [
+      expect.objectContaining({ field: "number", contradicts: true }),
+    ]);
   });
 });
 

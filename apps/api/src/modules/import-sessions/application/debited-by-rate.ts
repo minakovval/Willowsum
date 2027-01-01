@@ -8,6 +8,7 @@ import {
   type EngineReading,
   type EngineTableAnswers,
 } from "../../file-parsers/index.ts";
+import { timedOut } from "./parse-budget.ts";
 
 type Debited = NonNullable<EngineTableAnswers["debited"]>;
 
@@ -76,7 +77,14 @@ export async function readAtRates(
   if (!rates || first.refused !== null) return first;
   const more = await calculated(rates, first, answers);
   if (!more) return first;
-  const second = await read(more);
+  let second: EngineReading;
+  try {
+    second = await read(more);
+  } catch (error) {
+    // No time for another reading: the sums are not calculated and stay asked.
+    if (timedOut(error)) return first;
+    throw error;
+  }
   if (second.rejected.length > first.rejected.length) return first;
   // A calculated sum proves nothing: where the file's figures would add up, or not, only with it in them, the status
   // stays that of the file without it — never «Перевірено», never «Не сходиться» by our rate against the bank's.
