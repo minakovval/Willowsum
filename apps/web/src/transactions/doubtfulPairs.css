@@ -1,0 +1,129 @@
+/* FIN-03@main-flows FR 5: «Можливі дублі» in «До розбору», one list to compare (ux-guide 1.11); tokens only. */
+.dupes {
+  display: grid;
+  gap: var(--ws-space-3);
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.dupes h2,
+.dupes p {
+  margin: 0;
+}
+
+.dupes h2 {
+  margin-block-end: var(--ws-space-1);
+}
+
+.ws-card.dupes-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* The table itself is `ws-table` (row lines, headings, a stacked block in a narrow column); here only its layout. */
+.ws-table.dupes-table {
+  table-layout: fixed;
+}
+
+.ws-table.dupes-table th,
+.ws-table.dupes-table td {
+  padding: var(--ws-space-3) var(--ws-space-4);
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+
+.ws-table.dupes-table td {
+  line-height: 1.6;
+}
+
+.dupes-col-side {
+  width: 22%;
+}
+
+.dupes-col-amount {
+  width: 13%;
+}
+
+.dupes-col-why {
+  width: 17%;
+}
+
+.ws-table.dupes-table th.dupes-col-amount,
+.ws-table.dupes-table td.dupes-amount {
+  text-align: end;
+}
+
+.dupes-money {
+  white-space: nowrap;
+}
+
+/* The mark reaches out of the text on both sides, so that the text itself does not move. */
+.dupes-diff {
+  margin-inline: calc(-1 * var(--ws-space-2));
+  padding-inline: var(--ws-space-2);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-tint-warning);
+  color: inherit;
+  font-weight: 600;
+  box-decoration-break: clone;
+}
+
+.dupes-same {
+  color: var(--ws-ink-muted);
+}
+
+.dupes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ws-space-2);
+}
+
+.dupes-failure {
+  display: grid;
+  justify-items: end;
+  gap: var(--ws-space-2);
+  margin-block-start: var(--ws-space-2);
+}
+
+.dupes-error {
+  display: flex;
+  gap: var(--ws-space-2);
+  align-items: flex-start;
+  color: var(--ws-loss);
+  font-weight: 600;
+}
+
+/* Too narrow for the fixed shares: the columns take the width of what they hold. */
+@container (max-width: 55rem) {
+  .ws-table.dupes-table {
+    table-layout: auto;
+  }
+}
+
+/* The stacked blocks of `ws-table`: the label above its value. */
+/* 519px, where `ws-table` stacks. */
+@container (max-width: 32.4375rem) {
+  .ws-table.dupes-table td {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-block: var(--ws-space-1);
+    padding-inline: var(--ws-space-4);
+  }
+
+  .ws-table.dupes-table td.dupes-amount {
+    text-align: start;
+  }
+
+  .ws-table.dupes-table td.dupes-decide {
+    display: block;
+  }
+
+  .dupes-actions {
+    justify-content: flex-start;
+  }
+
+  .dupes-failure {
+    justify-items: start;
+  }
+}
