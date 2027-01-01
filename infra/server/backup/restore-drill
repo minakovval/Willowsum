@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Weekly check that the latest copy can be restored (release cloud C7a; CICD-07@cloud FR 3, NFR-16@cloud FR 6, FR 8).
-# Installed by setup-backup.sh as /opt/willowsum/restore-drill; the Run Command user may run it with no arguments only
-# (sudoers, setup-backup.sh). There is no staging (Q-068 «а»): the throwaway environment is one container and one folder
+# Installed by setup-backup.sh as /opt/willowsum/restore-drill; started as root, with no arguments, by the server's own
+# weekly timer (willowsum-restore-drill.timer). Without WS_DRILL_IMAGE the drill is switched off (step 1 still runs:
+# nothing of an earlier run stays). There is no staging (Q-068 «а»): the throwaway environment is one container and one folder
 # on this same server, part of production. Steps:
 #   1. an environment left by an earlier run older than 6 hours is destroyed and the owner gets the letter (kind `drill`);
 #   2. the drill image, when the server does not hold it, is pulled by digest (drill-image-pull: the delivery's login with
@@ -41,13 +42,16 @@ now() { echo "${WS_DRILL_NOW:-$(date +%s)}"; }
 [ "$(value WS_BACKUP_ENABLED)" = 1 ] || { log "WS_BACKUP_ENABLED is not 1: copies are off"; exit 0; }
 bucket="$(value WS_BACKUP_BUCKET)"; region="$(value WS_BACKUP_REGION)"; namespace="$(value WS_BACKUP_NAMESPACE)"
 image="$(value WS_DRILL_IMAGE)"; db="$(value WS_DRILL_DB)"; db="${db:-willowsum}"
-[[ "$bucket" =~ ^[A-Za-z0-9._-]+$ ]] || die "WS_BACKUP_BUCKET is not a bucket name"
-[[ "$region" =~ ^eu-[a-z]+-[0-9]+$ ]] || die "WS_BACKUP_REGION must be an EU region (eu-*)"
-[[ "$namespace" =~ ^[a-z0-9]+$ ]] || die "WS_BACKUP_NAMESPACE is not set"
-[[ "$db" =~ ^[a-z_][a-z0-9_]{0,62}$ ]] || die "WS_DRILL_DB is not a database name"
-# The image is pinned by digest (a tag can move) and holds PostgreSQL 16 and pgBackRest, as the server does.
-[[ "$image" =~ ^[a-z0-9./_-]+@sha256:[0-9a-f]{64}$ ]] || die "WS_DRILL_IMAGE must be an image pinned by digest (README.md)"
-[ -r "$cipher" ] || die "no copy passphrase at $cipher"
+# Switched off (no image): the settings of a run are not checked; the exit is after step 1.
+if [ -n "$image" ]; then
+  [[ "$bucket" =~ ^[A-Za-z0-9._-]+$ ]] || die "WS_BACKUP_BUCKET is not a bucket name"
+  [[ "$region" =~ ^eu-[a-z]+-[0-9]+$ ]] || die "WS_BACKUP_REGION must be an EU region (eu-*)"
+  [[ "$namespace" =~ ^[a-z0-9]+$ ]] || die "WS_BACKUP_NAMESPACE is not set"
+  [[ "$db" =~ ^[a-z_][a-z0-9_]{0,62}$ ]] || die "WS_DRILL_DB is not a database name"
+  # The image is pinned by digest (a tag can move) and holds PostgreSQL 16 and pgBackRest, as the server does.
+  [[ "$image" =~ ^[a-z0-9./_-]+@sha256:[0-9a-f]{64}$ ]] || die "WS_DRILL_IMAGE must be an image pinned by digest (README.md)"
+  [ -r "$cipher" ] || die "no copy passphrase at $cipher"
+fi
 
 [ ! -L "$state" ] || die "$state is a link"
 install -d -m 0700 "$state"
@@ -80,7 +84,7 @@ finish() {
     extra="$extra destroyed=no"
   fi
   [ "$rc" -eq 0 ] || result=failed
-  # One line, fixed form, numbers and fixed words only: the Run Command output and the journal read it.
+  # One line, fixed form, numbers and fixed words only: the journal and the result file.
   line="$(date -u +%Y-%m-%dT%H:%M:%SZ) result=$result step=$step$extra"
   printf '%s\n' "$line" >"$state/last-result.tmp" && mv -f "$state/last-result.tmp" "$state/last-result"
   # The time of the last good drill (epoch seconds): backup-health alarms when it is older than 8 days (CICD-07 FR 3).
@@ -99,6 +103,7 @@ finish() {
   exit "$rc"
 }
 trap finish EXIT
+trap 'exit 143' HUP INT TERM # a stop or the time limit of the unit: a failed run, cleaned up by finish
 
 # 1. Leftovers of an earlier run: destroyed in any case; older than 6 hours is an alarm; one that cannot be destroyed
 #    fails the run after the letter.
@@ -120,6 +125,8 @@ fi
 if [ "$stuck" -ne 0 ]; then extra=" destroyed=no"; die "an earlier throwaway environment cannot be destroyed"; fi
 # A login folder of a run that was killed; only this run holds the lock.
 rm -rf "$state"/login-*
+# Switched off: nothing is left over and no result is written, so the trap of a run goes.
+[ -n "$image" ] || { trap - EXIT; log "WS_DRILL_IMAGE is not set: the drill is switched off"; exit 0; }
 started="$(now)"
 
 # 2. The image, before the copies: a pull that fails costs no download. drill-image-pull removes its own temporary files;

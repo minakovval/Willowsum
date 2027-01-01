@@ -79,13 +79,13 @@
 
 ### Крок 7. `tofu apply` (лише власник)
 
-Власник локально в `infra/start-owner`: у `secrets.auto.tfvars` (поза git) задає `delivery_group = "'Default'/'willowsum-deploy'"`, робить `tofu plan -var-file=env/production.tfvars` — очікуване: create `oci_objectstorage_bucket.delivery` і його правило життєвого циклу; `oci_identity_policy.delivery` — create (або update in-place: два оператори на відро замість Run Command); update in-place `oci_identity_policy.server` (три оператори на відро доставки); `oci_identity_policy.run_command_target` — лише для групи перевірки (update in-place, а без `drill_group` — destroy саме цієї політики); будь-який інший replace чи destroy — зупинитися. Потім `tofu apply`.
+Власник локально в `infra/start-owner`: у `secrets.auto.tfvars` (поза git) задає `delivery_group = "'Default'/'willowsum-deploy'"`, робить `tofu plan -var-file=env/production.tfvars` — очікуване: create `oci_objectstorage_bucket.delivery` і його правило життєвого циклу; `oci_identity_policy.delivery` — create (або update in-place: два оператори на відро замість Run Command); update in-place `oci_identity_policy.server` (три оператори на відро доставки); `oci_identity_policy.run_command_target` і `drill` у коді більше немає (тижнева перевірка йде за таймером сервера): destroy, лише якщо вони були створені; будь-який інший replace чи destroy — зупинитися. Потім `tofu apply`.
 
 ### Крок 8. Сервер (лише власник, у своєму сеансі SSH)
 
 1. Оновити теку `willowsum-server` з `main` і виконати `sudo bash willowsum-server/setup.sh` ([server-base](../server-base.md), розділ 3; `setup-backup.sh` має бути виконаний раніше: доставка використовує його `rclone`).
 2. `sudoedit /etc/willowsum/delivery.env`: вписати `WS_DELIVERY_NAMESPACE=` (значення зі змінної `OCI_DELIVERY_NAMESPACE`).
-3. Перевірка: `systemctl list-timers willowsum-fetch-release.timer` показує таймер; `journalctl -u willowsum-fetch-release` без повторюваних помилок переліку відра.
+3. Перевірка: `test -x /opt/willowsum/bin/rclone && echo є` друкує `є` (без `rclone` доставка нічого не робить); `systemctl list-timers willowsum-fetch-release.timer` показує таймер; `journalctl -u willowsum-fetch-release` без повторюваних помилок переліку відра.
 4. Скасування: `sudo systemctl disable --now willowsum-fetch-release.timer`.
 
 ### Крок 9. Увімкнення доставки (лише власник)

@@ -13,7 +13,7 @@ env_file=/etc/willowsum/backup.env
 base=/var/lib/willowsum/backup
 cipher=/etc/pgbackrest/conf.d/willowsum-cipher.conf
 pgconf=/etc/postgresql/16/main/conf.d/willowsum-archive.conf
-timers="willowsum-backup-full.timer willowsum-backup-upload.timer willowsum-backup-files.timer willowsum-backup-health.timer willowsum-secrets-package.timer willowsum-secrets-package.path"
+timers="willowsum-backup-full.timer willowsum-backup-upload.timer willowsum-backup-files.timer willowsum-backup-health.timer willowsum-restore-drill.timer willowsum-secrets-package.timer willowsum-secrets-package.path"
 # rclone, the one upload tool with the OCI instance principal (no stored key). Pinned: version released at least 7
 # days before it was locked, the sha256 of downloads.rclone.org/v1.76.1/SHA256SUMS, checked before it is installed.
 rclone_version=v1.76.1
@@ -21,6 +21,8 @@ rclone_sha256=3eef4b7ed3f71f9d8c37ab63939caafb35f61441819bb91c53b4ce5c1181c698
 
 log() { printf '== %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+# Wait for the apt lock (Ubuntu's apt-daily holds it after a boot) instead of failing at once.
+apt-get() { command apt-get -o DPkg::Lock::Timeout=300 "$@"; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root: sudo bash setup-backup.sh"
 [ -r /etc/os-release ] && . /etc/os-release
@@ -28,10 +30,14 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 for f in pgbackrest.conf postgresql-archive.conf backup-upload backup.env.example \
   willowsum-backup-full.service willowsum-backup-full.timer willowsum-backup-upload.service willowsum-backup-upload.timer \
   files-sync files-restore secrets-package restore-drill restore-drill-inside drill-image-pull backup-health alert-send willowsum-backup-health.service willowsum-backup-health.timer willowsum-backup-files.service willowsum-backup-files.timer \
+  willowsum-restore-drill.service willowsum-restore-drill.timer \
   willowsum-secrets-package.service willowsum-secrets-package.timer willowsum-secrets-package.path; do
   [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server/backup folder"
 done
 [ -f "$here/../registry-login.sh" ] || die "missing $here/../registry-login.sh: copy the whole infra/server folder"
+
+# The weekly drill was once started through the Run Command user: its sudoers rule goes, whatever the switch says.
+rm -f /etc/sudoers.d/willowsum-restore-drill
 
 # 0. The switch. Without the file: write the example (copies off) and stop.
 if [ ! -f "$env_file" ]; then
@@ -97,13 +103,6 @@ for p in restore-drill restore-drill-inside drill-image-pull; do
   cmp -s "$here/$p" "/opt/willowsum/$p" 2>/dev/null || install -o root -g root -m 0755 "$here/$p" "/opt/willowsum/$p"
 done
 
-# The weekly restore drill (C7a): the Run Command user (ocarun) of the drill workflow may run this one script with no
-# arguments, nothing else added to what infra/server/setup.sh gives it.
-drill_sudoers="$(mktemp)"
-printf '# Willowsum (setup-backup.sh, C7a): the weekly restore drill, no arguments.\nocarun ALL=(root) NOPASSWD: /opt/willowsum/restore-drill ""\n' >"$drill_sudoers"
-visudo -cqf "$drill_sudoers" || { rm -f "$drill_sudoers"; die "the sudoers rule does not parse"; }
-if cmp -s "$drill_sudoers" /etc/sudoers.d/willowsum-restore-drill 2>/dev/null; then rm -f "$drill_sudoers"; else install -m 0440 "$drill_sudoers" /etc/sudoers.d/willowsum-restore-drill; rm -f "$drill_sudoers"; fi
-
 # 3. WAL archiving. archive_mode needs a restart, which the owner does at a quiet moment; until then: stop here.
 write_if_changed "$pgconf" 0644 postgres:postgres <"$here/postgresql-archive.conf"
 if [ "$(sudo -u postgres psql -XAtc 'show archive_mode')" != on ] || [ "$(sudo -u postgres psql -XAtc 'show archive_timeout')" != 5min ]; then
@@ -118,7 +117,7 @@ sudo -u postgres pgbackrest --stanza=willowsum stanza-create >/dev/null
 sudo -u postgres pgbackrest --stanza=willowsum check
 for f in willowsum-backup-full.service willowsum-backup-full.timer willowsum-backup-upload.service willowsum-backup-upload.timer \
   willowsum-backup-files.service willowsum-backup-files.timer willowsum-backup-health.service willowsum-backup-health.timer willowsum-secrets-package.service willowsum-secrets-package.timer \
-  willowsum-secrets-package.path; do
+  willowsum-restore-drill.service willowsum-restore-drill.timer willowsum-secrets-package.path; do
   write_if_changed "/etc/systemd/system/$f" 0644 root:root <"$here/$f"
 done
 systemctl daemon-reload

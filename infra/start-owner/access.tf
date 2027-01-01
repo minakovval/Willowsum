@@ -15,7 +15,6 @@ locals {
   # 'Default'/'x' or x compares equal in the delivery precondition.
   delivery_group_key      = replace(replace(lower(var.delivery_group), "/^'default'//", ""), "'", "")
   registry_push_group_key = replace(replace(lower(var.registry_push_group), "/^'default'//", ""), "'", "")
-  drill_group_key         = replace(replace(lower(var.drill_group), "/^'default'//", ""), "'", "")
 }
 
 resource "oci_identity_policy" "server" {
@@ -49,9 +48,6 @@ resource "oci_identity_policy" "server" {
     "Allow ${local.server_group} to manage objects in ${local.compartment} where all {target.bucket.name = '${local.bucket_delivery}', any {request.permission = 'OBJECT_INSPECT'}}",
     "Allow ${local.server_group} to manage objects in ${local.compartment} where all {target.bucket.name = '${local.bucket_delivery}', target.object.name = 'requests/*', any {request.permission = 'OBJECT_READ'}}",
     "Allow ${local.server_group} to manage objects in ${local.compartment} where all {target.bucket.name = '${local.bucket_delivery}', target.object.name = 'results/*', any {request.permission = 'OBJECT_CREATE'}}",
-    # The weekly restore drill (ADR-0016, still by Run Command): the plugin of the server fetches and answers only the commands
-    # addressed to this very instance (the form of the Oracle documentation; verify on the owner's first run).
-    "Allow ${local.server_group} to use instance-agent-command-execution-family in ${local.compartment} where request.instance.id = target.instance.id",
     ], var.backup_region_enabled ? [
     # The copy buckets in the second EU region (CICD-07 FR2; off until users outside the family, Q-065 «а»): the same
     # add and read only as in Madrid, never delete or overwrite.
@@ -136,59 +132,4 @@ resource "oci_identity_policy" "delivery" {
       error_message = "delivery_group must not be the group of infra.yml."
     }
   }
-}
-
-# CICD-07@cloud FR 3 (release cloud C7a part 2; owner decision 2026-12-20 «Читає сам сервер»): the principal of the weekly
-# restore drill workflow. A group in the identity domain holding only the drill service user that the trust rule of the
-# environment `restore-drill` maps to; not the delivery group, not the push group, not the group of infra.yml. It may only
-# START the drill: create a Run Command for the one server and read that command's state and output. It reads no object
-# (no copy, no key, no secret) and no key of KMS: the drill reads the copies on the server with the server's own principal
-# (policy "server" above: add and read only, never delete). This statement names no `objects`, `keys` or `secret` resource.
-# What the command may run is fixed on the server, not here (sudoers of the user `ocarun`: this script with no
-# arguments); a Run Command policy cannot name the command text.
-# Off until the owner names the group (drill_group); the owner applies this root by hand. Verify on the first run, as for
-# the delivery policy, that the permission names and the instance condition are what create and status need.
-resource "oci_identity_policy" "drill" {
-  count          = var.drill_group == "" ? 0 : 1
-  compartment_id = local.compartment_id
-  name           = "${local.name}-drill"
-  description    = "Run Command of the Willowsum ${var.environment} restore drill on the one server only (managed by OpenTofu)"
-  freeform_tags  = local.tags
-
-  statements = [
-    "Allow group ${var.drill_group} to manage instance-agent-command-family in ${local.compartment} where all {target.instance.id = '${var.server_ocid}', any {request.permission = 'INSTANCE_AGENT_COMMAND_CREATE', request.permission = 'INSTANCE_AGENT_COMMAND_INSPECT', request.permission = 'INSTANCE_AGENT_COMMAND_READ', request.permission = 'INSTANCE_AGENT_COMMAND_EXECUTION_INSPECT', request.permission = 'INSTANCE_AGENT_COMMAND_EXECUTION_READ'}}",
-  ]
-
-  # Its own group: not the delivery group, not the push group, not the group of infra.yml.
-  lifecycle {
-    precondition {
-      condition     = local.drill_group_key != local.delivery_group_key && local.drill_group_key != local.registry_push_group_key
-      error_message = "drill_group must not be the delivery group or the push group."
-    }
-    precondition {
-      condition     = !can(regex("willowsum-ci'?$", var.drill_group))
-      error_message = "drill_group must not be the group of infra.yml."
-    }
-  }
-}
-
-# CICD-07@cloud FR 3: Oracle reads the server (GetInstance) as the calling user before CreateInstanceAgentCommand;
-# without that right both answer 404. Read only, the one server, the drill group only (the delivery uses no Run Command
-# since 2027-01-01). The server is outside the compartment of the policies above (the tenancy root by default), so the
-# policy is attached where the server is. The group name is checked by the preconditions of "drill", always applied
-# together with this one.
-locals {
-  server_scope = local.server_compartment_id == var.tenancy_ocid ? "tenancy" : "compartment id ${local.server_compartment_id}"
-}
-
-resource "oci_identity_policy" "run_command_target" {
-  count          = var.drill_group == "" ? 0 : 1
-  compartment_id = local.server_compartment_id
-  name           = "${local.name}-run-command-target"
-  description    = "Read of the one Willowsum ${var.environment} server by the drill group (managed by OpenTofu)"
-  freeform_tags  = local.tags
-
-  statements = [
-    "Allow group ${var.drill_group} to read instances in ${local.server_scope} where target.instance.id = '${var.server_ocid}'",
-  ]
 }

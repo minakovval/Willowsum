@@ -319,6 +319,38 @@ test('CICD-12@cloud FR 12: without the configuration file, with an empty or malf
   s.done();
 });
 
+test('CICD-12@cloud FR 12: configured but without rclone, one line says so, not one every minute', opts, () => {
+  const s = server();
+  const first = s.run({ WS_RCLONE: s.p('none') });
+  ok(first);
+  assert.match(first.stdout, /^fetch-release: \S+ is missing or not executable: [^\n]*setup-backup\.sh[^\n]*\n$/);
+  const second = s.run({ WS_RCLONE: s.p('none') });
+  ok(second);
+  assert.equal(second.stdout + second.stderr, '');
+  s.done();
+});
+
+test('CICD-12@cloud FR 12: the requests are listed as a folder, so that a run with nothing to do is one request to the storage', opts, () => {
+  const s = server();
+  ok(s.run());
+  const calls = fs.readFileSync(s.p('rclone.calls'), 'utf8').trim().split('\n');
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /^lsf :oracleobjectstorage:willowsum-test-delivery\/requests\/ /);
+  s.done();
+});
+
+test('CICD-12@cloud FR 12: the pipeline waits longer than the fetch timer and the time limit of its service together', () => {
+  const minutes = (text, re) => Number(re.exec(text)[1]);
+  const service = minutes(read('infra/server/willowsum-fetch-release.service'), /^TimeoutStartSec=(\d+)min$/m) * 60;
+  const timer = minutes(read('infra/server/willowsum-fetch-release.timer'), /^OnUnitInactiveSec=(\d+)s$/m);
+  const workflow = read('.github/workflows/delivery.yml');
+  const deploy = workflow.slice(workflow.indexOf('\n  deploy:\n'), workflow.indexOf('\n  journal:\n'));
+  const [, tries, pause] = /for _ in \$\(seq 1 (\d+)\); do\n\s+sleep (\d+)\n/.exec(deploy);
+  const wait = Number(tries) * Number(pause);
+  assert.ok(service + timer < wait, `${service} + ${timer} < ${wait}`);
+  assert.ok(wait < minutes(deploy, /^ {4}timeout-minutes: (\d+)$/m) * 60, 'the job limit is longer than the wait');
+});
+
 test('CICD-12@cloud FR 12: the script talks to the bucket with the instance principal, never overwrites, and verifies with a maintained library and GitHub\'s fixed key address', () => {
   const text = read('infra/server/fetch-release');
   assert.match(text, /^#!\/usr\/bin\/python3 -I\n/);

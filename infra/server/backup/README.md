@@ -1,6 +1,6 @@
 # Database copies on the server
 
-**Створено:** 2026-12-20 · **Оновлено:** 2026-12-22
+**Створено:** 2026-12-20 · **Оновлено:** 2027-01-01
 
 Release cloud C6a, part 1 (CICD-07@cloud FR 2, NFR-16@cloud FR 1, FR 2, ARC-06 FR 5). Nothing here runs by itself: the
 owner runs `setup-backup.sh` on the server, and only with the switch on.
@@ -159,8 +159,7 @@ fixed in `apps/api/scripts/lib/ops-alert.ts` (CICD-07 FR 6). `setup.sh` installs
 
 ## Weekly restore drill (C7a, parts 1 and 2; CICD-07@cloud FR 3, NFR-16@cloud FR 6, FR 8)
 
-`/opt/willowsum/restore-drill` (installed by `setup-backup.sh`, which also lets the Run Command user run it with no
-arguments) restores the latest copy into a throwaway environment **on this same server**: there is no staging (Q-068 «а»),
+`/opt/willowsum/restore-drill` (installed by `setup-backup.sh` with its systemd service and timer) restores the latest copy into a throwaway environment **on this same server**: there is no staging (Q-068 «а»),
 the environment counts as production (same cloud, region, encrypted disks, no access for a person or an outside system).
 
 1. A folder `drill-*` left by an earlier run is destroyed; if it was older than 6 hours the owner gets the letter through
@@ -182,7 +181,7 @@ the environment counts as production (same cloud, region, encrypted disks, no ac
    (the journal is append-only; the live query is `start transaction read only; select …; commit`, so a write is refused by the server).
 5. **RPO** = drill start minus the restored moment; **RTO** = drill start to the end of the checks. The last line
    (`== restore drill: <UTC time> result=ok|failed step=… rpo_seconds=… rto_seconds=… entries=… postings=… accounts=…`) is in the
-   Run Command output and in `/var/lib/willowsum-restore-drill/last-result`. Numbers only, no names or amounts.
+   journal (`journalctl -u willowsum-restore-drill`) and in `/var/lib/willowsum-restore-drill/last-result`. Numbers only, no names or amounts.
 6. The container and the folder are destroyed on every exit, a failure included; one that cannot be destroyed fails the run.
 
 The drill reads no application secret and never writes to the live database or the buckets.
@@ -191,15 +190,14 @@ The drill reads no application secret and never writes to the live database or t
 
 - **The server reads** the copies and the passphrase (instance principal of the server, the policy `server` in `infra/start-owner`
   adds and reads, never deletes; the passphrase is the local `willowsum-cipher.conf`). Owner decision 2026-12-20 «Читає сам сервер».
-- **The workflow only starts it:** `.github/workflows/restore-drill.yml` (Sunday 03:30 UTC and by hand, **off** until the repository
-  variable `OCI_DRILL_ENABLED` is `true`) takes a short-lived session in the environment `restore-drill` and creates one Run Command,
-  `sudo -n /opt/willowsum/restore-drill`. The policy of that session (`oci_identity_policy.drill`, off until `drill_group` is set)
-  names the Run Command permissions for the one server and no object, key or secret. Steps for the owner: `docs/ops/browser-tasks/15-oci-restore-drill.md`.
-  Limit: a Run Command policy cannot name the command text; what may run is the sudoers rule of `ocarun` (this script, and the delivery script with checked arguments).
+- **The server starts it** (owner decision 2027-01-01 «Сервер сам, за таймером»): `willowsum-restore-drill.timer`, every Sunday 04:30 UTC
+  (after the 03:30 reboot window of the security updates; `Persistent=true`, a run missed while the server was off starts after boot),
+  runs `willowsum-restore-drill.service` as root with no arguments. By hand: `sudo systemctl start willowsum-restore-drill.service`.
+  Nothing outside the server can start it. Without `WS_DRILL_IMAGE` the run ends at once, quietly. Steps for the owner: `docs/ops/browser-tasks/15-oci-restore-drill.md`.
 - **Letters** (`alert-send`, kind `drill`, closed vocabulary of `apps/api/scripts/lib/drill-alert.ts`): `drill=<minutes>` an environment older than 6 hours was found;
   `drillfail=<step>` the run failed (`leftover`, `image`, `download`, `restore`, `verify`); `nodrill=<hours|?>` no successful drill for more than 8 days
   (`backup-health`, every 10 minutes, once `WS_DRILL_IMAGE` is set; the age counts from `/var/lib/willowsum-restore-drill/last-success`, or from the first
-  time the check saw the drill switched on; one letter per 24 hours while it lasts). A drill that never starts (workflow off, OIDC failure) is caught by the last one.
+  time the check saw the drill switched on; one letter per 24 hours while it lasts). A drill that never starts (timer off or broken) is caught by the last one; with the server fully off no letter comes.
 
 ### Drill image
 
@@ -216,14 +214,14 @@ digest to the API repository `<registry>/<path>/api` under the tag `drill-<run i
 2. Actions → drill-image → Run workflow, branch `main` (a run dispatched on another branch uses that branch's copy of the workflow; the environment `registry` admits `main` only). If only the job `drill-push` failed and a re-run is refused because the tag exists, start a new run.
 3. Copy the line `WS_DRILL_IMAGE=<registry>/<path>/api@sha256:<digest>` from the summary of your run into `/etc/willowsum/backup.env` on the server (the drill refuses a tag).
 4. Nothing to pull by hand: `restore-drill` pulls the image itself when the server does not hold it (next paragraph). `/opt/willowsum/app/release.conf` of the delivery must be there, with the repository of step 3.
-5. Only then the repository variable `OCI_DRILL_ENABLED` = `true`; the first run is by hand (Actions → restore-drill → Run workflow, `main`), the result line is read on the server (`/var/lib/willowsum-restore-drill/last-result`).
+5. The first run is by hand (`sudo systemctl start willowsum-restore-drill.service`), the result line is read on the server (`/var/lib/willowsum-restore-drill/last-result`).
 6. Afterwards delete `DRILL_IMAGE_BUILD_ENABLED`, unless the image is to be rebuilt.
 
 **How the server gets the image** (`/opt/willowsum/drill-image-pull`, installed by `setup-backup.sh`, step `image` of the drill). `WS_DRILL_IMAGE` must be
 `<WS_API_REPOSITORY of release.conf>@sha256:…`; any other reference is refused before a login. An image already on the server is used as it is: no login, no pull. Else
 the login of the delivery (`/opt/willowsum/registry-login.sh`, shared with `deploy`: the server's instance principal, the policy that reads that one repository; no stored credential), one pull by digest and a logout,
 in a temporary `DOCKER_CONFIG` removed on every exit; `restore-drill` gives the whole step 20 minutes. The token goes by stdin only. A refused reference or a failed login or pull is a failed drill
-(`step=image`, letter `drillfail=image`); the reason is in the Run Command output. The letter `image` needs a live app release that knows the word: an older one refuses
+(`step=image`, letter `drillfail=image`); the reason is in the journal (`journalctl -u willowsum-restore-drill`). The letter `image` needs a live app release that knows the word: an older one refuses
 it, and then only `nodrill` comes after 8 days. After changing this folder, run `setup-backup.sh` again. **Not checked on a real server.**
 
-Until `WS_DRILL_IMAGE` is set the drill does nothing useful and `backup-health` does not ask for it. **Not done (after part 2b):** the first real run on the server (owner).
+Until `WS_DRILL_IMAGE` is set the drill is switched off and `backup-health` does not ask for it. **Not done (after part 2b):** the first real run on the server (owner).
