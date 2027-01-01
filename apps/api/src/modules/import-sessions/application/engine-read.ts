@@ -66,6 +66,8 @@ export interface NewEnginePorts {
   accountMemory?: Pick<ImportRecipesAccountMemory, "find">;
   /** ENG-09@engine FR 9: the account's operations the hints are compared with; absent — nothing is compared. */
   accountOperations?: Pick<ImportCandidates, "page">;
+  /** The space's active accounts (`ParsePorts.candidates`); absent — they are not known. */
+  candidates?(householdId: string): Promise<readonly unknown[]>;
   /** Memory could not be read: the file is read without hints, or they stay not checked. */
   memoryFailed?(error: unknown): void;
 }
@@ -172,18 +174,23 @@ async function previousOf(tx: Previous, file: Omit<EngineFile, "old">): Promise<
 }
 
 /** What the engine is told of a file, but the country (the old reading's), and what its account holds. */
-async function inputOf(tx: Previous, file: Omit<EngineFile, "old">) {
+async function inputOf(tx: Previous, ports: NewEnginePorts, file: Omit<EngineFile, "old">) {
   const { accountId, account } = file;
   const decisions = await tx.decisions(file.batchId);
   const told = holdsOf(file.fileId, accountId, file.debt, decisions);
   // Of the bound account alone: an account still to be made has no balance to ask about.
   const holds = accountId === null ? null : told;
   const chosenCurrency = chosenCurrencyOf(file.fileId, accountId === null ? null : account, decisions);
+  // IMP-08@main-flows FR 22: in a space with no account the step makes the account itself, so nobody chose one with
+  // money and the sign is asked (ENG-05@engine FR 7).
+  const unchosen =
+    accountId === null && told === "money" && (await ports.candidates?.(file.householdId))?.length === 0;
   const input: Omit<EngineInput, "country"> = {
     uploadedOn: file.uploadedAt.toISOString().slice(0, 10),
     account: accountId === null || holds === null ? null : { id: accountId, currency: chosenCurrency, holds },
     chosenCurrency,
     ...(accountId === null && told === "money" && { newAccountHolds: told }),
+    ...(unchosen && { askSigns: true as const }),
     previous: await previousOf(tx, file),
   };
   return { input, holds };
@@ -487,7 +494,7 @@ export async function readAnew(
   answers: () => Promise<EngineAnswers>,
 ): Promise<EngineAnswer | null> {
   if (!ports.readEngine || !(await ports.newEngine?.(file.householdId))) return null;
-  const told = await inputOf(tx, file);
+  const told = await inputOf(tx, ports, file);
   const country = file.old.events.country?.code ?? null;
   const given = await answers();
   const read = madeOf(ports, file, told, file.old, given);
@@ -525,7 +532,7 @@ export async function readBothAnew(
   answers: EngineAnswers,
 ): Promise<{ readonly old: StatementParse; readonly answer: EngineAnswer } | null> {
   if (!ports.readBoth || !(await ports.newEngine?.(file.householdId))) return null;
-  const told = await inputOf(tx, file);
+  const told = await inputOf(tx, ports, file);
   const { old, engine } = await ports.readBoth(file.householdId, file.bytes, statement, told.input, answers);
   const input = { ...told.input, country: old.events.country?.code ?? null };
   const read = madeOf(ports, file, told, old, answers);
