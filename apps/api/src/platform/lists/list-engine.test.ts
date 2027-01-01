@@ -194,6 +194,44 @@ describe("DAT-01@poc FR 4, FR 9: whitelisted conditions, the same for the page, 
     ).toThrow("filter x has an invalid name, column or cast");
   });
 
+  it("FIN-03@poc FR 13: the route's rows out of the totals are counted, not summed; their parameters go to the totals only", async () => {
+    const { q, sent } = recorder({
+      groups: [
+        { currency: "EUR", date: "2026-11-03", out_of_totals: false, sum: "-10.00", count: 1 },
+        { currency: "EUR", date: "2026-11-03", out_of_totals: true, sum: "-500.00", count: 2 },
+      ],
+    });
+    const result = await defineList({
+      ...spec,
+      amounts: { ...spec.amounts!, outOfTotalsColumn: "is_transfer" },
+    }).run(q, {
+      filter: ["bookedOn.gte:2026-10-01"],
+      outOfTotals: (first) => ({ sql: `"entry_id" = ANY($${first}::uuid[])`, params: [["x"]] }),
+    });
+    expect(result.count).toBe(3);
+    expect(result.groups.map((g) => g.sum.toJSON())).toEqual([{ amount: "-10", currency: "EUR" }]);
+    expect(sent[0]!.text).toContain(
+      `("is_transfer" IS TRUE) OR (("entry_id" = ANY($3::uuid[])) IS TRUE) AS out_of_totals`,
+    );
+    expect(sent[0]!.values).toEqual([HOUSEHOLD, "2026-10-01", ["x"]]);
+    expect(sent[1]!.values).toEqual([HOUSEHOLD, "2026-10-01", 25, 0]);
+  });
+
+  it("FIN-03@poc FR 13: a positive amount the route calls a refund is summed on the side of the expenses", async () => {
+    const { q, sent } = recorder({
+      groups: [{ currency: "EUR", date: "2026-11-03", sign: "out", sum: "-150.00", count: 2 }],
+    });
+    const result = await defineList({ ...spec, amounts: { ...spec.amounts!, bySign: true } }).run(q, {
+      outOfTotals: () => ({ sql: "false", params: [] }),
+      refunds: (first) => ({ sql: `"entry_id" = ANY($${first}::uuid[])`, params: [["y"]] }),
+    });
+    expect(sent[0]!.text).toContain(
+      `CASE WHEN "amount" < 0 OR (("entry_id" = ANY($2::uuid[])) IS TRUE) THEN 'out' ELSE 'in' END AS sign`,
+    );
+    expect(sent[0]!.values).toEqual([HOUSEHOLD, ["y"]]);
+    expect(result.groups).toMatchObject([{ sign: "out", count: 2 }]);
+  });
+
   it("DAT-01@poc FR 12: balances (no date column) group by currency only, at today's rate", async () => {
     const { q, sent } = recorder();
     await defineList({ ...spec, amounts: { ...spec.amounts!, rateDate: "today" } }).run(q, {});

@@ -64,7 +64,7 @@ export interface ListAmounts {
   readonly rateDate: { readonly column: string } | "today";
   /**
    * Also group by the sign of the amount (FIN-03@PoC FR 13: the totals of income, expenses and their difference):
-   * each group then holds only positive (`in`) or only negative (`out`) amounts.
+   * each group then holds only positive (`in`) or only negative (`out`) amounts; `ListRequest.refunds` go to `out`.
    */
   readonly bySign?: boolean;
   /**
@@ -99,6 +99,17 @@ export interface ListRequest {
    */
   readonly condition?: ListCondition | undefined;
   /**
+   * Records the route's code leaves out of the totals besides `ListAmounts.outOfTotalsColumn` (FIN-03@PoC FR 13, owner
+   * decision 2026-12-31: a one-sided transfer): they stay listed and counted. Built like `condition`, never text of
+   * the request.
+   */
+  readonly outOfTotals?: ListCondition | undefined;
+  /**
+   * With `bySign`: the positive amounts that are money back of an expense (FIN-03@PoC FR 13, owner decision 2026-12-31).
+   * They are summed on the side of the expenses (`out`), which they lower; the sum of all groups does not change.
+   */
+  readonly refunds?: ListCondition | undefined;
+  /**
    * Sort fields the route computes in code (FIN-03@PoC FR 13: the shown name, the amount in the space's currency —
    * values that live in other modules): a `sort` key with one of these names (`-name` for descending) orders by the
    * expression, rows with no value (SQL NULL) last in both directions, then by the later keys and the tie-breaker.
@@ -128,7 +139,7 @@ export interface AmountGroup {
   readonly date: string | null;
   readonly sum: Money;
   readonly count: number;
-  /** With `bySign`: whether the group's amounts are positive (`in`) or negative (`out`). */
+  /** With `bySign`: income (`in`: positive amounts) or expenses (`out`: negative ones and the request's `refunds`). */
   readonly sign?: "in" | "out";
 }
 
@@ -264,10 +275,19 @@ export function defineList(spec: ListSpec): List {
       let count: number;
       let groups: AmountGroup[] = [];
       if (amounts) {
+        // The totals' own parameters follow the filters' (the page below does not use them).
+        const leftOut = request.outOfTotals?.(params.length + 1);
+        const refunds = amounts.bySign
+          ? request.refunds?.(params.length + (leftOut?.params.length ?? 0) + 1)
+          : undefined;
         const signExpr = amounts.bySign
-          ? `CASE WHEN ${quote(amounts.amountColumn)} < 0 THEN 'out' ELSE 'in' END`
+          ? `CASE WHEN ${quote(amounts.amountColumn)} < 0${refunds ? ` OR ((${refunds.sql}) IS TRUE)` : ""} THEN 'out' ELSE 'in' END`
           : "NULL::text";
-        const outExpr = amounts.outOfTotalsColumn ? `(${quote(amounts.outOfTotalsColumn)} IS TRUE)` : "false";
+        const outExpr =
+          [
+            ...(amounts.outOfTotalsColumn ? [`(${quote(amounts.outOfTotalsColumn)} IS TRUE)`] : []),
+            ...(leftOut ? [`((${leftOut.sql}) IS TRUE)`] : []),
+          ].join(" OR ") || "false";
         const { rows } = await q.query<{
           currency: string;
           date: string | null;
@@ -280,7 +300,7 @@ export function defineList(spec: ListSpec): List {
                   ${outExpr} AS out_of_totals,
                   sum(${quote(amounts.amountColumn)})::text AS sum, count(*)::int AS count
              FROM ${table} WHERE ${where} GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4`,
-          params,
+          [...params, ...(leftOut?.params ?? []), ...(refunds?.params ?? [])],
         );
         count = rows.reduce((n, r) => n + r.count, 0);
         groups = rows

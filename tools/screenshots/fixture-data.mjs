@@ -637,6 +637,7 @@ export const BUDGET_COMPARE = {
   currency: CURRENCY,
   type: "month",
   window: { from: "2026-12-01", to: "2026-12-10" },
+  countsFrom: null,
   inProgress: true,
   finished: false,
   year: "2026",
