@@ -1,7 +1,13 @@
 import "./spendable.css";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
-import { formatDate, formatMoneyWhole, useI18n, type MessageKey } from "@willowsum/i18n";
+import {
+  formatDate,
+  formatMoneyWhole,
+  formatMoneyWholeOrBelow,
+  useI18n,
+  type MessageKey,
+} from "@willowsum/i18n";
 import { Button, Icon, IconButton, Popover, Skeleton, StatusMark, ErrorState } from "@willowsum/ui";
 import { loadError } from "../../states/loadError.ts";
 import { useAuthApi } from "../../auth/api.ts";
@@ -190,7 +196,11 @@ function Ready({ data, onRetry }: { data: SpendableData; onRetry: () => void }) 
         <div className="bud-spend-over" data-level={level}>
           <p className="bud-spend-over-line">
             <StatusMark id="a.over" />
-            <strong>{t("planning.spend.over", { amount: money(over.amount) })}</strong>
+            <strong>
+              {t("planning.spend.over", {
+                amount: formatMoneyWholeOrBelow(locale, over.amount.amount, over.amount.currency),
+              })}
+            </strong>
           </p>
           <span
             className="bud-spend-over-bar"

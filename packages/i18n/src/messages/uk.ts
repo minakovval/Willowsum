@@ -1605,6 +1605,7 @@ export const uk = {
   "planning.budget.total": "Разом",
   "planning.budget.sum.spent": "Витрачено",
   "planning.budget.sum.spentOf": "з лімітів {limit}",
+  "planning.budget.overBy": "перевитрата {amount}",
   "planning.budget.sum.over": "Перевитрата",
   "planning.budget.sum.overIn.one": "у {count} категорії",
   "planning.budget.sum.overIn.few": "у {count} категоріях",
