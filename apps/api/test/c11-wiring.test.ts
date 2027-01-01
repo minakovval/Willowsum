@@ -6,7 +6,10 @@ const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
 
 describe("C11 part 2c: the composition root", () => {
   it("C11 part 2c: the worker's snapshots get the loans' carried interest the live summary gets", () => {
-    expect(main).toMatch(/\.\.\.workerQueues\([\s\S]*?importedAccounts,\s+loanInterest,\s+\),/);
+    // The last argument is the directory of the places base (BUD-14@main-flows FR 11).
+    expect(main).toMatch(
+      /\.\.\.workerQueues\([\s\S]*?importedAccounts,\s+loanInterest,\s+config\.placesDir,\s+\),/,
+    );
   });
 
   it("C11 part 2c: a stored rates update marks the reports snapshots", () => {
