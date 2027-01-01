@@ -324,6 +324,8 @@ export const uk = {
   "tx.empty.body":
     "Транзакції з’являться з виписок банків чи вашої таблиці, а рахунки й категорії створяться з них самі.",
   "tx.empty.add": "Додати вручну",
+  "tx.corrected.text": "За запитом «{query}» нічого не знайдено. Показано результати для «{corrected}».",
+  "tx.corrected.reset": "Скинути пошук",
   "tx.noResults.title": "Нічого не знайдено",
   "tx.noResults.search": "Немає транзакцій «{query}». Спробуйте змінити або скинути фільтри.",
   "tx.error.title": "✕ Помилка",
@@ -1282,6 +1284,9 @@ export const uk = {
   "planning.budget.wizard.period.mid.other":
     "Ви починаєте посеред періоду: сьогодні {day} {month}, до кінця місяця {left} дня з {all}. Як порахувати перший період?",
   "planning.budget.wizard.period.mid.label": "Ви починаєте посеред періоду",
+  "planning.budget.wizard.period.lastDay":
+    "Сьогодні {day} {month}, останній день місяця. З якого дня рахувати бюджет?",
+  "planning.budget.wizard.period.lastDay.label": "З якого дня рахувати бюджет",
   "planning.budget.wizard.period.choose": "Оберіть, як порахувати перший період",
   "planning.budget.wizard.start.period": "З 1 {month}",
   "planning.budget.wizard.start.period.body":
@@ -1289,7 +1294,9 @@ export const uk = {
   "planning.budget.wizard.start.next": "З наступного місяця ({next})",
   "planning.budget.wizard.start.next.body": "{month} не рахується.",
   "planning.budget.wizard.start.proportional": "Пропорційно на {from}–{to} {month} ({left}/{all})",
-  "planning.budget.wizard.start.proportionalDay": "Пропорційно на {to} {month} ({left}/{all})",
+  "planning.budget.wizard.start.proportionalDay": "Лише {to} {month}",
+  "planning.budget.wizard.start.proportionalDay.body":
+    "Ліміти, план доходу й заощадження порахуємо за один день. З наступного місяця повні суми.",
   "planning.budget.wizard.start.proportional.body":
     "Ліміти, план доходу і заощадження × {left}/{all}. З наступного місяця — повні суми.",
   "planning.budget.wizard.limits.title": "Ліміти категорій",
@@ -2018,7 +2025,7 @@ export const uk = {
   "settings.row.password": "Пароль",
   "settings.row.spaceName": "Назва простору",
   "settings.row.import": "Імпорт виписок",
-  "settings.row.importFormats": "CSV, XLS, XLSX",
+  "settings.row.importFormats": "CSV, XLSX",
   "settings.action.change": "Змінити",
   "settings.action.rename": "Перейменувати",
   "settings.action.import": "Додати дані з файлів",
@@ -2846,6 +2853,7 @@ export const uk = {
   "recurring.noCategory": "Без категорії",
   "recurring.noAccount": "Рахунок не вказано",
   "recurring.ended": "завершено",
+  "recurring.notYet": "ще не було",
   "recurring.form.name": "Назва",
   "recurring.form.amount": "Сума",
   "recurring.form.currency": "Валюта",
@@ -3213,8 +3221,7 @@ export const uk = {
     "Курс на сьогодні ще не отримано. Суми у валюті профілю показано за курсом на {date}.",
   "accounts.stale.close": "Закрити банер",
   "accounts.addWay.recommended": "Рекомендовано",
-  "accounts.addWay.import.text":
-    "CSV, TSV, XLSX, XLS — рахунок визначиться з файлу, транзакції додадуться разом",
+  "accounts.addWay.import.text": "CSV, TSV, XLSX — рахунок визначиться з файлу, транзакції додадуться разом",
   "accounts.addWay.manual": "Додати вручну",
   "accounts.addWay.manual.text": "Готівка, депозит, кредит або банк — назва, валюта і залишок",
   "accounts.addWay.cancel": "Скасувати",
@@ -4785,8 +4792,7 @@ export const uk = {
   "import.files.title": "Ваші файли · {count}",
   "import.files.text":
     "Обрані разом у вікні вибору або перетягнуті на екран. Розбір почався одразу; додавати файли можна до «Далі».",
-  "import.drop.more":
-    "Ще файли? Перетягніть їх сюди або куди завгодно на екран · кілька одразу · CSV, XLSX, XLS",
+  "import.drop.more": "Ще файли? Перетягніть їх сюди або куди завгодно на екран · кілька одразу · CSV, XLSX",
   "import.drop.chooseMore": "Додати ще файли",
   "import.card.statement": "Виписка банку",
   "import.card.table": "Ваша таблиця з розбором",
@@ -4856,13 +4862,13 @@ export const uk = {
   "import.draft.missing.text": "Його видалили в іншому вікні чи на іншому пристрої.",
   "import.draft.restart": "Почати заново",
   "import.draft.delete": "Видалити чернетку",
-  "tx.empty.formats": "CSV, XLSX, XLS · кілька файлів одразу",
+  "tx.empty.formats": "CSV, XLSX · кілька файлів одразу",
   "tx.empty.draftBody": "З’являться, коли ви завершите імпорт і натиснете «Застосувати».",
   "accounts.empty.manual": "Додати рахунок вручну",
   "import.intro":
     "Рахунок визначається з кожного файлу автоматично — за номером картки, IBAN або назвою банку. Якщо ми не впевнені, попросимо обрати.",
   "import.drop.title": "Перетягніть файли виписок сюди або оберіть їх",
-  "import.drop.formats": "CSV, TSV, XLSX, XLS · до 100 МБ і 100 000 рядків у файлі · до 50 файлів",
+  "import.drop.formats": "CSV, TSV, XLSX · до 100 МБ і 100 000 рядків у файлі · до 50 файлів",
   "import.drop.choose": "Обрати файли",
   "import.drop.release": "Відпустіть файли, щоб завантажити",
   "import.drop.label": "Файли виписок",
@@ -5423,6 +5429,7 @@ export const uk = {
   "importResult.errorFile.total": "Не взято рядків через помилки: {rows}. Файлів із такими рядками: {files}.",
   "importResult.errorFile.download": "Завантажити",
   "importResult.errorFile.label": "Файли помилок",
+  "importResult.errorFile.showAll": "Показати всі ({count})",
   "importResult.error.apply": "Не вдалося застосувати імпорт.",
   "importResult.error.applyNetwork": "Не вдалося застосувати імпорт. Перевірте з'єднання.",
   "importResult.error.safe": "Повторна спроба безпечна: імпорт буде застосовано лише один раз.",
@@ -5606,7 +5613,7 @@ export const uk = {
   "history.upload.text":
     "Завантажте свою таблицю з історією транзакцій, у якій ви вже розібрали їх за категоріями. Ми виведемо з неї правила категорій. Транзакції з цього файлу не імпортуються: рахунки, бюджет і звіти не зміняться.",
   "history.upload.drop": "Перетягніть файл сюди або оберіть його",
-  "history.upload.formats": "CSV, TSV, XLSX, XLS · до 25 МБ і 20 000 рядків",
+  "history.upload.formats": "CSV, TSV, XLSX · до 25 МБ і 20 000 рядків",
   "history.upload.choose": "Обрати файл",
   "history.upload.cancel": "Скасувати",
   "history.upload.close": "Закрити",
@@ -5614,7 +5621,7 @@ export const uk = {
   "history.upload.step": "Визначаємо кодування, колонки, формат дат і чисел",
   "history.upload.existing": "Цей файл уже завантажено. Відкриваємо його розпізнавання.",
   "history.upload.error.read":
-    "Не вдалося прочитати файл. Перевірте, що це таблиця CSV, TSV, XLSX або XLS без пароля, і спробуйте ще раз.",
+    "Не вдалося прочитати файл. Перевірте, що це таблиця CSV, TSV або XLSX без пароля, і спробуйте ще раз.",
   "history.upload.error.macros":
     "Файл відхилено: книги з макросами не приймаються. Збережіть таблицю як XLSX без макросів і завантажте знову.",
   "history.upload.error.large": "Файл завеликий: приймаємо до 25 МБ і до 20 000 рядків.",
@@ -6485,7 +6492,6 @@ export const uk = {
   "importCheck.gap": "Рядки біля розриву",
   "importCheck.all": "Показати всі операції: {n}",
   "importCheck.shown": "Показано рядків, які варто переглянути: {n} з {total}.",
-  "importCheck.choice": "Що робити із залишком?",
   "importCheck.choice.count":
     "Не збігається кількість операцій, а не залишок, проте якоїсь операції може бракувати або бути зайвою, тож вирішіть, чи брати залишок із файлу.",
   "importCheck.then.update": "Залишок рахунку стане таким, як у файлі.",
@@ -6497,6 +6503,54 @@ export const uk = {
   "importCheck.column.operation": "Операція",
   "importCheck.column.amount": "Сума",
   "importCheck.column.balance": "Залишок",
+  "importCheck.pairs.text":
+    "Між цими двома рядками залишок змінився не на суму операції. Можливо, у файлі бракує операції.",
+  "importCheck.pairs.text.several":
+    "У кожній парі рядків залишок змінився не на суму операції. Можливо, у файлі бракує операцій.",
+  "importCheck.pairs.caption": "Місце {n} з {total}",
+  "importCheck.pairs.expected":
+    "Після наступної операції мало бути {expected}, а у файлі {balance}. Різниця {difference}.",
+  "importCheck.pairs.off": "не збігається",
+  "importCheck.pairs.more": "Показати ще {n}",
+  "importCheck.pairs.cut": "Показано місць: {n} з {total}.",
+  "importCheck.column.date": "Дата",
+  "importCheck.column.fileBalance": "Залишок у файлі",
+  "importCheck.sum.closing":
+    "Початковий залишок плюс операції дають {computed}, а кінцевий залишок у файлі — {closing}. Різниця {difference}.",
+  "importCheck.sum.closing.dated":
+    "Початковий залишок плюс операції дають {computed}, а кінцевий залишок у файлі на {date} — {closing}. Різниця {difference}.",
+  "importCheck.sum.typed":
+    "Початковий залишок плюс операції дають {computed}, а ви ввели кінцевий залишок {closing}. Різниця {difference}.",
+  "importCheck.sum.ends":
+    "Кінцевий залишок у файлі не дорівнює початковому залишку плюс операції. Різниця {difference}.",
+  "importCheck.sum.rows": "Залишки в рядках файлу не відповідають сумам операцій. Різниця {difference}.",
+  "importCheck.sum.previous":
+    "Залишки у файлі не продовжують попередню виписку рахунку. Різниця {difference}.",
+  "importCheck.unmatched.title": "Залишок у файлі не збігається з операціями",
+  "importCheck.unmatched.typed": "Введений залишок не збігається з операціями",
+  "importCheck.file.opening": "Початковий залишок у файлі: {amount} на {date}",
+  "importCheck.file.opening.undated": "Початковий залишок у файлі: {amount}",
+  "importCheck.file.closing": "Кінцевий залишок у файлі: {amount} на {date}",
+  "importCheck.file.closing.undated": "Кінцевий залишок у файлі: {amount}",
+  "importCheck.rows.failed": "Не вдалося завантажити рядки, які варто переглянути.",
+  "importCheck.balance": "Який залишок поставити рахунку?",
+  "importCheck.card.file": "{amount}, як у файлі",
+  "importCheck.card.typed": "{amount}, як ви ввели",
+  "importCheck.card.on": "на {date}",
+  "importCheck.card.keep": "Поки не ставити",
+  "importCheck.card.badge": "рахунок матиме позначку «Залишок відрізняється від виписки»",
+  "importCheck.pairs.title.one": "Залишки у файлі не збігаються з операціями в {count} місці",
+  "importCheck.pairs.title.few": "Залишки у файлі не збігаються з операціями в {count} місцях",
+  "importCheck.pairs.title.many": "Залишки у файлі не збігаються з операціями в {count} місцях",
+  "importCheck.pairs.title.other": "Залишки у файлі не збігаються з операціями в {count} місцях",
+  "importCheck.footer.one": "{count} операція · виберіть залишок",
+  "importCheck.footer.few": "{count} операції · виберіть залишок",
+  "importCheck.footer.many": "{count} операцій · виберіть залишок",
+  "importCheck.footer.other": "{count} операцій · виберіть залишок",
+  "importCheck.both.one": "Запишемо {count} операцію в обох випадках.",
+  "importCheck.both.few": "Усі {count} операції запишемо в обох випадках.",
+  "importCheck.both.many": "Усі {count} операцій запишемо в обох випадках.",
+  "importCheck.both.other": "Усі {count} операцій запишемо в обох випадках.",
   "importCheck.notAdded": "Відсутню операцію ми самі не додаємо.",
   "importCheck.skip": "Пропустити файл на кроці «Файли»",
   "importCheck.looked": "Я переглянув рядки",

@@ -17,7 +17,9 @@ import {
   type AccountsAnswers,
   type AccountsInput,
   type AccountsReading,
+  type BreakRow,
   type FoundTable,
+  type GroupStatus,
   type LedgerRecord,
   type OpenField,
   type PreviousStatement,
@@ -29,6 +31,10 @@ import {
   type FormatSigns,
   wordingOf,
   rowsOfTwoSums,
+  epochDay,
+  exists,
+  isoDate,
+  parseDate,
 } from "../../domain/engine/index.ts";
 import { codeOf } from "./answers.ts";
 import { factsOf } from "./facts.ts";
@@ -304,7 +310,7 @@ export function compose(
         ? "meaning-unknown"
         : null;
   const groups = statements
-    .flatMap((read) => tableGroups(cells, read, blocks, beside[reads.indexOf(read)]!.around))
+    .flatMap((read) => tableGroups(cells, read, blocks, beside[reads.indexOf(read)]!.around).map(shownBreaks))
     .map((group) => capped(group, doubt));
   // ENG-07@engine FR 7: a balance line a check confirmed is no unrecognised record. With several tables or accounts
   // it is unclear whose line it is.
@@ -321,7 +327,7 @@ export function compose(
     .sort((a, b) => a - b);
 
   const open: EngineOpenField[] = [
-    ...statements.flatMap((read) => openOf(read)),
+    ...statements.flatMap((read) => openOf(read, source, input.uploadedOn)),
     ...years
       .filter((year) => !confirmed.includes(year))
       .map((year) => oldYearOf(reads, asked, year, confirmed)),
@@ -665,6 +671,18 @@ function withUnplaced(
   return [...report, ...rest];
 }
 
+/** IMP-17@engine FR 4: the words of a pair are shown like those of every other row, no account or card number whole. */
+function shownBreaks(group: GroupStatus): GroupStatus {
+  if (!group.breaks) return group;
+  const shown = (row: BreakRow): BreakRow => ({ ...row, text: row.text && shownWords([row.text]) });
+  const pairs = group.breaks.pairs.map((pair) => ({
+    ...pair,
+    before: shown(pair.before),
+    after: shown(pair.after),
+  }));
+  return { ...group, breaks: { ...group.breaks, pairs } };
+}
+
 /** A column of types may be the only words of the file: what is no mark of a direction stays in the description. */
 function saysMore(result: SearchResult, column: number, cell: string): boolean {
   return result.columns[column]?.value === "direction" && sideOfWord(cell) === null;
@@ -788,8 +806,7 @@ interface DirectionAsked {
  */
 function directionAsked(result: SearchResult): readonly DirectionAsked[] {
   const { direction, directionRecords, money } = result;
-  // Beside a balance only a type is asked here: a column of types has no other question.
-  if (!direction || (result.balance !== null && direction.kind !== "type")) return [];
+  if (!direction) return [];
   const sidesOf = (alive: readonly string[]) => {
     const sides = alive.filter((side) => side === "in" || side === "out");
     return sides.length > 0 ? sides : (["out", "in"] as const);
@@ -806,9 +823,35 @@ function directionAsked(result: SearchResult): readonly DirectionAsked[] {
     return [{ record: directionRecords[at]!, answers }];
   });
   if (types.length > 0) return types;
+  // A balance that only grows, beside sums with no sign, reads every other row as money in, and a column of running
+  // totals of spending looks just so: no answer about one row may let those through, so none is offered.
+  const byChain = direction.rows.filter(
+    ({ rule }) => rule.basis === "proof" && rule.because === "balance-chain",
+  );
+  if (
+    result.balance !== null &&
+    byChain.length > 0 &&
+    byChain.every((row) => row.sign === null && row.amount?.isNegative() === false)
+  )
+    return [];
   const typable = new Set(money?.typable);
+  // Beside a balance a row is asked only where the direction takes a row's own answer: never a rule still open for all,
+  // nor a record that may yet be answered as a printed balance, which takes no direction.
+  const unclassed = new Set(
+    result.open.flatMap((open) => (open.field === "record-class" && "record" in open ? [open.record] : [])),
+  );
+  const takesRow = ({ rule }: (typeof direction.rows)[number], record: number): boolean =>
+    result.balance === null ||
+    direction.kind === "type" ||
+    (!unclassed.has(record) &&
+      ((rule !== direction.rule && !direction.types.some((type) => type.rule === rule)) ||
+        (rule.basis === "person" && direction.kind !== "columns")));
   const at = direction.rows.findIndex(
-    (row, i) => row.amount === null && !!row.magnitude && !typable.has(directionRecords[i]!),
+    (row, i) =>
+      row.amount === null &&
+      !!row.magnitude &&
+      !typable.has(directionRecords[i]!) &&
+      takesRow(row, directionRecords[i]!),
   );
   if (at < 0) return [];
   const record = directionRecords[at]!;
@@ -820,8 +863,74 @@ function directionAsked(result: SearchResult): readonly DirectionAsked[] {
   return [{ record, answers }];
 }
 
+/** Two neighbouring rows of one statement further apart than this, read in one year, are rows of two years. */
+const MAX_GAP_IN_ONE_YEAR_DAYS = 183;
+
+/**
+ * The years dates without one may be of: the upload's and the one before, each only where it dates no row after the
+ * upload. Rows that cross a new year are of no single year, also where only two dates of one row do. A column is read in
+ * its decided order of day and month; while one is open, years are offered only where every order alive offers the same.
+ */
+function yearsOffered(
+  cells: Source["cells"],
+  table: FoundTable,
+  result: SearchResult,
+  columns: readonly number[],
+  uploadedOn: string,
+): number[] {
+  const records = range(table.firstRecord, table.lastRecord + 1);
+  const uploaded = Number(uploadedOn.slice(0, 4));
+  const ruleOf = (column: number) => result.dates?.columns[result.dateColumns.indexOf(column)]?.rule;
+  // The question names no column whose order is still open, yet the year answered is the year of that one too.
+  const asked = result.dateColumns.filter((column) => columns.includes(column) || !ruleOf(column)?.value);
+  const read = asked.map((column) => {
+    const rule = ruleOf(column);
+    const dates = records.map((record) => {
+      const found = parseDate(cells[record]?.[column] ?? "")?.candidates.filter(({ year }) => year === null);
+      return found?.length ? found : null;
+    });
+    return { orders: rule?.value ? [rule.value] : (rule?.alive ?? []), dates };
+  });
+  const orders = [...new Set(read.flatMap((column) => column.orders))];
+  // One answer sets the order of every open column, so the columns are read together, each by its row.
+  const readings = orders.map((order) =>
+    read.map((column) => {
+      const own = column.orders.includes(order) ? order : column.orders[0];
+      // A cell that tells its own date, or the same one both ways, has no reading in the order of the column.
+      return column.dates.map((found) => found && (found.find((one) => one.order === own) ?? found[0]!));
+    }),
+  );
+  const fits = (reading: (typeof readings)[number], year: number): boolean => {
+    const dates = reading.flat().filter((date) => date !== null);
+    const months = new Set(dates.map(({ month }) => month));
+    if (months.has(12) && months.has(1)) return false;
+    if (!dates.every(({ month, day }) => exists(year, month, day))) return false;
+    const days = reading.map((column) =>
+      column.map((date) => date && epochDay(isoDate(year, date.month, date.day))),
+    );
+    const byRow = records.flatMap((_, row) => days.map((column) => column[row]!));
+    return [...days, byRow].every((line) => {
+      const told = line.filter((day) => day !== null);
+      return told.every(
+        (day, at) =>
+          day <= epochDay(uploadedOn) &&
+          (at === 0 || Math.abs(day - told[at - 1]!) <= MAX_GAP_IN_ONE_YEAR_DAYS),
+      );
+    });
+  };
+  const [first = [], ...others] = readings.map((reading) =>
+    [uploaded, uploaded - 1].filter((year) => fits(reading, year)),
+  );
+  return others.every((years) => years.join() === first.join()) ? first : [];
+}
+
 /** The variants of a field the search shows no ready answers for. */
-function plainVariants(table: number, kept: EngineTableAnswers, field: OpenField): EngineVariant[] {
+function plainVariants(
+  table: number,
+  kept: EngineTableAnswers,
+  field: OpenField,
+  years: (columns: readonly number[]) => readonly number[],
+): EngineVariant[] {
   const give = (more: EngineTableAnswers): EngineVariant => ({
     answers: { tables: { [table]: { ...kept, ...more } } },
   });
@@ -834,6 +943,7 @@ function plainVariants(table: number, kept: EngineTableAnswers, field: OpenField
       give({ recordClasses: [...(kept.recordClasses ?? []), { record: field.record, value }] }),
     );
   }
+  if (field.field === "year") return years(field.columns).map((year) => give({ year }));
   return [];
 }
 
@@ -855,7 +965,7 @@ const exampleOf = (field: OpenField): number | null => {
   return "records" in field ? (field.records[0] ?? null) : null;
 };
 
-function openOf(read: TableRead): EngineOpenField[] {
+function openOf(read: TableRead, source: Source, uploadedOn: string): EngineOpenField[] {
   const { first: table, owed, shown } = read;
   const kept = typedOnly(read.kept);
   const result = read.result as SearchResult;
@@ -886,7 +996,15 @@ function openOf(read: TableRead): EngineOpenField[] {
         table,
         variants: ready.length
           ? ready.map((variant) => variantOf(table, kept, variant))
-          : plainVariants(table, kept, field),
+          : plainVariants(table, kept, field, (columns) =>
+              yearsOffered(
+                source.cells,
+                source.tables.find(({ firstRecord }) => firstRecord === table)!,
+                result,
+                columns,
+                uploadedOn,
+              ),
+            ),
         example:
           exampleOf(field) ??
           own?.examples[0] ??

@@ -57,6 +57,13 @@ async function unsureMerchant(world: World, account: string): Promise<string> {
   const fresh = await world.transaction(account, "-2499.00", "2026-12-01", null, UNSURE);
   await ownerQuery(
     world.databaseUrl,
+    `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
+     VALUES ($1, $2, $3, 'dictionary')
+     ON CONFLICT (household_id, transaction_id) DO UPDATE SET category_id = $3, source = 'dictionary'`,
+    [household, fresh, await world.categoryId("Розваги")],
+  );
+  await ownerQuery(
+    world.databaseUrl,
     `UPDATE transactions.transactions SET review = 'queued' WHERE household_id = $1 AND id = $2`,
     [household, fresh],
   );
@@ -144,8 +151,9 @@ test("BUD-21@main-flows scenario 3: after the rules are accepted the past transa
       )
       .toBe(0);
 
-    // FR 13, AC18: the unsure rule was not accepted, so it is no rule; a new purchase of its merchant waits in «До розбору»,
-    // the person puts «Дім» on it, and under the row the question asks about «Дім» with «в 9 з 26».
+    // FR 13, AC18: the unsure rule was not accepted, so it is no rule; a new purchase of its merchant waits in «До розбору»
+    // with «Розваги». Another category put on it makes the rule by itself and no question is asked; «Відмінити» takes
+    // both back, and after «Підтвердити» of the proposal the question under the row asks about it with «в 12 з 26».
     await unsureMerchant(world, account);
     await page.goto("/#/money/transactions/review");
     await page.getByText("По одній").click();
@@ -158,18 +166,28 @@ test("BUD-21@main-flows scenario 3: after the rules are accepted the past transa
       .first()
       .click();
     const question = page.getByRole("region", { name: "Питання про правило" });
+    const toast = page.locator(".ws-toast").filter({ hasText: "Створено правило" });
+    await expect(toast).toContainText(`Створено правило: ${UNSURE} → Дім`);
+    await expect(question).toHaveCount(0);
+    await toast.getByRole("button", { name: "Відмінити" }).click();
+    const unsureRules = async () =>
+      (
+        await world.api<{ items: { conditions: { value?: string }[] }[] }>("GET", "/v1/category-rules")
+      ).items.filter((r) => r.conditions.some((c) => c.value === UNSURE)).length;
+    await expect.poll(unsureRules).toBe(0);
+    await page.getByRole("button", { name: "Підтвердити", exact: true }).click();
     await expect(question).toBeVisible({ timeout: 10_000 });
-    await expect(question).toContainText(`Ставити «Дім» для ${UNSURE} завжди?`);
-    await expect(question).toContainText(/в\s9\sз\s26\sминулих покупок/);
+    await expect(question).toContainText(`Ставити «Розваги» для ${UNSURE} завжди?`);
+    await expect(question).toContainText(/в\s12\sз\s26\sминулих покупок/);
     await question.getByRole("button", { name: "Створити правило" }).click();
-    await expect(question.getByRole("status")).toHaveText(`Правило створено: ${UNSURE} → Дім.`);
+    await expect(question.getByRole("status")).toHaveText(`Правило створено: ${UNSURE} → Розваги.`);
     const rules = await world.api<{ items: { categoryId: string; conditions: { value?: string }[] }[] }>(
       "GET",
       "/v1/category-rules",
     );
-    const home = await world.categoryId("Дім");
+    const fun = await world.categoryId("Розваги");
     expect(rules.items.filter((r) => r.conditions.some((c) => c.value === UNSURE))).toEqual([
-      expect.objectContaining({ categoryId: home }),
+      expect.objectContaining({ categoryId: fun }),
     ]);
     // Only «До розбору» asks: the list «Транзакції» has no such question.
     await page.goto("/#/money/transactions");

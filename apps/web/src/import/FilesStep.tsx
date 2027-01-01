@@ -38,6 +38,14 @@ import { ReadAgainPanel } from "./ReadAgainPanel.tsx";
 import { replaceRoute } from "../routing/origin.ts";
 
 const ACCEPT = ".csv,.tsv,.xlsx,.xls";
+/** A refusal by what the file is (IMP-01@engine FR 2): it reads the same every time, so no retry and no code. */
+const FINAL_REASONS: ReadonlySet<string> = new Set([
+  "NO_TRANSACTIONS",
+  "WEB_PAGE",
+  "INVESTMENT_STATEMENT",
+  "LOAN_SCHEDULE",
+  "ENCODING_UNSUPPORTED",
+]);
 const NEXT_REASON = {
   none: "import.next.none",
   busy: "import.next.busy",
@@ -637,7 +645,7 @@ function FileLine(p: LineProps) {
         {refused ? (
           <span className="imp-reason">
             <span>{reasonText(t, locale, row)}</span>
-            {row.code && row.code !== "NO_TRANSACTIONS" ? (
+            {row.code && !FINAL_REASONS.has(row.code) ? (
               <span className="ws-muted">{t("import.refused.code", { code: row.code })}</span>
             ) : null}
           </span>
@@ -680,8 +688,7 @@ function FileLine(p: LineProps) {
             {row.phase === "network" ? (
               <Button size="sm" label={t("import.action.retry")} onClick={p.onRetryUpload} />
             ) : null}
-            {/* A file with no transactions reads the same every time: no retry. */}
-            {row.phase === "failed" && row.code !== "NO_TRANSACTIONS" ? (
+            {row.phase === "failed" && !FINAL_REASONS.has(row.code ?? "") ? (
               <Button size="sm" label={t("import.action.retry")} onClick={p.onRetryParse} />
             ) : null}
             {row.phase === "failed" || row.phase === "rejected" ? (

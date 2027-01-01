@@ -11,7 +11,7 @@ export const MAX_SHAPED_CHARS = 64;
 const TIME = String.raw`\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:\s?[AP]M)?`;
 const TIME_ALONE = new RegExp(`^${TIME}$`, "u");
 const DATE = new RegExp(
-  String.raw`^(?:(?:\d{4}[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2}[-./](?:\d{4}|\d{2})|\d{1,2}\.\d{1,2}\.|\d{8}(?=[ T]\d)|\d{1,2}[ -]\p{L}{3,9}\.?[ -](?:\d{4}|\d{2}))(?:[ T]${TIME}(?:Z|[+-]\d{2}:?\d{2})?)?|${TIME})$`,
+  String.raw`^(?:(?:\d{4}(?:[-/]|\. ?)\d{1,2}(?:[-/]|\. ?)\d{1,2}\.?|\d{1,2}[-./]\d{1,2}[-./](?:\d{4}|\d{2})|\d{1,2}\.\d{1,2}\.|\d{8}(?=[ T]\d)|\d{1,2}[ -]\p{L}{3,9}\.?[ -](?:\d{4}|\d{2}))(?:[ T]${TIME}(?:Z|[+-]\d{2}:?\d{2})?)?|${TIME})$`,
   "u",
 );
 // A grouping separator is required in every group, so the alternatives cannot backtrack into each other.

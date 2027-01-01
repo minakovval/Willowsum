@@ -2675,10 +2675,18 @@ code {
 }
 
 /*
- * Release ds, row D1 (design v2): the native controls of a regular payment look as the v2 ones. The radios and checkboxes
- * take the size and colour of the v2 checkbox; the select draws the v2 Select's chevron at its inset. The controls stay
- * native (focus ring, keyboard); in forced colours the browser's own arrow stays.
+ * Design v2: a native checkbox on any screen, and the radios of a regular payment, take the size and colour of the v2
+ * checkbox. The switches, the shared Checkbox and the row checkbox draw themselves. The controls stay native (focus ring,
+ * keyboard). The select of a regular payment draws the v2 Select's chevron at its inset; in forced colours the browser's
+ * own arrow stays.
  */
+[data-design="v2"]
+  input[type="checkbox"]:not([role="switch"], .ws-switch *, .ws-checkbox-input, .ws-row-check) {
+  inline-size: var(--ws-checkbox-size, var(--ws-space-4));
+  block-size: var(--ws-checkbox-size, var(--ws-space-4));
+  accent-color: var(--ws-brand);
+}
+
 [data-design="v2"] .rec-form input:is([type="radio"], [type="checkbox"]) {
   inline-size: var(--ws-checkbox-size, var(--ws-space-4));
   block-size: var(--ws-checkbox-size, var(--ws-space-4));

@@ -326,6 +326,8 @@ export const en: Messages = {
   "tx.empty.body":
     "Transactions come from your bank statements or spreadsheet, and the accounts and categories are created from them.",
   "tx.empty.add": "Add by hand",
+  "tx.corrected.text": "No transactions match “{query}”. Showing results for “{corrected}”.",
+  "tx.corrected.reset": "Clear search",
   "tx.noResults.title": "Nothing found",
   "tx.noResults.search": "No transactions match “{query}”. Try changing or resetting the filters.",
   "tx.error.title": "✕ Error",
@@ -1291,6 +1293,9 @@ export const en: Messages = {
   "planning.budget.wizard.period.mid.other":
     "You are starting mid-period: today is {month} {day}, {left} days of {all} are left this month. How should the first period be counted?",
   "planning.budget.wizard.period.mid.label": "You are starting mid-period",
+  "planning.budget.wizard.period.lastDay":
+    "Today is {month} {day}, the last day of the month. From which day should the budget be counted?",
+  "planning.budget.wizard.period.lastDay.label": "From which day to count the budget",
   "planning.budget.wizard.period.choose": "Choose how to count the first period",
   "planning.budget.wizard.start.period": "From {month} 1",
   "planning.budget.wizard.start.period.body":
@@ -1298,7 +1303,9 @@ export const en: Messages = {
   "planning.budget.wizard.start.next": "From next month ({next})",
   "planning.budget.wizard.start.next.body": "{month} is not counted.",
   "planning.budget.wizard.start.proportional": "Pro rata for {month} {from}–{to} ({left}/{all})",
-  "planning.budget.wizard.start.proportionalDay": "Pro rata for {month} {to} ({left}/{all})",
+  "planning.budget.wizard.start.proportionalDay": "{month} {to} only",
+  "planning.budget.wizard.start.proportionalDay.body":
+    "Limits, income plan and savings are counted for one day. From next month, the full amounts.",
   "planning.budget.wizard.start.proportional.body":
     "Limits, income plan and savings × {left}/{all}. From next month — the full amounts.",
   "planning.budget.wizard.limits.title": "Category limits",
@@ -2034,7 +2041,7 @@ export const en: Messages = {
   "settings.row.password": "Password",
   "settings.row.spaceName": "Space name",
   "settings.row.import": "Statement import",
-  "settings.row.importFormats": "CSV, XLS, XLSX",
+  "settings.row.importFormats": "CSV, XLSX",
   "settings.action.change": "Change",
   "settings.action.rename": "Rename",
   "settings.action.import": "Add data from files",
@@ -2866,6 +2873,7 @@ export const en: Messages = {
   "recurring.noCategory": "No category",
   "recurring.noAccount": "No account",
   "recurring.ended": "ended",
+  "recurring.notYet": "none yet",
   "recurring.form.name": "Name",
   "recurring.form.amount": "Amount",
   "recurring.form.currency": "Currency",
@@ -3232,7 +3240,7 @@ export const en: Messages = {
   "accounts.stale.close": "Close banner",
   "accounts.addWay.recommended": "Recommended",
   "accounts.addWay.import.text":
-    "CSV, TSV, XLSX, XLS — the account is taken from the file, transactions are added with it",
+    "CSV, TSV, XLSX — the account is taken from the file, transactions are added with it",
   "accounts.addWay.manual": "Add by hand",
   "accounts.addWay.manual.text": "Cash, deposit, loan or bank — name, currency and balance",
   "accounts.addWay.cancel": "Cancel",
@@ -4831,8 +4839,7 @@ export const en: Messages = {
   "import.files.title": "Your files · {count}",
   "import.files.text":
     "Chosen together in the picker or dropped on the screen. Parsing started at once; you can add files until “Next”.",
-  "import.drop.more":
-    "More files? Drop them here or anywhere on the screen · several at once · CSV, XLSX, XLS",
+  "import.drop.more": "More files? Drop them here or anywhere on the screen · several at once · CSV, XLSX",
   "import.drop.chooseMore": "Add more files",
   "import.card.statement": "Bank statement",
   "import.card.table": "Your table with a breakdown",
@@ -4902,13 +4909,13 @@ export const en: Messages = {
   "import.draft.missing.text": "It was deleted in another window or on another device.",
   "import.draft.restart": "Start over",
   "import.draft.delete": "Delete draft",
-  "tx.empty.formats": "CSV, XLSX, XLS · several files at once",
+  "tx.empty.formats": "CSV, XLSX · several files at once",
   "tx.empty.draftBody": "They will appear when you finish the import and press “Apply”.",
   "accounts.empty.manual": "Add an account by hand",
   "import.intro":
     "The account is detected from each file automatically — by card number, IBAN or bank name. If we are not sure, we will ask you to choose.",
   "import.drop.title": "Drop statement files here or choose them",
-  "import.drop.formats": "CSV, TSV, XLSX, XLS · up to 100 MB and 100,000 rows per file · up to 50 files",
+  "import.drop.formats": "CSV, TSV, XLSX · up to 100 MB and 100,000 rows per file · up to 50 files",
   "import.drop.choose": "Choose files",
   "import.drop.release": "Release the files to upload them",
   "import.drop.label": "Statement files",
@@ -5476,6 +5483,7 @@ export const en: Messages = {
   "importResult.errorFile.total": "Rows not taken because of errors: {rows}. Files with such rows: {files}.",
   "importResult.errorFile.download": "Download",
   "importResult.errorFile.label": "Error files",
+  "importResult.errorFile.showAll": "Show all ({count})",
   "importResult.error.apply": "The import could not be applied.",
   "importResult.error.applyNetwork": "The import could not be applied. Check your connection.",
   "importResult.error.safe": "Trying again is safe: the import is applied only once.",
@@ -5660,7 +5668,7 @@ export const en: Messages = {
   "history.upload.text":
     "Upload your spreadsheet of transaction history in which you have already sorted them into categories. We will derive category rules from it. The transactions in this file are not imported: accounts, the budget and reports do not change.",
   "history.upload.drop": "Drag the file here or choose it",
-  "history.upload.formats": "CSV, TSV, XLSX, XLS · up to 25 MB and 20,000 rows",
+  "history.upload.formats": "CSV, TSV, XLSX · up to 25 MB and 20,000 rows",
   "history.upload.choose": "Choose file",
   "history.upload.cancel": "Cancel",
   "history.upload.close": "Close",
@@ -5668,7 +5676,7 @@ export const en: Messages = {
   "history.upload.step": "Detecting the encoding, columns, date and number formats",
   "history.upload.existing": "This file has already been uploaded. Opening its recognition.",
   "history.upload.error.read":
-    "Could not read the file. Check that it is a CSV, TSV, XLSX or XLS table without a password and try again.",
+    "Could not read the file. Check that it is a CSV, TSV or XLSX table without a password and try again.",
   "history.upload.error.macros":
     "The file was rejected: workbooks with macros are not accepted. Save the table as XLSX without macros and upload it again.",
   "history.upload.error.large": "The file is too large: we accept up to 25 MB and up to 20,000 rows.",
@@ -6537,7 +6545,7 @@ export const en: Messages = {
   "importCheck.memory.format-changed": "The file looks different and now reads differently: {what}",
   "importCheck.memory.text": "We read the file the way the file itself shows. Check that the rows are right.",
   "importCheck.memory.field.date-order": "day and month",
-  "importCheck.memory.field.primary-date": "date of the operation",
+  "importCheck.memory.field.primary-date": "date of the transaction",
   "importCheck.memory.field.number": "how amounts are written",
   "importCheck.memory.field.direction": "expense or income",
   "importCheck.memory.field.amount": "amount column",
@@ -6548,7 +6556,6 @@ export const en: Messages = {
   "importCheck.gap": "Rows next to the gap",
   "importCheck.all": "Show all transactions: {n}",
   "importCheck.shown": "Shown: {n} of {total} rows to look at.",
-  "importCheck.choice": "What should happen to the balance?",
   "importCheck.choice.count":
     "It is the number of transactions that does not match, not a balance, but a transaction may be missing or extra, so decide whether to take the balance from the file.",
   "importCheck.then.update": "The account balance will be as in the file.",
@@ -6560,6 +6567,55 @@ export const en: Messages = {
   "importCheck.column.operation": "Transaction",
   "importCheck.column.amount": "Amount",
   "importCheck.column.balance": "Balance",
+  "importCheck.pairs.text":
+    "Between these two rows the balance changed by something other than the amount of the transaction. A transaction may be missing from the file.",
+  "importCheck.pairs.text.several":
+    "In each pair of rows the balance changed by something other than the amount of the transaction. Transactions may be missing from the file.",
+  "importCheck.pairs.caption": "Place {n} of {total}",
+  "importCheck.pairs.expected":
+    "After the next transaction it should be {expected}, but the file says {balance}. Difference {difference}.",
+  "importCheck.pairs.off": "does not match",
+  "importCheck.pairs.more": "Show {n} more",
+  "importCheck.pairs.cut": "Places shown: {n} of {total}.",
+  "importCheck.column.date": "Date",
+  "importCheck.column.fileBalance": "Balance in the file",
+  "importCheck.sum.closing":
+    "The opening balance plus the transactions gives {computed}, but the closing balance in the file is {closing}. Difference {difference}.",
+  "importCheck.sum.closing.dated":
+    "The opening balance plus the transactions gives {computed}, but the closing balance in the file on {date} is {closing}. Difference {difference}.",
+  "importCheck.sum.typed":
+    "The opening balance plus the transactions gives {computed}, but the closing balance you entered is {closing}. Difference {difference}.",
+  "importCheck.sum.ends":
+    "The closing balance in the file is not the opening balance plus the transactions. Difference {difference}.",
+  "importCheck.sum.rows":
+    "The balances in the rows of the file do not follow the amounts of the transactions. Difference {difference}.",
+  "importCheck.sum.previous":
+    "The balances in the file do not follow on from the previous statement of the account. Difference {difference}.",
+  "importCheck.unmatched.title": "The balance in the file does not match the transactions",
+  "importCheck.unmatched.typed": "The balance you entered does not match the transactions",
+  "importCheck.file.opening": "Opening balance in the file: {amount} on {date}",
+  "importCheck.file.opening.undated": "Opening balance in the file: {amount}",
+  "importCheck.file.closing": "Closing balance in the file: {amount} on {date}",
+  "importCheck.file.closing.undated": "Closing balance in the file: {amount}",
+  "importCheck.rows.failed": "Could not load the rows worth a look.",
+  "importCheck.balance": "Which balance should the account get?",
+  "importCheck.card.file": "{amount}, as in the file",
+  "importCheck.card.typed": "{amount}, as you entered",
+  "importCheck.card.on": "on {date}",
+  "importCheck.card.keep": "Do not set it yet",
+  "importCheck.card.badge": "the account will be marked “Balance differs from the statement”",
+  "importCheck.pairs.title.one": "The balances in the file do not match the transactions in {count} place",
+  "importCheck.pairs.title.few": "The balances in the file do not match the transactions in {count} places",
+  "importCheck.pairs.title.many": "The balances in the file do not match the transactions in {count} places",
+  "importCheck.pairs.title.other": "The balances in the file do not match the transactions in {count} places",
+  "importCheck.footer.one": "{count} transaction · choose the balance",
+  "importCheck.footer.few": "{count} transactions · choose the balance",
+  "importCheck.footer.many": "{count} transactions · choose the balance",
+  "importCheck.footer.other": "{count} transactions · choose the balance",
+  "importCheck.both.one": "{count} transaction will be saved either way.",
+  "importCheck.both.few": "All {count} transactions will be saved either way.",
+  "importCheck.both.many": "All {count} transactions will be saved either way.",
+  "importCheck.both.other": "All {count} transactions will be saved either way.",
   "importCheck.notAdded": "We do not add the missing transaction ourselves.",
   "importCheck.skip": "Skip the file on the “Files” step",
   "importCheck.looked": "I have looked at the rows",

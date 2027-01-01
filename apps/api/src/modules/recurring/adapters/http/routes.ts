@@ -18,6 +18,7 @@ import {
   settleCharge,
   skipCharge,
   trackSpace,
+  updatePayment,
   type ChargeOutcome,
   type Proposal,
   type Proposals,
@@ -40,6 +41,7 @@ import {
   type TrackedCharge,
   type Tracking,
   NAME_MAX,
+  parsePositiveAmount,
   PAYMENT_TYPES,
   type PaymentFields,
   type PaymentInput,
@@ -246,6 +248,48 @@ async function fieldsOf(ctx: ProtectedContext, input: PaymentInput): Promise<Pay
   return checked.fields;
 }
 
+/**
+ * FR 23: the fields sent over the stored ones, checked as FR 6 does; only what changes is asked of again — an account
+ * closed since, or a currency withdrawn since, does not stop another field's change.
+ */
+async function editedFieldsOf(
+  ctx: ProtectedContext,
+  stored: StoredPayment,
+  sent: { [K in keyof PaymentInput]?: PaymentInput[K] | undefined },
+): Promise<PaymentFields> {
+  const { payments } = recurringServices(ctx);
+  const shown = currentAmount(stored);
+  const given = Object.fromEntries(Object.entries(sent).filter(([, v]) => v !== undefined));
+  const input: PaymentInput = {
+    name: stored.name,
+    amount: shown.toJSON(),
+    frequency: stored.frequency,
+    anchorDate: stored.anchorDate,
+    categoryId: stored.categoryId,
+    accountId: stored.accountId,
+    endDate: stored.endDate,
+    type: stored.type,
+    subscription: stored.subscription,
+    variable: stored.variable,
+    ...given,
+  };
+  const keptAmount =
+    input.anchorDate === stored.anchorDate &&
+    input.amount.currency === shown.currency &&
+    parsePositiveAmount(input.amount.amount, input.amount.currency)?.equals(shown) === true;
+  const checked = checkPayment(input, await payments.today(ctx.principal.householdId), { keptAmount });
+  if (checked.kind === "invalid") invalid(checked.issues);
+  const { fields } = checked;
+  const retyped = fields.type !== stored.type;
+  const issues = await checkReferences(payments, ctx.principal.householdId, {
+    type: fields.type,
+    categoryId: retyped || fields.categoryId !== stored.categoryId ? fields.categoryId : null,
+    accountId: fields.accountId !== stored.accountId ? fields.accountId : null,
+  });
+  if (issues.length > 0) invalid(issues);
+  return fields;
+}
+
 /** FR 1–4: the proposals offered now — the analysis filtered by the space's payments and rejected series. */
 async function offered(ctx: ProtectedContext, decided?: Decisions): Promise<Proposals> {
   const { deps } = recurringServices(ctx);
@@ -414,6 +458,54 @@ export const createRecurringPaymentRoute = defineRoute({
     );
     await handOffNow(audit, ctx.principal.householdId, handOffs);
     return presentPayment(result, await payments.today(ctx.principal.householdId));
+  },
+});
+
+export const updateRecurringPaymentRoute = defineRoute({
+  module: MODULE,
+  method: "PATCH",
+  path: "/v1/recurring/payments/{paymentId}",
+  operationId: "updateRecurringPayment",
+  summary:
+    "«Змінити платіж»: the fields sent change for the charges to come; those already paid stay as they were (BUD-07 FR 23)",
+  access: { permission: "household.data.write", feature: FEATURE },
+  bodyLimitBytes: BODY_LIMIT,
+  problems: ["VERSION_CONFLICT"],
+  request: {
+    params: z.object({ paymentId: z.uuid() }),
+    body: z
+      .object(paymentFields)
+      .partial()
+      .extend({
+        /** The payment's `version` as the form was filled; changed meanwhile — 409 VERSION_CONFLICT. */
+        version: z.number().int(),
+      })
+      .strict(),
+  },
+  response: { status: 200, description: "The payment after the change", schema: paymentSchema },
+  handler: async ({ params, body }, ctx) => {
+    refuseScoped(ctx);
+    const { payments, tracking, audit } = recurringServices(ctx);
+    const householdId = ctx.principal.householdId;
+    const stored = await ctx.inHousehold((q) => recurringTx(q).payment(householdId, params.paymentId));
+    if (!stored) throw new ApiProblem("NOT_FOUND");
+    if (stored.version !== body.version)
+      throw new ApiProblem("VERSION_CONFLICT", { extensions: { currentVersion: stored.version } });
+    const { version, ...sent } = body;
+    const fields = await editedFieldsOf(ctx, stored, sent);
+    const update = await ctx.inHousehold((q) =>
+      updatePayment(tracking, recurringTx(q), caller(ctx), stored.id, {
+        version,
+        fields,
+        amountSent: sent.amount !== undefined,
+      }),
+    );
+    if (update.kind === "not-found") throw new ApiProblem("NOT_FOUND");
+    if (update.kind === "conflict")
+      throw new ApiProblem("VERSION_CONFLICT", { extensions: { currentVersion: update.version } });
+    await handOffNow(audit, householdId, update.handOffs);
+    const holds = await ctx.inHousehold((q) => recurringTx(q).holds(householdId));
+    return presentPayment(update.result, await payments.today(householdId), holdsOf(holds, stored.id));
   },
 });
 
@@ -798,6 +890,7 @@ export const recurringRoutes = [
   confirmRecurringProposalRoute,
   rejectRecurringProposalRoute,
   createRecurringPaymentRoute,
+  updateRecurringPaymentRoute,
   listRecurringPaymentsRoute,
   getRecurringPaymentRoute,
   listRecurringStatusesRoute,

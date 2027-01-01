@@ -114,3 +114,14 @@ describe("IMP-05@poc «Бізнес-правила»: numbers in a bank's text a
     expect(maskNumbers(null)).toBeNull();
   });
 });
+
+describe("IMP-01@engine FR 2: a refusal names its cause and what to do", () => {
+  it.each(["FORMAT_NOT_PARSED", "WEB_PAGE", "INVESTMENT_STATEMENT", "LOAN_SCHEDULE", "ENCODING_UNSUPPORTED"])(
+    "IMP-01@engine FR 2: %s has its own text in uk and en",
+    (code) => {
+      const found = parseRefusal(code, () => null);
+      expect(found.code).toBe(code);
+      expect(found.message.uk).not.toBe(found.message.en);
+    },
+  );
+});

@@ -24,6 +24,7 @@ import {
   isCurrencyText,
   mentionOf,
   minorDigits,
+  namesCashback,
   type HeaderKind,
   type Mention,
 } from "../currency/mention.ts";
@@ -36,6 +37,7 @@ import { MAX_SHAPED_CHARS } from "../table/shape.ts";
 import { isNoValue } from "../table/values.ts";
 import { namesCurrency } from "../words/currency.ts";
 import { columnsOfAmount, type AmountColumns, type ColumnIndex } from "./enumerate.ts";
+import { ratePurchaseOf } from "./rate-proof.ts";
 import { besideOf, directionCell, namesFee, type Figure, type Table } from "./roles.ts";
 
 /** `one`: the account holds one currency. `by-row`: several, each operation in its row's code, `rest` without one. */
@@ -300,6 +302,11 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
     )
     .slice(0, MAX_AMOUNT_COLUMNS - 1);
   const othersAt = new Set(others.map((c) => c.column));
+  // ENG-05 FR 4: a cashback is no sum of the purchase, so it is never kept as the original. The rate's proof of a column
+  // is stronger than its name.
+  const saysCashback = others.filter((c) => namesCashback(c.header));
+  const proved = saysCashback.length > 0 ? ratePurchaseOf(cells, table, input.amount) : null;
+  const cashbacks = new Set(saysCashback.map((c) => c.column).filter((column) => column !== proved));
 
   // Rows that print another money and nothing in the amount column: no operation until the person types one.
   const operations = new Set(input.operations);
@@ -598,7 +605,9 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
     : (answer ?? (proven ? { kind: "one", code: proven } : null));
 
   // The other column that may hold the purchase: a converted figure and the account's own are none.
-  const bought = others.filter((c) => c.kind !== "converted" && c.kind !== "account");
+  const bought = others.filter(
+    (c) => c.kind !== "converted" && c.kind !== "account" && !cashbacks.has(c.column),
+  );
   const purchases = bought.filter((c) => isPurchase(c.kind));
   const candidate = bought.length === 1 ? bought[0]! : purchases.length === 1 ? purchases[0]! : null;
   const purchaseColumns = currencies.filter((c) => isPurchase(c.kind));
@@ -626,7 +635,7 @@ export function moneyOf(input: MoneyInput, refuse: () => Error): Money {
     const differs = allTexts(record).some((text) => !allows(text, currency));
     for (const other of others) {
       const value = other.values(record);
-      if (other.kind === "converted" || !value || value.isZero()) continue;
+      if (other.kind === "converted" || cashbacks.has(other.column) || !value || value.isZero()) continue;
       const code =
         sole(said(other.beside(record))?.mention.codes ?? []) ??
         otherCodes.get(other.column) ??

@@ -3,6 +3,7 @@
 // is bounded by the number of checked sets, never by time, so one file always gives one result.
 import { Decimal } from "@willowsum/domain-kernel";
 
+import { sideOfHeader } from "../direction/words.ts";
 import type { Figure, Table } from "./roles.ts";
 
 /** A walk of one set in one order of the rows, or the look at one pair of columns, is one checked set. */
@@ -390,6 +391,8 @@ export interface Enumeration {
   readonly survivors: readonly RoleSet[];
   /** Where the longest holding or header-backed chain breaks; only without any survivor. */
   readonly broken: Broken | null;
+  /** The balance column the broken chain was walked over. */
+  readonly breakColumn?: number;
   /** Of `broken`: the balance there minus what the rows give. */
   readonly difference: string | null;
   readonly checked: number;
@@ -514,6 +517,24 @@ export function enumerate(table: Table, shared?: SharedWalk): Enumeration {
         if (!tryBalance(pair, balance)) break pairs;
       }
       if (found.length > before) amounts.push(pair);
+    }
+  }
+  // Where no set holds, two columns whose headers name opposite sides are one answer too, though a column of figures
+  // beside them made them a case of the balance (ENG-06 FR 1, FR 11): offered, never proven.
+  if (found.length === 0) {
+    const sided = moving.filter((figure) => sideOfHeader(table.headers[figure.column] ?? "") !== null);
+    for (const [i, first] of sided.entries()) {
+      for (const second of sided.slice(i + 1)) {
+        const pair = { out: first.column, in: second.column };
+        if (sideOfHeader(table.headers[first.column]!) === sideOfHeader(table.headers[second.column]!))
+          continue;
+        if (amounts.some((one) => isPair(one, pair))) continue;
+        const rows = [...first.values.keys()];
+        const both = rows.filter((row) => moves(first, row) && moves(second, row)).length;
+        const onlyFirst = rows.filter((row) => moves(first, row) && !moves(second, row)).length;
+        const onlySecond = rows.filter((row) => moves(second, row) && !moves(first, row)).length;
+        if (onlyFirst > 0 && onlySecond > 0 && onlyFirst + onlySecond > both) amounts.push(pair);
+      }
     }
   }
   // Money beside the amount only in rows no link checks (before the first printed balance, after the last one): the chain
@@ -670,8 +691,8 @@ export function breakOf(
   table: Table,
   scaled: ReadonlyMap<number, Scaled>,
   sets: readonly RoleSet[],
-): { readonly broken: Broken; readonly difference: string } | null {
-  let best: { held: number; broken: Broken; off: bigint } | null = null;
+): { readonly broken: Broken; readonly difference: string; readonly breakColumn: number } | null {
+  let best: { held: number; broken: Broken; off: bigint; column: number } | null = null;
   const budget = newBudget();
   for (const { amount, balance } of sets) {
     if (balance === null) continue;
@@ -695,7 +716,7 @@ export function breakOf(
       const named = table.figures.get(balance)!.hint.balance;
       const chain = named || (walked.held >= 3 && walked.held * 2 > walked.links);
       if (chain && walked.broken && walked.held > (best?.held ?? -1)) {
-        best = { held: walked.held, broken: walked.broken, off: walked.off };
+        best = { held: walked.held, broken: walked.broken, off: walked.off, column: balance };
       }
     }
   }
@@ -706,5 +727,5 @@ export function breakOf(
     for (const value of values) if (value) places = Math.max(places, value.decimalPlaces());
   }
   const difference = new Decimal(best.off.toString()).dividedBy(new Decimal("10").pow(places)).toFixed();
-  return { broken: best.broken, difference };
+  return { broken: best.broken, difference, breakColumn: best.column };
 }

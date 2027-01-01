@@ -473,6 +473,38 @@ describe("FLW-10@poc AC2 — «Завантажити файл помилок» 
     ]);
   });
 
+  it.each([
+    [5, 5],
+    [7, 5],
+  ])(
+    "FLW-10@poc AC2: of %i files with error rows %i are listed at once; «Показати всі» stands only for a longer list and shows the rest",
+    async (total, first) => {
+      const files = Array.from({ length: total }, (_, i) =>
+        historyFile(`00000000-0000-4000-8000-0000000000${String(i + 10)}`, `fail-${i + 1}.csv`, 1),
+      );
+      const answer = history(1, 1);
+      const { body } = answer as { body: { items: { files: unknown[] }[] } };
+      body.items[0]!.files = files;
+      const { client } = api({ "GET /v1/import/history": () => answer });
+      renderAt(at, client);
+      const section = await screen.findByRole("region", { name: "Файли помилок" });
+      const downloads = () => within(section).getAllByRole("button", { name: /^Завантажити файл помилок: / });
+      expect(downloads()).toHaveLength(first);
+      expect(plain(section.textContent)).toContain(`Файлів із такими рядками: ${total}.`);
+      const more = within(section).queryByRole("button", { name: `Показати всі (${total})` });
+      if (total === first) {
+        expect(more).toBeNull();
+        return;
+      }
+      // «Завантажити» of the done list still lands on the first file's button.
+      expect(section.querySelector("button")).toBe(downloads()[0]);
+      fireEvent.click(more!);
+      expect(downloads()).toHaveLength(total);
+      expect(document.activeElement).toBe(downloads()[first]);
+      expect(within(section).queryByRole("button", { name: /^Показати всі/ })).toBeNull();
+    },
+  );
+
   it("FLW-10@poc AC2: when the history cannot be read every file gets the button, and a file without error rows is told so", async () => {
     const { client } = api({
       "GET /v1/import/history": () => problem(500, "INTERNAL"),

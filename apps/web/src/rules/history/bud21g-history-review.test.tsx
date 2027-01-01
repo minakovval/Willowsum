@@ -882,7 +882,7 @@ describe("BUD-21@poc g) S-197 and S-298 «Завантажити файл іст
     fireEvent.click(button);
     const dialog = await screen.findByRole("dialog", { name: "Завантажити файл історії" });
     expect(within(dialog).getByText("Перетягніть файл сюди або оберіть його")).toBeTruthy();
-    expect(within(dialog).getByText("CSV, TSV, XLSX, XLS · до 25 МБ і 20 000 рядків")).toBeTruthy();
+    expect(within(dialog).getByText("CSV, TSV, XLSX · до 25 МБ і 20 000 рядків")).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Обрати файл" })).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Скасувати" })).toBeTruthy();
     expect(a.writes()).toEqual([]);
