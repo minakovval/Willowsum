@@ -217,11 +217,17 @@ function unreadMarks(direction: DirectionInput, columns: readonly MarkColumn[]):
       if (chain.state !== "holds" || !chain.holding.every((way) => way.choice === "as-marked")) continue;
       if (out === named) return null;
       const input = taken(opposite);
-      return { input, chain: chainOf(input), says: "against", ...(!word && { unread: true as const }) };
+      // A mark that does say a side («D» beside «Kt», a sign) and that the balances refute keeps its own order.
+      const refuted = sideOfSign(out) === "in" || sideOfSign(opposite) === "out";
+      const unread = !word && !refuted;
+      return { input, chain: chainOf(input), says: "against", ...(unread && { unread }) };
     }
   }
   return null;
 }
+
+const sideOfSign = (mark: string): Side | null =>
+  mark === "+" ? "in" : /^[-\u2212]$/.test(mark) ? "out" : sideIn(mark, sideOfBalanceMark);
 
 const turned = <T extends DirectionInput["opening"]>(figure: T) =>
   figure && !figure.isNegative() ? figure.negated() : figure;
