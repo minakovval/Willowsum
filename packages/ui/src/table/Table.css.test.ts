@@ -30,10 +30,10 @@ describe("CMP-26@poc Table styles", () => {
     expect(sum.color).toBe("var(--ws-ink-muted)");
   });
 
-  it("CMP-26@poc FR «Розміри і стиль»: heading padding 12 × 16 (13/16 label token: no 12 px label token; the 12 px chart-axis and nav-bottom tokens belong to other roles), caps, 0.08 em tracking, ink-muted on surface-100; cell 52 px, 16 px sides, no line", () => {
+  it("CMP-26@poc FR «Розміри і стиль»: heading padding 12 × 16 (13/16 label token: no 12 px label token; the 12 px chart-axis and nav-bottom tokens belong to other roles), sentence case, 0 em tracking, ink-muted on surface-100; cell 52 px, 16 px sides, no line", () => {
     const th = rule(".ws-dtable th");
     expect(th.padding).toBe("var(--ws-space-3) var(--ws-space-4)");
-    expect(th["text-transform"]).toBe("uppercase");
+    expect(th["text-transform"]).toBeUndefined();
     expect(th["letter-spacing"]).toBe("var(--ws-text-label-tracking)");
     expect(th.background).toBe("var(--ws-surface-100)");
     const td = rule(".ws-dtable td");
@@ -42,10 +42,10 @@ describe("CMP-26@poc Table styles", () => {
     expect(td["border-block-end"]).toBeUndefined();
   });
 
-  it("CMP-26@poc AC6: the heading is filled with surface-100 in capitals 13/16 and no horizontal line stands between the rows or under the summary", () => {
+  it("CMP-26@poc AC6: the heading is filled with surface-100 in 13/16 sentence case and no horizontal line stands between the rows or under the summary", () => {
     const th = rule(".ws-dtable th");
     expect(th.background).toBe("var(--ws-surface-100)");
-    expect(th["text-transform"]).toBe("uppercase");
+    expect(th["text-transform"]).toBeUndefined();
     expect(rule(".ws-dtable-summary")["border-block-end"]).toBeUndefined();
     expect(rule(".ws-dtable td")["border-block-end"]).toBeUndefined();
     expect(rule(".ws-dtable tbody tr:last-child td")["border-block-end"]).toBeUndefined();

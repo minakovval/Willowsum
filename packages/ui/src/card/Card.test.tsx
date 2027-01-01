@@ -48,11 +48,11 @@ describe("CMP-53@poc Card", () => {
     expect(short.tabIndex).toBe(-1);
   });
 
-  it("CMP-53@poc AC4: an account card in the light theme — ground FFFFFF, 1 px E5E5E2 border, 8 px radius, title 13 px weight 500 in capitals in 566174; a state card has a 12 px radius", () => {
+  it("CMP-53@poc AC4: an account card in the light theme — ground FFFFFF, 1 px E5E5E2 border, 8 px radius, title 13 px weight 500 in sentence case in 566174; a state card has a 12 px radius", () => {
     expect(tokens).toContain(`--ws-radius-md: ${radii["radius-md"]}px;`);
     expect(tokens).toMatch(/--ws-text-label-size: 0\.8125rem;/);
     expect(tokens).toMatch(/--ws-text-label-weight: 500;/);
-    expect(tokens).toMatch(/--ws-text-label-tracking: 0\.08em;/);
+    expect(tokens).toMatch(/--ws-text-label-tracking: 0em;/);
     expect(tokens).toContain(`--ws-space-3: ${space["space-3"]}px;`);
     const card = rule(".ws-card");
     expect(card).toContain("border: 1px solid var(--ws-line);");
@@ -62,7 +62,7 @@ describe("CMP-53@poc Card", () => {
     expect(title).toContain("color: var(--ws-ink-muted);");
     expect(title).toContain("font-size: var(--ws-text-label-size);");
     expect(title).toContain("font-weight: var(--ws-text-label-weight);");
-    expect(title).toContain("text-transform: uppercase;");
+    expect(title).not.toContain("text-transform");
     expect(rule('.ws-card[data-kind="state"]')).toContain(
       "border-radius: var(--ws-card-radius, var(--ws-space-3));",
     );
