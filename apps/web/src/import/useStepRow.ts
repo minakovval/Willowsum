@@ -308,7 +308,6 @@ export function useWizardRow(
         ? false
         : null
       : answered;
-  // The step the person is on is never «не потрібен».
   const row = useMemo(
     () => stepRow(t, categories, current === "accounts" ? null : need),
     [t, categories, current, need],

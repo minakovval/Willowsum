@@ -235,15 +235,16 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     });
   }, [view, locale, step.reopened, askedThere]);
 
-  // IMP-08@main-flows FR 6: a step the server now waits for is never «не потрібен».
-  const accountsOpen = view.kind === "ready" && blockerOf(view.readiness.refusals)?.blocker === "accounts";
+  // IMP-08@main-flows FR 6: never «не потрібен» while the server waits for it or asks there (a file with a debt).
+  const accountsOpen =
+    askedThere.length > 0 ||
+    (view.kind === "ready" && blockerOf(view.readiness.refusals)?.blocker === "accounts");
   const {
     row,
     steps: rowSteps,
     blocked: newStep,
     accountsNew,
   } = useWizardRow(t, batchId, "review", undefined, accountsOpen);
-  // «Показати операції» of the summary of a skipped «Рахунки».
   const [showRows, setShowRows] = useState(false);
   const head = (
     <Stepper

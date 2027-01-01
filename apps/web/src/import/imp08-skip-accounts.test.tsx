@@ -64,6 +64,10 @@ interface Model {
   engine?: boolean;
   /** The engine asks «гроші чи борг» until «Створити рахунок» is recorded as a choice. */
   money?: boolean;
+  /** The file itself shows a debt: «Створити рахунок» does not close «гроші чи борг». */
+  owes?: boolean;
+  /** The balance of the file is known only once it is read again with the decision. */
+  lateBalance?: boolean;
   /** An error row of the file: a question of «Перевірка». */
   errors?: boolean;
   accountsFail?: boolean;
@@ -99,9 +103,11 @@ function api(m: Model = {}) {
   const listed = () =>
     (m.rows ?? [row()]).map((r, i) => {
       const d = i === 0 ? decided.at(-1) : undefined;
-      return d ? { ...r, decision: d["action"], balances: d["balances"] ?? [] } : r;
+      if (!d) return m.lateBalance ? { ...r, suggestedBalance: null } : r;
+      return { ...r, decision: d["action"], balances: d["balances"] ?? [] };
     });
-  const asks = () => !!m.money && !decided.some((d) => d["action"] === "create" && !d["byDefault"]);
+  const asks = () =>
+    !!m.owes || (!!m.money && !decided.some((d) => d["action"] === "create" && !d["byDefault"]));
   const moneyOpen = () => ({
     field: "money-or-debt",
     variants: (["money", "debt"] as const).map((moneyOrDebt) => ({
@@ -200,7 +206,15 @@ function api(m: Model = {}) {
                 message: { uk: "Виберіть рахунок", en: "Choose an account" },
               },
             ]
-          : [];
+          : m.owes
+            ? [
+                {
+                  code: "engine-fields",
+                  files: [{ fileId: F1, fields: [{ field: "money-or-debt", table: 0 }] }],
+                  message: { uk: "Дайте відповідь", en: "Answer" },
+                },
+              ]
+            : [];
       const plan = {
         fileId: F1,
         balance: "keep",
@@ -303,6 +317,26 @@ describe("IMP-08@main-flows FR 6: «Рахунки» is skipped when everything 
     expect(fake.decisions()).toHaveLength(1);
     expect(fake.decisions()[0]).not.toHaveProperty("byDefault");
     await waitFor(() => expect(step().textContent).toContain("не потрібен"));
+  });
+
+  it("IMP-08@main-flows FR 8: the balance an engine's file gives only after «Створити рахунок» is shown and recorded", async () => {
+    const fake = api({ engine: true, money: true, lateBalance: true });
+    renderAt(review, fake.client);
+    await ready();
+    expect(text()).toContain("Залишок 103 260,02 ₴ на 26 лист. 2026 р.");
+    expect(fake.decisions()).toHaveLength(2);
+    expect(fake.decisions()[0]).not.toHaveProperty("balances");
+    expect(fake.decisions()[1]).toMatchObject({ balances: [{ currency: "UAH", amount: "103260.02" }] });
+  });
+
+  it("IMP-08@main-flows EC8: a file that shows a debt still asks after «Створити рахунок»: recorded once, the step stays", async () => {
+    const fake = api({ engine: true, money: true, owes: true });
+    renderAt(review, fake.client);
+    await waitFor(() => expect(fake.decisions()).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(fake.decisions()).toHaveLength(1);
+    expect(step().textContent).not.toContain("не потрібен");
+    expect(text()).not.toContain("Усе готово до запису");
   });
 
   it("IMP-08@main-flows FR 6: an engine's file agrees with its balances only when the engine proved it and it has them", async () => {
@@ -494,6 +528,32 @@ describe("IMP-08@main-flows FR 6: what keeps the step", () => {
     expect(skippableRow([row({ decision: "create" })], [], true, engine)).toBeNull();
     // «Створити рахунок» closes it where the step records that itself: not recorded yet, in an empty space.
     expect(skippableRow([row()], [], true, engine)).not.toBeNull();
+  });
+
+  it("IMP-08@main-flows EC8: in an empty space a question on the split or an answered «гроші чи борг» keeps the step", () => {
+    const held = (
+      asked: readonly { field: string; table: number | null }[],
+      reading: ReturnType<typeof readingOf>,
+    ) =>
+      skippableRow(
+        [row()],
+        [],
+        true,
+        new Map([[F1, { asked, reading }]]) as unknown as Parameters<typeof skippableRow>[3],
+      );
+    const split = readingOf([
+      {
+        field: "accounts-split",
+        table: null,
+        variants: (["one", "several"] as const).map((v) => ({
+          answers: { accounts: { split: v } },
+          reads: [],
+        })),
+      },
+    ]);
+    expect(held([{ field: "accounts-split", table: null }], split)).toBeNull();
+    expect(held([], readingOf([], { answers: { tables: { "0": { moneyOrDebt: "debt" } } } }))).toBeNull();
+    expect(held([], readingOf([]))).not.toBeNull();
   });
 
   it("IMP-08@main-flows EC8: accounts of the space that cannot be read are not «none»: the step stays", async () => {
