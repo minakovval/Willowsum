@@ -72,16 +72,17 @@ const REFUSALS: Readonly<Record<string, string>> = {
   // As the old reader answers a cell over the ceiling.
   "cell-too-long": "CORRUPTED",
   "too-many-columns": "CORRUPTED",
-  "unsupported-encoding": "CORRUPTED",
+  "unsupported-encoding": "ENCODING_UNSUPPORTED",
   "damaged-book": "CORRUPTED",
   "password-protected": "ENCRYPTED",
   "unsupported-content": "UNSUPPORTED_FORMAT",
-  "old-excel": "UNSUPPORTED_FORMAT",
-  "web-page": "UNSUPPORTED_FORMAT",
+  // IMP-01@engine FR 2: the refusal names its cause.
+  "old-excel": "FORMAT_NOT_PARSED",
+  "web-page": "WEB_PAGE",
   "no-transactions": "NO_TRANSACTIONS",
-  "investment-statement": "NO_TRANSACTIONS",
-  "investment-without-money": "NO_TRANSACTIONS",
-  "loan-schedule": "NO_TRANSACTIONS",
+  "investment-statement": "INVESTMENT_STATEMENT",
+  "investment-without-money": "INVESTMENT_STATEMENT",
+  "loan-schedule": "LOAN_SCHEDULE",
 };
 
 export interface EngineFile {

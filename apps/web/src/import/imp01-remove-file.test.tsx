@@ -226,6 +226,18 @@ describe("IMP-01@main-flows FR 10, AC5: «Прибрати файл» on the ste
     expect(stateOf("c.csv").getByText("Код: CORRUPTED")).toBeTruthy();
   });
 
+  it("IMP-01@engine FR 2: a refusal that names what the file is shows its text, with no retry and no code", async () => {
+    await openThree({
+      "GET /v1/import/batches/{b}/parse": {
+        status: 200,
+        body: view([parsed(F1), failedParse(F2, "LOAN_SCHEDULE"), failedParse(F3, "CORRUPTED")]),
+      },
+    });
+    expect(stateOf("b.csv").getByText("Не вийшло")).toBeTruthy();
+    expect(stateOf("b.csv").queryByRole("button", { name: "Спробувати ще раз" })).toBeNull();
+    expect(stateOf("b.csv").queryByText("Код: LOAN_SCHEDULE")).toBeNull();
+  });
+
   it("IMP-01@main-flows AC5: the press sends one removal, takes the row out without reading anything again, announces it and moves the focus on", async () => {
     const { sent, of } = await openThree();
     // The step asks for the ready file's categories in the background: wait for it, or it is counted with the press (#610).

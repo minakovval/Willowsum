@@ -68,7 +68,7 @@
       "rows": "нова"
     },
     "fr-debit-credit-1252.csv": {
-      "questions": 2,
+      "questions": 1,
       "wrong": ["extra"],
       "rows": "нова"
     },
@@ -98,17 +98,10 @@
     "gr-cp1253.csv": 0,
     "gt-quetzales.csv": 0,
     "hk-en.csv": 1,
-    "hu-huf-integer.csv": {
-      "questions": 1,
-      "contradicted": ["amount"],
-      "currency": "unnoticed",
-      "wrong": ["date"],
-      "rows": "№15, нова"
-    },
+    "hu-huf-integer.csv": 1,
     "id-db-cr-no-year.csv": {
-      "questions": 2,
-      "currency": "not-first",
-      "noAnswer": ["year"],
+      "questions": 3,
+      "contradicted": ["delimiter"],
       "rows": "№15, №17"
     },
     "id-debit-kredit.csv": 0,
@@ -132,7 +125,7 @@
     },
     "is-zero-decimals.csv": 1,
     "it-two-sections.csv": {
-      "questions": 6,
+      "questions": 5,
       "currency": "unnoticed",
       "noAnswer": ["amount"],
       "rows": "№15, №18"
@@ -151,7 +144,7 @@
     "ke-mobile-money.csv": 0,
     "kr-euckr-won.csv": 1,
     "kw-three-decimals.csv": {
-      "questions": 3,
+      "questions": 2,
       "contradicted": ["amount", "number"],
       "rows": "нова"
     },
@@ -179,7 +172,7 @@
       "rows": "№15"
     },
     "nl-af-bij.csv": 1,
-    "no-ut-inn.csv": 2,
+    "no-ut-inn.csv": 1,
     "pe-soles.csv": {
       "questions": 1,
       "noAnswer": ["amount"],
@@ -199,9 +192,9 @@
       "rows": "№18"
     },
     "qa-bilingual.csv": 0,
-    "ro-debit-credit.csv": 2,
+    "ro-debit-credit.csv": 1,
     "ru-cp1251.csv": 1,
-    "ru-dos-cp866.csv": 3,
+    "ru-dos-cp866.csv": 2,
     "ru-failed-row.csv": {
       "questions": 4,
       "contradicted": ["amount", "state", "state"],
@@ -217,8 +210,7 @@
     "th-buddhist-874.csv": 0,
     "tr-cp1254-tl.csv": 1,
     "ua-1c-koi8u.csv": {
-      "questions": 4,
-      "contradicted": ["amount", "encoding"],
+      "questions": 3,
       "wrong": ["extra"],
       "rows": "нова"
     },
@@ -260,9 +252,9 @@
       "contradicted": ["amount"],
       "rows": "№19"
     },
-    "uk-debit-credit.csv": 2,
-    "en-debit-credit.csv": 2,
-    "uk-expenses-income.csv": 2,
+    "uk-debit-credit.csv": 1,
+    "en-debit-credit.csv": 1,
+    "uk-expenses-income.csv": 1,
     "uk-header-sign.csv": {
       "questions": 2,
       "contradicted": ["delimiter"],
