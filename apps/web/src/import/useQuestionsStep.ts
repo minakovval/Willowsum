@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { useI18n } from "@willowsum/i18n";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
+import { REREAD, takeSkippedAccount, type AccountSummary } from "./accountSkip.ts";
 import type { CardFailure } from "./engine/ConfirmCard.tsx";
 import { fieldKey } from "./engine/cardModel.ts";
 import { useAnswerNotes } from "./engine/AnswerNotes.tsx";
@@ -52,6 +54,8 @@ export type QuestionsView =
       readonly compared: readonly string[];
       /** The files with no account of their own: see `errorRows`. */
       readonly unbound: Unbound;
+      /** IMP-08@main-flows FR 6: the account of a skipped «Рахунки»; null — the step was not skipped. */
+      readonly account: AccountSummary | null;
     };
 
 /** By file with no account of its own: the keys (`a0`…) of its accounts the person decided where to write. */
@@ -149,7 +153,8 @@ const isRows = (x: readonly ReviewRow[] | Failed): x is readonly ReviewRow[] => 
  * so far. One answer is one `POST …/decisions`; afterwards everything is read again (the page keeps showing the old data
  * meanwhile, so the cards do not jump).
  */
-export function useQuestionsStep(batchId: string) {
+/** `probe` only looks (another step asks whether the check is quiet): nothing is recorded. */
+export function useQuestionsStep(batchId: string, probe = false) {
   const api = useAuthApi();
   const [view, setView] = useState<QuestionsView>({ kind: "loading" });
   const [round, setRound] = useState(0);
@@ -167,6 +172,14 @@ export function useQuestionsStep(batchId: string) {
   const [reopened, setReopened] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map());
   // What an answer of the card made the person choose or type again.
   const notes = useAnswerNotes();
+  // A name goes to the server as typed text: without the no-break spaces the screen's texts carry.
+  const { t } = useI18n();
+  const neutral = useRef<(currency: string | null) => string>(() => "");
+  neutral.current = (currency) =>
+    (currency ? t("importAccounts.name.currency", { currency }) : t("importAccounts.name.file")).replace(
+      /\u00a0/g,
+      " ",
+    );
   const { answered: note, chosenAgain } = notes;
 
   useEffect(() => {
@@ -207,6 +220,12 @@ export function useQuestionsStep(batchId: string) {
         const compared = b.data.fileList
           .filter((f) => f.status === "accepted" && read.has(f.id))
           .map((f) => f.id);
+        // Recorded before the readiness is asked, which names an account not decided yet.
+        const account = probe
+          ? null
+          : await takeSkippedAccount(api, batchId, b.data, p.data, (c) => neutral.current(c));
+        if (!live) return;
+        if (account === REREAD) continue;
         const [r, d] = await Promise.all([
           bounded(loadReadiness(api, batchId)),
           bounded(loadDecisions(api, batchId)),
@@ -300,6 +319,7 @@ export function useQuestionsStep(batchId: string) {
           data: new Map(entries as [string, FileData][]),
           compared,
           unbound,
+          account,
         });
         return;
       }
@@ -309,7 +329,7 @@ export function useQuestionsStep(batchId: string) {
     return () => {
       live = false;
     };
-  }, [api, batchId, round, release]);
+  }, [api, batchId, probe, round, release]);
 
   const questions: readonly Question[] = useMemo(
     () => (view.kind === "ready" ? questionsOf(view.files, view.data, view.readiness) : []),

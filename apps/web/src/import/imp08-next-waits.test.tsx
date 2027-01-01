@@ -75,14 +75,21 @@ function gate() {
 function server(saves: readonly (Reply | Promise<Reply>)[]) {
   let sent = 0;
   let open = 0;
+  // As the server does: the account list reports the last decision saved (IMP-08@main-flows FR 6 reads it on «Перевірка»).
+  let kept: object = row;
   return fakeApi({
     [`GET /v1/import/batches/${BATCH}`]: () => ({ status: 200, body: batch }),
-    [`GET /v1/import/batches/${BATCH}/accounts`]: () => ({ status: 200, body: { accounts: [row] } }),
-    [`POST /v1/import/batches/${BATCH}/decisions`]: async () => {
+    [`GET /v1/import/batches/${BATCH}/accounts`]: () => ({ status: 200, body: { accounts: [kept] } }),
+    [`POST /v1/import/batches/${BATCH}/decisions`]: async (call) => {
       const answer = saves[sent++] ?? ok;
       open += 1;
       const reply = await answer;
       open -= 1;
+      if (reply !== "network" && reply.status === 200) {
+        const { action, accountId } = (call.body as { decisions: { action: string; accountId?: string }[] })
+          .decisions[0]!;
+        kept = { ...row, decision: action, accountId: accountId ?? null };
+      }
       return reply;
     },
     "GET /v1/accounts": () => ({ status: 200, body: { items: [card], nextCursor: null } }),
