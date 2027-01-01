@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2027-01-01T02:53:26.742Z",
-  "sha": "95d067b048f55ea6bf4223393259d443cde4e70a",
+  "generatedAt": "2027-01-01T03:02:44.260Z",
+  "sha": "e6f8160675ae0a2b40f2bcdd60b7440178734acd",
   "releases": [
     {
       "release": "PoC",
@@ -88,20 +88,20 @@
       "release": "engine",
       "slices": 20,
       "FR": {
-        "covered": 137,
-        "total": 156
+        "covered": 138,
+        "total": 157
       },
       "AC": {
-        "covered": 141,
-        "total": 186
+        "covered": 145,
+        "total": 190
       },
       "EC": {
         "covered": 0,
         "total": 1
       },
       "items": {
-        "covered": 278,
-        "total": 343
+        "covered": 283,
+        "total": 348
       }
     },
     {
@@ -128,20 +128,20 @@
       "release": "import",
       "slices": 27,
       "FR": {
-        "covered": 235,
+        "covered": 236,
         "total": 348
       },
       "AC": {
-        "covered": 316,
-        "total": 440
+        "covered": 320,
+        "total": 444
       },
       "EC": {
         "covered": 36,
         "total": 57
       },
       "items": {
-        "covered": 587,
-        "total": 845
+        "covered": 592,
+        "total": 849
       }
     },
     {
@@ -913,8 +913,8 @@
     }
   ],
   "distinct": {
-    "covered": 4044,
-    "mentions": 25508
+    "covered": 4051,
+    "mentions": 25538
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -4564,8 +4564,8 @@
     "IMP-17:01a99f085d84d4a4",
     "IMP-17:08b9a02360cda485",
     "IMP-17:0965bc19bfaa778e",
-    "IMP-17:0a24bd4583f88ab2",
     "IMP-17:0e954acd009bfe4b",
+    "IMP-17:13154988ce663558",
     "IMP-17:2db72969161f4435",
     "IMP-17:475e1809ee3b3d1d",
     "IMP-17:4e06f5e6d7a34be4",
@@ -4574,12 +4574,19 @@
     "IMP-17:83b4a3eeb34798de",
     "IMP-17:9f9957d215480974",
     "IMP-17:a91c80726981ad58",
+    "IMP-17:b05e8bc390e86525",
+    "IMP-17:b3fb0cd5b03eef14",
     "IMP-17:c0868d5b5008f5ad",
     "IMP-17:d190c24d2b9719af",
+    "IMP-17:d5ea511c83a3494b",
+    "IMP-17:dbb1fc7aec11b123",
     "IMP-17:e5881b991a84289c",
     "IMP-17:ea26233fde062109",
+    "IMP-17:ed0f083bf1481076",
     "IMP-17:ef1bdc0d4c6a5fc7",
     "IMP-17:f3af39e0a7ff3cfd",
+    "IMP-17:f93f94364250a0cf",
+    "IMP-17:ff2a191bf94da3c8",
     "IMP-18:09785c58826591be",
     "IMP-18:0b776fe7b49cf6eb",
     "IMP-18:0f2ed0766a29bebf",
