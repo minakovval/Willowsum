@@ -23,6 +23,9 @@ const CADDY_2_10_2 = [
   'caddy_http_request_duration_seconds_count{code="502",handler="subroute",method="GET",server="srv0"} 1',
 ];
 
+// As the real proxy: its admin listens on 127.0.0.1 only (inside the container `localhost` is ::1, refused).
+const ONLY_IPV4_ADMIN = '[ "${@: -1}" = "http://127.0.0.1:2019/metrics" ] || { echo "wget: Connection refused" >&2; exit 1; }';
+
 /**
  * Runs infra/server/watch. `readings` are the cumulative counters [requests, 5xx] of each reading (the last repeats);
  * a null reading is a failed one. Time is a fake clock moved by the fake `sleep`.
@@ -43,7 +46,8 @@ function watch({ readings, previous = `abc1234 ${OLD}`, current = 'abcdef0 sha25
   sh('date', '[ "$1" = "+%s" ] && cat "$T/clock" || exec /usr/bin/date "$@"');
   sh(
     'docker',
-    `n=$(cat "$T/n"); echo $((n + 1)) >"$T/n"
+    `${ONLY_IPV4_ADMIN}
+n=$(cat "$T/n"); echo $((n + 1)) >"$T/n"
 printf 'docker %s\\n' "$*" >>"$T/log"
 node -e '
 const r = JSON.parse(require("fs").readFileSync(process.env.T + "/readings.json", "utf8"));
@@ -100,7 +104,7 @@ test('CICD-05@cloud FR 4: the answers of the site count (not the redirect of por
 test('CICD-05@cloud FR 4: the counters are read from what Caddy 2.10.2 really prints behind this Caddyfile — 12 answers, 6 of them 5xx', () => {
   const fn = watchSource.slice(watchSource.indexOf('read_counters() {'), watchSource.indexOf('\n}\n', watchSource.indexOf('read_counters() {')) + 3);
   const T = fs.mkdtempSync(path.join(os.tmpdir(), 'c5e-caddy-'));
-  fs.writeFileSync(path.join(T, 'docker'), `#!/bin/sh\ncat <<'X'\n${CADDY_2_10_2.join('\n')}\nX\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(T, 'docker'), `#!/usr/bin/env bash\n${ONLY_IPV4_ADMIN}\ncat <<'X'\n${CADDY_2_10_2.join('\n')}\nX\n`, { mode: 0o755 });
   const r = spawnSync('bash', ['-c', `set -euo pipefail\n${fn}\nread_counters`], { env: { PATH: `${T}:${process.env.PATH}` }, encoding: 'utf8' });
   fs.rmSync(T, { recursive: true });
   assert.equal(r.status, 0, r.stderr);
@@ -111,7 +115,7 @@ test('CICD-05@cloud FR 4: the watch lasts 10 minutes after the switch, reads eve
   const r = watch({ readings: steady(1000, 1) });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.elapsed, 600);
-  assert.equal((r.log.match(/^docker exec willowsum-caddy wget -q -O - http:\/\/localhost:2019\/metrics$/gm) ?? []).length, 21, 'the base reading and 20 more');
+  assert.equal((r.log.match(/^docker exec willowsum-caddy wget -q -O - http:\/\/127\.0\.0\.1:2019\/metrics$/gm) ?? []).length, 21, 'the base reading and 20 more');
   assert.equal(rolledBack(r), false);
   assert.match(r.journal, /action=watch .* seconds=600 result=ok: 5xx below the threshold for 10 minutes$/m);
 });
