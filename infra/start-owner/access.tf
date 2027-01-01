@@ -103,9 +103,10 @@ resource "oci_identity_policy" "registry_push" {
 # fallback secret; not the group of infra.yml (willowsum-ci) and not the push group. It may create a command for the
 # one server and read that command's state and output, nothing else: no delete, no other instance, no other resource.
 # Off until the owner names the group (delivery_group); the owner applies this root by hand.
-# Verify on the first apply and run: that instance-agent-command-family accepts the target.instance.id condition (if it
-# does not, no request matches and the delivery fails closed), that the commands are created in this compartment while
-# the server stays in the root compartment, and that these permission names are what create and status need.
+# It also needs to read that server (policy "run_command_target"; seen in the audit log 2026-12-31). Whether the command
+# conditions below hold is still to be shown by the next run: that instance-agent-command-family accepts the
+# target.instance.id condition (if not, no request matches and the delivery fails closed), that the commands are created
+# in this compartment while the server stays in the root compartment, and that these permission names are enough.
 resource "oci_identity_policy" "delivery" {
   count          = var.delivery_group == "" ? 0 : 1
   compartment_id = local.compartment_id
@@ -162,4 +163,29 @@ resource "oci_identity_policy" "drill" {
       error_message = "drill_group must not be the group of infra.yml."
     }
   }
+}
+
+# CICD-12@cloud FR 12, CICD-07@cloud FR 3: Oracle reads the server (GetInstance) as the calling user before
+# CreateInstanceAgentCommand; without that right both answer 404. Read only, the one server. The server is outside the
+# compartment of the policies above (the tenancy root by default), so the policy is attached where the server is. The
+# group names are checked by the preconditions of "delivery" and "drill", always applied together with this one.
+locals {
+  server_scope = local.server_compartment_id == var.tenancy_ocid ? "tenancy" : "compartment id ${local.server_compartment_id}"
+}
+
+resource "oci_identity_policy" "run_command_target" {
+  count          = var.delivery_group == "" && var.drill_group == "" ? 0 : 1
+  compartment_id = local.server_compartment_id
+  name           = "${local.name}-run-command-target"
+  description    = "Read of the one Willowsum ${var.environment} server by the delivery and drill groups (managed by OpenTofu)"
+  freeform_tags  = local.tags
+
+  statements = concat(
+    var.delivery_group == "" ? [] : [
+      "Allow group ${var.delivery_group} to read instances in ${local.server_scope} where target.instance.id = '${var.server_ocid}'",
+    ],
+    var.drill_group == "" ? [] : [
+      "Allow group ${var.drill_group} to read instances in ${local.server_scope} where target.instance.id = '${var.server_ocid}'",
+    ],
+  )
 }

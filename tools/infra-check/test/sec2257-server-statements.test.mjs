@@ -30,7 +30,10 @@ test('#2257: policies are plain lists of literal statements: no .tf.json, heredo
   assert.doesNotMatch(text, /<<-?\s*[A-Za-z_]/, 'no heredoc');
   for (const p of resources('oci_identity_policy', OWNER_DIR)) {
     const rest = code(p.body).replace(STRING, '').replace(/\s+/g, '');
-    assert.match(rest, /statements=(\[,*\]|concat\(\[,*\],var\.backup_region_enabled\?\[,*\]:\[\]\))(?=$|lifecycle\{)/, `${p.labels[1]}: literal statements`);
+    // The one other form: a literal list per group, empty while the group is not named (CICD-12@cloud FR 12).
+    const perGroup = 'statements=concat(var.delivery_group==?[]:[,],var.drill_group==?[]:[,],)';
+    if (p.labels[1] === 'run_command_target') assert.ok(rest.endsWith(perGroup), `${p.labels[1]}: literal statements`);
+    else assert.match(rest, /statements=(\[,*\]|concat\(\[,*\],var\.backup_region_enabled\?\[,*\]:\[\]\))(?=$|lifecycle\{)/, `${p.labels[1]}: literal statements`);
   }
 });
 
