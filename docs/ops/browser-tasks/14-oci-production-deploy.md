@@ -85,7 +85,7 @@
 
 1. Оновити теку `willowsum-server` з `main` і виконати `sudo bash willowsum-server/setup.sh` ([server-base](../server-base.md), розділ 3; `setup-backup.sh` має бути виконаний раніше: доставка використовує його `rclone`).
 2. `sudoedit /etc/willowsum/delivery.env`: вписати `WS_DELIVERY_NAMESPACE=` (значення зі змінної `OCI_DELIVERY_NAMESPACE`).
-3. Перевірка: `systemctl list-timers willowsum-fetch-release.timer` показує таймер; `journalctl -u willowsum-fetch-release` без повторюваних помилок переліку відра.
+3. Перевірка: `test -x /opt/willowsum/bin/rclone && echo є` друкує `є` (без `rclone` доставка нічого не робить); `systemctl list-timers willowsum-fetch-release.timer` показує таймер; `journalctl -u willowsum-fetch-release` без повторюваних помилок переліку відра.
 4. Скасування: `sudo systemctl disable --now willowsum-fetch-release.timer`.
 
 ### Крок 9. Увімкнення доставки (лише власник)

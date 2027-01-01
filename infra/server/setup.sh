@@ -16,6 +16,8 @@ domain=app.mirasum.com
 
 log() { printf '== %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+# Wait for the apt lock (Ubuntu's apt-daily holds it after a boot) instead of failing at once.
+apt-get() { command apt-get -o DPkg::Lock::Timeout=300 "$@"; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root: sudo bash setup.sh"
 [ -r /etc/os-release ] && . /etc/os-release

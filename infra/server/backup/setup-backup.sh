@@ -21,6 +21,8 @@ rclone_sha256=3eef4b7ed3f71f9d8c37ab63939caafb35f61441819bb91c53b4ce5c1181c698
 
 log() { printf '== %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+# Wait for the apt lock (Ubuntu's apt-daily holds it after a boot) instead of failing at once.
+apt-get() { command apt-get -o DPkg::Lock::Timeout=300 "$@"; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root: sudo bash setup-backup.sh"
 [ -r /etc/os-release ] && . /etc/os-release

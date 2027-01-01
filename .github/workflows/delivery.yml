@@ -254,7 +254,8 @@ jobs:
           [[ "$code" =~ ^2[0-9][0-9]$ ]] || { echo "::error::writing the delivery request failed: HTTP $code"; jq -r '.code // empty | strings | .[0:100]' "$work/put.json" 2>/dev/null || true; exit 1; }
           echo "delivery request $name written; waiting for the server"
           state="" exit_code="" reason="" line=""
-          for _ in $(seq 1 72); do
+          # About 23 min: longer than the fetch timer (1 min) and the time limit of its service (20 min) together.
+          for _ in $(seq 1 92); do
             sleep 15
             code="$(call get "$objects/results/$name" "$work/result.json")" || code="no response"
             if [ "$code" = 404 ]; then echo "waiting for the server"; continue; fi
