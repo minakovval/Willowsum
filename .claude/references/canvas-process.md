@@ -121,7 +121,11 @@ of them.
     answer and no card. A new screen or a noticeable change still goes to the owner. The PR body says «small change, rule 12а» and why it is within the boundary; the
     `review-pr` reviewer checks the boundary, and anything doubtful goes through rule 12. A text that a requirement's
     AC fixes changes only through `change-requirement`. The boundary: the before/after difference is on the screenshots of exactly one screen; no new states, no new logic, no
-    adding or removing elements and no change of which data is shown. A change of a token value or of a component itself is
+    adding or removing elements and no change of which data is shown. One extension (owner, 2026-12-11,
+    [decision](../../docs/decisions/log/2026-12-11-12a-owner-chosen-variant.md)): when a decision-log entry quotes the owner's own words
+    verbatim, with the date, choosing this exact change, an element that variant adds or removes, named in the entry, is within the
+    boundary; the PR body links the entry and the reviewer checks that the after screenshots show the chosen variant and nothing more.
+    A change of a token value or of a component itself is
     rule 11. The same change on several screens, or a third 12а change on one screen within a batch, goes through rule 12.
     Anything beyond the boundary goes through rule 12 (or 11 for an element rule). The canvas may lag behind the app; the source of texts is then `uk.ts` (rule 1).
 13. The PR carries the screenshot of [screen-from-canvas](../skills/screen-from-canvas/SKILL.md) §6, taken against this
