@@ -1,7 +1,6 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useI18n } from "@willowsum/i18n";
 import { currencySymbolOf, formatNumber } from "@willowsum/i18n";
-import { formatCompactNumber } from "../amount/compact.ts";
 import { TruncatedText } from "../tooltip/Tooltip.tsx";
 import { addDecimal, compareDecimal, subDecimal, niceScale, signOf, toNumber, type Scale } from "./math.ts";
 import {
@@ -14,6 +13,9 @@ import {
   TipTable,
   money,
   PERCENT as CHART_PERCENT,
+  AXIS_LABEL_OFFSET,
+  valueTick,
+  axisRoom,
   placeTip,
   tipStyle,
   ValueTip,
@@ -254,9 +256,6 @@ function BarChartView({
   const kind = mode ?? (series.length > 1 ? "stacked" : "single");
   const toneOf = (s: BarSeries, i: number): ChartColour => s.tone ?? DEFAULT_TONES[i] ?? "ink-muted";
   const n = categories.length;
-  const plotW = Math.max(0, width - PAD.left - PAD.right);
-  const band = n ? plotW / n : 0;
-  const barW = Math.min(target ? TARGET_MAX_BAR : MAX_BAR, band * 0.6);
   // Room for two lines of labels above the highest column.
   const top = target ? 2 * PAD.top : PAD.top;
   const noteRow = categories.some((c) => c.unfinished !== undefined) ? NOTE_ROW : 0;
@@ -290,6 +289,13 @@ function BarChartView({
   }, [categories, series, lines, target, kind]);
 
   const { scale, stacks } = model;
+  const tickLabel = (v: number): string =>
+    kind === "percent" || currency === CHART_PERCENT
+      ? `${formatNumber(locale, String(v))} %`
+      : valueTick(locale, v, currency);
+  const plotW = Math.max(0, width - PAD.left - axisRoom(PAD.right, scale.ticks.map(tickLabel)));
+  const band = n ? plotW / n : 0;
+  const barW = Math.min(target ? TARGET_MAX_BAR : MAX_BAR, band * 0.6);
   const y = (v: number) => bottom - ((v - scale.min) / (scale.max - scale.min)) * (bottom - top);
   const zeroY = y(0);
   const hasNegative = stacks.some((s) => s.neg < 0);
@@ -562,12 +568,6 @@ function BarChartView({
     return tops.length ? Math.min(...tops) : null;
   };
 
-  const tickLabel = (v: number): string => {
-    if (kind === "percent" || currency === CHART_PERCENT) return `${formatNumber(locale, String(v))} %`;
-    const text = String(Math.round(v * 100) / 100);
-    return formatCompactNumber({ value: text, locale, axis: true }) ?? formatNumber(locale, text);
-  };
-
   /** The legend names the last period with a value that is not zero (the last one when all are zero or empty). */
   const legendIndexOf = (values: readonly (string | null)[]): number => {
     for (let c = n - 1; c >= 0; c--) {
@@ -730,7 +730,11 @@ function BarChartView({
                   y2={y(tick)}
                   className="ws-chart-grid"
                 />
-                <text x={PAD.left + plotW + 8} y={y(tick) + 4} className="ws-chart-axis ws-tabular">
+                <text
+                  x={PAD.left + plotW + AXIS_LABEL_OFFSET}
+                  y={y(tick) + 4}
+                  className="ws-chart-axis ws-tabular"
+                >
                   {tickLabel(tick)}
                 </text>
               </g>

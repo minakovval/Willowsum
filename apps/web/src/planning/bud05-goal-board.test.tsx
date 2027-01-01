@@ -151,6 +151,16 @@ describe("BUD-05@poc FR 4 (#583 board items)", () => {
     expect(rule(".goal-card-percent")).toContain("margin-inline-start: auto;");
   });
 
+  it("BUD-05@poc FR 4: the collected amount is the one main figure — the percent is muted text of the base size, not bold (owner 2026-12-31)", () => {
+    card(goal());
+    const percent = document.querySelector(".goal-card-percent")!;
+    expect(percent.tagName).toBe("SPAN");
+    expect(percent.classList.contains("ws-muted")).toBe(true);
+    expect(rule(".goal-card-percent")).not.toContain("font-size");
+    expect(rule(".goal-card-percent")).not.toContain("font-weight");
+    expect(document.querySelector(".goal-card-sum b")?.classList.contains("ws-text-heading-2")).toBe(true);
+  });
+
   it("BUD-05@poc FR 13, board item 6: the header has the pencil «Змінити ціль» before the icon buttons «Закрити без витрати» and «Видалити» (CMP-61)", () => {
     card(goal());
     const head = document.querySelector(".goal-card-head")!;

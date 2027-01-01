@@ -224,7 +224,7 @@
     },
     "ua-card-cp1251.csv": 0,
     "ua-cards-xlsx.xlsx": {
-      "questions": 3,
+      "questions": 2,
       "contradicted": ["accounts-split"],
       "rows": "нова"
     },

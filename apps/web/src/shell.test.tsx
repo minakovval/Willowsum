@@ -34,7 +34,7 @@ const pageLabels = () =>
 const MONEY_PAGES = ["Транзакції", "Рахунки", "Імпорт"];
 const PLANNING_PAGES = ["Бюджет", "Цілі", "Регулярні платежі", "Великі покупки", "Борги", "Прогноз", "Звіти"];
 const ASSET_PAGES = ["Активи", "Зобов’язання", "Портфель", "Локації", "Документи", "Страхування"];
-const MORE_PAGES = ["Сейф", "Налаштування", "Довідка"];
+const MORE_PAGES = ["Сейф", "Налаштування", "Довідка і підтримка"];
 const SECTION_LABELS = ["Головна", "Гроші", "Активи", "Планування", "Ще"];
 const h1 = () => screen.getByRole("heading", { level: 1 }).textContent;
 
@@ -413,7 +413,7 @@ describe("UX-09@ds navigation", () => {
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Ще будується");
   });
 
-  it("UX-09@ds AC19: «Довідка і підтримка» opens the page «Довідка», still being built", () => {
+  it("UX-09@ds AC19: «Довідка і підтримка» opens the page of the same name, still being built", () => {
     render(<App />);
     act(() =>
       within(header())
@@ -421,7 +421,7 @@ describe("UX-09@ds navigation", () => {
         .click(),
     );
     follow(screen.getByRole("menuitem", { name: "Довідка і підтримка" }));
-    expect(h1()).toBe("Довідка");
+    expect(h1()).toBe("Довідка і підтримка");
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Ще будується");
   });
 

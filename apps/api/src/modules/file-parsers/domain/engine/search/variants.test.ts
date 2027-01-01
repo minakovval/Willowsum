@@ -62,14 +62,15 @@ describe("readings to show", () => {
   });
 
   it("ENG-06@engine FR 5: sets that read the same operations are one variant with the doubt named", () => {
-    // Two equal balance columns: either of them gives the same operations.
+    // Two equal balance columns: either of them gives the same operations. Two more sums keep the column in question,
+    // for a balance column itself is not offered as the amount (ENG-05 FR 2).
     const shown = show(
       lines(
-        "Date; Amount; Saldo; Balance",
-        "13.01.2026; -10,00; 90,00; 190,00",
-        "14.01.2026; -20,00; 70,00; 170,00",
-        "15.01.2026; -5,00; 65,00; 165,00",
-        "16.01.2026; -7,00; 58,00; 158,00",
+        "Date; Amount; Saldo; Balance; Sum A; Sum B",
+        "13.01.2026; -10,00; 90,00; 190,00; 1,00; 6,00",
+        "14.01.2026; -20,00; 70,00; 170,00; 3,00; 9,00",
+        "15.01.2026; -5,00; 65,00; 165,00; 2,00; 5,00",
+        "16.01.2026; -7,00; 58,00; 158,00; 4,00; 8,00",
       ),
     );
     if (shown.kind !== "fields") throw new Error(shown.kind);

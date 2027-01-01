@@ -34,8 +34,18 @@
 
 .plan-stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--ws-gutter);
   align-content: start;
+}
+
+.plan-grid[data-plan-page="budget"] .plan-stack > .plan-slot {
+  min-height: 0;
+}
+
+/* A slot with nothing to show (a future month's «Можна витратити») leaves no empty card in the column. */
+.plan-grid[data-plan-page="budget"] .plan-stack > [data-empty] {
+  display: none;
 }
 
 @media (min-width: 1024px) {
@@ -49,6 +59,21 @@
 
   .plan-grid > .plan-span-12 {
     grid-column: 1 / -1;
+  }
+
+  /* «Бюджет» (owner, 2026-12-31): the categories on the left, the column of cards on the right, tops on one line.
+     The DOM order stays cards, then table; `dense` lets the table take the free columns of the row of the cards. */
+  .plan-grid[data-plan-page="budget"] {
+    grid-auto-flow: row dense;
+  }
+
+  .plan-grid[data-plan-page="budget"] > [data-plan-region="side"] {
+    grid-column: 9 / -1;
+  }
+
+  .plan-grid[data-plan-page="budget"] > [data-plan-region="categories"].plan-span-8 {
+    grid-column: 1 / span 8;
+    margin-block-start: 0;
   }
 
   /* «Цілі»: the list is as tall as its content, the detail column sets the row height. */

@@ -5480,7 +5480,7 @@ button.ws-calendar-title:focus-visible,
 }
 
 .ws-toolbar-start .ws-field {
-  flex: 0 1 calc(var(--ws-space-8) * 5 + var(--ws-space-6));
+  flex: 0 1 calc(var(--ws-space-8) * 6);
   min-inline-size: calc(var(--ws-space-8) * 3 + var(--ws-space-2));
 }
 
