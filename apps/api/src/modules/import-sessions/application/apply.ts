@@ -2,6 +2,7 @@ import { currencyInfo, Decimal, isCurrencyAcceptedOn, isCurrencyCode, Money } fr
 import { filesToReadAgain, READ_AGAIN } from "./read-again.ts";
 import {
   duplicateKey,
+  duplicateKeys,
   operationKey,
   fingerprintRows,
   outcomeCounts,
@@ -32,6 +33,7 @@ import {
   type ImportWriteResult,
 } from "../../transactions/index.ts";
 import { maskNumbers, type BatchState } from "../domain/index.ts";
+import { maskText } from "./mask-text.ts";
 import {
   checkedResult,
   type ApplicationResult,
@@ -639,13 +641,13 @@ export function fileRows(
     }
     // IMP-05 business rule: an IBAN or a card number in the bank's text keeps its last 4 characters, in the books too.
     // #654: the text as the transaction keeps it (clipped to its column), so the plan compares what is stored.
-    const description = importedText(maskNumbers(e.description), "description");
-    const counterparty = importedText(maskNumbers(e.counterparty), "counterparty");
-    const reference = importedText(maskNumbers(e.reference), "reference");
+    const description = importedText(maskText(e.description), "description");
+    const counterparty = importedText(maskText(e.counterparty), "counterparty");
+    const reference = importedText(maskText(e.reference), "reference");
     // #696 (IMP-04 FR 1): the key of a statement imported before the joined text — masked and clipped the same way; a
     // text the rule refuses is no key (the row is checked by its description).
     const typed = typedOf(e);
-    const legacy = importedText(maskNumbers((typed?.read ?? e).legacyDescription ?? null), "description");
+    const legacy = importedText(maskText((typed?.read ?? e).legacyDescription ?? null), "description");
     if (description === undefined || counterparty === undefined || reference === undefined) {
       issues.push({ row: e.row, issue: "text" });
       continue;
@@ -678,6 +680,7 @@ export function fileRows(
       ...(legacy !== undefined && legacy !== null && legacy !== description
         ? { legacyDescription: legacy }
         : {}),
+      ...oldMaskKeys(printed, description),
       ...(typed
         ? typedSides(e, typed, money, flipped.has(e.row), readings.get(e.row), review.accountCurrency)
         : {}),
@@ -688,9 +691,7 @@ export function fileRows(
       reference,
       // A control or format character becomes a space before the mask, so the groups of a number it separates are
       // masked as one number.
-      bankCategory: importedBankCategory(
-        maskNumbers(e.bankCategory?.replace(/[\p{Cc}\p{Cf}]/gu, " ") ?? null),
-      ),
+      bankCategory: importedBankCategory(maskText(e.bankCategory?.replace(/[\p{Cc}\p{Cf}]/gu, " ") ?? null)),
       mcc: importedMcc(e.mcc ?? null),
       ...(fileCategoryKey(e) === null ? {} : { fileCategoryKey: fileCategoryKey(e)! }),
       ...(isTableRow(e) ? { fromTable: true as const } : {}),
@@ -707,6 +708,27 @@ export function fileRows(
     failedRows,
     raw,
     issues,
+  };
+}
+
+/**
+ * IMP-04 FR 1: the texts an earlier import stored for the row (`maskNumbers` alone), where they differ from what is
+ * stored now — further duplicate keys of the plan, never written. `read` — the row as the bank gave it.
+ */
+function oldMaskKeys(
+  read: Pick<StatementEvent, "description" | "legacyDescription">,
+  description: string | null,
+): Pick<IncomingRow, "oldMaskDescription" | "oldMaskLegacyDescription"> {
+  const old = (text: string | null | undefined) =>
+    importedText(maskNumbers(text ?? null), "description") ?? undefined;
+  const own = old(read.description);
+  const legacy = old(read.legacyDescription);
+  const now = importedText(maskText(read.description), "description");
+  return {
+    ...(own !== undefined && own !== now ? { oldMaskDescription: own } : {}),
+    ...(legacy !== undefined && legacy !== description && legacy !== own
+      ? { oldMaskLegacyDescription: legacy }
+      : {}),
   };
 }
 
@@ -745,7 +767,7 @@ function typedSides(
     asRead: {
       date: read.date ?? e.date!,
       amount,
-      description: importedText(maskNumbers(read.description), "description") ?? null,
+      description: importedText(maskText(read.description), "description") ?? null,
     },
     typedFields: changed,
   };
@@ -767,11 +789,12 @@ function withSheetFingerprints(
   if (review.checks.card?.kind !== "table" || accountId == null || rows.length === 0) return rows;
   const byRow = new Map(events.map((e) => [e.row, e]));
   const ordered = [...rows].sort((a, b) => a.row - b.row);
-  const prints = fingerprintRows(
+  const rowsWith = (textOf: (r: ApplyRow) => string | null) =>
     ordered.map((r) => {
       const e = byRow.get(r.row);
       // IMP-05@main-flows FR 9: the table's row is what the table says, not what was typed over it.
-      const { date, amount, description } = r.asRead ?? r;
+      const { date, amount } = r.asRead ?? r;
+      const description = textOf(r);
       const cells = [e?.category, e?.subcategory].map((c) => (c ?? "").trim()).filter((c) => c !== "");
       return {
         accountId,
@@ -780,10 +803,21 @@ function withSheetFingerprints(
         description,
         category: cells.length === 0 ? null : cells.join(" › "),
       };
-    }),
-  );
-  const printOf = new Map(ordered.map((r, i) => [r.row, prints[i]!]));
-  return rows.map((r) => ({ ...r, sheetFingerprint: printOf.get(r.row)! }));
+    });
+  const now = (r: ApplyRow) => (r.asRead ?? r).description;
+  // The kept fingerprint is over the text as stored now: a hash of a whole number could be tried out against it.
+  const prints = fingerprintRows(rowsWith(now));
+  const before = fingerprintRows(rowsWith((r) => r.oldMaskDescription ?? now(r)));
+  const printOf = new Map(ordered.map((r, i) => [r.row, i]));
+  return rows.map((r) => {
+    const i = printOf.get(r.row)!;
+    const sheetFingerprint = prints[i]!;
+    return {
+      ...r,
+      sheetFingerprint,
+      ...(before[i] === sheetFingerprint ? {} : { oldSheetFingerprint: before[i]! }),
+    };
+  });
 }
 
 /**
@@ -801,7 +835,7 @@ function failedRow(e: StatementEvent, flip: boolean, accountCurrency: string | n
     const fee = e.fee && !new Decimal(e.fee.amount).isZero() ? new Decimal(e.fee.amount).abs() : null;
     if (fee !== null && e.feeIncluded === false) amount = amount.minus(fee);
     if (amount.isZero()) return null;
-    const description = importedText(maskNumbers(e.description), "description");
+    const description = importedText(maskText(e.description), "description");
     if (description === undefined) return null;
     const operation = operationKey(e.operationId);
     return {
@@ -810,6 +844,7 @@ function failedRow(e: StatementEvent, flip: boolean, accountCurrency: string | n
       date: e.date,
       amount: Money.of(amount, currency),
       description,
+      ...oldMaskKeys({ description: e.description }, description),
       balance: null,
       status: "posted",
     };
@@ -905,7 +940,10 @@ export function revertedAlready(
   for (const list of free.values()) list.reverse();
   return failed.flatMap((f) => {
     if (reverting.has(f.row)) return [];
-    const record = free.get(duplicateKey(accountId, f))?.pop();
+    const record = duplicateKeys(accountId, f)
+      .map((key) => free.get(key))
+      .find((list) => list !== undefined && list.length > 0)
+      ?.pop();
     return record ? [{ row: f.row, of: record.transactionId, ofBatchId: record.importBatchId! }] : [];
   });
 }

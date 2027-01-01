@@ -158,13 +158,19 @@ export async function compareTableRows(
       readonly row: number;
       readonly date: string;
       readonly sheetFingerprint: string;
+      readonly oldSheetFingerprint?: string | undefined;
     }[];
   },
 ): Promise<SheetComparison & { readonly known: number }> {
   const all = await readAccount(deps, householdId, request.accountId, request.rows);
   const known = all.filter((t) => isKnownSheetRow(t, request.accountId)).map(knownOf);
   const comparison = compareSheet(
-    request.rows.map((r) => ({ row: r.row, accountId: request.accountId, fingerprint: r.sheetFingerprint })),
+    request.rows.map((r) => ({
+      row: r.row,
+      accountId: request.accountId,
+      fingerprint: r.sheetFingerprint,
+      oldFingerprint: r.oldSheetFingerprint,
+    })),
     known,
   );
   return { ...comparison, known: known.length };

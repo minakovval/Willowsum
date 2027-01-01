@@ -49,8 +49,8 @@ import {
   labelCounts,
   labelTree,
   maskCells,
-  maskNumbers,
 } from "../../domain/index.ts";
+import { maskText } from "../../application/mask-text.ts";
 import { batchesTx, historyTx } from "../db/store.ts";
 import { storageRejection } from "../parse-ports.ts";
 import { decisionSchema, evidenceSchema, guessesSchema } from "./review-routes.ts";
@@ -450,7 +450,7 @@ function presentMapping(plan: HistoryLabelPlan): z.input<typeof mappingSchema> {
   };
 }
 
-function presentRecognition(
+export function presentRecognition(
   parsed: HistoryParse,
   transfers: ReadonlySet<string>,
   accounts: ReadonlyMap<string, string | null>,
@@ -494,8 +494,8 @@ function presentRecognition(
       date: r.date,
       amount: r.amount,
       currency: r.currency,
-      description: maskNumbers(r.description),
-      counterparty: maskNumbers(r.counterparty),
+      description: maskText(r.description),
+      counterparty: maskText(r.counterparty),
       category: r.category,
       subcategory: r.subcategory,
       transfer: r.transferMark !== null && transfers.has(r.transferMark),
