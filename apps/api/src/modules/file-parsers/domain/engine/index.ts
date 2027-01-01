@@ -242,7 +242,7 @@ export { fileStatusOf } from "./status/decide.ts";
 export type { BreakRow, Breaks } from "./status/breaks.ts";
 export { figureLines, type FigureLine } from "./status/figures.ts";
 export { confirmedLines, onlyInforms } from "./status/header-lines.ts";
-export { wordingOf } from "./table/totals.ts";
+export { mentionsBalance, wordingOf } from "./table/totals.ts";
 export { shownText } from "./accounts/identity.ts";
 export { collectEvidence, figuresDepend } from "./text/evidence.ts";
 export { SINGLE_BYTE_ENCODINGS } from "./text/tables.ts";

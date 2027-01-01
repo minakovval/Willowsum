@@ -29,6 +29,7 @@ import {
   looksUnsplit,
   printedPeriod,
   type FormatSigns,
+  mentionsBalance,
   wordingOf,
   rowsOfTwoSums,
 } from "../../domain/engine/index.ts";
@@ -166,7 +167,17 @@ export function compose(
     return { above, around, period: printed };
   });
 
-  let signsClose = !input.askSigns;
+  // ENG-05@engine FR 7: a balance printed beside the tables in any layout, or named by the header of another table, may
+  // say that the signs are reversed: no check holds it against them, so the direction is asked about.
+  const filled = (record: number) => !!cells[record]?.some((cell) => /\p{Nd}/u.test(cell));
+  const besideBalance = outside.some(
+    (record) => cells[record]!.some(mentionsBalance) && (filled(record) || filled(record + 1)),
+  );
+  const headed = tables.map(({ headerRecords }) =>
+    headerRecords.some((record) => cells[record]!.some(mentionsBalance)),
+  );
+  const headedCount = headed.filter(Boolean).length;
+  let signsClose = !input.askSigns && !besideBalance;
   const readAt = (at: number, previous: PreviousStatement | null, oldYear?: number) => {
     const table = tables[at]!;
     const own = answers.tables?.[String(table.firstRecord)] ?? {};
@@ -190,7 +201,7 @@ export function compose(
         table,
         holds: account?.holds ?? input.newAccountHolds ?? null,
         texts,
-        signsClose,
+        signsClose: signsClose && headedCount === (headed[at] ? 1 : 0),
         oldYear,
       },
       own,
@@ -330,6 +341,14 @@ export function compose(
       ),
     )
     .map((group) => capped(group, doubt));
+  // ENG-05@engine FR 7: printed totals that do not fit «minus is money out» say otherwise, so the direction is asked.
+  if (
+    !input.askSigns &&
+    reads.some(({ result }) => bySign(result)) &&
+    fileStatusOf(groups).status === "mismatch"
+  ) {
+    return compose(source, { ...input, askSigns: true }, answers, money);
+  }
   // ENG-07@engine FR 7: a balance line a check confirmed is no unrecognised record. With several tables or accounts
   // it is unclear whose line it is.
   const settled =

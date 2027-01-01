@@ -47,6 +47,7 @@ import { buildLedger, NothingToImportError, type OpenChoice, type RecordLedger }
 import { numberQuestion, numberReader, readNumberCell, type NumberColumn } from "../numbers/column.ts";
 import type { DecimalMark } from "../numbers/parse.ts";
 import { layoutOf, type FoundTable } from "../table/find.ts";
+import { mentionsBalance } from "../table/totals.ts";
 import { columnRules } from "./column-rules.ts";
 import {
   breakOf,
@@ -1284,20 +1285,31 @@ function directionOf(context: Context, chosen: Chosen, withEnds = true): Directi
   return direction;
 }
 
+/** A header that names the type or the side of an operation, and not the type of a card or an account. */
+const TYPE_HEADER =
+  /^\s*(?:(?:transaction|operation|payment|entry|booking)\s+)?(?:type|code|direction)\s*$|^\s*(?:тип|вид|код|напрям|напрямок)(?:\s+(?:операції|транзакції|платежу|проведення))?\s*$|^\s*(?:dr|debit)\s*\/\s*(?:cr|credit)\s*$|^\s*(?:дебет|дт)\s*\/\s*(?:кредит|кт)\s*$/iu;
+
 /**
  * FR 5: a column mostly of marks of a side («D», «CR.») or of words of a type, or one of short single words that has a
  * word of a side or only two repeating words, may say which rows are money out: with such a column the signs do not
- * close the direction.
+ * close the direction. So may a column headed as a type and one of two repeating values, whatever their words or codes.
  */
 function mayHaveTypeColumn({ input, table }: Context, read: Read): boolean {
   if (read.direction.rows.some((row) => row.type !== null)) return true;
+  const valuesOf = (column: number) =>
+    read.operations.flatMap((record) => input.cells[record.index]![column]?.trim() || []);
+  if (table.headers.some((header, at) => TYPE_HEADER.test(header ?? "") && new Set(valuesOf(at)).size > 1)) {
+    return true;
+  }
   return table.texts.some((column) => {
-    const marks = read.operations.flatMap((record) => input.cells[record.index]![column]?.trim() || []);
+    const marks = valuesOf(column);
     const sided = marks.filter((mark) => sideOfBalanceMark(mark) !== null).length;
     if (sided > 0 && 2 * sided >= marks.length) return true;
     // Words of a type («Payment», «Deposit», «Fee»), however many: signed sums leave such a column without a role.
     const types = marks.filter(isTypeWord);
     if (new Set(types).size > 1 && 2 * types.length >= marks.length) return true;
+    const first = marks.filter((mark) => mark === marks[0]).length;
+    if (new Set(marks).size === 2 && first > 1 && marks.length - first > 1) return true;
     if (!marks.every((mark) => mark.length <= 12 && !/\s|\p{N}/u.test(mark))) return false;
     const two = new Set(marks).size === 2 && marks.length > 2;
     return two || marks.some((mark) => sideOfWord(mark) !== null);
@@ -1308,7 +1320,14 @@ function mayHaveTypeColumn({ input, table }: Context, read: Read): boolean {
  * FR 5: the file prints a balance that the chosen columns do not hold the signs against: a line of one, or a column
  * headed as one that is in no role.
  */
-function uncheckedBalance({ table, figureLines }: Context, { set }: Read): boolean {
+function uncheckedBalance({ input, table, figureLines }: Context, { set, operations }: Read): boolean {
+  // «Balance brought forward» in a row that is no operation: it is compared with nothing.
+  const counted = new Set(operations.map(({ index }) => index));
+  const told = table.data.some(
+    (record) =>
+      !counted.has(record) &&
+      table.texts.some((column) => mentionsBalance(input.cells[record]![column] ?? "")),
+  );
   const lines = figureLines.some(
     ({ kind }) => kind === "opening" || kind === "closing" || kind === "balanceOn",
   );
@@ -1317,7 +1336,7 @@ function uncheckedBalance({ table, figureLines }: Context, { set }: Read): boole
     ({ column, hint }) =>
       hint.balance && column !== set.balance && !columnsOfAmount(set.amount).includes(column),
   );
-  return lines || (set.balance === null && spare);
+  return lines || told || (set.balance === null && spare);
 }
 
 /** FR 5: half or more of the rows that name a purchase have a plus: the file may write its expenses so. */
