@@ -431,7 +431,7 @@ export const getImportFileOriginalRoute = defineRoute({
       query.page,
     );
     if (!page) throw new ApiProblem("NOT_FOUND");
-    const masked = maskedOriginal(page);
+    const masked = maskedOriginal(page, target.columnsOfUpload ? target.analysis : undefined);
     return { ...masked, rows: masked.rows.map((r) => ({ row: r.row, cells: [...r.cells] })) };
   },
 });
@@ -484,7 +484,7 @@ export const getImportFileTableRoute = defineRoute({
       rows: query.rows,
     });
     if (!window) throw new ApiProblem("NOT_FOUND");
-    const masked = maskedTable(window);
+    const masked = maskedTable(window, target.columnsOfUpload ? target.analysis : undefined);
     return {
       ...masked,
       sheets: [...masked.sheets],

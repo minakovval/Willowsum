@@ -199,6 +199,35 @@ export const codeName = (stem: string): boolean =>
 /** A file's name without its extension. */
 export const stemOf = (fileName: string): string => fileName.replace(/\.[^.]+$/, "").trim();
 
+// A full date (with its time when written together) or a month of a year, not glued to other digits.
+const DATE =
+  /(?<!\d)(?:\d{4}([-._ ])\d{2}\1\d{2}|\d{2}([-._ ])\d{2}\2\d{4}|(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?:[ _T-]?(?:[01]\d|2[0-3])[0-5]\d[0-5]\d)?|(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])20\d\d|(?:19|20)\d\d[-._](?:0[1-9]|1[0-2])|(?:0[1-9]|1[0-2])[-._](?:19|20)\d\d|(?:19|20)\d\d(?:0[1-9]|1[0-2]))(?!\d)/g;
+// Digits in one group or several, as a number is written.
+const NUMBER = /\p{Nd}(?:[\s_.\-–]{0,2}\p{Nd})*/gu;
+const YEARS = /^(?:(?:19|20)\d\d(?!\d)[\s_.\-–]*)+|(?:[\s_.\-–]*(?<!\d)(?:19|20)\d\d)+$/g;
+const digits = (text: string): string => text.replace(/\P{Nd}/gu, "");
+
+/** Of one run of digits: dates and the years around stay; 8 digits or more of the rest keep their last 4. */
+function shortNumber(run: string): string {
+  const rest = run
+    .split(new RegExp(DATE.source))
+    .filter((_, i, all) => i % (all.length > 1 ? 3 : 1) === 0)
+    .map((part) => part.replace(/^[\s_.\-–]+|[\s_.\-–]+$/g, "").replace(YEARS, ""))
+    .filter((part) => part !== "");
+  if (digits(rest.join("")).length < 8) return run;
+  // Dates or years between parts of a number: nothing of the run but its end is kept.
+  return rest.length === 1
+    ? run.replace(rest[0]!, `…${digits(rest[0]!).slice(-4)}`)
+    : `…${digits(run).slice(-4)}`;
+}
+
+/** ENG-05 AC 15: a name taken from a file's name holds an account or card number by its last 4 digits only. */
+export const nameFromStem = (stem: string): string =>
+  stem
+    .split(new RegExp(`(${UUID.source})`, "i"))
+    .map((part, i) => (i % 2 === 1 ? part : part.replace(NUMBER, shortNumber)))
+    .join("");
+
 /**
  * IMP-08@main-flows FR 7, FR 8, AC30 (scenario 1 «Новий користувач, таблиця з розбором»): the file's only account
  * (key «own») of a file that names no card or IBAN still gets a name from the file — the bank the file names, else the
@@ -218,7 +247,7 @@ export function namedFromFile(
     if (oneAccount(r)) return { ...r, name: r.name ?? r.suggestedName ?? (several(r.parts.length) || null) };
     if (r.name || part.key !== null) return r;
     const stem = stemOf(fileNames.get(part.fileId) ?? "");
-    const fromFile = stem !== "" && codeName(stem) ? neutral(r.currency) : stem;
+    const fromFile = stem !== "" && codeName(stem) ? neutral(r.currency) : nameFromStem(stem);
     const name = banks.get(part.fileId) ?? fromFile;
     return name === "" ? r : { ...r, name };
   });
