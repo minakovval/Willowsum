@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useI18n } from "@willowsum/i18n";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
-import { takeSkippedAccount, type AccountSummary } from "./accountSkip.ts";
+import { REREAD, takeSkippedAccount, type AccountSummary } from "./accountSkip.ts";
 import type { CardFailure } from "./engine/ConfirmCard.tsx";
 import { fieldKey } from "./engine/cardModel.ts";
 import { useAnswerNotes } from "./engine/AnswerNotes.tsx";
@@ -225,6 +225,7 @@ export function useQuestionsStep(batchId: string, probe = false) {
           ? null
           : await takeSkippedAccount(api, batchId, b.data, p.data, (c) => neutral.current(c));
         if (!live) return;
+        if (account === REREAD) continue;
         const [r, d] = await Promise.all([
           bounded(loadReadiness(api, batchId)),
           bounded(loadDecisions(api, batchId)),

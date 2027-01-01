@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fakeApi, problem, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
 import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
-import { skippableRow } from "./accountSkip.ts";
+import { loadAccountsNeed, skippableRow } from "./accountSkip.ts";
 import type { AccountRow } from "./accountsApi.ts";
 import type { AccountItem } from "./api.ts";
 import { readingOf } from "./engine/test/fixtures.ts";
@@ -62,12 +62,18 @@ interface Model {
   controls?: { kind: string; status: string }[];
   /** The file is read by the new engine. */
   engine?: boolean;
+  /** The engine asks «гроші чи борг» until «Створити рахунок» is recorded as a choice. */
+  money?: boolean;
   /** An error row of the file: a question of «Перевірка». */
   errors?: boolean;
   accountsFail?: boolean;
+  /** The accounts of the space cannot be read. */
+  spaceFails?: boolean;
   refuse?: boolean;
   /** A balance of the file changes by another sum than an operation: told, not asked (IMP-17). */
   missing?: boolean;
+  /** What the engine says of its reading. */
+  proof?: string;
 }
 
 const GAP = { code: "checksum-mismatch", difference: "250.00", choices: ["update", "keep"] };
@@ -95,6 +101,14 @@ function api(m: Model = {}) {
       const d = i === 0 ? decided.at(-1) : undefined;
       return d ? { ...r, decision: d["action"], balances: d["balances"] ?? [] } : r;
     });
+  const asks = () => !!m.money && !decided.some((d) => d["action"] === "create" && !d["byDefault"]);
+  const moneyOpen = () => ({
+    field: "money-or-debt",
+    variants: (["money", "debt"] as const).map((moneyOrDebt) => ({
+      answers: { tables: { "0": { moneyOrDebt } } },
+      reads: [],
+    })),
+  });
   const errorRow = {
     row: 7,
     date: null,
@@ -133,7 +147,8 @@ function api(m: Model = {}) {
       }),
     [`GET /v1/import/batches/${BATCH}/accounts`]: () =>
       m.accountsFail ? problem(500, "INTERNAL_ERROR") : ok({ accounts: listed() }),
-    "GET /v1/accounts": () => ok({ items: m.accounts ?? [], nextCursor: null }),
+    "GET /v1/accounts": () =>
+      m.spaceFails ? problem(500, "INTERNAL_ERROR") : ok({ items: m.accounts ?? [], nextCursor: null }),
     [`GET /v1/import/batches/${BATCH}/parse`]: () =>
       ok({
         batch: { id: BATCH, state: "needs-review" },
@@ -148,13 +163,21 @@ function api(m: Model = {}) {
               currency: "UAH",
               flags: m.missing ? [GAP] : [],
               controls: m.controls ?? AGREE,
-              ...(m.engine && { engine: { open: [], review: null } }),
+              ...(m.engine && {
+                engine: { open: asks() ? [{ field: "money-or-debt", table: 0 }] : [], review: null },
+              }),
             },
           },
         ],
       }),
     [`GET ${FILE}/reading`]: () =>
-      ok({ reading: { ...readingOf([]), parseId: PARSE, ...(m.missing && { status: OUT }) } }),
+      ok({
+        reading: {
+          ...readingOf(asks() ? [moneyOpen()] : []),
+          parseId: PARSE,
+          status: m.missing ? OUT : { ...readingOf([]).status, status: m.proof ?? "verified" },
+        },
+      }),
     [`GET ${FILE}/reading/rows`]: () => ok({ parseId: PARSE, items: [], nextCursor: null }),
     [`GET ${FILE}/categories`]: () => ok({ applicable: false, categories: [] }),
     [`POST /v1/import/batches/${BATCH}/decisions`]: (c) => {
@@ -252,10 +275,11 @@ describe("IMP-08@main-flows FR 6: «Рахунки» is skipped when everything 
         action: "create",
         name: "synthetic-report",
         currency: "UAH",
-        byDefault: true,
         balances: [{ currency: "UAH", amount: "103260.02" }],
       }),
     ]);
+    // Only the choice itself makes the new account money for the server, as on the step.
+    expect(fake.decisions()[0]).not.toHaveProperty("byDefault");
     expect(text()).toContain("Новий рахунок «\u2068synthetic-report\u2069»");
     expect(text()).toContain("Гривня (UAH) · у просторі ще немає рахунків, тому створимо новий");
     expect(text()).toContain("Залишок 103 260,02 ₴ на 26 лист. 2026 р.");
@@ -270,6 +294,29 @@ describe("IMP-08@main-flows FR 6: «Рахунки» is skipped when everything 
     );
     // The balance has nothing to change: the person types none in the import.
     expect(screen.getAllByRole("link", { name: /^Змінити/ })).toHaveLength(1);
+  });
+
+  it("IMP-08@main-flows AC70: «гроші чи борг», which «Створити рахунок» closes, does not keep the step of an engine's file", async () => {
+    const fake = api({ engine: true, money: true });
+    renderAt(review, fake.client);
+    await ready();
+    expect(fake.decisions()).toHaveLength(1);
+    expect(fake.decisions()[0]).not.toHaveProperty("byDefault");
+    await waitFor(() => expect(step().textContent).toContain("не потрібен"));
+  });
+
+  it("IMP-08@main-flows FR 6: an engine's file agrees with its balances only when the engine proved it and it has them", async () => {
+    const agree = "Залишки у файлі збігаються з операціями";
+    const shown = async (m: Model) => {
+      renderAt(review, api({ engine: true, controls: [], ...m }).client);
+      await ready();
+      const said = text().includes(agree);
+      cleanup();
+      return said;
+    };
+    expect(await shown({})).toBe(true);
+    expect(await shown({ proof: "verified-by-person" })).toBe(false);
+    expect(await shown({ rows: [row({ balanceAbsent: true, suggestedBalance: null })] })).toBe(false);
   });
 
   it("IMP-08@main-flows AC71: «Показати операції» opens the rows of the file", async () => {
@@ -427,6 +474,32 @@ describe("IMP-08@main-flows FR 6: what keeps the step", () => {
   it("IMP-08@main-flows EC8: a member who may not create accounts", () => {
     expect(skippableRow([row()], [], false, no)).toBeNull();
     expect(skippableRow([row()], [], true, no)).not.toBeNull();
+  });
+
+  it("IMP-08@main-flows EC8: an open question «гроші чи борг» of the file keeps the step", () => {
+    const asked = [{ field: "money-or-debt", table: 0 }];
+    const reading = readingOf([
+      {
+        field: "money-or-debt",
+        variants: (["money", "debt"] as const).map((v) => ({
+          answers: { tables: { "0": { moneyOrDebt: v } } },
+          reads: [],
+        })),
+      },
+    ]);
+    const engine = new Map([[F1, { asked, reading }]]) as unknown as Parameters<typeof skippableRow>[3];
+    const others = [account()];
+    expect(skippableRow([row()], others, true, new Map())).not.toBeNull();
+    expect(skippableRow([row()], others, true, engine)).toBeNull();
+    expect(skippableRow([row({ decision: "create" })], [], true, engine)).toBeNull();
+    // «Створити рахунок» closes it where the step records that itself: not recorded yet, in an empty space.
+    expect(skippableRow([row()], [], true, engine)).not.toBeNull();
+  });
+
+  it("IMP-08@main-flows EC8: accounts of the space that cannot be read are not «none»: the step stays", async () => {
+    expect((await loadAccountsNeed(api().client, BATCH)).kind).toBe("skip");
+    const failing = api({ spaceFails: true });
+    expect(await loadAccountsNeed(failing.client, BATCH)).toEqual({ kind: "unknown" });
   });
 
   const atBank = [account({ institution: { name: "Revolut", country: "LT" }, number: null })];

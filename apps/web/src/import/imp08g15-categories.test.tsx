@@ -785,6 +785,38 @@ describe("IMP-08@main-flows AC6: the step «Категорії» without questio
     expect(window.location.hash).toBe(`#${importPath(BATCH, "result")}`);
   });
 
+  it("IMP-08@main-flows FR 6, FR 13: with «Рахунки» not needed the new account is seen on «Перевірка» first — no «Застосувати» here", async () => {
+    const account = {
+      parts: [{ fileId: F1, key: null }],
+      name: "synthetic",
+      source: "statement",
+      currency: "UAH",
+      currencyBasis: "column",
+      currencyBasisColumn: "Валюта",
+      multiCurrency: false,
+      period: null,
+      rowCount: 100,
+      decision: "create",
+      accountId: null,
+      into: null,
+      awaitsConfirmation: false,
+      proposed: null,
+      suggestedBalance: null,
+    };
+    const { client } = api(server(), {
+      [`GET /v1/import/batches/${BATCH}/files/${F1}/review`]: () => ({ status: 200, body: reviewOf(0) }),
+      [`GET /v1/import/batches/${BATCH}/accounts`]: () => ({ status: 200, body: { accounts: [account] } }),
+      "GET /v1/accounts": () => ({ status: 200, body: { items: [], nextCursor: null } }),
+    });
+    show(client);
+    await screen.findByRole("heading", { name: "Ваші категорії" });
+    await waitFor(() => expect(document.body.textContent).toContain("не потрібен"));
+    // The reading of «Перевірка» ends after the row is drawn: «Застосувати» must not come up then either.
+    await new Promise((r) => setTimeout(r, 300));
+    expect(screen.getByRole("button", { name: "Далі: перевірка" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Застосувати" })).toBeNull();
+  });
+
   it("IMP-08@main-flows AC6: a sign group to confirm is a question — «Далі: перевірка» stays", async () => {
     const { client } = api(server(), {
       [`GET /v1/import/batches/${BATCH}/files/${F1}/review`]: () => ({

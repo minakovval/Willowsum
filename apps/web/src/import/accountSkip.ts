@@ -37,6 +37,8 @@ import { bounded } from "./useReviewStep.ts";
 export interface SkipFacts {
   readonly rows: readonly AccountRow[];
   readonly accounts: readonly AccountItem[];
+  /** The engine proved every file by its balances. */
+  readonly proven: boolean;
 }
 
 export type AccountsNeed =
@@ -50,13 +52,11 @@ export type AccountsNeed =
 const tail = (text: string | null | undefined): string | null => /(\d{4})\s*$/.exec(text ?? "")?.[1] ?? null;
 const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 
-/** Words which say nothing of which bank it is. */
 const GENERIC: ReadonlySet<string> = new Set(["bank", "банк", "україна", "ukraine"]);
 
 const words = (text: string): string[] =>
   (text.toLocaleLowerCase().match(/\p{L}+/gu) ?? []).filter((w) => w.length >= 3 && !GENERIC.has(w));
 
-/** The account holds the row's currency at a bank which the file's name or its detected bank names. */
 function sameBank(row: AccountRow, account: AccountItem, named: ReadonlySet<string>): boolean {
   if (!account.currencies.some((c) => c.currency === row.currency)) return false;
   return words(account.institution?.name ?? "").some((w) => named.has(w));
@@ -79,7 +79,6 @@ function similar(row: AccountRow, accounts: readonly AccountItem[], source: read
   );
 }
 
-/** The one row the step may be skipped for, else null. `rows` are named as the step names them. */
 export function skippableRow(
   rows: readonly AccountRow[],
   accounts: readonly AccountItem[],
@@ -96,9 +95,11 @@ export function skippableRow(
   if (row.multiCurrency || (row.currencies?.length ?? 0) > 1 || similar(row, accounts, source)) return null;
   // Money or a debt, a split of the file: asked, or already answered, on the step only.
   const file = engine.get(row.parts[0]!.fileId);
-  if (file && questionsHere(row.parts[0]!.fileId, { ...file, rows: new Map(), unread: null }).length > 0)
-    return null;
-  return row;
+  if (!file) return row;
+  const asked = questionsHere(row.parts[0]!.fileId, { ...file, rows: new Map(), unread: null });
+  // In a space without accounts the step itself records «Створити рахунок», which says «money», and asks nothing.
+  const alone = accounts.length === 0 && row.decision === null;
+  return asked.every((q) => alone && !q.answered && q.key.endsWith(":money-or-debt")) ? row : null;
 }
 
 /** `neutral` names an account of a file whose name is only a code, as the step does. */
@@ -139,10 +140,13 @@ async function askNeed(
   }
   const mayCreate = await loadCanCreateAccounts(api);
   const row = skippableRow(rows, accounts.data, mayCreate, engine, source);
-  return row ? { kind: "skip", row, facts: { rows, accounts: accounts.data } } : { kind: "needed" };
+  if (!row) return { kind: "needed" };
+  const files = [...engine.values()];
+  const proven = files.length > 0 && files.every((f) => f.reading?.status.status === "verified");
+  const facts = { rows, accounts: accounts.data, proven: proven && !row.balanceAbsent };
+  return { kind: "skip", row, facts };
 }
 
-/** The same from nothing but the batch's id. */
 export async function loadAccountsNeed(
   api: ApiClient,
   batchId: string,
@@ -158,14 +162,12 @@ export async function loadAccountsNeed(
   return accountsNeedOf(api, batchId, batch.data, parse.data, neutral);
 }
 
-/** What «Перевірка» shows of the account of a skipped step. */
 export interface AccountSummary {
   readonly name: string;
   readonly currency: string;
   readonly accountsExist: boolean;
   /** The file's own balance, which the new account is made with; null — it is computed from the operations. */
   readonly figure: NonNullable<AccountRow["suggestedBalance"]> | null;
-  /** The file has no balance at all. */
   readonly balanceAbsent: boolean;
   readonly rowCount: number | null;
   readonly period: AccountRow["period"];
@@ -193,6 +195,9 @@ export const balancesAgree = (parse: ParseView): boolean => {
   );
 };
 
+/** The decision was recorded and the server reads the file again with it: load the batch anew. */
+export const REREAD = "reread";
+
 /**
  * FR 8: the account of a skipped step is recorded as the step would record it («Створити рахунок»); nothing is made
  * before «Застосувати». Null: the step is needed, or the server did not take the decision — the step then stays.
@@ -203,7 +208,7 @@ export async function takeSkippedAccount(
   batch: BatchDetail,
   parse: ParseView,
   neutral: (currency: string | null) => string,
-): Promise<AccountSummary | null> {
+): Promise<AccountSummary | typeof REREAD | null> {
   const need = await accountsNeedOf(api, batchId, batch, parse, neutral);
   if (need.kind !== "skip") return null;
   const { row, facts } = need;
@@ -212,10 +217,13 @@ export async function takeSkippedAccount(
   const saved = savedChoice(row, new Map());
   const choice = saved
     ? reoffered(saved, row)
-    : ({ action: "create", byDefault: true, ...(offered && { balances: offered }) } as const);
+    : // Not `byDefault`: the server takes a new account for money only for the choice itself, as on the step.
+      ({ action: "create", ...(offered && { balances: offered }) } as const);
   if (choice !== saved) {
     const out = await bounded(saveAccountDecisions(api, batchId, decisionsOf(row, choice, facts.rows)));
     if (!out.ok) return null;
+    const file = parse.files.find((f) => f.fileId === row.parts[0]!.fileId);
+    if (!saved && (file?.checks as { engine?: unknown } | null)?.engine) return REREAD;
   }
   // As on the step: only what is sent with «Створити рахунок» is said.
   const own = row.suggestedBalance;
@@ -228,6 +236,6 @@ export async function takeSkippedAccount(
     balanceAbsent: row.balanceAbsent === true,
     rowCount: row.rowCount,
     period: row.period,
-    balancesAgree: balancesAgree(parse),
+    balancesAgree: facts.proven || balancesAgree(parse),
   };
 }
