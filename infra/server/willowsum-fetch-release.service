@@ -18,6 +18,6 @@ ProtectSystem=full
 # The handled run ids: root only.
 StateDirectory=willowsum-delivery
 StateDirectoryMode=0700
-# The output of deploy stays in the journal; the «Starting…» lines of systemd every 30 seconds do not.
+# The output of deploy stays in the journal; the «Starting…» lines of systemd every minute do not.
 SyslogLevel=notice
 LogLevelMax=notice

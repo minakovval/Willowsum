@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 """Fetches the approved release from the delivery bucket and runs it (ADR-0016, variant (а); CICD-12@cloud FR 12).
 
-Installed by setup.sh as /opt/willowsum/fetch-release (root:root, 0755), started about every 30 seconds by
+Installed by setup.sh as /opt/willowsum/fetch-release (root:root, 0755), started about every minute by
 willowsum-fetch-release.timer. The job `deploy` of delivery.yml writes requests/<run id>-<attempt>.json: the action, the
 tag, the digest and a GitHub OIDC token whose audience names exactly these three. Nothing but that signature makes a
 request trusted: whoever can write the bucket cannot make one. A verified request runs /opt/willowsum/deploy (arguments
@@ -126,7 +126,7 @@ def save_state(state):
 
 
 def note(state, text):
-    """A lasting problem is logged once, not every 30 seconds."""
+    """A lasting problem is logged once, not every minute."""
     if state['noted'] != text:
         if text:
             log(text)

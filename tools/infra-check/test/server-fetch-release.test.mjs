@@ -335,7 +335,7 @@ test('CICD-12@cloud FR 12: the script talks to the bucket with the instance prin
   assert.equal(/^JOURNAL_RE = r'([^']+)'$/m.exec(text)[1], workflow);
 });
 
-test('CICD-12@cloud FR 12: setup.sh installs the fetcher and its timer (about every 30 seconds, hardened), the libraries from the Ubuntu archive, and no delivery rule for the Run Command user', () => {
+test('CICD-12@cloud FR 12: setup.sh installs the fetcher and its timer (about every minute, hardened), the libraries from the Ubuntu archive, and no delivery rule for the Run Command user', () => {
   const setup = read('infra/server/setup.sh');
   assert.match(setup, /apt-get install -y -qq python3-jwt python3-cryptography/);
   assert.match(setup, /install -o root -g root -m 0755 "\$here\/fetch-release" \/opt\/willowsum\/fetch-release$/m);
@@ -349,7 +349,7 @@ test('CICD-12@cloud FR 12: setup.sh installs the fetcher and its timer (about ev
     assert.ok(service.split('\n').includes(line), line);
   assert.doesNotMatch(service, /^User=|^EnvironmentFile=/m);
   const timer = read('infra/server/willowsum-fetch-release.timer');
-  assert.match(timer, /^OnUnitInactiveSec=30s$/m);
+  assert.match(timer, /^OnUnitInactiveSec=60s$/m);
   assert.match(timer, /^OnBootSec=30s$/m);
   const example = read('infra/server/delivery.env.example');
   assert.match(example, /^WS_DELIVERY_BUCKET=willowsum-production-delivery$/m);

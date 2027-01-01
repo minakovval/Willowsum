@@ -250,7 +250,7 @@ else
 fi
 
 # 4. Delivery (ADR-0016, variant (а)): the application project, the one delivery script and the fetcher that starts it.
-#    The server looks into its delivery bucket itself (willowsum-fetch-release.timer, about every 30 seconds) and runs
+#    The server looks into its delivery bucket itself (willowsum-fetch-release.timer, about every minute) and runs
 #    only a release signed by the owner's run of delivery.yml. The Run Command user (ocarun) has no delivery rule any
 #    more (the weekly restore drill has its own, backup/setup-backup.sh), is not in the docker group (equal to root) and
 #    cannot reach the instance metadata. The app is started only by the delivery script, never here.
