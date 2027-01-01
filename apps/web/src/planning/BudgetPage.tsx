@@ -50,8 +50,8 @@ const monthYear = (t: Translate, period: string): string => `${monthName(t, peri
 
 /**
  * GRID-04@PoC FR 1, BUD-02@PoC d) FR 9, FR 16, S-121 / S-289 «Бюджет» (template Dashboard): the header with the
- * budget period «‹ Листопад 2026 ›», then «Можна витратити», «Дохід» and «Регулярні платежі» — three blocks of 4
- * columns and one height — and the categories on 12. The current month shows the fact, a past one the plan against
+ * budget period «‹ Листопад 2026 ›», then the categories on columns 1–8 and «Можна витратити», «Дохід» and
+ * «Регулярні платежі» one under another on columns 9–12 (owner, 2026-12-31). The current month shows the fact, a past one the plan against
  * the fact, a future one only the plan under the banner «Це план на <місяць> — витрат ще немає». Without a budget the
  * page shows its own empty state (#541, GRID-04 EC1). «Можна витратити» is the card of BUD-03 (row 126, only in the current month) and «Регулярні платежі» the slot of
  * BUD-07 (row 130); the tabs are the next rows.
@@ -89,6 +89,16 @@ function BudgetPageBody({ today }: { today: string }) {
   // DS-01 FR 7: the cards of the top row show a skeleton in their shape until the budget is read.
   const loading = result.state === "loading" || (data !== null && !settled);
 
+  // GRID-04 FR 1 (owner, 2026-12-31): the current and the future month have the column of cards beside the
+  // categories; a past month, a page without a budget and a failed read have the categories on 12.
+  const side = loading || (data?.kind === "ready" && data.period.mode !== "past");
+  const past = data?.kind === "ready" && settled && data.period.mode === "past";
+  // Notes of the period stand above both columns, so that the tops of the columns stay on one line.
+  const notes =
+    side && !loading && data?.kind === "ready" && hasNotes(data) ? (
+      <PeriodNotes view={data} month={monthYear(t, data.period.period)} />
+    ) : null;
+
   const go = (month: string) => {
     window.location.hash = `${BUDGET.path}?period=${month}`;
   };
@@ -125,42 +135,51 @@ function BudgetPageBody({ today }: { today: string }) {
           {data?.kind === "ready" && settled && data.period.mode !== "past" ? (
             <DeficitBanner period={data.period.period} version={data.version} />
           ) : null}
-          {data?.kind === "ready" && settled && data.period.mode === "past" ? (
-            <PeriodSummary key={data.period.period} period={data.period.period} />
-          ) : loading || (data?.kind === "ready" && settled) ? (
-            // UX-09@PoC FR 14: without a budget or after a failed read there are no cards to fill, so no empty ones.
-            <>
-              {data?.kind === "ready" && settled && data.period.mode === "current" ? (
-                <SpendableCard period={data.period.period} />
-              ) : loading ? (
-                <PlanRegion name="spendable" span={4} card>
-                  <CardSkeleton title={t("planning.spend.title")} />
-                </PlanRegion>
-              ) : (
-                <PlanRegion name="spendable" span={4} />
-              )}
-              {data?.kind === "ready" && settled ? (
-                <>
-                  <PlanRegion name="income" span={4} card>
-                    <IncomeCard view={data} onChanged={reload} />
-                  </PlanRegion>
-                  <PlanRegion name="recurring" span={4} card>
-                    <RecurringCard view={data} />
-                  </PlanRegion>
-                </>
-              ) : (
-                <>
-                  <PlanRegion name="income" span={4} card>
-                    <CardSkeleton title={t("planning.budget.income.title")} />
-                  </PlanRegion>
-                  <PlanRegion name="recurring" span={4} card>
-                    <CardSkeleton title={t("shell.nav.recurring")} />
-                  </PlanRegion>
-                </>
-              )}
-            </>
+          {past ? <PeriodSummary key={data.period.period} period={data.period.period} /> : null}
+          {notes ? (
+            <PlanRegion name="notes" span={12}>
+              {notes}
+            </PlanRegion>
           ) : null}
-          <PlanRegion name="categories" span={12}>
+          {
+            // UX-09@PoC FR 14: without a budget or after a failed read there are no cards to fill, so no empty ones.
+            side ? (
+              <PlanRegion name="side" span={4} stack>
+                {loading ? (
+                  <>
+                    {period > current ? (
+                      <PlanRegion name="spendable" span={4} />
+                    ) : (
+                      <PlanRegion name="spendable" span={4} card>
+                        <CardSkeleton title={t("planning.spend.title")} />
+                      </PlanRegion>
+                    )}
+                    <PlanRegion name="income" span={4} card>
+                      <CardSkeleton title={t("planning.budget.income.title")} />
+                    </PlanRegion>
+                    <PlanRegion name="recurring" span={4} card>
+                      <CardSkeleton title={t("shell.nav.recurring")} />
+                    </PlanRegion>
+                  </>
+                ) : data?.kind === "ready" ? (
+                  <>
+                    {data.period.mode === "current" ? (
+                      <SpendableCard period={data.period.period} />
+                    ) : (
+                      <PlanRegion name="spendable" span={4} />
+                    )}
+                    <PlanRegion name="income" span={4} card>
+                      <IncomeCard view={data} onChanged={reload} />
+                    </PlanRegion>
+                    <PlanRegion name="recurring" span={4} card>
+                      <RecurringCard view={data} />
+                    </PlanRegion>
+                  </>
+                ) : null}
+              </PlanRegion>
+            ) : null
+          }
+          <PlanRegion name="categories" span={side ? 8 : 12}>
             {result.state === "error" ? (
               <BudgetError failure={result.failure} onRetry={reload} />
             ) : !data || !settled ? (
@@ -193,7 +212,7 @@ function BudgetPageBody({ today }: { today: string }) {
               </section>
             ) : (
               <>
-                <PeriodNotes view={data} month={monthYear(t, data.period.period)} />
+                {side ? null : <PeriodNotes view={data} month={monthYear(t, data.period.period)} />}
                 <CategoriesCard
                   key={data.period.period}
                   view={data}
@@ -243,6 +262,11 @@ function CardSkeleton({ title }: { title: string }) {
     </section>
   );
 }
+
+const hasNotes = ({ period }: BudgetView) =>
+  period.mode !== "current" ||
+  period.approximate.nearestRateCount > 0 ||
+  period.approximate.unavailableCount > 0;
 
 /** The future month's banner (S-289), the note of a past month and the approximate-rate marks (BUD-02 AC3, AC8). */
 function PeriodNotes({ view, month }: { view: BudgetView; month: string }) {

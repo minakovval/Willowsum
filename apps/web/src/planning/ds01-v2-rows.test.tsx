@@ -189,12 +189,11 @@ describe("DS-01@poc: rows of the cards of «Бюджет» in design v2", () => 
     expect(button.getAttribute("aria-expanded")).toBe("true");
     expect(document.activeElement).toBe(button);
     expect(all()).toBeNull();
-    // The neighbours keep the height the row had: the grid holds it while the card is expanded.
-    const grid = region().parentElement!;
-    expect(grid.dataset["budCards"]).toBe("expanded");
+    // The card grows down in its column; nothing holds the height of the others (GRID-04 FR 1, owner 2026-12-31).
+    expect(region().parentElement!.className).toContain("plan-stack");
+    expect(document.querySelector("[data-bud-cards]")).toBeNull();
     fireEvent.click(button);
     expect(rows(list)).toHaveLength(3);
-    expect(grid.dataset["budCards"]).toBeUndefined();
   });
 
   it("BUD-02@poc FR 9: expanded shows at most eight rows, then «Усі платежі» to «Регулярні платежі»", async () => {

@@ -4431,6 +4431,10 @@ export const en: Messages = {
   "planning.compare.full.label": "Whole previous period",
   "planning.compare.window.cut": "{current} · base to the same date: {base}",
   "planning.compare.window.full": "{current} · whole base: {base}",
+  "planning.compare.partial.own":
+    "The budget began on {date}: the earlier days of that month are not counted.",
+  "planning.compare.partial.same":
+    "The budget began on {date}: the earlier days of that month are not counted; the base has the same days.",
   "planning.compare.running.word": "in progress",
   "planning.compare.running.name": "{period} · in progress",
   "planning.compare.running.year": "The year {year}",
