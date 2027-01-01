@@ -1202,7 +1202,7 @@ describe("IMP-03@poc FR 35: each side of a pair says which operation it is", () 
     pairsPage([withTexts(proposal(), texts(null, "переказ на ощадний", null), texts(null, null, null))]);
     const c = await card(/Переказ/);
     expect(within(c).getByText("переказ на ощадний")).toBeTruthy();
-    expect(within(c).getByText("Без контрагента")).toBeTruthy();
+    expect(within(c).getByText("Без отримувача / платника")).toBeTruthy();
   });
 
   it("IMP-03@poc FR 35: every side of every kind has a link to its operation, named apart", async () => {

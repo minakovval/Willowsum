@@ -24,7 +24,9 @@ test("BUD-14@main-flows FR 1: a rule with the condition «одне з» shows it
     const groceries = await world.categoryId("Продукти");
     await world.api("POST", "/v1/category-rules", rule(groceries, ["Synthetic Market", "Synthetic Bazaar"]));
     await page.goto("/#/money/transactions/rules");
-    await expect(page.getByText("Мерчант — одне з 2: Synthetic Market, Synthetic Bazaar")).toBeVisible({
+    await expect(
+      page.getByText("Отримувач / платник — одне з 2: Synthetic Market, Synthetic Bazaar"),
+    ).toBeVisible({
       timeout: 25_000,
     });
     await page.screenshot({
@@ -61,10 +63,10 @@ test("BUD-14@main-flows FR 4, FR 6, AC2, AC7: three rules of one category are of
     });
     await dialog.getByRole("button", { name: /^Об'єднати:/ }).click();
     await expect(page.getByText("Об'єднано 3 правила")).toBeVisible();
-    await expect(page.getByText(/Мерчант — одне з 3/)).toBeVisible();
+    await expect(page.getByText(/Отримувач \/ платник — одне з 3/)).toBeVisible();
     await page.getByRole("button", { name: "Відмінити" }).click();
     await expect(page.getByText("Об'єднання відмінено: правила повернуто")).toBeVisible();
-    await expect(page.getByText("Мерчант = Synthetic Bazaar")).toBeVisible();
+    await expect(page.getByText("Отримувач / платник = Synthetic Bazaar")).toBeVisible();
     await expect(page.getByText("Можна об'єднати: 1 група правил")).toBeVisible();
   } finally {
     await world.close();

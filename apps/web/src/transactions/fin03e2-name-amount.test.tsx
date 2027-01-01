@@ -80,7 +80,7 @@ const ROWS = [
   }),
   tx(5, { amount: money("-5.00", "UAH"), baseAmount: noBase }),
 ];
-// A row with nothing to name it (the last): «Без контрагента».
+// A row with nothing to name it (the last): «Без отримувача / платника».
 const SUMMARY = {
   currency: "EUR",
   income: {
@@ -151,8 +151,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("FIN-03@poc FR 13: the shown name", () => {
-  it("FIN-03@poc FR 13 (name): the first column shows merchant → counterparty → bank description → «Без контрагента»", () => {
-    const none = "Без контрагента";
+  it("FIN-03@poc FR 13 (name): the first column shows merchant → counterparty → bank description → «Без отримувача / платника»", () => {
+    const none = "Без отримувача / платника";
     expect(shownName({ merchantName: "Нова пошта", counterparty: "ФОП", bankDescription: "NP" }, none)).toBe(
       "Нова пошта",
     );
@@ -169,7 +169,7 @@ describe("FIN-03@poc FR 13: the shown name", () => {
     expect(within(row(/^Нова пошта,/)).getByText("Нова пошта")).toBeTruthy();
     expect(within(row(/^ФОП Коваленко О. В.,/)).getByText("ФОП Коваленко О. В.")).toBeTruthy();
     expect(within(row(/^Переказ з картки 5375…4411,/)).getByText("Переказ з картки 5375…4411")).toBeTruthy();
-    expect(within(row(/^Без контрагента,/)).getByText("Без контрагента")).toBeTruthy();
+    expect(within(row(/^Без отримувача \/ платника,/)).getByText("Без отримувача / платника")).toBeTruthy();
     const transfer = row(/^Monobank EUR,/);
     expect(within(transfer).getByText("Monobank EUR")).toBeTruthy();
     // The type column says «переказ»; the name cell holds no badge of it.

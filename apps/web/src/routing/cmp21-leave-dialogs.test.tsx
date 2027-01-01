@@ -184,12 +184,12 @@ describe("CMP-21@ds FR 6: dialogs of one transaction", () => {
     asksThenDiscards("Опис не збережено.", TWO, onClose);
   });
 
-  it("CMP-21@ds FR 6: «Змінити мерчанта» asks about a changed name", () => {
+  it("CMP-21@ds FR 6: «Змінити отримувача» asks about a changed name", () => {
     const onClose = vi.fn();
     mount(<MerchantDialog transaction={transaction} merchant={null} onClose={onClose} onSaved={vi.fn()} />);
     type(/Назва/, "Крамниця біля дому");
     press("Скасувати");
-    asksThenDiscards("Назву мерчанта не збережено.", THREE, onClose);
+    asksThenDiscards("Назву отримувача / платника не збережено.", THREE, onClose);
   });
 
   it("CMP-21@ds FR 6: «Змінити категорію» asks only when the choice differs", async () => {

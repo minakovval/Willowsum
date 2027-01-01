@@ -554,7 +554,7 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
   it("BUD-12@poc FR 14: «Мерчанти» by default when a merchant has more than one transaction; each group is a row with its name, count, category, sum and «Підтвердити N»; the switch is a radio group (FLW-35@poc FR 2)", async () => {
     const { api } = space({ queue: twelve(), groups: groupsOfTwelve() });
     open(api);
-    const groups = await screen.findByRole("list", { name: "Мерчанти в черзі" });
+    const groups = await screen.findByRole("list", { name: "Отримувачі / платники в черзі" });
     const rows = within(groups).getAllByRole("listitem");
     expect(rows.map((r) => plain(r.querySelector(".review-group-row")!.textContent))).toEqual([
       "SShell5 транзакційПальне−50,00 €Підтвердити 5",
@@ -576,7 +576,7 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
   it("BUD-12@poc FR 14: the toggle button of a group row carries aria-expanded — false while closed, true once opened, false again after it is closed", async () => {
     const { api } = space({ queue: twelve(), groups: groupsOfTwelve() });
     open(api);
-    await screen.findByRole("list", { name: "Мерчанти в черзі" });
+    await screen.findByRole("list", { name: "Отримувачі / платники в черзі" });
     const toggle = () => screen.getByRole("button", { name: /^(Розгорнути|Згорнути) групу «Shell»$/ });
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
     act(() => toggle().click());
@@ -624,20 +624,20 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
     it("BUD-12@poc FR 14: «Мерчанти» lists no group «Без мерчанта» and no «Запам'ятати» for it; the 5 follow the groups as cards one by one", async () => {
       const { api } = shellAndFive();
       open(api);
-      const groups = await screen.findByRole("list", { name: "Мерчанти в черзі" });
+      const groups = await screen.findByRole("list", { name: "Отримувачі / платники в черзі" });
       expect(
         within(groups)
           .getAllByRole("listitem")
           .map((r) => plain(r.querySelector(".review-group-row")!.textContent)),
       ).toEqual(["SShell2 транзакціїБез категорії−50,00 €Підтвердити 2"]);
-      expect(screen.queryByRole("heading", { name: /^Без мерчанта · 5/ })).toBeNull();
+      expect(screen.queryByRole("heading", { name: /^Без отримувача \/ платника · 5/ })).toBeNull();
       // The list header counts the merchant groups' transactions only (2), not the 5 without a merchant.
       expect(plain(document.querySelector(".review-group-list-head")!.textContent)).toContain(
-        "за мерчантами · 2 транзакції",
+        "за отримувачами / платниками · 2 транзакції",
       );
       // The 5 as one card at a time, after the groups: the first (the oldest) is shown.
-      const one = await screen.findByRole("region", { name: "Без мерчанта" });
-      expect(screen.getByText("5 транзакцій без мерчанта розбирають по одній.")).toBeTruthy();
+      const one = await screen.findByRole("region", { name: "Без отримувача / платника" });
+      expect(screen.getByText("5 транзакцій без отримувача / платника розбирають по одній.")).toBeTruthy();
       expect(within(one).getByText("PAYPAL *STEAMGAMES")).toBeTruthy();
       expect(screen.queryByRole("button", { name: nm("Підтвердити 5") })).toBeNull();
       expect(screen.queryByRole("checkbox", { name: /Запам/ })).toBeNull();
@@ -648,8 +648,8 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
     it("BUD-12@poc AC11: the card with the bank's text «PAYPAL *STEAMGAMES» offers the merchant from it; «Підтвердити» confirms only this transaction, the other 4 stay, no rule", async () => {
       const { api, state } = shellAndFive();
       open(api);
-      const one = await screen.findByRole("region", { name: "Без мерчанта" });
-      await waitFor(() => expect(within(one).getByText("Мерчант з опису банку:")).toBeTruthy());
+      const one = await screen.findByRole("region", { name: "Без отримувача / платника" });
+      await waitFor(() => expect(within(one).getByText("Отримувач / платник з опису банку:")).toBeTruthy());
       expect(within(one).getByText("Steamgames")).toBeTruthy();
       await act(async () => within(one).getByRole("button", { name: "Підтвердити" }).click());
       await waitFor(() => expect(posts(api, `/v1/transactions/${txId(10)}/review/confirm`)).toHaveLength(1));
@@ -660,14 +660,14 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
       );
       await waitFor(() => expect(progress()).toBe("1 з 7 · лишилось 6"));
       // The next card has no text and so no suggestion.
-      const next = await screen.findByRole("region", { name: "Без мерчанта" });
-      expect(within(next).queryByText("Мерчант з опису банку:")).toBeNull();
+      const next = await screen.findByRole("region", { name: "Без отримувача / платника" });
+      expect(within(next).queryByText("Отримувач / платник з опису банку:")).toBeNull();
     });
 
     it("BUD-12@poc FR 16: the picker of a card with a suggested merchant starts with «Часто для <мерчанта>», without one — «Нещодавні»; no «Прийняти»", async () => {
       const { api } = shellAndFive();
       open(api);
-      const one = await screen.findByRole("region", { name: "Без мерчанта" });
+      const one = await screen.findByRole("region", { name: "Без отримувача / платника" });
       await waitFor(() => expect(within(one).getByText("Steamgames", { exact: true })).toBeTruthy());
       expect(within(one).queryByRole("button", { name: "Прийняти" })).toBeNull();
       act(() => within(one).getByRole("button", { name: "Змінити категорію" }).click());
@@ -937,7 +937,9 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
     const bar = screen.getByRole("progressbar", { name: "Розібрано" });
     expect(bar.getAttribute("aria-valuemax")).toBe("103");
     expect(progress()).toBe("0 з 103 · лишилось 103");
-    expect(plain(screen.getByText(/за мерчантами/).textContent)).toBe("за мерчантами · 103 транзакції");
+    expect(plain(screen.getByText(/за отримувачами \/ платниками/).textContent)).toBe(
+      "за отримувачами / платниками · 103 транзакції",
+    );
   });
 
   it("BUD-12@poc FR 13: an empty queue shows «Усе розібрано» with «До транзакцій» (FLW-35@poc FR 5, AC5, CMP-23@poc AC3)", async () => {
@@ -1142,7 +1144,7 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
       const c = await openCard([tx(1, null as unknown as string, "-0.01", { description: BBVA })]);
       const line = c.querySelector<HTMLElement>(".review-card-text")!;
       expect(line.textContent).toBe(BBVA);
-      expect(within(c).getByRole("heading", { name: "Без мерчанта" })).toBeTruthy();
+      expect(within(c).getByRole("heading", { name: "Без отримувача / платника" })).toBeTruthy();
     });
 
     it("BUD-12@poc FR 2: with a merchant the description is shown only when it differs from the merchant", async () => {
@@ -1307,7 +1309,7 @@ describe("BUD-12@poc E-3 (#1499): «лишилось N на <сума>», the op
       sum: { amount: "34120.60", currency: "EUR" },
     });
     open(api);
-    await screen.findByRole("list", { name: "Мерчанти в черзі" });
+    await screen.findByRole("list", { name: "Отримувачі / платники в черзі" });
     await waitFor(() => expect(progress()).toBe("0 з 12 · лишилось 12 на 34 120,60 €34 120,60 євро"));
     expect(screen.getByRole("progressbar", { name: "Розібрано" }).getAttribute("aria-valuemax")).toBe("12");
   });
@@ -1327,7 +1329,7 @@ describe("BUD-12@poc E-3 (#1499): «лишилось N на <сума>», the op
         </HideAmountsProvider>
       </I18nProvider>,
     );
-    await screen.findByRole("list", { name: "Мерчанти в черзі" });
+    await screen.findByRole("list", { name: "Отримувачі / платники в черзі" });
     await waitFor(() => expect(progress()).toBe("0 з 12 · лишилось 12 на •••€"));
     expect(document.body.textContent).not.toContain("34 120");
   });
@@ -1335,7 +1337,7 @@ describe("BUD-12@poc E-3 (#1499): «лишилось N на <сума>», the op
   it("BUD-12@poc FR 15: when no record could be converted (`total` null) the progress has no sum, only «лишилось N»", async () => {
     const { api } = space({ queue: twelve(), groups: groupsOfTwelve(), sum: null });
     open(api);
-    await screen.findByRole("list", { name: "Мерчанти в черзі" });
+    await screen.findByRole("list", { name: "Отримувачі / платники в черзі" });
     expect(progress()).toBe("0 з 12 · лишилось 12");
   });
 
@@ -1469,7 +1471,7 @@ describe("BUD-12@poc E-3 (#1499): «лишилось N на <сума>», the op
         .getByRole("button", { name: "Спробувати ще раз" })
         .click(),
     );
-    await screen.findByText("Назву взято з контрагента транзакцій. Описи в групі:");
+    await screen.findByText("Назву взято з поля «отримувач / платник» транзакцій. Описи в групі:");
     expect(screen.queryByText("Не вдалося завантажити склад групи.")).toBeNull();
   });
 
@@ -1479,9 +1481,9 @@ describe("BUD-12@poc E-3 (#1499): «лишилось N на <сума>», the op
     );
     const { api } = space({ queue: none, groups: [], ungrouped: none.map((t) => t.id) });
     open(api);
-    const one = await screen.findByRole("region", { name: "Без мерчанта" });
+    const one = await screen.findByRole("region", { name: "Без отримувача / платника" });
     expect(within(one).getByText("BANK 1")).toBeTruthy();
-    expect(screen.queryByRole("list", { name: "Мерчанти в черзі" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Отримувачі / платники в черзі" })).toBeNull();
     expect(progress()).toBe("0 з 3 · лишилось 3");
   });
 
@@ -1516,7 +1518,7 @@ describe("BUD-12@poc E-3 (#1499): «лишилось N на <сума>», the op
         .getByRole("button", { name: "Спробувати ще раз" })
         .click(),
     );
-    await screen.findByRole("region", { name: "Без мерчанта" });
+    await screen.findByRole("region", { name: "Без отримувача / платника" });
   });
 });
 

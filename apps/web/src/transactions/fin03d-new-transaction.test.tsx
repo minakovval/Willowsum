@@ -650,14 +650,14 @@ describe("FIN-03@poc d): «Нова транзакція» (S-048)", () => {
     expect(button("Новий рахунок")).toBeTruthy();
   });
 
-  it("S-048 counterparty: the known counterparties with their number of transactions and «Додати «…» як нового контрагента»", async () => {
+  it("S-048 counterparty: the known counterparties with their number of transactions and «Додати «…» як нового отримувача / платника»", async () => {
     const { calls, onClose } = open();
     await accountReady();
     await typeAmount("7");
     press("Далі");
     await act(async () => button(/^Отримувач/).click());
     const list = within(dialog()).getByRole("listbox");
-    expect(within(list).getByRole("group", { name: "Відомі контрагенти" })).toBeTruthy();
+    expect(within(list).getByRole("group", { name: "Відомі отримувачі" })).toBeTruthy();
     expect(plain(within(list).getByRole("option", { name: /^Сільпо/ }).textContent)).toContain(
       "23 транзакції",
     );
@@ -666,7 +666,7 @@ describe("FIN-03@poc d): «Нова транзакція» (S-048)", () => {
     );
     fireEvent.change(within(dialog()).getByRole("combobox"), { target: { value: "Кава" } });
     await act(async () =>
-      within(dialog()).getByRole("option", { name: "Додати «Кава» як нового контрагента" }).click(),
+      within(dialog()).getByRole("option", { name: "Додати «Кава» як нового отримувача" }).click(),
     );
     expect(button(/^Отримувач/).textContent).toContain("Кава");
     press("Додати транзакцію");

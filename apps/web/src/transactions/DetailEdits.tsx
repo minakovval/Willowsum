@@ -65,6 +65,14 @@ type Failure = { key: MessageKey; code?: string | undefined } | null;
 const errorText = (t: ReturnType<typeof useT>, f: Exclude<Failure, null>) =>
   `${t(f.key)}${f.code ? ` ${t("state.error.code", { code: f.code })}` : ""}`;
 
+/** The key suffix of «отримувач» (an expense) or «платник» (an income); none where it may be either (a transfer). */
+export const partySuffix = (tx: Transaction) =>
+  tx.transfer !== null || tx.oneSidedTransfer?.state === "marked"
+    ? ""
+    : tx.type === "income"
+      ? ".income"
+      : ".expense";
+
 /** «Змінити опис»: the user's own description (the bank's text is never edited). */
 export function DescriptionDialog({
   transaction,
@@ -196,7 +204,12 @@ export function MerchantDialog({
           );
     setBusy(false);
     if (o.ok) onSaved();
-    else setError(o.kind === "problem" ? changeFailure(o) : { key: "txDetail.merchant.error" });
+    else
+      setError(
+        o.kind === "problem"
+          ? changeFailure(o)
+          : { key: `txDetail.merchant.error${partySuffix(transaction)}` },
+      );
   };
 
   return (
@@ -210,7 +223,7 @@ export function MerchantDialog({
       }}
       open
       onClose={onClose}
-      title={t("txDetail.merchant.change")}
+      title={t(`txDetail.merchant.change${partySuffix(transaction)}`)}
       closeLabel={t("shell.close")}
       align="start"
       busy={busy}
@@ -226,7 +239,7 @@ export function MerchantDialog({
       ]}
     >
       <Field
-        label={t("txDetail.merchant.rename.field")}
+        label={t(`txDetail.merchant.rename.field${partySuffix(transaction)}`)}
         required
         value={name}
         onChange={setName}
@@ -254,7 +267,9 @@ export function MerchantDialog({
                         })}
                   </b>
                   {v === "all" ? (
-                    <span className="ws-muted">{t("txDetail.merchant.scope.allHint")}</span>
+                    <span className="ws-muted">
+                      {t(`txDetail.merchant.scope.allHint${partySuffix(transaction)}`)}
+                    </span>
                   ) : null}
                 </span>
               </label>
