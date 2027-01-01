@@ -515,7 +515,7 @@ export function Card({
       {open === "category" ? (
         <CategoryChangeDialog
           transaction={tx}
-          merchant={merchant}
+          merchant={shown?.name ?? tx.counterparty ?? ""}
           currentId={data.categoryId}
           currentSource={data.categorySource}
           rulesOn={data.rulesOn}

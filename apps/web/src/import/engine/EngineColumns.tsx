@@ -15,7 +15,9 @@ function reasonOf({ role, basis, because }: Column): MessageKey | null {
   if (role === null) return null;
   if (basis === "person") return "importCard.columns.why.person";
   if (basis === "proof" && !because) return null;
-  return because === "balance-chain" ? "importCard.columns.why.numbers" : "importCard.columns.why.look";
+  return because === "balance-chain" || because === "printed-rate"
+    ? "importCard.columns.why.numbers"
+    : "importCard.columns.why.look";
 }
 
 /** ENG-06@engine FR 8: in «Правила розбору», each column's role in plain words and why, or that it is not used. */

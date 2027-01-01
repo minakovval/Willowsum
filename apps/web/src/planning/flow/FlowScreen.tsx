@@ -200,6 +200,7 @@ function FlowBody({ s, data, label, today }: { s: FlowState; data: FlowData; lab
       ) : null}
       <section className="ws-card flow-kpis" aria-label={label}>
         <Kpi
+          minor
           title={
             monthly
               ? t("flow.kpi.period", { name: t("flow.kpi.income"), period: periodShort(s, label) })
@@ -217,6 +218,7 @@ function FlowBody({ s, data, label, today }: { s: FlowState; data: FlowData; lab
           }
         />
         <Kpi
+          minor
           title={
             monthly
               ? t("flow.kpi.period", { name: t("flow.kpi.expenses"), period: periodShort(s, label) })
@@ -231,6 +233,7 @@ function FlowBody({ s, data, label, today }: { s: FlowState; data: FlowData; lab
         />
         <Kpi title={t("flow.kpi.net")} value={money(totals.netFlow)} about={t("flow.kpi.net.hint")} />
         <Kpi
+          minor
           title={t("flow.kpi.rate")}
           value={rate(totals.savingsRate)}
           hint={
@@ -289,7 +292,10 @@ function Kpi({
   value,
   hint,
   about,
+  minor,
 }: {
+  /** Not the main figure of the strip: the net flow alone is large (owner 2026-12-31). */
+  minor?: boolean | undefined;
   title: string;
   value: string;
   /** Data or a reason, visible; `about` is how the figure is calculated, behind the «i» (DS-01 FR 35). */
@@ -298,7 +304,7 @@ function Kpi({
 }) {
   const { t } = useI18n();
   return (
-    <div className="flow-kpi">
+    <div className="flow-kpi" data-minor={minor || undefined}>
       <span className="ws-muted ws-with-info">
         {title}
         {about ? <IconButton icon="info" label={t("info.about", { name: title })} tooltip={about} /> : null}

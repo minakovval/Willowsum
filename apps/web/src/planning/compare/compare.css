@@ -183,11 +183,23 @@
 
 /*
  * FR 11: 12 months do not fit the page, so the table is wider than its box and scrolls in it; the categories stay in
- * place. Below the design system's card threshold the rows are cards and take the width of the box.
+ * place. A month is as wide as its longest amount: equal columns would cut a difference from a million on. Below the
+ * design system's card threshold the rows are cards and take the width of the box.
  */
 @container (min-width: 32.5rem) {
   .cmp-year-table {
+    /* a size container has no width of its own; `.cmp-year` answers the card threshold instead */
+    container-type: normal;
+    inline-size: max-content;
     min-inline-size: calc(var(--ws-space-8) * 26);
+  }
+
+  .cmp-year .ws-dtable {
+    table-layout: auto;
+  }
+
+  .cmp-year .ws-dtable td:not(:first-child) {
+    white-space: nowrap;
   }
 
   /* `hidden` would make the frame the scroll box of the sticky column; `clip` keeps the rounded corners. */
@@ -202,12 +214,14 @@
 
   .cmp-year .ws-dtable th:first-child,
   .cmp-year .ws-dtable td:first-child {
+    min-inline-size: calc(var(--ws-space-8) * 3.5);
     position: sticky;
     inset-inline-start: 0;
     z-index: var(--ws-layer-local-1);
   }
 
   .cmp-year .ws-dtable td:first-child {
+    max-inline-size: calc(var(--ws-space-8) * 4);
     background: var(--ws-surface-200);
   }
 }

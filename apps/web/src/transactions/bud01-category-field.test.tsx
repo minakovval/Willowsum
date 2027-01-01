@@ -71,6 +71,19 @@ const run = {
   createdAt: "2026-11-29T10:00:00Z",
 };
 
+/** What the server says it did with the merchant's rule (BUD-14@poc FR 20). */
+const AUTO = {
+  result: "created",
+  ruleId: RULE,
+  change: {
+    version: 1,
+    merchant: "Сільпо",
+    categoryId: FOOD,
+    previousCategoryId: null,
+    previousEnabled: null,
+  },
+};
+
 const cat = (id: string, name: string, kind: string) => ({
   id,
   groupId: "g1",
@@ -101,8 +114,9 @@ function show(data: DetailData, over: Record<string, Reply> = {}) {
   const fake = fakeApi({
     [`PUT /v1/transactions/${TX}/category`]: {
       status: 200,
-      body: { transactionId: TX, categoryId: FOOD, source: "manual" },
+      body: { transactionId: TX, categoryId: FOOD, source: "manual", autoRule: AUTO },
     },
+    "GET /v1/category-rules": { status: 200, body: { items: [], hasFileCategories: false } },
     [`GET /v1/transactions/${TX}/merchant`]: {
       status: 200,
       body: {
@@ -173,28 +187,18 @@ describe("BUD-01@poc FR 5: «Категорія» of the transaction details (on
     expect(names.join()).not.toContain("Зарплата");
   });
 
-  it("BUD-01@poc FR 5: «Зберегти» without «Запам’ятати» changes this transaction only, no rule is created", async () => {
+  it("BUD-01@poc FR 5, BUD-14@poc AC27: «Зберегти» changes this transaction and asks the server for the merchant's rule; nothing is applied to the past", async () => {
     const { fake, reload } = show(detail());
     const dialog = await openDialog();
+    expect(within(dialog).queryByRole("checkbox", { name: /Запам’ятати/ })).toBeNull();
     await pickFood(dialog);
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
     await waitFor(() => expect(reload).toHaveBeenCalled());
-    expect(sent(fake, "PUT", `/v1/transactions/${TX}/category`)[0]!.body).toEqual({ categoryId: FOOD });
-    expect(sent(fake, "POST", "/v1/category-rules")).toHaveLength(0);
-  });
-
-  it("FIN-03@poc FR 15, AC8: «Запам’ятати: Сільпо → Продукти» creates the rule «контрагент містить Сільпо → Продукти» for new transactions and does not apply it to the past", async () => {
-    const { fake, reload } = show(detail());
-    const dialog = await openDialog();
-    await pickFood(dialog);
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Запам’ятати: Сільпо → Продукти/ }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
-    await waitFor(() => expect(reload).toHaveBeenCalled());
-    expect(sent(fake, "PUT", `/v1/transactions/${TX}/category`)[0]!.body).toEqual({ categoryId: FOOD });
-    expect(sent(fake, "POST", "/v1/category-rules")[0]!.body).toEqual({
-      conditions: [{ field: "merchant", operator: "contains", value: "Сільпо" }],
+    expect(sent(fake, "PUT", `/v1/transactions/${TX}/category`)[0]!.body).toEqual({
       categoryId: FOOD,
+      merchantRule: "auto",
     });
+    expect(sent(fake, "POST", "/v1/category-rules")).toHaveLength(0);
     expect(sent(fake, "POST", `/v1/category-rules/${RULE}/apply`)).toHaveLength(0);
   });
 
@@ -208,31 +212,25 @@ describe("BUD-01@poc FR 5: «Категорія» of the transaction details (on
     expect(box.checked).toBe(false);
   });
 
-  it("FIN-03@poc FR 15: «Запам’ятати» is not offered while the rules function is off", async () => {
-    show(detail({ rulesOn: false }));
+  it("FIN-03@poc FR 15: while the rules function is off no rule is asked for and the past is not offered", async () => {
+    const { fake, reload } = show(detail({ rulesOn: false }));
     const dialog = await openDialog();
     expect(within(dialog).queryByRole("checkbox")).toBeNull();
+    await pickFood(dialog);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
+    await waitFor(() => expect(reload).toHaveBeenCalled());
+    expect(sent(fake, "PUT", `/v1/transactions/${TX}/category`)[0]!.body).toEqual({ categoryId: FOOD });
   });
 
-  it("BUD-01@poc FR 5: a failed save says so and creates no rule", async () => {
-    const { fake } = show(detail(), {
+  it("BUD-01@poc FR 5: a failed save says so and nothing else is sent", async () => {
+    const { fake, reload } = show(detail(), {
       [`PUT /v1/transactions/${TX}/category`]: { status: 500 },
     });
     const dialog = await openDialog();
     await pickFood(dialog);
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Запам’ятати/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
     expect(await screen.findByText(/Не вдалося зберегти категорію/)).toBeTruthy();
+    expect(reload).not.toHaveBeenCalled();
     expect(sent(fake, "POST", "/v1/category-rules")).toHaveLength(0);
-  });
-
-  it("BUD-01@poc AC2 (rule failure path only): when the rule cannot be created the category of this transaction stays saved and the user is told", async () => {
-    const { fake, reload } = show(detail(), { "POST /v1/category-rules": { status: 500 } });
-    const dialog = await openDialog();
-    await pickFood(dialog);
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Запам’ятати/ }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
-    await waitFor(() => expect(reload).toHaveBeenCalled());
-    expect(sent(fake, "PUT", `/v1/transactions/${TX}/category`)).toHaveLength(1);
   });
 });

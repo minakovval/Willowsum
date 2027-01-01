@@ -3,6 +3,7 @@ import { forgetListStates } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "./api.ts";
 import { pathFromHash } from "../routing/useHashPath.ts";
 import { navigate, SIGN_IN_PATH } from "./navigation.ts";
+import { forgetAutoRule } from "../transactions/autoRule.ts";
 import { forgetBulkReport } from "../transactions/bulk.ts";
 import { clearDeleted } from "../transactions/deleted.ts";
 import { setReviewCount } from "../transactions/reviewCount.ts";
@@ -118,6 +119,7 @@ export function endSession(reason: SessionEnd, { share = true }: { share?: boole
   setReviewCount(null);
   clearDeleted();
   forgetBulkReport();
+  forgetAutoRule();
   if (share)
     try {
       window.localStorage.setItem(SESSION_END_KEY, JSON.stringify({ reason, at: Date.now() }));

@@ -199,20 +199,29 @@ test.describe("NFR-07@poc: desktop layout at 1280 px", () => {
   };
   const span = (width: number, n: number) => ((width - 11 * 24) / 12) * n + (n - 1) * 24;
 
-  test("GRID-04@poc AC1, FR 1: «Бюджет» — three blocks of 4 columns and one height, the categories on 12", async ({
+  test("GRID-04@poc AC1, FR 1: «Бюджет» — the categories on 8 columns, the cards in one column of 4 beside them", async ({
     page,
   }) => {
-    // As «Цілі» below: the skeleton repeats the loaded grid; without a budget the loaded page has no top cards.
+    // As «Цілі» below: the skeleton repeats the loaded grid; without a budget the loaded page has no side cards.
     await page.route(/\/v1\/budget(\?|$)/, () => undefined);
     const { width, regions, overflow } = await planning(page, "/planning/budget", "Бюджет");
-    for (const name of ["spendable", "income", "recurring"]) {
-      expect(regions[name]!.w).toBeCloseTo(span(width, 4), 0);
-      expect(regions[name]!.h).toBeCloseTo(regions.spendable!.h, 0);
-      expect(regions[name]!.y).toBeCloseTo(regions.spendable!.y, 0);
+    expect(regions.categories!.w).toBeCloseTo(span(width, 8), 0);
+    expect(regions.categories!.x).toBeCloseTo(0, 0);
+    expect(regions.side!.w).toBeCloseTo(span(width, 4), 0);
+    expect(regions.side!.x - (regions.categories!.x + regions.categories!.w)).toBeCloseTo(24, 0);
+    // The tops of both columns are on one line.
+    expect(regions.side!.y).toBeCloseTo(regions.categories!.y, 0);
+    const cards = await page.locator('[data-plan-region="side"] > [data-plan-region]').evaluateAll((all) =>
+      all.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { y: r.y, h: r.height, w: r.width };
+      }),
+    );
+    expect(cards).toHaveLength(3);
+    for (const [i, card] of cards.entries()) {
+      expect(card.w).toBeCloseTo(regions.side!.w, 0);
+      if (i > 0) expect(card.y - (cards[i - 1]!.y + cards[i - 1]!.h)).toBeCloseTo(24, 0);
     }
-    expect(regions.income!.x - (regions.spendable!.x + regions.spendable!.w)).toBeCloseTo(24, 0);
-    expect(regions.categories!.w).toBeCloseTo(width, 0);
-    expect(regions.categories!.y).toBeGreaterThan(regions.spendable!.y + regions.spendable!.h);
     expect(overflow).toBe(0);
   });
 

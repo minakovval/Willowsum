@@ -13,6 +13,7 @@ import { AccountMemoryPage } from "./accounts/memory/AccountMemoryPage.tsx";
 import { AccountsPage } from "./accounts/AccountsPage.tsx";
 import { CategoriesPage } from "./categories/CategoriesPage.tsx";
 import { HistoryReviewPage } from "./rules/history/HistoryReviewPage.tsx";
+import { AutoRuleToast } from "./transactions/AutoRuleToast.tsx";
 import { AcceptedToast } from "./rules/suggestions/AcceptedToast.tsx";
 import { SuggestionsPage } from "./rules/suggestions/SuggestionsPage.tsx";
 import { DebtsScreen, type DebtsTab } from "./debts/DebtsScreen.tsx";
@@ -112,6 +113,7 @@ function Router() {
       )}
       {/* BUD-21@main-flows FR 11: the notice of an acceptance, on the page it returned to. */}
       {inApp && <AcceptedToast />}
+      {inApp && <AutoRuleToast />}
     </HideAmountsProvider>
   );
 }

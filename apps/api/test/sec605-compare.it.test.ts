@@ -315,8 +315,9 @@ describe("BUD-06@poc (security review of #605): the guards of «Порівнян
     const year = (await get(space, YEAR_URL)).json() as {
       expenses: { cells: { fact: Money | null }[]; total: Money };
     };
+    // FR 11: the budget has no data before September, so those months have no fact.
     expect(year.expenses.cells.map((c) => value(c.fact) ?? null)).toEqual([
-      ...Array.from({ length: 8 }, () => "0.00"),
+      ...Array.from({ length: 8 }, () => null),
       "100.00",
       "100.00",
       "100.00",

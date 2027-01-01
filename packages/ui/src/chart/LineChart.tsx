@@ -20,12 +20,14 @@ import {
   toNumber,
   type TimeStep,
 } from "./math.ts";
-import { formatCompactNumber } from "../amount/compact.ts";
 import { TruncatedText } from "../tooltip/Tooltip.tsx";
 import {
   ChangeCell,
   ChartAlternative,
   ChartShell,
+  AXIS_LABEL_OFFSET,
+  valueTick,
+  axisRoom,
   InvalidChart,
   MarkerShapeSvg,
   allDecimal,
@@ -152,7 +154,7 @@ function stepTitle(locale: Locale, step: TimeStep, end: string, t: (k: never, p?
   const fmt = (options: Intl.DateTimeFormatOptions, date: string) =>
     new Intl.DateTimeFormat(formatLocaleOf(locale), { ...options, timeZone: "UTC" })
       .format(new Date(`${date}T00:00:00Z`))
-      .replace(/\s*р\.$/, "");
+      .replace(/\s+р\.$/, "");
   const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
   const tr = t as unknown as (k: string, p?: Record<string, string>) => string;
   switch (step) {
@@ -191,7 +193,7 @@ function longDate(locale: Locale, date: string): string {
     timeZone: "UTC",
   })
     .format(new Date(`${date}T00:00:00Z`))
-    .replace(/\s*р\.$/, "");
+    .replace(/\s+р\.$/, "");
 }
 
 /** «16 серпня» (uk), «16 August» (en): the date of the end of a step in the tooltip head. */
@@ -207,7 +209,7 @@ function axisLabel(locale: Locale, step: TimeStep, end: string, withYear = false
   const fmt = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(formatLocaleOf(locale), { ...options, timeZone: "UTC" })
       .format(new Date(`${end}T00:00:00Z`))
-      .replace(/\s*р\.$/, "");
+      .replace(/\s+р\.$/, "");
   if (step === "year") return end.slice(0, 4);
   const year: Intl.DateTimeFormatOptions = withYear ? { year: "numeric" } : {};
   if (step === "quarter" || step === "month") {
@@ -319,7 +321,6 @@ function LineChartView({
   const highlighted = selectedId ?? pick ?? series[0]?.id;
   const wide = measured > WIDE;
   const plotWidth = wide && showLegend ? measured - LEGEND_WIDTH - 16 : measured;
-  const plotW = Math.max(0, plotWidth - PAD.left - PAD.right);
   const top = PAD.top;
   const bottom = height - PAD.bottom;
 
@@ -329,10 +330,6 @@ function LineChartView({
     const ends = [...new Set(dates.map((d) => stepEnd(d, step)))].sort();
     const first = ends[0] ? dayNumber(ends[0]) : 0;
     const last = ends.length ? dayNumber(ends[ends.length - 1] ?? "") : 0;
-    const span = last - first;
-    const xOf = (end: string) =>
-      PAD.left + (span === 0 ? plotW / 2 : INSET + ((dayNumber(end) - first) / span) * (plotW - 2 * INSET));
-    const buckets: Bucket[] = ends.map((end) => ({ end, x: xOf(end) }));
     // The last value of each series in each step; before the first event of a series there is none.
     // DS-17: a step is a forecast when the point that sets it is dated after today; a carried value keeps its kind.
     const ahead: boolean[][] = [];
@@ -375,19 +372,17 @@ function LineChartView({
       ...values.flatMap((v) => v.filter((x): x is string => x !== null).map(toNumber)),
       ...(target ? [toNumber(target.value)] : []),
     ];
-    return {
-      step,
-      buckets,
-      values,
-      ahead,
-      scale: niceScale(all, false),
-      xOf,
-      firstDay: first,
-      lastDay: last,
-    };
-  }, [series, target, plotW, forecast]);
+    return { step, ends, values, ahead, scale: niceScale(all, false), firstDay: first, lastDay: last };
+  }, [series, target, forecast]);
 
-  const { step, buckets, values, ahead, scale, xOf } = model;
+  const { step, ends, values, ahead, scale } = model;
+  const tickLabel = (v: number): string => valueTick(locale, v, currency);
+  const plotW = Math.max(0, plotWidth - PAD.left - axisRoom(PAD.right, scale.ticks.map(tickLabel)));
+  const span = model.lastDay - model.firstDay;
+  const xOf = (end: string) =>
+    PAD.left +
+    (span === 0 ? plotW / 2 : INSET + ((dayNumber(end) - model.firstDay) / span) * (plotW - 2 * INSET));
+  const buckets: Bucket[] = ends.map((end) => ({ end, x: xOf(end) }));
   const y = (v: number) => bottom - ((v - scale.min) / (scale.max - scale.min)) * (bottom - top);
   const styleOf = (s: LineSeries, i: number): Style => {
     if (many) {
@@ -483,10 +478,6 @@ function LineChartView({
     }
   };
 
-  const tickLabel = (v: number): string => {
-    const text = String(Math.round(v * 100) / 100);
-    return formatCompactNumber({ value: text, locale, axis: true }) ?? formatNumber(locale, text);
-  };
   const periodWord =
     step === "event"
       ? t("chart.tooltip.deltaEvent")
@@ -686,7 +677,11 @@ function LineChartView({
                     y2={y(tick)}
                     className="ws-chart-grid"
                   />
-                  <text x={PAD.left + plotW + 8} y={y(tick) + 4} className="ws-chart-axis ws-tabular">
+                  <text
+                    x={PAD.left + plotW + AXIS_LABEL_OFFSET}
+                    y={y(tick) + 4}
+                    className="ws-chart-axis ws-tabular"
+                  >
                     {tickLabel(tick)}
                   </text>
                 </g>

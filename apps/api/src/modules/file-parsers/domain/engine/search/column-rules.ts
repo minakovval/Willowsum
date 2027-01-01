@@ -12,6 +12,8 @@ export interface Settled {
   readonly balance: ColumnIndex | null | undefined;
   /** `strong`: the columns stand, but no numbers of the file proved them. */
   readonly basis: "proof" | "strong" | "person";
+  /** What proved the amount column, where it is not the balance chain. */
+  readonly because?: Because;
   /** The sides of a pair; null while the direction does not tell them. */
   readonly sides: readonly ("debit" | "credit" | null)[];
   /** What decided the sides, not the columns: a person's columns may have proven sides and the reverse. */
@@ -40,7 +42,11 @@ const open = (alive: readonly ColumnRole[]) => fact("open", null, "no-proof", { 
 function figureRule(figure: Figure, settled: Settled, found: Enumeration): Rule<ColumnRole> {
   const { amount, balance, basis } = settled;
   const because: Because =
-    basis === "person" ? "person-answer" : basis === "strong" ? "cell-shape" : "balance-chain";
+    basis === "person"
+      ? "person-answer"
+      : basis === "strong"
+        ? "cell-shape"
+        : (settled.because ?? "balance-chain");
   const { column } = figure;
   if (amount !== null) {
     const at = columnsOfAmount(amount).indexOf(column);

@@ -42,10 +42,17 @@ export const LIZA: Person = {
   password: syntheticPassword(2030),
 };
 
+/**
+ * Labels before and after the text-only renames: exactly the old or the new wording.
+ * The old alternatives go away once the renames are on main.
+ */
+const EMAIL_FIELD = /^(Email|Пошта)/;
+const EMAIL_CONFIRMED = /Email підтверджено|Пошту підтверджено/;
+
 export async function signUp(page: Page, who: Person): Promise<void> {
   await page.goto("/#/signup");
   await page.getByLabel("Ім’я").fill(who.name);
-  await page.getByLabel("Email").fill(who.email);
+  await page.getByLabel(EMAIL_FIELD).fill(who.email);
   await page.getByLabel("Пароль").first().fill(who.password);
   await page.getByText("Я не робот").click();
   await page.getByRole("button", { name: "Створити акаунт" }).click();
@@ -57,12 +64,12 @@ export async function confirmEmail(page: Page, baseURL: string, who: Person): Pr
   // The person follows the link from the letter as it is; it must lead to this app.
   expect(new URL(link).origin).toBe(new URL(baseURL).origin);
   await page.goto(link);
-  await expect(page.getByText("Email підтверджено")).toBeVisible();
+  await expect(page.getByText(EMAIL_CONFIRMED)).toBeVisible();
 }
 
 export async function fillSignIn(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/#/login");
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel(EMAIL_FIELD).fill(email);
   await page.getByLabel("Пароль").first().fill(password);
   await page.getByRole("button", { name: "Увійти" }).click();
 }

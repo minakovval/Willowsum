@@ -59,6 +59,12 @@ test('CICD-07@cloud FR 3: the policy of the drill principal names only Run Comma
   assert.doesNotMatch(copies, /OBJECT_DELETE|OBJECT_OVERWRITE|OBJECT_UPDATE|manage objects in \$\{local\.compartment\}"/);
 });
 
+test('CICD-07@cloud FR 3: besides its Run Command the drill principal only reads the properties of the one server', () => {
+  const target = /resource "oci_identity_policy" "run_command_target" \{[^]*?\n\}\n/.exec(tf)?.[0] ?? '';
+  const statements = [...target.matchAll(/"(Allow group \$\{var\.drill_group\}[^\n]*)",?$/gm)].map((m) => m[1]);
+  assert.deepEqual(statements, ["Allow group ${var.drill_group} to read instances in ${local.server_scope} where target.instance.id = '${var.server_ocid}'"]);
+});
+
 test('CICD-07@cloud FR 3: the drill image has no default base, one major version of PostgreSQL and no application code', () => {
   const d = code(read('infra/server/backup/drill-image/Dockerfile'));
   assert.match(d, /^ARG PG_IMAGE$/m);
