@@ -93,6 +93,15 @@ describe("ENG-05 a cashback column beside the purchase", () => {
     },
   );
 
+  it.each([
+    "Amount without cashback",
+    "Amount excluding bonus",
+    "Сума без кешбеку",
+    "Сума з урахуванням бонусів",
+  ])("ENG-05@engine FR 4: «%s» is money counted beside a cashback and keeps the purchase", (purchase) => {
+    expect(originals(read(file({ purchase, cashback: "Note" })))).toEqual(PURCHASES);
+  });
+
   it("ENG-05@engine FR 4: a purchase column without a heading is not set aside as cashback", () => {
     const lines = file({ purchase: "" }).map((line, i) => {
       const cells = line.split(";");

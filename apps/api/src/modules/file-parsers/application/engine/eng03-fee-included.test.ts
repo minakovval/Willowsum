@@ -40,6 +40,10 @@ interface File {
   readonly unsigned?: boolean;
   /** The column of the purchase amount; null — the table has none. */
   readonly purchase?: ((row: Row) => number) | null;
+  /** The text of the fee cell, in place of the row's fee. */
+  readonly feeText?: (row: Row, i: number) => string;
+  /** A column of a cashback beside the fee, with figures in every outgoing row. */
+  readonly cashback?: boolean;
 }
 
 /** What the card paid for, before the fee: in euros a fortieth of what the account moved by. */
@@ -53,6 +57,8 @@ function file({
   balance = true,
   unsigned = false,
   purchase = bought,
+  feeText = (row) => (row.fee === null ? "—" : money(row.fee)),
+  cashback = false,
 }: File = {}): string[] {
   let left = OPENING;
   const body = rows.map((row, i) => {
@@ -64,7 +70,8 @@ function file({
       ...(purchase ? [money(purchase(row))] : []),
       // A currency of the operation that is not the fee's: the engine then doubts the fee's currency.
       row.foreign ? "EUR" : "UAH",
-      row.fee === null ? "—" : money(row.fee),
+      feeText(row, i),
+      ...(cashback ? [row.moved < 0 ? money(Math.round(-row.moved / 100)) : "—"] : []),
       ...(balance ? [money(left)] : []),
     ].join(";");
   });
@@ -75,6 +82,7 @@ function file({
     ...(purchase ? ["Operation amount"] : []),
     "Operation currency",
     feeHeader,
+    ...(cashback ? ["Cashback amount (UAH)"] : []),
     ...(balance ? ["Balance"] : []),
   ].join(";");
   const above = opening ? [`;Opening balance;;${money(OPENING)}`, `;Closing balance;;${money(left)}`] : [];
@@ -174,5 +182,98 @@ describe("ENG-03 a fee the balances prove to be in the amount", () => {
     expect(own.fees).toEqual([null, ...FEES.slice(1)]);
     expect(own.unchecked).toEqual([true, ...NONE.slice(1)]);
     expect(own.amounts).toEqual([null, ...MOVED.slice(1)]);
+  });
+});
+
+describe("ENG-03 a fee whose place the balances do not settle", () => {
+  /** Twelve operations in the account's currency or abroad, a fee where `charged` says. */
+  const rowsWith = (charged: (i: number) => boolean, abroad: (i: number) => boolean = () => false): Row[] =>
+    ROWS.map((row, i) => {
+      const moved = i === 5 ? 90_000 : -(1500 + ((i * 733) % 9000));
+      return { ...row, moved, fee: charged(i) ? 250 : null, foreign: abroad(i) };
+    });
+  const withoutFee = (row: Row) => (row.foreign ? row.moved / 40 : row.moved);
+  const markedAt = (own: ReturnType<typeof read>) =>
+    own.unchecked.flatMap((marked, i) => (marked ? [i] : []));
+
+  it("ENG-03@engine FR 8: a fee stays marked where the purchase beside it equals the amount without it", () => {
+    const own = read(file({ rows: rowsWith(() => true), purchase: withoutFee }));
+    expect(own.unchecked).toEqual(ROWS.map(() => true));
+  });
+
+  it("ENG-03@engine FR 8: a fee stays marked beside a purchase that agrees in no row, among purchases abroad", () => {
+    const rows = rowsWith(
+      (i) => i % 4 === 0,
+      (i) => i % 4 !== 0,
+    );
+    const own = read(file({ rows, purchase: withoutFee }));
+    expect(markedAt(own)).toEqual([0, 4, 8]);
+  });
+
+  it("ENG-03@engine FR 8: is recorded beside a cashback column, which is no money of the purchase", () => {
+    const own = read(file({ purchase: null, cashback: true }));
+    expect(own.fees).toEqual(FEES);
+    expect(own.unchecked).toEqual(NONE);
+    expect(own.amounts).toEqual(MOVED);
+  });
+
+  // No other money stands beside, so only the guard of the fee itself keeps its mark.
+  const alone = (feeText: (i: number) => string, feeHeader = "Commission (UAH)") =>
+    read(
+      file({
+        purchase: null,
+        rows: rowsWith(
+          () => false,
+          (i) => i === 3,
+        ),
+        feeHeader,
+        feeText: (_, i) => feeText(i),
+      }),
+    );
+
+  it("ENG-03@engine FR 8: the fee alone is proven, the ground of the cases below", () => {
+    expect(markedAt(alone((i) => (i % 4 === 0 ? "2.50" : "—")))).toEqual([]);
+  });
+
+  it("ENG-03@engine FR 8: a fee above its amount stays marked", () => {
+    expect(markedAt(alone((i) => (i === 4 ? "9000.00" : i === 8 ? "2.50" : "—")))).toEqual([4]);
+  });
+
+  it("ENG-03@engine FR 8: fees of both signs stay marked", () => {
+    expect(markedAt(alone((i) => (i === 4 ? "-2.50" : i === 8 ? "2.50" : "—")))).toEqual([4, 8]);
+  });
+
+  it("ENG-03@engine FR 8: a fee beside a text that names no currency stays marked", () => {
+    expect(markedAt(alone((i) => (i === 4 ? "2.50 ₼" : i === 8 ? "2.50" : "—")))).toContain(4);
+  });
+
+  it("ENG-03@engine FR 8: a sum whose name has the word of a fee is not recorded as a fee", () => {
+    const own = alone((i) => (i % 4 === 0 ? "2.50" : "—"), "Total incl. fee (UAH)");
+    expect(own.fees).toEqual(NO_FEES);
+  });
+
+  /** The rows with a line of exactly the fee, and no fee of its own, put at the place `at`. */
+  const withLine = (at: number): Row[] => [
+    ...ROWS.slice(0, at),
+    { moved: -250, fee: null, foreign: false },
+    ...ROWS.slice(at),
+  ];
+
+  it.each([
+    ["after", 5, 4],
+    ["before", 4, 5],
+  ])(
+    "ENG-03@engine FR 8: a fee stays marked where the operation right %s it takes exactly the fee",
+    (_, at, charged) => {
+      const own = read(file({ rows: withLine(at) }));
+      expect(markedAt(own)).toEqual([charged]);
+      expect(own.fees[charged]).toBeNull();
+    },
+  );
+
+  it("ENG-03@engine FR 8: an operation of the same sum farther off brings no mark back", () => {
+    const own = read(file({ rows: withLine(2) }));
+    expect(markedAt(own)).toEqual([]);
+    expect(own.fees.filter((fee) => fee !== null)).toEqual([2.5, 2.5, 2.5]);
   });
 });

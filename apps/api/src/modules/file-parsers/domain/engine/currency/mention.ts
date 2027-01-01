@@ -157,5 +157,6 @@ export function namesCashback(header: string): boolean {
   const starts = (stems: readonly string[]) =>
     words.some((word) => stems.some((stem) => word.startsWith(stem)));
   const says = starts(data.CASHBACK_STEMS) || words.join(" ").includes("cash back");
-  return says && !starts(data.OPERATION_STEMS);
+  const qualified = words.some((word) => data.CASHBACK_QUALIFIERS.includes(word));
+  return says && !qualified && !starts(data.OPERATION_STEMS);
 }

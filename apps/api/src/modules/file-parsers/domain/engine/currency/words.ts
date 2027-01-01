@@ -250,6 +250,12 @@ export const OPERATION_STEMS: readonly string[] = [
   ],
   ...["операц", "транзакц", "покупк", "оплат", "платеж", "платіж"],
 ];
+/** Words that say the money is counted with or without the cashback: such a name may head the purchase. */
+export const CASHBACK_QUALIFIERS: readonly string[] = [
+  ...["with", "without", "incl", "including", "excl", "excluding", "before", "after"],
+  ...["ohne", "sans", "sin", "senza", "bez", "без", "з", "із", "с"],
+  ...["урахуванням", "врахуванням", "учетом", "учётом"],
+];
 export const CONVERTED_HEADER =
   /(?:^|\s)(?:sum|amount|total|сума|betrag|montant|importe)\s+(?:in|en|в|у)\s+([a-z]{3})(?![\p{L}])/u;
 

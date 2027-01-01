@@ -541,6 +541,10 @@ describe("operations of one second in a file with a column of types", () => {
     ];
     let reading = read(file);
     if (reading.open[0]?.field === "amount") reading = read(file, reading.open[0].variants[0]!.answers);
-    expect(JSON.stringify(reading.open)).toContain('"type":"Transfer"');
+    // Three types, so three questions: the type that keeps one side is asked about once, not row by row.
+    const asks = reading.open.map(
+      (field) => `${field.field} ${/"type":"(\w+)"/.exec(JSON.stringify(field.variants))?.[1]}`,
+    );
+    expect(asks).toEqual(["direction Payment", "direction Transfer", "direction Deposit"]);
   });
 });
