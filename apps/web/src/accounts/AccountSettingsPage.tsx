@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
 import { Decimal } from "@willowsum/domain-kernel";
 import { AmountField, Banner, Button, ErrorState, Field, Skeleton, UnsavedDialog } from "@willowsum/ui";
@@ -64,10 +65,8 @@ function Settings({ accountId }: { accountId: string }) {
         ) : account?.loan ? (
           <LoanTerms account={account} loan={account.loan} />
         ) : (
-          <section className="ws-card acset-card" aria-labelledby="acset-section">
-            <h2 id="acset-section" className="ws-card-title">
-              {t("accountSettings.section")}
-            </h2>
+          // No «Реквізити» here: these types have none (the heading is the loan's).
+          <div className="ws-card acset-card">
             {account?.kind === "credit-card" ? (
               <>
                 <p>{t("accountSettings.creditCard")}</p>
@@ -83,7 +82,7 @@ function Settings({ accountId }: { accountId: string }) {
                 </a>
               </>
             )}
-          </section>
+          </div>
         )}
       </div>
     </AppLayout>
@@ -158,14 +157,16 @@ function LoanTerms({ account, loan }: { account: AccountDetail; loan: Loan }) {
   const guard = useUnsavedGuard(dirty);
   const valid = !rateError && !paymentError && !payment.problem;
 
+  const focusField = (name: "annualRate" | "monthlyPayment") =>
+    form.current?.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.focus();
+
   /** Sends only what changed; `false` when nothing was saved. */
   const persist = async (): Promise<boolean> => {
     setLeft({ rate: true, payment: true });
     setFailure(null);
     setServer(NO_ISSUES);
     if (!valid) {
-      const name = rateError ? "annualRate" : "monthlyPayment";
-      form.current?.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.focus();
+      focusField(rateError ? "annualRate" : "monthlyPayment");
       return false;
     }
     const body: DetailsBody = {
@@ -178,8 +179,12 @@ function LoanTerms({ account, loan }: { account: AccountDetail; loan: Loan }) {
     setBusy(false);
     if (!o.ok) {
       const issues = { rate: fieldIssue(o, "annualRate"), payment: fieldIssue(o, "monthlyPayment") };
-      if (issues.rate || issues.payment) setServer(issues);
-      else setFailure({ code: o.kind === "problem" ? o.supportId : undefined });
+      if (issues.rate || issues.payment) {
+        // The error is on the field before the focus comes, so both are read together. Under the question about
+        // unsaved changes the focus stays in that dialog.
+        flushSync(() => setServer(issues));
+        if (guard.pending === null) focusField(issues.rate ? "annualRate" : "monthlyPayment");
+      } else setFailure({ code: o.kind === "problem" ? o.supportId : undefined });
       return false;
     }
     const next = o.data.loan ?? stored;
@@ -217,6 +222,9 @@ function LoanTerms({ account, loan }: { account: AccountDetail; loan: Loan }) {
           title={t("accountSettings.termsMissing.title")}
           text={t("accountSettings.termsMissing.text")}
         />
+      ) : null}
+      {!closed && storedRate === null && storedPayment === null ? (
+        <p className="ws-form-hint">{t("accountSettings.termsMissing.either")}</p>
       ) : null}
       {required(storedRate) || required(storedPayment) ? (
         <p className="ws-form-hint">{t("dialog.form.requiredHint")}</p>

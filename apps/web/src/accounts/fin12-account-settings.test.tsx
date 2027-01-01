@@ -83,7 +83,7 @@ beforeEach(() => {
 });
 
 describe("FIN-12@poc FR 4: «Реквізити» of a loan", () => {
-  it("FIN-12@poc FR 4: «Кредит» shows the rate, the monthly payment in the account's currency, «Ставка змінна» and that new terms hold from today", async () => {
+  it("FIN-12@poc FR 4: «Кредит» shows the rate, the monthly payment in the account's currency, «Ставка змінна» and that the new rate and payment hold from today", async () => {
     renderAt(PAGE, api().client);
     expect((await rate()).value).toBe("9,9");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Налаштування рахунку");
@@ -91,7 +91,7 @@ describe("FIN-12@poc FR 4: «Реквізити» of a loan", () => {
     expect(plain(payment().value)).toBe("310,00");
     expect(screen.getByRole("main").textContent).toContain("€");
     expect(variable().checked).toBe(false);
-    expect(screen.getByRole("main").textContent).toContain("Нові умови діють від сьогодні");
+    expect(screen.getByRole("main").textContent).toContain("Нові ставка і платіж діють від сьогодні.");
     const crumbs = screen.getByRole("navigation", { name: "Хлібні крихти" });
     expect(within(crumbs).getByRole("link", { name: "Автокредит" }).getAttribute("href")).toBe(CARD);
     expect(screen.getByRole("main").textContent).toContain("Автокредит · Ощадбанк · ··4417");
@@ -102,12 +102,12 @@ describe("FIN-12@poc FR 4: «Реквізити» of a loan", () => {
     expect(screen.getByRole("main").textContent).toContain("Змін немає");
   });
 
-  it("FIN-12@poc AC10: 9,9 % → 8,5 % sends only the rate; the page says the new terms hold from today", async () => {
+  it("FIN-12@poc AC10: 9,9 % → 8,5 % sends only the rate; the page says the new rate and payment hold from today", async () => {
     const fake = api({}, { [PATCH]: { status: 200, body: detail({ loan: terms({ annualRate: "8.5" }) }) } });
     renderAt(PAGE, fake.client);
     type(await rate(), "8,5");
     fireEvent.click(save());
-    expect(await screen.findByText("Збережено. Нові умови діють від сьогодні.")).toBeTruthy();
+    expect(await screen.findByText("Збережено. Нові ставка і платіж діють від сьогодні.")).toBeTruthy();
     expect(patches(fake.calls)).toEqual([{ annualRate: "8.5" }]);
     expect((await rate()).value).toBe("8,5");
     expect(save().getAttribute("aria-disabled")).toBe("true");
@@ -154,7 +154,7 @@ describe("FIN-12@poc FR 4: «Реквізити» of a loan", () => {
     renderAt(PAGE, fake.client);
     type(await rate(), "8,5");
     fireEvent.click(save());
-    await screen.findByText("Збережено. Нові умови діють від сьогодні.");
+    await screen.findByText("Збережено. Нові ставка і платіж діють від сьогодні.");
     window.location.hash = "#/planning/debts";
     const row = (await screen.findByText("Автокредит", { selector: "td *, td, th *, th" })).closest("tr")!;
     expect(plain(within(row).getByText(/8,5/).textContent)).toBe("8,5 %");
@@ -185,6 +185,7 @@ describe("FIN-12@poc FR 4: «Реквізити» of a loan", () => {
     expect(payment().value).toBe("");
     expect(screen.getByRole("main").textContent).toContain("Додайте ставку і платіж");
     expect((await rate()).getAttribute("aria-required")).toBeNull();
+    expect(screen.getByRole("main").textContent).toContain("Можна зберегти й одне з двох.");
     type(await rate(), "12");
     fireEvent.click(save());
     await waitFor(() => expect(patches(fake.calls)).toEqual([{ annualRate: "12" }]));
@@ -207,6 +208,39 @@ describe("FIN-12@poc FR 4: «Реквізити» of a loan", () => {
     fireEvent.click(save());
     expect(patches(fake.calls)).toEqual([]);
     expect(document.activeElement).toBe(await rate());
+  });
+
+  it("FIN-12@poc FR 4: «Зберегти» with a wrong payment alone moves the focus to the payment", async () => {
+    renderAt(PAGE, api().client);
+    await rate();
+    type(payment(), "0");
+    save().focus();
+    fireEvent.click(save());
+    expect(document.activeElement).toBe(payment());
+  });
+
+  it("FIN-12@poc FR 4: after the server's field errors the focus goes to the first field in error", async () => {
+    const invalid = problem(400, "VALIDATION_FAILED") as Exclude<Reply, "network">;
+    const refused = (...paths: string[]): Reply => ({
+      ...invalid,
+      body: { ...(invalid.body as object), errors: paths.map((path) => ({ path, issue: "invalid" })) },
+    });
+    let paths = ["annualRate", "monthlyPayment"];
+    const fake = fakeApi({ [GET]: { status: 200, body: detail() }, [PATCH]: () => refused(...paths) });
+    renderAt(PAGE, fake.client);
+    type(await rate(), "8,5");
+    type(payment(), "320");
+    const first = await rate();
+    save().focus();
+    fireEvent.click(save());
+    await waitFor(() => expect(document.activeElement).toBe(first));
+    expect(first.getAttribute("aria-invalid")).toBe("true");
+
+    paths = ["monthlyPayment"];
+    save().focus();
+    fireEvent.click(save());
+    await waitFor(() => expect(document.activeElement).toBe(payment()));
+    expect(payment().getAttribute("aria-invalid")).toBe("true");
   });
 
   it("FIN-12@poc FR 4: the server's field errors stand by their fields and what was typed stays", async () => {
@@ -254,7 +288,7 @@ describe("FIN-12@poc FR 4: «Реквізити» of a loan", () => {
     expect((await rate()).value).toBe("8,5");
     fail = false;
     fireEvent.click(save());
-    expect(await screen.findByText("Збережено. Нові умови діють від сьогодні.")).toBeTruthy();
+    expect(await screen.findByText("Збережено. Нові ставка і платіж діють від сьогодні.")).toBeTruthy();
   });
 
   it("FIN-12@poc FR 4: leaving with unsaved terms asks first; «Не зберігати» goes to the card", async () => {
@@ -305,7 +339,11 @@ describe("FIN-12@poc FR 4: «Реквізити» of a loan", () => {
     renderAt(PAGE, api({ kind: "credit-card", name: "Visa Gold", loan: null }).client);
     const link = await screen.findByRole("link", { name: "План погашення" });
     expect(link.getAttribute("href")).toBe("#/planning/debts/plan");
-    expect(screen.getByRole("main").textContent).toContain("Гасити щомісяця");
+    expect(screen.getByRole("main").textContent).toContain(
+      "Суму «Гасити щомісяця» задають у «Плані погашення».",
+    );
+    expect(screen.getByRole("main").textContent).not.toContain("Ставки для кредитної картки");
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("button", { name: "Зберегти" })).toBeNull();
   });
@@ -314,6 +352,7 @@ describe("FIN-12@poc FR 4: «Реквізити» of a loan", () => {
     renderAt(PAGE, api({ kind: "current", group: "cash", name: "Щоденний", loan: null }).client);
     const link = await screen.findByRole("link", { name: "Відкрити рахунок" });
     expect(link.getAttribute("href")).toBe(CARD);
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("button", { name: "Зберегти" })).toBeNull();
   });

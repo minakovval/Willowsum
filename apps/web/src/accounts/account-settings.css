@@ -29,9 +29,18 @@
 }
 
 .acset-actions {
+  align-self: stretch;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--ws-space-3);
+}
+
+/* Why «Зберегти» is off: a line of its own above the buttons (UX guide 7.7). */
+.acset-actions .ws-button-reason {
+  order: -1;
+  flex-basis: 100%;
+  max-inline-size: none;
+  text-align: end;
 }
