@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { createAuthClient } from "../auth/api.ts";
 import { plain, problem, renderAt, resetAuthState, type Reply, withTestSpace } from "../auth/testing.tsx";
@@ -363,6 +363,106 @@ describe("FIN-12@poc FR 12 S-055 «Об'єднати рахунки»", () => {
       expect(described).toEqual(expected);
     },
   );
+
+  describe("FIN-12@PoC AC20: the answer belongs to the account it was sent for", () => {
+    const SECOND_ID = "00000000-0000-4000-8000-000000000005";
+    /** Two duplicates; every merge request waits for its `answer`. */
+    const held = () => {
+      const answers: ((reply: Reply) => void)[] = [];
+      const fake = api({
+        "GET /v1/accounts": {
+          status: 200,
+          body: {
+            items: [row(DUP_ID, "Дубль з виписки"), row(SECOND_ID, "Інший дубль")],
+            nextCursor: null,
+          },
+        },
+        [`POST /v1/accounts/${KEPT_ID}/merge`]: () => new Promise<Reply>((resolve) => answers.push(resolve)),
+      });
+      return { ...fake, answers };
+    };
+    const question = () => {
+      const refusal = problem(409, "ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED");
+      if (typeof refusal === "string") throw new Error(refusal);
+      const openingChoices = [
+        { choice: "manual", amounts: [eur("1000")] },
+        { choice: "import", amounts: [eur("1200.5")] },
+      ];
+      return { ...refusal, body: { ...(refusal.body as object), openingChoices } };
+    };
+    const radio = (dialog: HTMLElement, name: RegExp) =>
+      within(dialog).getByRole("radio", { name }) as HTMLInputElement;
+    /** A person's click: unlike `fireEvent`, `click()` does nothing on a disabled control, as in a browser. */
+    const press = (el: HTMLElement) => act(() => el.click());
+    /** Sends the merge with the first duplicate, then tries to pick the second while the request runs. */
+    const switchInFlight = async (fake: ReturnType<typeof held>) => {
+      renderAt(at, fake.client);
+      const dialog = await openMerge();
+      fireEvent.click(await within(dialog).findByRole("radio", { name: /Дубль з виписки/ }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Об’єднати" }));
+      await waitFor(() => expect(fake.answers).toHaveLength(1));
+      press(radio(dialog, /Інший дубль/));
+      return dialog;
+    };
+
+    it("FIN-12@PoC AC20: another account cannot be picked while the request runs, so the amounts stand under their own pair; after it, a new pick asks anew", async () => {
+      const fake = held();
+      const dialog = await switchInFlight(fake);
+      fake.answers[0]!(question());
+      const first = await within(dialog).findByRole("radio", { name: /створеного вручну/ });
+      expect(plain(dialog.textContent)).toContain("а «Дубль з виписки ··1180» зникне");
+      expect(plain(first.closest("label")?.textContent)).toContain("1 000,00 €");
+
+      // The opening balance cannot change under a running merge either.
+      fireEvent.click(within(dialog).getByRole("button", { name: "Об’єднати" }));
+      await waitFor(() => expect(fake.answers).toHaveLength(2));
+      press(radio(dialog, /з імпорту/));
+      expect(radio(dialog, /створеного вручну/).checked).toBe(true);
+      fake.answers[1]!(problem(500, "INTERNAL"));
+      await within(dialog).findByText(/Не вдалося об’єднати рахунки/);
+
+      press(radio(dialog, /Інший дубль/));
+      expect(radio(dialog, /Інший дубль/).checked).toBe(true);
+      expect(plain(dialog.textContent)).not.toContain("1 000,00 €");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Об’єднати" }));
+      await waitFor(() => expect(fake.answers).toHaveLength(3));
+      expect(merges(fake.sent).map((s) => s.body)).toEqual([
+        { mergeAccountId: DUP_ID },
+        { mergeAccountId: DUP_ID, openingBalance: "manual" },
+        { mergeAccountId: SECOND_ID },
+      ]);
+    });
+
+    it("FIN-12@PoC AC20: a refusal that arrives late names the account it was sent for", async () => {
+      const fake = held();
+      const dialog = await switchInFlight(fake);
+      fake.answers[0]!({
+        status: 400,
+        body: {
+          type: "x",
+          title: "x",
+          status: 400,
+          code: "VALIDATION_FAILED",
+          errors: [{ path: "mergeAccountId", issue: "other_entries" }],
+        },
+      });
+      const alert = await within(dialog).findByRole("alert");
+      expect(plain(alert.textContent)).toContain("Дубль з виписки");
+      expect(plain(alert.textContent)).not.toContain("Інший дубль");
+    });
+
+    it("FIN-12@PoC AC20: a success that arrives late is about the account the dialog still shows", async () => {
+      const fake = held();
+      const dialog = await switchInFlight(fake);
+      expect(radio(dialog, /Дубль з виписки/).checked).toBe(true);
+      fake.answers[0]!({
+        status: 200,
+        body: { account: detail(), warnings: [{ code: "internal_transfers_dissolved", count: 1 }] },
+      });
+      const done = await screen.findByRole("dialog", { name: "Рахунки об’єднано" });
+      expect(plain(done.textContent)).toContain("Дубль з виписки");
+    });
+  });
 
   it("FIN-12@poc AC20: two accounts of one source name the choices by role — «kept» (default), «merged», «sum»", async () => {
     renderAt(

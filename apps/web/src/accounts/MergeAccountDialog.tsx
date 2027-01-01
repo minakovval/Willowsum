@@ -223,6 +223,8 @@ export function MergeAccountDialog({
                   type="radio"
                   name={`${groupId}-pick`}
                   checked={picked === a.id}
+                  // Locked while the merge runs: its answer is about the account it was sent for.
+                  disabled={busy}
                   onChange={() => pick(a.id)}
                 />
                 <span className="aclose-option-body">
@@ -268,6 +270,7 @@ export function MergeAccountDialog({
                     type="radio"
                     name={`${choiceId}-opening`}
                     checked={chosen === c}
+                    disabled={busy}
                     aria-describedby={source ? sourceId : undefined}
                     onChange={() => setChoice(c)}
                   />
