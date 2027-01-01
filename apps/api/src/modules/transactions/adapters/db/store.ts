@@ -1165,10 +1165,11 @@ type Source = StoredTransaction["source"];
  */
 const duplicatePairs = (only = "") => `
   WITH near AS MATERIALIZED (
-    SELECT id, account_id, amount, currency, occurred_on, import_batch_id, import_file_id, status, source,
+    SELECT id, account_id, amount, currency, occurred_on, import_batch_id, import_file_id, status, bank_status, source,
            array_agg(id) OVER w AS ids, array_agg(occurred_on) OVER w AS dates,
            array_agg(import_batch_id) OVER w AS batches, array_agg(import_file_id) OVER w AS files,
-           array_agg(status) OVER w AS statuses, array_agg(source) OVER w AS sources
+           array_agg(status) OVER w AS statuses, array_agg(bank_status) OVER w AS bank_statuses,
+           array_agg(source) OVER w AS sources
       FROM transactions
      WHERE household_id = $1 AND NOT hidden AND transfer_id IS NULL ${only}
     WINDOW w AS (PARTITION BY account_id, currency, amount ORDER BY occurred_on
@@ -1177,10 +1178,11 @@ const duplicatePairs = (only = "") => `
   SELECT a.id AS a_id, a.occurred_on::text AS a_date, b.id AS b_id, b.occurred_on::text AS b_date,
          a.account_id, a.amount::text AS amount, a.currency, a.source AS a_source, b.source AS b_source
     FROM near a
-   CROSS JOIN LATERAL unnest(a.ids, a.dates, a.batches, a.files, a.statuses, a.sources)
-         AS b (id, occurred_on, import_batch_id, import_file_id, status, source)
+   CROSS JOIN LATERAL unnest(a.ids, a.dates, a.batches, a.files, a.statuses, a.bank_statuses, a.sources)
+         AS b (id, occurred_on, import_batch_id, import_file_id, status, bank_status, source)
    WHERE (b.occurred_on, b.id) > (a.occurred_on, a.id)
-     AND (a.import_file_id = b.import_file_id AND a.status = b.status) IS NOT TRUE
+     AND (a.import_file_id = b.import_file_id AND a.status = b.status
+          AND a.bank_status IS NOT DISTINCT FROM b.bank_status) IS NOT TRUE
      AND NOT EXISTS (SELECT 1 FROM duplicate_dismissals d
                       WHERE d.household_id = $1 AND d.first_id = least(a.id, b.id) AND d.second_id = greatest(a.id, b.id))`;
 
