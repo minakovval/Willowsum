@@ -117,8 +117,11 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   const [manual, setManual] = useState<ReadonlySet<string>>(new Set());
   /** The row whose account currency is being changed (FR 7). */
   const [editing, setEditing] = useState<string | null>(null);
-  /** IMP-08@main-flows FR 22: the currency picked on a card, saved by «Далі» only; and the cards opened from a line. */
-  const [picked, setPicked] = useState<ReadonlyMap<string, string>>(new Map());
+  /** IMP-08@main-flows FR 22: the currency picked on a card, with the account it was picked for, saved by «Далі» only; and
+   * the cards opened from a line. */
+  const [picked, setPicked] = useState<
+    ReadonlyMap<string, { readonly code: string; readonly row: AccountRow }>
+  >(new Map());
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [going, setGoing] = useState(false);
   /** «Далі» saved the currencies: what the person had seen before, to stay when the file says something new. */
@@ -220,10 +223,15 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   const asked = questions.filter((q) => q.answered === null);
   // IMP-08@main-flows FR 22: with no account in the space there is nothing to choose between.
   const clean = existing.length === 0 && block === null && step.mayCreate;
+  /** Read again, a key may name another account of the file: the pick was not made for that one. */
+  const pickedFor = (s: Shown): string | undefined => {
+    const pick = picked.get(s.id);
+    return pick && sameListed(pick.row, s.row) ? pick.code : undefined;
+  };
   /** The currency the card of a new account asks: the selected one (null — none); undefined — the card asks none. */
   const askedCurrency = (s: Shown): string | null | undefined =>
     isCard(s) && choices.get(s.id)?.action === "create" && asksCurrency(s.row)
-      ? selectedCurrency(s.row, picked.get(s.id))
+      ? selectedCurrency(s.row, pickedFor(s))
       : undefined;
   /** The selected currencies «Далі» still has to save. */
   const unsavedCurrencies = shown.flatMap((s): (readonly [string, string])[] => {
@@ -756,7 +764,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
               row={r}
               value={asking}
               heading={!single}
-              onPick={(code) => setPicked((old) => new Map(old).set(id, code))}
+              onPick={(code) => setPicked((old) => new Map(old).set(id, { code, row: r }))}
               onOther={() => setEditing(id)}
             />
           ) : currency && (chosen || !currencyUnknown(r)) ? (

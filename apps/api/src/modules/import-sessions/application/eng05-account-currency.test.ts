@@ -686,6 +686,14 @@ describe("ENG-05@engine FR 2, FR 3: a code in a sum column's name reaches «Ра
     expect(fields).not.toHaveProperty("currencyHintsShown");
   });
 
+  it("IMP-08@main-flows FR 22: the purchases of a file of several accounts are counted for none of them", async () => {
+    const w = await world(headed('"Card currency amount, (UAH)"', "Operation amount"));
+    const [row] = accountRows(await w.tx.reviews(BATCH), await w.tx.decisions(BATCH));
+    const two = [row!, { ...row! }];
+    const readings = await currencyReadings(w.tx, async (_purpose, sealed) => sealed, BATCH, two, []);
+    for (const one of two) expect(readings.get(one)).not.toHaveProperty("purchaseCurrencies");
+  });
+
   it("ENG-05@engine FR 3: names that print no code give no hint", async () => {
     const { fields } = await fieldsOf(headed("Card currency amount", "Operation amount"));
     expect(fields.currencyBasis).toBe("unknown");

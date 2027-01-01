@@ -421,3 +421,16 @@ describe("IMP-08@main-flows FR 22: the screen review of «Рахунки»", () 
     expect(screen.getByText(/Перекази між цими рахунками/)).toBeTruthy();
   });
 });
+
+describe("IMP-08@main-flows FR 22: the made account is money to the reading", () => {
+  it("IMP-08@main-flows AC64: the account of an empty space is sent as chosen and the file is read again", async () => {
+    const fake = api({ rows: [row(F1, "synthetic-report", { currency: "UAH", currencyBasis: "header" })] });
+    renderAt(at, fake.client);
+    await card("synthetic-report");
+    await waitFor(() => expect(fake.decisions()).toHaveLength(1));
+    expect(fake.decisions()[0]).toMatchObject({ kind: "file-account", action: "create" });
+    // `byDefault` is no answer to the server: it would go on asking «гроші чи борг» of the new account.
+    expect(fake.decisions()[0]).not.toHaveProperty("byDefault");
+    await waitFor(() => expect(fake.calls.filter((c) => c.path === "/v1/accounts")).toHaveLength(2));
+  });
+});

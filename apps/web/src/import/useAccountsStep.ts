@@ -573,6 +573,8 @@ export function useAccountsStep(
       setSplit(null);
       const initial = new Map<string, Choice>();
       const fresh = new Map<string, Choice>();
+      // FR 22: accounts of the new engine made here; what the file asks follows from them, so it is read again.
+      let made = false;
       const prior = byId(was.current);
       const listed = byId(sorted);
       for (const row of sorted) {
@@ -604,17 +606,22 @@ export function useAccountsStep(
           // IMP-08@main-flows FR 22: in a space with no account there is nothing to choose: the account is made.
           const sure = proposedOf(row, a.data);
           const balances = offeredBalance(row);
+          // Sent as the choice itself, not `byDefault`: the server takes a new account for money only then.
+          const alone = a.data.length === 0 && may && row.name;
           const d: Choice | undefined =
             kept ??
-            (a.data.length === 0 && may && row.name
-              ? { action: "create", byDefault: true, ...(balances ? { balances } : {}) }
+            (alone
+              ? { action: "create", ...(balances ? { balances } : {}) }
               : sure?.proposal.sure
                 ? { action: "existing", accountId: sure.account.id }
                 : undefined);
           if (!d) continue;
           if (!kept && d.action === "existing") suggested.current.add(id);
           initial.set(id, d);
-          if (complete(d, row)) fresh.set(id, d);
+          if (complete(d, row)) {
+            fresh.set(id, d);
+            if (!kept && alone) made = true;
+          }
         } else if (!row.awaitsConfirmation) {
           let d = defaultChoice(row, a.data);
           // ENG-08@engine FR 4: the screen's own «Створити» of a joined row is no answer to «гроші чи борг».
@@ -654,6 +661,12 @@ export function useAccountsStep(
       setSaveFailed(null);
       setView({ kind: "ready" });
       const last = save(sorted, fresh);
+      if (made && (await last) && live) {
+        // Whoever waits for this reading waits for the next one: «Далі» sees what the new account brought.
+        rereads.current.push(...waiting.splice(0));
+        setRound((n) => n + 1);
+        return;
+      }
       drawn();
       await last;
     })().finally(() => {
@@ -827,12 +840,17 @@ export function useAccountsStep(
   );
   /**
    * IMP-08@main-flows FR 22: the currencies picked on the cards, saved by «Далі» one row after another, each read before
-   * the next one. False — the server did not take one: said, and the step stays.
+   * the next one. False — the server did not take one (said), or the rows read after one are not known or list another
+   * account under the key of the next: the step stays, and nothing more is saved.
    */
   const giveCurrencies = useCallback(
     async (picked: readonly (readonly [string, string])[]): Promise<boolean> => {
       setSaveFailed(null);
+      const prior = byId(was.current);
       for (const [id, currency] of picked) {
+        const rows = was.current;
+        const now = rows.find((x) => rowId(x) === id);
+        if (!now || !sameListed(prior.get(id), now)) return false;
         const choice = { currency, multiCurrency: false };
         previewed.current = [];
         // What the choice reopens or takes away is told, as the dialog of the currency tells it.
@@ -843,6 +861,8 @@ export function useAccountsStep(
           if (!isReadAgain(out)) setSaveFailed(saveFailureOf(out));
           return false;
         }
+        // The rows were not read after the save: what the next key names is not known.
+        if (was.current === rows) return false;
         await redrawn.current;
       }
       return alive.current;
