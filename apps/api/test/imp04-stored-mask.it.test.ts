@@ -354,4 +354,29 @@ describe("ENG-05@engine AC 15: what the import stores", () => {
     expect(counts).toMatchObject({ import: 1, merge: 0, "possible-duplicate": 0 });
     expect(await written(space.householdId, space.eur)).toHaveLength(3);
   });
+
+  it("IMP-04@main-flows FR 3: a changed amount of a row stored under the earlier mask adds no second operation", async () => {
+    const space = await newSpace();
+    const old = "Оплата 4111.1111.2222.3334";
+    await appliedTable(space, [TABLE[0]!, `13.03.2026;Моно;${old};-45.00;EUR`, TABLE[2]!]);
+    const first = (await written(space.householdId, space.eur)).find((r) => r.amount === "-45")!;
+    const print = fingerprintRows([
+      {
+        accountId: space.eur,
+        date: "2026-03-13",
+        amount: Money.of("-45.00", "EUR"),
+        description: old,
+        category: null,
+      },
+    ])[0]!;
+    await db.owner.query(
+      `UPDATE transactions.transactions SET description = $2, sheet_fingerprint = $3 WHERE id = $1`,
+      [first.id, old, print],
+    );
+
+    const changed = [TABLE[0]!, `13.03.2026;Моно;${old};-47.00;EUR`, TABLE[2]!];
+    const counts = await appliedTable(space, changed, "tablytsia-2.csv");
+    expect(counts).toMatchObject({ import: 0, duplicate: 2 });
+    expect(await written(space.householdId, space.eur)).toHaveLength(2);
+  });
 });

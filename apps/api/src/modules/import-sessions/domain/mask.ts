@@ -29,7 +29,7 @@ const PARTED_ACCOUNT =
 const ACCOUNT_NUMBER = /[\d０-９](?:[^\p{L}\d０-９]{0,3}[\d０-９]){4,}/gu;
 // A number of 8 digits or more that the text itself calls an account or a card.
 const NAMED_NUMBER =
-  /((?:(?:рахун|сч[её]т|карт|account|acct|konto|rachun|card)\p{L}*|(?<!\p{L})(?:[рp]\/[рp]|a\/c|рах\.))[\s№#:.]{0,4})([\d０-９]{8,})/giu;
+  /((?:(?:рахун|сч[её]т|карт|account|acct|konto|rachun|card)\p{L}{0,20}|(?<!\p{L})(?:[рp]\/[рp]|a\/c|рах\.))[\s№#:.]{0,4})([\d０-９]{8,})/giu;
 const ACCOUNT_HEADER =
   /account|acct|iban|\bcard|\bkart[ae]|tarjeta|\bcarte\b|konto|rachun|cuenta|compte|conto|účt|рахун|сч[её]т|карт|(?<!\p{L})(?:рах\.|(?:[рp]\s?\/\s?[рp]|a\/c)(?!\p{L}))/iu;
 // A sum written with its two decimals: «Списано з рахунку», «Amount in account currency» name an account, hold sums.
