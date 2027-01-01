@@ -14,7 +14,7 @@ whole file. To rethink a whole flow with the owner use `flow-redesign`; this ski
 
 1. Describe the path with the guide's template:
    `sed -n '/^## Шаблон опису/,/^## Списки/p' docs/design/scenario-guide.md`. A small change: only the rows it touches.
-2. Open the sections that fit: `sed -n '/^## 3\. /,/^## 4\. /p' docs/design/scenario-guide.md`.
+2. Open the sections that fit: `sed -n '/^## 3\. /,/^## /p' docs/design/scenario-guide.md`.
 
 | You change | Sections |
 | --- | --- |
@@ -28,6 +28,7 @@ whole file. To rethink a whole flow with the owner use `flow-redesign`; this ski
 | Letter or notification | 9 |
 | Consent, price, money, leaving | 10 |
 | Invitation, shared data | 11 |
+| How to check the path on people | 12 |
 
 3. Read «Що вирішено окремо» at the top: four places where the owner chose the
    guide's way; each holds only once its requirement is changed.

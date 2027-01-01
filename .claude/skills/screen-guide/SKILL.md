@@ -12,7 +12,7 @@ skill says which part to open. Look and sizes come from the design system, steps
 
 ## Before you build
 
-1. Open the sections that fit, one at a time: `sed -n '/^## 6\. /,/^## 7\. /p' docs/design/ux-guide.md`.
+1. Open the sections that fit, one at a time: `sed -n '/^## 6\. /,/^## /p' docs/design/ux-guide.md`.
 
 | You build | Sections |
 | --- | --- |
@@ -26,7 +26,8 @@ skill says which part to open. Look and sizes come from the design system, steps
 | Period or date | 19 |
 | Sign of a sum, hidden sums | 18 |
 | Shared data, AI assistant, landing | 20, 21, 16 |
-| Any new screen | 12 (states), 10 (texts) |
+| Animation; phone width | 14, 15 |
+| Any new screen | 12 (states), 10 (texts), 13 (accessibility), 17 (two languages); 9 when no row fits |
 
 2. In the plan, write the numbers of the rules that decide something on this screen.
 
