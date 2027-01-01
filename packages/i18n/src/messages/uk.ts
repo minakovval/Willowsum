@@ -5425,6 +5425,7 @@ export const uk = {
   "importResult.errorFile.total": "Не взято рядків через помилки: {rows}. Файлів із такими рядками: {files}.",
   "importResult.errorFile.download": "Завантажити",
   "importResult.errorFile.label": "Файли помилок",
+  "importResult.errorFile.showAll": "Показати всі ({count})",
   "importResult.error.apply": "Не вдалося застосувати імпорт.",
   "importResult.error.applyNetwork": "Не вдалося застосувати імпорт. Перевірте з'єднання.",
   "importResult.error.safe": "Повторна спроба безпечна: імпорт буде застосовано лише один раз.",

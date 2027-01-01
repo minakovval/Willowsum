@@ -5478,6 +5478,7 @@ export const en: Messages = {
   "importResult.errorFile.total": "Rows not taken because of errors: {rows}. Files with such rows: {files}.",
   "importResult.errorFile.download": "Download",
   "importResult.errorFile.label": "Error files",
+  "importResult.errorFile.showAll": "Show all ({count})",
   "importResult.error.apply": "The import could not be applied.",
   "importResult.error.applyNetwork": "The import could not be applied. Check your connection.",
   "importResult.error.safe": "Trying again is safe: the import is applied only once.",
