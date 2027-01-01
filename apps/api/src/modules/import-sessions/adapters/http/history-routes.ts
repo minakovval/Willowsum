@@ -499,7 +499,7 @@ export function presentRecognition(
       category: r.category,
       subcategory: r.subcategory,
       transfer: r.transferMark !== null && transfers.has(r.transferMark),
-      tags: r.tags,
+      tags: r.tags && maskText(r.tags),
       account: r.account,
     })),
     labels: {
@@ -526,7 +526,7 @@ export function presentRecognition(
       ? {
           variants: parsed.dateSource.variants.map((v) => ({
             columns: [...v.columns],
-            headers: [...v.headers],
+            headers: v.headers.map((h) => maskText(h)),
             rows: v.rows,
             examples: v.examples.map((e) => ({
               cells: maskCells(e.cells),
@@ -541,7 +541,7 @@ export function presentRecognition(
       : null,
     amountColumn: parsed.amountColumn
       ? {
-          variants: parsed.amountColumn.variants.map((v) => ({ ...v })),
+          variants: parsed.amountColumn.variants.map((v) => ({ ...v, header: maskText(v.header) })),
           system: parsed.amountColumn.system,
           chosen: parsed.amountColumn.chosen,
           user: parsed.amountColumn.user,

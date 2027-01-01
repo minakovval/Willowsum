@@ -124475,6 +124475,44 @@
             ],
             "additionalProperties": false
           },
+          "openingChoices": {
+            "description": "ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED: each choice offered (the first is the default) with the kept account's opening balance after it, one per currency both accounts have",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "choice": {
+                  "type": "string",
+                  "x-extensible-enum": true,
+                  "description": "The value of `openingBalance`"
+                },
+                "amounts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "amount": {
+                        "type": "string"
+                      },
+                      "currency": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "amount",
+                      "currency"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "choice",
+                "amounts"
+              ],
+              "additionalProperties": false
+            }
+          },
           "categoryUsage": {
             "description": "CATEGORY_NOT_EMPTY, CATEGORY_LIMIT_CONFIRM: every kind of data that holds the category with its count, and its budget entries deleted with it",
             "type": "object",

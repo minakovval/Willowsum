@@ -470,6 +470,50 @@ describe("IMP-01@main-flows FR 7, AC8: «Почати заново» and «Ви�
     });
   });
 
+  for (const rows of [2, 1]) {
+    it(`ENG-05@engine AC 15: two refused files whose names are one once shortened, ${rows} rows made: no file is lost or shown twice`, async () => {
+      // Synthetic account numbers with the same last 4 digits; the server answers with the shortened name.
+      const local = ["vypyska 26001234567.csv", "vypyska 26009994567.csv"] as const;
+      const short = "vypyska …4567.csv";
+      let sent = false;
+      const server = draft(two, {
+        "POST /v1/import/batches/{b}/files": () => {
+          sent = true;
+          return {
+            status: 422,
+            body: {
+              ...(problem(422, "UNSUPPORTED_FORMAT") as { body: object }).body,
+              rejection: { code: "UNSUPPORTED_FORMAT" },
+            },
+          };
+        },
+        "GET /v1/import/batches/{b}": () => ({
+          status: 200,
+          body: {
+            ...batch("parsed", 2, sent ? rows : 0),
+            fileList: [
+              file(F1, "a.csv"),
+              file(F2, "b.csv"),
+              ...(sent ? [F3, CARD].slice(0, rows) : []).map((id) =>
+                file(id, short, { status: "rejected", rejectionCode: "UNSUPPORTED_FORMAT" }),
+              ),
+            ],
+          },
+        }),
+      });
+      open(server);
+      await screen.findByText("a.csv", { selector: ".imp-name" });
+      pick(local.map((n) => csv(n)));
+      await waitFor(() => {
+        expect(screen.queryByRole("progressbar")).toBeNull();
+        const names = [...document.querySelectorAll(".imp-name")].map((n) => n.textContent);
+        expect(names.filter((n) => n === short)).toHaveLength(rows);
+        // Only the file the server made no row for stays under its own name.
+        expect(names.filter((n) => local.includes(n as (typeof local)[number]))).toHaveLength(2 - rows);
+      });
+    });
+  }
+
   for (const [name, now, leaves] of [
     ["«скасовано»: the first answer was lost, so it counts as done", "cancelled", true],
     ["still open: the dialog stays with an error", "parsed", false],

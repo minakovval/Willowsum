@@ -112,6 +112,40 @@ export function otherEntriesRefusal(hasUnmovable: boolean): MergeRefusal | null 
   return hasUnmovable ? { kind: "invalid", field: "mergeAccountId", issue: "other_entries" } : null;
 }
 
+/** The openings the kept account gets with `choice`, per currency both have. Both the plan and the question read it. */
+function openingsWith(
+  kept: MergeSide,
+  merged: MergeSide,
+  choice: OpeningChoice | null,
+): readonly MergeOpening[] {
+  const chosen = (k: MergeCurrency, m: MergeCurrency): Money => {
+    // Equal openings need no choice; one given (e.g. «sum») still applies.
+    if (choice === null) return k.opening;
+    if (choice === "sum") return k.opening.plus(m.opening);
+    if (choice === "kept") return k.opening;
+    if (choice === "merged") return m.opening;
+    return (kept.source === choice ? k : m).opening;
+  };
+  return kept.currencies.flatMap((k) => {
+    const m = merged.currencies.find((c) => c.currency === k.currency);
+    if (!m) return [];
+    return [{ currency: k.currency, opening: chosen(k, m), date: m.date < k.date ? m.date : k.date }];
+  });
+}
+
+/** AC20: each choice offered with the openings its merge records, so the person does not choose blind. */
+export interface ChoiceOpenings {
+  readonly choice: OpeningChoice;
+  readonly openings: readonly MergeOpening[];
+}
+
+export function openingsByChoice(kept: MergeSide, merged: MergeSide): readonly ChoiceOpenings[] {
+  return openingChoicesFor(kept, merged).map((choice) => ({
+    choice,
+    openings: openingsWith(kept, merged, choice),
+  }));
+}
+
 /**
  * The plan of a merge, or why it is refused (nothing is written then). `choice` null — the request carries none; it is
  * needed only when the openings differ. «manual» and «import» name the account by its source, «kept» and «merged» by
@@ -134,18 +168,5 @@ export function mergePlan(
   const notOffered = choiceNotOffered(kept, merged, choice, differ);
   if (notOffered) return notOffered;
 
-  const chosen = (k: MergeCurrency, m: MergeCurrency): Money => {
-    // Equal openings need no choice; one given (e.g. «sum») still applies.
-    if (choice === null) return k.opening;
-    if (choice === "sum") return k.opening.plus(m.opening);
-    if (choice === "kept") return k.opening;
-    if (choice === "merged") return m.opening;
-    return (kept.source === choice ? k : m).opening;
-  };
-  const openings = kept.currencies.flatMap((k) => {
-    const m = merged.currencies.find((c) => c.currency === k.currency);
-    if (!m) return [];
-    return [{ currency: k.currency, opening: chosen(k, m), date: m.date < k.date ? m.date : k.date }];
-  });
-  return { kind: "plan", openings };
+  return { kind: "plan", openings: openingsWith(kept, merged, choice) };
 }
