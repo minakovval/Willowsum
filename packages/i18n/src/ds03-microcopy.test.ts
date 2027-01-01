@@ -108,6 +108,8 @@ const NOT_A_VERB_ALLOWED: Readonly<Record<string, string>> = {
   "importRules.back": "link back to the review: «Назад до …» names the target, the pattern of a back link",
   "review.empty.back": "link «До транзакцій» names the target of the empty state's single action",
   "accountMerge.done.close": "«Готово» closes a finished flow: the confirmation word the success states use",
+  "recurring.cancel.cancel":
+    "negated verb «Не позначати»: the owner's wording (2027-01-01), pairs with «Позначити скасованим» (BUD-07)",
 };
 
 /** First words of Ukrainian button texts: an infinitive or an imperative (-ти, -ть, -ся, -йте, -іть, -ьте). */

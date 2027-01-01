@@ -2869,7 +2869,7 @@ export const uk = {
   "recurring.cancel.effect":
     "Сума зникне з плану з поточного періоду. Історія платежів залишиться; відновити платіж можна будь-коли.",
   "recurring.cancel.close": "Закрити",
-  "recurring.cancel.cancel": "Скасувати",
+  "recurring.cancel.cancel": "Не позначати",
   "recurring.cancel.busy": "Позначаємо…",
   "recurring.cancel.error": "Помилка. Не вдалося позначити платіж скасованим. Спробуйте ще раз.",
   "recurring.notice.cancelled": "«{name}» позначено скасованим.",
