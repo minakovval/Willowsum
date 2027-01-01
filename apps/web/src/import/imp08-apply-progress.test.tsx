@@ -99,7 +99,7 @@ afterEach(async () => {
 describe("IMP-08@main-flows FR 13: this page's apply", () => {
   beforeEach(() => armApply(BATCH));
 
-  it("IMP-08@main-flows FR 13, AC: the bar and «Опрацьовано N з M рядків», read about every second", async () => {
+  it("IMP-08@main-flows FR 13: the bar and «Опрацьовано N з M рядків», read about every second", async () => {
     const w = world();
     await open(w);
     expect(bar().getAttribute("aria-valuenow")).toBeNull();
@@ -223,7 +223,7 @@ describe("IMP-08@main-flows FR 13: this page's apply", () => {
 });
 
 describe("IMP-08@main-flows FR 13: opened while the batch is already being written", () => {
-  it("IMP-08@main-flows FR 13, AC: the same progress, no apply, then the result without «вже застосовано»", async () => {
+  it("IMP-08@main-flows FR 13: the same progress, no apply, then the result without «вже застосовано»", async () => {
     const w = world(writing(600), "applied");
     await open(w);
     expect(text()).toBe("Опрацьовано 600 з 1 200 рядків");
@@ -248,7 +248,7 @@ describe("IMP-08@main-flows FR 13: opened while the batch is already being writt
     expect(w.applies()).toBe(0);
   });
 
-  it("IMP-08@main-flows FR 13, AC: a standing number — «Оновити» and «Продовжити запис», the reads slow and end", async () => {
+  it("IMP-08@main-flows FR 13: a standing number — «Оновити» and «Продовжити запис», the reads slow and end", async () => {
     const w = world(writing(600), "applied");
     await open(w);
     for (let i = 0; i < APPLY_STALLED_READS; i++) await tick();
@@ -320,7 +320,7 @@ describe("IMP-08@main-flows FR 13: «Зупинити»", () => {
     return w;
   };
 
-  it("IMP-08@main-flows FR 13, AC: stopped — «Застосувати» again, says the transactions were not added, focus on the heading", async () => {
+  it("IMP-08@main-flows FR 13, AC75: stopped — «Застосувати» again, says the transactions were not added, focus on the heading", async () => {
     armApply(BATCH);
     const w = world(writing(300));
     await open(w);
@@ -328,7 +328,8 @@ describe("IMP-08@main-flows FR 13: «Зупинити»", () => {
     expect(w.stops()).toBe(1);
     expect(button().getAttribute("aria-disabled")).toBe("true");
     expect(document.activeElement).toBe(button());
-    expect(screen.getByText("Зупиняємо імпорт…")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Зупиняємо імпорт…" })).toBeTruthy();
+    expect(screen.getByText("Не закривайте цю сторінку, доки імпорт не зупиниться.")).toBeTruthy();
     fireEvent.click(button());
     await tick(0);
     expect(w.stops()).toBe(1);
@@ -337,6 +338,7 @@ describe("IMP-08@main-flows FR 13: «Зупинити»", () => {
     expect(stopped()).toBeTruthy();
     expect(document.activeElement).toBe(stopped());
     expect(screen.getByText(/Транзакції цього імпорту не додано/)).toBeTruthy();
+    expect(document.querySelector('[aria-current="step"]')?.textContent).toContain("Перевірка");
     expect(screen.getByRole("button", { name: "Застосувати" })).toBeTruthy();
     expect(w.applies()).toBe(1);
   });
@@ -382,6 +384,13 @@ describe("IMP-08@main-flows FR 13: «Зупинити»", () => {
     expect(document.activeElement).toBe(shown());
   });
 
+  it("IMP-08@main-flows FR 13: another member's import, which the person may not cancel, has no «Зупинити»", async () => {
+    const w = world({ ...writing(600), cancelAllowed: false }, "applied");
+    await open(w);
+    expect(screen.getByText(/Опрацьовано/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Зупинити" })).toBeNull();
+  });
+
   it("IMP-08@main-flows FR 13: a watched write that is stopped ends on the same view", async () => {
     const w = world(writing(600), "applied");
     await open(w);
@@ -392,5 +401,21 @@ describe("IMP-08@main-flows FR 13: «Зупинити»", () => {
     await tick(0);
     expect(stopped()).toBeTruthy();
     expect(w.applies()).toBe(0);
+  });
+});
+
+describe("IMP-08@main-flows FR 13: «Продовжити запис» after a stop", () => {
+  it("IMP-08@main-flows FR 13: the resumed write can be stopped again", async () => {
+    const w = world(writing(600), "applied");
+    await open(w);
+    fireEvent.click(screen.getByRole("button", { name: "Зупинити" }));
+    await tick(0);
+    for (let i = 0; i < 70; i++) await tick();
+    fireEvent.click(screen.getByRole("button", { name: "Продовжити запис" }));
+    await tick(0);
+    await tick();
+    expect(w.applies()).toBe(1);
+    expect(screen.queryByText("Зупиняємо імпорт…")).toBeNull();
+    expect(screen.getByRole("button", { name: "Зупинити" }).getAttribute("aria-disabled")).toBeNull();
   });
 });

@@ -90,7 +90,9 @@ export function ResultStep({ batchId }: { batchId: string }) {
     heading.focus();
   }, [view]);
 
-  const { row, steps } = useWizardRow(t, batchId, "result");
+  // A stopped write is over: the import is back on «Перевірка».
+  const at = view.kind === "stopped" ? "review" : "result";
+  const { row, steps } = useWizardRow(t, batchId, at);
   const head = (
     <Stepper
       size="page"
@@ -98,7 +100,7 @@ export function ResultStep({ batchId }: { batchId: string }) {
       label={t("import.steps.label")}
       onSelect={(i) => {
         const r = row[i];
-        if (r && r.id !== "result") window.location.assign(stepHref(batchId, r.id));
+        if (r && r.id !== at) window.location.assign(stepHref(batchId, r.id));
       }}
     />
   );
@@ -124,7 +126,11 @@ export function ResultStep({ batchId }: { batchId: string }) {
     case "applying":
       return shell(
         <>
-          {title(t("importResult.applying.title"))}
+          {title(
+            t(
+              step.stopState === "stopping" ? "importResult.applying.stopping" : "importResult.applying.title",
+            ),
+          )}
           <Applying
             view={view}
             writing={step.writing}
@@ -249,7 +255,7 @@ function Applying({
   const finishing = known !== null && done === known.rows;
   const stopping = stopState === "stopping";
   // Nothing to stop before the request is sent; a stalled write keeps its own two buttons.
-  const stoppable = view.sent === true && (!writing.stalled || stopState !== "idle");
+  const stoppable = view.sent === true && !view.noStop && (!writing.stalled || stopState !== "idle");
   return (
     <>
       <Progress
@@ -261,7 +267,7 @@ function Applying({
       />
       <p role="status" className="imp-intro">
         {stopping
-          ? t("importResult.applying.stopping")
+          ? t("importResult.applying.stoppingStay")
           : writing.stalled
             ? t("importResult.applying.stalled")
             : [

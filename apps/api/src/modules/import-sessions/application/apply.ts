@@ -1357,6 +1357,9 @@ export async function applyBatch(
 ): Promise<Handed<Applied>> {
   const found = await ports.run((tx) => check(tx, batchId, ports.engineOn));
   if (!("files" in found)) return { result: { application: found, first: false }, handOffs: [] };
+  // A stop asked of an interrupted attempt before this request does not count; one asked from here on does.
+  const interrupted = found.started?.attemptId;
+  if (interrupted !== undefined) await ports.run((tx) => tx.clearStop(batchId, interrupted));
   const checked = await withAccountStates(found, ports.statementState);
   const clockAhead = await ports.run((tx) => tx.databaseClockAhead(deps.now()));
 
@@ -1472,10 +1475,8 @@ export async function applyBatch(
 
   // A: the result «in progress», the batch «застосовано» — unless a crashed apply left it so (its attempt goes on).
   const at = deps.now();
-  const resumed = checked.started?.attemptId;
-  if (resumed !== undefined) await ports.run((tx) => tx.clearStop(batchId, resumed));
   const attemptId =
-    resumed ??
+    checked.started?.attemptId ??
     (await ports.run(async (tx) => {
       const batch = await tx.lockBatch(batchId);
       if (!batch) throw new BatchNotFoundError();
@@ -1485,7 +1486,6 @@ export async function applyBatch(
         // Only an apply of the same checks is joined: the one that started it moved the version by one from what it
         // checked. A decision in between (this request's checks are older) — try again, nothing written by it.
         if (batch.version !== checked.batch.version + 1) throw new BatchStateErrorFor(batch.state);
-        await tx.clearStop(batchId, other.attemptId);
         return other.attemptId;
       }
       // A decision or a parse since the checks (the version moved), or a finished apply: try again.

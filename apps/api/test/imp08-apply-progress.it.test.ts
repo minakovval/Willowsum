@@ -408,7 +408,11 @@ describe("IMP-08@main-flows FR 13: the progress of «Застосувати» on
 });
 
 describe("IMP-08@main-flows FR 13: «Зупинити» the running write", () => {
-  const stop = (space: Space, batchId: string, as: { role?: string; scoped?: boolean } = {}) =>
+  const stop = (
+    space: Space,
+    batchId: string,
+    as: { role?: string; scoped?: boolean; userId?: string } = {},
+  ) =>
     app.inject({
       method: "POST",
       url: `/v1/import/batches/${batchId}/apply/stop`,
@@ -417,7 +421,7 @@ describe("IMP-08@main-flows FR 13: «Зупинити» the running write", () =
         ...principalHeader({
           userId: space.accountId,
           householdId: space.householdId,
-          ...(as as { role?: "owner" | "admin" | "editor" | "viewer"; scoped?: boolean }),
+          ...(as as { role?: "owner" | "admin" | "editor" | "viewer"; scoped?: boolean; userId?: string }),
         }),
       },
     });
@@ -520,6 +524,9 @@ describe("IMP-08@main-flows FR 13: «Зупинити» the running write", () =
       expect(foreign.statusCode, foreign.body).toBe(404);
       expect(leakText(foreign.body)).not.toContain("stopping");
       expect((await stop(other, randomUUID())).statusCode).toBe(404);
+      // As the cancel of an import (IMP-16@import FR 1): an Editor stops only the import they made.
+      const another = await stop(space, batchId, { role: "editor", userId: randomUUID() });
+      expect(another.statusCode, another.body).toBe(403);
       // None of them left the mark.
       expect((await storedResult(batchId))!.result).not.toHaveProperty("stop");
       for (const role of ["owner", "admin", "editor"]) {
@@ -587,4 +594,55 @@ describe("IMP-08@main-flows FR 6: the count of what «Застосувати» w
     ]);
     expect((await preview(space, batch.batchId, batch.fileIds[1]!)).toWrite).toBeNull();
   });
+});
+
+describe("IMP-08@main-flows FR 13: a stop while a later request prepares", () => {
+  const stop = (space: Space, batchId: string) =>
+    call(space, "POST", `/v1/import/batches/${batchId}/apply/stop`, {});
+
+  /** An apply held in its preparation: opening the sealed rows reads the space's key. */
+  async function preparing(space: Space, batchId: string, during: () => Promise<void>) {
+    const lock = new pg.Client({ connectionString: db.url });
+    await lock.connect();
+    try {
+      await lock.query("BEGIN; LOCK TABLE household.space_keys IN ACCESS EXCLUSIVE MODE");
+      const answer = apply(space, batchId).then((r) => r);
+      await new Promise((r) => setTimeout(r, 500));
+      try {
+        await during();
+      } finally {
+        await lock.query("COMMIT");
+      }
+      return await answer;
+    } finally {
+      await lock.end();
+    }
+  }
+  /** The mark an attempt in progress is, as step A leaves it. */
+  const started = async (space: Space, batchId: string) => {
+    await db.owner.query(
+      `INSERT INTO import_sessions.batch_applications
+         (household_id, batch_id, result, applied_by, applied_at, in_progress, from_state, attempt_id)
+       VALUES ($1, $2, '{"counts":{}}', $3, now(), true, 'parsed', $4)`,
+      [space.householdId, batchId, space.accountId, randomUUID()],
+    );
+    await db.owner.query(
+      `UPDATE import_sessions.batches SET state = 'applied', version = version + 1 WHERE id = $1`,
+      [batchId],
+    );
+  };
+
+  for (const when of ["before the request read the batch", "while the request prepares"] as const)
+    it(`IMP-08@main-flows FR 13, AC75: an attempt started ${when} keeps the stop`, async () => {
+      const space = await newSpace();
+      const { batchId } = await parsedBatch(space, [{ name: "sichen.csv", bytes: statement(JANUARY) }]);
+      if (when === "before the request read the batch") await started(space, batchId);
+      const res = await preparing(space, batchId, async () => {
+        if (when === "while the request prepares") await started(space, batchId);
+        expect((await stop(space, batchId)).json()).toEqual({ stopping: true });
+      });
+      expect(res.statusCode, res.body).toBe(409);
+      expect(res.json().code).toBe("IMPORT_APPLY_STOPPED");
+      expect(await rowsWritten(space.householdId)).toBe(0);
+    });
 });

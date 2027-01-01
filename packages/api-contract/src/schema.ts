@@ -1779,7 +1779,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** IMP-08 FR 13: stops the running write of «Застосувати»: none of the batch's transactions is added and it returns to where it was; no write running, or one that committed already, changes nothing */
+        /** IMP-08 FR 13: stops the running write of «Застосувати»: none of the batch's transactions is added and it returns to where it was; no write running, or one that committed already, changes nothing. Who may: as the cancel of an import (IMP-16@import FR 1) */
         post: operations["stopImportApply"];
         delete?: never;
         options?: never;
@@ -23588,7 +23588,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Whether a running write was asked to stop */
+            /** @description Whether a running write was asked to stop. A write that commits at that very moment still ends whole: read the batch for the outcome */
             200: {
                 headers: {
                     [name: string]: unknown;

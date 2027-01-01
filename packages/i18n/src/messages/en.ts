@@ -5595,6 +5595,7 @@ export const en: Messages = {
   "importResult.applying.resume": "Continue writing",
   "importResult.applying.stop": "Stop",
   "importResult.applying.stopping": "Stopping the import…",
+  "importResult.applying.stoppingStay": "Keep this page open until the import has stopped.",
   "importResult.applying.stopFailed": "Could not stop. The import is still running, try again.",
   "importResult.stopped.title": "Import stopped",
   "importResult.stopped.text": "The transactions of this import were not added. You can apply it again.",

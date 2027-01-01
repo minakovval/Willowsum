@@ -2396,12 +2396,13 @@ export const stopImportApplyRoute = defineRoute({
   path: "/v1/import/batches/{batchId}/apply/stop",
   operationId: "stopImportApply",
   summary:
-    "IMP-08 FR 13: stops the running write of «Застосувати»: none of the batch's transactions is added and it returns to where it was; no write running, or one that committed already, changes nothing",
+    "IMP-08 FR 13: stops the running write of «Застосувати»: none of the batch's transactions is added and it returns to where it was; no write running, or one that committed already, changes nothing. Who may: as the cancel of an import (IMP-16@import FR 1)",
   access: WRITE,
   request: { params: batchParams },
   response: {
     status: 200,
-    description: "Whether a running write was asked to stop",
+    description:
+      "Whether a running write was asked to stop. A write that commits at that very moment still ends whole: read the batch for the outcome",
     schema: z.object({
       /** False — nothing is being written now: nothing changed. */
       stopping: z.boolean(),
@@ -2409,6 +2410,8 @@ export const stopImportApplyRoute = defineRoute({
   },
   handler: async ({ params }, ctx) => {
     owner(ctx);
+    // A stopped import is a cancelled one for its author: the same people as IMP-16@import FR 1.
+    await mayCancelOrRefuse(ctx, params.batchId);
     const { deps, audit } = importSessionsServices(ctx);
     const { result, handOffs } = await guarded(() =>
       stopApply(deps, (work) => inSpace(ctx, (q) => work(applyTx(q))), ctx.principal.userId, params.batchId),

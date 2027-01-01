@@ -5541,6 +5541,7 @@ export const uk = {
   "importResult.applying.resume": "Продовжити запис",
   "importResult.applying.stop": "Зупинити",
   "importResult.applying.stopping": "Зупиняємо імпорт…",
+  "importResult.applying.stoppingStay": "Не закривайте цю сторінку, доки імпорт не зупиниться.",
   "importResult.applying.stopFailed": "Не вдалося зупинити. Запис триває, спробуйте ще раз.",
   "importResult.stopped.title": "Імпорт зупинено",
   "importResult.stopped.text": "Транзакції цього імпорту не додано. Його можна застосувати знову.",

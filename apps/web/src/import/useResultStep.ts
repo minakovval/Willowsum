@@ -30,9 +30,10 @@ export type ResultView =
   | { readonly kind: "loading" }
   /**
    * `sent`: the apply request is on its way — from then on it runs to its end also when the window is closed. `watched`:
-   * this page sent none, the batch was found `applying` and is only read until it ends.
+   * this page sent none, the batch was found `applying` and is only read until it ends. `noStop`: another member's import,
+   * which only its author, the Owner and an Admin stop (as they cancel it, IMP-16@import FR 1).
    */
-  | { readonly kind: "applying"; readonly sent?: boolean; readonly watched?: boolean }
+  | { readonly kind: "applying"; readonly sent?: boolean; readonly watched?: boolean; readonly noStop?: boolean }
   /** IMP-08@main-flows FR 13: the person stopped the write; nothing of the batch's transactions was added. */
   | { readonly kind: "stopped" }
   /** A reviewed batch, not applied yet, opened without a click on «Застосувати»: nothing is written until the button is pressed. */
@@ -109,15 +110,16 @@ async function run(
       : { kind: "error", where: "batch", failure: failureOf(b) };
   }
   const state = b.data.state;
+  const noStop = b.data.cancelAllowed === false;
   if (state === "cancelled") return { kind: "cancelled" };
   const finished = state === "applied" || state === "rolled-back";
   if (!finished && state !== "parsed" && state !== "needs-review") return { kind: "not-parsed" };
   let already = finished && !watched;
   if (finished && b.data.applying) {
     // IMP-08@main-flows FR 13: the write runs (or a crash left its mark). Without a click nothing is sent, the batch is read.
-    if (!intent) return { kind: "applying", sent: true, watched: true };
+    if (!intent) return { kind: "applying", sent: true, watched: true, noStop };
     // A click: the idempotent apply (IMP-04 FR 7) joins the write or goes on with an interrupted one.
-    setView({ kind: "applying", sent: true });
+    setView({ kind: "applying", sent: true, noStop });
     const a = await applyBatch(api, batchId);
     if (!a.ok) return refusal(api, a, b.data);
     already = !a.data.first;
@@ -150,7 +152,7 @@ async function run(
     if (stop) return stop;
     if (isReadAgain(sheet)) return { kind: "read-again" };
     if (!sheet.ok) return { kind: "error", where: "apply", failure: failureOf(sheet) };
-    setView({ kind: "applying", sent: true });
+    setView({ kind: "applying", sent: true, noStop });
     const a = await applyBatch(api, batchId);
     if (!a.ok) return refusal(api, a, b.data);
     already = !a.data.first;
@@ -269,6 +271,9 @@ export function useResultStep(batchId: string) {
     if (running.has(batchId)) return;
     armApply(batchId);
     stopTaken.current = false;
+    // The stop of the write before: its loop ends and its «Зупиняємо» does not carry over.
+    stopRun.current += 1;
+    setStopState("idle");
     setView({ kind: "applying" });
     setRound((n) => n + 1);
   }, [batchId]);
