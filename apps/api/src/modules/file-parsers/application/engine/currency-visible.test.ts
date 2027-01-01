@@ -174,7 +174,7 @@ describe("ENG-08@engine FR 2: whole readings of one row stay one question", () =
     const rows = AMOUNTS.map((a, at) => `${13 + at}.05.2026;${NAMES[at]};${a}`);
     const reading = readEngineFile(
       new TextEncoder().encode(["Date;Description;Amount €", ...rows].join("\n")),
-      { uploadedOn: "2026-07-01", account: { id: "acc-1", currency: "UAH", holds: "money" } },
+      { uploadedOn: "2026-07-01", account: { id: "acc-1", currency: "UAH", holds: "debt" } },
       { tables: { "1": { roles: { amount: 2, balance: null } } } },
       zlibUnzip,
     );

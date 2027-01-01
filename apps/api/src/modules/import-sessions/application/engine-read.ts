@@ -178,6 +178,8 @@ async function inputOf(tx: Previous, file: Omit<EngineFile, "old">) {
     account: accountId === null || holds === null ? null : { id: accountId, currency: chosenCurrency, holds },
     chosenCurrency,
     ...(accountId === null && told === "money" && { newAccountHolds: told }),
+    // ENG-03@engine FR 5: the sign is still asked; the import does not tell yet whether the account's kind is a person's.
+    askSigns: true,
     previous: await previousOf(tx, file),
   };
   return { input, holds };
