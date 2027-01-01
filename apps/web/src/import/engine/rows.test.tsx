@@ -369,6 +369,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     [["after-upload", "not-yet-posted"], "дата пізніша за день завантаження файлу"],
     [["month-doubtful"], "назва місяця різними мовами означає різні місяці"],
     [["year-place-doubtful"], "не ясно, де в даті рік, а де день"],
+    [["year-doubtful"], "виписка може захоплювати два роки, перевірте рік"],
     [["calendar-inferred"], "рік переведено з буддійського календаря"],
     [["conflicting-orders"], "дати у файлі записані в різному порядку"],
   ])("ENG-08@engine FR11: the date marked %s says what is doubtful about it", async (marks, said) => {
