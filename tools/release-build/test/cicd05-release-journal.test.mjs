@@ -228,7 +228,7 @@ test('CICD-05@cloud FR 6: the deploy job hands on only a server journal line of 
   assert.equal([...c.matchAll(/deployments: write/g)].length, 1);
 });
 
-test('CICD-05@cloud FR 6: the command step keeps the last server journal line only when it has the fixed form', () => {
+test('CICD-05@cloud FR 6: the command step keeps the server journal line only when it has the fixed form', () => {
   const cmd = stepRun('Run the delivery command on the server and wait for its result');
   const lines = cmd.split('\n');
   const from = lines.findIndex((l) => l.startsWith('journal_re='));
@@ -237,15 +237,16 @@ test('CICD-05@cloud FR 6: the command step keeps the last server journal line on
   const snippet = lines.slice(from, to + 1).join('\n');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'journal-line-'));
   const run = (text) => {
-    fs.writeFileSync(path.join(dir, 'status.json'), JSON.stringify({ content: { text } }));
+    fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ journal: text }));
     fs.writeFileSync(path.join(dir, 'out'), '');
-    const r = spawnSync('bash', ['-c', `set -euo pipefail\nwork="${dir}"\n${snippet}`], { env: { PATH: process.env.PATH, GITHUB_OUTPUT: path.join(dir, 'out') }, encoding: 'utf8' });
+    const r = spawnSync('bash', ['-c', `set -euo pipefail\nwork="${dir}"\nstate="" exit_code="" reason=""\n${snippet}`], { env: { PATH: process.env.PATH, GITHUB_OUTPUT: path.join(dir, 'out') }, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     return fs.readFileSync(path.join(dir, 'out'), 'utf8');
   };
-  assert.equal(run(`== pull\n== release journal: ${BACK}\n== release journal: ${LINE}\n`), `server_line=${LINE}\n`);
-  assert.equal(run(`== release journal: ${LINE.replace('result=ok', 'result=ok $(id)')}\n`), 'server_line=\n');
-  assert.equal(run('== no journal\n'), 'server_line=\n');
+  assert.equal(run(LINE), `server_line=${LINE}\n`);
+  assert.equal(run(LINE.replace('result=ok', 'result=ok $(id)')), 'server_line=\n');
+  assert.equal(run(`${BACK}\n${LINE}`), 'server_line=\n', 'one line only');
+  assert.equal(run(''), 'server_line=\n');
   fs.rmSync(dir, { recursive: true });
 });
 
@@ -269,19 +270,19 @@ test('CICD-05@cloud FR 5: the approval job hands on no digest for a rollback and
   fs.rmSync(dir, { recursive: true });
 });
 
-test('CICD-05@cloud FR 5, CICD-08@cloud FR 3: the command step itself builds only the two fixed forms and refuses a rollback with a digest', () => {
+test('CICD-05@cloud FR 5, CICD-08@cloud FR 3: the command step itself accepts only the two fixed forms and refuses a rollback with a digest', () => {
   const cmd = stepRun('Run the delivery command on the server and wait for its result').split('\n');
   const from = cmd.findIndex((l) => l.startsWith('case "$ACTION" in'));
   const to = cmd.findIndex((l, i) => i > from && l.startsWith('esac'));
   assert.ok(from >= 0 && to > from);
-  const body = `set -euo pipefail\n${cmd.slice(from, to + 1).join('\n')}\nprintf 'ARGS=%s' "$args"`;
+  const body = `set -euo pipefail\n${cmd.slice(from, to + 1).join('\n')}\nprintf 'ACCEPTED'`;
   const go = (env) => spawnSync('bash', ['-c', body], { env: { PATH: process.env.PATH, ...env }, encoding: 'utf8' });
-  assert.equal(go({ ACTION: 'rollback', TAG: '1234567', DIGEST: '' }).stdout, 'ARGS=rollback 1234567');
-  assert.equal(go({ ACTION: 'release', TAG: 'abcdef0', DIGEST }).stdout, `ARGS=abcdef0 ${DIGEST}`);
+  assert.equal(go({ ACTION: 'rollback', TAG: '1234567', DIGEST: '' }).stdout, 'ACCEPTED');
+  assert.equal(go({ ACTION: 'release', TAG: 'abcdef0', DIGEST }).stdout, 'ACCEPTED');
   for (const env of [{ ACTION: 'rollback', TAG: '1234567', DIGEST }, { ACTION: 'release', TAG: 'abcdef0', DIGEST: '' }, { ACTION: 'rollback', TAG: '1234567;id', DIGEST: '' }, { ACTION: 'restart', TAG: 'abcdef0', DIGEST }]) {
     const r = go(env);
     assert.notEqual(r.status, 0, JSON.stringify(env));
-    assert.doesNotMatch(r.stdout, /ARGS=/, JSON.stringify(env));
+    assert.doesNotMatch(r.stdout, /ACCEPTED/, JSON.stringify(env));
   }
 });
 

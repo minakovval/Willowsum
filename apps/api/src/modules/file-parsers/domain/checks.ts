@@ -52,6 +52,8 @@ export interface StatementBounds {
    * is offered for a new account alone, never compared, recorded or set on an account the space has.
    */
   readonly closingOfRows?: string;
+  /** IMP-08@main-flows FR 8: the engine read no balance beside any row and no closing one; absent — not told. */
+  readonly noBalances?: true;
   /** ENG-07@engine FR 12: `closing` is the figure the person typed: no evidence for another file. */
   readonly closingEntered?: true;
   /**

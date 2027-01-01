@@ -97,6 +97,8 @@ export interface StoredSubaccount {
   /** IMP-17 FR 4: the closing balance of a statement applied without updating the balance, and its end date. */
   readonly statementBalance?: string | null;
   readonly statementBalanceOn?: string | null;
+  /** IMP-08@main-flows FR 8: made by the import's apply, so its balance counts as given with no opening event; absent — false. */
+  readonly balanceFromOperations?: boolean;
 }
 
 /** IMP-02@main-flows FR 2: a wallet moved between accounts, as «Скасувати» reads it (migration 0013). */
@@ -169,6 +171,8 @@ export interface AccountsTx {
     subaccountId: string,
     statement: { readonly balance: string; readonly on: string } | null,
   ): Promise<void>;
+  /** IMP-08@main-flows FR 8: the balance given equals the sum of the operations, so no opening event says it. */
+  setBalanceFromOperations(householdId: string, subaccountId: string): Promise<void>;
   enqueueHandOff(householdId: string, handOff: HandOff, changeId: string): Promise<void>;
   /** FIN-12 FR 12: the merged account closed on `closedOn`, pointing at the account kept (its row locked). */
   markMerged(householdId: string, accountId: string, keptId: string, closedOn: string): Promise<void>;
@@ -442,6 +446,10 @@ export async function createAccount(
   input: NewAccountInput & {
     /** FIN-01@main-flows FR 2: the account is made for the transactions of a file — source `import`. */
     readonly fromFile?: boolean | null | undefined;
+    /** IMP-08@main-flows FR 8: set by `createFileAccount` alone; the route's body has no such field. */
+    readonly balanceFromOperations?: true;
+    /** The currencies whose balance the file has and the apply sets later: not given until then. */
+    readonly balancesToCome?: readonly string[];
   },
   /** IMP-08@main-flows FR 8 (G3): the id the account is made under, so a retry of the same step finds it. */
   accountId?: string,
@@ -497,6 +505,8 @@ export async function createAccount(
       // The ledger account is opened by the hand-off under this id, after the commit (ARC-04).
       ledgerAccountId: deps.newId(),
       balanceDate: opening.date,
+      balanceFromOperations:
+        input.balanceFromOperations === true && !input.balancesToCome?.includes(opening.balance.currency),
     };
     await tx.insertSubaccount(householdId, subaccount);
     subaccounts.push(subaccount);
@@ -540,17 +550,18 @@ export async function createAccount(
 /**
  * IMP-08@main-flows FR 8 (G3, module import-sessions' apply): the account the batch's «Створити рахунок» makes, under
  * the id the batch derived for it, idempotent: an account with that id is the one an earlier try made (`exists`; its
- * hand-off job is in the queue already), nothing more is written. Source `import`, the balance not given yet.
+ * hand-off job is in the queue already), nothing more is written. Source `import`; the balance is the file's (set
+ * after the apply) or the sum of the operations.
  */
 export async function createFileAccount(
   deps: AccountsDeps,
   tx: AccountsTx,
   caller: Caller,
-  input: NewAccountInput & { readonly id: string },
+  input: NewAccountInput & { readonly id: string; readonly balancesToCome?: readonly string[] },
 ): Promise<CreateResult | { readonly kind: "exists"; readonly accountId: string }> {
   await tx.lockCreations(caller.householdId);
   if (await tx.account(caller.householdId, input.id)) return { kind: "exists", accountId: input.id };
-  return createAccount(deps, tx, caller, { ...input, fromFile: true }, input.id);
+  return createAccount(deps, tx, caller, { ...input, fromFile: true, balanceFromOperations: true }, input.id);
 }
 
 /** An account as the API answers it: the number only by its last 4 characters (FIN-01 AC7). */
@@ -671,6 +682,7 @@ export async function accountView(
       balanceDate: s.balanceDate,
       balanceSet:
         account.source === "manual" ||
+        s.balanceFromOperations === true ||
         (await deps.ledger.liveEntries(householdId, { module: "accounts", id: s.id }, "opening-balance"))
           .length > 0,
       statement,

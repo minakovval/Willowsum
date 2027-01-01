@@ -85,7 +85,7 @@ export function useFormChoices(api: ApiClient): {
   return { accounts, merchants, groups, reloadAccounts, reloadCategories };
 }
 
-/** FR 2: the amount is stored with its sign — «Списання» minus, «Надходження» plus; the field holds the size only. */
+/** FR 2: the amount is stored with its sign — «Витрата» minus, «Дохід» plus; the field holds the size only. */
 export function signed(amount: string, type: TxType): string {
   const size = amount.trim().replace(/^[+-]/, "");
   return type === "expense" ? `-${size}` : size;

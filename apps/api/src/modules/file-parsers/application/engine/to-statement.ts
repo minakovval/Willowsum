@@ -373,6 +373,9 @@ export function statementOfEngine(
           closing,
           currency,
           ...(offered !== null && { closingOfRows: offered }),
+          ...(closing === null &&
+            !old.checks.bounds?.balanceUnclear &&
+            operations.every(({ balance }) => balance === null) && { noBalances: true as const }),
           // A person's figure is no evidence for another file.
           ...(reading.entered && closing !== null && { closingEntered: true as const }),
         },

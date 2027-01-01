@@ -1,6 +1,6 @@
 # Deploy steps 4–8: build, DNS, deploy, post-deploy check, rollback
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-19
+**Створено:** 2026-11-13 · **Оновлено:** 2027-01-01
 
 Read when you actually build, deploy, change DNS, check or roll back.
 
@@ -27,7 +27,8 @@ CICD-05@PoC describes the intended flow: a manual start by the owner, confirmed 
 the commit hash; a DB restore point first; migrations as a separate step before the code; the new version
 beside the old one, traffic switched after «ready»; smoke tests (sign-in, a record in a test space, a
 background job); automatic return to the previous version on failure; a release log entry (version, time,
-who approved, PRs). Delivery to the server goes through OCI Run Command, not SSH from CI:
+who approved, PRs). Delivery to the server uses no SSH from CI: the pipeline writes the
+approved, signed request into a bucket and the server fetches it itself:
 [ADR-0016](../../../../docs/adr/0016-delivery-to-server-without-ssh.md). **Перевірити, коли буде сервер:** the actual workflow and commands do not exist yet; do
 not run or invent them. Agents act in production only through the allowlisted pipeline actions after owner
 approval (CICD-08 FR3) and never read the production database, secrets or server shell.

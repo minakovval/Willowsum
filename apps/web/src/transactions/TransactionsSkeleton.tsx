@@ -5,7 +5,7 @@ const MAX_ROWS = 25;
 
 /**
  * FIN-03@PoC (loading), CMP-22@PoC and Е-5 rule 5: while the list is read the page shows the layout it will have
- * under the toolbar — the strip of totals («Надходження», «Списання», «Різниця»), the header of the table and the
+ * under the toolbar — the strip of totals («Доходи», «Витрати», «Різниця»), the header of the table and the
  * rows of the page — so nothing moves when the transactions arrive. One announcement («Завантаження») for the
  * list; the shapes are hidden from screen readers.
  */

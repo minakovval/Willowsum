@@ -369,7 +369,7 @@ describe("CMP-21@ds FR 6: «Нова транзакція»", () => {
   it("CMP-21@ds AC11: the untouched form closes at once, and so does one with the type chosen back", async () => {
     await openForm();
     const dialog = await form();
-    await act(async () => within(dialog).getByRole("radio", { name: "Надходження" }).click());
+    await act(async () => within(dialog).getByRole("radio", { name: "Дохід" }).click());
     await act(async () => within(dialog).getByRole("radio", { name: "Витрата" }).click());
     expect(tabAsks()).toBe(false);
     await press(dialog, "Закрити");
