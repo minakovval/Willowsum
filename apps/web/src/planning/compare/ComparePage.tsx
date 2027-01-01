@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   currencySymbolOf,
+  formatDate,
   formatDelta,
   formatMoneyWhole,
   isBelowUnit,
@@ -310,7 +311,7 @@ function BaseControl({
   const full =
     compare !== null &&
     (chosen === "previous" || chosen === "last-year") &&
-    (compare.inProgress || s.type === "ytd");
+    (compare.inProgress || s.type === "ytd" || compare.countsFrom !== null);
   const importNeeded =
     compare?.bases.some((x) => x.base === "last-year" && x.reason === "no_history") ?? false;
   return (
@@ -478,7 +479,9 @@ function Tables({
   expenseRows.push(rowOf("et", t(K("expenses.total")), compare.expenses.overall, false, true));
 
   const range = (w: { from: string; to: string }) => formatPeriodRange(locale, w.from, w.to);
-  const cut = compare.inProgress || s.type === "ytd";
+  // BUD-02 FR 14: a budget begun inside a month counts from its first day, and so does the same month of the base.
+  const partial = compare.countsFrom;
+  const cut = compare.inProgress || s.type === "ytd" || (partial !== null && kind !== "avg");
   const vsKey = kind === "avg" ? "avg" : kind === "previous" ? "previous" : "lastYear";
   const monthOfPeriod = s.type === "month" && compare.finished ? s.period : null;
 
@@ -498,6 +501,13 @@ function Tables({
           {t(K(base.full ? "window.full" : "window.cut"), {
             current: range(compare.window),
             base: range(base.window),
+          })}
+        </p>
+      ) : null}
+      {partial !== null ? (
+        <p className="cmp-note ws-muted">
+          {t(K(!base.available || (base.full && kind !== "avg") ? "partial.own" : "partial.same"), {
+            date: formatDate(locale, partial),
           })}
         </p>
       ) : null}
@@ -552,6 +562,7 @@ function Tables({
           caption={t(K("income.title"))}
           columns={columns}
           rows={incomeRows}
+          state={incomeRows.length > 0 ? "ready" : "empty"}
           className="cmp-scroll-table"
           cards={false}
         />
@@ -600,18 +611,13 @@ function Notes({ compare }: { compare: CompareData["compare"] }) {
 
 /**
  * A change with an arrow (DS-04), coloured by the API's `tone` (better or worse, not the direction); the arrow and the
- * spoken name keep the meaning without the colour (NFR-08). «без змін» is a blue «—».
+ * spoken name keep the meaning without the colour (NFR-08). No change is the blue words «без змін»; the dash stands
+ * only where there is nothing to compare with.
  */
 export function ChangeCell({ change, short = false }: { change: Change | null; short?: boolean }) {
   const { t, locale } = useI18n();
   if (change === null) return <span>{t(K("dash"))}</span>;
-  if (change.tone === "none")
-    return (
-      <span className="cmp-tone cmp-tone--none">
-        <span aria-hidden="true">—</span>
-        <span className="ws-visually-hidden">{t(K("unchanged"))}</span>
-      </span>
-    );
+  if (change.tone === "none") return <span className="cmp-tone cmp-tone--none">{t(K("unchanged"))}</span>;
   const f = formatDelta(locale, {
     amount: { value: change.amount.amount, currency: change.amount.currency, belowUnit: true },
     // The percentage carries the sign of the arrow: DS-04 leaves out a part that moves the other way.

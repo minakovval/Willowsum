@@ -4,15 +4,27 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { expectOperations } from "./defect.test-helper.ts";
+import { expectOperations, reader } from "./defect.test-helper.ts";
 
 describe("ENG-12@engine FR 15: the currency of each operation", () => {
   it("ENG-12@engine FR 15 #2305: a purchase currency abroad becomes the currency of every operation", async () => {
     await expectOperations(
       "defects/d2305-header-currency.csv",
       ["2026-03-02 -21 EUR", "2026-03-03 -9.4 EUR", "2026-03-04 -20 EUR"],
-      { asks: ["amount", "direction"] },
+      { asks: ["amount"] },
     );
+  });
+
+  it("ENG-05@engine FR 2 #2305: one question tells the column and the direction, both directions offered", async () => {
+    const read = await reader("defects/d2305-header-currency.csv");
+    const amount = read().reading.open.find(({ field }) => field === "amount")!;
+    // The rate (0.94) is not offered as a sum.
+    expect(amount.variants.map(({ answers }) => read(answers).rows.at(-1))).toEqual([
+      "2026-03-04 -20 EUR",
+      "2026-03-04 20 EUR",
+      "2026-03-04 18.8 CHF",
+      "2026-03-04 -18.8 CHF",
+    ]);
   });
 
   it("ENG-12@engine FR 15 #2336: a converted sum is written with the currency of the purchase", async () => {

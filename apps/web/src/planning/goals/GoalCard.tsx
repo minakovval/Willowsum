@@ -70,7 +70,7 @@ export function partLabel(goal: Goal): MessageKey {
  * S-137 «Картка цілі» (BUD-05@PoC FR 4, FR 6, FR 13; canvas PocPlanGoalCard, PocPlanGoalCardContribute,
  * PocPlanGoalCardAchieved): the name, the template and the part, collected / target with the percent and the bar, the
  * date, the required monthly contribution, the forecast and the pace, «Внести» (a popover) or — for a separate account —
- * the hint about a transfer, and the warning of an account below its envelopes with «Зменшити конверт» (EC1, `ShortfallNote`), the pencil «Змінити ціль» (S-138; BUD-05 FR 13, AC 7) and «Закрити без витрати» and «Видалити» as icon buttons with tooltips (CMP-61). «Списати з цілі» (S-139, BUD-05@PoC d)) opens `SpendDialog`: primary on an achieved goal, secondary otherwise.
+ * the hint about a transfer, and the warning of an account below its envelopes with «Зменшити конверт» (EC1, `ShortfallNote`), the pencil «Змінити ціль» (S-138; BUD-05 FR 13, AC 7) and «Закрити без витрати» and «Видалити» as icon buttons with tooltips (CMP-61). «Списати з цілі» (S-139, BUD-05@PoC d)) opens `SpendDialog`: primary on an achieved goal, quiet (no border) otherwise — the collected sum is the one main figure of the card (owner 2026-12-31).
  */
 export function GoalCard({
   goal,
@@ -157,7 +157,7 @@ export function GoalCard({
   const spendButton = (
     <Button
       label={t("planning.goals.menu.spend")}
-      variant={goal.achieved ? "primary" : "secondary"}
+      variant={goal.achieved ? "primary" : "quiet"}
       icon="budget"
       onClick={() => setSpending(true)}
     />
@@ -201,7 +201,9 @@ export function GoalCard({
         <span className="ws-muted">
           {t("planning.goals.card.of", { target: money(locale, goal.target) })}
         </span>
-        {goal.achieved ? null : <b className="goal-card-percent">{num(goal.progressPercent)} %</b>}
+        {goal.achieved ? null : (
+          <span className="goal-card-percent ws-muted">{num(goal.progressPercent)} %</span>
+        )}
       </div>
       <GoalBar goal={goal} label={t("planning.goals.card.progress", { name: goal.name })} />
       {goal.overTarget !== null ? (

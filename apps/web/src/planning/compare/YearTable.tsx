@@ -23,7 +23,7 @@ type Line = {
 
 /**
  * BUD-06@PoC FR 11, AC11, AC14, S-290 «Рік: план і факт»: categories × 12 months — the fact with the «± до плану» of the
- * month under it, a future month shows the plan only (grey), then «Разом за рік», «План», «Різниця»; the row «Дохід» on
+ * month under it, a month without data shows «–», a future month the plan only (grey), then «Разом за рік», «План», «Різниця»; the row «Дохід» on
  * top, the groups and «Усього витрат». The amounts are the API's decimal strings.
  */
 export function YearTable({ data, today }: { data: YearData; today: string }) {
@@ -47,7 +47,7 @@ export function YearTable({ data, today }: { data: YearData; today: string }) {
     );
 
   const columns: TableColumn[] = [
-    { key: "category", label: t(K("col.category")), width: "14%" },
+    { key: "category", label: t(K("col.category")) },
     ...year.months.map((m): TableColumn => ({ key: m.period, label: month(m.period), type: "amount" })),
     { key: "total", label: t(K("year.col.total")), type: "amount" },
     { key: "plan", label: t(K("year.col.plan")), type: "amount" },
@@ -68,14 +68,14 @@ export function YearTable({ data, today }: { data: YearData; today: string }) {
     year.months.forEach((m, i) => {
       const c = line.cells[i];
       cells[m.period] =
-        c === undefined ? null : c.fact === null ? (
+        c === undefined ? null : c.fact === null && m.mode === "future" ? (
           <span className="cmp-year-future ws-muted">
             {c.plan ? money(c.plan) : t(K("dash"))}
             <span className="cmp-sub">{t(K("year.plan"))}</span>
           </span>
         ) : (
           <span className="cmp-year-cell">
-            {money(c.fact)}
+            {c.fact === null ? t(K("dash")) : money(c.fact)}
             <span className="cmp-sub">{difference(c.difference, m.period === runningMonth)}</span>
           </span>
         );

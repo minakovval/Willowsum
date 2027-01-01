@@ -314,7 +314,7 @@ describe("DS-07 and DS-15 PoC v2: fills and at most 5 series", () => {
     const barTicks = [...b.container.querySelectorAll("text.ws-chart-axis.ws-tabular")].map((t) =>
       norm(t.textContent),
     );
-    expect(barTicks).toContain("0");
+    expect(barTicks).toContain("0 €");
     cleanup();
     const l = line({
       series: [
@@ -331,11 +331,11 @@ describe("DS-07 and DS-15 PoC v2: fills and at most 5 series", () => {
     const lineTicks = [...l.container.querySelectorAll("text.ws-chart-axis.ws-tabular")].map((t) =>
       norm(t.textContent),
     );
-    expect(lineTicks).not.toContain("0");
+    expect(lineTicks).not.toContain("0 €");
     expect(lineTicks.length).toBeGreaterThan(2);
     // The axis range label: the first and the last tick bracket the data (300 000 … 344 200) with a 10 % margin, not 0 … max.
-    expect(lineTicks[0]).toBe("290 тис.");
-    expect(lineTicks.at(-1)).toBe("350 тис.");
+    expect(lineTicks[0]).toBe("290 тис. €");
+    expect(lineTicks.at(-1)).toBe("350 тис. €");
   });
 });
 
