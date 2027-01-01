@@ -17,7 +17,6 @@ import {
   type StatementEvent,
   shapedAnswers,
   type EngineAnswers,
-  type ParseBudget,
 } from "../../file-parsers/index.ts";
 import type { OrderingTemplate } from "../../import-recipes/index.ts";
 import {
@@ -70,7 +69,7 @@ import {
   type NewEnginePorts,
   pinEngine,
 } from "./engine-read.ts";
-import { budgeted, ParseRefused } from "./parse-budget.ts";
+import { budgeted, ParseRefused, type SealedBinding, type StatementReads } from "./parse-budget.ts";
 
 export { ParseRefused };
 import type { Decided, DecisionInput, FileReview } from "./review.ts";
@@ -652,7 +651,7 @@ export interface ParseRecipe {
   readonly rules?: ParseRules;
   readonly currencySymbols?: Readonly<Record<string, string>>;
   /** The recipe's account binding still sealed (IMP-06 FR 1); null without one the worker checks. */
-  readonly binding: { readonly by: "iban" | "account-number" | "mask"; readonly sealedValue: string } | null;
+  readonly binding: SealedBinding;
 }
 
 export interface ParseAccount {
@@ -661,7 +660,7 @@ export interface ParseAccount {
 }
 
 /** The other modules as the parse job uses them (adapters/queue wires file-storage, import-recipes, accounts, household). */
-export interface ParsePorts extends NewEnginePorts {
+export interface ParsePorts extends NewEnginePorts, StatementReads {
   /** The original's bytes; null — it is gone. */
   original(householdId: string, fileId: string): Promise<Uint8Array | null>;
   recipe(householdId: string, recipeId: string): Promise<ParseRecipe | null>;
@@ -726,18 +725,6 @@ export interface ParsePorts extends NewEnginePorts {
       readonly statementEnds: StatementEndsLookup;
     },
   ): Promise<readonly FoundEvidence[]>;
-  /**
-   * The parse in the isolated worker; the binding's opener is taken only once the worker's turn has come (#624). A
-   * refusal is a `ParseRefused` with the file's rejection code.
-   */
-  parse(
-    householdId: string,
-    bytes: Uint8Array,
-    options: ReadOptions,
-    statement: StatementOptions,
-    binding: ParseRecipe["binding"],
-    budget?: ParseBudget,
-  ): Promise<StatementParse>;
   seal(householdId: string, purpose: string, plaintext: Uint8Array): Promise<Uint8Array>;
   /** Opens what `seal` sealed; absent — no answers of the new engine are kept. */
   open?(householdId: string, purpose: string, sealed: Uint8Array): Promise<Uint8Array>;

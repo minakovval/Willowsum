@@ -5,13 +5,11 @@ import {
   REVIEW_ROWS_MAX,
   statementOfEngine,
   withBalance,
-  type BothReadings,
   type EngineAnswers,
   type EngineInput,
   type EnginePrevious,
   type EngineReading,
   type EngineStatement,
-  type ParseBudget,
   type StatementOptions,
   type StatementParse,
 } from "../../file-parsers/index.ts";
@@ -26,11 +24,11 @@ import { contradicting, fillFromMemory, type RememberedTable } from "./account-m
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { readAtRates, type DailyRates } from "./debited-by-rate.ts";
 import { without } from "./engine-answers.ts";
-import { timedOut } from "./parse-budget.ts";
+import { timedOut, type StatementReads } from "./parse-budget.ts";
 import type { Decided } from "./review.ts";
 
 /** The ports of the new engine, part of the parse step's. */
-export interface NewEnginePorts {
+export interface NewEnginePorts extends Pick<StatementReads, "readEngine" | "readBoth"> {
   /** ENG-08@engine FR 16: whether the space's files are read by the new engine; absent — they are not. */
   newEngine?(householdId: string): Promise<boolean>;
   /** ENG-06@engine FR 9: the app's daily rates, asked by currency codes and dates only; absent — there are none. */
@@ -45,25 +43,6 @@ export interface NewEnginePorts {
     currency: string,
     day: string,
   ): Promise<string | null>;
-  /** The new engine's reading of the bytes, in the isolated worker; absent — there is none. */
-  readEngine?(
-    bytes: Uint8Array,
-    input: EngineInput,
-    answers: EngineAnswers,
-    budget?: ParseBudget,
-  ): Promise<EngineReading>;
-  /**
-   * FR 5: the old reading of a file read with no recipe and the engine's, in one turn of the worker; absent — the two
-   * are read one after the other.
-   */
-  readBoth?(
-    householdId: string,
-    bytes: Uint8Array,
-    statement: StatementOptions,
-    input: Omit<EngineInput, "country">,
-    answers: EngineAnswers,
-    budget?: ParseBudget,
-  ): Promise<BothReadings>;
   /** ENG-09@engine FR 3: the confirmed formats of an account, read for hints only; absent — there are none. */
   accountMemory?: Pick<ImportRecipesAccountMemory, "find">;
   /** ENG-09@engine FR 9: the account's operations the hints are compared with; absent — nothing is compared. */

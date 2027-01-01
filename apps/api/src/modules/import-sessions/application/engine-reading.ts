@@ -150,22 +150,26 @@ export function shownRemembered(
   open: EngineReading["open"],
   remembered: readonly RememberedTable[],
 ): ShownRemembered[] {
+  // Looked up, never searched once per table: a hostile file holds tens of thousands of tables, and this runs in the API.
+  const at = (...parts: readonly unknown[]) => JSON.stringify(parts);
+  const asks = new Set<string>();
+  const settled = new Set<string>();
+  for (const { field, table, variants } of remembered.length > 0 ? open : []) {
+    asks.add(at(field, table));
+    for (const { answers } of variants) {
+      if (field === "state" && table !== null) asks.add(at(field, table, lastWord(answers, table)));
+      for (const [own, given] of Object.entries(answers.tables ?? {}))
+        for (const [key, value] of Object.entries(given)) if (value !== undefined) settled.add(at(own, key));
+    }
+  }
   return remembered.flatMap(({ fields, format, number, ...header }) => {
     const isOffer = ({ mark, answers }: RememberedField) =>
       mark === "as-previous" && Object.keys(answers).length > 0;
     const isSeen = ({ field, answers, mark, contradicts }: RememberedField) => {
-      const word = field === "state" && mark !== "format-changed" && lastWord(answers, header.table);
-      const asked = open.some(
-        (o) =>
-          o.field === field &&
-          o.table === (OF_FILE.has(field) ? null : header.table) &&
-          (word === false || o.variants.some((v) => lastWord(v.answers, header.table) === word)),
-      );
-      const inside =
-        mark === "differs-this-time" &&
-        open.some((o) =>
-          o.variants.some((v) => v.answers.tables?.[String(header.table)]?.[SETTLES[field]!] !== undefined),
-        );
+      const byWord = field === "state" && mark !== "format-changed";
+      const table = OF_FILE.has(field) ? null : header.table;
+      const asked = asks.has(byWord ? at(field, table, lastWord(answers, header.table)) : at(field, table));
+      const inside = mark === "differs-this-time" && settled.has(at(String(header.table), SETTLES[field]));
       return asked || inside || contradicts === true;
     };
     const first = fields.filter((f) => isOffer(f) && !f.underHints);
