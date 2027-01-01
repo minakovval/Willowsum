@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { colors } from "@willowsum/ui";
+import { findLoadError } from "../testing/findError.ts";
 
 /**
  * BUD-03@poc b) (wave 2, row 126): the card «Можна витратити» of S-121 «Бюджет» on `GET /v1/budget/periods/{period}/spendable`
@@ -570,7 +571,7 @@ describe("BUD-03@poc b) states", () => {
     const fake = await open({
       [SPENDABLE]: () => (++calls === 1 ? problem(500, "BUD_500") : { status: 200, body: body() }),
     } as unknown as Record<string, Reply>);
-    const alert = await card().findByRole("alert");
+    const alert = await findLoadError(region());
     expect(alert.textContent).toContain("Не вдалося розрахувати суму");
     expect(plain(region().textContent)).toContain("Код: 0123456789abcdef0123456789abcdef");
     // The rest of the page works: a card's error does not break it.
@@ -582,7 +583,9 @@ describe("BUD-03@poc b) states", () => {
 
   it("BUD-03@poc «Стани»: a network failure is an error of the card too, with a retry", async () => {
     await open({ [SPENDABLE]: "network" });
-    expect((await card().findByRole("alert")).textContent).toContain("Не вдалося розрахувати суму");
+    expect((await findLoadError(region())).textContent).toContain(
+      "Немає з’єднання з інтернетом. Перевірте мережу і спробуйте ще раз.",
+    );
     expect(card().getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
   });
 

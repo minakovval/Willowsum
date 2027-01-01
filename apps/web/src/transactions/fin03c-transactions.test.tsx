@@ -17,6 +17,7 @@ import {
 } from "../auth/testing.tsx";
 import { endSession } from "../auth/session.ts";
 import { resetNavigationSession } from "../routing/session.ts";
+import { findLoadError } from "../testing/findError.ts";
 
 /**
  * FIN-03@poc c) / DAT-01@poc: S-046 «Транзакції» — the list, its toolbar, sort, pagination and states (canvas
@@ -849,11 +850,9 @@ describe("FIN-03@poc c): the totals and the states of the list", () => {
     expect(screen.getByRole("toolbar")).toBeTruthy();
     expect(document.querySelector("[role='progressbar']")).toBeNull();
     await act(async () => release(problem(500, "INTERNAL")));
-    const error = await screen.findByRole("alert");
+    const error = await findLoadError();
     expect(error.textContent).toContain("✕ Помилка");
-    expect(error.textContent).toContain(
-      "Не вдалося завантажити транзакції. Перевірте з’єднання та спробуйте ще раз.",
-    );
+    expect(error.textContent).toContain("Не вдалося завантажити транзакції.");
     expect(error.textContent).toContain(`Код: ${SUPPORT_ID}`);
     answer = listReply(ALL)(
       { method: "GET", path: "/v1/transactions", origin: "", body: undefined },

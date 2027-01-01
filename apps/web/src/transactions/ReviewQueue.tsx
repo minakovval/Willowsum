@@ -25,6 +25,7 @@ import {
   Skeleton,
   type CategoryChoice,
   type ToastTone,
+  ErrorState,
 } from "@willowsum/ui";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import { UNDO_KEYS, useUndoToastKeys } from "../toast/useUndoToastKeys.ts";
@@ -169,19 +170,17 @@ export function ReviewQueue() {
     );
   if (base.kind === "off" || base.kind === "error")
     return (
-      <section className="ws-card tx-state" role="alert">
-        <p className="tx-error-title">{t("tx.error.title")}</p>
-        <p>{t("review.error.body")}</p>
-        <Button
-          label={t("tx.error.retry")}
-          onClick={() => {
+      <section className="ws-card tx-state">
+        <ErrorState
+          placement="area"
+          role="status"
+          text={t("review.error.body")}
+          code={base.kind === "error" ? base.supportId : undefined}
+          onRetry={() => {
             setBase({ kind: "loading" });
             setAttempt((n) => n + 1);
           }}
         />
-        {base.kind === "error" && base.supportId ? (
-          <p className="ws-muted">{t("tx.error.code", { code: base.supportId })}</p>
-        ) : null}
       </section>
     );
 
@@ -1050,19 +1049,17 @@ function CardsView({
     );
   if (!cards)
     return (
-      <section className="ws-card tx-state" role="alert">
-        <p className="tx-error-title">{t("tx.error.title")}</p>
-        <p>{t("review.error.body")}</p>
-        <Button
-          label={t("tx.error.retry")}
-          onClick={() => {
+      <section className="ws-card tx-state">
+        <ErrorState
+          placement="area"
+          role="status"
+          text={t("review.error.body")}
+          code={state.kind === "error" ? state.supportId : undefined}
+          onRetry={() => {
             setState({ kind: "loading" });
             setAttempt((n) => n + 1);
           }}
         />
-        {state.kind === "error" && state.supportId ? (
-          <p className="ws-muted">{t("tx.error.code", { code: state.supportId })}</p>
-        ) : null}
       </section>
     );
 

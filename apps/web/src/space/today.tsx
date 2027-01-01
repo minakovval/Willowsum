@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
 import { ErrorState, Skeleton } from "@willowsum/ui";
-import { failureOf } from "../auth/failure.ts";
+import { loadError } from "../states/loadError.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import type { SectionId } from "../routing/routes.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
@@ -64,15 +64,13 @@ function SpaceTodayGate({
   if (day.kind === "ready") return <>{children(day.today)}</>;
   if (day.kind === "loading")
     return <>{frame(<Skeleton variant="block" className="space-today-loading" />)}</>;
-  const reason = failureOf(day.failure);
   return (
     <>
       {frame(
         <ErrorState
           placement="area"
           role="status"
-          text={t(reason.key)}
-          code={reason.code}
+          {...loadError(t, day.failure, "state.error.page")}
           onRetry={day.retry}
         />,
       )}

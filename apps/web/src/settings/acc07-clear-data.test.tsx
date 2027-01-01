@@ -539,7 +539,9 @@ describe("ACC-07@accounts states: loading, load error and the function off", () 
     const alert = await screen.findByText("Не вдалося перевірити стан очищення");
     expect(alert).toBeTruthy();
     fireEvent.click(
-      within(alert.closest("[role=alert]") as HTMLElement).getByRole("button", { name: "Спробувати ще раз" }),
+      within(alert.closest("[role=status]") as HTMLElement).getByRole("button", {
+        name: "Спробувати ще раз",
+      }),
     );
     await openDialogButton();
   });

@@ -2,9 +2,9 @@ import "./spendable.css";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { formatDate, formatMoneyWhole, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, Icon, IconButton, Popover, Skeleton, StatusMark } from "@willowsum/ui";
+import { Button, Icon, IconButton, Popover, Skeleton, StatusMark, ErrorState } from "@willowsum/ui";
+import { loadError } from "../../states/loadError.ts";
 import { useAuthApi } from "../../auth/api.ts";
-import { failureOf } from "../../auth/failure.ts";
 import { useLoad } from "../../recurring/data.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
 import { childPath, GOALS, RECURRING, TRANSACTIONS } from "../../routing/routes.ts";
@@ -71,29 +71,20 @@ export function SpendableCard({ period }: { period: string }) {
           <Skeleton variant="text" lines={4} />
         </section>
       ) : result.state === "error" ? (
-        <section className="bud-card bud-spend" role="alert" aria-labelledby="bud-spend-error">
+        <section className="bud-card bud-spend" aria-labelledby="bud-spend-error">
           <h2 id="bud-spend-error" className="ws-text-heading-3 bud-card-title">
-            <Icon name="close" size={16} /> {t("planning.spend.error.title")}
+            {t("planning.spend.title")}
           </h2>
-          <p className="ws-muted">{t(failureOf(result.failure).key)}</p>
-          <Retry onRetry={reload} code={failureOf(result.failure).code} />
+          <ErrorState
+            role="status"
+            {...loadError(t, result.failure, "planning.spend.error.title")}
+            onRetry={reload}
+          />
         </section>
       ) : (
         <Ready data={result.data!} onRetry={reload} />
       )}
     </PlanRegion>
-  );
-}
-
-function Retry({ onRetry, code }: { onRetry: () => void; code: string | undefined }) {
-  const { t } = useI18n();
-  return (
-    <>
-      <p>
-        <Button label={t("planning.budget.error.retry")} onClick={onRetry} />
-      </p>
-      {code ? <p className="ws-muted">{t("planning.budget.error.code", { code })}</p> : null}
-    </>
   );
 }
 
@@ -151,20 +142,19 @@ function Ready({ data, onRetry }: { data: SpendableData; onRetry: () => void }) 
     return (
       <section className="bud-card bud-spend" aria-labelledby={titleId} data-state="unavailable">
         {head}
-        <p role="alert" className="bud-spend-fail">
-          <Icon name="close" size={16} /> {t("planning.spend.error.title")}
-        </p>
-        {approximate.unavailableCount > 0 ? (
-          <p className="ws-muted">
-            {t("planning.budget.rate.unavailable", { count: approximate.unavailableCount })}
-          </p>
-        ) : null}
-        {missing.length > 0 ? (
-          <p className="ws-muted">{t("planning.spend.unavailable", { sources: missing.join(", ") })}</p>
-        ) : null}
-        <p>
-          <Button label={t("planning.budget.error.retry")} onClick={onRetry} />
-        </p>
+        <ErrorState
+          role="status"
+          text={[
+            t("planning.spend.error.title"),
+            approximate.unavailableCount > 0
+              ? t("planning.budget.rate.unavailable", { count: approximate.unavailableCount })
+              : "",
+            missing.length > 0 ? t("planning.spend.unavailable", { sources: missing.join(", ") }) : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          onRetry={onRetry}
+        />
       </section>
     );
   }
