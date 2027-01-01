@@ -1,7 +1,15 @@
 import "./budget.css";
 import { useMemo, useRef, useState } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
-import { formatMoneyWhole, formatPercent, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
+import {
+  formatMoneyWhole,
+  formatMoneyWholeOrBelow,
+  formatPercentOrBelow,
+  isBelowUnit,
+  useI18n,
+  type MessageKey,
+  type Translate,
+} from "@willowsum/i18n";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import type { Category } from "../../categories/api.ts";
 import {
@@ -230,6 +238,13 @@ export function CategoriesCard({
   const [sort, setSort] = useState<Sort | undefined>(undefined);
   const { message: sortMessage, announce } = useSortAnnouncement();
   const money = (m: Money) => formatMoneyWhole(locale, m.amount, m.currency);
+  /** FR 19: a remainder never reads as «0 €»; an overspend below one unit says so in words, as it has no «−». */
+  const remainder = (m: Money) => {
+    const text = formatMoneyWholeOrBelow(locale, m.amount, m.currency);
+    return isBelowUnit(m.amount) && new Decimal(m.amount).lt(0)
+      ? t("planning.budget.overBy", { amount: text })
+      : text;
+  };
   const limited = useMemo(() => view.sections.flatMap((s) => s.rows), [view]);
   const all = useMemo(() => [...limited, ...view.outside], [limited, view]);
   const optional = useMemo(() => optionalLimits(limited), [limited]);
@@ -355,29 +370,32 @@ export function CategoriesCard({
     }
     const draft = drafts[row.id];
     if (draft !== undefined && draft !== null && row.spent && new Decimal(draft).gte(0))
-      return money({
+      return remainder({
         amount: new Decimal(draft).minus(row.spent.amount).toFixed(),
         currency: row.spent.currency,
       });
-    return row.remaining ? money(row.remaining) : "";
+    return row.remaining ? remainder(row.remaining) : "";
   };
   /**
    * DS-01@PoC FR 25, AC17: the tooltip and the accessible name of an exceeded bar, «✕ перевищено · −90,00 € (+900 %)» —
-   * the row's own overspend and its share of the limit, a whole percent.
+   * the row's own overspend and its share of the limit, a whole percent; below one unit or 1 % — «менше 1 €», «менше 1 %».
    */
   const overTipOf = (row: Row) => {
     if (!row.remaining || !row.limit || !new Decimal(row.limit.amount).gt(0)) return undefined;
     const remaining = new Decimal(row.remaining.amount);
     if (!remaining.lt(0)) return undefined;
-    const whole = remaining
-      .abs()
-      .div(row.limit.amount)
-      .times(100)
-      .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
-      .toFixed(0);
+    const share = remaining.abs().div(row.limit.amount).times(100);
     const text = t("status.usage.overTip", {
-      amount: money(row.remaining),
-      percent: formatPercent(locale, whole, { signed: true }),
+      // Below one unit the amount has no «−»: «перевищено» already says which way it went.
+      amount: formatMoneyWholeOrBelow(locale, row.remaining.amount, row.remaining.currency),
+      percent: formatPercentOrBelow(
+        locale,
+        share.toFixed(),
+        share.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0),
+        {
+          signed: true,
+        },
+      ),
     });
     return `${statusEntry("a.over").marker} ${text}`;
   };
@@ -441,7 +459,7 @@ export function CategoriesCard({
           {over ? (
             <div>
               <dt>{t("planning.budget.sum.over")}</dt>
-              <dd>{money(over)}</dd>
+              <dd>{formatMoneyWholeOrBelow(locale, over.amount, over.currency)}</dd>
               <dd className="bud-sub">{overIn(t, locale, over.count)}</dd>
             </div>
           ) : null}
@@ -604,7 +622,7 @@ export function CategoriesCard({
               <td key={c.key} data-col={c.key}>
                 {c.key === "spent" && totals.spent ? money(totals.spent) : null}
                 {c.key === "limit" ? money(totals.limits) : null}
-                {c.key === "remaining" && totals.remaining ? money(totals.remaining) : null}
+                {c.key === "remaining" && totals.remaining ? remainder(totals.remaining) : null}
               </td>
             ))}
             <td />

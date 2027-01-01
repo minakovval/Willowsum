@@ -326,13 +326,13 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     const food = group(/Щоденне › Продукти/);
     expect(plain(food.textContent)).toContain("2 правила · 20 транзакцій · 30,00 € · 187 820,00 ₴");
     const silpo = rowOf("Сільпо");
-    expect(plain(silpo.textContent)).toContain("Якщо Мерчант = Сільпо");
+    expect(plain(silpo.textContent)).toContain("Якщо Отримувач / платник = Сільпо");
     expect(plain(silpo.textContent)).toContain(
       "15 рядків, 14 збігаються з категорією · Підходить наявних транзакцій: 23",
     );
     // The totals are shown per currency and never summed across them.
     expect(plain(within(silpo).getByLabelText("Загальна сума").textContent)).toBe("30,00 € · 187 720,00 ₴");
-    expect(plain(rowOf("Glovo").textContent)).toContain("Мерчант = Glovo · сума > 40,00 €");
+    expect(plain(rowOf("Glovo").textContent)).toContain("Отримувач / платник = Glovo · сума > 40,00 €");
     expect(within(rowOf("Glovo")).getByLabelText("Загальна сума").textContent).toBe("");
     expect(plain(rowOf("Glovo").textContent)).toContain(
       `Зміна звички: транзакції відносите до цієї категорії з ${plain(formatDate("uk", "2025-06-01"))}`,
@@ -443,7 +443,7 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     expect(plain(group(/Щоденне › Продукти/).textContent)).not.toMatch(/ 0 |₴/);
   });
 
-  it("BUD-21@main-flows FR 9, AC9: a rule «Мерчант — одне з 4: Сільпо, АТБ, …» shows 412 transactions and 187 720 ₴, and there is no warning above the rules", async () => {
+  it("BUD-21@main-flows FR 9, AC9: a rule «Отримувач / платник — одне з 4: Сільпо, АТБ, …» shows 412 transactions and 187 720 ₴, and there is no warning above the rules", async () => {
     const oneOf = { field: "merchant", operator: "oneOf", values: ["Сільпо", "АТБ", "Novus", "Варус"] };
     const a = fake(
       serve([
@@ -458,13 +458,13 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     open(a);
     await ready();
     const row = await findRow("одне з 4");
-    expect(plain(row.textContent)).toContain("Мерчант — одне з 4: Сільпо, АТБ, Novus…");
+    expect(plain(row.textContent)).toContain("Отримувач / платник — одне з 4: Сільпо, АТБ, Novus…");
     expect(plain(row.textContent)).toContain("412");
     expect(plain(within(row).getByLabelText("Загальна сума").textContent)).toBe("187 720,00 ₴");
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("BUD-21@main-flows FR 9, AC12: Uklon and Bolt of one category are one row «Мерчант — одне з 2: Uklon, Bolt» in their group", async () => {
+  it("BUD-21@main-flows FR 9, AC12: Uklon and Bolt of one category are one row «Отримувач / платник — одне з 2: Uklon, Bolt» in their group", async () => {
     const oneOf = { field: "merchant", operator: "oneOf", values: ["Uklon", "Bolt"] };
     const a = fake(serve([suggestion(1, { conditions: [oneOf], matched: 11, agreeing: 11 })]));
     open(a);
@@ -472,7 +472,7 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     await findRow("одне з 2");
     const rows = within(group(/Щоденне › Продукти/)).getAllByRole("listitem");
     expect(rows.filter((li) => li.classList.contains("sug-row"))).toHaveLength(1);
-    expect(plain(rowOf("одне з 2").textContent)).toContain("Мерчант — одне з 2: Uklon, Bolt");
+    expect(plain(rowOf("одне з 2").textContent)).toContain("Отримувач / платник — одне з 2: Uklon, Bolt");
   });
 
   it("BUD-21@main-flows FR 8: the search finds a rule by a word of its conditions or by its category and says when nothing is found", async () => {
@@ -487,11 +487,11 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     await findRow("Сільпо");
     const search = screen.getByRole("searchbox", { name: "Знайти: слово або категорія" });
     fireEvent.change(search, { target: { value: "shell" } });
-    expect(screen.queryByText(/Мерчант = Сільпо/)).toBeNull();
+    expect(screen.queryByText(/Отримувач \/ платник = Сільпо/)).toBeNull();
     expect(rowOf("Shell")).toBeTruthy();
     fireEvent.change(search, { target: { value: "продукти" } });
     expect(rowOf("Сільпо")).toBeTruthy();
-    expect(screen.queryByText(/Мерчант = Shell/)).toBeNull();
+    expect(screen.queryByText(/Отримувач \/ платник = Shell/)).toBeNull();
     fireEvent.change(search, { target: { value: "немає такого" } });
     expect(screen.getByText("За цим запитом правил немає.")).toBeTruthy();
   });
@@ -516,7 +516,7 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     fireEvent.change(within(form).getByDisplayValue("Spotify"), { target: { value: "Spotify AB" } });
     fireEvent.click(within(form).getByRole("button", { name: "Зберегти пропозицію" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Змінити пропозицію" })).toBeNull());
-    expect(plain(rowOf("Spotify AB").textContent)).toContain("Якщо Мерчант = Spotify AB");
+    expect(plain(rowOf("Spotify AB").textContent)).toContain("Якщо Отримувач / платник = Spotify AB");
     expect(plain(rowOf("Spotify AB").textContent)).toContain("змінено");
     expect((within(rowOf("Spotify AB")).getAllByRole("checkbox")[0] as HTMLInputElement).checked).toBe(true);
     expect(a.writes()).toEqual([]);
