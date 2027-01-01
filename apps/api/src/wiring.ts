@@ -135,6 +135,7 @@ import {
   createTransactionMergeTransactions,
   createSheetFingerprintAccounts,
   createAccountOperations,
+  type EnteredElsewhere,
 } from "./modules/transactions/index.ts";
 import type { Role } from "./platform/config/config.ts";
 import type { ModuleDatabases } from "./platform/db/module-db.ts";
@@ -161,13 +162,11 @@ import { randomUUID } from "node:crypto";
  * FIN-03@PoC FR 24: module transactions' port `enteredElsewhere` — what a person entered on a transaction that other
  * modules keep: its category set by hand (categorization) and the charge it settles (recurring).
  */
-export function personEntriesElsewhere(
-  databases: Pick<ModuleDatabases, "for">,
-): (householdId: string, transactionId: string) => Promise<boolean> {
-  const category = createCategorySetByPerson(databases.for("categorization"));
-  const charge = createSettledCharges(databases.for("recurring"));
-  return async (householdId, transactionId) =>
-    (await category(householdId, transactionId)) || (await charge(householdId, transactionId));
+export function personEntriesElsewhere(databases: Pick<ModuleDatabases, "for">): EnteredElsewhere {
+  return {
+    category: createCategorySetByPerson(databases.for("categorization")),
+    charge: createSettledCharges(databases.for("recurring")),
+  };
 }
 
 /**

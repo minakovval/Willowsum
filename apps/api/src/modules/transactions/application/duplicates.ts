@@ -57,17 +57,18 @@ async function enqueue(
 
 /**
  * FR 24: whether hiding the bank's «Очікує» one as a duplicate would lose sight of something a person did to it — on its
- * row, in another module (its category, a settled charge; not wired — taken as yes) or a duplicate merged into it. Read
- * under the row's lock, which a change of its category takes too.
+ * row, in another module (its category, a settled charge; not wired — taken as yes) or a duplicate merged into it. The
+ * category is read under the row's lock, which a change of it takes too; the charge is read before (`settled`).
  */
 async function holdsEntries(
   deps: TransactionsDeps,
   tx: TransactionsTx,
   householdId: string,
   t: StoredTransaction,
+  settled: boolean,
 ): Promise<boolean> {
-  if (enteredByPerson(t) || (await tx.hasMergedInto(householdId, t.id))) return true;
-  return deps.enteredElsewhere ? deps.enteredElsewhere(householdId, t.id) : true;
+  if (settled || enteredByPerson(t) || (await tx.hasMergedInto(householdId, t.id))) return true;
+  return deps.enteredElsewhere ? deps.enteredElsewhere.category(householdId, t.id) : true;
 }
 
 /**
@@ -87,13 +88,17 @@ export async function mergeDuplicate(
   duplicateId: string,
 ): Promise<DuplicateResult> {
   const householdId = caller.householdId;
+  // Read before this transaction opens: «Зарахувати за місяць» holds a `recurring` connection while it asks for a
+  // `transactions` one, so asking for it while holding ours could leave both pools waiting on each other.
+  const settled = (await deps.enteredElsewhere?.charge(householdId, id)) ?? false;
   return inTransactions(async (tx) => {
     const [requested, other] = await lockBoth(tx, householdId, id, duplicateId);
     if (!requested) return { kind: "not-found" };
     // Another space's transaction and an unknown one answer the same (П-5).
     if (!other) return { kind: "invalid", issues: [{ field: "duplicateId", issue: "not_found" }] };
     const postedStays =
-      pendingBesidePosted(requested, other) && !(await holdsEntries(deps, tx, householdId, requested));
+      pendingBesidePosted(requested, other) &&
+      !(await holdsEntries(deps, tx, householdId, requested, settled));
     const { kept, duplicate, swapped, intoBank } = mergeRoles(requested, other, postedStays);
     // FIN-03@accounts FR 44: the bank's earlier version counts too — the rollback of the duplicate's batch would show it
     // beside the one that stays, and the operation would count twice.
