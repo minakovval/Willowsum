@@ -326,6 +326,33 @@ describe("IMP-08@main-flows FR 22: «Рахунки» asks each thing once", () 
     expect((await card("known")).queryByRole("textbox")).toBeNull();
   });
 
+  it.each(["XAU", "BTC"])(
+    "ENG-05@engine FR 3: %s, which an account cannot be kept in, is neither offered nor selected",
+    async (code) => {
+      const column = `Amount (${code})`;
+      renderAt(
+        at,
+        api({
+          rows: [
+            row(F1, "odd", {
+              currencyHints: [code],
+              currencyHintsShown: [code],
+              currencyHintColumn: column,
+              purchaseCurrencies: [
+                { currency: code, count: 2 },
+                { currency: "EUR", count: 4 },
+              ],
+            }),
+          ],
+        }).client,
+      );
+      const one = await card("odd");
+      expect(one.queryByText(code, { exact: false, selector: "label, label *" })).toBeNull();
+      expect(one.getByRole("radio", { name: /EUR/ })).toBeTruthy();
+      expect(one.queryAllByRole("radio", { checked: true })).toEqual([]);
+    },
+  );
+
   it("IMP-08@main-flows AC69: a balance the file shows in the new currency is seen before the step is left", async () => {
     const fake = api({ balance: "1500.00" });
     renderAt(at, fake.client);

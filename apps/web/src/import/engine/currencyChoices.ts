@@ -2,6 +2,7 @@ import type { Locale, MessageKey, useI18n } from "@willowsum/i18n";
 import type { AccountRow } from "../accountsApi.ts";
 import { readingOf } from "../accountCurrencyApi.ts";
 import { pluralForm } from "../accountsModel.ts";
+import { SUPPORTED } from "../AccountCurrency.tsx";
 
 type T = ReturnType<typeof useI18n>["t"];
 
@@ -38,7 +39,9 @@ export function asksCurrency(row: AccountRow): boolean {
 
 /** The only currency the file shows, by a code in an amount header: a sign alone selects nothing (ENG-05@engine FR 3). */
 const proposedOf = (row: AccountRow): string | null =>
-  row.currencyHintColumn && row.currencyHints?.length === 1 ? row.currencyHints[0]! : null;
+  row.currencyHintColumn && row.currencyHints?.length === 1 && SUPPORTED.includes(row.currencyHints[0]!)
+    ? row.currencyHints[0]!
+    : null;
 
 /** The currency selected on the card: the picked one, else the saved one, else the one to propose. */
 export const selectedCurrency = (row: AccountRow, picked: string | undefined): string | null =>
@@ -55,8 +58,9 @@ export interface CurrencyOption {
 /** The cards: what the file shows and its amount headers name, then the currencies of the purchases, then the person's own choice. */
 export function currencyOptions(t: T, locale: Locale, row: AccountRow): readonly CurrencyOption[] {
   const out: CurrencyOption[] = [];
+  // Only what an account can be kept in: a file may name XAU or BTC too.
   const add = (code: string, note: string | null) => {
-    if (!out.some((o) => o.code === code)) out.push({ code, note });
+    if (SUPPORTED.includes(code) && !out.some((o) => o.code === code)) out.push({ code, note });
   };
   const bySign = (row.currencyHintsShown ?? []).slice(0, MOST_BY_SIGN);
   for (const code of row.currencyHints ?? [])
@@ -64,7 +68,7 @@ export function currencyOptions(t: T, locale: Locale, row: AccountRow): readonly
     else if (bySign.includes(code)) add(code, t("importAccounts.cur.shown"));
   for (const { currency, count } of row.purchaseCurrencies ?? [])
     add(currency, t(`importAccounts.cur.bought.${pluralForm(locale, count)}` as MessageKey, { count }));
-  if (row.currency) add(row.currency, null);
+  if (row.currency && !out.some((o) => o.code === row.currency)) out.push({ code: row.currency, note: null });
   return out;
 }
 
