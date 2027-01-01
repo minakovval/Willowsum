@@ -383,8 +383,13 @@ describe("FIN-03@main-flows FR 5: a pair identical in date, name and amount says
     second: Origin | undefined,
     locale: "uk" | "en" = "uk",
     date = "2025-11-03",
+    sameFile?: boolean,
   ) => {
-    const item = { first: side(A, first), second: side(B, second, date) };
+    const item = {
+      first: side(A, first),
+      second: side(B, second, date),
+      ...(sameFile === undefined ? {} : { sameFile }),
+    };
     show(space({}, [item as never]), locale);
     const row = await screen.findByRole("row", {
       name: locale === "uk" ? "Можливий дубль" : "Possible duplicate",
@@ -408,9 +413,46 @@ describe("FIN-03@main-flows FR 5: a pair identical in date, name and amount says
   });
 
   it("FIN-03@main-flows FR 5: one file, different rows — only the rows are marked", async () => {
-    const { marks, why } = await open(file("vypyska.csv", 12), file("vypyska.csv", 14));
+    const { marks, why } = await open(
+      file("vypyska.csv", 12),
+      file("vypyska.csv", 14),
+      "uk",
+      "2025-11-03",
+      true,
+    );
     expect(marks).toEqual(["рядок 12", "рядок 14"]);
     expect(why).toContain("З різних рядків файлу");
+  });
+
+  it("FIN-03@main-flows FR 5: two files of one name, different rows — said by words, only the rows are marked", async () => {
+    const { marks, why } = await open(
+      file("statement.csv", 12),
+      file("statement.csv", 14),
+      "uk",
+      "2025-11-03",
+      false,
+    );
+    expect(why).toContain("З різних файлів з однаковою назвою");
+    expect(why).not.toContain("З різних рядків файлу");
+    expect(marks).toEqual(["рядок 12", "рядок 14"]);
+  });
+
+  it("FIN-03@main-flows FR 5: two files of one name, the same row — said by words, nothing is marked", async () => {
+    const { cells, marks, why } = await open(
+      file("statement.csv", 5),
+      file("statement.csv", 5),
+      "uk",
+      "2025-11-03",
+      false,
+    );
+    expect(cells[0]).toContain("Файл statement.csv, рядок 5");
+    expect(why).toContain("З різних файлів з однаковою назвою");
+    expect(marks).toEqual([]);
+  });
+
+  it("FIN-03@main-flows FR 5: two files of one name — the words exist in English", async () => {
+    const { why } = await open(file("statement.csv", 5), file("statement.csv", 5), "en", "2025-11-03", false);
+    expect(why).toContain("From different files with the same name");
   });
 
   it("FIN-03@main-flows FR 5: manual and file — both lines are marked whole", async () => {

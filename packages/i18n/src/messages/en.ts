@@ -3908,6 +3908,7 @@ export const en: Messages = {
   "review.dupes.origin.manual": "Entered by hand",
   "review.dupes.origin.differentFiles": "From different files",
   "review.dupes.origin.differentRows": "From different rows of the file",
+  "review.dupes.origin.sameName": "From different files with the same name",
   "review.dupes.origin.oneManual": "One entered by hand",
   "review.dupes.refresh": "Refresh list",
   "review.dupes.actionFor": "{action}: {first} and {second}, {amount}",

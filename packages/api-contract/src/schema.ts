@@ -19442,6 +19442,7 @@ export interface operations {
                             };
                             /** @enum {string} */
                             reason?: "date" | "amount" | "ambiguous" | "refund" | "transfer";
+                            sameFile?: boolean;
                             second: {
                                 /** Format: uuid */
                                 accountId: string;

@@ -41978,6 +41978,9 @@
                             ],
                             "additionalProperties": false
                           },
+                          "sameFile": {
+                            "type": "boolean"
+                          },
                           "reason": {
                             "type": "string",
                             "enum": [

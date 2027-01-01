@@ -56,6 +56,12 @@ const side = (s: DuplicateSide, fileNames: ReadonlyMap<string, string>): z.input
   ...(originOf(s, fileNames) ? { origin: originOf(s, fileNames) } : {}),
 });
 
+/** Whether two records of files came from one file (a name may repeat); no answer unless both sides say a file. */
+const sameFileOf = (first: DuplicateSide, second: DuplicateSide, fileNames: ReadonlyMap<string, string>) =>
+  originOf(first, fileNames)?.kind === "file" && originOf(second, fileNames)?.kind === "file"
+    ? { sameFile: first.importFileId === second.importFileId }
+    : {};
+
 export const listDuplicatesRoute = defineRoute({
   module: MODULE,
   method: "GET",
@@ -73,6 +79,8 @@ export const listDuplicatesRoute = defineRoute({
         z.object({
           first: sideSchema,
           second: sideSchema,
+          /** FIN-03@main-flows FR 5: both sides are of a file — whether it is one file (the names may repeat). */
+          sameFile: z.boolean().optional(),
           /** IMP-04@main-flows AC12: an import stored the pair as doubtful — why (the sides' amounts may differ). */
           reason: z.enum(["date", "amount", "ambiguous", "refund", "transfer"]).optional(),
           /** `amount`: the second's amount minus the first's. */
@@ -109,6 +117,7 @@ export const listDuplicatesRoute = defineRoute({
       items: pairs.map((p) => ({
         first: side(p.first, fileNames),
         second: side(p.second, fileNames),
+        ...sameFileOf(p.first, p.second, fileNames),
         ...(p.doubt
           ? {
               reason: p.doubt.reason,

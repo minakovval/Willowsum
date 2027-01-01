@@ -1067,10 +1067,10 @@ describe("FIN-03@main-flows FR 5: each side of a pair says where it came from", 
     );
 
   /** One import of two statement files with the same row; returns the batch and its file ids. */
-  async function twoFiles(space: Space) {
+  async function twoFiles(space: Space, [a, b]: readonly string[] = ["bank-a.csv", "bank-b.csv"]) {
     const batch = await batchWith(space, [
-      { name: "bank-a.csv", bytes: statement("05.04.2026", "-85.00", "SYNTH CAFE") },
-      { name: "bank-b.csv", bytes: statement("06.04.2026", "-85.00", "SYNTH BAKERY") },
+      { name: a!, bytes: statement("05.04.2026", "-85.00", "SYNTH CAFE") },
+      { name: b!, bytes: statement("06.04.2026", "-85.00", "SYNTH BAKERY") },
     ]);
     const started = await call(space, "POST", `/v1/import/batches/${batch.batchId}/parse`, {
       files: batch.fileIds.map((fileId) => ({ fileId, accountId: space.eur })),
@@ -1094,6 +1094,22 @@ describe("FIN-03@main-flows FR 5: each side of a pair says where it came from", 
     expect(found.length).toBeGreaterThan(0);
     expect(found[0]![0]).toMatch(/^bank-a\.csv:\d+$/);
     expect(found[0]![1]).toMatch(/^bank-b\.csv:\d+$/);
+    const listed = await proposals(space);
+    expect(listed.items.map((p) => (p as { sameFile?: boolean }).sameFile)).toContain(false);
+  });
+
+  it("FIN-03@main-flows FR 5: two files of one name are not one file — sameFile is false", async () => {
+    const space = await newSpace();
+    await twoFiles(space, ["statement.csv", "statement.csv"]);
+    const listed = await proposals(space);
+    const named = listed.items.filter((p) =>
+      [p.first, p.second].every((s) => {
+        const origin = (s as { origin?: Origin }).origin;
+        return origin?.kind === "file" && origin.fileName === "statement.csv";
+      }),
+    );
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.map((p) => (p as { sameFile?: boolean }).sameFile)).toEqual(named.map(() => false));
   });
 
   it("FIN-03@main-flows FR 5: a manual and a file's record — «manual» beside the file; a stored doubtful pair has origins too", async () => {
@@ -1114,6 +1130,7 @@ describe("FIN-03@main-flows FR 5: each side of a pair says where it came from", 
     );
     expect(sides).toContainEqual({ kind: "manual" });
     expect(sides).toContainEqual({ kind: "file", fileName: "kviten.csv", row: expect.any(Number) });
+    expect(listed.items[0]).not.toHaveProperty("sameFile");
   });
 
   it("FIN-03@main-flows FR 5: a record whose file is unknown has no origin", async () => {
@@ -1123,6 +1140,7 @@ describe("FIN-03@main-flows FR 5: each side of a pair says where it came from", 
     expect((await apply(space, batch.batchId)).statusCode).toBe(200);
     const [sides] = await origins(space);
     expect(sides!.filter((o) => o === undefined)).toHaveLength(1);
+    expect((await proposals(space)).items[0]).not.toHaveProperty("sameFile");
   });
 
   it("FIN-03@main-flows FR 5: another space's file gives no name; a file of a deleted batch gives none", async () => {

@@ -3877,6 +3877,7 @@ export const uk = {
   "review.dupes.origin.manual": "Введено вручну",
   "review.dupes.origin.differentFiles": "З різних файлів",
   "review.dupes.origin.differentRows": "З різних рядків файлу",
+  "review.dupes.origin.sameName": "З різних файлів з однаковою назвою",
   "review.dupes.origin.oneManual": "Одна введена вручну",
   "review.dupes.refresh": "Оновити список",
   "review.dupes.actionFor": "{action}: {first} і {second}, {amount}",

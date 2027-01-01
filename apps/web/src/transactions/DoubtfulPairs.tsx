@@ -37,12 +37,19 @@ const amountsDiffer = (p: DoubtfulPair) =>
 const alike = (p: DoubtfulPair) => p.first.date === p.second.date && !namesDiffer(p) && !amountsDiffer(p);
 
 /** What differs between the two origins; `null` when it cannot be said (one unknown, or nothing differs). */
-function originDifference({ first: a, second: b }: DoubtfulPair): "manual" | "file" | "row" | null {
+function originDifference({
+  first: a,
+  second: b,
+  sameFile,
+}: DoubtfulPair): "manual" | "file" | "sameName" | "row" | null {
   const x = a.origin;
   const y = b.origin;
   if (!x || !y) return null;
   if (x.kind === "manual" || y.kind === "manual") return x.kind === y.kind ? null : "manual";
   if (x.fileName !== y.fileName) return "file";
+  // A name may repeat (a bank's monthly statement.csv): only `sameFile` says it is one file.
+  if (sameFile === undefined) return null;
+  if (!sameFile) return "sameName";
   return x.row === y.row ? null : "row";
 }
 
@@ -50,6 +57,7 @@ const ORIGIN_REASONS = {
   manual: "review.dupes.origin.oneManual",
   file: "review.dupes.origin.differentFiles",
   row: "review.dupes.origin.differentRows",
+  sameName: "review.dupes.origin.sameName",
 } as const satisfies Record<string, MessageKey>;
 
 const keyOf = (p: DoubtfulPair) => `${p.first.transactionId}:${p.second.transactionId}`;
@@ -163,7 +171,19 @@ function Amount({ side }: { side: Side }) {
   );
 }
 
-function Origin({ side, differs }: { side: Side; differs: ReturnType<typeof originDifference> }) {
+/** Both sides name a row of a file, and the rows are not the same. */
+const rowsDiffer = ({ first: { origin: x }, second: { origin: y } }: DoubtfulPair) =>
+  x?.kind === "file" && y?.kind === "file" && x.row !== y.row;
+
+function Origin({
+  side,
+  differs,
+  rowDiffers,
+}: {
+  side: Side;
+  differs: ReturnType<typeof originDifference>;
+  rowDiffers: boolean;
+}) {
   const { t } = useI18n();
   const origin = side.origin;
   if (!origin) return null;
@@ -196,7 +216,7 @@ function Origin({ side, differs }: { side: Side; differs: ReturnType<typeof orig
       ) : (
         <span className="dupes-same">{file}, </span>
       )}
-      <Value differs={differs === "row"}>{row}</Value>
+      <Value differs={differs === "row" || (differs === "sameName" && rowDiffers)}>{row}</Value>
     </p>
   );
 }
@@ -268,7 +288,7 @@ function Row({
         <p>
           <Value differs={namesDiffer(p)}>{name(side)}</Value>
         </p>
-        {alike(p) ? <Origin side={side} differs={originDifference(p)} /> : null}
+        {alike(p) ? <Origin side={side} differs={originDifference(p)} rowDiffers={rowsDiffer(p)} /> : null}
         {amountsDiffer(p) ? (
           <p className="ws-tabular">
             <Value differs>
