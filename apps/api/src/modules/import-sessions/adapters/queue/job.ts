@@ -136,3 +136,21 @@ export const STATEMENT_JOB = defineJob({
 export async function enqueueStatement(q: HouseholdQueryRunner, job: StatementJob): Promise<void> {
   await enqueueJob(q, STATEMENT_JOB, `statement:${job.direction}:${job.batchId}:${job.batchFileId}`, job);
 }
+
+/** The payload of `import-sessions.opening-balance`: ids and a currency code only, never the figure (ADR-0015). */
+const openingSchema = z.strictObject({
+  batchId: z.uuid(),
+  accountId: z.uuid(),
+  currency: z.string().regex(/^[A-Z][A-Z0-9]{2,9}$/u),
+});
+
+/** IMP-08@main-flows FR 8 (issue #2687): a balance the apply could not set, once the journal has taken the rows. */
+export const OPENING_JOB = defineJob({ name: "import-sessions.opening-balance", schema: openingSchema });
+
+/** Enqueues it in the caller's import-sessions transaction; one job per batch, account and currency. */
+export async function enqueueOpening(
+  q: HouseholdQueryRunner,
+  job: z.infer<typeof openingSchema>,
+): Promise<void> {
+  await enqueueJob(q, OPENING_JOB, `opening:${job.batchId}:${job.accountId}:${job.currency}`, job);
+}

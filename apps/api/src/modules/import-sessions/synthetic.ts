@@ -310,6 +310,27 @@ export const synthetic = [
         };
     },
   }),
+  // IMP-08@main-flows FR 8: a balance of an applied batch set by its job (ids, dates and decimal amounts only).
+  defineSyntheticTable({
+    table: "import_sessions.opening_balance_steps",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          batch_id: key(household.id, "batch", 0),
+          account_id: key(household.id, "opening-account", i),
+          currency: "EUR",
+          amount: "640.00",
+          actor_id: key(household.id, "account", 0),
+          said_at: "2026-10-15T10:00:00Z",
+          said_day: "2026-10-15",
+          operations: "-10",
+          expected_state: "||",
+          state: "done",
+        };
+    },
+  }),
   defineSyntheticTable({
     table: "import_sessions.idempotency_keys",
     perHousehold: 1,

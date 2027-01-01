@@ -29,6 +29,7 @@ export {
   reversalsPending,
   importNewest,
   importWritten,
+  importWalletTotal,
   importOrigin,
   type ImportOrigin,
   type ImportedListed,

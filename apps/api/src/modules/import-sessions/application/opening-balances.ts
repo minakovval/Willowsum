@@ -19,7 +19,15 @@ export interface BalanceToSet {
 
 /** What the accounts module answers a balance (`FileAccountCreation.setOpeningBalance`). */
 export type BalanceOutcome = {
-  readonly kind: "set" | "postings-pending" | "not-found" | "closed" | "not-from-file" | "invalid";
+  readonly kind:
+    | "set"
+    | "postings-pending"
+    | "not-found"
+    | "closed"
+    | "not-from-file"
+    | "invalid"
+    | "superseded"
+    | "changed-since";
 };
 
 /** Counts the step leaves in the batch's result (names: lower-case words with hyphens). */

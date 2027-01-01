@@ -211,7 +211,7 @@ export interface ApplyServices {
    * IMP-08@main-flows FR 8 (G3): module accounts' `FileAccountCreation` — «Створити рахунок» makes the account when the
    * batch is applied. Omitted: a batch with such a decision answers 500 at the apply.
    */
-  readonly accounts?: Pick<FileAccountCreation, "create" | "setOpeningBalance">;
+  readonly accounts?: Pick<FileAccountCreation, "create" | "setOpeningBalance" | "balanceState">;
   /**
    * IMP-16@main-flows FR 3 (G4), issue #1653 item 2: what «Скасувати імпорт» does to the accounts, balances and categories
    * the import made or set (`rollback-cleanup.ts`), and module accounts' read of the balance the apply records before it

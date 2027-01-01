@@ -1271,6 +1271,10 @@ if (config.role === "worker") {
       importedAccounts,
       loanInterest,
       config.placesDir,
+      {
+        ...createFileAccountCreation(databases.for("accounts"), accountsServices),
+        openingBalanceOf: importedAccounts.openingBalanceOf,
+      },
     ),
     // A space being cleared is still visited after its record is gone: its job and its retries are in its queue.
     households: workerHouseholds(() => spaces.spaceIds(), clearData ? erasureLogPort : undefined, {
