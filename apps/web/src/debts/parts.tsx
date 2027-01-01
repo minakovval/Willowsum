@@ -1,7 +1,10 @@
+import { Fragment } from "react";
 import { formatPercent, useI18n, useT, type MessageKey } from "@willowsum/i18n";
 import { Icon, Progress } from "@willowsum/ui";
-import { childPath, DEBTS, type ChildId } from "../routing/routes.ts";
+import { accountSettingsPath, childPath, DEBTS, type ChildId } from "../routing/routes.ts";
+import { hrefFor } from "../routing/useHashPath.ts";
 import type { Debt } from "./api.ts";
+import { isCard } from "./model.ts";
 
 export type DebtsTab = "list" | "plan" | "strategy" | "progress";
 
@@ -50,6 +53,51 @@ export function PaidBar({ debt }: { debt: Debt }) {
       className="debts-paid"
     />
   );
+}
+
+/** FR 2: without a rate or a payment (a card: without «Гасити щомісяця: …») there is no calculation. */
+export const lacksTerms = (d: Debt): boolean => d.termsMissing || d.base === null;
+
+/** Why there is no date: «не погашаються» only when a calculated debt says so, not for missing terms (FR 2, FR 3). */
+export const noDateKey = (debts: readonly Debt[]): MessageKey =>
+  !debts.some((d) => !lacksTerms(d) && d.base?.status !== "paid") && debts.some(lacksTerms)
+    ? "debts.summary.unknown"
+    : "debts.summary.never";
+
+/**
+ * FR 2: the debts left out for lack of terms, by name, each linked to where they are entered: a loan — the account's
+ * settings; a card — «План погашення», which asks for its amount.
+ */
+export function MissingTerms({ debts }: { debts: readonly Debt[] }) {
+  const t = useT();
+  const missing = debts.filter(lacksTerms);
+  const groups = [
+    { key: "debts.termsMissing", list: missing.filter((d) => !isCard(d)) },
+    { key: "debts.card.amountHint", list: missing.filter(isCard) },
+  ] as const;
+  return groups
+    .filter((g) => g.list.length > 0)
+    .map((g) => (
+      <p key={g.key} className="ws-muted debts-small">
+        {t(g.key)}
+        {": "}
+        {g.list.map((d, i) => (
+          <Fragment key={d.accountId}>
+            {i > 0 ? ", " : null}
+            {isCard(d) ? (
+              <a href={hrefFor(tabPath("plan"))}>«{d.name}»</a>
+            ) : (
+              <a
+                href={hrefFor(accountSettingsPath(d.accountId))}
+                aria-label={t("accountSettings.open.named", { name: d.name })}
+              >
+                «{d.name}»
+              </a>
+            )}
+          </Fragment>
+        ))}
+      </p>
+    ));
 }
 
 /** FR 10: every result carries «Розрахунок за введеними даними, не фінансова порада». */

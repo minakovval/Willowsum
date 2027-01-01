@@ -7,7 +7,8 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import type { Debt, DebtInReporting, MoneyValue } from "./api.ts";
 import { formatAmount, formatMonth, laterMonth } from "./format.ts";
 import { debtFields, debtRecord } from "./debtsListModel.tsx";
-import { Disclaimer, tabPath } from "./parts.tsx";
+import { isCard } from "./model.ts";
+import { Disclaimer, lacksTerms, MissingTerms, noDateKey, tabPath } from "./parts.tsx";
 
 /**
  * S-143 «Борги» (BUD-19@PoC FR 1, FR 2, FR 3, FR 10, FR 11): the summary, a note for each debt that does not
@@ -125,6 +126,10 @@ function Summary({
   ]
     .filter(Boolean)
     .join(" · ");
+  // FR 2: «Платежі на місяць» does not count a debt whose payment is not given.
+  const unpaid = debts
+    .filter((d) => (isCard(d) ? d.cardMonthlyAmount : d.monthlyPayment) === null)
+    .map((d) => d.name);
   return (
     <section className="ws-card debts-summary" aria-label={t("debts.summary.label")}>
       <dl>
@@ -135,7 +140,7 @@ function Summary({
         <div>
           <dt>{t("debts.summary.debtFree")}</dt>
           <dd className="debts-figure">
-            {lastMonth === null ? t("debts.summary.never") : formatMonth(locale, lastMonth, "long")}
+            {lastMonth === null ? t(noDateKey(debts)) : formatMonth(locale, lastMonth, "long")}
           </dd>
           {debtFreeHint ? <dd className="ws-muted debts-small">{debtFreeHint}</dd> : null}
         </div>
@@ -148,6 +153,11 @@ function Summary({
             <div>
               <dt>{t("debts.summary.payments")}</dt>
               <dd className="debts-figure">{totalText(locale, inReporting.monthlyPayments)}</dd>
+              {inReporting.monthlyPayments && unpaid.length > 0 ? (
+                <dd className="ws-muted debts-small">
+                  {t("debts.summary.except", { names: unpaid.join(", ") })}
+                </dd>
+              ) : null}
             </div>
             {inReporting.approximate || inReporting.unavailableCount > 0 ? (
               <div className="debts-summary-note">
@@ -164,6 +174,13 @@ function Summary({
               </div>
             ) : null}
           </>
+        ) : null}
+        {debts.some(lacksTerms) ? (
+          <div className="debts-summary-note">
+            <dd>
+              <MissingTerms debts={debts} />
+            </dd>
+          </div>
         ) : null}
       </dl>
     </section>
