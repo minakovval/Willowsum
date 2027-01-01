@@ -1401,6 +1401,18 @@ describe("ENG-06@engine FR 8 — the columns of a file the new engine read", () 
     ]);
   });
 
+  it("ENG-05@engine FR 4: a sum proven by the printed rate is told as determined by the file's numbers", async () => {
+    const columns = [
+      { column: 0, header: "Amount", role: "amount", basis: "proof", because: "printed-rate" },
+    ];
+    const { client } = api({ engine: { tables: [{ firstRecord: 0, rows: 3, columns }] } });
+    await open(client);
+    const list = (await screen.findByRole("heading", { name: "Як система прочитала колонки" })).closest(
+      "section",
+    )!;
+    expect(within(list).getByText("визначено за числами файлу")).toBeTruthy();
+  });
+
   it("ENG-06@engine FR 7: a proof stored without its code gives no reason", async () => {
     const columns = [{ column: 0, header: "Amount", role: "amount", basis: "proof" }];
     const { client } = api({ engine: { tables: [{ firstRecord: 0, rows: 3, columns }] } });

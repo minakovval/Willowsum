@@ -482,13 +482,13 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     expect(plain(alert.textContent)).not.toContain("Реєстрація");
   });
 
-  it("DS-24@ui-base FR 1: in English the date fields of «Додати вручну» say «Anchor date», «· today» and «No date»", async () => {
+  it("DS-24@ui-base FR 1: in English the date fields of «Додати вручну» say «Count charges from», «· today» and «No date»", async () => {
     window.history.pushState({}, "", "/?lang=en");
     try {
       renderAt(FORM, api().client);
       await screen.findByRole("heading", { level: 1, name: "New regular payment" });
-      expect(dateText(/^Anchor date/)).toMatch(/16 Nov/);
-      expect(dateText(/^Anchor date/)).toContain("· today");
+      expect(dateText(/^Count charges from/)).toMatch(/16 Nov/);
+      expect(dateText(/^Count charges from/)).toContain("· today");
       expect(dateText(/^End date/)).toContain("No date");
     } finally {
       window.history.pushState({}, "", "/");
@@ -595,9 +595,9 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     });
     fireEvent.change(screen.getByRole("textbox", { name: /^Сума/ }), { target: { value: "14,00" } });
     fireEvent.change(screen.getByRole("combobox", { name: /^Частота/ }), { target: { value: "month" } });
-    expect(dateText(/^Дата прив’язки/)).toContain("16 лист. 2026");
-    pickDate(/^Дата прив’язки/, "2026-11-25");
-    expect(dateText(/^Дата прив’язки/)).toContain("25 лист. 2026");
+    expect(dateText(/^Рахувати списання від/)).toContain("16 лист. 2026");
+    pickDate(/^Рахувати списання від/, "2026-11-25");
+    expect(dateText(/^Рахувати списання від/)).toContain("25 лист. 2026");
     fireEvent.change(screen.getByRole("combobox", { name: "Категорія" }), { target: { value: CAT_SUBS } });
     fireEvent.change(account, { target: { value: ACC_CURRENT } });
     pickDate(/^Дата завершення/, "2027-11-25");

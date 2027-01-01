@@ -66,7 +66,7 @@ async function colourAndToken(locator: ReturnType<Page["locator"]>, token: strin
   }, token);
 }
 
-test("DS-01@poc AC18: «Продукти» 580 € against the average 620 € is «▼ 40 €» in green; income 5 600 € on the plan 5 600 € is «—» in the blue `brand`", async () => {
+test("DS-01@poc AC18: «Продукти» 580 € against the average 620 € is «▼ 40 €» in green; income 5 600 € on the plan 5 600 € is «без змін» in the blue `brand`", async () => {
   expect(p.viewportSize()?.width).toBe(1280);
   await p.goto(`/#/planning/budget/compare?type=month&period=${shiftMonth(month, -1)}&base=avg3`);
   const expenses = main().getByRole("table", { name: "Витрати" });
@@ -82,7 +82,7 @@ test("DS-01@poc AC18: «Продукти» 580 € against the average 620 € i
   const income = main().getByRole("table", { name: "Доходи" });
   const total = income.getByRole("row", { name: /^Усього доходів/ });
   const planDiff = total.locator("td").nth(3).locator(".cmp-tone");
-  await expect(planDiff.locator("[aria-hidden=true]")).toHaveText("—");
+  await expect(planDiff).toHaveText("без змін");
   const blue = await colourAndToken(planDiff, "brand");
   expect(blue.got).toBe(blue.want);
   await p.screenshot({ path: `${shotDir}/ds01-ac18-compare-1280.png`, fullPage: true });
@@ -142,4 +142,42 @@ test("DS-01@poc AC22: the row «Кафе і ресторани» at 1280 px — 
   expect(statusLine.map((t) => t.text).join(" ")).toMatch(/майже вичерпано\s·\s86\s%/);
   await row.scrollIntoViewIfNeeded();
   await p.screenshot({ path: `${shotDir}/ds01-ac22-budget-row-1280.png`, fullPage: true });
+});
+
+test("BUD-02@poc AC12: the open limit field shows «1 234 567,89» with the currency in full at 1280 px; the table stays inside its card and no column moves", async () => {
+  expect(p.viewportSize()?.width).toBe(1280);
+  await p.goto(`/#/planning/budget?period=${month}`);
+  const row = main().getByRole("row", { name: /Кафе і ресторани/ });
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  const table = row.locator("xpath=ancestor::table");
+  const columns = () =>
+    table.locator("thead tr:last-child > th").evaluateAll((all) =>
+      all.map((th) => {
+        const r = th.getBoundingClientRect();
+        return { left: Math.round(r.left), width: Math.round(r.width) };
+      }),
+    );
+  await p.evaluate(() => document.fonts.ready);
+  const closed = await columns();
+  await row.getByRole("button", { name: "Змінити ліміт «Кафе і ресторани»" }).click();
+  const input = row.getByRole("textbox");
+  // Measured before typing: «Залишок» is counted while typing and may need more room for its own number.
+  const open = await columns();
+  expect(open).toHaveLength(closed.length);
+  for (const [i, c] of open.entries()) {
+    expect(Math.abs(c.left - closed[i]!.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(c.width - closed[i]!.width)).toBeLessThanOrEqual(1);
+  }
+  await input.fill("1 234 567,89");
+  await expect(input).toHaveValue("1 234 567,89");
+  const size = await input.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+  expect(size.scroll).toBeLessThanOrEqual(size.client);
+  await expect(row.locator(".ws-field-box")).toContainText("€");
+  const overflow = await table.evaluate((el) => {
+    const card = el.closest("section")!;
+    return card.scrollWidth - card.clientWidth;
+  });
+  expect(overflow).toBeLessThanOrEqual(0);
+  await input.press("Escape");
+  await expect(row.getByRole("textbox")).toHaveCount(0);
 });

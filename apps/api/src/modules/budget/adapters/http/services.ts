@@ -100,10 +100,25 @@ export function budgetReads(options: {
     async amounts(householdId, accountIds, period, currency, since, until, opts) {
       const { from, to } = periodDays(period);
       const last = until !== undefined && until < to ? until : to;
-      return counted(householdId, accountIds, from, last, currency, since, opts?.withoutGoalSpends === true);
+      return counted(
+        householdId,
+        accountIds,
+        from,
+        last,
+        currency,
+        (date) => since === undefined || date >= since,
+        opts?.withoutGoalSpends === true,
+      );
     },
-    window: (householdId, accountIds, from, to, currency) =>
-      counted(householdId, accountIds, from, to, currency),
+    window: (householdId, accountIds, from, to, currency, uncounted = []) =>
+      counted(
+        householdId,
+        accountIds,
+        from,
+        to,
+        currency,
+        (date) => !uncounted.some((w) => date >= w.from && date <= w.to),
+      ),
     async loanInterest(householdId, accountIds, period, currency, since) {
       const byLoan = new Map<string, Money>();
       if (!options.loanInterest) return byLoan;
@@ -139,7 +154,7 @@ export function budgetReads(options: {
   /**
    * The amounts of the dates `from`–`to` (a month, or BUD-06's window of months): a share «На кілька місяців» counts in
    * its month when the 1st of it is in the dates, every other amount by its date. FR 14: a proportional first period
-   * counts from `since` (a share — the whole month's).
+   * counts from its first day — `counts` says which days do (a share — the whole month's).
    */
   async function counted(
     householdId: string,
@@ -147,11 +162,11 @@ export function budgetReads(options: {
     from: string,
     to: string,
     currency: string,
-    since?: string,
+    counts: (date: string) => boolean,
     withoutGoalSpends = false,
   ) {
     let rows = (await options.transactions.inPeriod(householdId, accountIds, from, to)).filter(
-      (r) => since === undefined || r.date >= since || r.parts?.some((p) => p.month !== null),
+      (r) => counts(r.date) || r.parts?.some((p) => p.month !== null),
     );
     // FR 12: a proposed pair into a «Кредит» account is not spending before the confirmation, as in «Грошовий потік».
     if (options.pendingLoanPayments && rows.length > 0) {
@@ -195,9 +210,7 @@ export function budgetReads(options: {
       else
         for (const p of r.parts)
           // A share «На кілька місяців» counts in its month; a part of a split by categories on the date.
-          if (
-            p.month !== null ? inDates(p.month) : inDates(r.date) && (since === undefined || r.date >= since)
-          )
+          if (p.month !== null ? inDates(p.month) : inDates(r.date) && counts(r.date))
             counted.push({
               categoryId: p.categoryId,
               amount: p.amount,
@@ -217,7 +230,7 @@ export function budgetReads(options: {
     if (options.loanInterest) {
       const budgetAccounts = new Set(accountIds);
       for (const l of await options.loanInterest.spending(householdId, from, to))
-        if (l.calculated && budgetAccounts.has(l.accountId) && (since === undefined || l.date >= since))
+        if (l.calculated && budgetAccounts.has(l.accountId) && counts(l.date))
           counted.push({
             categoryId: l.categoryId,
             amount: l.amount,

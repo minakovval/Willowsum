@@ -29,7 +29,7 @@ test("DS-24@ui-base FR 1: the anchor and end dates of «Додати вручн�
   );
   await page.goto("/#/planning/recurring/new");
   await expect(page.locator('input[type="date"]')).toHaveCount(0);
-  const anchor = page.getByRole("textbox", { name: /^Дата прив’язки/ });
+  const anchor = page.getByRole("textbox", { name: /^Рахувати списання від/ });
   await expect(page.locator(".ws-date-frame", { hasText: "сьогодні" })).toHaveCount(1);
   await page.getByRole("textbox", { name: /^Дата завершення/ }).click();
   const calendar = page.getByRole("dialog", { name: "Оберіть дату" });
@@ -146,7 +146,7 @@ test("DS-24@ui-base FR 1: the date triggers of the filter popup, the recurring f
     const accounts = form.getByLabel("Рахунок");
     const value = await accounts.locator("option", { hasText: LONG_ACCOUNT }).getAttribute("value");
     await accounts.selectOption(value!);
-    await expect(p.getByRole("textbox", { name: /^Дата прив’язки/ })).toBeVisible();
+    await expect(p.getByRole("textbox", { name: /^Рахувати списання від/ })).toBeVisible();
     await p.getByRole("textbox", { name: /^Дата завершення/ }).click();
     await p
       .getByRole("dialog", { name: "Оберіть дату" })

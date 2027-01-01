@@ -681,8 +681,15 @@
   justify-content: flex-end;
   min-inline-size: 0;
 }
+/* The field shows «1 234 567,89» with its currency in full. */
 .bud-limit-main .ws-field {
-  inline-size: calc(var(--ws-space-8) * 2);
+  inline-size: calc(var(--ws-space-8) * 2 + var(--ws-space-7));
+}
+/* From 1280 px every row keeps the room of the open field, so no column moves when one opens; narrower, the 8-column card has no room to spare. */
+@media (min-width: 80rem) {
+  .bud-limit-main {
+    min-inline-size: calc(var(--ws-space-8) * 2 + var(--ws-space-7));
+  }
 }
 .bud-limit-cell .ws-card-filter-reset {
   white-space: nowrap;
@@ -855,30 +862,6 @@
 .bud-income-total.bud-card-total {
   padding-block-start: var(--ws-space-3);
   font-weight: 600;
-}
-
-/* The card fills its region by flex, not by a percentage: the region's height may come from `min-block-size` alone. */
-[data-design="v2"] .plan-region.ws-card:has(> .bud-card > .bud-card-total) {
-  display: flex;
-  flex-direction: column;
-}
-
-[data-design="v2"] .plan-region.ws-card > .bud-card:has(> .bud-card-total) {
-  display: flex;
-  flex: 1 0 auto;
-  flex-direction: column;
-}
-
-[data-design="v2"] .bud-card > .bud-card-total {
-  margin-block-start: auto;
-}
-
-/* While «Регулярні платежі» is expanded, the cards beside it keep the height of the closed row. */
-@media (min-width: 64rem) {
-  .plan-grid[data-bud-cards="expanded"] > :is([data-plan-region="spendable"], [data-plan-region="income"]) {
-    align-self: start;
-    min-block-size: var(--bud-cards-height);
-  }
 }
 
 /* UX-09@PoC item 3: the control row of a tab of «Бюджет» sits under the tab row (layout only). */

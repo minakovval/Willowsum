@@ -119,7 +119,7 @@ const BUDGET = {
   },
 };
 
-function openBudget(over: Parameters<typeof fakeApi>[0] = {}) {
+function openBudget(over: Parameters<typeof fakeApi>[0] = {}, hash = "#/planning/budget") {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-18T10:00:00Z"));
   const api = fakeApi({
@@ -132,7 +132,7 @@ function openBudget(over: Parameters<typeof fakeApi>[0] = {}) {
     },
     ...over,
   });
-  renderAt("#/planning/budget", api.client);
+  renderAt(hash, api.client);
   return api;
 }
 
@@ -293,6 +293,58 @@ describe("DS-01@poc «Бюджет»: the cards of the top row", () => {
     openBudget({ "GET /v1/budget/periods/2026-11": () => new Promise<Reply>(() => {}) });
     await waitFor(() => expect(card("income").querySelector(".ws-skeleton")).not.toBeNull());
     expect(card("recurring").querySelector(".ws-skeleton")).not.toBeNull();
+  });
+});
+
+describe("GRID-04@poc «Бюджет»: the column of cards in a future and a past month", () => {
+  const stacked = () =>
+    [...document.querySelectorAll("[data-plan-region='side'] > [data-plan-region]")].map((e) =>
+      e.getAttribute("data-plan-region"),
+    );
+  const items = { from: "2026-12-01", to: "2026-12-31", items: [] };
+
+  it("GRID-04@poc FR 1: a future month has «Дохід» and «Регулярні платежі» only, and no empty card", async () => {
+    openBudget(
+      {
+        "GET /v1/budget/periods/2026-12": {
+          status: 200,
+          body: period({ period: "2026-12", mode: "future", incomeActual: null }),
+        },
+        "GET /v1/recurring/months/2026-12": { status: 200, body: { month: "2026-12", ...items } },
+      },
+      "#/planning/budget?period=2026-12",
+    );
+    await screen.findByRole("table");
+    // «Можна витратити» is the current month's: its slot stays empty and is not drawn, so no empty card stands there.
+    expect(stacked()).toEqual(["spendable", "income", "recurring"]);
+    expect(card("spendable").getAttribute("data-empty")).toBe("true");
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "planning.css"), "utf8").replace(
+      /\s+/g,
+      " ",
+    );
+    expect(css).toContain(
+      '.plan-grid[data-plan-page="budget"] .plan-stack > [data-empty] { display: none; }',
+    );
+    expect(card("categories").className).toContain("plan-span-8");
+    // The banner of the plan spans the page, so the tops of the two columns stay on one line.
+    expect(card("notes").className).toContain("plan-span-12");
+    expect(card("notes").textContent).toContain("Це план на грудень");
+    expect(card("categories").textContent).not.toContain("Це план на грудень");
+  });
+
+  it("GRID-04@poc FR 1: a past month keeps its summary on 12 and the categories on 12, with no column of cards", async () => {
+    openBudget(
+      {
+        "GET /v1/budget/periods/2026-10": {
+          status: 200,
+          body: period({ period: "2026-10", mode: "past" }),
+        },
+      },
+      "#/planning/budget?period=2026-10",
+    );
+    await screen.findByRole("table");
+    expect(card("side")).toBeNull();
+    expect(card("categories").className).toContain("plan-span-12");
   });
 });
 

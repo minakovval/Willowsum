@@ -17,6 +17,7 @@ export const BECAUSE = [
   "cell-does-not-read",
   "balance-chain",
   "chain-breaks",
+  "printed-rate",
   "opening-closing-balance",
   "printed-total",
   "date-order",
