@@ -85,3 +85,10 @@ export {
   type LoanCharge,
   type LoanInflow,
 } from "./calendar.ts";
+export {
+  editPayment,
+  termsSince,
+  type EditablePayment,
+  type PaymentEdit,
+  type PaymentTerms,
+} from "./edit.ts";

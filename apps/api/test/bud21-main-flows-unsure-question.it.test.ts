@@ -340,6 +340,17 @@ describe("BUD-21@main-flows FR 13: the question under a row of «До розбо
     expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(404);
   });
 
+  it("BUD-21@main-flows FR 13: a merchant whose own rule says «містить» has a rule already — no question", async () => {
+    const space = await newSpace();
+    const { id } = await unsure(space);
+    const made = await call(space, "POST", "/v1/category-rules", {
+      conditions: [{ field: "merchant", operator: "contains", value: "Rozetka" }],
+      categoryId: await category(space, "Дім"),
+    });
+    expect(made.statusCode, made.body).toBe(201);
+    expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(404);
+  });
+
   it("BUD-21@main-flows FR 13: the question is only in «До розбору» — the transaction itself and the counter carry none", async () => {
     const space = await newSpace();
     const { id } = await unsure(space);

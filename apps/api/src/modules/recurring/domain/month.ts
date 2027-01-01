@@ -103,10 +103,14 @@ export function chargesBetween(
   const tracked = new Map(tracking.charges.map((c) => [c.dueOn, c]));
   const covered = tracking.charges.reduce((last, c) => (c.dueOn > last ? c.dueOn : last), "");
   const end = payment.endDate !== null && payment.endDate < to ? payment.endDate : to;
+  // FR 23: the tracked charges of former terms are on their own dates; the schedule only adds the later ones.
+  const dates = new Set(tracking.charges.flatMap((c) => (c.dueOn >= from && c.dueOn <= to ? [c.dueOn] : [])));
+  for (const d of scheduleBetween(payment.anchorDate, payment.frequency, from, end))
+    if (d > covered) dates.add(d);
   const out: RangeCharge[] = [];
-  for (const dueOn of scheduleBetween(payment.anchorDate, payment.frequency, from, end)) {
+  for (const dueOn of [...dates].sort()) {
     const c = tracked.get(dueOn);
-    if (!c && (dueOn <= covered || dueOn <= today || heldOn(tracking.holds, dueOn))) continue;
+    if (!c && (dueOn <= today || heldOn(tracking.holds, dueOn))) continue;
     if (
       pause &&
       (pause.until === null || dueOn <= pause.until) &&
@@ -115,8 +119,8 @@ export function chargesBetween(
       continue;
     out.push({
       paymentId: payment.id,
-      type: payment.type,
-      categoryId: payment.categoryId,
+      type: c?.former?.type ?? payment.type,
+      categoryId: c?.former ? c.former.categoryId : payment.categoryId,
       dueOn,
       expected: c?.expected ?? tracking.expected,
       status: c?.status ?? "expected",
@@ -149,8 +153,8 @@ export function chargesOfFinishedMonth(
     .filter((c) => c.dueOn.slice(0, 7) === month)
     .map((c) => ({
       paymentId: payment.id,
-      type: payment.type,
-      categoryId: payment.categoryId,
+      type: c.former?.type ?? payment.type,
+      categoryId: c.former ? c.former.categoryId : payment.categoryId,
       dueOn: c.dueOn,
       expected: c.expected,
       status: c.status,

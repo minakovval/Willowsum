@@ -77,6 +77,9 @@ test("регулярний платіж: «Спортзал» 40,00 € щомі
     await main.getByRole("button", { name: "Зберегти" }).click();
   });
 
+  // 1-based positions of the two columns, read once from the table's header.
+  let [last, next] = [0, 0];
+
   await test.step("FR 7, 9: «Усі платежі», календар і «Найближчі» — «Спортзал» 40,00 €, «Очікується»", async () => {
     await expect(page.getByRole("heading", { name: "Регулярні платежі", level: 1 })).toBeVisible();
     await expect(page.getByText("Регулярних платежів ще немає")).toHaveCount(0);
@@ -84,8 +87,17 @@ test("регулярний платіж: «Спортзал» 40,00 € щомі
     await expect(row).toContainText("щомісяця");
     await expect(row).toContainText("Зарплатний");
     await expect(row).toContainText("40,00 €");
-    await expect(row).toContainText("Очікується");
-    await expect(page.getByRole("gridcell", { name: /Спортзал 40,00 € Статус: Очікується/ })).toHaveCount(1);
+    // No «−» and «Очікується» in «Останнє списання» are the old wording; both go once BUD-07 FR 9 is on main.
+    const headers = await page.getByRole("table").getByRole("columnheader").allTextContents();
+    [last, next] = ["Останнє списання", "Наступне"].map(
+      (name) => headers.findIndex((h) => h.trim() === name) + 1,
+    );
+    expect(Math.min(last, next)).toBeGreaterThan(0);
+    const dueCells = row.locator(`:scope > :nth-child(${last}), :scope > :nth-child(${next})`);
+    await expect(dueCells.filter({ hasText: "Очікується" })).toHaveCount(1);
+    await expect(page.getByRole("gridcell", { name: /Спортзал −?40,00 € Статус: Очікується/ })).toHaveCount(
+      1,
+    );
     await expect(page.getByRole("region", { name: "Найближчі" })).toContainText("Спортзал");
   });
 
@@ -100,8 +112,11 @@ test("регулярний платіж: «Спортзал» 40,00 € щомі
   await test.step("FR 8, 9: списання зіставлено з транзакцією — «✓ Сплачено <дата>», прострочених немає", async () => {
     await openPlanningPage(page, "Регулярні платежі");
     const row = page.getByRole("table").getByRole("row", { name: /Спортзал/ });
-    await expect(row).toContainText(/✓\s*Сплачено\s\d{1,2}\s\S+/);
-    await expect(row).not.toContainText("Очікується");
+    await expect(row.locator(`:scope > :nth-child(${last})`)).toContainText(/✓\s*Сплачено\s\d{1,2}\s\S+/);
+    // Only the next charge may be expected.
+    await expect(
+      row.locator(`:scope > :not(:nth-child(${next}))`).filter({ hasText: "Очікується" }),
+    ).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Підсумок" })).toContainText(
       // The old or the new wording; the old alternative goes away once the renames are on main.
       /Прострочених списань немає\.|Прострочених платежів немає\./,
