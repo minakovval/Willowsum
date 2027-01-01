@@ -48,6 +48,7 @@ import {
   existingAccountOf,
   ApplyUnsupported,
   BALANCE_CHOICES,
+  balanceStates,
   decide,
   eventRowsOf,
   reissuedOf,
@@ -1322,6 +1323,8 @@ export const importBatchReadinessRoute = defineRoute({
           balance: z.enum(BALANCE_CHOICES).nullable(),
           /** IMP-17 FR 2: of a file whose balance differs, answered or not, the choices a decision is taken with. */
           balanceChoices: z.array(z.enum(BALANCE_CHOICES)).optional(),
+          /** IMP-17@engine: operations seem to be missing, so nothing was asked: what the server does with the balance. */
+          balanceAuto: z.enum(["update", "keep", "keep-newer"]).optional(),
           /** IMP-05@main-flows FR 6: what the system answered because no person did, by kind (no question blocks). */
           system: z.object({
             reading: z.number().int(),
@@ -1365,6 +1368,14 @@ export const importBatchReadinessRoute = defineRoute({
       }),
     );
     const history = new Map(r.reviews.map((v) => [v.batchFileId, v.history]));
+    // IMP-17@engine: asked of the accounts module outside this module's transaction, only for files that need it.
+    const accounts = importSessionsServices(ctx).apply?.cleanup?.accounts;
+    const states = await balanceStates(
+      r.files,
+      accounts &&
+        ((accountId, currency) => accounts.statementState(ctx.principal.householdId, accountId, currency)),
+    );
+    const files = states.size === 0 ? r.files : r.knowing(states).files;
     return {
       ready: r.ready && stale.size === 0,
       ...(stale.size > 0
@@ -1378,9 +1389,10 @@ export const importBatchReadinessRoute = defineRoute({
         : {}),
       refusals: r.refusals.map(presentRefusal),
       codes: r.refusals.map((x) => x.code),
-      files: r.files.map((f) => ({
+      files: files.map((f) => ({
         fileId: f.fileId,
         balance: f.balance,
+        ...(f.balanceAuto ? { balanceAuto: f.balanceAuto } : {}),
         ...(f.balanceChoices ? { balanceChoices: [...f.balanceChoices] } : {}),
         system: f.system ?? { reading: 0, "date-order": 0, sign: 0, flag: 0 },
         openFlags: [...(f.openFlags ?? [])],
@@ -2286,6 +2298,8 @@ export const applyImportBatchRoute = defineRoute({
                 // Issue #1653 item 2: the figure now, kept with the batch before it is set (the cancel puts it back).
                 ...(apply.cleanup
                   ? {
+                      statementState: (accountId: string, currency: string) =>
+                        apply.cleanup!.accounts.statementState(householdId, accountId, currency),
                       openingBalanceOf: (accountId: string, currency: string) =>
                         apply.cleanup!.accounts.openingBalanceOf(householdId, accountId, currency),
                     }

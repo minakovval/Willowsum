@@ -2620,6 +2620,20 @@ a.ws-ring:focus-visible {
   font-weight: var(--ws-text-action-weight);
 }
 
+/*
+ * The row is wider than the content by the focus room on each side (negative margin); the divider stays on the row's
+ * border but is painted only across the content.
+ */
+[data-design="v2"] :is(.ws-tabs, .ws-page-tabs) {
+  border-image: linear-gradient(
+      to right,
+      transparent var(--ws-space-1),
+      var(--ws-line) var(--ws-space-1) calc(100% - var(--ws-space-1)),
+      transparent 0
+    )
+    0 0 1;
+}
+
 [data-design="v2"] .ws-tabs::after {
   content: "";
   position: absolute;
@@ -8089,6 +8103,15 @@ button.ws-calendar-title:focus-visible,
 
 .ws-saved-views .ws-menu-root {
   width: auto;
+}
+
+/* Beside «Фільтри» in the one toolbar row: the row holds the space under it, a narrow row wraps. */
+.ws-toolbar-start:has(> .ws-saved-views) {
+  flex-wrap: wrap;
+}
+
+.ws-toolbar-start > .ws-saved-views {
+  margin-block-end: 0;
 }
 
 .ws-datalist > .ws-banner {

@@ -43,6 +43,8 @@ let app: ReturnType<typeof buildServer>;
 const off = new Set<string>();
 let placesDir: string;
 const isEnabled = async (_householdId: string, flag: string) => !off.has(flag);
+const MADRID = 1304 * 3600 + 1762;
+const VALENCIA = 1294 * 3600 + 1796;
 
 interface Space {
   readonly accountId: string;
@@ -184,6 +186,12 @@ beforeAll(async () => {
   placesDir = mkdtempSync(path.join(tmpdir(), "ws-places-button-"));
   await writePlacesBase(placesDir, {
     PL: { "Zielony Koszyk": ["cafes"], "Pietruszka Bis": ["cafes", "groceries"] },
+    ES: {
+      "Tylko Rynek": [
+        ["cafes", MADRID],
+        ["groceries", VALENCIA],
+      ],
+    },
   });
   app = testServer(db, {
     flags: { ...base, isEnabled },
@@ -300,5 +308,21 @@ describe("BUD-14@main-flows FR 11: the base of places for transactions already i
 
     expect(await undo(space, started.id)).toMatchObject({ undo: { restored: 3, notRestored: 0 } });
     expect(await categoryOf(space, first)).toMatchObject({ categoryId: null, source: "none" });
+  });
+
+  it("BUD-14@main-flows FR 11, AC27: a row with no city takes the city of the same account's expenses around it", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const elsewhere = await createAccount(space, "Інший синтетичний рахунок");
+    const cafes = await category(space, "Кафе і ресторани");
+    await imported(space, account, "Sklep Inny MADRID ES", { mcc: "5999" });
+    await imported(space, elsewhere, "Sklep Obcy VALENCIA ES", { mcc: "5999" });
+    const bare = await imported(space, account, "Tylko Rynek");
+
+    const started = await applyAll(space);
+    expect(await categoryOf(space, bare)).toMatchObject({ categoryId: cafes, source: "dictionary" });
+
+    await undo(space, started.id);
+    expect(await categoryOf(space, bare)).toMatchObject({ categoryId: null, source: "none" });
   });
 });

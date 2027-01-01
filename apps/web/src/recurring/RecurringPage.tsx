@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { newIdempotencyKey } from "@willowsum/api-contract";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
 import {
@@ -14,7 +14,7 @@ import {
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { failureOf } from "../auth/failure.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
-import { childPath, RECURRING } from "../routing/routes.ts";
+import { childPath, RECURRING, recurringEditPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import {
@@ -30,6 +30,7 @@ import { PlanGrid, PlanRegion } from "../planning/PlanGrid.tsx";
 import { RecurringCalendar } from "./Calendar.tsx";
 import { RecurringSkeleton } from "./RecurringSkeleton.tsx";
 import { LoadError } from "./LoadError.tsx";
+import { takeNotice } from "./notice.ts";
 import { Nearest, Summary } from "./Summary.tsx";
 import { AmountChange, ChargeStatus } from "./status.tsx";
 import { counted, dayWithYear, expectedText, FREQUENCY_KEYS, monthTitle, shortDate } from "./format.ts";
@@ -58,6 +59,11 @@ function RecurringPageBody({ today }: { today: string }) {
   useDocumentTitle(title);
   const { result, reload } = useLoad(loadRecurring);
   const [notice, setNotice] = useState<string | null>(null);
+  // Said after mount, so a screen reader hears it: what «Змінити платіж» saved (FR 23).
+  useEffect(() => {
+    const message = takeNotice();
+    if (message !== null) queueMicrotask(() => setNotice(message));
+  }, []);
   // Kept here: a decision reads the page again, and the list the user opened stays open.
   const [allHistory, setAllHistory] = useState(false);
   const showAll = () => setAllHistory(true);
@@ -549,6 +555,14 @@ function PaymentActions({
     const o = await call;
     onDecided(o.ok ? done : `${t("recurring.action.error")} ${t(failureOf(o).key)}`);
   };
+  // FR 23: offered on every payment, a paused or cancelled one too, and first.
+  items.push({
+    id: "edit",
+    label: t("recurring.action.edit"),
+    ariaLabel: t("recurring.action.edit.named", { name: p.name }),
+    icon: "edit",
+    onSelect: () => window.location.assign(hrefFor(recurringEditPath(p.id))),
+  });
   for (const charge of overdue)
     items.push({
       id: `skip-${charge.dueOn}`,
@@ -601,7 +615,7 @@ function PaymentActions({
     setCancelling(false);
     onDecided(t("recurring.notice.cancelled", { name: p.name }));
   };
-  return items.length > 0 ? (
+  return (
     <>
       <RowActions items={items} alwaysVisible />
       <ConfirmDialog
@@ -625,5 +639,5 @@ function PaymentActions({
         onConfirm={() => void markCancelled()}
       />
     </>
-  ) : null;
+  );
 }

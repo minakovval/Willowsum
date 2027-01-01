@@ -365,14 +365,21 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
       plain(b.querySelector("th[scope='colgroup']")?.textContent),
     );
     expect(groups).toEqual(["Підписки · 2", "Інші платежі · 1", "Доходи · 1"]);
-    expect(cells(rowOf("^YouTube"))).toEqual(["щомісяця", "18 лист.", "Кредитна ··9021", "−17,99 €", "", ""]);
+    expect(cells(rowOf("^YouTube"))).toEqual([
+      "щомісяця",
+      "18 лист.",
+      "Кредитна ··9021",
+      "−17,99 €",
+      "",
+      "Змінити",
+    ]);
     expect(cells(rowOf("^Квартплата"))).toEqual([
       "щомісяця",
       "28 лист.",
       "Поточний ··4417",
       "≈ −90,00 €",
       "",
-      "",
+      "Змінити",
     ]);
     expect(cells(rowOf("^Зарплата"))).toEqual([
       "щомісяця",
@@ -380,7 +387,7 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
       "Поточний ··4417",
       "+3 400,00 €",
       "",
-      "",
+      "Змінити",
     ]);
     expect(screen.getByRole("link", { name: "Додати вручну" }).getAttribute("href")).toBe(FORM);
   });
@@ -397,7 +404,7 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
       "Рахунок не вказано",
       "−17,99 €",
       "",
-      "",
+      "Змінити",
     ]);
     expect(plain(rowOf("^YouTube").textContent)).toContain("Без категорії");
   });

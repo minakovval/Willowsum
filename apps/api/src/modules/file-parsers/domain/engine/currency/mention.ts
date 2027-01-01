@@ -16,8 +16,11 @@ export interface Mention {
   readonly shared: readonly (readonly string[])[];
 }
 
-/** `cell`: a whole currency cell or the text beside a number; `header`: a column name; `line`: a line above a table. */
-export type MentionPlace = "cell" | "header" | "line";
+/**
+ * `cell`: a whole currency cell or the text beside a number; `header`: a column name; `line`: a line above a table;
+ * `order`: a line or a sheet name read only to order choices, so a name counts wherever it stands (never a proof).
+ */
+export type MentionPlace = "cell" | "header" | "line" | "order";
 
 const NONE: Mention = Object.freeze({ codes: [], shared: [] });
 
@@ -107,7 +110,7 @@ export function mentionOf(text: string, place: MentionPlace): Mention {
       const candidates = SHARED.get(name);
       if (!code && !candidates) continue;
       if (candidates) shared.push(candidates);
-      else if (place === "header" || expected(i, i + size - 1)) codes.add(code!);
+      else if (place === "header" || place === "order" || expected(i, i + size - 1)) codes.add(code!);
       i += size - 1;
       break;
     }

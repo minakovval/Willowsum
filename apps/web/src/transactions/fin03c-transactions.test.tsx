@@ -1241,3 +1241,39 @@ describe("BUD-21@main-flows AC19: «Транзакції» after a table with a 
     expect(screen.queryByText("з історії")).toBeNull();
   });
 });
+
+describe("FIN-03@poc FR 13, guide 3.6: the totals say for which period and accounts", () => {
+  const scope = () => plain(document.querySelector(".tx-totals-scope")!.textContent);
+  // The fake list answers a filtered request with the same rows: only the words of the filter are under test.
+  const show = async (hash = "#/money/transactions") => {
+    const h = handlers(ALL, {
+      "GET /v1/transactions": (call: Call, url: URL) => {
+        if (!url.searchParams.get("filter")?.startsWith("search.")) url.searchParams.delete("filter");
+        return listReply(ALL)(call, url);
+      },
+    });
+    renderAt(hash, fakeApi(h).client);
+    await loaded();
+  };
+
+  it("FIN-03@poc FR 13: without filters — «за весь час» and «усі рахунки»", async () => {
+    await show();
+    expect(scope()).toBe("Підсумки за весь час · усі рахунки");
+  });
+
+  it("FIN-03@poc FR 13: an account filter names the account", async () => {
+    await show(`#/money/transactions?account=${ACC}`);
+    await waitFor(() => expect(scope()).toMatch(/^Підсумки за весь час · рахунок: Поточний/));
+  });
+
+  it("FIN-03@poc FR 13: a period filter names its dates", async () => {
+    await show("#/money/transactions?from=2026-10-01&to=2026-10-31");
+    await waitFor(() => expect(scope()).toBe("Підсумки за 1–31 жовт. 2026 · усі рахунки"));
+  });
+
+  it("FIN-03@poc FR 13: a search — the totals are said to be for the found records only", async () => {
+    await show();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Мерчант 3" } });
+    await waitFor(() => expect(scope()).toBe("Підсумки за весь час · усі рахунки · лише знайдені записи"));
+  });
+});

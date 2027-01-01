@@ -138,6 +138,8 @@ export interface ChecksumQuestion extends Base {
   readonly selected: BalanceChoice | null;
   readonly difference: string | null;
   readonly choices: readonly BalanceChoice[];
+  /** IMP-17@engine: nothing is asked — the server says what the account's balance gets; null: the person chooses. */
+  readonly auto: NonNullable<Readiness["files"][number]["balanceAuto"]> | null;
 }
 /** The rows of a file read by the new engine that the person is asked to look at. */
 export interface LookedQuestion extends Base {
@@ -315,6 +317,7 @@ export function questionsOf(
         difference: sum.difference ?? null,
         // «keep» is the one choice every mismatch takes.
         choices: plan?.balanceChoices ?? waiting?.choices ?? ["keep"],
+        auto: plan?.balanceAuto ?? null,
       });
     }
     // ENG-07@engine FR 14: the rows of a settled reading wait to be looked at; with a sum that does not add up the

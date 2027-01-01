@@ -5,8 +5,10 @@ export {
   idsOfCounterparties,
   ruleCandidates,
   ruleInputsOf,
+  expensesAround,
   tableTransferIds,
   type RuleInput,
+  type NearbyExpense,
 } from "./db/rule-inputs.ts";
 export {
   importCandidates,

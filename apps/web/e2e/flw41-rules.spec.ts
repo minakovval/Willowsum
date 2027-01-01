@@ -168,12 +168,14 @@ test("FLW-41@poc AC2, FLW-41@poc FR 7: a category set by hand stays, and the res
   for (const id of manualIds) expect((await categoryOf(id)).categoryId).toBe(cafes);
 });
 
-test("FLW-41@poc FR 8: the page lists the rule with its place and the buttons «Вище» and «Нижче»", async () => {
+test("FLW-41@poc FR 8: the page lists the rule with its place and «Вище» and «Нижче» in its «Ще дії»", async () => {
   await p.goto("/#/money/transactions/rules");
   const row = p.locator("tbody tr").first();
   await expect(row).toContainText("Опис містить «SILPO»");
-  await expect(row.getByRole("button", { name: "Вище" })).toBeVisible();
-  await expect(row.getByRole("button", { name: "Нижче" })).toBeVisible();
+  await row.getByRole("button", { name: "Ще дії" }).click();
+  await expect(p.getByRole("menuitem", { name: "Вище" })).toBeVisible();
+  await expect(p.getByRole("menuitem", { name: "Нижче" })).toBeVisible();
+  await p.keyboard.press("Escape");
 });
 
 test("FLW-41@poc AC5: five days later «Відмінити» gives the previous values back", async () => {
@@ -211,7 +213,8 @@ test("FLW-41@poc AC4: of two rules that match, the one with the higher priority 
   await p.goto("/#/money/transactions/rules");
   await p.reload();
   const row = p.locator(`#rule-${second.id}`);
-  await row.getByRole("button", { name: "Вище" }).click();
+  await row.getByRole("button", { name: "Ще дії" }).click();
+  await p.getByRole("menuitem", { name: "Вище" }).click();
   // «SILPO» stands first, so the pair had the places 2 and 3: the second is now 2.
   await expect(p.locator(`#rule-${second.id} .rules-position`)).toHaveText("2");
   await expect(p.locator(`#rule-${first.id} .rules-position`)).toHaveText("3");

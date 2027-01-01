@@ -52,6 +52,8 @@ describe("BUD-14@main-flows AC21: what is never looked up", () => {
       "POS 77 ZIELONY KOSZYK",
     ]);
     expect(names("Zielony Koszyk", "-5", "Zielony Koszyk")).toEqual(["Zielony Koszyk"]);
+    // The base folds both to one name: asked once.
+    expect(names("ZIELONY KOSZYK", "-5", "Zielony Koszyk")).toEqual(["Zielony Koszyk"]);
   });
 
   const asked = (mcc: string | null, bankCategory: string | null = null) =>

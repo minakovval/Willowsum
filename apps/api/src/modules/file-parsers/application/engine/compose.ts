@@ -31,11 +31,8 @@ import {
   type FormatSigns,
   wordingOf,
   rowsOfTwoSums,
-  epochDay,
-  exists,
-  isoDate,
-  parseDate,
 } from "../../domain/engine/index.ts";
+import { currencyOrderOf, orderedFields, type ColumnsOfTable } from "./currency-order.ts";
 import { codeOf } from "./answers.ts";
 import { factsOf } from "./facts.ts";
 import { masked } from "./plain.ts";
@@ -326,8 +323,33 @@ export function compose(
     .filter((record) => !settled.has(record))
     .sort((a, b) => a - b);
 
+  const engineTables = statements.map((read) => tableOf(source, read, blockOf));
+  // ENG-05@engine FR 3: what each table shows of its currency orders its question; one order for the file, or none.
+  const orders: (readonly string[])[] = [];
+  // Looked up by record: a hostile file holds tens of thousands of tables.
+  const placeOf = new Map(tables.map((table, at) => [table.firstRecord, { found: table, at }]));
+  const openOfTables = statements.flatMap((read, at) => {
+    const own = openOf(read);
+    const { found, at: place } = placeOf.get(read.first)!;
+    const signs = source.signs?.(found);
+    const order = currencyOrderOf({
+      cells,
+      found,
+      table: engineTables[at] as ColumnsOfTable,
+      open: own,
+      around: beside[place]!.around,
+      sheet: sheets.findLast(({ start }) => start <= read.first)!.name,
+      ...(signs && { formatTexts: signs.formatTexts }),
+      chosen: chosenCurrency,
+      country: input.country ?? null,
+    });
+    if (order.length > 0) orders.push(order);
+    return orderedFields(own, order);
+  });
+  const currencyOrder = new Set(orders.map((order) => order.join())).size === 1 ? orders[0]! : null;
+
   const open: EngineOpenField[] = [
-    ...statements.flatMap((read) => openOf(read, source, input.uploadedOn)),
+    ...openOfTables,
     ...years
       .filter((year) => !confirmed.includes(year))
       .map((year) => oldYearOf(reads, asked, year, confirmed)),
@@ -337,7 +359,7 @@ export function compose(
   return {
     engineVersion: ENGINE_VERSION,
     refused,
-    tables: statements.map((read) => tableOf(source, read, blockOf)),
+    tables: engineTables,
     open,
     ...(accounts?.choices && {
       splitChoices: accounts.choices.includes("several") ? ["one", "several"] : ["one"],
@@ -361,6 +383,7 @@ export function compose(
       example: block.records[0] ?? block.waiting[0] ?? null,
     })),
     ...(unreadCurrency !== null && { unreadCurrency }),
+    ...(currencyOrder && { currencyOrder }),
     skippedSheets: skipped.map(({ name, reason }) => ({ name: masked(name), reason })),
     report: withUnplaced(
       source,
@@ -863,74 +886,21 @@ function directionAsked(result: SearchResult): readonly DirectionAsked[] {
   return [{ record, answers }];
 }
 
-/** Two neighbouring rows of one statement further apart than this, read in one year, are rows of two years. */
-const MAX_GAP_IN_ONE_YEAR_DAYS = 183;
-
-/**
- * The years dates without one may be of: the upload's and the one before, each only where it dates no row after the
- * upload. Rows that cross a new year are of no single year, also where only two dates of one row do. A column is read in
- * its decided order of day and month; while one is open, years are offered only where every order alive offers the same.
- */
-function yearsOffered(
-  cells: Source["cells"],
-  table: FoundTable,
-  result: SearchResult,
-  columns: readonly number[],
-  uploadedOn: string,
-): number[] {
-  const records = range(table.firstRecord, table.lastRecord + 1);
-  const uploaded = Number(uploadedOn.slice(0, 4));
-  const ruleOf = (column: number) => result.dates?.columns[result.dateColumns.indexOf(column)]?.rule;
-  // The question names no column whose order is still open, yet the year answered is the year of that one too.
-  const asked = result.dateColumns.filter((column) => columns.includes(column) || !ruleOf(column)?.value);
-  const read = asked.map((column) => {
-    const rule = ruleOf(column);
-    const dates = records.map((record) => {
-      const found = parseDate(cells[record]?.[column] ?? "")?.candidates.filter(({ year }) => year === null);
-      return found?.length ? found : null;
-    });
-    return { orders: rule?.value ? [rule.value] : (rule?.alive ?? []), dates };
-  });
-  const orders = [...new Set(read.flatMap((column) => column.orders))];
-  // One answer sets the order of every open column, so the columns are read together, each by its row.
-  const readings = orders.map((order) =>
-    read.map((column) => {
-      const own = column.orders.includes(order) ? order : column.orders[0];
-      // A cell that tells its own date, or the same one both ways, has no reading in the order of the column.
-      return column.dates.map((found) => found && (found.find((one) => one.order === own) ?? found[0]!));
-    }),
-  );
-  const fits = (reading: (typeof readings)[number], year: number): boolean => {
-    const dates = reading.flat().filter((date) => date !== null);
-    const months = new Set(dates.map(({ month }) => month));
-    if (months.has(12) && months.has(1)) return false;
-    if (!dates.every(({ month, day }) => exists(year, month, day))) return false;
-    const days = reading.map((column) =>
-      column.map((date) => date && epochDay(isoDate(year, date.month, date.day))),
-    );
-    const byRow = records.flatMap((_, row) => days.map((column) => column[row]!));
-    return [...days, byRow].every((line) => {
-      const told = line.filter((day) => day !== null);
-      return told.every(
-        (day, at) =>
-          day <= epochDay(uploadedOn) &&
-          (at === 0 || Math.abs(day - told[at - 1]!) <= MAX_GAP_IN_ONE_YEAR_DAYS),
-      );
-    });
-  };
-  const [first = [], ...others] = readings.map((reading) =>
-    [uploaded, uploaded - 1].filter((year) => fits(reading, year)),
-  );
-  return others.every((years) => years.join() === first.join()) ? first : [];
-}
+/** A row as one year dates it: the card of a variant shows the whole date. */
+const dateOnly = ({ record, date }: { readonly record: number; readonly date: string }) => ({
+  record,
+  date,
+  amount: null,
+  magnitude: null,
+  fee: null,
+  balance: null,
+  currency: null,
+  original: null,
+  marks: [],
+});
 
 /** The variants of a field the search shows no ready answers for. */
-function plainVariants(
-  table: number,
-  kept: EngineTableAnswers,
-  field: OpenField,
-  years: (columns: readonly number[]) => readonly number[],
-): EngineVariant[] {
+function plainVariants(table: number, kept: EngineTableAnswers, field: OpenField): EngineVariant[] {
   const give = (more: EngineTableAnswers): EngineVariant => ({
     answers: { tables: { [table]: { ...kept, ...more } } },
   });
@@ -943,7 +913,9 @@ function plainVariants(
       give({ recordClasses: [...(kept.recordClasses ?? []), { record: field.record, value }] }),
     );
   }
-  if (field.field === "year") return years(field.columns).map((year) => give({ year }));
+  if (field.field === "year") {
+    return field.offered.map(({ year, reads }) => ({ ...give({ year }), reads: reads.map(dateOnly) }));
+  }
   return [];
 }
 
@@ -965,7 +937,7 @@ const exampleOf = (field: OpenField): number | null => {
   return "records" in field ? (field.records[0] ?? null) : null;
 };
 
-function openOf(read: TableRead, source: Source, uploadedOn: string): EngineOpenField[] {
+function openOf(read: TableRead): EngineOpenField[] {
   const { first: table, owed, shown } = read;
   const kept = typedOnly(read.kept);
   const result = read.result as SearchResult;
@@ -996,15 +968,7 @@ function openOf(read: TableRead, source: Source, uploadedOn: string): EngineOpen
         table,
         variants: ready.length
           ? ready.map((variant) => variantOf(table, kept, variant))
-          : plainVariants(table, kept, field, (columns) =>
-              yearsOffered(
-                source.cells,
-                source.tables.find(({ firstRecord }) => firstRecord === table)!,
-                result,
-                columns,
-                uploadedOn,
-              ),
-            ),
+          : plainVariants(table, kept, field),
         example:
           exampleOf(field) ??
           own?.examples[0] ??

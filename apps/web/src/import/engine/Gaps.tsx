@@ -20,7 +20,16 @@ export const magnitude = (value: string) =>
   isDecimalText(value) ? new Decimal(value).abs().toFixed() : value;
 
 /** IMP-17@engine FR 4: each place as the two neighbouring rows, the oldest first, and what should stand there. */
-export function Gaps({ breaks, currency }: { breaks: Breaks; currency: string | null }) {
+export function Gaps({
+  breaks,
+  currency,
+  told = false,
+}: {
+  breaks: Breaks;
+  currency: string | null;
+  /** The card has already said what it means: no sentence of its own above the places. */
+  told?: boolean;
+}) {
   const { t, locale } = useI18n();
   const [all, setAll] = useState(false);
   const id = useId();
@@ -30,9 +39,11 @@ export function Gaps({ breaks, currency }: { breaks: Breaks; currency: string | 
   const hidden = breaks.pairs.length - shown.length;
   return (
     <>
-      <p className="imp-q-text">
-        {t(breaks.count === 1 ? "importCheck.pairs.text" : "importCheck.pairs.text.several")}
-      </p>
+      {told ? null : (
+        <p className="imp-q-text">
+          {t(breaks.count === 1 ? "importCheck.pairs.text" : "importCheck.pairs.text.several")}
+        </p>
+      )}
       {shown.map(({ before, after, expected, difference }, i) => {
         const caption = `${id}-${i}`;
         const row = (r: typeof before, off: boolean) => (

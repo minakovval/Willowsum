@@ -201,11 +201,8 @@ function FlowBody({ s, data, label, today }: { s: FlowState; data: FlowData; lab
       <section className="ws-card flow-kpis" aria-label={label}>
         <Kpi
           minor
-          title={
-            monthly
-              ? t("flow.kpi.period", { name: t("flow.kpi.income"), period: periodShort(s, label) })
-              : t("flow.kpi.income")
-          }
+          name={t("flow.kpi.income")}
+          period={label}
           value={money(totals.income)}
           hint={
             monthly && first && lastCounted
@@ -219,11 +216,8 @@ function FlowBody({ s, data, label, today }: { s: FlowState; data: FlowData; lab
         />
         <Kpi
           minor
-          title={
-            monthly
-              ? t("flow.kpi.period", { name: t("flow.kpi.expenses"), period: periodShort(s, label) })
-              : t("flow.kpi.expenses")
-          }
+          name={t("flow.kpi.expenses")}
+          period={label}
           value={money(totals.expenses)}
           hint={
             monthly && isNonZero(totals.fromGoals)
@@ -231,10 +225,16 @@ function FlowBody({ s, data, label, today }: { s: FlowState; data: FlowData; lab
               : undefined
           }
         />
-        <Kpi title={t("flow.kpi.net")} value={money(totals.netFlow)} about={t("flow.kpi.net.hint")} />
+        <Kpi
+          name={t("flow.kpi.net")}
+          period={label}
+          value={money(totals.netFlow)}
+          about={t("flow.kpi.net.hint")}
+        />
         <Kpi
           minor
-          title={t("flow.kpi.rate")}
+          name={t("flow.kpi.rate")}
+          period={label}
           value={rate(totals.savingsRate)}
           hint={
             totals.savingsRate === null
@@ -284,11 +284,9 @@ function FlowBody({ s, data, label, today }: { s: FlowState; data: FlowData; lab
   );
 }
 
-/** «Дохід · 2026», «Дохід · III квартал 2026»: the period after the name. */
-const periodShort = (_s: FlowState, label: string): string => label;
-
 function Kpi({
-  title,
+  name,
+  period,
   value,
   hint,
   about,
@@ -296,7 +294,9 @@ function Kpi({
 }: {
   /** Not the main figure of the strip: the net flow alone is large (owner 2026-12-31). */
   minor?: boolean | undefined;
-  title: string;
+  name: string;
+  /** Guide 3.6: every figure of the strip says its period, «Дохід · 2026». */
+  period: string;
   value: string;
   /** Data or a reason, visible; `about` is how the figure is calculated, behind the «i» (DS-01 FR 35). */
   hint?: string | undefined;
@@ -306,8 +306,9 @@ function Kpi({
   return (
     <div className="flow-kpi" data-minor={minor || undefined}>
       <span className="ws-muted ws-with-info">
-        {title}
-        {about ? <IconButton icon="info" label={t("info.about", { name: title })} tooltip={about} /> : null}
+        {/* guide 3.6: the period never splits («Травень» and «2025» stay on one line). */}
+        {t("flow.kpi.period", { name, period: period.replaceAll(" ", "\u00a0") })}
+        {about ? <IconButton icon="info" label={t("info.about", { name })} tooltip={about} /> : null}
       </span>
       <b className="flow-kpi-value ws-tabular">{value}</b>
       {hint ? <span className="ws-muted flow-kpi-hint">{hint}</span> : null}

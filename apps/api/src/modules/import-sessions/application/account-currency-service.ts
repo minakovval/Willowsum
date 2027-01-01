@@ -1,5 +1,5 @@
 import { Decimal } from "@willowsum/domain-kernel";
-import { headerCurrencyHints, type StatementEvent } from "../../file-parsers/index.ts";
+import { accountCurrencyHints, type StatementEvent } from "../../file-parsers/index.ts";
 import { accountBalanceOf, type AccountBalanceStatus } from "./account-balances.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import {
@@ -80,7 +80,7 @@ export async function currencyReadings(
       const read = currencyReadingOf(sealed, key, choiceAt(decisions, fileId, key), null);
       // ENG-05@engine FR 2, FR 3: a code in a sum column's name orders the choices of a currency nothing tells.
       const hints =
-        read.currencyBasis === "unknown" && sealed.engine ? headerCurrencyHints(sealed.engine) : [];
+        read.currencyBasis === "unknown" && sealed.engine ? accountCurrencyHints(sealed.engine) : [];
       out.set(row, hints.length > 0 ? { ...read, currencyHints: hints } : read);
     }
   }

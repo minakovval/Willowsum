@@ -86,6 +86,15 @@ function sectionsOf(code: string): Section[] | null {
   return sections;
 }
 
+/**
+ * The text a format shows beside a positive number, where it may name a currency (ENG-05@engine FR 3): `#,##0.00 "₴"`,
+ * `[$€-407]`, `[$UAH]`. Null for a broken code or one that shows no letter and no sign.
+ */
+export function textOfFormat(code: string): string | null {
+  const shown = sectionsOf(code)?.[0]?.text.replaceAll("\uE000", "1").trim();
+  return shown && /[\p{L}\p{Sc}]/u.test(shown) ? shown : null;
+}
+
 /** A sign of money; `S/` of the sol is one, not the «S» of «Soll». */
 const CURRENCY_SIGN = /(?:(?:US|AU|CA|NZ|HK|SG|NT|MX|R|C|A)(?=\$))?\p{Sc}|(?<!\p{L})S\/(?!\p{L})\.?/gu;
 const CURRENCY_CODES: ReadonlySet<string> = new Set(Intl.supportedValuesOf("currency"));

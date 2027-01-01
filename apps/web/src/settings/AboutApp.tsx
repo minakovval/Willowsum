@@ -30,6 +30,8 @@ export function AboutAppSection() {
       >
         <Button label={t("settings.about.copy")} onClick={copy} />
       </Row>
+      {/* The licences of the data ask to be named (GeoNames is CC BY 4.0). */}
+      <Row label={t("settings.row.placesData")} value={t("settings.row.placesDataValue")} />
       {/* The live region is always there, so a screen reader announces the text when it appears (#1477). */}
       <p className="settings-about-status" role="status">
         {state === "idle"

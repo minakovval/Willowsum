@@ -83,7 +83,7 @@ button.app-quiet-link {
 .debts-remaining,
 .debts-table,
 .debts-warning {
-  margin-block-end: var(--ws-space-4);
+  margin-block-end: var(--ws-space-5);
 }
 
 .debts-summary dl {
@@ -1660,6 +1660,14 @@ code {
   gap: var(--ws-space-2) var(--ws-space-3);
 }
 
+/* The owner's choice (2026-12-31, #2736): the names of the legend are plain captions, not capitals. */
+.rec-legend-group > .rec-label {
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
 .rec-summary-body {
   display: grid;
   gap: var(--ws-space-2);
@@ -1690,6 +1698,41 @@ code {
 
 .rec-form {
   max-width: calc(var(--ws-space-8) * 10);
+}
+
+/* BUD-07@PoC FR 23: the sentence, the refresh note and the version conflict of «Змінити платіж». */
+.rec-form-note {
+  margin: 0;
+}
+
+/* Kept in the accessibility tree while it has nothing to say, so what it says later is announced; no gap meanwhile. */
+.rec-form-refreshed:empty {
+  position: absolute;
+}
+
+.rec-form-conflict {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ws-space-2);
+}
+
+.rec-form-conflict p {
+  margin: 0;
+}
+
+.rec-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  min-width: 0;
+}
+
+.rec-form-saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-2);
 }
 
 .rec-loan-hint {

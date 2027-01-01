@@ -43,8 +43,8 @@ const TIME = new RegExp(
   String.raw`[ T](?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?(?: ?[AP]M)?${ZONE}$`,
   "i",
 );
-/** «2026 р.», the word «year» after a date. */
-const YEAR_WORD = / ?(?:р|г|r)\.$/;
+/** «2026 р.», the word «year» after a date; only after a digit: «15 бер.» and «15 Mar.» end in a month's name. */
+const YEAR_WORD = /(?<=\d) ?(?:р|г|r)\.$/;
 const COMPACT =
   /^(\d{4})(\d{2})(\d{2})(?:(?:[01]\d|2[0-3])[0-5]\d(?:[0-5]\d(?:\.\d{1,3})?)?(?:\[[^\]]{1,12}\])?)?$/;
 /** The last year of a closed era. Heisei stays open: old programs still print it after 2019. */

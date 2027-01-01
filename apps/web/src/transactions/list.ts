@@ -219,6 +219,8 @@ export async function loadPage(api: ApiClient, view: ListView): Promise<Loaded<L
  */
 export function useTransactionsPage(view: ListView): {
   state: Loaded<ListPage>;
+  /** The search and filters the shown answer was read with (the totals are said for these, not for ones on the way). */
+  asked: Pick<ListView, "search" | "filters">;
   refreshing: boolean;
   retry: () => void;
   /** Reads the page again keeping the shown one on screen (after a bulk action changed its records). */
@@ -229,14 +231,15 @@ export function useTransactionsPage(view: ListView): {
   const { page, pageSize, sort, search, filters } = view;
   // The answer remembers what it answers: while it is not the current view's, the next page is on its way.
   const key = JSON.stringify([page, pageSize, sort.column, sort.direction, search, filters, attempt]);
-  const [answer, setAnswer] = useState<{ key: string; state: Loaded<ListPage> }>({
-    key: "",
-    state: { kind: "loading" },
-  });
+  const [answer, setAnswer] = useState<{
+    key: string;
+    asked: Pick<ListView, "search" | "filters">;
+    state: Loaded<ListPage>;
+  }>({ key: "", asked: { search, filters }, state: { kind: "loading" } });
   useEffect(() => {
     let live = true;
     const settle = (state: Loaded<ListPage>) => {
-      if (live) setAnswer({ key, state });
+      if (live) setAnswer({ key, asked: { search, filters }, state });
     };
     loadPage(api, {
       page,
@@ -251,11 +254,11 @@ export function useTransactionsPage(view: ListView): {
     // `key` carries the view's parts and the attempt.
   }, [api, key]); // eslint-disable-line react-hooks/exhaustive-deps
   const retry = useCallback(() => {
-    setAnswer({ key: "", state: { kind: "loading" } });
+    setAnswer((a) => ({ ...a, key: "", state: { kind: "loading" } }));
     setAttempt((n) => n + 1);
   }, []);
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
-  return { state: answer.state, refreshing: answer.key !== key, retry, refresh };
+  return { state: answer.state, asked: answer.asked, refreshing: answer.key !== key, retry, refresh };
 }
 
 /** The numbers of the tabs: `null` until read or when the read failed — the tab then shows its name only. */

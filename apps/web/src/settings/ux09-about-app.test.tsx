@@ -61,3 +61,12 @@ describe("UX-09@poc FR 15: «Налаштування → Про застосу�
     await waitFor(() => expect(within(about).getByRole("status").textContent).toBe("Не вдалося скопіювати"));
   });
 });
+
+describe("BUD-14@main-flows: the sources of the data about places", () => {
+  it("BUD-14@main-flows AC28: «Про застосунок» names where the data about places and cities come from", async () => {
+    const about = await openSettings();
+    expect(within(about).getByText("Дані про заклади й міста").nextElementSibling!.textContent).toBe(
+      "Overture Maps Foundation, Foursquare OS Places, GeoNames (CC BY 4.0)",
+    );
+  });
+});

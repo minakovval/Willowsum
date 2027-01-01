@@ -10,6 +10,7 @@ import type {
   RoleSet,
   StateMeaning,
 } from "../../domain/engine/index.ts";
+import type { Looks } from "../../domain/engine/status/looks.ts";
 
 export interface EngineAccount {
   readonly id: string;
@@ -255,6 +256,8 @@ export interface EngineGroup {
   }[];
   /** IMP-17@engine FR 4, as `GroupStatus.breaks`; absent in an older sealed reading. */
   readonly breaks?: Breaks;
+  /** As `GroupStatus.looks`; absent in an older sealed reading. */
+  readonly looks?: Looks;
 }
 
 export interface EngineStatus {
@@ -277,6 +280,11 @@ export interface EngineReading {
   readonly blocks: readonly EngineBlock[];
   /** While no table shows a reading: the one currency their currency columns say the account is in. */
   readonly unreadCurrency?: string;
+  /**
+   * ENG-05@engine FR 3: the currencies the file shows by a sign, a name or a cell format, to be offered first. An order
+   * only, never a proof; absent where it shows none or shows two, and in an older sealed reading.
+   */
+  readonly currencyOrder?: readonly string[];
   /** ENG-08@engine FR 4: what may be answered about a sign of several accounts, answered or not. */
   readonly splitChoices?: readonly ("one" | "several")[];
   readonly skippedSheets: readonly { readonly name: string; readonly reason: string }[];

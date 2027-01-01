@@ -35,7 +35,8 @@ export type AccountsState =
 export type BatchState =
   | { readonly kind: "none" }
   | { readonly kind: "loading" }
-  | { readonly kind: "ready" }
+  /** `written`: the draft was applied (rolled back too) or is being applied — transactions are in the books. */
+  | { readonly kind: "ready"; readonly written?: boolean }
   | { readonly kind: "missing" }
   | { readonly kind: "error"; readonly supportId: string | undefined };
 
@@ -173,7 +174,8 @@ export function useImportStep(
         return;
       }
       setFiles(b.data.fileList);
-      setBatch({ kind: "ready" });
+      const written = b.data.applying || b.data.state === "applied" || b.data.state === "rolled-back";
+      setBatch({ kind: "ready", written });
       const accepted = b.data.fileList.filter((f) => f.status === "accepted");
       if (accepted.length === 0) return;
       let wanted: readonly string[] = [];

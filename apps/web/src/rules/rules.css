@@ -183,13 +183,6 @@
   text-align: end;
 }
 
-.rules-actions .ws-icon-button[aria-disabled="true"] {
-  color: var(--ws-disabled-ink);
-  cursor: not-allowed;
-  /* Its own inactive look (disabled-ink): not dimmed again by the generic 35 % of `.ws-icon-button[aria-disabled]`. */
-  opacity: 1;
-}
-
 .rules-note {
   display: flex;
   align-items: flex-start;

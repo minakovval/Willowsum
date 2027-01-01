@@ -16,10 +16,16 @@ test("IMP-04@main-flows FR 4: the comparison of a re-imported table fits 1280 px
   await section.scrollIntoViewIfNeeded();
   await expect(section.getByRole("tab", { name: "Змінені, 3" })).toBeVisible();
   await expect(section.getByText("У таблиці тепер")).toBeVisible();
-  await expect(section.getByText(`У ${BRAND_NAME}`)).toBeVisible();
+  await expect(section.getByRole("columnheader", { name: `У ${BRAND_NAME}` })).toBeVisible();
   expect(await section.locator('[data-diff="true"]').count()).toBeGreaterThanOrEqual(5);
   await expect(section.getByRole("combobox", { name: "Взяти" })).toHaveCount(4);
   await expect(section.getByText("ваша зміна")).toBeVisible();
+  await expect(section.getByText("з банку")).toBeVisible();
+  await expect(section.getByRole("combobox", { name: "Взяти" }).first().locator("option")).toHaveText([
+    "Оберіть…",
+    "Як у таблиці",
+    `Як у ${BRAND_NAME}`,
+  ]);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );

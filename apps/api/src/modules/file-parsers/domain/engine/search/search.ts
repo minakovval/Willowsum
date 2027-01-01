@@ -16,6 +16,7 @@ import {
   readDateCell,
   operationDateMarks,
   type OperationDateMark,
+  yearOffers,
   yearQuestion,
   type DateDecision,
   type MainDates,
@@ -24,6 +25,7 @@ import {
 import { parseDate, type DateOrder } from "../dates/parse.ts";
 import { rowOrder, type DateColumn, type RowOrder } from "../direction/chain.ts";
 import type { FormatSigns } from "../excel/shown.ts";
+import { timeOrder } from "../facts/ties.ts";
 import {
   answerDirection,
   askAgainstMarks,
@@ -94,6 +96,7 @@ import {
   type FigureLine,
 } from "../status/figures.ts";
 import { breakPairs, NO_BREAKS } from "../status/breaks.ts";
+import { looksOf } from "../status/looks.ts";
 import { brokenStatus, markOf, placeOfBreak, statusOf, type ReadingStatusInput } from "../status/reading.ts";
 import { fileStatusOf, type FileStatus, type PreviousStatement } from "../status/decide.ts";
 import { reportOf, type ReportRow } from "./report.ts";
@@ -175,7 +178,17 @@ export interface SearchInput {
 export type OpenField =
   | { readonly field: "number"; readonly variants: readonly DecimalMark[] }
   | { readonly field: "date-order"; readonly variants: readonly DateOrder[] }
-  | { readonly field: "year"; readonly columns: readonly number[] }
+  /** FR 5: the year of the latest date written without one; `record` is the row of that date. */
+  | {
+      readonly field: "year";
+      readonly columns: readonly number[];
+      readonly record: number;
+      /** The years to offer, the likeliest first, with example rows as each dates them. */
+      readonly offered: readonly {
+        readonly year: number;
+        readonly reads: readonly { readonly record: number; readonly date: string }[];
+      }[];
+    }
   | { readonly field: "primary-date"; readonly variants: readonly number[] }
   /** «Чи правильний рік?»: the latest date of the main column leaves its year in doubt (FR 3). */
   | {
@@ -1814,6 +1827,40 @@ function unreadCurrency(
   );
 }
 
+interface OrderedRow {
+  readonly record: number;
+  readonly amount: Decimal | null;
+  readonly balance: Decimal | null;
+  readonly date: string | null;
+}
+
+/**
+ * IMP-17@engine FR 6: the balance after the last row, where that row is certain. Several rows of the last day, with
+ * printed times or without, prove which of them is the last only when their balances follow each other and do not come
+ * back to where they started. `leftOut`: the rows of the table that are no operations and may be unread ones; one that
+ * stands among the rows of the last day or after them may be the last. `newestFirst`: how the file is written.
+ */
+function closingOf(
+  ordered: readonly OrderedRow[],
+  leftOut: readonly number[],
+  newestFirst: boolean,
+): Decimal | null {
+  const last = ordered.at(-1)!;
+  if (!last.balance || last.date === null) return null;
+  const tail = ordered.filter((row) => row.date === last.date);
+  const records = tail.map((row) => row.record);
+  const from = newestFirst ? Math.max(...records) : Math.min(...records);
+  if (leftOut.some((record) => (newestFirst ? record < from : record > from))) return null;
+  if (tail.length === 1) return last.balance;
+  const [first] = tail;
+  if (!first!.balance || !first!.amount) return null;
+  const follows = tail.every(
+    ({ amount, balance }, i) =>
+      i === 0 || (amount && balance && tail[i - 1]!.balance?.plus(amount).equals(balance)),
+  );
+  return follows && !first!.balance.minus(first!.amount).equals(last.balance) ? last.balance : null;
+}
+
 /** IMP-17@engine: a mismatch of balances says where, when the file is in one currency and its order is known. */
 function withBreaks(
   status: FileStatus | null,
@@ -1832,7 +1879,11 @@ function withBreaks(
   if (!seen || !group || others.length > 0 || group.status !== "mismatch") return status;
   if (group.difference?.kind.startsWith("count-")) return status;
   const { of, table, cells, column, order, rated } = seen;
-  const { operations, ledger } = of.reading;
+  const { ledger } = of.reading;
+  // ENG-06@engine FR 9: a sum calculated at a rate breaks nothing.
+  const operations = of.reading.operations.map((row) =>
+    rated.has(row.record) ? { ...row, amount: null } : row,
+  );
   // Not `chronological`: a chosen balance whose chain is broken leaves that one unknown, and here it is broken.
   const inTime = order === "newest-first" ? [...operations].reverse() : operations;
   const moments = new Map(ledger.records.map((record) => [record.index, record.moment]));
@@ -1840,15 +1891,15 @@ function withBreaks(
   const values = column === undefined ? undefined : table.figures.get(column)!.values;
   const rowOf = new Map(table.data.map((record, row) => [record, row]));
   const oneCurrency = new Set(operations.map((operation) => operation.currency)).size === 1;
+  const balanceOf = (record: number) => values?.[rowOf.get(record) ?? -1] ?? null;
   // Balances printed below zero without a sign are not the figures of the column as they stand.
   const breaks =
     values && order && oneCurrency && !of.below
       ? breakPairs({
-          // ENG-06@engine FR 9: a sum calculated at a rate breaks nothing.
-          operations: inTime.map((row) => (rated.has(row.record) ? { ...row, amount: null } : row)),
+          operations: inTime,
           momentOf: (record) => moments.get(record),
           leftOut: ledger.records.flatMap((row) => (counted.has(row.index) ? [] : (row.moment ?? []))),
-          balanceOf: (record) => values[rowOf.get(record) ?? -1] ?? null,
+          balanceOf,
           textOf: (record) =>
             table.texts
               .map((text) => (cells[record]![text] ?? "").trim())
@@ -1858,7 +1909,40 @@ function withBreaks(
           means: of.balanceMeans,
         })
       : NO_BREAKS;
-  return { ...status!, groups: [{ ...group, breaks }] };
+  const told = { ...status!, groups: [{ ...group, breaks }] };
+  // A break the search told comes without checks, so what it looks like is read off the rows here (IMP-17@engine).
+  // Only where the pairs are certain: without them the order of the rows or the place of the balances is in doubt.
+  const means = of.balanceMeans;
+  if (breaks.count === 0 || means === null) return told;
+  if (group.checks.length > 0 || group.difference?.kind !== "balance-chain") return told;
+  const rows = inTime.map(({ record, amount, date }) => ({
+    record,
+    amount,
+    balance: balanceOf(record),
+    moment: moments.get(record),
+    date,
+  }));
+  const { sequence } = timeOrder(rows, [...rows.keys()], "after", means);
+  const ordered = sequence.map((i) => rows[i]!);
+  const looks = looksOf({
+    operations: ordered,
+    place: "after",
+    means,
+    orderUnknown: false,
+    opening: null,
+    closing: null,
+    difference: new Decimal(group.difference.value),
+  });
+  const leftOut = ledger.records.flatMap((row) =>
+    !counted.has(row.index) &&
+    rowOf.has(row.index) &&
+    (row.class === "operation" || row.class === "unrecognised")
+      ? [row.index]
+      : [],
+  );
+  const closing =
+    means === "money" ? closingOf(ordered, leftOut, order === "newest-first")?.toFixed() : undefined;
+  return { ...told, groups: [{ ...group, breaks, looks, ...(closing !== undefined && { closing }) }] };
 }
 
 /** The reading without the rows that moved no money: what the status counts. */
@@ -2276,7 +2360,19 @@ function searchWith(
   const order = dates && dateQuestion(dates);
   if (order) open.push({ field: "date-order", variants: order.variants });
   const year = dates && yearQuestion(dates);
-  if (year) open.push({ field: "year", columns: year.columns.map((i) => table.dates[i]!) });
+  if (year) {
+    const offered = yearOffers(dates!).map((offer) => ({
+      year: offer.year,
+      reads: offer.dates.map(({ row, date }) => ({ record: table.data[row]!, date })),
+    }));
+    const latest = offered[0]?.reads.reduce((a, b) => (b.date > a.date ? b : a)).record;
+    open.push({
+      field: "year",
+      columns: year.columns.map((i) => table.dates[i]!),
+      record: latest ?? table.data[year.examples[0]!.row]!,
+      offered,
+    });
+  }
   if (dates?.primary?.basis === "open") {
     const variants = dates.primary.alive.map((i) => table.dates[Number(i)]!);
     open.push({ field: "primary-date", variants });

@@ -12,6 +12,7 @@ import {
   sideOfWord,
 } from "../direction/words.ts";
 import type { DirectionCell } from "../direction/decide.ts";
+import { isYearlessDates } from "../dates/yearless.ts";
 import { isTypeWord } from "../direction/type-words.ts";
 import {
   answerNumberQuestion,
@@ -561,6 +562,8 @@ export function readTable(
       // A column of times only tells no day: as a date column it would accept any order of the dates.
       if (filled.every(isTimeAlone)) times.push(column);
       else dates.push(column);
+    } else if (!excel.has(column) && isYearlessDates(own, headers[column]!)) {
+      dates.push(column);
     } else if (excel.has(column) || mostly(own, isFigure) || mostly(moneyCells(column), isFigure))
       figureCells.set(column, own);
     else if (filled.every((cell) => sideOfWord(cell) !== null)) {

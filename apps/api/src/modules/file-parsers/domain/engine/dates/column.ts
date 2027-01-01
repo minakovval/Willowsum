@@ -30,6 +30,16 @@ const FULL_YEAR_ASKED_AFTER = 7;
 const FULL_YEAR_ASKED_UP_TO = 9;
 /** A longer period is not one of a statement, and bounds the search of a missing year. */
 const MAX_PERIOD_YEARS = 10;
+/** Dates without a year: two rows further apart than a quarter do not tell which of them is the earlier. */
+const MAX_YEAR_STEP_DAYS = 92;
+const HALF_YEAR_DAYS = 183;
+/** So many steps the same way tell which way the rows run. */
+const MIN_ORDER_STEPS = 2;
+/** The circle of month and day, 29 February counted. */
+const YEAR_DAYS = 366;
+/** Years offered for dates without one, and how far back a year is looked for («29.02»). */
+const OFFERED_YEARS = 2;
+const OFFERED_BACK = 8;
 /** Bounds the work of comparing date columns with each other. */
 const MAX_COMPARED_COLUMNS = 8;
 
@@ -56,12 +66,18 @@ interface Period {
   readonly to: string;
 }
 
+const NONE_EARLIER: ReadonlySet<string> = new Set();
+
 interface Context {
   readonly uploadedOn: string;
   readonly period: Period | null;
   readonly calendar: DateCalendar;
-  /** The person's year for dates that have none and no period to tell it. */
+  /** The person's year for dates that have none and no period to tell it: the year of the latest such date. */
   readonly year: number | null;
+  /** «--MM-DD» of the dates that stand in the year before that one (the statement crosses New Year). */
+  readonly earlier: ReadonlySet<string>;
+  /** The rows do not tell which dates stand in the year before: all took the person's year and are to be checked. */
+  readonly yearUnsure: boolean;
   /** The calendar was taken from the digits of the years, not from a stored rule. */
   readonly inferredBuddhist: boolean;
   /** Every yearless date of the column may as well be a month and a year of the period: none takes its year from it. */
@@ -171,7 +187,9 @@ function resolve(candidate: Candidate, short: boolean, context: Context, monthYe
   const within = monthYear ? [] : years.filter((year) => inside(isoDate(year, month, day), period));
   if (within.length === 1) return dated(within[0]!);
   // Two years fit, or none: nothing is guessed, the person's year decides.
-  if (context.year !== null) return dated(context.year, true);
+  if (context.year !== null) {
+    return dated(context.year - (context.earlier.has(monthDay(month, day)) ? 1 : 0), true);
+  }
   return {
     order,
     date: null,
@@ -376,6 +394,8 @@ function periodOf(input: DatesInput): Period | null {
     period: null,
     calendar: input.calendar ?? calendarOf(input.period),
     year: null,
+    earlier: NONE_EARLIER,
+    yearUnsure: false,
     inferredBuddhist: false,
     monthYear: false,
   };
@@ -407,6 +427,8 @@ export function decideDates(input: DatesInput): DateDecision {
       period,
       calendar,
       year: null,
+      earlier: NONE_EARLIER,
+      yearUnsure: false,
       inferredBuddhist: input.calendar === undefined && calendar === "buddhist",
       monthYear: monthAndYear(cells, period),
     };
@@ -445,6 +467,7 @@ export type DateMark =
   | "not-yet-posted"
   | "year-open"
   | "year-answered"
+  | "year-doubtful"
   | "month-doubtful"
   | "year-place-doubtful"
   | "calendar-inferred"
@@ -485,7 +508,10 @@ export function readDateCell(column: DateColumnFacts, text: string): MarkedDate 
     return { reading: { kind: "unreadable" }, marks: reading ? ["year-open"] : [] };
   }
   const marks = rangeMarks(reading.date, column.context);
-  if (reading.answered) marks.push("year-answered");
+  if (reading.answered) {
+    marks.push("year-answered");
+    if (column.context.yearUnsure) marks.push("year-doubtful");
+  }
   const { doubtfulMonth, yearInFront } = cell!.parsed;
   if (doubtfulMonth) marks.push("month-doubtful");
   if (couldBeTurned(yearInFront, reading.date, column.context)) {
@@ -725,13 +751,166 @@ export function yearQuestion({ columns }: DateDecision): YearQuestion | null {
   return asked.size === 0 ? null : { columns: [...asked], examples };
 }
 
-/** The year of the dates the file gives none; a year the period tells stays. */
+/** A row of a date written without a year, in the order of the rows. */
+interface YearlessRow {
+  readonly row: number;
+  readonly key: string;
+  /** Its year is the person's to give. */
+  readonly asked: boolean;
+  /** The years the period leaves for it. */
+  readonly years: readonly number[];
+}
+
+function yearlessRows({ cells, context, rule }: DateColumnFacts): YearlessRow[] {
+  const open = { ...context, year: null, earlier: NONE_EARLIER, yearUnsure: false };
+  return cells.flatMap((text, row) => {
+    const cell = isNoValue(text) ? null : cellOf(text, open);
+    if (!cell || cell.parsed.candidates.some(({ year }) => year !== null)) return [];
+    const reading = pick(cell, rule);
+    if (!reading) return [];
+    const key = reading.date === null ? reading.key : `-${reading.date.slice(4)}`;
+    return [{ row, key, asked: reading.date === null, years: reading.years }];
+  });
+}
+
+/** The day of a leap year, from 0: where «--MM-DD» stands on the circle of a year. */
+const dayOfYear = (key: string): number => epochDay(`2000${key.slice(1)}`) - epochDay("2000-01-01");
+
+/**
+ * Which asked dates stand a year before the latest of them. Each row is taken as the nearest day to the row above, in
+ * either direction, so newest first and a late posting read the same. A step longer than a quarter, or rows that run
+ * over a whole year, do not tell it: nothing steps back and the dates are marked.
+ */
+function yearSteps(rows: readonly YearlessRow[]): Pick<Context, "earlier" | "yearUnsure"> {
+  const places: number[] = [];
+  let unsure = false;
+  let [day, place, first, last] = [0, 0, Infinity, -Infinity];
+  rows.forEach(({ key }, i) => {
+    const next = dayOfYear(key);
+    const ahead = (next - day + YEAR_DAYS) % YEAR_DAYS;
+    const step = ahead > HALF_YEAR_DAYS ? ahead - YEAR_DAYS : ahead;
+    if (i > 0 && Math.abs(step) > MAX_YEAR_STEP_DAYS) unsure = true;
+    place = i === 0 ? next : place + step;
+    day = next;
+    [first, last] = [Math.min(first, place), Math.max(last, place)];
+    places.push(place);
+  });
+  if (unsure || last - first >= YEAR_DAYS) return { earlier: NONE_EARLIER, yearUnsure: true };
+  const yearAt = (at: number) => Math.floor(places[at]! / YEAR_DAYS);
+  const latest = rows.reduce((most, row, i) => (row.asked ? Math.max(most, yearAt(i)) : most), -Infinity);
+  const earlier = rows.flatMap((row, i) => (row.asked && yearAt(i) < latest ? [row.key] : []));
+  return { earlier: new Set(earlier), yearUnsure: false };
+}
+
+/**
+ * «10.01, 15.01, 20.12, 22.12»: every row of the column runs one way and the only step over New Year the other way. Two
+ * parts of one year with a long gap look the same as two years, so the rows do not tell which it is.
+ */
+function againstItsOrder(rows: readonly YearlessRow[]): boolean {
+  const over: number[] = [];
+  const plain: number[] = [];
+  rows.slice(1).forEach(({ key }, i) => {
+    const step = dayOfYear(key) - dayOfYear(rows[i]!.key);
+    if (Math.abs(step) > HALF_YEAR_DAYS) over.push(-Math.sign(step));
+    else if (step !== 0) plain.push(Math.sign(step));
+  });
+  return over.length === 1 && plain.length >= MIN_ORDER_STEPS && plain.every((sign) => sign === -over[0]!);
+}
+
+/** The columns read together, row by row: an operation of December posted in January crosses New Year in one row. */
+function stepsOf(columns: readonly DateColumnFacts[]): ReturnType<typeof yearSteps> {
+  const rows = columns.map(yearlessRows);
+  if (rows.some(againstItsOrder)) return { earlier: NONE_EARLIER, yearUnsure: true };
+  return yearSteps(rows.flat().sort((a, b) => a.row - b.row));
+}
+
+/**
+ * The year of the dates the file gives none, as the year of the latest of them; dates before New Year step back where
+ * the rows tell it. A year the period tells stays.
+ */
 export function answerYear(input: DateDecision, year: number): DateDecision {
   if (!Number.isInteger(year) || year < 1970 || year > 9999) return input;
+  const steps = stepsOf(input.columns);
   const columns = input.columns.map((column) =>
-    facts(column.rule, column.cells, column.role, { ...column.context, year }),
+    facts(column.rule, column.cells, column.role, { ...column.context, ...steps, year }),
   );
   return decision(columns, input.primary);
+}
+
+export interface YearOffer {
+  readonly year: number;
+  /** The example rows as this year dates them. */
+  readonly dates: readonly { readonly row: number; readonly date: string }[];
+}
+
+const offers = new WeakMap<DateDecision, readonly YearOffer[]>();
+
+/**
+ * The years to offer for dates without one, the likeliest first: the years of the period, then from the upload back,
+ * each only where it dates every asked row, none after the upload (FR 3: with a day to spare). Where every year leaves one
+ * after it, those that date every row are offered all the same. While an order of day and month is open, years are offered only where every order
+ * offers the same ones: until then the question about the order is the one to answer.
+ */
+export function yearOffers(input: DateDecision): readonly YearOffer[] {
+  const known = offers.get(input);
+  if (known) return known;
+  const question = yearQuestion(input);
+  if (!question) return [];
+  const found = Object.freeze(offersOf(input, question.columns));
+  offers.set(input, found);
+  return found;
+}
+
+function offersOf(input: DateDecision, columns: readonly number[]): YearOffer[] {
+  const order = dateQuestion(input);
+  if (order) {
+    const [first, ...rest] = order.variants.map((value) => yearOffers(answerDateOrder(input, value)));
+    const same = rest.every(
+      (other) => other.map(({ year }) => year).join() === first!.map(({ year }) => year).join(),
+    );
+    return same ? [...first!] : [];
+  }
+  const { earlier } = stepsOf(input.columns);
+  const others = columns.map((at) => ({
+    column: at,
+    rows: yearlessRows(input.columns[at]!).filter((row) => row.asked),
+  }));
+  // The rows shown are of the column that holds the latest date: the year asked is the year of that one.
+  const { column, rows: asked } =
+    others.find(({ rows }) => rows.some((row) => !earlier.has(row.key))) ?? others[0]!;
+  const { uploadedOn } = input.columns[column]!.context;
+  const uploaded = yearOf(uploadedOn);
+  const periodYears = [...new Set(others.flatMap(({ rows }) => rows.flatMap((row) => row.years)))].sort(
+    (a, b) => b - a,
+  );
+  const recent = Array.from({ length: OFFERED_BACK + 1 }, (_, back) => uploaded - back);
+  // The latest row of those in the later year, and one of the year before when the statement crosses New Year.
+  const byDay = [...asked].sort((a, b) => dayOfYear(a.key) - dayOfYear(b.key));
+  const late = byDay.filter((row) => !earlier.has(row.key)).at(-1) ?? byDay.at(-1)!;
+  const early = byDay.find((row) => earlier.has(row.key));
+  const shown = early ? [early.row, late.row].sort((a, b) => a - b) : [late.row];
+  const lastDay = epochDay(uploadedOn) + UPLOAD_SLACK_DAYS;
+  const past: YearOffer[] = [];
+  const any: YearOffer[] = [];
+  // The upload's year and the one before stand first; further back is looked only where none of them serves.
+  const near = new Set([...periodYears, ...recent.slice(0, OFFERED_YEARS)]);
+  for (const year of new Set([...near, ...recent])) {
+    if (past.length >= OFFERED_YEARS || (!near.has(year) && past.some((offer) => near.has(offer.year))))
+      break;
+    const answered = answerYear(input, year).columns;
+    // Every asked date of every column has to be one of the year; the first column's are shown.
+    const every = others.flatMap(({ column, rows }) =>
+      rows.map((row) => valueAt(answered[column]!, row.row)),
+    );
+    if (every.some((date) => date === null)) continue;
+    const offer = {
+      year,
+      dates: shown.map((row) => ({ row, date: valueAt(answered[column]!, row)! })),
+    };
+    if (every.every((date) => epochDay(date!) <= lastDay)) past.push(offer);
+    else if (any.length < OFFERED_YEARS) any.push(offer);
+  }
+  return past.length > 0 ? past : any;
 }
 
 /** The person's choice of the main date column. */

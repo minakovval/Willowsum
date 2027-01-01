@@ -22,6 +22,7 @@ import {
   type Pill,
   type ShownRow,
 } from "./reimportModel.ts";
+import { useComparedAccounts } from "./useComparedAccounts.ts";
 import { holdPicks, picksOf } from "./sheetDecisions.ts";
 
 const CHUNK = 10;
@@ -36,6 +37,7 @@ type Loaded =
       shown: readonly ShownRow[];
       books: ReadonlyMap<string, BooksTransaction>;
       merged: number;
+      accountIds: readonly string[];
     };
 
 /** The new rows of each account against the bank's: `auto` pairs are «зіллємо з випискою» (read only). */
@@ -91,7 +93,8 @@ export function ReimportReview({ batchId, fileId }: { batchId: string; fileId: s
         got.forEach((g, k) => g.ok && books.set(wanted[i + k]!, g.data));
       }
       if (!live) return;
-      setState({ kind: "ready", shown, books, merged });
+      const accountIds = [...c.data.rows, ...c.data.missing].map((r) => r.accountId);
+      setState({ kind: "ready", shown, books, merged, accountIds });
     })();
     return () => {
       live = false;
@@ -103,6 +106,8 @@ export function ReimportReview({ batchId, fileId }: { batchId: string; fileId: s
     for (const [id, c] of picked) if (base.has(id)) base.set(id, c);
     return base;
   }, [state, picked]);
+
+  const compared = useComparedAccounts(state.kind === "ready" ? state.accountIds : []);
 
   if (state.kind === "none") return null;
   if (state.kind === "loading")
@@ -136,6 +141,7 @@ export function ReimportReview({ batchId, fileId }: { batchId: string; fileId: s
       books={state.books}
       choices={choices}
       status={statusOf(state.shown, choices, state.merged)}
+      accounts={compared}
       onChoose={(id, c) =>
         setPicked((m) => {
           const next = new Map(m).set(id, c);

@@ -34,6 +34,8 @@ interface Model {
   errors?: number;
   /** The sum that does not add up, and the rows the server asks to look at. */
   mismatch?: boolean;
+  /** IMP-17@engine: what the server does with the balance where nothing is asked. */
+  auto?: "update" | "keep" | "keep-newer";
   look?: readonly number[];
   /** The statement's balances as the parse keeps them; default: none. */
   bounds?: { start: string | null; end: string | null; closing: string | null; currency: string };
@@ -52,7 +54,7 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply> = {}) {
   const has = (kind: string) => decided.some((d) => d.kind === kind);
   const sumFlag = () => ({ code: "checksum-mismatch", difference: "250.00", choices: ["update", "keep"] });
   const settled = () => [
-    ...(m.mismatch && !has("balance")
+    ...(m.mismatch && !m.auto && !has("balance")
       ? [
           {
             code: "flags",
@@ -126,7 +128,16 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply> = {}) {
         codes: [],
         // As the server does: the choices of a balance that differs are told also once answered.
         files: m.mismatch
-          ? [{ fileId: F1, balance: null, balanceChoices: ["update", "keep"], openFlags: [], system: {} }]
+          ? [
+              {
+                fileId: F1,
+                balance: m.auto ? (m.auto === "update" ? "update" : "keep") : null,
+                ...(m.auto && { balanceAuto: m.auto }),
+                balanceChoices: ["update", "keep"],
+                openFlags: [],
+                system: {},
+              },
+            ]
           : [],
       }),
     [`GET /v1/import/batches/${BATCH}/decisions`]: () =>
@@ -1439,9 +1450,9 @@ const paired = (count: number) => {
 const BOUNDS = { start: "2026-11-01", end: "2026-11-26", closing: "103267.02", currency: "EUR" };
 
 describe("IMP-17@engine: the places where the balances do not follow the operations", () => {
-  it("IMP-17@engine FR 4, IMP-17@engine AC3: one break shows the two neighbouring rows, what should stand between them and the choice", async () => {
-    show(api({ reading: paired(1), mismatch: true, bounds: BOUNDS }, operations).client);
-    const c = await card(/^Залишки у файлі не збігаються з операціями в 1\s+місці$/);
+  it("IMP-17@engine FR 4, IMP-17@engine AC3: one break shows the two neighbouring rows and what should stand between them, with no choice", async () => {
+    show(api({ reading: paired(1), mismatch: true, bounds: BOUNDS, auto: "update" }, operations).client);
+    const c = await card(/^В одному місці залишок у файлі змінився не на суму операції$/);
     const table = await within(c).findByRole("table");
     const rows = within(table)
       .getAllByRole("row")
@@ -1458,14 +1469,7 @@ describe("IMP-17@engine: the places where the balances do not follow the operati
     // No second list of rows and no status line beside the pairs.
     expect(plain(c.textContent)).not.toContain("Рядки біля розриву");
     expect(plain(c.textContent)).not.toContain("EUR · Не сходиться");
-    const [file, keep] = within(c).getAllByRole("radio");
-    expect(plain(file!.textContent)).toContain("103 267,02 €, як у файліна 26 лист. 2026 р.");
-    expect(plain(keep!.textContent)).toContain(
-      "Поки не ставитирахунок матиме позначку «Залишок відрізняється від виписки»",
-    );
-    expect(c.querySelector('[aria-checked="true"]')).toBeNull();
-    expect(plain(c.textContent)).toContain("Усі 4 операції запишемо в обох випадках.");
-    expect(plain(document.body.textContent)).toContain("4 операції · виберіть залишок");
+    expect(within(c).queryByRole("radio")).toBeNull();
   });
 
   it("IMP-17@engine AC4: of several breaks the count is the true one, one is shown and the rest on demand", async () => {
@@ -1556,4 +1560,74 @@ describe("IMP-17@engine: the places where the balances do not follow the operati
     expect(c.textContent).toMatch(/transaction/i);
     expect(c.textContent).not.toMatch(/operation/i);
   });
+});
+
+describe("IMP-17@engine: missing operations are told, not asked", () => {
+  const told = (count: number) => {
+    const reading = paired(count);
+    const groups = [{ ...reading.status.groups[0]!, looks: "missing" as const }];
+    return { ...reading, status: { ...reading.status, groups } };
+  };
+  const shown = async (name: RegExp, more: Partial<Model> & { reading: Reading }) => {
+    const served = api({ mismatch: true, bounds: BOUNDS, ...more }, operations);
+    show(served.client);
+    const c = await card(name);
+    return { ...served, c };
+  };
+  const ONE = /^В одному місці залишок у файлі змінився не на суму операції$/;
+
+  it("IMP-17@engine AC8: one place — the pair of rows and the balance the account gets, no choice, «Застосувати» works", async () => {
+    const { c, calls } = await shown(ONE, { reading: told(1), auto: "update" });
+    await within(c).findByRole("table");
+    const text = plain(c.textContent);
+    expect(text).toContain("Можливо, у файлі бракує операції. Запису це не заважає.");
+    expect(text).toMatch(/Рахунку поставимо залишок 103 267,02 € на 26 лист\. 2026/);
+    expect(text).not.toContain("Відсутню операцію ми самі не додаємо.");
+    expect(within(c).queryByRole("radio")).toBeNull();
+    expect(c.getAttribute("data-blocking")).toBeNull();
+    await title(/^Питань немає$/);
+    expect(screen.queryByText(/Суми у файлі не сходяться/)).toBeNull();
+    await waitFor(() => expect(apply().getAttribute("aria-disabled")).not.toBe("true"));
+    expect(posted(calls)).toEqual([]);
+  });
+
+  it("IMP-17@engine AC8: several places are counted and «операцій» is said", async () => {
+    const { c } = await shown(/^У 5\s+місцях залишок у файлі змінився не на суму операції$/, {
+      reading: told(5),
+      auto: "update",
+    });
+    await within(c).findAllByRole("table");
+    expect(plain(c.textContent)).toContain("Можливо, у файлі бракує операцій.");
+  });
+
+  it.each([
+    ["keep", "Залишок рахунку не змінимо."],
+    ["keep-newer", "У рахунку вже є новіші дані, ніж у файлі, тому залишок не змінимо."],
+  ] as const)("IMP-17@engine AC9: «%s» is said in words", async (auto, sentence) => {
+    const { c } = await shown(ONE, { reading: told(1), auto });
+    await within(c).findByRole("table");
+    expect(plain(c.textContent)).toContain(sentence);
+    expect(plain(c.textContent)).not.toContain("Рахунку поставимо");
+  });
+
+  it.each([
+    ["half", "Схоже, ми неправильно прочитали суми: не сходиться половина рядків або більше."],
+    ["sign", "Схоже, в одній сумі переплутано знак."],
+    ["comma", "Схоже, в одній сумі зсунуто кому."],
+  ] as const)(
+    "IMP-17@engine AC10: a misread amount («%s») is asked, with the reason",
+    async (looks, said) => {
+      const reading = paired(1);
+      const groups = [{ ...reading.status.groups[0]!, looks }];
+      const { c } = await shown(/^Залишки у файлі не збігаються з операціями в 1\s+місці$/, {
+        reading: { ...reading, status: { ...reading.status, groups } },
+      });
+      await within(c).findByRole("table");
+      expect(plain(c.textContent)).toContain(said);
+      expect(plain(c.textContent)).not.toContain("бракує");
+      expect(within(c).getAllByRole("radio")).toHaveLength(2);
+      expect(c.getAttribute("data-blocking")).not.toBeNull();
+      expect(apply().getAttribute("aria-disabled")).toBe("true");
+    },
+  );
 });

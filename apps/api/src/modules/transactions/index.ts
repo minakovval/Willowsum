@@ -74,6 +74,7 @@ import {
   transactionRows,
   ruleCandidates,
   ruleInputsOf,
+  expensesAround,
   tableTransferIds,
   distinctCounterparties,
   idsOfCounterparties,
@@ -95,6 +96,7 @@ import {
   type ImportBatchTransaction,
   type ImportBatchTransactionsQuery,
   type RuleInput,
+  type NearbyExpense,
 } from "./adapters/index.ts";
 import {
   countedInWindow,
@@ -1778,8 +1780,18 @@ export interface TransactionRuleInputs {
    * not merged away), after `after` in id order, at most `limit`.
    */
   tableTransfers(householdId: string, after: string | null, limit: number): Promise<readonly string[]>;
+  /**
+   * BUD-14@main-flows FR 11: for each of `rows`, by its id, the other imported expenses of its account within `days` of
+   * its date, at most `limit` on each side of the row.
+   */
+  around(
+    householdId: string,
+    rows: readonly { readonly id: string; readonly accountId: string; readonly date: string }[],
+    days: number,
+    limit: number,
+  ): Promise<ReadonlyMap<string, readonly NearbyExpense[]>>;
 }
-export type { RuleInput };
+export type { RuleInput, NearbyExpense };
 
 /** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
 /**
@@ -1803,6 +1815,8 @@ export function createTransactionRuleInputs(db: ModuleDatabase): TransactionRule
       db.inHousehold(householdId, (q) => idsOfCounterparties(q, householdId, counterparties)),
     tableTransfers: (householdId, after, limit) =>
       db.inHousehold(householdId, (q) => tableTransferIds(q, householdId, after, limit)),
+    around: (householdId, rows, days, limit) =>
+      db.inHousehold(householdId, (q) => expensesAround(q, householdId, rows, days, limit)),
   };
 }
 

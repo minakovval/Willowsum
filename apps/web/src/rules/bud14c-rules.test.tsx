@@ -156,6 +156,12 @@ const rowOf = (text: string) => rows().find((r) => plain(r.textContent).includes
 const sent = (a: ReturnType<typeof api>, method: string, path?: string) =>
   a.calls.filter((c) => c.method === method && (path === undefined || c.path === path));
 const loaded = () => screen.findByRole("table");
+/** The «…» «Ще дії» of a rule's row (CMP-61@PoC AC11): all four row actions stand in its menu. */
+const moreOf = (text: string) => within(rowOf(text)).getByRole("button", { name: "Ще дії" });
+const action = (text: string, name: string) => {
+  if (moreOf(text).getAttribute("aria-expanded") !== "true") fireEvent.click(moreOf(text));
+  return within(rowOf(text)).getByRole("menuitem", { name });
+};
 
 /** Chooses `name` in a «з пошуком» field: open, type, first match, Enter. */
 function choose(label: RegExp, name: string) {
@@ -191,7 +197,7 @@ beforeEach(() => {
 });
 
 describe("BUD-14@poc S-197 «Правила категорій»", () => {
-  it("BUD-14@poc FR 4: the rules in priority order — «#», «Умова», «Категорія», «Застосовано», «Увімкнено», the pencil — under «Гроші › Транзакції › Правила» with the note", async () => {
+  it("BUD-14@poc FR 4: the rules in priority order — «#», «Умова», «Категорія», «Застосовано», «Увімкнено», «Ще дії» — under «Гроші › Транзакції › Правила» with the note", async () => {
     const a = api(SIX());
     open(a);
     await loaded();
@@ -216,7 +222,7 @@ describe("BUD-14@poc S-197 «Правила категорій»", () => {
     expect(plain(r[2]!.textContent)).toContain("Якщо Опис містить «KYIVSTAR»");
     expect(plain(r[3]!.textContent)).toContain("Якщо Мерчант = WOG · сума > 40,00 €");
     expect(plain(r[3]!.textContent)).toContain("+ тег «авто»");
-    expect(within(r[0]!).getByRole("button", { name: "Змінити правило" })).toBeTruthy();
+    expect(within(r[0]!).getByRole("button", { name: "Ще дії" })).toBeTruthy();
     expect(screen.getByText(/правило для її мерчанта створюється саме/)).toBeTruthy();
     expect(a.calls.every((c) => c.method === "GET")).toBe(true);
   });
@@ -287,23 +293,58 @@ describe("BUD-14@poc S-197 «Правила категорій»", () => {
     expect(screen.getByText("Правил за цим запитом немає")).toBeTruthy();
   });
 
-  it("BUD-14@poc FR 4: «Вище» and «Нижче» (buttons, so the keyboard reaches them) move a rule; the first has no «Вище», the last no «Нижче»", async () => {
+  it("BUD-14@poc FR 4: «Вище» and «Нижче» (menu items, so the keyboard reaches them) move a rule; the first has no «Вище», the last no «Нижче»", async () => {
     const a = api(SIX(), {
       [`POST /v1/category-rules/${ruleId(3)}/move`]: { status: 200, body: { items: [] } },
     });
     open(a);
     await loaded();
-    expect(within(rowOf("Сільпо")).getByRole("button", { name: "Вище" }).getAttribute("aria-disabled")).toBe(
-      "true",
-    );
-    expect(
-      within(rowOf("Rozetka")).getByRole("button", { name: "Нижче" }).getAttribute("aria-disabled"),
-    ).toBe("true");
-    fireEvent.click(within(rowOf("KYIVSTAR")).getByRole("button", { name: "Вище" }));
+    expect(action("Сільпо", "Вище").getAttribute("aria-disabled")).toBe("true");
+    expect(action("Rozetka", "Нижче").getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(action("KYIVSTAR", "Вище"));
     await waitFor(() => expect(sent(a, "POST", `/v1/category-rules/${ruleId(3)}/move`)).toHaveLength(1));
     expect(sent(a, "POST", `/v1/category-rules/${ruleId(3)}/move`)[0]!.body).toEqual({ position: 2 });
     // The table is read again after the change.
     await waitFor(() => expect(sent(a, "GET", "/v1/category-rules").length).toBeGreaterThan(1));
+  });
+
+  it("BUD-14@poc FR 4: a rule's row has one «Ще дії» with «Вище», «Нижче», «Змінити правило», «Видалити» (CMP-61 AC11); the handle stays, and the focus returns to «…» after a move and after a dialog", async () => {
+    const a = api(SIX(), {
+      [`POST /v1/category-rules/${ruleId(3)}/move`]: () => {
+        a.state.rules = [1, 3, 2, 4, 5, 6].map((n, i) => ({
+          ...a.state.rules.find((r) => r.id === ruleId(n))!,
+          position: i + 1,
+        }));
+        return { status: 200, body: { items: [] } };
+      },
+    });
+    open(a);
+    await loaded();
+    const row = rowOf("KYIVSTAR");
+    expect(
+      within(row)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["Ще дії"]);
+    expect(row.querySelector('[draggable="true"]')).toBeTruthy();
+    fireEvent.click(moreOf("KYIVSTAR"));
+    expect(
+      within(row)
+        .getAllByRole("menuitem")
+        .map((i) => i.textContent),
+    ).toEqual(["Вище", "Нижче", "Змінити правило", "Видалити"]);
+    fireEvent.click(action("KYIVSTAR", "Вище"));
+    await waitFor(() => expect(plain(rows()[1]!.textContent)).toContain("KYIVSTAR"));
+    await waitFor(() => expect(document.activeElement).toBe(moreOf("KYIVSTAR")));
+    for (const [name, role] of [
+      ["Видалити", "alertdialog"],
+      ["Змінити правило", "dialog"],
+    ] as const) {
+      fireEvent.click(action("KYIVSTAR", name));
+      fireEvent.click(within(await screen.findByRole(role)).getByRole("button", { name: "Скасувати" }));
+      await waitFor(() => expect(screen.queryByRole(role)).toBeNull());
+      expect(document.activeElement).toBe(moreOf("KYIVSTAR"));
+    }
   });
 
   it("BUD-14@poc AC12: «Увімкнено» is a switch; a disabled rule says «вимкнено»; switching sends `enabled`", async () => {
@@ -375,7 +416,7 @@ describe("BUD-14@poc S-197 «Правила категорій»", () => {
     });
     open(a);
     await loaded();
-    fireEvent.click(within(rowOf("Uklon")).getByRole("button", { name: "Видалити" }));
+    fireEvent.click(action("Uklon", "Видалити"));
     const dialog = await screen.findByRole("alertdialog");
     expect(plain(dialog.textContent)).toContain("Видалити правило «Якщо Мерчант = Uklon»?");
     // UX-09 (ux-guide 7.1): the title names the rule, the body does not repeat it.
@@ -386,7 +427,7 @@ describe("BUD-14@poc S-197 «Правила категорій»", () => {
     expect(sent(a, "DELETE")).toHaveLength(0);
     expect(rows()).toHaveLength(6);
 
-    fireEvent.click(within(rowOf("Uklon")).getByRole("button", { name: "Видалити" }));
+    fireEvent.click(action("Uklon", "Видалити"));
     fireEvent.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Видалити правило" }),
     );
@@ -583,7 +624,7 @@ describe("BUD-14@poc S-198 «Правило категорії»", () => {
     });
     open(a);
     await loaded();
-    fireEvent.click(within(rowOf("WOG")).getByRole("button", { name: "Змінити правило" }));
+    fireEvent.click(action("WOG", "Змінити правило"));
     const dialog = await screen.findByRole("dialog", { name: "Правило категорії" });
     expect((within(dialog).getAllByRole("textbox", { name: "Значення" })[0] as HTMLInputElement).value).toBe(
       "WOG",
@@ -823,7 +864,7 @@ describe("BUD-14@main-flows FR 1: «одне з» in the screens", () => {
     });
     open(a);
     await loaded();
-    fireEvent.click(within(rowOf("одне з 2")).getByRole("button", { name: "Змінити правило" }));
+    fireEvent.click(action("одне з 2", "Змінити правило"));
     const dialog = await screen.findByRole("dialog", { name: "Правило категорії" });
     const field = within(dialog).getByRole("textbox", { name: "Значення через «;»" }) as HTMLInputElement;
     expect(field.value).toBe("Сільпо; АТБ");
