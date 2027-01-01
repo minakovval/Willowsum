@@ -30,6 +30,8 @@ import { engineIdle } from './lib/engine-idle.mjs';
 import { recordEngineIdle } from './lib/engine-idle-at.mjs';
 import { baselines, decide } from './lib/e2e-main.mjs';
 import { checkDescription, isShortDescription, requirementIds } from './lib/description.mjs';
+import { isLightPr } from './lib/light.mjs';
+import { warnWeakenedTests } from './lib/weakened-tests.mjs';
 import { continuationProblems, readContinuation } from './lib/direction-line.mjs';
 import { countedReviewIds, technicalDecisions } from './lib/decision-lines.mjs';
 import { evaluate, needsAlert, render } from './lib/daily.mjs';
@@ -161,6 +163,18 @@ async function spFirstFromApi(gh, pr, documentsOnly) {
   }
 }
 
+/**
+ * CICD-02@PoC item 2, owner decision 2026-12-28 (the first week only warns): a light PR gets no review, so say when
+ * it weakens a test without a «Змінені тести» line. Never changes the exit code; others are read by a reviewer.
+ */
+function warnLightPrTests({ files, body, labels, sensitive, truncated, root }, { print, write }) {
+  warnWeakenedTests(
+    () =>
+      !sensitive.sensitive && isLightPr({ files, labels, truncated }) && { files, body, truncated, ids: requirementIds(path.join(root, 'docs/requirements')) },
+    { print, write },
+  );
+}
+
 async function description() {
   const pr = pullRequestEvent();
   const gh = client();
@@ -196,6 +210,11 @@ async function description() {
   const qualityErrors = async (key) => releaseErrorCount(ROOT, key);
   problems.push(...(await releaseGateProblems({ body: pr.body, files, createdAt: pr.created_at, readFile: readBase, isMerged, qualityErrors })));
   for (const w of spProblems(pr.body).warnings) console.log(`::warning::${safeName(w)}`);
+  warnLightPrTests(
+    { files, body: pr.body, labels: (pr.labels ?? []).map((l) => l.name), sensitive, truncated: files.length < (pr.changed_files ?? 0), root: ROOT },
+    // `%` too: the runner decodes `%0A` inside an annotation.
+    { print: (w) => console.log(`::warning::${safeName(w).replaceAll('%', '%25')}`), write: summary },
+  );
   if (!problems.length) {
     console.log('PR title and description follow CICD-01 FR 2.');
     return;
@@ -406,6 +425,7 @@ async function local() {
   const qualityErrors = async (key) => releaseErrorCount(root, key);
   problems.push(...(await releaseGateProblems({ body, files, createdAt: new Date().toISOString(), readFile: readTree, isMerged, qualityErrors })));
   for (const w of spProblems(body).warnings) console.log(`WARNING ${safeName(w)}`);
+  warnLightPrTests({ files, body, sensitive, root }, { print: (w) => console.log(`WARNING ${safeName(w)}`) });
   if (!problems.length) {
     console.log('PR title and description follow CICD-01 FR 2 (the CI job `traceability` will pass on them).');
     return;
