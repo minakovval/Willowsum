@@ -256,11 +256,26 @@ export const reopenCard = (api: ApiClient, item: TransactionItem) =>
   );
 
 /** FR 4, FR 16: the pencil's category on one transaction (then confirmed). */
-export const setCategory = (api: ApiClient, id: string, categoryId: string | null) =>
+export const setCategory = (
+  api: ApiClient,
+  id: string,
+  categoryId: string | null,
+  /** BUD-14@poc FR 20: a manual change — the server makes the merchant's rule. «Відмінити» asks for none. */
+  merchantRule?: "auto",
+) =>
   outcome(
     api.PUT("/v1/transactions/{transactionId}/category", {
       params: { path: { transactionId: id } },
-      body: { categoryId },
+      body: { categoryId, ...(merchantRule ? { merchantRule } : {}) },
+    }),
+  );
+
+/** BUD-14@poc FR 20: the same rule for a group of «До розбору», from the category its transaction just got. */
+export const makeMerchantRule = (api: ApiClient, transactionId: string) =>
+  outcome(
+    api.POST("/v1/transactions/{transactionId}/category-rule", {
+      params: { path: { transactionId } },
+      body: {},
     }),
   );
 
