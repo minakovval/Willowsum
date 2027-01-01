@@ -48,6 +48,7 @@ let accountsServices: AccountsServices;
 let fileAccounts: ReturnType<typeof createFileAccountCreation>;
 /** The port of the new engine's flag: off, but for the files whose reading is its own. */
 let engineOn = false;
+let failWrite = false;
 
 interface Space {
   readonly accountId: string;
@@ -225,13 +226,25 @@ beforeAll(async () => {
         reparse: createImportParsePorts(parseModules()),
       },
       apply: {
-        transactions: createImportedTransactions(db.databases.for("transactions"), {
-          accounts,
-          ledger,
-          audit,
-          newId: randomUUID,
-          now: clock.now,
-        }),
+        transactions: (() => {
+          const real = createImportedTransactions(db.databases.for("transactions"), {
+            accounts,
+            ledger,
+            audit,
+            newId: randomUUID,
+            now: clock.now,
+          });
+          return {
+            ...real,
+            write: (...args: Parameters<typeof real.write>) => {
+              if (failWrite) {
+                failWrite = false;
+                return Promise.reject(new Error("synthetic outage"));
+              }
+              return real.write(...args);
+            },
+          };
+        })(),
         accounts: fileAccounts,
         cleanup: {
           accounts: createImportedAccountRollback(db.databases.for("accounts"), accountsServices),
@@ -276,7 +289,7 @@ interface Told {
 }
 
 /** A batch of one such file, its account decided and its rows looked at; no balance choice is ever sent. */
-async function reviewed(space: Space, lines: readonly string[], accountId?: string) {
+async function reviewed(space: Space, lines: readonly string[], accountId?: string, typed?: string) {
   if (accountId === undefined) delete space.eur;
   else space.eur = accountId;
   const batch = await parsedBatch(
@@ -287,7 +300,14 @@ async function reviewed(space: Space, lines: readonly string[], accountId?: stri
   const file = batch.fileIds[0]!;
   if (accountId === undefined) {
     const made = await decide(space, batch.batchId, [
-      { kind: "file-account", fileId: file, account: "own", action: "create", name: "Мій рахунок" },
+      {
+        kind: "file-account",
+        fileId: file,
+        account: "own",
+        action: "create",
+        name: "Мій рахунок",
+        ...(typed !== undefined && { balances: [{ currency: "EUR", amount: typed }] }),
+      },
     ]);
     expect(made.statusCode, made.body).toBe(200);
     await work(space.householdId);
@@ -406,6 +426,50 @@ describe("IMP-17@engine: a mismatch and what the apply does with it", () => {
     expect(await chosen(space, older.batchId)).toEqual(["keep"]);
   });
 
+  it("IMP-17@engine AC8: a last row that is not certain gives the account no balance", async () => {
+    const lines = missing("03");
+    const [before, last] = [lines.at(-2)!, lines.at(-1)!];
+    const date = before.slice(0, 10);
+    // 810,00 at 18:00 is written above 865,00 at 09:00 of the same day.
+    const timed = lines
+      .slice(0, -2)
+      .map((line, at) => `${line.slice(0, 10)} 1${at % 10}:15${line.slice(10)}`);
+    const swappedTimes = [...timed, `${date} 18:00${last.slice(10)}`, `${date} 09:00${before.slice(10)}`];
+    // The amount of the last row, the one with 810,00, is not read, and the person leaves the row out.
+    const unread = [...lines.slice(0, -1), last.replace(";-55.00;", ";abc;")];
+    for (const [file, leave] of [
+      [swappedTimes, false],
+      [unread, true],
+    ] as const) {
+      const space = await newSpace();
+      const { batchId, file: fileId, told } = await reviewed(space, file);
+      expect(told.files[0]!.balance).not.toBe("update");
+      if (leave) {
+        const row = file.length + 1;
+        expect(
+          (await decide(space, batchId, [{ kind: "row", fileId, row, action: "exclude" }])).statusCode,
+        ).toBe(200);
+        const read = await call(space, "GET", `/v1/import/batches/${batchId}/files/${fileId}/reading`);
+        const { parseId } = read.json().reading as { parseId: string };
+        await decide(space, batchId, [{ kind: "rows-reviewed", fileId, parseId }]);
+      }
+      const applied = await apply(space, batchId);
+      expect(applied.statusCode, applied.body).toBe(200);
+      await work(space.householdId);
+      const made = (await accountOfSpace(space.householdId))!;
+      expect(await balanceOf(space, made)).not.toBe(865);
+    }
+  });
+
+  it("IMP-17@engine FR 6: the balance the person typed for a new account wins over the file's, no adjustment queued", async () => {
+    const space = await newSpace();
+    const { batchId } = await reviewed(space, missing("03"), undefined, "1234.50");
+    expect((await apply(space, batchId)).statusCode).toBe(200);
+    expect((await steps(batchId)).map(({ choice }) => choice)).toEqual([null]);
+    await work(space.householdId);
+    expect(await balanceOf(space, (await accountOfSpace(space.householdId))!)).toBe(1234.5);
+  });
+
   it("IMP-17@engine AC10: a swapped sign still asks — the apply is refused while the client sends no choice", async () => {
     const space = await newSpace();
     const { batchId, told } = await reviewed(space, swapped("03"));
@@ -415,5 +479,18 @@ describe("IMP-17@engine: a mismatch and what the apply does with it", () => {
     const refused = await apply(space, batchId);
     expect(refused.statusCode, refused.body).toBe(409);
     expect(await accountOfSpace(space.householdId)).toBeUndefined();
+  });
+
+  it("IMP-17@engine AC8: an apply retried after its write failed still sets the new account's balance", async () => {
+    const space = await newSpace();
+    const { batchId } = await reviewed(space, missing("03"));
+    failWrite = true;
+    expect((await apply(space, batchId)).statusCode).toBeGreaterThanOrEqual(500);
+    expect(await accountOfSpace(space.householdId)).toBeDefined();
+    const again = await apply(space, batchId);
+    expect(again.statusCode, again.body).toBe(200);
+    await work(space.householdId);
+    expect(await chosen(space, batchId)).toEqual(["update"]);
+    expect(await balanceOf(space, (await accountOfSpace(space.householdId))!)).toBe(810);
   });
 });

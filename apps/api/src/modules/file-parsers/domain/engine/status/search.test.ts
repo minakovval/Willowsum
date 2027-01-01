@@ -327,6 +327,67 @@ describe("status of what the search shows", () => {
     expect(group.closing).toBeNull();
   });
 
+  /** A row missing early in the file, every row with a printed time, the last two at 09:00 and 18:00 of one day. */
+  const timedLastDay = (swap: boolean) => {
+    const rows = statement([...CENTS, ...CENTS, ...CENTS]);
+    const end = rows.at(-1)![3]!.replace(",", ".");
+    rows.at(-1)![0] = rows.at(-2)![0]!;
+    rows.forEach((row, i) => (row[0] += ` 1${i % 10}:15`));
+    rows.at(-2)![0] = rows.at(-2)![0]!.replace(/ .*/, " 09:00");
+    rows.at(-1)![0] = rows.at(-1)![0]!.replace(/ .*/, " 18:00");
+    if (swap) rows.push(...rows.splice(-2).reverse());
+    rows.splice(3, 1);
+    return { group: only(search(rows, toldBalance)), end: new Decimal(end).toFixed() };
+  };
+
+  it("IMP-17@engine AC8: printed times do not make the last written row the last one: the balances prove it", () => {
+    const inOrder = timedLastDay(false);
+    expect(inOrder.group.closing).toBe(inOrder.end);
+    const { group } = timedLastDay(true);
+    expect(group.looks).toBe("missing");
+    expect(group.closing).toBeNull();
+  });
+
+  it.each([
+    ["amount, the same day", 2, true],
+    ["amount, the next day", 2, false],
+    ["date", 0, false],
+  ])("IMP-17@engine AC8: no closing balance where the last row is not read: its %s", (_, column, sameDay) => {
+    for (const reversed of [false, true]) {
+      const rows = statement(CENTS);
+      if (sameDay) rows.at(-1)![0] = rows.at(-2)![0]!;
+      rows.at(-1)![column] = "abc";
+      rows.splice(3, 1);
+      if (reversed) rows.reverse();
+      const group = only(search(rows, toldBalance));
+      expect(group.looks).toBe("missing");
+      expect(group.closing).toBeNull();
+    }
+  });
+
+  it("IMP-17@engine AC8: no closing balance where three rows of the last day do not follow each other", () => {
+    const rows = statement([...CENTS, ...CENTS, ...CENTS]);
+    for (const at of [-1, -2]) rows.at(at)![0] = rows.at(-3)![0]!;
+    const [a, b, c] = rows.splice(-3);
+    rows.push(b!, a!, c!);
+    const group = only(search(rows, toldBalance));
+    expect(group.looks).toBe("missing");
+    expect(group.closing).toBeNull();
+  });
+
+  it("IMP-17@engine AC8: a balance that is a debt is never the closing balance", () => {
+    const rows = statement(CENTS.map((cents) => -cents)).map(([date, text, amount, balance]) => [
+      date!,
+      text!,
+      amount!.startsWith("-") ? amount!.slice(1) : `-${amount}`,
+      balance!,
+    ]);
+    rows.splice(3, 1);
+    const group = only(search(rows, { ...toldBalance, balanceMeans: "debt" }));
+    expect(group.looks).toBe("missing");
+    expect(group.closing).toBeNull();
+  });
+
   it("IMP-17@engine AC7: a break of one day's rows alone tells no order, so no look and no closing", () => {
     const rows = statement(CENTS, () => 0);
     rows.splice(3, 1);

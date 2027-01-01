@@ -1180,13 +1180,16 @@ export function readiness(
         !!end &&
         (goes.some((o) => o.fileId !== id && o.accountId === accountId && o.end > end) ||
           (state?.latest ?? "") > end);
+      // An account this batch makes is dated today: a retried apply finds it, and it takes the file all the same.
+      const decided = f.accountId === null ? at.get(`file-account:${id}:${OWN_ACCOUNT}`) : undefined;
+      const making = decided?.kind === "file-account" && decided.action === "create";
       const settable =
         !several &&
         !!end &&
         currency !== null &&
         choices.includes("update") &&
         !state?.locked &&
-        !((state?.openedOn ?? "") > end);
+        (making || !((state?.openedOn ?? "") > end));
       // An older statement never overwrites a newer balance, whoever chose.
       balance = newer || !settable ? "keep" : (chosen ?? "update");
       auto = balance === "update" ? "update" : newer ? "keep-newer" : "keep";

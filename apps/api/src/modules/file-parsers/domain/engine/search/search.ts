@@ -1809,21 +1809,29 @@ function unreadCurrency(
 }
 
 interface OrderedRow {
+  readonly record: number;
   readonly amount: Decimal | null;
   readonly balance: Decimal | null;
-  /** The printed time, or the day alone. */
-  readonly at: string | null;
+  readonly date: string | null;
 }
 
 /**
- * IMP-17@engine FR 6: the balance after the last row, where that row is certain. Rows of one time, or of one day without
- * times, prove which of them is the last only when their balances follow each other and do not come back to where they
- * started. `leftOut`: the printed times of the rows with a balance that are no operations; any of them may stand last.
+ * IMP-17@engine FR 6: the balance after the last row, where that row is certain. Several rows of the last day, with
+ * printed times or without, prove which of them is the last only when their balances follow each other and do not come
+ * back to where they started. `leftOut`: the rows of the table that are no operations and may be unread ones; one that
+ * stands among the rows of the last day or after them may be the last. `newestFirst`: how the file is written.
  */
-function closingOf(ordered: readonly OrderedRow[], leftOut: readonly string[]): Decimal | null {
+function closingOf(
+  ordered: readonly OrderedRow[],
+  leftOut: readonly number[],
+  newestFirst: boolean,
+): Decimal | null {
   const last = ordered.at(-1)!;
-  if (!last.balance || last.at === null || leftOut.includes(last.at)) return null;
-  const tail = ordered.filter((row) => row.at === last.at);
+  if (!last.balance || last.date === null) return null;
+  const tail = ordered.filter((row) => row.date === last.date);
+  const records = tail.map((row) => row.record);
+  const from = newestFirst ? Math.max(...records) : Math.min(...records);
+  if (leftOut.some((record) => (newestFirst ? record < from : record > from))) return null;
   if (tail.length === 1) return last.balance;
   const [first] = tail;
   if (!first!.balance || !first!.amount) return null;
@@ -1889,10 +1897,11 @@ function withBreaks(
   if (breaks.count === 0 || means === null) return told;
   if (group.checks.length > 0 || group.difference?.kind !== "balance-chain") return told;
   const rows = inTime.map(({ record, amount, date }) => ({
+    record,
     amount,
     balance: balanceOf(record),
     moment: moments.get(record),
-    at: moments.get(record) ?? date,
+    date,
   }));
   const { sequence } = timeOrder(rows, [...rows.keys()], "after", means);
   const ordered = sequence.map((i) => rows[i]!);
@@ -1906,9 +1915,14 @@ function withBreaks(
     difference: new Decimal(group.difference.value),
   });
   const leftOut = ledger.records.flatMap((row) =>
-    counted.has(row.index) || !balanceOf(row.index) ? [] : (row.moment ?? []),
+    !counted.has(row.index) &&
+    rowOf.has(row.index) &&
+    (row.class === "operation" || row.class === "unrecognised")
+      ? [row.index]
+      : [],
   );
-  const closing = means === "money" ? closingOf(ordered, leftOut)?.toFixed() : undefined;
+  const closing =
+    means === "money" ? closingOf(ordered, leftOut, order === "newest-first")?.toFixed() : undefined;
   return { ...told, groups: [{ ...group, breaks, looks, ...(closing !== undefined && { closing }) }] };
 }
 

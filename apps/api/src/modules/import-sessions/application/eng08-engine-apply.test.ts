@@ -287,6 +287,38 @@ describe("IMP-17@engine: a balance nobody chooses", () => {
     expect(await told(over)).toMatchObject({ balance: "keep", balanceAuto: "keep" });
   });
 
+  it("IMP-17@engine AC9: an older file beside a newer one of the same account in the batch sets nothing", async () => {
+    const got = await read({ text: SHORT, answers: SHORT_ANSWERS });
+    const older = own(got.review);
+    const newer = {
+      ...structuredClone(older),
+      batchFileId: "00000000-0000-4000-8000-000000000009",
+      checks: { ...older.checks, bounds: { ...older.checks.bounds, end: "2026-06-14" } },
+    };
+    const files = readiness([older, newer], [], new Set(), state({})).files;
+    expect(files.map(({ balanceAuto }) => balanceAuto)).toEqual(["keep-newer", "update"]);
+  });
+
+  it("IMP-17@engine AC10: one misread mismatch among several, an unclear balance or a typed one is still asked", async () => {
+    const got = await read({ text: SHORT, answers: SHORT_ANSWERS });
+    const { checks } = got.review;
+    const mismatches = checks.engine!.mismatches!;
+    for (const over of [
+      {
+        engine: {
+          ...checks.engine!,
+          mismatches: [...mismatches, { ...mismatches[0]!, looks: "sign" as const }],
+        },
+      },
+      { bounds: { ...checks.bounds, balanceUnclear: true as const } },
+      { bounds: { ...checks.bounds, closingEntered: true as const } },
+    ]) {
+      const file = readiness([own({ ...got.review, checks: { ...checks, ...over } })], [looked]).files[0]!;
+      expect(file.balance).toBeNull();
+      expect(file.balanceAuto).toBeUndefined();
+    }
+  });
+
   it("IMP-17@engine AC10: a mismatch that looks like a misread amount is asked as before", async () => {
     const got = await read({ text: SHORT, answers: SHORT_ANSWERS });
     const engine = got.review.checks.engine!;
