@@ -11,6 +11,7 @@ import {
   loadRollbackCounts,
   rerunPairing,
   rollbackBatch,
+  stopApply,
   type RollbackCounts,
   type BatchResult,
   type RolledBack,
@@ -32,6 +33,8 @@ export type ResultView =
    * this page sent none, the batch was found `applying` and is only read until it ends.
    */
   | { readonly kind: "applying"; readonly sent?: boolean; readonly watched?: boolean }
+  /** IMP-08@main-flows FR 13: the person stopped the write; nothing of the batch's transactions was added. */
+  | { readonly kind: "stopped" }
   /** A reviewed batch, not applied yet, opened without a click on «Застосувати»: nothing is written until the button is pressed. */
   | { readonly kind: "ready" }
   | { readonly kind: "missing" }
@@ -69,6 +72,12 @@ export type ResultView =
  */
 export const ROLLING_BACK_POLL_MS = 3_000;
 export const ROLLING_BACK_POLLS = 20;
+
+/** A stop that found no write yet (the apply request is still preparing) is asked again after this. */
+export const STOP_AGAIN_MS = 1_000;
+
+/** «Зупинити» of the running write. */
+export type StopState = "idle" | "stopping" | "failed";
 
 const problemOf = (o: Failed) => (o.kind === "problem" ? o.problem : null);
 
@@ -155,6 +164,7 @@ async function refusal(api: Api, o: Failed, batch: BatchDetail): Promise<ResultV
   if (isReadAgain(o)) return { kind: "read-again" };
   const failure = failureOf(o);
   const p = problemOf(o);
+  if (p?.code === "IMPORT_APPLY_STOPPED") return { kind: "stopped" };
   if (p?.code === "IMPORT_ROWS_REFUSED")
     return {
       kind: "refused",
@@ -200,6 +210,16 @@ export function useResultStep(batchId: string) {
   const [searching, setSearching] = useState(false);
   const [pairingFailure, setPairingFailure] = useState<Failure | "again" | null>(null);
   const watched = useRef(false);
+  const [stopState, setStopState] = useState<StopState>("idle");
+  /** The server took a stop: a watched write that ends with the batch not applied was stopped. */
+  const stopTaken = useRef(false);
+  /** One loop of «Зупинити» at a time; a new number ends the older one. */
+  const stopRun = useRef(0);
+  // A stop belongs to one write: forgotten once the step no longer shows one (adjusted while rendering).
+  if (view.kind !== "applying" && stopState !== "idle") setStopState("idle");
+  useEffect(() => {
+    if (view.kind !== "applying") stopRun.current += 1;
+  }, [view.kind]);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -225,7 +245,7 @@ export function useResultStep(batchId: string) {
     }
     let live = true;
     const listener = (v: ResultView) => {
-      if (live) setView(v);
+      if (live) setView(v.kind === "ready" && stopTaken.current ? { kind: "stopped" } : v);
     };
     const entry = r;
     entry.listeners.add(listener);
@@ -248,9 +268,27 @@ export function useResultStep(batchId: string) {
   const apply = useCallback(() => {
     if (running.has(batchId)) return;
     armApply(batchId);
+    stopTaken.current = false;
     setView({ kind: "applying" });
     setRound((n) => n + 1);
   }, [batchId]);
+
+  const stop = useCallback(async (): Promise<void> => {
+    const mine = ++stopRun.current;
+    const over = () => !alive.current || mine !== stopRun.current;
+    setStopState("stopping");
+    for (;;) {
+      // Set before the answer: a watched write can be seen to end before it comes.
+      stopTaken.current = true;
+      const o = await stopApply(api, batchId);
+      if (o.ok && o.data.stopping) return;
+      stopTaken.current = false;
+      if (over()) return;
+      if (!o.ok) return setStopState("failed");
+      await new Promise((r) => setTimeout(r, STOP_AGAIN_MS));
+      if (over()) return;
+    }
+  }, [api, batchId]);
 
   const reading = view.kind !== "applying" || !view.sent ? "off" : view.watched ? "watched" : "sent";
   // The watched write ended (or was given up): the step is read as on any visit without a click.
@@ -341,6 +379,8 @@ export function useResultStep(batchId: string) {
     retry,
     apply,
     writing,
+    stop,
+    stopState,
     rollback,
     clearRollbackFailure,
     rolling,

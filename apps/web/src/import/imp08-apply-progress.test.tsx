@@ -35,9 +35,17 @@ const applied = {
   followUp: null,
 };
 
+const stopping = (value: boolean): Reply => ({ status: 200, body: { stopping: value } });
 /** The batch as the next read finds it; the apply answers when `answer` is called. */
 function world(start: Record<string, unknown> = {}, state = "needs-review") {
-  const at_ = { state, over: start, fail: false, held: null as null | ((r: Reply) => void), hold: false };
+  const at_ = {
+    state,
+    over: start,
+    fail: false,
+    held: null as null | ((r: Reply) => void),
+    hold: false,
+    stop: stopping(true),
+  };
   let answer: (r: Reply) => void = () => undefined;
   const gate = new Promise<Reply>((r) => (answer = r));
   const api = fakeApi({
@@ -49,11 +57,14 @@ function world(start: Record<string, unknown> = {}, state = "needs-review") {
     },
     [`POST ${PATH}/apply`]: () => gate,
     [`GET ${PATH}/result`]: () => ({ status: 200, body: applied }),
+    [`POST ${PATH}/apply/stop`]: () => at_.stop,
+    [`GET ${PATH}/readiness`]: () => ({ status: 200, body: { ready: true, readAgain: false, refusals: [] } }),
   });
   const reads = () => api.calls.filter((c) => c.method === "GET" && c.path === PATH).length;
   const applies = () => api.calls.filter((c) => c.method === "POST" && c.path.endsWith("/apply")).length;
+  const stops = () => api.calls.filter((c) => c.method === "POST" && c.path.endsWith("/apply/stop")).length;
   open_.push(() => answer(ok));
-  return { ...api, at: at_, answer: (r: Reply) => answer(r), reads, applies };
+  return { ...api, at: at_, answer: (r: Reply) => answer(r), reads, applies, stops };
 }
 /** The hook keeps one run per batch: every apply left unanswered by a test is answered after it. */
 const open_: (() => void)[] = [];
@@ -295,5 +306,91 @@ describe("IMP-08@main-flows FR 13: opened while the batch is already being writt
     const form = new Intl.PluralRules("en-GB").select(rows) === "one" ? "one" : "other";
     expect(en[`importResult.applying.rows.${form}`].replace("{count}", String(rows))).toContain(enText);
     expect(uk["importResult.applying.finishing"]).not.toContain("—");
+  });
+});
+
+describe("IMP-08@main-flows FR 13: «Зупинити»", () => {
+  const button = () => screen.getByRole("button", { name: "Зупинити" });
+  const stopped = () => screen.queryByRole("heading", { name: "Імпорт зупинено" });
+  const refused: Reply = problem(409, "IMPORT_APPLY_STOPPED");
+  const press = async (w: ReturnType<typeof world>) => {
+    button().focus();
+    fireEvent.click(button());
+    await tick(0);
+    return w;
+  };
+
+  it("IMP-08@main-flows FR 13, AC: stopped — «Застосувати» again, says the transactions were not added, focus on the heading", async () => {
+    armApply(BATCH);
+    const w = world(writing(300));
+    await open(w);
+    await press(w);
+    expect(w.stops()).toBe(1);
+    expect(button().getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(button());
+    expect(screen.getByText("Зупиняємо імпорт…")).toBeTruthy();
+    fireEvent.click(button());
+    await tick(0);
+    expect(w.stops()).toBe(1);
+    await act(async () => w.answer(refused));
+    await tick(0);
+    expect(stopped()).toBeTruthy();
+    expect(document.activeElement).toBe(stopped());
+    expect(screen.getByText(/Транзакції цього імпорту не додано/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Застосувати" })).toBeTruthy();
+    expect(w.applies()).toBe(1);
+  });
+
+  it("IMP-08@main-flows FR 13: a failed stop says so and can be pressed again", async () => {
+    armApply(BATCH);
+    const w = world(writing(300));
+    w.at.stop = problem(500, "INTERNAL");
+    await open(w);
+    await press(w);
+    expect(screen.getByRole("alert").textContent).toContain("Не вдалося зупинити");
+    expect(button().getAttribute("aria-disabled")).toBeNull();
+    w.at.stop = stopping(true);
+    await press(w);
+    expect(w.stops()).toBe(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 13: nothing written yet — asked again until the write takes the stop", async () => {
+    armApply(BATCH);
+    const w = world();
+    w.at.stop = stopping(false);
+    await open(w);
+    await press(w);
+    await tick();
+    expect(w.stops()).toBe(2);
+    w.at.stop = stopping(true);
+    await tick();
+    await tick();
+    await tick();
+    expect(w.stops()).toBe(3);
+  });
+
+  it("IMP-08@main-flows FR 13: a stop after the write committed shows the result with «Відкотити»", async () => {
+    armApply(BATCH);
+    const w = world(writing(1200));
+    await open(w);
+    await press(w);
+    await act(async () => w.answer(ok));
+    await tick(0);
+    expect(shown()).toBeTruthy();
+    expect(stopped()).toBeNull();
+    expect(document.activeElement).toBe(shown());
+  });
+
+  it("IMP-08@main-flows FR 13: a watched write that is stopped ends on the same view", async () => {
+    const w = world(writing(600), "applied");
+    await open(w);
+    await press(w);
+    w.at.state = "needs-review";
+    w.at.over = {};
+    await tick();
+    await tick(0);
+    expect(stopped()).toBeTruthy();
+    expect(w.applies()).toBe(0);
   });
 });

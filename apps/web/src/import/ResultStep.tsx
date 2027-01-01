@@ -22,7 +22,7 @@ import { DoneSummary, ITEM_TITLE_KEY, nextPath, pairCountText } from "./DoneSumm
 import { isOpenable, openItems, pairFigures } from "./doneModel.ts";
 import { useDone } from "./useDone.ts";
 import { useErrorFiles, type ErrorFiles as ErrorFilesState } from "./useErrorFiles.ts";
-import { useResultStep, useRollbackCounts, type ResultView } from "./useResultStep.ts";
+import { useResultStep, useRollbackCounts, type ResultView, type StopState } from "./useResultStep.ts";
 import { blockerOf, type Blocker, type Refusal } from "./readiness.ts";
 import { stepHref, useWizardRow } from "./useStepRow.ts";
 import type { Failure } from "./useReviewStep.ts";
@@ -78,6 +78,17 @@ export function ResultStep({ batchId }: { batchId: string }) {
   const { t } = useI18n();
   const step = useResultStep(batchId);
   const { view } = step;
+  const root = useRef<HTMLDivElement>(null);
+  // IMP-08@main-flows FR 13: «Зупинити» goes with the view of the write; the focus goes to the heading that follows.
+  const pressedStop = useRef(false);
+  useEffect(() => {
+    if (!pressedStop.current || view.kind === "applying" || view.kind === "loading") return;
+    const heading = root.current?.querySelector<HTMLElement>("h2");
+    if (!heading) return;
+    pressedStop.current = false;
+    heading.tabIndex = -1;
+    heading.focus();
+  }, [view]);
 
   const { row, steps } = useWizardRow(t, batchId, "result");
   const head = (
@@ -93,7 +104,7 @@ export function ResultStep({ batchId }: { batchId: string }) {
   );
   const title = (text: string) => <h2 className="imp-review-title">{text}</h2>;
   const shell = (children: ReactNode, busy = false) => (
-    <div className="imp imp-result" {...(busy ? { "aria-busy": true } : {})}>
+    <div ref={root} className="imp imp-result" {...(busy ? { "aria-busy": true } : {})}>
       {head}
       {children}
     </div>
@@ -114,15 +125,27 @@ export function ResultStep({ batchId }: { batchId: string }) {
       return shell(
         <>
           {title(t("importResult.applying.title"))}
-          <Applying view={view} writing={step.writing} onResume={step.apply} />
+          <Applying
+            view={view}
+            writing={step.writing}
+            onResume={step.apply}
+            stopState={step.stopState}
+            onStop={() => {
+              pressedStop.current = true;
+              void step.stop();
+            }}
+          />
         </>,
         !step.writing.stalled,
       );
     case "ready":
+    case "stopped":
       return shell(
         <>
-          {title(t("importResult.ready.title"))}
-          <p className="imp-intro">{t("importResult.ready.text")}</p>
+          {title(t(view.kind === "ready" ? "importResult.ready.title" : "importResult.stopped.title"))}
+          <p className="imp-intro">
+            {t(view.kind === "ready" ? "importResult.ready.text" : "importResult.stopped.text")}
+          </p>
           <WizardBarFrame>
             <Button label={t("importResult.toReview")} href={hrefFor(importPath(batchId, "review"))} />
             <div className="ws-wizard-bar-actions">
@@ -207,10 +230,14 @@ function Applying({
   view,
   writing,
   onResume,
+  stopState,
+  onStop,
 }: {
   view: Extract<ResultView, { kind: "applying" }>;
   writing: ReturnType<typeof useResultStep>["writing"];
   onResume: () => void;
+  stopState: StopState;
+  onStop: () => void;
 }) {
   const { t, locale } = useI18n();
   const known = writing.progress && writing.progress.rows > 0 ? writing.progress : null;
@@ -220,6 +247,9 @@ function Applying({
     ? plural(t, locale, "importResult.applying.rows", known.rows, num(known.rows), { done: num(done) })
     : t("importResult.applying.progress");
   const finishing = known !== null && done === known.rows;
+  const stopping = stopState === "stopping";
+  // Nothing to stop before the request is sent; a stalled write keeps its own two buttons.
+  const stoppable = view.sent === true && (!writing.stalled || stopState !== "idle");
   return (
     <>
       <Progress
@@ -230,20 +260,35 @@ function Applying({
         announce={false}
       />
       <p role="status" className="imp-intro">
-        {writing.stalled
-          ? t("importResult.applying.stalled")
-          : [
-              finishing ? t("importResult.applying.finishing") : "",
-              view.sent ? t("importResult.applying.mayClose") : "",
-            ]
-              .filter(Boolean)
-              .join(" ")}
+        {stopping
+          ? t("importResult.applying.stopping")
+          : writing.stalled
+            ? t("importResult.applying.stalled")
+            : [
+                finishing ? t("importResult.applying.finishing") : "",
+                view.sent ? t("importResult.applying.mayClose") : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
       </p>
-      {writing.stalled ? (
+      {stopState === "failed" ? (
+        <p className="imp-banner imp-banner-error" role="alert">
+          <Icon name="warning" size={16} />
+          <span>{t("importResult.applying.stopFailed")}</span>
+        </p>
+      ) : null}
+      {writing.stalled || stoppable ? (
         <WizardBarFrame>
-          <Button label={t("importResult.applying.refresh")} onClick={writing.checkAgain} />
+          {writing.stalled ? (
+            <Button label={t("importResult.applying.refresh")} onClick={writing.checkAgain} />
+          ) : null}
           <div className="ws-wizard-bar-actions">
-            <Button label={t("importResult.applying.resume")} variant="primary" onClick={onResume} />
+            {stoppable ? (
+              <Button label={t("importResult.applying.stop")} disabled={stopping} onClick={onStop} />
+            ) : null}
+            {writing.stalled ? (
+              <Button label={t("importResult.applying.resume")} variant="primary" onClick={onResume} />
+            ) : null}
           </div>
         </WizardBarFrame>
       ) : null}

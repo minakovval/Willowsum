@@ -5595,6 +5595,11 @@ export const en: Messages = {
     "The writing has not moved for a while. You can check again or continue it: nothing is written twice.",
   "importResult.applying.refresh": "Refresh",
   "importResult.applying.resume": "Continue writing",
+  "importResult.applying.stop": "Stop",
+  "importResult.applying.stopping": "Stopping the import…",
+  "importResult.applying.stopFailed": "Could not stop. The writing goes on, try again.",
+  "importResult.stopped.title": "Import stopped",
+  "importResult.stopped.text": "The transactions of this import were not added. You can apply it again.",
   "importResult.ready.title": "Apply the import?",
   "importResult.ready.text":
     "The import is reviewed but not applied yet. Nothing is written to your accounts until you apply it.",

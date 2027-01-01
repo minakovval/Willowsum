@@ -5541,6 +5541,11 @@ export const uk = {
     "Запис давно не просувається. Можна перевірити ще раз або продовжити запис: двічі нічого не запишеться.",
   "importResult.applying.refresh": "Оновити",
   "importResult.applying.resume": "Продовжити запис",
+  "importResult.applying.stop": "Зупинити",
+  "importResult.applying.stopping": "Зупиняємо імпорт…",
+  "importResult.applying.stopFailed": "Не вдалося зупинити. Запис триває, спробуйте ще раз.",
+  "importResult.stopped.title": "Імпорт зупинено",
+  "importResult.stopped.text": "Транзакції цього імпорту не додано. Його можна застосувати знову.",
   "importResult.ready.title": "Застосувати імпорт?",
   "importResult.ready.text":
     "Імпорт перевірено, але ще не застосовано. Поки ви його не застосуєте, до обліку нічого не записується.",
