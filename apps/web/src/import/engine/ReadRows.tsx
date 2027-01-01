@@ -193,6 +193,8 @@ export type FileRowsProps = Omit<ReadRowsProps, "reading" | "onAnswer" | "drafts
   readonly round: number;
   /** What the step's heading may say of the file depends on its reading. */
   readonly onReading: (fileId: string, reading: FileReading) => void;
+  /** The person asked for the rows (IMP-08@main-flows FR 6): no tap on the card is waited for. */
+  readonly open?: boolean;
   /** The answer that failed, when no other card of the file says so. */
   readonly failed: CardFailure | null;
   readonly onAnswer: (parseId: string, set: Answers, clear?: Cleared) => Promise<boolean>;
@@ -257,7 +259,12 @@ export function FileRows(props: FileRowsProps) {
       onAnswer={(set, clear) => props.onAnswer(reading.parseId, set, clear)}
     />
   );
-  if (toLookAt(reading) > props.typed || props.answered || !reading.status.status.startsWith("verified"))
+  if (
+    props.open ||
+    toLookAt(reading) > props.typed ||
+    props.answered ||
+    !reading.status.status.startsWith("verified")
+  )
     return card;
   return (
     <Disclosure variant="row" panel={card}>

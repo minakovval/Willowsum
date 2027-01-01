@@ -250,7 +250,8 @@ def execute(state, name, args):
 
 
 def requests_listed(cfg):
-    out = rclone(cfg, 'lsf', remote(cfg, 'requests'), '--files-only', '--format', 'sp', '--separator', '\t')
+    # The trailing slash says «a folder»: without it rclone first asks for an object of that name, a second request a minute.
+    out = rclone(cfg, 'lsf', remote(cfg, 'requests/'), '--files-only', '--format', 'sp', '--separator', '\t')
     if out is None:
         return None
     listed = {}
@@ -304,7 +305,7 @@ def deliver(cfg, state):
 
 def main():
     cfg = config()
-    if cfg is None or not os.access(RCLONE, os.X_OK):
+    if cfg is None:
         return 0
     os.umask(0o077)
     os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
@@ -318,6 +319,9 @@ def main():
         except (OSError, ValueError):
             log(f'the state file in {STATE_DIR} is broken: nothing is delivered until it is repaired')
             return 1
+        if not os.access(RCLONE, os.X_OK):
+            note(state, f'{RCLONE} is missing or not executable: nothing is delivered until backup/setup-backup.sh has run')
+            return 0
         deliver(cfg, state)
     return 0
 

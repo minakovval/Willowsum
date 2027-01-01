@@ -14,6 +14,7 @@ import {
 import {
   ACCOUNTS,
   accountIdOf,
+  accountSettingsPath,
   importForAccountPath,
   RECURRING,
   rootOf,
@@ -295,7 +296,7 @@ function Head({ account: a, onOpen }: { account: AccountDetail; onOpen: (dialog:
       </div>
       <div className="accounts-head-actions">
         {/* FIN-12@PoC FR 8: a closed account is read only — nothing to change, merge or close. */}
-        {closed ? null : <MoreMenu onOpen={onOpen} />}
+        {closed ? null : <MoreMenu account={a} onOpen={onOpen} />}
         {/* FIN-12@PoC FR 8: a closed account takes no new transactions. */}
         {closed ? null : (
           <Button
@@ -313,13 +314,24 @@ function Head({ account: a, onOpen }: { account: AccountDetail; onOpen: (dialog:
 /**
  * «…» «Ще дії» (GRID-02@PoC FR 15, AC9; CMP-61 «Кнопка «…»»; canvas PocMoneyAccount): «Оновити залишок» (S-055a),
  * «Об'єднати з іншим рахунком» (FIN-12@PoC FR 12) and «Закрити рахунок» (S-055), the dangerous one last after a
- * separator. «Налаштування рахунку» (S-054) is not offered while it has no screen (UX-09@PoC FR 14).
+ * separator. «Налаштування рахунку» (S-054, FIN-12@poc FR 4) stands first for «Кредит» only: other types have no section
+ * built there yet, and no item leads to an empty page (UX-09@PoC FR 14).
  */
-function MoreMenu({ onOpen }: { onOpen: (dialog: Open) => void }) {
+function MoreMenu({ account: a, onOpen }: { account: AccountDetail; onOpen: (dialog: Open) => void }) {
   const t = useT();
   return (
     <MoreActions
       items={[
+        ...(a.kind === "loan"
+          ? [
+              {
+                id: "settings",
+                label: t("page.accountSettings"),
+                icon: "settings" as const,
+                onSelect: () => window.location.assign(hrefFor(accountSettingsPath(a.id))),
+              },
+            ]
+          : []),
         {
           id: "balance",
           label: t("accountCard.menu.balance"),

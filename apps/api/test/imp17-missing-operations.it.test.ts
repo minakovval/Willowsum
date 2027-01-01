@@ -48,6 +48,8 @@ let accountsServices: AccountsServices;
 let fileAccounts: ReturnType<typeof createFileAccountCreation>;
 /** The port of the new engine's flag: off, but for the files whose reading is its own. */
 let engineOn = false;
+/** The journal has not taken the rows yet: module accounts answers every balance `postings-pending`. */
+let journalBusy = false;
 let failWrite = false;
 
 interface Space {
@@ -209,7 +211,9 @@ beforeAll(async () => {
   fileAccounts = {
     create: (householdId, actor, input) => real.create(householdId, actor, input),
     setOpeningBalance: (householdId, actor, accountId, balance) =>
-      real.setOpeningBalance(householdId, actor, accountId, balance),
+      journalBusy
+        ? Promise.resolve({ kind: "postings-pending" as const })
+        : real.setOpeningBalance(householdId, actor, accountId, balance),
   };
   app = testServer(db, {
     accounts: accountsServices,
@@ -395,6 +399,20 @@ describe("IMP-17@engine: a mismatch and what the apply does with it", () => {
     const made = (await accountOfSpace(space.householdId))!;
     expect(await balanceOf(space, made)).toBe(810);
     expect(await chosen(space, batchId)).toEqual(["update"]);
+  });
+
+  it("IMP-08@main-flows FR 8: the file's last balance the server takes by itself and could not set is not shown as given", async () => {
+    const space = await newSpace();
+    const { batchId } = await reviewed(space, missing("03"));
+    journalBusy = true;
+    try {
+      const applied = await apply(space, batchId);
+      expect(applied.statusCode, applied.body).toBe(200);
+    } finally {
+      journalBusy = false;
+    }
+    const res = await call(space, "GET", `/v1/accounts/${(await accountOfSpace(space.householdId))!}`);
+    expect((res.json() as { currencies: { balanceSet: boolean }[] }).currencies[0]!.balanceSet).toBe(false);
   });
 
   it("IMP-17@engine AC9: an existing account takes a newer file's closing balance; an older file changes nothing", async () => {

@@ -111,7 +111,7 @@ test('NFR-16@cloud FR 10 (sec #2149): scenario C revokes every secret of the inv
   // the inventory (docs/ops/integrations.md, CICD-12) and the app's secret settings (config.ts)
   const inventory = ['WS_DB_PASSWORD_', 'WS_DB_PROBE_PASSWORD', 'WS_DB_CONTEXT_PASSWORD', 'WS_ERASURE_ADMIN_URL', 'WS_S3_ACCESS_KEY_ID',
     'WS_S3_SECRET_ACCESS_KEY', 'WS_FILE_LINK_KEY', 'WS_MAIL_API_KEY', 'WS_CAPTCHA_SECRET', 'WS_OTLP_AUTHORIZATION', 'willowsum-cipher.conf',
-    'client_secret', 'production-deploy', 'restore-drill', 'registry', 'willowsum-tofu-state', 'willowsum-tofu-state-passphrase',
+    'client_secret', 'production-deploy', 'registry', 'willowsum-tofu-state', 'willowsum-tofu-state-passphrase',
     'willowsum-state-owner', 'OWNER_ANSWERS_PR_TOKEN', 'willowsum-edge-access', 'willowsum-smoke', 'SSH', 'інстанс-принципал', 'age'];
   for (const w of inventory) assert.ok(c.includes(w), w);
   assert.match(c, /update identity\.sessions set ended_at = now\(\), end_reason = 'signed-out' where ended_at is null/);

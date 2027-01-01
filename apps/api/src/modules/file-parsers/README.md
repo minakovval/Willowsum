@@ -289,6 +289,9 @@ BUD-01@poc (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
 - Не більше `PARSE_LIMITS.concurrent` (1: один воркер на процес, API і черга окремо; параметр `concurrent`) воркерів розбору одного парсера водночас, решта чекає черги
   (#624); `binding` може бути функцією, що повертає прив'язку: відкривач поля береться лише тоді, коли настала черга воркера.
   `PARSE_ENGINE_VERSION` — версія рушія, яку партія зберігає з кожним файлом (IMP-01 п. 9).
+- `parseBudget(totalMs?)` → `ParseBudget` (за замовчуванням `PARSE_LIMITS.timeoutMs`): спільний запас часу воркера на всі
+  читання однієї задачі чи одного запиту; останній необов'язковий аргумент `parse`, `readEngine`, `readBoth`. Воркер дістає
+  менше з власної межі й залишку; чекання черги не віднімається; без залишку — `PARSE_TIMEOUT` без воркера.
 - `HistoryParser.parseHistory(bytes, options?, corrections?)` → `HistoryParse` (BUD-21@poc п. 4–6; той самий ізольований
   воркер, стелі й черга, що в `parse`; `isolatedStatementParser()` реалізує обидва): ролі виписки й ролі колонок
   користувача (`HISTORY_ROLES`: `category`, `subcategory`, `transfer-flag`, `tags`, `account`, `note` — остання лише за вибором людини) з причинами (`header-word`,

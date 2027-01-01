@@ -6,7 +6,7 @@ import {
   type ReadOptions,
 } from "../../file-parsers/index.ts";
 import { ReadAgainRequired } from "./read-again.ts";
-import { choiceOver, previewAccountCurrency, type RereadRows } from "./account-currency-service.ts";
+import { checkedChoice, previewAccountCurrency, type RereadRows } from "./account-currency-service.ts";
 import {
   chosenCurrencyOf,
   holdsOf,
@@ -102,6 +102,7 @@ import {
   type SealedParse,
   chosenBy,
 } from "./parse.ts";
+import { budgeted } from "./parse-budget.ts";
 import { reviewRows, REVIEW_ROW_STATES, type ReviewRowState } from "./review-rows.ts";
 import {
   checkDecision,
@@ -245,8 +246,11 @@ export class ReparseBusy extends Error {
  * Kept in the process, as the per-address limit is.
  */
 export interface ReparseGate {
-  /** Admits one re-parse of the space, `counted` its parses of the hour; the returned function lets it go. */
-  enter(householdId: string, counted: number): () => void;
+  /**
+   * Admits one re-parse of the space, `counted` its parses of the hour, `files` the files it may read (each takes room of
+   * the hour); the returned function lets it go.
+   */
+  enter(householdId: string, counted: number, files?: number): () => void;
 }
 
 export function createReparseGate(
@@ -258,16 +262,16 @@ export function createReparseGate(
   const running = new Map<string, number>();
   const admitted = new Map<string, number[]>();
   return {
-    enter(householdId, counted) {
+    enter(householdId, counted, files = 1) {
       const t = now();
       const recent = (admitted.get(householdId) ?? []).filter((at) => t - at < HOUR);
       if (recent.length === 0) admitted.delete(householdId);
       else admitted.set(householdId, recent);
-      if (counted + recent.length + 1 > perHour) throw new ParseRateLimited();
+      if (counted + recent.length + files > perHour) throw new ParseRateLimited();
       const busy = running.get(householdId) ?? 0;
       if (busy >= atOnce) throw new ReparseBusy();
       running.set(householdId, busy + 1);
-      admitted.set(householdId, [...recent, t]);
+      admitted.set(householdId, [...recent, ...Array<number>(files).fill(t)]);
       let left = false;
       return () => {
         if (left) return;
@@ -647,12 +651,19 @@ export interface ReparseContext {
   readonly gate: ReparseGate;
 }
 
-/** The work of one re-parse, admitted by the gate before the sealed rows are opened or the original is read. */
-async function gated<T>(ctx: ReparseContext, work: () => Promise<T>): Promise<T> {
+/**
+ * The work of one re-parse, admitted by the gate before the sealed rows are opened or the original is read. Its reads
+ * share one budget of worker time (`budgeted`), over all the `files` it may read.
+ */
+async function gated<T>(
+  ctx: ReparseContext,
+  work: (ctx: ReparseContext) => Promise<T>,
+  files = 1,
+): Promise<T> {
   const counted = await ctx.run((tx) => tx.parsesInLastHour());
-  const leave = ctx.gate.enter(ctx.householdId, counted);
+  const leave = ctx.gate.enter(ctx.householdId, counted, files);
   try {
-    return await work();
+    return await work({ ...ctx, ports: budgeted(ctx.ports) });
   } finally {
     leave();
   }
@@ -666,15 +677,8 @@ interface Current {
   readonly sealed: SealedParse;
 }
 
-/** The file's parse as it is: 404 for a file not of the batch, «Партію вже застосовано», 409 for another state. */
-async function current(
-  tx: ParseBatchesTx,
-  open: ReparseContext["open"],
-  batchId: string,
-  batchFileId: string,
-  /** The reading asked for is the new engine's: the file must have one, and otherwise must not. */
-  engine: boolean = false,
-): Promise<Current & { readonly state: BatchState }> {
+/** The file's stored parse, nothing of it opened: 404 for a file not of the batch, «Партію вже застосовано», 409 for another state. */
+async function storedParse(tx: ParseBatchesTx, batchId: string, batchFileId: string) {
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
   const file = (await tx.files(batchId)).find((f) => f.id === batchFileId);
@@ -683,14 +687,27 @@ async function current(
   if (batch.state === "applied" || batch.state === "rolled-back") throw new BatchAppliedError();
   if (!DECIDING.has(batch.state) || parse?.state !== "parsed" || !parse.rowsSealed)
     throw new BatchStateErrorFor(batch.state);
-  const plain = await open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);
+  return { batch, file, storedFileId: file.fileId, parse, rowsSealed: parse.rowsSealed };
+}
+
+/** The file's parse as it is, opened; refused as `storedParse` refuses. */
+async function current(
+  tx: ParseBatchesTx,
+  open: ReparseContext["open"],
+  batchId: string,
+  batchFileId: string,
+  /** The reading asked for is the new engine's: the file must have one, and otherwise must not. */
+  engine = false,
+): Promise<Current & { readonly state: BatchState }> {
+  const { batch, file, storedFileId, parse, rowsSealed } = await storedParse(tx, batchId, batchFileId);
+  const plain = await open(parsePurpose(parse.batchFileId, parse.parseId), rowsSealed);
   const sealed = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
   // ENG-08@engine FR 16: reading it again here would be the old engine's, with other sums shown as the file's own.
   if (Boolean(sealed.engine) !== engine) throw new BatchStateErrorFor(batch.state);
   return {
     state: batch.state,
     parse,
-    storedFileId: file.fileId,
+    storedFileId,
     format: file.format,
     uploadedAt: file.createdAt,
     sealed,
@@ -896,7 +913,7 @@ export async function previewReparse(
   batchFileId: string,
   choice: ReparseRecipe,
 ): Promise<ReparsePreview> {
-  return gated(ctx, () => previewGated(ctx, batchId, batchFileId, choice));
+  return gated(ctx, (own) => previewGated(own, batchId, batchFileId, choice));
 }
 
 async function previewGated(
@@ -957,28 +974,30 @@ export async function previewCurrencyChoice(
     previewAccountCurrency(tx, given.open, walletsOf, batchId, input, rereads);
   const ctx = { ...given, ports: await pinEngine(given.ports, given.householdId) };
   if (!ctx.ports.readEngine || !(await ctx.ports.newEngine(ctx.householdId))) return ctx.run(shown);
+  // Every refusal of the choice and of the batch's state comes first, and which files would be read again is told from
+  // what is stored in the clear: no reading is opened until the gate admits as many reads as there may be.
   const before = await ctx.run(async (tx) => {
-    // Every refusal of the choice and of the batch's state comes first: a refused choice reads nothing.
-    const plain = await shown(tx);
-    const reviews = await tx.reviews(batchId);
-    const decisions = await tx.decisions(batchId);
-    const chosen = choiceOver(input, reviews, decisions);
+    const {
+      reviews,
+      decisions,
+      files: joined,
+      chosen,
+      next,
+    } = await checkedChoice(tx, walletsOf, batchId, input);
     const files = [];
-    for (const review of chosen.files) {
+    for (const review of joined) {
       if (!review.checks.engine) continue;
-      const cur = await current(tx, ctx.open, batchId, review.batchFileId, true);
-      const stored = await storedAnswers(tx, ctx.ports, ctx.householdId, review.batchFileId);
-      files.push({ cur, stored, review });
+      const { parse } = await storedParse(tx, batchId, review.batchFileId);
+      files.push({ parse, review });
     }
-    const slot = slotOf(chosen.chosen);
-    return { plain, reviews, decisions, next: chosen.next, slot, files };
+    return { reviews, decisions, next, slot: slotOf(chosen), files };
   });
   const changed: ((typeof before.files)[number] & {
     readonly was: AccountTold;
     readonly now: AccountTold;
   })[] = [];
   for (const file of before.files) {
-    const { accountId, batchFileId } = file.cur.parse;
+    const { accountId, batchFileId } = file.parse;
     const account = accountId ? await ctx.ports.account(ctx.householdId, accountId) : null;
     // The account stays, so only the currency chosen for it may be another.
     const told = (decisions: readonly Decided[]): AccountTold => ({
@@ -988,12 +1007,19 @@ export async function previewCurrencyChoice(
     const [was, now] = [told(before.decisions), told(before.next)];
     if (was.currency !== now.currency) changed.push({ ...file, was, now });
   }
-  if (changed.length === 0) return before.plain;
-  return gated(ctx, async () => {
+  // Nothing is read again: nothing is charged to the hour.
+  if (changed.length === 0) return ctx.run(shown);
+  const readAll = async (ctx: ReparseContext) => {
     const rereads = new Map<string, RereadRows>();
     const reopened: AnswerField[] = [];
     const lost = new Map<string, Decided>();
-    for (const { cur, stored, review, was, now } of changed) {
+    for (const { parse, review, was, now } of changed) {
+      // One file's reading is opened at a time.
+      const { cur, stored } = await ctx.run(async (tx) => ({
+        cur: await current(tx, ctx.open, batchId, parse.batchFileId, true),
+        stored: await storedAnswers(tx, ctx.ports, ctx.householdId, parse.batchFileId),
+      }));
+      if (cur.parse.parseId !== parse.parseId) throw new BatchStateErrorFor(cur.state);
       const read = (answers: EngineAnswers) =>
         readAgain(ctx, cur, { kind: "answers", answers, decisions: before.next });
       const asked = reopenedByAccount(stored, was, now);
@@ -1010,21 +1036,22 @@ export async function previewCurrencyChoice(
       const events = next.parsed.events.events;
       const carry = carryReread(review, after, before.reviews, before.next, events, new Set([before.slot]));
       for (const d of carry.lost) lost.set(d.slot, d);
-      rereads.set(cur.parse.batchFileId, {
+      rereads.set(parse.batchFileId, {
         events: next.parsed.events.events,
         analysis: next.parsed.analysis,
       });
     }
     const result = await ctx.run(async (tx) => {
-      for (const { cur } of changed) {
-        const now = await current(tx, ctx.open, batchId, cur.parse.batchFileId, true);
-        if (now.parse.parseId !== cur.parse.parseId) throw new BatchStateErrorFor(now.state);
+      for (const { parse } of changed) {
+        const now = await storedParse(tx, batchId, parse.batchFileId);
+        if (now.parse.parseId !== parse.parseId) throw new BatchStateErrorFor(now.batch.state);
       }
       return shown(tx, rereads);
     });
     const decisionsLost = lostByKind([...lost.values()], changed[0]!.review);
     return { ...result, reopened, decisionsLost };
-  });
+  };
+  return gated(ctx, readAll, changed.length);
 }
 
 type CurrencyPreview = Awaited<ReturnType<typeof previewAccountCurrency>>;
@@ -1079,7 +1106,7 @@ export async function previewReparseRows(
   if (!Number.isInteger(window.from) || window.from < 1) throw new Error("from is a positive integer");
   if (!Number.isInteger(window.rows) || window.rows < 1 || window.rows > REPARSE_ROWS_LIMITS.maxRows)
     throw new Error("rows out of range");
-  return gated(ctx, async () => {
+  return gated(ctx, async (ctx) => {
     const before = await ctx.run(async (tx) => ({
       cur: await current(tx, ctx.open, batchId, batchFileId),
       reviews: await tx.reviews(batchId),
@@ -1156,7 +1183,7 @@ export async function applyReparse(
   confirmation: ReparseConfirmation,
 ): Promise<Handed<ReparsePreview & { readonly state: BatchState }>> {
   if (!confirmation.confirmed) throw new ReparseNotConfirmed("confirmed");
-  return gated(ctx, () => applyGated(ctx, actorId, batchId, batchFileId, choice, confirmation));
+  return gated(ctx, (own) => applyGated(own, actorId, batchId, batchFileId, choice, confirmation));
 }
 
 async function applyGated(
@@ -1381,7 +1408,7 @@ export async function applyAnswers(
   if (Object.values(set.tables ?? {}).some((t) => t.debited?.some((row) => row.rateDate !== undefined)))
     throw new AnswersRefused([{ path: "set.tables", issue: "ANSWER_INVALID" }]);
   const change: AnswersChange = { set, ...(request.clear && { clear: request.clear }) };
-  return gated(ctx, () => answerGated(ctx, actorId, batchId, batchFileId, request.parseId, change));
+  return gated(ctx, (own) => answerGated(own, actorId, batchId, batchFileId, request.parseId, change));
 }
 
 async function answerGated(

@@ -17,6 +17,7 @@ import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/mo
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import { createImportSessionsWorkerQueue } from "../src/modules/import-sessions/index.ts";
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
+import { duplicateCandidates } from "../src/modules/transactions/adapters/db/store.ts";
 import { createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
@@ -482,5 +483,32 @@ describe("IMP-01@engine FR 3: a row «в обробці» is outside the balance
     expect(await balance(space)).toBe("80.00");
     await rollback(space, one);
     expect(await balance(space)).toBe("80.00");
+  });
+});
+
+describe("FIN-03@main-flows FR 5: one file holds the «в обробці» row and the completed one", () => {
+  const pairs = async (space: Space) =>
+    (
+      await db.databases
+        .for("transactions")
+        .inHousehold(space.householdId, (q) =>
+          duplicateCandidates(q, space.householdId, { windowDays: 3, limit: 50 }),
+        )
+    ).length;
+  const COMPLETED = "16.04.2026;-20.00;HOLD SHOP;Виконано";
+
+  for (const on of [false, true])
+    it(`FIN-03@main-flows AC20: they are a possible duplicate, the switch ${on ? "on" : "off"}`, async () => {
+      const space = await funded(on);
+      await applied(space, HOLD, COMPLETED);
+      expect(await shown(space)).toHaveLength(2);
+      expect(await pairs(space)).toBe(1);
+    });
+
+  it("FIN-03@main-flows AC16: two «в обробці» rows of one file are no pair", async () => {
+    const space = await funded(false);
+    await applied(space, HOLD, "16.04.2026;-20.00;HOLD SHOP;В обробці");
+    expect(await shown(space)).toHaveLength(2);
+    expect(await pairs(space)).toBe(0);
   });
 });

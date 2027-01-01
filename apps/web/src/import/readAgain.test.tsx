@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
@@ -7,10 +7,11 @@ import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, problem, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
 import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
+import { shared } from "./api.ts";
 import { armApply } from "./applyIntent.ts";
 import { CheckCard } from "./engine/CheckCard.tsx";
 import { FileRows } from "./engine/ReadRows.tsx";
-import { useOnReadAgain } from "./readAgain.ts";
+import { tellReadAgain, useOnReadAgain } from "./readAgain.ts";
 import { POLLING } from "./useImportStep.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -376,6 +377,41 @@ describe("ENG-08@engine AC22: the panel «Прочитайте файл ще р�
     answer();
     await waitFor(() => expect(states()[0]).toBe("done"));
     expect(states().slice(1, -1)).not.toContain("done");
+  });
+
+  it("ENG-08@engine FR 16: a read after the refusal does not join a request sent before it", async () => {
+    const { client } = api();
+    const answers: (() => void)[] = [];
+    const load = vi.fn(() => new Promise<void>((done) => answers.push(done)));
+    const before = shared(client, "parse/held", load);
+    tellReadAgain(BATCH);
+    const after = shared(client, "parse/held", load);
+    expect(load).toHaveBeenCalledTimes(2);
+    // The forgotten request ends first: the newer one is still the one to join.
+    answers[0]!();
+    await before;
+    expect(shared(client, "parse/held", load)).toBe(after);
+    answers[1]!();
+    await after;
+  });
+
+  it("ENG-08@engine FR 16: the step row keeps no «done» while the marks are asked anew", async () => {
+    let held = false;
+    const { client } = api({
+      again: false,
+      over: {
+        [`GET ${BASE}/readiness`]: () =>
+          held ? new Promise<Reply>(() => {}) : ok({ ready: true, refusals: [], codes: [], files: [] }),
+      },
+    });
+    const view = open("review", client);
+    const states = () =>
+      [...view.container.querySelectorAll(".ws-stepper-step")].map((e) => e.getAttribute("data-state"));
+    await waitFor(() => expect(states()).toContain("done"));
+    held = true;
+    await act(async () => tellReadAgain(BATCH));
+    expect(states()).toHaveLength(5);
+    expect(states()).not.toContain("done");
   });
 
   it("ENG-08@engine FR 16: the focus goes to the title when nothing holds it, and the button is reached by Tab", async () => {

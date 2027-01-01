@@ -124,6 +124,8 @@ interface Op {
   transfer?: boolean;
   pending?: boolean;
   batch?: string;
+  /** The imported file of the batch (`import_file_id`, with the row `n`). */
+  file?: string;
 }
 
 async function write(householdId: string, ops: readonly Op[]): Promise<void> {
@@ -131,8 +133,8 @@ async function write(householdId: string, ops: readonly Op[]): Promise<void> {
     await db.owner.query(
       `INSERT INTO transactions.transactions
          (household_id, id, account_id, subaccount_id, amount, currency, occurred_on, status, hidden, transfer_id,
-          source, import_batch_id)
-       VALUES ($1, $2, $3, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+          source, import_batch_id, import_file_id, import_row)
+       VALUES ($1, $2, $3, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
       [
         householdId,
         id(op.n),
@@ -145,6 +147,8 @@ async function write(householdId: string, ops: readonly Op[]): Promise<void> {
         op.transfer ? randomUUID() : null,
         op.batch ? "imported" : "manual",
         op.batch ?? null,
+        op.file ?? null,
+        op.file ? op.n : null,
       ],
     );
   }
@@ -335,5 +339,72 @@ describe("FIN-03@PoC FR 12: the possible duplicates, their order and limit", () 
     ];
     expect(await stored()).toEqual(all);
     expect(await stored(2)).toEqual(all.slice(0, 2));
+  });
+});
+
+describe("FIN-03@main-flows FR 5: two operations of one imported file in the same state are no possible duplicate", () => {
+  const FILE = id(701);
+  const OTHER_FILE = id(702);
+  const pairsOf = async (h: string, batch?: string) =>
+    (await inSpace(h, (q) => search(q, h, batch)))
+      .map((p) => [n(p.first.transactionId), n(p.second.transactionId)])
+      .sort(([a, b], [c, d]) => a! - c! || b! - d!);
+  const row = (no: number, date: string, file?: string): Op => ({
+    n: no,
+    amount: "-85",
+    date,
+    ...(file && { batch: BATCH, file }),
+  });
+  const spaceOf = async (...ops: Op[]) => {
+    const h = randomUUID();
+    await write(h, ops);
+    return h;
+  };
+
+  it("FIN-03@main-flows AC16: two like rows of one file a day apart are no pair — neither in the list, nor for the import's result, nor before a hiding", async () => {
+    const h = await spaceOf(row(1, "2025-11-03", FILE), row(2, "2025-11-04", FILE));
+    expect(await pairsOf(h)).toEqual([]);
+    expect(await pairsOf(h, BATCH)).toEqual([]);
+    expect(await inSpace(h, (q) => transactionsTx(q).duplicatesForHiding(h, id(1), "", WINDOW))).toEqual([]);
+  });
+
+  it("FIN-03@main-flows AC20: two rows of one file, one «Очікує» and one posted, are a pair, also for the import's result", async () => {
+    const h = await spaceOf({ ...row(1, "2025-11-03", FILE), pending: true }, row(2, "2025-11-04", FILE));
+    expect(await pairsOf(h)).toEqual([[1, 2]]);
+    expect(await pairsOf(h, BATCH)).toEqual([[1, 2]]);
+  });
+
+  it("FIN-03@main-flows AC16: two «Очікує» rows of one file are no pair", async () => {
+    const h = await spaceOf(
+      { ...row(1, "2025-11-03", FILE), pending: true },
+      { ...row(2, "2025-11-04", FILE), pending: true },
+    );
+    expect(await pairsOf(h)).toEqual([]);
+    expect(await pairsOf(h, BATCH)).toEqual([]);
+  });
+
+  it("FIN-03@main-flows AC17: the same rows of two files of one import are a pair, also for the import's result", async () => {
+    const h = await spaceOf(row(1, "2025-11-03", FILE), row(2, "2025-11-04", OTHER_FILE));
+    expect(await pairsOf(h)).toEqual([[1, 2]]);
+    expect(await pairsOf(h, BATCH)).toEqual([[1, 2]]);
+  });
+
+  it("FIN-03@main-flows AC18: a row of a file and a manual one are a pair; so are two manual ones", async () => {
+    expect(await pairsOf(await spaceOf(row(1, "2025-11-03"), row(2, "2025-11-04", FILE)))).toEqual([[1, 2]]);
+    expect(await pairsOf(await spaceOf(row(1, "2025-11-03"), row(2, "2025-11-04")))).toEqual([[1, 2]]);
+  });
+
+  it("FIN-03@main-flows AC16, AC17: of two rows of one file and one of another only the pairs across files; another space stays unseen", async () => {
+    const mine = await spaceOf(
+      row(1, "2025-11-03", FILE),
+      row(2, "2025-11-03", FILE),
+      row(3, "2025-11-04", OTHER_FILE),
+    );
+    const other = await spaceOf(row(4, "2025-11-03", OTHER_FILE));
+    expect(await pairsOf(mine)).toEqual([
+      [1, 3],
+      [2, 3],
+    ]);
+    expect(await pairsOf(other)).toEqual([]);
   });
 });

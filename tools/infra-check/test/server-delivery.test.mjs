@@ -129,6 +129,7 @@ test('ADR-0016 point 4: setup.sh gives the Run Command user no delivery rule any
   assert.doesNotMatch(body, /^ocarun ALL=/m);
   assert.equal([...body.matchAll(/NOPASSWD/g)].length, 1, 'only the check for broader rules names it');
   assert.match(body, /^rm -f \/etc\/sudoers\.d\/willowsum-deploy$/m, 'the delivery rules of before are removed');
+  assert.match(body, /^rm -f \/etc\/sudoers\.d\/willowsum-restore-drill$/m, 'the drill rule of before is removed');
   assert.match(body, /install -o root -g root -m 0755 "\$here\/\$f" "\/opt\/willowsum\/\$f"/, 'root owns the script');
   assert.match(body, /gpasswd -d ocarun docker/);
   assert.match(body, /ExecStart=\/opt\/willowsum\/imds-guard/);

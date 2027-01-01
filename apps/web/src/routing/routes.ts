@@ -433,14 +433,18 @@ export const transactionHistoryPath = (transactionId: string): string =>
 export const transactionHistoryIdOf = (path: string): string | null =>
   TRANSACTION_HISTORY_PATH.exec(path)?.[1] ?? null;
 
-/** S-054 «Налаштування рахунку» (`/money/accounts/:id/settings`); its screen is the dependent part of wave 2 row 113. */
+/** S-054 «Налаштування рахунку» (`/money/accounts/:id/settings`): so far the terms of a debt (FIN-12@poc FR 4). */
 const ACCOUNT_SETTINGS: ChildDef = {
   id: "accountSettings",
   parent: ACCOUNTS,
   path: `${ACCOUNTS.path}/:id/settings`,
   title: "page.accountSettings",
 };
-const ACCOUNT_SETTINGS_PATH = /^\/money\/accounts\/[0-9a-fA-F-]{36}\/settings$/;
+const ACCOUNT_SETTINGS_PATH = /^\/money\/accounts\/([0-9a-fA-F-]{36})\/settings$/;
+export const accountSettingsPath = (accountId: string): string =>
+  ACCOUNT_SETTINGS.path.replace(":id", encodeURIComponent(accountId));
+export const settingsAccountIdOf = (path: string): string | null =>
+  ACCOUNT_SETTINGS_PATH.exec(path)?.[1] ?? null;
 
 /** ENG-09@engine FR 13: what is remembered about the statements of an account; it opens from the account's card. */
 const ACCOUNT_MEMORY: ChildDef = {

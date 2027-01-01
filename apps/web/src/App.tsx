@@ -9,6 +9,7 @@ import { SignInPage } from "./auth/SignInPage.tsx";
 import { SignUpPage } from "./auth/SignUpPage.tsx";
 import { VerifyPage } from "./auth/VerifyPage.tsx";
 import { AccountCardPage } from "./accounts/AccountCardPage.tsx";
+import { AccountSettingsPage } from "./accounts/AccountSettingsPage.tsx";
 import { AccountMemoryPage } from "./accounts/memory/AccountMemoryPage.tsx";
 import { AccountsPage } from "./accounts/AccountsPage.tsx";
 import { CategoriesPage } from "./categories/CategoriesPage.tsx";
@@ -144,6 +145,7 @@ function appPage(route: Exclude<Route, { kind: "gallery" }>) {
       // FIN-12@PoC c), GRID-02@PoC FR 2: S-053 «Картка рахунку».
       if (route.child.id === "account") return <AccountCardPage />;
       if (route.child.id === "accountMemory") return <AccountMemoryPage />;
+      if (route.child.id === "accountSettings") return <AccountSettingsPage />;
       // FIN-01@PoC c2): S-052 «Новий рахунок» over S-050 «Рахунки».
       if (route.child.id === "newAccount") return <AccountsPage creating />;
       if (route.child.id === "newGoal") return <GoalsPage creating />;
