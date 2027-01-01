@@ -22,6 +22,7 @@ import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/mo
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
   createImportParsePorts,
+  createImportSessionsApplyRecovery,
   createImportSessionsErasure,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
@@ -568,6 +569,55 @@ describe(
         space.householdId,
       );
       expect(await steps(space)).toEqual([]);
+    });
+
+    it("IMP-08@main-flows FR 8: the daily recovery of an apply that ended before its finish keeps the balance as a step, and it is set", async () => {
+      const space = await newSpace();
+      const { accountId } = await appliedLarge(space);
+      // The process ended before the finish: the attempt is still «in progress», with no step and no job.
+      await db.owner.query(
+        `UPDATE import_sessions.batch_applications SET in_progress = true, result = '{"counts":{}}' WHERE household_id = $1`,
+        [space.householdId],
+      );
+      for (const table of ["opening_balance_steps", "batch_opening_balances"])
+        await db.owner.query(`DELETE FROM import_sessions.${table} WHERE household_id = $1`, [
+          space.householdId,
+        ]);
+      await db.owner.query(
+        `DELETE FROM import_sessions.jobs WHERE household_id = $1 AND name = 'import-sessions.opening-balance'`,
+        [space.householdId],
+      );
+      nowMs = start + 2 * 3_600_000;
+      await createImportSessionsApplyRecovery({
+        db: db.databases.for("import-sessions"),
+        transactions: createImportedTransactions(db.databases.for("transactions"), {
+          accounts,
+          wallets: createWalletProvisioner(db.databases.for("accounts"), { newId: randomUUID }),
+          ledger: ledgerOf(),
+          audit,
+          newId: randomUUID,
+          now: clock.now,
+          categories: createTransactionCategoryRead(db.databases.for("categorization")),
+        }),
+        cleanup: {
+          accounts: { ...fileAccounts, ...rollbackAccounts },
+          categories: createImportedCategoryRemoval({
+            db: db.databases.for("categories"),
+            audit,
+            newId: randomUUID,
+            clock,
+            usage: [createTransactionCategoryUsage(db.databases.for("transactions"))],
+          }),
+        },
+        audit,
+        households: async () => [space.householdId],
+        now: clock.now,
+        newId: randomUUID,
+      }).run();
+      expect(await statesOf(space)).toEqual(["pending"]);
+      await runAll(space);
+      expect(await statesOf(space)).toEqual(["done"]);
+      expect(await balanceOf(space, accountId)).toEqual({ amount: ASKED, set: true });
     });
   },
 );

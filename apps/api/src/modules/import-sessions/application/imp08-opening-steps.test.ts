@@ -27,12 +27,10 @@ function setup(
     snapshot: { state: "then", day: "2026-11-20", operations: "-380.00" },
     state: options.state ?? "pending",
   };
-  let opening: string | null = null;
   const tx: Parameters<typeof runOpeningStep>[1] = {
     openingStep: async () => step,
     openingStatesLeft: async () => ["left"],
     finishOpeningStep: async (_s, state, left) => void log.push(["finish", state, left ?? null]),
-    replaceOpeningAfter: async (_b, w) => void log.push(["after", w.after]),
     enqueueHandOff: async (h) => void log.push(["audit", h.changes]),
     supersedeOpeningSteps: async () => undefined,
     recordOpeningSteps: async () => undefined,
@@ -42,11 +40,11 @@ function setup(
     accounts: {
       balanceState: async () => ({ state: "now" }),
       openingBalanceOf: async () =>
-        options.found === false ? { kind: "not-found" } : { kind: "read", amount: opening },
-      setOpeningBalance: async (_actor, _account, balance, said) => {
+        options.found === false ? { kind: "not-found" } : { kind: "read", amount: null },
+      setOpeningBalance: async (_actor, _account, balance, { keep, ...said }) => {
         log.push(["set", balance, said]);
         const kind = options.outcome ?? "set";
-        if (kind === "set") opening = "1380.25";
+        if (kind === "set") await keep("1380.25");
         return { kind };
       },
     },
@@ -54,6 +52,8 @@ function setup(
       work({
         recordOpeningsBefore: async (_b: string, w: readonly { before: string | null }[]) =>
           void log.push(["before", w[0]!.before]),
+        replaceOpeningAfter: async (_b: string, w: { after: string | null }) =>
+          void log.push(["after", w.after]),
       } as never),
     newId: () => "change",
     now: () => new Date("2026-11-21T10:00:00Z"),

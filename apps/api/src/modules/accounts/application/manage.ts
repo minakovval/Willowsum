@@ -517,6 +517,8 @@ export interface SaidEarlier {
   readonly operations: string;
   /** The marks (`balanceStateOf`) under which nothing newer has been said about the balance. */
   readonly expected: readonly string[];
+  /** Told the opening balance about to be written (the journal's sign), before it is: a crash after it leaves it known. */
+  readonly keep?: (opening: string) => Promise<void>;
 }
 
 /**
@@ -639,6 +641,7 @@ export async function setOpeningBalance(
     for (const entry of await deps.ledger.liveEntries(householdId, source, "balance-adjustment"))
       operations = operations.minus(adjustmentOf(entry, subaccount).amount);
     if (!operations.equals(Money.of(said.operations, subaccount.currency))) return { kind: "changed-since" };
+    await said.keep?.(opening.toDecimalString());
   }
   if (!plan) {
     if (!live) await tx.setBalanceFromOperations(householdId, subaccount.id);

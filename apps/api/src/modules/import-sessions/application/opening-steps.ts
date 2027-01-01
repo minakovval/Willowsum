@@ -67,7 +67,12 @@ export interface OpeningStepAccounts {
     actorId: string,
     accountId: string,
     balance: { readonly amount: string; readonly currency: string },
-    said: { readonly day: string; readonly operations: string; readonly expected: readonly string[] },
+    said: {
+      readonly day: string;
+      readonly operations: string;
+      readonly expected: readonly string[];
+      readonly keep: (opening: string) => Promise<void>;
+    },
   ): Promise<BalanceOutcome>;
   openingBalanceOf(
     accountId: string,
@@ -94,8 +99,7 @@ export interface OpeningStepPorts {
 /** The job's work, in the transaction that holds the step's row locked. */
 export async function runOpeningStep(
   ports: OpeningStepPorts,
-  tx: OpeningStepTx &
-    Pick<OpeningBalancesTx, "replaceOpeningAfter"> & { enqueueHandOff(h: BatchHandOff): Promise<void> },
+  tx: OpeningStepTx & { enqueueHandOff(h: BatchHandOff): Promise<void> },
   job: { readonly batchId: string; readonly accountId: string; readonly currency: string },
 ): Promise<void> {
   const step = await tx.openingStep(job.batchId, job.accountId, job.currency);
@@ -127,15 +131,16 @@ export async function runOpeningStep(
       day: step.snapshot.day,
       operations: step.snapshot.operations,
       expected: [step.snapshot.state, ...(await tx.openingStatesLeft(accountId, currency))],
+      // Before the account changes: whatever ends the job after that, the cancel knows the batch's figure.
+      keep: (after) =>
+        ports.own((own) =>
+          own.replaceOpeningAfter(step.batchId, { accountId, currency, after }, ports.now()),
+        ),
     },
   );
   if (outcome.kind === "postings-pending") throw new OpeningStepDeferred();
   if (outcome.kind === "superseded") return finish("superseded");
   if (outcome.kind !== "set") return finish("refused", { refusal: outcome.kind });
-  // The figure the cancel puts the earlier one back over: the one set now.
-  const now = await ports.accounts.openingBalanceOf(accountId, currency);
-  if (now.kind === "read")
-    await tx.replaceOpeningAfter(step.batchId, { accountId, currency, after: now.amount }, ports.now());
   const left = await ports.accounts.balanceState(accountId, currency);
   return finish("done", left ? { afterState: left.state } : undefined);
 }

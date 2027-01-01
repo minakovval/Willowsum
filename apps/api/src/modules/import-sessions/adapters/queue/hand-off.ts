@@ -132,7 +132,6 @@ export function batchesWorkerQueue(
                     },
                     {
                       ...openingStepsTx(q),
-                      ...openingBalancesTx(q),
                       enqueueHandOff: batchesTx(q).enqueueHandOff,
                     },
                     job.payload,
