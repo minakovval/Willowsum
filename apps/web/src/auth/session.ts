@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { forgetListStates } from "@willowsum/ui";
-import { outcome, useAuthApi, type Outcome } from "./api.ts";
+import { forgetUnauthorized, onUnauthorized, outcome, useAuthApi, type Outcome } from "./api.ts";
 import { pathFromHash } from "../routing/useHashPath.ts";
 import { navigate, SIGN_IN_PATH } from "./navigation.ts";
 import { forgetAutoRule } from "../transactions/autoRule.ts";
@@ -19,7 +19,11 @@ import { setReviewCount } from "../transactions/reviewCount.ts";
  *   most once a minute for the whole browser, and never without the `ws-signed-in` marker: the session routes are
  *   public and share the per-address budget of NFR-14 FR 5 (60 a minute) with sign-in, sign-up, reset and «Це був
  *   не я» (review round 1 of #365);
- * - treats UNAUTHENTICATED after a live session as the 12 h end: the browser drops the cookie at its Max-Age (AC5);
+ * - confirms a 401 of any other request of the page (`onUnauthorized`) with one `GET /v1/session`, marker or not,
+ *   never two at a time and at most once per `REFRESH_GAP_MS`; only that answer decides, so a module's wrong 401
+ *   leaves a live session's page as it is (AC1). Nothing of the 401 is stored or logged;
+ * - treats UNAUTHENTICATED as no session: after a live one it is the 12 h end (the browser drops the cookie at its
+ *   Max-Age, AC5); in a tab never seen signed in the sign-in screen opens too, and the other tabs are not told;
  * - opens the sign-in screen with the reason once an answer says SESSION_ENDED. The page is replaced, so an
  *   unsaved form is gone and no draft is kept (FR 2, AC2);
  * - shares the end with the other tabs of the browser through `localStorage` (FR 3, AC3): the server's timer is
@@ -41,6 +45,7 @@ export const SIGNED_IN_KEY = "ws-signed-in";
 
 export function markSignedIn(): void {
   forgetListStates();
+  forgetUnauthorized();
   try {
     window.localStorage.setItem(SIGNED_IN_KEY, "1");
   } catch {
@@ -149,6 +154,10 @@ export function useSessionKeeper(): void {
     let lastSent = 0;
     let trailing: number | undefined;
     let shownPath = pathFromHash(window.location.hash);
+    // `GET /v1/session` calls on the way, and the confirmation of a 401 (`onUnauthorized`).
+    let reading = 0;
+    let confirmedAt = 0;
+    let waiting: number | undefined;
 
     const stop = (reason: SessionEnd, share: boolean) => {
       if (!live) return;
@@ -157,15 +166,21 @@ export function useSessionKeeper(): void {
     };
     const settle = (o: Outcome<unknown>) => {
       if (!live) return;
+      forgetUnauthorized();
       const reason = sessionEndOf(o);
       if (reason) stop(reason, true);
       else if (o.ok) signedIn = true;
-      // A session this tab had is gone without a reason: the cookie lapsed at the 12 h end (its Max-Age is the time
-      // left) or was cleared. The plain sign-in screen opens (AC5); never seen signed in → nothing happens.
-      else if (o.kind === "problem" && o.problem.code === "UNAUTHENTICATED") {
-        if (signedIn) stop("expired", true);
-        else forgetSignedIn();
-      }
+      // No session and no reason: the cookie lapsed at the 12 h end (its Max-Age is the time left), was cleared or
+      // never was. The plain sign-in screen opens (AC1, AC5); only a session this tab had is news to the others.
+      else if (o.kind === "problem" && o.problem.code === "UNAUTHENTICATED") stop("expired", signedIn);
+    };
+    const read = () => {
+      reading++;
+      noteChecked();
+      void outcome(api.GET("/v1/session")).then((o) => {
+        reading--;
+        settle(o);
+      });
     };
     // `throttled`: the page load and the 60 s check skip a read another tab or load made within the minute.
     const check = (throttled: boolean) => {
@@ -175,8 +190,21 @@ export function useSessionKeeper(): void {
         signedIn = true;
         return;
       }
-      noteChecked();
-      void outcome(api.GET("/v1/session")).then(settle);
+      read();
+    };
+    // A check already on the way answers for this 401 too.
+    const confirm = () => {
+      if (!live || reading > 0 || waiting !== undefined) return;
+      const wait = confirmedAt + REFRESH_GAP_MS - Date.now();
+      if (wait > 0) {
+        waiting = window.setTimeout(() => {
+          waiting = undefined;
+          confirm();
+        }, wait);
+        return;
+      }
+      confirmedAt = Date.now();
+      read();
     };
     const refresh = () => {
       lastSent = Date.now();
@@ -216,6 +244,7 @@ export function useSessionKeeper(): void {
     };
     keepers.add(halt);
     check(true);
+    const unsubscribe = onUnauthorized(confirm);
     const every = window.setInterval(() => check(true), CHECK_EVERY_MS);
     window.addEventListener("pointerdown", onAction, true);
     window.addEventListener("keydown", onAction, true);
@@ -225,6 +254,8 @@ export function useSessionKeeper(): void {
     return () => {
       live = false;
       keepers.delete(halt);
+      unsubscribe();
+      window.clearTimeout(waiting);
       window.clearInterval(every);
       window.clearTimeout(trailing);
       window.removeEventListener("pointerdown", onAction, true);
