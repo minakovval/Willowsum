@@ -270,9 +270,7 @@ describe("DS-01@poc AC20: the details of a transaction as a side panel of the li
     const link = await rowLink("Сільпо");
     await act(async () => link.click());
     const aside = await screen.findByRole("complementary");
-    await within(aside).findByText(
-      "Не вдалося завантажити транзакцію. Перевірте з’єднання та спробуйте ще раз.",
-    );
+    await within(aside).findByText("Не вдалося завантажити транзакцію.");
     expect(plain(aside.textContent)).toContain(SUPPORT_ID);
     fail = false;
     await act(async () => within(aside).getByRole("button", { name: "Спробувати ще раз" }).click());

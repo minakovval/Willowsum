@@ -814,3 +814,30 @@ test('CICD-12@cloud FR 12, criterion «Принципали хмари, крім
   for (const f of fs.readdirSync(new URL('infra/start/', root)).filter((n) => n.endsWith('.tf')))
     assert.doesNotMatch(code(read(`infra/start/${f}`)), /instance-agent-command|oci_identity_policy/, f);
 });
+
+test('CICD-12@cloud FR 12: the delivery and drill groups may read the one server and nothing else about instances, where the server lives', () => {
+  const tf = code(read('infra/start-owner/access.tf'));
+  const block = /resource "oci_identity_policy" "run_command_target" \{\n([\s\S]*?)\n\}/.exec(tf)?.[1] ?? '';
+  assert.match(block, /^ {2}count\s+= var\.delivery_group == "" && var\.drill_group == "" \? 0 : 1$/m, 'off while both groups are empty');
+  assert.match(block, /^ {2}compartment_id\s+= local\.server_compartment_id$/m, 'attached to the compartment of the server');
+  // A statement exists only for a named group; verb read, type instances, always the one-server condition.
+  const statement = (g) => `"Allow group \${var.${g}} to read instances in \${local.server_scope} where target.instance.id = '\${var.server_ocid}'"`;
+  const list = (g) => `    var.${g} == "" ? [] : [\n      ${statement(g)},\n    ],\n`;
+  assert.ok(block.includes(`  statements = concat(\n${list('delivery_group')}${list('drill_group')}  )`), 'exact statements of both groups');
+  assert.equal([...block.matchAll(/"Allow /g)].length, 2);
+  assert.match(tf, /^ {2}server_scope = local\.server_compartment_id == var\.tenancy_ocid \? "tenancy" : "compartment id \$\{local\.server_compartment_id\}"$/m);
+  assert.match(read('infra/start-owner/locals.tf'), /server_compartment_id = var\.server_compartment_ocid != "" \? var\.server_compartment_ocid : var\.tenancy_ocid/);
+});
+
+test('CICD-12@cloud FR 12: no other statement of the owner root gives the delivery or the drill group anything', () => {
+  const dir = 'infra/start-owner';
+  const all = fs.readdirSync(new URL(`${dir}/`, root)).filter((n) => n.endsWith('.tf'))
+    .flatMap((n) => [...code(read(`${dir}/${n}`)).matchAll(/"(Allow [^\n]*(?:delivery|drill)_group[^\n]*)",?$/gm)].map((m) => m[1]));
+  const got = all.map((s) => /^Allow group \$\{var\.(delivery|drill)_group\} to (\w+) ([\w-]+) in /.exec(s)?.slice(1).join(' ')).sort();
+  assert.deepEqual(got, [
+    'delivery manage instance-agent-command-family',
+    'delivery read instances',
+    'drill manage instance-agent-command-family',
+    'drill read instances',
+  ]);
+});

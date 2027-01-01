@@ -27,26 +27,19 @@
   position: absolute;
 }
 
-.space-failure,
-.space-error {
+.space-failure {
   display: grid;
   justify-items: start;
   gap: var(--ws-space-2);
 }
 
-.space-failure p,
-.space-error p {
+.space-failure p {
   margin: 0;
 }
 
 .space-failure {
   color: var(--ws-loss);
   font-weight: 500;
-}
-
-.space-error-title {
-  color: var(--ws-loss);
-  font-weight: 600;
 }
 
 /* «Налаштування» until its sections list (S-186, wave 2 row 110): the way to «Простір». */

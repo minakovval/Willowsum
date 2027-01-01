@@ -19,6 +19,7 @@ import {
 import { resetNavigationSession } from "../routing/session.ts";
 import { resetTracked } from "./bulk.ts";
 import { resetReviewCount } from "./reviewCount.ts";
+import { findLoadError } from "../testing/findError.ts";
 
 /**
  * BUD-12@poc b) (wave 2, row 121): S-058 «До розбору» — the tab of «Транзакції» (canvas PocMoneyReview,
@@ -1103,7 +1104,7 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
         ".review[aria-busy='true'] .ws-skeleton, .review [aria-busy] , .review .ws-card",
       ),
     ).toBeTruthy();
-    const alert = await screen.findByRole("alert");
+    const alert = await findLoadError();
     expect(alert.textContent).toContain("Не вдалося завантажити чергу");
     expect(alert.textContent).toContain(`Код: ${SUPPORT_ID}`);
     fail = false;
@@ -1511,7 +1512,7 @@ describe("BUD-12@poc E-3 (#1499): «лишилось N на <сума>», the op
     const alert = await screen.findByText(`Код: ${SUPPORT_ID}`);
     fail = false;
     act(() =>
-      within(alert.closest("[role=alert]") as HTMLElement)
+      within(alert.closest("[role=status]") as HTMLElement)
         .getByRole("button", { name: "Спробувати ще раз" })
         .click(),
     );

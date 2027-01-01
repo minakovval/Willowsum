@@ -167,7 +167,7 @@ describe("BUD-02@poc d) security probes PR545", () => {
     async (_n, status, code) => {
       const { client, calls } = ok({ "GET /v1/budget": problem(status, code) });
       renderAt("#/planning/budget", client);
-      expect(await screen.findByText("Помилка. Не вдалося завантажити бюджет")).toBeTruthy();
+      expect(await screen.findByText("Не вдалося завантажити бюджет.")).toBeTruthy();
       expect(
         calls.filter((c) => c.path.startsWith("/v1/budget/periods/") || c.path === "/v1/categories"),
       ).toEqual([]);
@@ -175,7 +175,7 @@ describe("BUD-02@poc d) security probes PR545", () => {
       expect(document.querySelector("#bud-income-title")).toBeNull();
       // Not the «no budget» state either: a refusal is not told apart as «there is none».
       expect(screen.queryByRole("heading", { level: 2, name: "Бюджету ще немає" })).toBeNull();
-      const card = document.querySelector("[role='alert']")!.textContent ?? "";
+      const card = document.querySelector("[data-state='error']")!.textContent ?? "";
       expect(card).not.toContain(code);
       expect(card).not.toMatch(/urn:|€|\d{4}-\d{2}/);
     },
@@ -184,7 +184,7 @@ describe("BUD-02@poc d) security probes PR545", () => {
   it("BUD-02@poc П-5: a refused period after a readable budget shows no amounts of it", async () => {
     const { client } = ok({ "GET /v1/budget/periods/2026-11": problem(404, "NOT_FOUND") });
     renderAt("#/planning/budget", client);
-    expect(await screen.findByText("Помилка. Не вдалося завантажити бюджет")).toBeTruthy();
+    expect(await screen.findByText("Не вдалося завантажити бюджет.")).toBeTruthy();
     expect(document.body.textContent).not.toContain("€");
   });
 

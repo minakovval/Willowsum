@@ -704,7 +704,7 @@ describe("BUD-21@poc g) S-299 states", () => {
     });
     open(a);
     expect(await screen.findByLabelText("Завантаження файлу історії")).toBeTruthy();
-    expect(await screen.findByText("Помилка. Не вдалося відкрити файл історії.")).toBeTruthy();
+    expect(await screen.findByText("Не вдалося відкрити файл історії.")).toBeTruthy();
     expect(screen.getByText(/Код: 0123456789abcdef/)).toBeTruthy();
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));

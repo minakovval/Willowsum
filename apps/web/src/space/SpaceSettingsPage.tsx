@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useT, type MessageKey } from "@willowsum/i18n";
-import { Button, GuardedDialog, IconButton, Skeleton } from "@willowsum/ui";
+import { ErrorState, GuardedDialog, IconButton, Skeleton } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { TextField } from "../auth/fields.tsx";
 import type { Failure } from "../auth/failure.ts";
@@ -212,11 +212,14 @@ function SpaceCard({ space }: { space: Space }) {
 function LoadError({ supportId, retry }: { supportId: string | undefined; retry: () => void }) {
   const t = useT();
   return (
-    <section className="ws-card space-card space-error" role="alert">
-      <p className="space-error-title">{t("space.load.error.title")}</p>
-      <p>{t("space.load.error.body")}</p>
-      <Button label={t("space.load.error.retry")} onClick={retry} />
-      {supportId ? <p className="ws-muted">{t("space.error.code", { code: supportId })}</p> : null}
+    <section className="ws-card space-card">
+      <ErrorState
+        placement="area"
+        role="status"
+        text={t("space.load.error.body")}
+        code={supportId}
+        onRetry={retry}
+      />
     </section>
   );
 }

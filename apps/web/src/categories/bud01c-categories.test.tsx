@@ -12,6 +12,7 @@ import {
   type Reply,
 } from "../auth/testing.tsx";
 import type { Category, Group, Tree } from "./api.ts";
+import { findLoadError } from "../testing/findError.ts";
 
 /**
  * BUD-01@poc c) — S-196 «Налаштування → Категорії» (canvas PocSettingsCategories and its «Тексти» board) on the
@@ -572,15 +573,15 @@ describe("BUD-01@poc S-196 «Категорії»", () => {
     expect(screen.getByRole("status").textContent).toBe("Нічого не знайдено");
   });
 
-  it("BUD-01@poc «Стани інтерфейсу»: loading — the skeleton of the tree; an error — «Не вдалося завантажити категорії. Спробуйте ще раз», «Спробувати ще раз» and the code; the retry reads again", async () => {
+  it("BUD-01@poc «Стани інтерфейсу»: loading — the skeleton of the tree; an error — «Не вдалося завантажити категорії.», «Спробувати ще раз» and the code; the retry reads again", async () => {
     let fail = true;
     const { client, calls } = api({
       "GET /v1/categories": () => (fail ? problem(500, "INTERNAL") : { status: 200, body: tree() }),
     });
     renderAt(PATH, client);
     expect(document.querySelector(".cat-tree[aria-busy='true'] .ws-skeleton")).not.toBeNull();
-    const alert = await screen.findByRole("alert");
-    expect(within(alert).getByText("Не вдалося завантажити категорії. Спробуйте ще раз")).toBeTruthy();
+    const alert = await findLoadError();
+    expect(within(alert).getByText("Не вдалося завантажити категорії.")).toBeTruthy();
     expect(within(alert).getByText(`Код: ${SUPPORT_ID}`)).toBeTruthy();
     fail = false;
     fireEvent.click(within(alert).getByRole("button", { name: "Спробувати ще раз" }));

@@ -433,7 +433,7 @@ describe("BUD-02@poc e) S-124 «Ліміти» and the creation", () => {
 
   it("BUD-02 e) error state: a failed load shows «Не вдалося завантажити бюджет» with a retry", async () => {
     mount({ "GET /v1/budget/wizard": problem(500, "INTERNAL") });
-    await screen.findByText("Помилка. Не вдалося завантажити бюджет");
+    await screen.findByText("Не вдалося завантажити бюджет.");
     expect(screen.getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
   });
 
@@ -442,11 +442,10 @@ describe("BUD-02@poc e) S-124 «Ліміти» and the creation", () => {
     ["GET /v1/budget/wizard", problem(503, "MODULE_UNAVAILABLE")],
     ["GET /v1/budget", problem(404, "NOT_FOUND")],
   ])(
-    "BUD-02 e) error state: a function not available (%s) reads «Бюджет зараз недоступний», never the sign-in text",
+    "BUD-02 e) error state: a function not available (%s) reads «Не вдалося завантажити бюджет», never the sign-in text",
     async (call, reply) => {
       mount({ [call]: reply });
-      await screen.findByText("Помилка. Не вдалося завантажити бюджет");
-      expect(screen.getByText("Бюджет зараз недоступний. Спробуйте пізніше")).toBeTruthy();
+      await screen.findByText("Не вдалося завантажити бюджет.");
       expect(screen.queryByText(/Реєстрація і вхід/)).toBeNull();
     },
   );

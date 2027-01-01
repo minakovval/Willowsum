@@ -286,7 +286,8 @@ describe("ARC-03@poc FR 7: the web's «сьогодні» is the date in the spa
     vi.setSystemTime(new Date(CASES[0].now));
     renderAt("#/planning/budget", api("UTC", { "GET /v1/space": problem(404, "NOT_FOUND") }).client);
     await waitFor(() => expect(document.querySelector(".space-today-loading")).toBeNull());
-    expect(document.querySelector("[data-state='error']")).toBeNull();
+    // The gate of «сьогодні» shows nothing of its own; a block of the budget may still say what it could not load.
+    expect(screen.queryByText("Не вдалося завантажити сторінку.")).toBeNull();
   });
 
   it("ARC-03@poc FR 7: a 500 of `GET /v1/space` still shows the error state", async () => {
