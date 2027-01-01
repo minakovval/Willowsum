@@ -511,7 +511,7 @@ function TransactionsList({
         {!ready ? (
           <TransactionsSkeleton rows={view.pageSize} />
         ) : ready.count === 0 ? (
-          <NoResults query={ready.search} />
+          <NoResults query={ready.search.trim()} />
         ) : (
           <>
             {corrected === null ? null : (

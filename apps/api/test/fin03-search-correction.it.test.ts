@@ -10,6 +10,7 @@ import { createAccountNames } from "../src/modules/accounts/index.ts";
 import { createCategoryDirectory } from "../src/modules/categories/index.ts";
 import { createMerchantNames, merchantKey } from "../src/modules/merchants/index.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
+import { leakText } from "./leak-text.ts";
 import { testParts, testServer } from "./test-server.ts";
 
 /**
@@ -266,7 +267,7 @@ describe("FIN-03@poc FR 43: the search forgives typos", () => {
     const query = `/v1/transactions?filter=${encodeURIComponent("search.has:Сільппо")}`;
     const scoped = await call(space, "GET", query, undefined, { role: "editor", scoped: true });
     expect(scoped.statusCode).toBe(404);
-    expect(scoped.body).not.toContain("Сільпо");
+    expect(leakText(scoped.body)).not.toContain("Сільпо");
     const outsider = await newSpace();
     expect((await search(outsider, "Сільппо")).corrected).toBeNull();
   });

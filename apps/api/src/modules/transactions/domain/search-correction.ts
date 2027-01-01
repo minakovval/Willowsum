@@ -109,27 +109,46 @@ const allowed = (word: string): number => {
   return length >= 8 ? 2 : length >= 4 ? 1 : 0;
 };
 
+/** The rows of `distance`, reused: it runs for every known word. */
+const ROWS = [0, 1, 2].map(() => new Uint8Array(256));
+
 /** Damerau-Levenshtein (a swapped pair is one mistake); more than `max` is `max + 1`. */
 function distance(a: string, b: string, max: number): number {
   if (a === b) return 0;
   if (Math.abs(a.length - b.length) > max) return max + 1;
-  let before: number[] = [];
-  let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const row = [i];
-    let least = i;
-    for (let j = 1; j <= b.length; j++) {
-      let d = Math.min(previous[j]! + 1, row[j - 1]! + 1, previous[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
-        d = Math.min(d, before[j - 2]! + 1);
-      row.push(d);
-      least = Math.min(least, d);
-    }
-    if (least > max) return max + 1;
-    before = previous;
-    previous = row;
+  // What both begin and end with costs nothing.
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) start++;
+  let n = a.length - start;
+  let m = b.length - start;
+  while (n > 0 && m > 0 && a[start + n - 1] === b[start + m - 1]) {
+    n--;
+    m--;
   }
-  return Math.min(previous[b.length]!, max + 1);
+  const over = max + 1;
+  if (m >= ROWS[0]!.length) return over;
+  let [before, previous, row] = ROWS as [Uint8Array, Uint8Array, Uint8Array];
+  for (let j = 0; j <= m; j++) previous[j] = Math.min(j, over);
+  for (let i = 1; i <= n; i++) {
+    // Cells further than `max` from the diagonal are over it: only the band is counted.
+    const from = Math.max(1, i - max);
+    const to = Math.min(m, i + max);
+    row[from - 1] = from === 1 ? Math.min(i, over) : over;
+    let least = row[from - 1]!;
+    const x = a[start + i - 1];
+    for (let j = from; j <= to; j++) {
+      const y = b[start + j - 1];
+      let d = Math.min(previous[j]! + 1, row[j - 1]! + 1, previous[j - 1]! + (x === y ? 0 : 1), over);
+      if (i > 1 && j > 1 && x === b[start + j - 2] && a[start + i - 2] === y)
+        d = Math.min(d, before[j - 2]! + 1);
+      row[j] = d;
+      if (d < least) least = d;
+    }
+    if (to < m) row[to + 1] = over;
+    if (least > max) return over;
+    [before, previous, row] = [previous, row, before];
+  }
+  return Math.min(previous[m]!, over);
 }
 
 interface Match {
