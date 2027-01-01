@@ -463,7 +463,13 @@ function PaymentRow({
 }) {
   const { t, locale } = useI18n();
   const status = data.statuses.get(p.id);
-  const last = status?.lastCharge ?? null;
+  const charges = data.charges.get(p.id);
+  // FR 9: what is still expected stands beside the next date; the last column holds only what has come to its day.
+  const current = status?.lastCharge ?? null;
+  const expected = current?.status === "expected" ? current : null;
+  const last = current && !expected ? current : latestClosed(charges);
+  // «Ще не було» is said only of what was read: a failed read of the history leaves the cell empty.
+  const noneYet = charges !== undefined || (status !== undefined && current === null);
   const category = p.categoryId ? data.categories.get(p.categoryId)?.name : undefined;
   const under = [category ?? t("recurring.noCategory"), p.variable ? t("recurring.variableAmount") : null]
     .filter((x): x is string => x !== null)
@@ -484,7 +490,15 @@ function PaymentRow({
         </span>
       </th>
       <td data-label={columns[1]}>{t(FREQUENCY_KEYS[p.frequency])}</td>
-      <td data-label={columns[2]}>{p.nextDate ? shortDate(locale, p.nextDate) : t("recurring.ended")}</td>
+      <td data-label={columns[2]}>
+        {p.nextDate ? shortDate(locale, p.nextDate) : t("recurring.ended")}
+        {expected ? (
+          <>
+            {" "}
+            <ChargeStatus type={p.type} charge={expected} />
+          </>
+        ) : null}
+      </td>
       <td data-label={columns[3]} className="rec-account">
         {account === undefined ? t("recurring.noAccount") : <AccountName account={account} />}
       </td>
@@ -492,12 +506,26 @@ function PaymentRow({
         {expectedText(t, locale, p.expectedAmount, p.type, p.variable)}
         {status?.amountChange ? <AmountChange type={p.type} change={status.amountChange} /> : null}
       </td>
-      <td data-label={columns[5]}>{last ? <ChargeStatus type={p.type} charge={last} /> : null}</td>
+      <td data-label={columns[5]}>
+        {last ? (
+          <ChargeStatus type={p.type} charge={last} />
+        ) : noneYet ? (
+          <span className="ws-muted">{t("recurring.notYet")}</span>
+        ) : null}
+      </td>
       <td data-label={columns[6]} className="rec-actions">
-        <PaymentActions payment={p} status={status} charges={data.charges.get(p.id)} onDecided={onDecided} />
+        <PaymentActions payment={p} status={status} charges={charges} onDecided={onDecided} />
       </td>
     </tr>
   );
+}
+
+/** The latest charge that is no longer only expected. */
+function latestClosed(charges: readonly Charge[] | undefined): Charge | null {
+  let latest: Charge | null = null;
+  for (const c of charges ?? [])
+    if (c.status !== "expected" && (latest === null || c.dueOn > latest.dueOn)) latest = c;
+  return latest;
 }
 
 /**

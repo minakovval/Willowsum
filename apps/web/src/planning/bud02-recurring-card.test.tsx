@@ -167,6 +167,19 @@ describe("BUD-02@poc «Бюджет»: the card «Регулярні плате�
     expect(api.calls.some((c) => c.path === "/v1/recurring/months/2026-11")).toBe(true);
   });
 
+  it("BUD-02@poc FR 9: an expense of the card says «−», as on «Регулярні платежі»", async () => {
+    openBudget(
+      month([
+        charge(1, { name: "Оренда", expectedAmount: eur("1200.00") }),
+        charge(2, { name: "Світло", dueOn: "2026-11-10", variable: true }),
+      ]),
+    );
+    await screen.findByRole("table");
+    const list = await within(card()).findByRole("list", { name: "Регулярні платежі місяця" });
+    const amounts = [...list.querySelectorAll(".bud-recurring-amount")].map((a) => plain(a.textContent));
+    expect(amounts).toEqual(["\u22121 200 €", "≈ \u221210 €"]);
+  });
+
   it("BUD-02@poc FR 9: while the payments load the card shows a skeleton, not an empty line", async () => {
     openBudget(() => new Promise<Reply>(() => {}));
     await screen.findByRole("table");

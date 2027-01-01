@@ -276,6 +276,11 @@
   margin: 0;
 }
 
+/* BUD-05@PoC EC1: the old and the new start amount on their own line above the explanation. */
+.goal-reduced-change {
+  display: block;
+}
+
 /* BUD-05@PoC FR 10, board PocPlanGoalNewCushion: «Місяців витрат» − N + and the target = N × average, read-only. */
 .goal-cushion {
   display: grid;

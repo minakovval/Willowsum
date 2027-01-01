@@ -119,7 +119,8 @@ test("BUD-05@poc EC1: the warning with the shortfall and «Зменшити ко
   const chooser = page.getByRole("dialog", { name: "Зменшити конверт" });
   await expect(chooser).toContainText("З якої цілі зняти різницю 1 234 567,89");
   await expect(chooser.getByRole("radio")).toHaveCount(2);
-  await expect(chooser.getByRole("radio").first()).toBeChecked();
+  // The second goal covers the whole difference, so it is preselected (owner 2027-01-01).
+  await expect(chooser.getByRole("radio").nth(1)).toBeChecked();
   // The first goal gives 1 000 000 € of the 1 234 567,89 € short; the second covers all of it.
   await expect(chooser.locator(".envelope-shortfall-choice").first()).toContainText(
     /Ще бракуватиме 234\s567,89\s€: зніміть їх з іншої цілі/,
@@ -128,10 +129,12 @@ test("BUD-05@poc EC1: the warning with the shortfall and «Зменшити ко
   await page.screenshot({
     path: process.env["WS_SHOT_CHOICE"] ?? "test-results/envelope-shortfall-choice-1280.png",
   });
-  await chooser.getByRole("radio").nth(1).check();
   await chooser.getByRole("button", { name: "Далі" }).click();
   const edit = page.getByRole("dialog", { name: "Змінити ціль" });
-  await expect(edit.getByRole("textbox", { name: /^Стартова сума/ })).toHaveValue(/1\s265\s432,11/);
+  const start = edit.getByRole("textbox", { name: /^Стартова сума/ });
+  await expect(start).toBeFocused();
+  await expect(start).toHaveValue(/1\s?265\s?432,11/);
+  await expect(edit.locator("ins")).toContainText(/1\s265\s432,11/);
   await expect(edit).toContainText("Стартову суму зменшено на 1 234 567,89");
   await page.screenshot({
     path: process.env["WS_SHOT_EDIT"] ?? "test-results/envelope-shortfall-edit-1280.png",

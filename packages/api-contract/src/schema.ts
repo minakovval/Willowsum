@@ -43206,6 +43206,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description Only when `count` is 0 and the request has one `search.has`: the corrected query (typo, keyboard layout, transliteration) that matches under the same other filters, to ask for again; otherwise null */
+                        correctedSearch: string | null;
                         count: number;
                         from: number;
                         items: {

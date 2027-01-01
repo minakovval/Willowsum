@@ -239,7 +239,10 @@ async function openDone(page: Page) {
     return send({});
   });
   await page.goto(`/?design=v2#/import/${BATCH}/result`);
+  // Five files are listed at once; the rest open on request, and the page goes back to its start.
+  await page.getByRole("button", { name: "Показати всі (30)" }).click();
   await expect(page.getByRole("button", { name: /^Завантажити файл помилок/ })).toHaveCount(30);
+  await page.evaluate(() => window.scrollTo(0, 0));
 }
 
 test.describe("«Готово», 1280x800", () => {
