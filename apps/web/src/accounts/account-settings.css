@@ -1,0 +1,37 @@
+/* S-054 «Налаштування рахунку» (canvas V2-S054): one column of cards (UX guide 6.8). */
+.acset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-4);
+  max-inline-size: var(--ws-dialog-width-split);
+}
+
+.acset h1,
+.acset p {
+  margin: 0;
+}
+
+.acset h1,
+.acset .ws-muted {
+  overflow-wrap: anywhere;
+}
+
+.acset-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ws-space-4);
+}
+
+.acset-card .ws-field,
+.acset-card .ws-banner {
+  align-self: stretch;
+}
+
+.acset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ws-space-3);
+}
