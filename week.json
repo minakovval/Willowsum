@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "level": "week",
-  "builtAt": "2027-01-01T07:21:03.944Z",
+  "builtAt": "2027-01-01T07:26:58.758Z",
   "blocks": [
     {
       "id": "d21-product",
@@ -1185,7 +1185,7 @@
       "question": "Ліміт і прогноз",
       "owner": "розробка",
       "href": "#week",
-      "value": 98.6,
+      "value": 98.9,
       "unit": "%",
       "parts": [
         "вичерпається: 2027-01-01",
@@ -1279,7 +1279,7 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 14119,
+      "value": 14125,
       "unit": "хв",
       "threshold": 1560,
       "over": true,
