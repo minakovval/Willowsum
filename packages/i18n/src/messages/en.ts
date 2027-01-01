@@ -2889,7 +2889,7 @@ export const en: Messages = {
   "recurring.cancel.effect":
     "The amount leaves the plan from the current period. The payment history stays; you can restore the payment at any time.",
   "recurring.cancel.close": "Close",
-  "recurring.cancel.cancel": "Cancel",
+  "recurring.cancel.cancel": "Don't mark",
   "recurring.cancel.busy": "Marking…",
   "recurring.cancel.error": "Error. Could not mark the payment as cancelled. Try again.",
   "recurring.notice.cancelled": "“{name}” is marked as cancelled.",

@@ -84,6 +84,8 @@ test("BUD-07@poc AC8: the dialog «Позначити скасованим» is 
   await page.getByRole("menuitem", { name: "Позначити скасованим" }).click();
   const dialog = page.getByRole("dialog", { name: `Позначити «${NAME}» скасованим?` });
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Не позначати" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Позначити скасованим" })).toBeVisible();
   const box = (await dialog.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(1280);
