@@ -608,13 +608,13 @@ function Done({
   );
 }
 
+/** The files listed before «Показати всі»: a long list does not push the rest of «Готово» away. */
+const ERROR_FILES_SHOWN = 5;
+
 /**
  * FLW-10@PoC AC2, IMP-14@PoC FR 3: after «Застосувати» the result offers «Завантажити файл помилок» for each file with
  * error rows (the board S-174: «Завантажити файл помилок»; several files — the total of rows not taken and one list, a short button per file, named by it for screen readers).
  */
-/** The files listed before «Показати всі»: a long list does not push the rest of «Готово» away. */
-const ERROR_FILES_SHOWN = 5;
-
 function ErrorFiles({ errors }: { errors: ErrorFilesState }) {
   const { t, locale } = useI18n();
   const [all, setAll] = useState(false);
