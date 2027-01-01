@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures.ts";
+import { answerSession, expect, test } from "./fixtures.ts";
+
+test.beforeEach(({ page }) => answerSession(page));
 
 /**
  * BUD-21@poc FR 27, FR 28, FR 31 (AC32–AC35, AC40, AC42; board «S-299 Файл історії · Питання про джерела») in a real

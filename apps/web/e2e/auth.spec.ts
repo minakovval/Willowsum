@@ -85,3 +85,12 @@ test.describe("NFR-07@poc: sign-up and sign-in end to end", () => {
     await expect(page.getByRole("link", { name: "Повернутися до входу" })).toBeVisible();
   });
 });
+
+test("ACC-04@poc AC1: an inner page opened without a session opens «Вхід», not a loading error (defect 2947)", async ({
+  page,
+}) => {
+  await page.goto("/#/money/transactions");
+  await expect(h1(page)).toHaveText("Вхід");
+  await expect(page).toHaveURL(/#\/login$/);
+  await expect(page.getByText(/Сесію завершено/)).toHaveCount(0);
+});

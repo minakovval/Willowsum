@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures.ts";
+import { answerSession, expect, test } from "./fixtures.ts";
+
+test.beforeEach(({ page }) => answerSession(page));
 
 /**
  * DS-08@ds AC9 in a real browser, design v2: the main amount of «Рахунки» in a wide card (1280 px) and in a narrow one
@@ -114,6 +116,7 @@ for (const [width, card, role] of [
   }) => {
     const small = await measure(page, width, "1.00", card === "narrow");
     await page.unrouteAll();
+    await answerSession(page);
     const long = await measure(page, width, "412380.55", card === "narrow");
     const size = await page.evaluate((name) => {
       const probe = document.body.appendChild(document.createElement("span"));

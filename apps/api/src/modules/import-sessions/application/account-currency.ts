@@ -1,5 +1,5 @@
 import { Decimal, isCurrencyCode } from "@willowsum/domain-kernel";
-import { maskNumbers } from "../domain/index.ts";
+import { maskText } from "./mask-text.ts";
 import {
   cellText,
   headerCurrencies,
@@ -451,7 +451,7 @@ const SHOWN_CHARS = 200;
 /** A text of the file as an answer shows it: one line, an IBAN or a card number keeps its last 4, masked before the cut. */
 export function shownText(raw: string): string {
   const clean = cellText(raw, Number.MAX_SAFE_INTEGER);
-  const text = maskNumbers(clean) ?? clean;
+  const text = maskText(clean);
   return text.length > SHOWN_CHARS ? `${text.slice(0, SHOWN_CHARS)}…` : text;
 }
 

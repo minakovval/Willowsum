@@ -78,16 +78,21 @@ export async function previousAccounts(input: {
     };
     for (const currency of currencies) {
       const { rows } = fileRows(events, plan, { accountCurrency: currency, checks, accountId: PLACEHOLDER });
-      const prints = spread(
+      const sampled = spread(
         [...rows].sort((x, y) => x.row - y.row),
         sample,
-      ).flatMap((r) => (r.sheetFingerprint === undefined ? [] : [r.sheetFingerprint]));
+      ).filter((r) => r.sheetFingerprint !== undefined);
+      // A table imported before the stronger mask holds the fingerprint of the earlier text.
+      const prints = sampled.flatMap((r) => [
+        r.sheetFingerprint!,
+        ...(r.oldSheetFingerprint === undefined ? [] : [r.oldSheetFingerprint]),
+      ]);
       for (const fp of prints)
         for (const c of candidates) {
           if (c.currency !== currency) continue;
           const moved = fingerprintForAccount(fp, c.accountId);
           if (moved !== null)
-            asked.set(moved, { key: a.key, accountId: c.accountId, checked: prints.length });
+            asked.set(moved, { key: a.key, accountId: c.accountId, checked: sampled.length });
         }
     }
   }

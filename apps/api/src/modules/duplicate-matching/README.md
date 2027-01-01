@@ -72,7 +72,7 @@ IMP-04@poc a) (хвиля 2, рядок 43): п. 1–6 — план партії
   скільки відомих рядків таблиці на рахунку (0 — таблицю ще не імпортували). Тести:
   `application/imp04-reimport-compare.test.ts`.
 - `planBatch(input)` — те саме правило, чисте (`domain/import-plan.ts`; порядок кроків — у його коментарі),
-  `duplicateKey`, `normalizeDescription` (NFKC, нижній регістр, один пробіл, обрізано), `planWindow`, `outcomeCounts`,
+  `duplicateKey`, `duplicateKeys` (ще й тексти колишньої маски), `normalizeDescription` (NFKC, нижній регістр, один пробіл, обрізано), `planWindow`, `outcomeCounts`,
   `ROW_OUTCOMES`, `REPLACE_WINDOW_DAYS` (10), `REPLACE_TOLERANCE` («0.25», межа допуску), `REPLACE_TOLERANCE_SHARE` («0.1»), `replaceTolerance(posted)`; типи `IncomingRow`, `KnownTransaction`,
   `PlanInput`, `RowOutcome`, `RowOutcomeKind`. `duplicate` з `merge: true` — збіг ключа з ручною, ще ні з чим не
   зіставленою (показана, проведена, не переказ): крок застосування записує рядок і зливає ручну в нього (#637 п. 6,
