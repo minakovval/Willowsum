@@ -1,0 +1,330 @@
+#!/usr/bin/python3 -I
+"""Fetches the approved release from the delivery bucket and runs it (ADR-0016, variant (а); CICD-12@cloud FR 12).
+
+Installed by setup.sh as /opt/willowsum/fetch-release (root:root, 0755), started about every minute by
+willowsum-fetch-release.timer. The job `deploy` of delivery.yml writes requests/<run id>-<attempt>.json: the action, the
+tag, the digest and a GitHub OIDC token whose audience names exactly these three. Nothing but that signature makes a
+request trusted: whoever can write the bucket cannot make one. A verified request runs /opt/willowsum/deploy (arguments
+only, no shell) once and is answered in results/<the same name> with the state, the exit code and the release journal
+line; the rest of the output stays in journald, because the logs of the repository are public. The run is written to the
+state file before deploy starts and only a newer (run id, attempt) is ever accepted. Any doubt refuses.
+Configuration: /etc/willowsum/delivery.env; without it this does nothing. The bucket: rclone with the server's instance
+principal (installed by backup/setup-backup.sh); the server may list it, read requests and create results, nothing else.
+"""
+import fcntl
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+import jwt
+
+ENV_FILE = os.environ.get('WS_DELIVERY_ENV', '/etc/willowsum/delivery.env')
+STATE_DIR = os.environ.get('WS_DELIVERY_STATE', '/var/lib/willowsum-delivery')
+RCLONE = os.environ.get('WS_RCLONE', '/opt/willowsum/bin/rclone')
+DEPLOY = os.environ.get('WS_DEPLOY', '/opt/willowsum/deploy')
+JWKS_FILE = os.environ.get('WS_DELIVERY_JWKS_FILE')  # the tests' key; never set by the unit
+JWKS_URL = 'https://token.actions.githubusercontent.com/.well-known/jwks'
+ISSUER = 'https://token.actions.githubusercontent.com'
+# Only a token of the owner's own manual run of delivery.yml on main, in the environment production-deploy. The ids
+# stay with this repository and owner even if a name is ever given to somebody else.
+CLAIMS = {
+    'sub': 'repo:minakovval@228886988/Willowsum@1442070009:environment:production-deploy',
+    'repository': 'minakovval/Willowsum',
+    'repository_id': '1442070009',
+    'repository_owner_id': '228886988',
+    'ref': 'refs/heads/main',
+    'event_name': 'workflow_dispatch',
+    'environment': 'production-deploy',
+    'workflow_ref': 'minakovval/Willowsum/.github/workflows/delivery.yml@refs/heads/main',
+    'actor': 'minakovval',
+}
+LEEWAY = 60  # seconds of clock difference
+SIZE_CAP = 8192  # bytes of a request
+PER_RUN = 20  # requests looked at in one run
+NAME_RE = re.compile(r'([1-9][0-9]{0,19})-([1-9][0-9]{0,4})\.json')
+TAG_RE = re.compile(r'[0-9a-f]{7}')
+DIGEST_RE = re.compile(r'sha256:[0-9a-f]{64}')
+TOKEN_RE = re.compile(r'[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*')
+# The same form as delivery.yml checks.
+JOURNAL_RE = r'^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z action=(release|rollback) tag=[0-9a-f]{7} digest=(sha256:[0-9a-f]{64}|-) previous=([0-9a-f]{7}|-) restore=[A-Za-z0-9_.-]{1,80} smoke=(ok|failed|-) seconds=[0-9]{1,6} result=[A-Za-z0-9 ,;:()._/-]{1,200}$'
+
+
+class Refused(Exception):
+    """A request that is not run; the argument is one of the short fixed reasons."""
+
+
+class Later(Exception):
+    """Nothing can be decided now (the keys cannot be read)."""
+
+
+def log(text):
+    print(f'fetch-release: {text}', flush=True)
+
+
+def config():
+    try:
+        with open(ENV_FILE, encoding='utf-8') as f:
+            values = dict(line.split('=', 1) for line in f.read().splitlines() if line.startswith('WS_DELIVERY_'))
+    except FileNotFoundError:
+        return None
+    bucket = values.get('WS_DELIVERY_BUCKET', '')
+    region = values.get('WS_DELIVERY_REGION', '')
+    namespace = values.get('WS_DELIVERY_NAMESPACE', '')
+    if not namespace:
+        return None  # not set up yet
+    if not (re.fullmatch(r'[A-Za-z0-9._-]+', bucket) and re.fullmatch(r'eu-[a-z]+-[0-9]+', region) and re.fullmatch(r'[a-z0-9]+', namespace)):
+        log(f'a value of {ENV_FILE} is malformed')
+        return None
+    return {'bucket': bucket, 'region': region, 'namespace': namespace}
+
+
+def rclone(cfg, verb, *args):
+    """One rclone call with the instance principal; its output as bytes, None when it failed (nothing of it is logged)."""
+    command = [RCLONE, verb, *args, '--config', '/dev/null', '--oos-provider', 'instance_principal_auth',
+               '--oos-namespace', cfg['namespace'], '--oos-region', cfg['region'], '--oos-no-check-bucket',
+               '--retries', '1', '--low-level-retries', '2', '--contimeout', '10s', '--timeout', '30s', '--log-level', 'ERROR']
+    try:
+        done = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, timeout=120, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def remote(cfg, path):
+    return f':oracleobjectstorage:{cfg["bucket"]}/{path}'
+
+
+def load_state():
+    """The root-only state. A missing file is a fresh server; a broken one stops everything (fail closed)."""
+    try:
+        with open(os.path.join(STATE_DIR, 'state.json'), encoding='utf-8') as f:
+            state = json.load(f)
+    except FileNotFoundError:
+        return {'mark': None, 'running': None, 'done': [], 'pending': {}, 'noted': ''}
+    if not (isinstance(state, dict) and set(state) == {'mark', 'running', 'done', 'pending', 'noted'}):
+        raise ValueError('unexpected state file')
+    return state
+
+
+def save_state(state):
+    path = os.path.join(STATE_DIR, 'state.json')
+    with open(path + '.new', 'w', encoding='utf-8') as f:
+        json.dump(state, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(path + '.new', path)
+    folder = os.open(STATE_DIR, os.O_RDONLY)
+    try:
+        os.fsync(folder)
+    finally:
+        os.close(folder)
+
+
+def note(state, text):
+    """A lasting problem is logged once, not every minute."""
+    if state['noted'] != text:
+        if text:
+            log(text)
+        state['noted'] = text
+        save_state(state)
+
+
+def answer(state, name, outcome, exit_code=None, reason='', journal=''):
+    state['pending'][name] = {'version': 1, 'request': name, 'state': outcome, 'exit_code': exit_code, 'reason': reason, 'journal': journal}
+
+
+def send_results(cfg, state):
+    for name, result in list(state['pending'].items()):
+        with tempfile.NamedTemporaryFile('w', encoding='utf-8') as f:
+            json.dump(result, f)
+            f.flush()
+            sent = rclone(cfg, 'copyto', f.name, remote(cfg, f'results/{name}'), '--immutable') is not None
+        # Already there (sent before a stop, or answered by an earlier state): nothing more to do, never overwritten.
+        if sent or (rclone(cfg, 'lsf', remote(cfg, f'results/{name}')) or b'').strip():
+            del state['pending'][name]
+            save_state(state)
+
+
+def unique(pairs):
+    keys = [k for k, _ in pairs]
+    if len(keys) != len(set(keys)):
+        raise ValueError('repeated key')
+    return dict(pairs)
+
+
+def parse(raw):
+    try:
+        body = json.loads(raw.decode('utf-8'), object_pairs_hook=unique)
+    except (ValueError, RecursionError) as error:
+        raise Refused('bad-request') from error
+    if not (isinstance(body, dict) and set(body) == {'version', 'action', 'tag', 'digest', 'token'}):
+        raise Refused('bad-request')
+    action, tag, digest, signed = (body[k] for k in ('action', 'tag', 'digest', 'token'))
+    if type(body['version']) is not int or body['version'] != 1 or not all(isinstance(v, str) for v in (action, tag, digest, signed)):
+        raise Refused('bad-request')
+    if action not in ('release', 'rollback') or not TAG_RE.fullmatch(tag) or not TOKEN_RE.fullmatch(signed):
+        raise Refused('bad-request')
+    if not (DIGEST_RE.fullmatch(digest) if action == 'release' else digest == ''):
+        raise Refused('bad-request')
+    return action, tag, digest, signed
+
+
+def github_keys():
+    try:
+        if JWKS_FILE:
+            with open(JWKS_FILE, 'rb') as f:
+                raw = f.read(65536)
+        else:
+            class NoRedirect(urllib.request.HTTPRedirectHandler):
+                def redirect_request(self, *args, **kwargs):
+                    return None
+
+            with urllib.request.build_opener(NoRedirect).open(JWKS_URL, timeout=10) as response:
+                raw = response.read(65536)
+        return {k['kid']: k for k in json.loads(raw)['keys'] if k.get('kty') == 'RSA'}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        raise Later('the keys of GitHub cannot be read; trying again later') from error
+
+
+def verify(signed, audience, run_id, attempt):
+    try:
+        header = jwt.get_unverified_header(signed)
+        kid = header.get('kid')
+        if header.get('alg') != 'RS256' or not isinstance(kid, str):
+            raise Refused('bad-token')
+        keys = github_keys()
+        if kid not in keys:
+            raise Refused('unknown-key')
+        claims = jwt.decode(signed, jwt.algorithms.RSAAlgorithm.from_jwk(json.dumps(keys[kid])), algorithms=['RS256'],
+                            audience=audience, issuer=ISSUER, leeway=LEEWAY,
+                            options={'require': ['exp', 'iat', 'nbf', 'iss', 'aud', 'sub']})
+    except jwt.ExpiredSignatureError as error:
+        raise Refused('expired') from error
+    except (jwt.InvalidAudienceError, jwt.InvalidIssuerError) as error:
+        raise Refused('bad-claim') from error
+    except (jwt.PyJWTError, ValueError, TypeError) as error:
+        raise Refused('bad-token') from error
+    if claims['iat'] > time.time() + LEEWAY:
+        raise Refused('bad-token')
+    wanted = {**CLAIMS, 'aud': audience, 'run_id': run_id, 'run_attempt': attempt}
+    if any(claims.get(k) != v for k, v in wanted.items()):
+        raise Refused('bad-claim')
+
+
+def check(cfg, name, size, run_id, attempt):
+    """The deploy arguments of a request; Refused or Later otherwise."""
+    if size > SIZE_CAP:
+        raise Refused('too-large')
+    raw = rclone(cfg, 'cat', remote(cfg, f'requests/{name}'), '--count', str(SIZE_CAP + 1))
+    if raw is None:
+        raise Later('a request cannot be read; trying again later')
+    if len(raw) > SIZE_CAP:
+        raise Refused('too-large')
+    action, tag, digest, signed = parse(raw)
+    verify(signed, f'willowsum-delivery/v1/{action}/{tag}/{digest or "-"}', run_id, attempt)
+    return [tag, digest] if action == 'release' else ['rollback', tag]
+
+
+def execute(state, name, args):
+    log(f'request {name} verified: deploy {" ".join(args)}')
+    line_re = re.compile(JOURNAL_RE)
+    journal = ''
+    try:
+        with subprocess.Popen([DEPLOY, *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+            for raw in process.stdout:  # all of it to the journal of the server, nothing of it but one line to the bucket
+                sys.stdout.buffer.write(raw)
+                sys.stdout.buffer.flush()
+                text = raw.decode('utf-8', 'replace').rstrip('\n')
+                if text.startswith('== release journal: '):
+                    journal = text.removeprefix('== release journal: ')
+        code = process.returncode
+    except OSError:
+        code = 127
+    answer(state, name, 'succeeded' if code == 0 else 'failed', exit_code=code if code >= 0 else 128 - code,
+           journal=journal if line_re.fullmatch(journal) else '')
+
+
+def requests_listed(cfg):
+    # The trailing slash says «a folder»: without it rclone first asks for an object of that name, a second request a minute.
+    out = rclone(cfg, 'lsf', remote(cfg, 'requests/'), '--files-only', '--format', 'sp', '--separator', '\t')
+    if out is None:
+        return None
+    listed = {}
+    for line in out.decode('utf-8', 'replace').splitlines():
+        size, _, name = line.partition('\t')
+        match = NAME_RE.fullmatch(name)
+        if match and size.isdigit():
+            listed[name] = (int(match[1]), int(match[2]), int(size), match[1], match[2])
+    return listed
+
+
+def deliver(cfg, state):
+    if state['running']:  # stopped in the middle: what happened is unknown, and it is never run again
+        answer(state, state['running'], 'interrupted', reason='interrupted')
+        state['running'] = None
+        save_state(state)
+    send_results(cfg, state)
+    listed = requests_listed(cfg)
+    if listed is None:
+        note(state, 'the delivery bucket cannot be listed; trying again later')
+        return
+    state['done'] = [name for name in state['done'] if name in listed]
+    waiting = sorted((name for name in listed if name not in state['done']), key=lambda n: listed[n][:2], reverse=True)
+    problem = ''
+    for name in waiting[:PER_RUN]:
+        number, again, size, run_id, attempt = listed[name]
+        try:
+            if state['mark'] and [number, again] <= state['mark']:
+                raise Refused('stale')
+            args = check(cfg, name, size, run_id, attempt)
+        except Refused as refusal:
+            log(f'request {name} refused: {refusal}')
+            state['done'].append(name)
+            answer(state, name, 'refused', reason=str(refusal))
+            save_state(state)
+            continue
+        except Later as later:
+            problem = str(later)
+            continue
+        # Written and on disk before anything runs: no crash or reboot repeats a delivery.
+        state.update(mark=[number, again], running=name)
+        state['done'].append(name)
+        save_state(state)
+        execute(state, name, args)
+        state['running'] = None
+        save_state(state)
+        break
+    note(state, problem)
+    send_results(cfg, state)
+
+
+def main():
+    cfg = config()
+    if cfg is None:
+        return 0
+    os.umask(0o077)
+    os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
+    with open(os.path.join(STATE_DIR, 'lock'), 'w', encoding='utf-8') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0
+        try:
+            state = load_state()
+        except (OSError, ValueError):
+            log(f'the state file in {STATE_DIR} is broken: nothing is delivered until it is repaired')
+            return 1
+        if not os.access(RCLONE, os.X_OK):
+            note(state, f'{RCLONE} is missing or not executable: nothing is delivered until backup/setup-backup.sh has run')
+            return 0
+        deliver(cfg, state)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

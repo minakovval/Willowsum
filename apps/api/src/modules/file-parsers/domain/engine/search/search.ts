@@ -351,6 +351,13 @@ const MAX_KEPT_ROWS = 250_000;
 export const MAX_READ_ROWS = 1_500_000;
 /** Rows read to tell the currency of a sum not chosen yet, over all its columns and all tables. Past it none is told. */
 export const MAX_TOLD_ROWS = 1_500_000;
+/**
+ * Characters of an ordinary row at most. A row read is spent once for each whole such length an average row of the table
+ * has, so a file of long cells spends more, and one of ordinary rows exactly its rows.
+ */
+export const ORDINARY_ROW_CHARS = 2_000;
+/** Readings of the dates one `Work` holds at most; the oldest goes first and is read again when asked. */
+export const MAX_HELD_DATED = 32;
 /** The walks of `enumerate` over all its calls: the table as read, with a loose fee, and under another decimal mark. */
 export const MAX_SHARED_WALKED_ROWS = 3 * MAX_WALKED_ROWS;
 
@@ -370,6 +377,8 @@ export interface Work extends SharedWalk {
   readonly judged: { context: string; reads: Map<string, Read | null> };
   /** The dates of a table as read, by the answers about dates: no other answer moves them. */
   readonly dated: Map<string, Dated>;
+  /** Entries `dated` holds at most. */
+  readonly heldDated: number;
   /** The lines that print a figure: no answer moves them. */
   figures: readonly FigureLine[] | null;
 }
@@ -381,6 +390,7 @@ export const newWork = ({
   told = MAX_TOLD_ROWS,
   walked = MAX_SHARED_WALKED_ROWS,
   kept = MAX_KEPT_ROWS,
+  heldDated = MAX_HELD_DATED,
 } = {}): Work => ({
   rows,
   told,
@@ -390,8 +400,24 @@ export const newWork = ({
   tables: new Map(),
   judged: { context: "", reads: new Map() },
   dated: new Map(),
+  heldDated,
   figures: null,
 });
+
+/** By the data rows of a table: what one read of each of them spends. */
+const weights = new WeakMap<readonly number[], number>();
+
+/** The rows one read of the table spends of `Work.rows`. */
+function costOf({ cells }: SearchInput, { data }: Table): number {
+  let weight = weights.get(data);
+  if (weight === undefined) {
+    let chars = 0;
+    for (const record of data) for (const cell of cells[record]!) chars += cell.length;
+    weight = Math.max(1, Math.floor(chars / (ORDINARY_ROW_CHARS * data.length || 1)));
+    weights.set(data, weight);
+  }
+  return data.length * weight;
+}
 
 /** What every set of roles is tried against. */
 interface Context {
@@ -544,7 +570,7 @@ function readSet(
   separate: boolean,
   built: Built,
 ): Read | null {
-  context.work.rows -= context.table.data.length;
+  context.work.rows -= costOf(context.input, context.table);
   const { input, table } = context;
   const { cells, table: found } = input;
   const amounts = columnsOfAmount(set.amount);
@@ -1601,6 +1627,7 @@ function contextOf(
       main: read && !yearQuestion(read) ? mainDates(read) : null,
       readings: read?.columns.map(dateReadings) ?? [],
     };
+    if (work.dated.size >= work.heldDated) work.dated.delete(work.dated.keys().next().value!);
     work.dated.set(key, dated);
   }
   const { dates, main, readings } = dated;
@@ -2404,7 +2431,7 @@ function searchWith(
   /** The table that names the fee column, where `table` is read in doubt of it or keeps it loose. */
   feeTable: Table = table,
 ): SearchResult {
-  work.rows -= table.data.length;
+  work.rows -= costOf(input, table);
   const { table: found, answers } = input;
   checkStates(input, table, work);
   checkFee(input, work);

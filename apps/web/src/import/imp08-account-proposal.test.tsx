@@ -197,7 +197,7 @@ describe("IMP-08@main-flows FR 7: the offered account on «Рахунки»", ()
 
   it("IMP-08@main-flows AC60: an offer of an account that is not open says nothing", async () => {
     open([row({ proposed: offer(true, [OPS], "gone") })]);
-    await screen.findByText("Буде створено рахунків: 1 · без залишку: 1");
+    await screen.findByText("Буде створено рахунків: 1");
     expect(screen.queryByText(/ваш рахунок/)).toBeNull();
   });
 

@@ -16,7 +16,7 @@ import {
 } from "../src/modules/import-sessions/index.ts";
 import { principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
-import { workbook } from "./xlsx.test-helper.ts";
+import { sheetXml, workbook, zip } from "./xlsx.test-helper.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { testParts, testServer } from "./test-server.ts";
@@ -102,6 +102,36 @@ const BOOK = workbook(SHEET, [
   ["Дата", "Сума"],
   ["01.04.2026", "1.00"],
 ]);
+
+/** The same workbook with its first sheet only. */
+function oneSheet(rows: readonly (readonly string[])[]): Buffer {
+  const main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  const office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const packaged = "http://schemas.openxmlformats.org/package/2006";
+  const types = "application/vnd.openxmlformats";
+  return zip([
+    {
+      name: "[Content_Types].xml",
+      xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${packaged}/content-types"><Default Extension="rels" ContentType="${types}-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${types}-officedocument.spreadsheetml.sheet.main+xml"/></Types>`,
+    },
+    {
+      name: "_rels/.rels",
+      xml: `<Relationships xmlns="${packaged}/relationships"><Relationship Id="rId1" Type="${office}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    },
+    {
+      name: "xl/workbook.xml",
+      xml: `<workbook xmlns="${main}" xmlns:r="${office}"><sheets><sheet name="Виписка" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    },
+    {
+      name: "xl/_rels/workbook.xml.rels",
+      xml: `<Relationships xmlns="${packaged}/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>`,
+    },
+    {
+      name: "xl/worksheets/sheet1.xml",
+      xml: `<worksheet xmlns="${main}"><sheetData>${sheetXml(rows)}</sheetData></worksheet>`,
+    },
+  ]);
+}
 
 async function batchWith(space: Space, parts: readonly { name: string; bytes: Buffer }[]) {
   const created = await createBatchBeside(db.owner, space, () =>
@@ -306,5 +336,15 @@ describe("IMP-09@poc FR 2: the raw table of the stored workbook for the rule edi
       "berezen.csv",
     );
     expect((await table(space, b)).statusCode).toBe(404);
+  });
+
+  it("ENG-05@engine FR 6, IMP-08@poc FR 4: a short account number in a one-sheet workbook shows its last 4 through the route", async () => {
+    const space = await newSpace();
+    const number = ["26001", "234567"].join("");
+    const rows = [1, 2, 3, 4].map((d) => [`0${d}.03.2026`, number, `${d}.50`, `Покупка ${d}`]);
+    const book = oneSheet([["Дата", "Рахунок", "Сума", "Опис"], ...rows]);
+    const res = await table(space, await parsed(space, book, space.eur));
+    expect((res.json() as Win).rows[1]!.cells[1]).toBe("…4567");
+    expect(leakText(res.body)).not.toContain(number);
   });
 });

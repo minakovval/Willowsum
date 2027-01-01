@@ -9,6 +9,7 @@ import {
   isBalanceWithDate,
   mentionsBalance,
   wordingOf,
+  type Wording,
   type Figures,
   type Finding,
   type FigureRecord,
@@ -508,6 +509,24 @@ function hidesOperation(
 }
 
 /**
+ * One file is read through many ledgers, and the words of a long text cost its length each time. Kept by the row itself:
+ * one entry a row at most, gone with the file, and no text is held twice.
+ */
+const keptWordings = new WeakMap<
+  readonly string[],
+  { readonly columns: string; readonly wording: Wording }
+>();
+
+function wordingOfRow(record: readonly string[], columns: readonly number[]): Wording {
+  const key = columns.join();
+  const known = keptWordings.get(record);
+  if (known?.columns === key) return known.wording;
+  const wording = wordingOf(columns.map((column) => record[column] ?? "").join(" "));
+  keptWordings.set(record, { columns: key, wording });
+  return wording;
+}
+
+/**
  * The records from `from` up to `to`: one table with what stands before it and, for the last, after it. Without a layout
  * the file has no table at all.
  */
@@ -527,10 +546,9 @@ function accountFor(
     const row = readRow(record, layout, facts);
     rows.set(index, marks[index]?.includes("stray-quote") ? { ...row, fault: "stray-quote" } : row);
   }
-  const wordings = new Map<number, FigureRecord["wording"]>();
+  const wordings = new Map<number, Wording>();
   for (const index of layout ? rows.keys() : []) {
-    const text = layout!.descriptionColumns.map((column) => cells[index]![column] ?? "").join(" ");
-    wordings.set(index, wordingOf(text));
+    wordings.set(index, wordingOfRow(cells[index]!, layout!.descriptionColumns));
   }
   const misread = layout
     ? misreadHeaders(rows, layout, (index) => wordings.get(index) === "total")

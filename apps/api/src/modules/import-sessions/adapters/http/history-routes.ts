@@ -48,6 +48,7 @@ import {
   HISTORY_VIEW_LIMITS,
   labelCounts,
   labelTree,
+  maskCells,
   maskNumbers,
 } from "../../domain/index.ts";
 import { batchesTx, historyTx } from "../db/store.ts";
@@ -528,7 +529,7 @@ function presentRecognition(
             headers: [...v.headers],
             rows: v.rows,
             examples: v.examples.map((e) => ({
-              cells: e.cells.map((c) => maskNumbers(c) ?? ""),
+              cells: maskCells(e.cells),
               reads: e.reads,
             })),
           })),

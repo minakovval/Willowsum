@@ -396,7 +396,7 @@ export function maskNumber(number: string): string {
  * FR 2) the month name is marked like a message («[26 Ôçţ 2026 ~]»), so a date shown through this function is told
  * apart from a hard-coded text.
  */
-export function formatDate(locale: Locale, isoDate: string): string {
+function calendarDate(isoDate: string): Date {
   const m = CALENDAR_DATE.exec(isoDate);
   if (!m) throw new RangeError("Not a calendar date (YYYY-MM-DD)");
   const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
@@ -405,12 +405,25 @@ export function formatDate(locale: Locale, isoDate: string): string {
   at.setUTCFullYear(year, month - 1, day);
   if (at.getUTCFullYear() !== year || at.getUTCMonth() !== month - 1 || at.getUTCDate() !== day)
     throw new RangeError("No such calendar date");
-  const text = new Intl.DateTimeFormat(formatLocaleOf(locale), {
+  return at;
+}
+
+const dayFormat = (locale: Locale) =>
+  new Intl.DateTimeFormat(formatLocaleOf(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",
     timeZone: "UTC",
-  }).format(at);
+  });
+
+export function formatDate(locale: Locale, isoDate: string): string {
+  const text = dayFormat(locale).format(calendarDate(isoDate));
+  return languageOf(locale).status === "pseudo" ? pseudoLocalize(text) : text;
+}
+
+/** A period of calendar dates: «1–26 лист. 2026 р.», with the parts both ends share said once. */
+export function formatDateRange(locale: Locale, from: string, to: string): string {
+  const text = dayFormat(locale).formatRange(calendarDate(from), calendarDate(to));
   return languageOf(locale).status === "pseudo" ? pseudoLocalize(text) : text;
 }
 

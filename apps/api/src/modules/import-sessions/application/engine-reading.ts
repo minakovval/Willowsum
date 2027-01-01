@@ -1,7 +1,12 @@
 // ENG-08@engine FR 6: what the new engine read in one file of a batch, with the person's answers in force — as it is
 // shown: no digest, and no whole account number, IBAN or card number in any text of the file.
 import { Decimal } from "@willowsum/domain-kernel";
-import type { EngineAnswers, EngineReading, FormatSignature } from "../../file-parsers/index.ts";
+import {
+  EVENT_LIMITS,
+  type EngineAnswers,
+  type EngineReading,
+  type FormatSignature,
+} from "../../file-parsers/index.ts";
 import { accountFor, maskCells } from "../domain/index.ts";
 import { contradicting, type RememberedField, type RememberedTable } from "./account-memory.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
@@ -20,15 +25,29 @@ const masked = (text: string): string =>
 const MONEY = new Set(["amount", "magnitude", "fee", "balance", "expected", "difference"]);
 const SUM = /^-?\d{1,11}\.\d+$/;
 
-/** Every text masked but a read's decimals with under 12 whole digits (longer may be a card's); keys stay. */
-function maskedAll<T>(value: T): T {
+/** A decimal of the reading itself: with its fraction it is a sum however long, never an account or card number. */
+const READ_SUM = /^-?\d+\.\d+$/;
+
+/** A row's words are its cells joined: masked as cells, so a number written over several of them is found. */
+const maskedWords = (text: string): string =>
+  masked(maskCells(text.split(EVENT_LIMITS.descriptionJoin)).join(EVENT_LIMITS.descriptionJoin));
+
+/**
+ * Every text masked but the money keys' decimals that `sum` takes (by default under 12 whole digits, longer may be a
+ * card's); keys stay.
+ */
+function maskedAll<T>(value: T, sum: RegExp = SUM): T {
   if (typeof value === "string") return masked(value) as T;
-  if (Array.isArray(value)) return value.map(maskedAll) as T;
+  if (Array.isArray(value)) return value.map((inner) => maskedAll(inner, sum)) as T;
   if (value === null || typeof value !== "object") return value;
   return Object.fromEntries(
     Object.entries(value).map(([key, inner]) => [
       key,
-      MONEY.has(key) && typeof inner === "string" && SUM.test(inner) ? inner : maskedAll(inner),
+      typeof inner === "string" && key === "text"
+        ? maskedWords(inner)
+        : MONEY.has(key) && typeof inner === "string" && sum.test(inner)
+          ? inner
+          : maskedAll(inner, sum),
     ]),
   ) as T;
 }
@@ -131,22 +150,26 @@ export function shownRemembered(
   open: EngineReading["open"],
   remembered: readonly RememberedTable[],
 ): ShownRemembered[] {
+  // Looked up, never searched once per table: a hostile file holds tens of thousands of tables, and this runs in the API.
+  const at = (...parts: readonly unknown[]) => JSON.stringify(parts);
+  const asks = new Set<string>();
+  const settled = new Set<string>();
+  for (const { field, table, variants } of remembered.length > 0 ? open : []) {
+    asks.add(at(field, table));
+    for (const { answers } of variants) {
+      if (field === "state" && table !== null) asks.add(at(field, table, lastWord(answers, table)));
+      for (const [own, given] of Object.entries(answers.tables ?? {}))
+        for (const [key, value] of Object.entries(given)) if (value !== undefined) settled.add(at(own, key));
+    }
+  }
   return remembered.flatMap(({ fields, format, number, ...header }) => {
     const isOffer = ({ mark, answers }: RememberedField) =>
       mark === "as-previous" && Object.keys(answers).length > 0;
     const isSeen = ({ field, answers, mark, contradicts }: RememberedField) => {
-      const word = field === "state" && mark !== "format-changed" && lastWord(answers, header.table);
-      const asked = open.some(
-        (o) =>
-          o.field === field &&
-          o.table === (OF_FILE.has(field) ? null : header.table) &&
-          (word === false || o.variants.some((v) => lastWord(v.answers, header.table) === word)),
-      );
-      const inside =
-        mark === "differs-this-time" &&
-        open.some((o) =>
-          o.variants.some((v) => v.answers.tables?.[String(header.table)]?.[SETTLES[field]!] !== undefined),
-        );
+      const byWord = field === "state" && mark !== "format-changed";
+      const table = OF_FILE.has(field) ? null : header.table;
+      const asked = asks.has(byWord ? at(field, table, lastWord(answers, header.table)) : at(field, table));
+      const inside = mark === "differs-this-time" && settled.has(at(String(header.table), SETTLES[field]));
       return asked || inside || contradicts === true;
     };
     const first = fields.filter((f) => isOffer(f) && !f.underHints);
@@ -344,47 +367,50 @@ export async function engineReadingOf(
   return {
     parseId,
     balanceEntry: engine.balanceEntry ?? null,
-    reading: maskedAll({
-      status: engine.status,
-      open: open.map((field) => ({
-        ...field,
-        variants: field.variants.map((v: OrderedVariant): OrderedVariant =>
-          v.reads ? { ...v, reads: plainMoney(v.reads) } : v,
-        ),
-      })),
-      // The name serves «Рахунки» alone: this view shows an account by its last 4 digits.
-      ...(engine.splitChoices && { accounts: { splitChoices: engine.splitChoices } }),
-      blocks: blocks.map((block) => ({
-        id: block.id,
-        last4: block.last4,
-        sheets: block.sheets,
-        currency: block.currency,
-        owner: block.owner,
-        records: block.records,
-        marks: block.marks,
-        ...(block.rows !== undefined && { rows: block.rows, example: block.example ?? null }),
-      })),
-      skippedSheets: engine.skippedSheets,
-      review: engine.review || contradicting(found.remembered).length > 0,
-      counts: classCounts(engine),
-      tables: engine.tables.map((table, at) => ({
-        firstRecord: table.firstRecord,
-        // The card says why a column has its role (ENG-06@engine FR 7); its look and `facts` are for account memory.
-        columns: table.columns.map(({ column, header, role, basis, because }) => ({
-          column,
-          header,
-          role,
-          ...(basis && { basis }),
-          ...(because && { because }),
+    reading: {
+      // The sums of a break are the chosen reading's own; a variant's reads (below) may have taken any column.
+      status: maskedAll(engine.status, READ_SUM),
+      ...maskedAll({
+        open: open.map((field) => ({
+          ...field,
+          variants: field.variants.map((v: OrderedVariant): OrderedVariant =>
+            v.reads ? { ...v, reads: plainMoney(v.reads) } : v,
+          ),
         })),
-        roles: table.roles,
-        rows: rows[at]!,
-        operations: [],
-        chronological: null,
-      })),
-      lines: linesOf({ ...engine, blocks }),
-      ...(offers.length > 0 && { remembered: offers }),
-    }),
+        // The name serves «Рахунки» alone: this view shows an account by its last 4 digits.
+        ...(engine.splitChoices && { accounts: { splitChoices: engine.splitChoices } }),
+        blocks: blocks.map((block) => ({
+          id: block.id,
+          last4: block.last4,
+          sheets: block.sheets,
+          currency: block.currency,
+          owner: block.owner,
+          records: block.records,
+          marks: block.marks,
+          ...(block.rows !== undefined && { rows: block.rows, example: block.example ?? null }),
+        })),
+        skippedSheets: engine.skippedSheets,
+        review: engine.review || contradicting(found.remembered).length > 0,
+        counts: classCounts(engine),
+        tables: engine.tables.map((table, at) => ({
+          firstRecord: table.firstRecord,
+          // The card says why a column has its role (ENG-06@engine FR 7); its look and `facts` are for account memory.
+          columns: table.columns.map(({ column, header, role, basis, because }) => ({
+            column,
+            header,
+            role,
+            ...(basis && { basis }),
+            ...(because && { because }),
+          })),
+          roles: table.roles,
+          rows: rows[at]!,
+          operations: [],
+          chronological: null,
+        })),
+        lines: linesOf({ ...engine, blocks }),
+        ...(offers.length > 0 && { remembered: offers }),
+      }),
+    },
     // The typed figures go back as typed: they are the person's own, and masking would change them.
     answers: { ...maskedAll(answers), ...(balance && { balance }) },
   };
@@ -429,7 +455,7 @@ export async function engineRowsOf(
   );
   return {
     parseId: found.parseId,
-    rows: maskedAll(plainMoney(rest.slice(0, page.limit))),
+    rows: maskedAll(plainMoney(rest.slice(0, page.limit)), READ_SUM),
     more: rest.length > page.limit,
   };
 }

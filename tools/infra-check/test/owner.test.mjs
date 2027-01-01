@@ -41,7 +41,7 @@ test('C2b: CI gets no more rights and no new secret: the same two secrets, no va
   assert.equal([...wf.matchAll(/id-token: write/g)].length, 2, 'id-token only in plan and apply');
 });
 
-test('C2b + C3 + C5c: the owner root holds exactly the IAM, the budget, the quota that were in infra/start, the reserved address, the registry repository and its push policy, the delivery policy, the drill policy and the read of the one server for both', () => {
+test('C2b + C3 + C5c: the owner root holds exactly the IAM, the budget, the quota that were in infra/start, the reserved address, the registry repository and its push policy, the delivery bucket and policy', () => {
   const types = allBlocks(OWNER_DIR).filter((b) => b.kind === 'resource').map((b) => b.labels.join('.')).sort();
   assert.deepEqual(types, [
     'oci_artifacts_container_repository.api',
@@ -51,19 +51,19 @@ test('C2b + C3 + C5c: the owner root holds exactly the IAM, the budget, the quot
     'oci_identity_dynamic_group.server',
     'oci_identity_group.files_app',
     'oci_identity_policy.delivery',
-    'oci_identity_policy.drill',
     'oci_identity_policy.files_app',
     'oci_identity_policy.registry_push',
-    'oci_identity_policy.run_command_target',
     'oci_identity_policy.server',
     'oci_identity_policy.services',
     'oci_identity_user.files_app',
     'oci_identity_user_capabilities_management.files_app',
     'oci_identity_user_group_membership.files_app',
     'oci_limits_quota.always_free_only',
+    'oci_objectstorage_bucket.delivery',
+    'oci_objectstorage_object_lifecycle_policy.delivery',
   ]);
   const data = allBlocks(OWNER_DIR).filter((b) => b.kind === 'data').map((b) => b.labels.join('.')).sort();
-  assert.deepEqual(data, ['oci_core_private_ips.server', 'oci_core_vnic_attachments.server'], 'only the read-only lookup of the server\'s own address (C3); nothing from the CI state');
+  assert.deepEqual(data, ['oci_core_private_ips.server', 'oci_core_vnic_attachments.server', 'oci_objectstorage_namespace.main'], 'only the read-only lookups of the server\'s own address (C3) and of the Object Storage namespace (delivery bucket); nothing from the CI state');
   assert.ok(!/terraform_remote_state/.test(tfFiles(OWNER_DIR).map((f) => code(f.text)).join('\n')), 'the CI state is never read');
 });
 
@@ -131,8 +131,7 @@ test('C2b: the compartment and region are the same as in infra/start; the compar
     const m = /^\s*compartment_id\s*=\s*(\S+)/m.exec(b.body);
     if (!m || b.kind !== 'resource') continue;
     const tenancyLevel = ['oci_identity_dynamic_group', 'oci_identity_user', 'oci_identity_group', 'oci_budget_budget', 'oci_limits_quota'].includes(b.labels[0]);
-    // One exception (CICD-12@cloud FR 12): the read of the server must sit where the server is, the root by default.
-    const expected = b.labels.join('.') === 'oci_identity_policy.run_command_target' ? 'local.server_compartment_id' : tenancyLevel ? 'var.tenancy_ocid' : 'local.compartment_id';
+    const expected = tenancyLevel ? 'var.tenancy_ocid' : 'local.compartment_id';
     assert.equal(m[1], expected, b.labels.join('.'));
   }
 });
@@ -202,8 +201,8 @@ test('CICD-07 FR1: every owner resource is tagged, except policies and lifecycle
   // The imported cost guards mirror the console exactly (no freeform tags, import without a diff; lead decision
   // 2026-12-10): they are excluded until a later change tags them.
   const imported = ['oci_budget_budget', 'oci_budget_alert_rule', 'oci_limits_quota'];
-  // A membership and a user's capabilities are links between objects: OCI has no tags on them.
-  const untaggable = ['oci_identity_user_group_membership', 'oci_identity_user_capabilities_management'];
+  // A membership and a user's capabilities are links between objects, a lifecycle policy a setting of a bucket: OCI has no tags on them.
+  const untaggable = ['oci_identity_user_group_membership', 'oci_identity_user_capabilities_management', 'oci_objectstorage_object_lifecycle_policy'];
   for (const r of allBlocks(OWNER_DIR).filter((b) => b.kind === 'resource')) {
     if (untaggable.includes(r.labels[0])) continue;
     if (imported.includes(r.labels[0])) assert.doesNotMatch(r.body, /freeform_tags/, `${r.labels.join('.')}: mirrors the console`);

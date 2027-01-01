@@ -111,11 +111,11 @@ test("IMP-08@main-flows AC32: the step «Рахунки» lists seven accounts b
   await answer(page, false);
   await page.goto(`/#/import/${BATCH}/accounts`);
   await expect(page.getByRole("heading", { name: "Рахунки з ваших файлів" })).toBeVisible();
-  await expect(page.getByText("Буде створено рахунків: 7 · без залишку: 6")).toBeVisible();
+  await expect(page.getByText("Буде створено рахунків: 7")).toBeVisible();
   await expect(page.getByRole("combobox", { name: /Що зробити з рахунком/ })).toHaveCount(7);
   // AC30: the bank and the card of the statement, the balance of the first account from its file.
   await expect(page.getByText("картка ··5678")).toBeVisible();
-  await expect(page.getByText(/З виписки, на/)).toBeVisible();
+  await expect(page.getByText(/^З файлу\. Якщо він інший/)).toBeVisible();
   expect(await noSideways(page)).toBe(0);
   await page.screenshot({ path: shot("accounts"), fullPage: true });
 });

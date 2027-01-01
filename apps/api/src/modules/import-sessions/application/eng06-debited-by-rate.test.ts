@@ -6,7 +6,14 @@ import { describe, expect, it } from "vitest";
 import { isolatedStatementParser, type EngineAnswers, type EngineReading } from "../../file-parsers/index.ts";
 import type { BatchFile, BatchHandOff } from "./batches.ts";
 import { readAtRates, type DailyRates } from "./debited-by-rate.ts";
-import { runParse, type FileParse, type ParseBatchesTx, type ParsePorts, type SealedParse } from "./parse.ts";
+import {
+  ParseRefused,
+  runParse,
+  type FileParse,
+  type ParseBatchesTx,
+  type ParsePorts,
+  type SealedParse,
+} from "./parse.ts";
 import { AnswersRefused, reopenedByAccount } from "./engine-answers.ts";
 import { applyAnswers, createReparseGate, type AnswersRequest, type ReparseContext } from "./reparse.ts";
 import { reviewRows, reviewRowsOf } from "./review-rows.ts";
@@ -246,6 +253,30 @@ describe("a debited sum calculated at the app's rate", () => {
     expect((await w.rows()).filter((r) => r.byRate)).toHaveLength(1);
     // Rates are public data: only the codes and the date go to them.
     expect(w.asked.at(-1)).toEqual([{ from: "GBP", to: "EUR", date: "2026-04-14" }]);
+  });
+
+  it("ARC-06@poc FR 4: no time for the reading with the rate — the sums stay asked, nothing is calculated", async () => {
+    const input = { uploadedOn: "2026-07-01", country: null, account: null, previous: null };
+    const first = await parser.readEngine(() => Promise.resolve(CARD), input as never, BILLED.set);
+    const rates: DailyRates = async (requests) =>
+      requests.map(({ from, to, date }) => ({
+        base: from,
+        quote: to,
+        rate: new Decimal("1.17"),
+        date,
+        source: "NBU",
+      }));
+    const fail = (error: Error) => () => Promise.reject(error);
+    const got = await readAtRates(
+      rates,
+      first,
+      BILLED.set,
+      fail(new ParseRefused("BACKGROUND_PARSE_TIMEOUT")),
+    );
+    expect(got).toBe(first);
+    await expect(readAtRates(rates, first, BILLED.set, fail(new ParseRefused("CORRUPTED")))).rejects.toThrow(
+      "CORRUPTED",
+    );
   });
 
   it("ENG-06@engine FR 9: the nearest previous rate is told by its own date, rounded half to even", async () => {

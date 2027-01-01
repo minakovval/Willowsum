@@ -107,8 +107,8 @@ test('CICD-07@cloud FR 1 / Q-064 «в»: the reserved address cannot be destroye
       assert.doesNotMatch(code(f.text), /\buser_data\b|\bmetadata\s*=|^\s*import\s*\{|ssh_authorized_keys/m, `${f.name}: no user_data, metadata or import that could replace the server`);
     }
   }
-  // The only things that read the server are the two data sources, and they only read.
-  assert.deepEqual(allBlocks(OWNER_DIR).filter((b) => b.kind === 'data').map((b) => b.labels[0]).sort(), ['oci_core_private_ips', 'oci_core_vnic_attachments']);
+  // The only things that read the server are the two data sources, and they only read (the third reads the namespace).
+  assert.deepEqual(allBlocks(OWNER_DIR).filter((b) => b.kind === 'data').map((b) => b.labels[0]).sort(), ['oci_core_private_ips', 'oci_core_vnic_attachments', 'oci_objectstorage_namespace']);
 });
 
 test('CICD-12@cloud FR 1: no OCID, IP address, e-mail or secret in the server files and the owner-root address code', () => {
@@ -180,4 +180,14 @@ test('NFR-01@cloud FR 1 / CICD-07@cloud FR 1: automatic updates are security-onl
   assert.match(setup, /Automatic-Reboot "true"/);
   assert.match(setup, /Automatic-Reboot-Time "03:30"/);
   assert.match(setup, /apt-daily-upgrade\.timer/);
+});
+
+test('CICD-07@cloud FR 1: the setup scripts wait for the apt lock instead of failing when Ubuntu updates itself', () => {
+  for (const file of ['infra/server/setup.sh', 'infra/server/backup/setup-backup.sh']) {
+    const text = read(file);
+    const at = text.search(/^apt-get\(\) \{ command apt-get -o DPkg::Lock::Timeout=300 "\$@"; \}$/m);
+    assert.ok(at >= 0, file);
+    const first = text.search(/^[^#\n]*apt-get (-\S+ )*(update|install)/m);
+    assert.ok(first === -1 || at < first, `${file}: defined before the first call`);
+  }
 });

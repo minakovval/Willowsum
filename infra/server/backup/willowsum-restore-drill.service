@@ -1,0 +1,21 @@
+# The weekly restore drill (release cloud C7a; CICD-07@cloud FR 3, NFR-16@cloud FR 6). Installed by setup-backup.sh;
+# started by willowsum-restore-drill.timer. Root: docker, runuser to postgres and the metadata guard (drill-image-pull).
+[Unit]
+Description=Willowsum: restore the latest copy into a throwaway container and check it
+Wants=network-online.target
+After=network-online.target docker.service postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/willowsum/restore-drill
+# Above the script's own limits (pull 20 min, restore 3 h) with room for the download and the letters.
+TimeoutStartSec=3h45min
+# A stopped run still destroys the throwaway environment and sends its letter.
+TimeoutStopSec=3min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+# The state is root only, never in the postgres-owned /var/lib/willowsum/backup.
+StateDirectory=willowsum-restore-drill
+StateDirectoryMode=0700

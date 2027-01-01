@@ -1,6 +1,6 @@
 # Внутрішнє рев'ю безпеки хмарного стеку (реліз cloud, C14b)
 
-**Створено:** 2026-12-20 · **Оновлено:** 2026-12-21
+**Створено:** 2026-12-20 · **Оновлено:** 2027-01-01
 
 Рядок C14b [хвилі 10](../plans/wave-10.md); вимоги [NFR-18](../requirements/nfr/NFR-18.md) (для beta: рядок «Безпека» — 0 відкритих зауважень High і вище за скануванням і пентестом; FR 4 — Критичні й Високі закриваються до запуску, Середні й Низькі йдуть у беклог), [CICD-08](../requirements/cicd/CICD-08.md), [CICD-09](../requirements/cicd/CICD-09.md). Зріза NFR-18 для cloud немає; чекліст нижче — для cloud за змістом NFR-18 (сервер, мережа, секрети, копії, відновлення, доставка).
 
@@ -21,8 +21,8 @@
 | Секрети | Приклади й документи без OCID, адрес, токенів; заповнені файли змінних у `.gitignore` | Є | `tools/infra-check/test/start-security.test.mjs` |
 | Копії | Бакети копій приватні, без версій, із правилом збереження 34 дні, `prevent_destroy`; сервер лише додає й читає, не стирає; регіон лише ЄС | Є; правило не заблоковане (F8) | `tools/infra-check/test/start-security.test.mjs` |
 | Копії | Файли користувачів: приватний бакет, ключ сховища, версії | Є | `tools/infra-check/test/start-security.test.mjs` |
-| Відновлення | Щотижнева перевірка запускає на сервері один фіксований рядок без аргументів, робочий процес лише з `main` і від власника, сеанс без читання бакетів; образ перевірки закріплено дайджестом | Є | `tools/pr-rules/test/c7a-restore-drill-workflow.test.mjs`, `tools/infra-check/test/sec2124-restore-drill.test.mjs` |
-| Доставка | Один сценарій, `sudo` з тегом і дайджестом, регулярні вирази; тег у реєстрі має вказувати на цей дайджест; користувач Run Command поза групою docker і без метаданих екземпляра; запуск лише вручну власником з `main` | Є | `tools/infra-check/test/server-delivery.test.mjs`, `tools/infra-check/test/sec2055-delivery-guards.test.mjs`, `tools/release-build/test/release-approval.test.mjs` |
+| Відновлення | Щотижневу перевірку запускає лише таймер самого сервера, без аргументів; жоден принципал хмари чи GitHub не має права нічого запустити на сервері; образ перевірки закріплено дайджестом | Є | `tools/pr-rules/test/c7a-restore-drill-workflow.test.mjs`, `tools/infra-check/test/server-restore-drill.test.mjs`, `tools/infra-check/test/sec2124-restore-drill.test.mjs` |
+| Доставка | Сервер сам забирає запит із приватного відра і виконує лише з підписом GitHub на саме ці дію, тег і дайджест, кожен запит не більше одного разу; далі один сценарій, регулярні вирази; тег у реєстрі має вказувати на цей дайджест; запуск лише вручну власником з `main` (ADR-0016, варіант (а), з 2027-01-01; не випробувано на живому) | Є | `tools/infra-check/test/server-fetch-release.test.mjs`, `tools/infra-check/test/server-delivery.test.mjs`, `tools/infra-check/test/sec2055-delivery-guards.test.mjs`, `tools/release-build/test/release-approval.test.mjs` |
 | Доставка | Жоден робочий процес не вставляє значень подій чи полів запуску в `run:`; усі `permissions` за замовчуванням без запису; кожна задача має ліміт часу; кожен checkout без токена; `workflow_run` не виконує код PR | Виправлено (F4): раніше це перевіряв лише `infra.yml` | `tools/infra-check/test/c14b-review.test.mjs` |
 | Доставка | Усі сторонні дії закріплено SHA; обмін токена лише в задачах зі своїм середовищем | Є | `tools/infra-check/test/pipeline.test.mjs` |
 | Доступ агентів | Агент не читає production, не має БД, секретів, ключів, файлів, оболонки; рядки журналу від власника перевіряє скрипт | Є | `tools/pr-rules/test/c14c-agent-access-docs.test.mjs` |

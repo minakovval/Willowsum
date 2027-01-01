@@ -187,10 +187,11 @@ test.describe("with debts", () => {
     const shortened = payoff(500_000n, 12n, 30_000n);
     await expect(main()).toContainText(`Погашення через ${shortened.months} міс.`);
     await main()
-      .getByRole("link", { name: /^Відкрити рахунок «Автокредит»$/ })
+      .getByRole("link", { name: /^Налаштування рахунку «Автокредит»$/ })
       .click();
-    await expect(p).toHaveURL(/#\/money\/accounts\//);
-    // The card of the account does not show the rate: it is read from the list and the API.
+    await expect(p).toHaveURL(/#\/money\/accounts\/[0-9a-f-]+\/settings$/);
+    await expect(main().getByRole("textbox", { name: /^Ставка, % річних/ })).toHaveValue("18");
+    // The rate is read from the API too.
     const accounts = await world.api<{ items: { name: string; loan: { annualRate: string } | null }[] }>(
       "GET",
       "/v1/accounts",

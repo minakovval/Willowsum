@@ -29,6 +29,26 @@ import {
 export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 } as const;
 
 /**
+ * One time budget of worker time shared by every read of one job or one request (ARC-06@PoC FR 4, IMP-19@main-flows
+ * FR 2: one file, or one answer of a person, holds the single worker no longer than one read may). Only the time a worker
+ * runs is taken from it, never the wait for a turn.
+ */
+export interface ParseBudget {
+  leftMs(): number;
+  spend(ms: number): void;
+}
+
+export function parseBudget(totalMs: number = PARSE_LIMITS.timeoutMs): ParseBudget {
+  let left = totalMs;
+  return {
+    leftMs: () => left,
+    spend: (ms) => {
+      left = Math.max(0, left - ms);
+    },
+  };
+}
+
+/**
  * The engine's version, kept with each parsed file (IMP-01@PoC FR 9: the versions applied to each file). A change of
  * the engine's output raises it. "6": a sign its direction word denies and a «знак картки» without grounds are
  * marked (IMP-05 FR 5); amounts with a trailing third decimal («13.300») are asked about (#2318). "7": a header
@@ -120,6 +140,7 @@ export interface StatementParser {
     options?: ReadOptions,
     statement?: StatementOptions,
     binding?: SealedAccountBinding | (() => Promise<SealedAccountBinding>),
+    budget?: ParseBudget,
   ): Promise<StatementParse>;
 }
 
@@ -163,6 +184,7 @@ export interface EngineReader {
     load: () => Promise<Uint8Array>,
     input: EngineInput,
     answers?: EngineAnswers,
+    budget?: ParseBudget,
   ): Promise<EngineReading>;
   /**
    * ENG-08@engine FR 5: the old reading (no recipe: no options, no binding) and then the engine's in one turn of one
@@ -174,6 +196,7 @@ export interface EngineReader {
     statement: StatementOptions,
     input: Omit<EngineInput, "country">,
     answers?: EngineAnswers,
+    budget?: ParseBudget,
   ): Promise<BothReadings>;
 }
 
@@ -197,6 +220,9 @@ export interface StatementParserOptions {
   readonly resultChars?: number;
   /** The worker script; tests pass one that misbehaves on purpose. */
   readonly workerUrl?: URL;
+  /** The runner of one job in a worker, and the clock its time is measured by; tests pass fakes. */
+  readonly isolate?: typeof runIsolated;
+  readonly now?: () => number;
 }
 
 const WORKER_URL = new URL("./worker.ts", import.meta.url);
@@ -232,11 +258,36 @@ export function isolatedStatementParser(
   };
   const url = options.workerUrl ?? WORKER_URL;
   const slots = turnsOf(options.concurrent ?? PARSE_LIMITS.concurrent);
+  const isolate = options.isolate ?? runIsolated;
+  const now = options.now ?? (() => performance.now());
+  /** Nothing is left of the budget: the read is refused before it takes a file, a key or a worker. */
+  const spent = (budget: ParseBudget | undefined) => budget !== undefined && budget.leftMs() < 1;
+  const outOfTime = () => new StatementParseError("PARSE_TIMEOUT");
+  /** One job in a worker, for the shorter of its own limit and what is left of the budget. */
+  async function job<T>(data: unknown, transfer: readonly ArrayBuffer[], budget: ParseBudget | undefined) {
+    if (!budget) return isolate<T>(url, data, transfer, limits);
+    if (spent(budget)) throw outOfTime();
+    const timeoutMs = Math.min(limits.timeoutMs, Math.floor(budget.leftMs()));
+    const started = now();
+    let timedOut = false;
+    try {
+      const outcome = await isolate<T>(url, data, transfer, { ...limits, timeoutMs });
+      timedOut = !outcome.ok && outcome.failure === "timeout";
+      return outcome;
+    } finally {
+      // A timer may fire a moment early: a worker ended by time has used all it was given.
+      budget.spend(timedOut ? Math.max(timeoutMs, now() - started) : now() - started);
+    }
+  }
   return {
-    parse: (bytes, readOptions = {}, statement = {}, given) =>
+    parse: (bytes, readOptions = {}, statement = {}, given, budget) =>
       // The turn is taken first: a waiting parse holds no key, no copy of the file and no worker. A lazy binding
       // (#624) takes its opener only once the turn is there, the last step before the worker.
       slots.run(async () => {
+        if (spent(budget)) {
+          if (typeof given === "object") wipeFieldOpener(given.opener);
+          throw outOfTime();
+        }
         const binding = typeof given === "function" ? await given() : given;
         let moved: ArrayBuffer[] = [];
         let sealed: { by: AccountBindingKind; sealedValue: string; opener: FieldOpener } | undefined;
@@ -263,8 +314,7 @@ export function isolatedStatementParser(
         try {
           // The copy is made inside the guard: if it fails (no memory for it), the key is wiped like on any other path.
           const copy = new Uint8Array(bytes);
-          outcome = await runIsolated<StatementParse>(
-            url,
+          outcome = await job<StatementParse>(
             {
               bytes: copy,
               options: readOptions,
@@ -273,7 +323,7 @@ export function isolatedStatementParser(
               resultChars: options.resultChars,
             },
             [copy.buffer, ...moved],
-            limits,
+            budget,
           );
         } finally {
           if (binding) wipeFieldOpener(binding.opener);
@@ -289,7 +339,7 @@ export function isolatedStatementParser(
     readOriginal: (load, readOptions = {}, page) =>
       slots.run(async () => {
         const copy = new Uint8Array(await load());
-        const outcome = await runIsolated<OriginalPage>(
+        const outcome = await isolate<OriginalPage>(
           url,
           { bytes: copy, options: readOptions, statement: {}, original: { page } },
           [copy.buffer],
@@ -298,11 +348,11 @@ export function isolatedStatementParser(
         if (outcome.ok) return outcome.value;
         throw refused(outcome);
       }),
-    readEngine: (load, input, answers = {}) =>
+    readEngine: (load, input, answers = {}, budget) =>
       slots.run(async () => {
+        if (spent(budget)) throw outOfTime();
         const copy = new Uint8Array(await load());
-        const outcome = await runIsolated<EngineReading>(
-          url,
+        const outcome = await job<EngineReading>(
           {
             bytes: copy,
             options: {},
@@ -311,16 +361,16 @@ export function isolatedStatementParser(
             resultChars: options.resultChars,
           },
           [copy.buffer],
-          limits,
+          budget,
         );
         if (outcome.ok) return outcome.value;
         throw refused(outcome);
       }),
-    readBoth: (load, statement, input, answers = {}) =>
+    readBoth: (load, statement, input, answers = {}, budget) =>
       slots.run(async () => {
+        if (spent(budget)) throw outOfTime();
         const copy = new Uint8Array(await load());
-        const outcome = await runIsolated<BothReadings>(
-          url,
+        const outcome = await job<BothReadings>(
           {
             bytes: copy,
             options: {},
@@ -329,7 +379,7 @@ export function isolatedStatementParser(
             resultChars: options.resultChars,
           },
           [copy.buffer],
-          limits,
+          budget,
         );
         if (outcome.ok) return outcome.value;
         throw refused(outcome);
@@ -337,7 +387,7 @@ export function isolatedStatementParser(
     readTable: (load, request) =>
       slots.run(async () => {
         const copy = new Uint8Array(await load());
-        const outcome = await runIsolated<TableWindow>(
+        const outcome = await isolate<TableWindow>(
           url,
           { bytes: copy, options: {}, statement: {}, table: request },
           [copy.buffer],
@@ -349,7 +399,7 @@ export function isolatedStatementParser(
     parseHistory: (bytes, readOptions = {}, corrections = {}) =>
       slots.run(async () => {
         const copy = new Uint8Array(bytes);
-        const outcome = await runIsolated<HistoryParse>(
+        const outcome = await isolate<HistoryParse>(
           url,
           { bytes: copy, options: readOptions, statement: {}, history: corrections },
           [copy.buffer],

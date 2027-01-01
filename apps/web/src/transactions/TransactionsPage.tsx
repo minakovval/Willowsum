@@ -622,7 +622,7 @@ function TransactionsList({
 const nameOf = (row: ListRow) => shownName(row.item, "—");
 
 /**
- * The totals above the table (FIN-03@PoC FR 13, DAT-01@PoC FR 12): «Надходження», «Списання» and «Різниця» in the
+ * The totals above the table (FIN-03@PoC FR 13, DAT-01@PoC FR 12): «Доходи», «Витрати» and «Різниця» in the
  * profile currency at the official rate of each transaction's date; «приблизно» and the count of nearest-rate
  * transactions, or «без N записів: немає курсу» with the partial total; no total at all when no record has a rate.
  */

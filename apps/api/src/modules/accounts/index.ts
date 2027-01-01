@@ -324,6 +324,11 @@ export interface FileAccountCreation {
        * Absent or empty — a single-currency account.
        */
       readonly otherCurrencies?: readonly string[];
+      /**
+       * IMP-08@main-flows FR 8: the currencies whose balance the file has and the apply sets after the rows. Until it is
+       * set the sum of the operations is not shown as the balance: the account shows «Вказати залишок».
+       */
+      readonly balancesToCome?: readonly string[];
     },
   ): Promise<
     | { readonly kind: "created" | "exists"; readonly accountId: string }
@@ -413,6 +418,7 @@ export function createFileAccountCreation(
             balance: { amount: "0", currency: input.currency },
             balanceDate: today,
             number: input.number,
+            balancesToCome: input.balancesToCome ?? [],
             ...(input.otherCurrencies && input.otherCurrencies.length > 0
               ? {
                   extraCurrencies: input.otherCurrencies.map((currency) => ({
