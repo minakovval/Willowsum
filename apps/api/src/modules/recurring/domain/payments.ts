@@ -98,6 +98,8 @@ export interface PaymentFields {
 export function checkPayment(
   input: PaymentInput,
   today: string,
+  /** FR 23: an edit that leaves the amount, the currency and the date as they were does not ask of them again. */
+  options: { readonly keptAmount?: boolean } = {},
 ):
   | { readonly kind: "ok"; readonly fields: PaymentFields }
   | { readonly kind: "invalid"; readonly issues: PaymentIssue[] } {
@@ -107,7 +109,8 @@ export function checkPayment(
   else if ([...name].length > NAME_MAX || /[\p{Cc}\u2028\u2029]/u.test(name))
     issues.push({ field: "name", issue: "too_long" });
   const parsed = parsePositiveAmount(input.amount.amount, input.amount.currency);
-  const accepted = isPaymentCurrencyAccepted(input.amount.currency, today, input.anchorDate);
+  const accepted =
+    options.keptAmount === true || isPaymentCurrencyAccepted(input.amount.currency, today, input.anchorDate);
   const expected = parsed !== null && accepted ? parsed : null;
   if (expected === null) issues.push({ field: "amount", issue: "invalid" });
   if (!FREQUENCIES.includes(input.frequency)) issues.push({ field: "frequency", issue: "invalid" });

@@ -395,6 +395,20 @@ describe("BUD-14@poc FR 20: the merchant's rule is made by itself after a change
     expect(await listRules(space)).toMatchObject([{ id: made.id, categoryId: groceries, enabled: true }]);
   });
 
+  it("BUD-14@poc AC32: a category the dictionary gave is not a manual change — the endpoint makes no rule", async () => {
+    const { space, groceries, id } = await setup();
+    expect((await setCategory(space, id, groceries)).statusCode).toBe(200);
+    await db.owner.query(
+      `UPDATE categorization.transaction_categories SET source = 'dictionary' WHERE transaction_id = $1`,
+      [id],
+    );
+    expect(await categoryOf(space, id)).toMatchObject({ categoryId: groceries, source: "dictionary" });
+    const res = await makeFromStored(space, id);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().autoRule).toMatchObject({ result: "none", ruleId: null });
+    expect(await listRules(space)).toEqual([]);
+  });
+
   it("BUD-14@poc AC31: «Відмінити» deletes or restores the rule only at the version the message saw", async () => {
     const { space, groceries, home, id } = await setup();
     const rule = await changed(space, id, groceries);
