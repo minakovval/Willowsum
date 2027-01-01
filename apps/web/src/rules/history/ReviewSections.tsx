@@ -8,7 +8,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Badge, Segmented, Select, type SelectOption } from "@willowsum/ui";
+import { Badge, Disclosure, Segmented, Select, type SelectOption } from "@willowsum/ui";
 import type { AccountRef } from "../api.ts";
 import type { Categories } from "../../transactions/review.ts";
 import type { Mapping, Recognition, Reread } from "./api.ts";
@@ -219,21 +219,27 @@ export function ReadSection({
           onChange={(value) => onReread({ sign: value as "invert" })}
         />
       </div>
-      <ul className="hist-structure ws-muted">
-        {rec.encoding ? (
-          <li>{t("history.format.encoding", { encoding: rec.encoding.chosen.value.toUpperCase() })}</li>
-        ) : null}
-        {rec.delimiter ? (
-          <li>
-            {t("history.format.delimiter", {
-              delimiter: delimiterName[delimiter] ? t(delimiterName[delimiter]!) : delimiter,
-            })}
-          </li>
-        ) : null}
-        {rec.table.headerRow !== null ? (
-          <li>{t("history.format.header", { row: rec.table.headerRow })}</li>
-        ) : null}
-      </ul>
+      <Disclosure
+        panel={
+          <ul className="hist-structure ws-muted">
+            {rec.encoding ? (
+              <li>{t("history.format.encoding", { encoding: rec.encoding.chosen.value.toUpperCase() })}</li>
+            ) : null}
+            {rec.delimiter ? (
+              <li>
+                {t("history.format.delimiter", {
+                  delimiter: delimiterName[delimiter] ? t(delimiterName[delimiter]!) : delimiter,
+                })}
+              </li>
+            ) : null}
+            {rec.table.headerRow !== null ? (
+              <li>{t("history.format.header", { row: rec.table.headerRow })}</li>
+            ) : null}
+          </ul>
+        }
+      >
+        {t("history.format.details")}
+      </Disclosure>
     </section>
   );
 }

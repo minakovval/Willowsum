@@ -56,6 +56,19 @@ const inDialog = () => {
 const px = (n: number) => `${n}px`;
 const room = (panel: HTMLElement) => panel.style.getPropertyValue("--ws-panel-room");
 
+describe("CMP-03@poc: the open list inside a box that cuts it", () => {
+  it("is the same layer in a box marked `data-panel-layer` (a scrolled table, a dialog of the app's own)", () => {
+    render(
+      <div data-panel-layer="">
+        <Select />
+      </div>,
+    );
+    const panel = openList();
+    expect(panel.hasAttribute("data-layer")).toBe(true);
+    expect(panel.style.top).toBe(px(240));
+  });
+});
+
 describe("CMP-03@poc: the open list inside a dialog", () => {
   it("is a layer under the field, exactly as wide as the field", () => {
     const panel = inDialog();

@@ -208,3 +208,11 @@ describe("BUD-14@main-flows FR 10: the shipped directory file", () => {
     expect(BLOCKED_EXACT.map(shopKey).filter((n) => !blocked.includes(n))).toEqual([]);
   });
 });
+
+describe("BUD-14@main-flows AC16: the names the generated file gives nothing are loaded", () => {
+  it("every name of its `none` list is known and gives nothing", () => {
+    expect(directory.none.length).toBeGreaterThan(0);
+    for (const name of directory.none) expect(lookUpShop(name, "-5.00"), name).not.toBeUndefined();
+    expect(lookUpShop("epitsentr k ekspres", "-5.00")).toBeNull();
+  });
+});

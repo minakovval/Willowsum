@@ -630,6 +630,30 @@ describe("ENG-08@engine FR 13: what the audit, the errors and the answers shown 
     expect(shown).toMatchObject({ magnitude: "12345678901.5", fee: "…9012.5", words: "0.…2345" });
   });
 
+  it("IMP-17@engine AC3: the pairs of a break keep their sums and mask a number in their words; a reading stored without them still opens", async () => {
+    const w = await world(SECRET);
+    expect((await w.view())!.reading.status.groups[0]!.breaks).toBeUndefined();
+    const sealed = w.sealed();
+    const [group] = sealed.engine!.status.groups;
+    const row = {
+      record: 1,
+      date: "2026-04-13",
+      text: `To ${IBAN}`,
+      amount: "-10.5",
+      balance: "90000000000.25",
+    };
+    const pair = { before: row, after: row, expected: "-7.5", difference: "100.25" };
+    const groups = [{ ...group!, breaks: { count: 1, pairs: [pair] } }];
+    const engine = { ...sealed.engine!, status: { ...sealed.engine!.status, groups } };
+    await w.tx.upsertParse({ ...w.parse(), rowsSealed: encode(JSON.stringify({ ...sealed, engine })) });
+    const [shown] = (await w.view())!.reading.status.groups[0]!.breaks!.pairs;
+    expect(shown).toMatchObject({
+      before: { amount: "-10.5", balance: "90000000000.25", text: "To …3000" },
+      expected: "-7.5",
+      difference: "100.25",
+    });
+  });
+
   it("ENG-08@engine FR 2: an answer touches a table's operations and its unrecognised rows, no other line", () => {
     const table = (firstRecord: number) => ({ firstRecord, operations: [{ record: firstRecord + 1 }] });
     const line = (record: number, kind: string) => ({ record, class: kind });

@@ -397,7 +397,7 @@ describe("ACC-07: «Очистити всі дані» is wired in pnpm local:de
   });
 });
 
-describe("BUD-14: local:dev downloads the base of places beside the app", () => {
+describe("BUD-14@main-flows AC24: local:dev downloads the base of places beside the app", () => {
   it("into the state directory, which the roles are told of; WS_PLACES_DOWNLOAD=off — no download", () => {
     expect(placesDownload({}, "/repo", "/state")).toEqual([
       "/repo/tools/places/index.mjs",

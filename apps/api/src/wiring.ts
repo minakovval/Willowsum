@@ -860,6 +860,8 @@ export function workerQueues(
   importedAccounts?: Pick<ImportedAccountRollback, "removeImportedWallet">,
   /** FIN-01 FR 26: loans' carried interest in the reports' net worth snapshots, as in the live summary. */
   loanInterest?: Parameters<typeof createNetWorthHoldings>[0]["loanInterest"],
+  /** BUD-14@main-flows FR 11: the directory of the base of places (`WS_PLACES_DIR`). */
+  placesDir?: string,
 ): {
   readonly queues: readonly WorkerQueue[];
   readonly subscriptions: readonly EventSubscription[];
@@ -898,6 +900,7 @@ export function workerQueues(
           accounts: createAccountDirectory(databases.for("accounts")),
           merchants: createMerchantDirectory(databases.for("merchants")),
           inputs: createTransactionRuleInputs(databases.for("transactions")),
+          ...(placesDir !== undefined ? { placesDir } : {}),
           // BUD-14 b2: the tags action of the rules, on new transactions and in background runs.
           tags: createTransactionRuleTags({
             db: databases.for("transactions"),

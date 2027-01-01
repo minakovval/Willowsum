@@ -11,6 +11,8 @@ export interface RuleInput {
   readonly date: string;
   readonly amount: string;
   readonly currency: string;
+  /** BUD-14@main-flows FR 11: the currency of the purchase when the statement printed its own; null — none. */
+  readonly originalCurrency: string | null;
   readonly counterparty: string | null;
   readonly eligible: boolean;
   /** When the transaction was saved (UTC, microseconds): a rule saved later is not its rule (FR 7). */
@@ -40,6 +42,7 @@ interface Row {
   occurred_on: string;
   amount: string;
   currency: string;
+  original_currency: string | null;
   counterparty: string | null;
   eligible: boolean;
   created_at: string;
@@ -52,7 +55,7 @@ interface Row {
 }
 
 const SELECT = `SELECT id, account_id, to_char(occurred_on, 'YYYY-MM-DD') AS occurred_on, amount::text AS amount,
-                       currency, counterparty,
+                       currency, original_currency, counterparty,
                        (NOT hidden AND NOT is_transfer AND NOT is_split AND merged_into IS NULL) AS eligible,
                        to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US') AS created_at,
                        (source = 'imported') AS imported, bank_category, mcc, bank_description,
@@ -68,6 +71,7 @@ const input = (r: Row): RuleInput => ({
   date: r.occurred_on,
   amount: r.amount,
   currency: r.currency,
+  originalCurrency: r.original_currency,
   counterparty: r.counterparty,
   eligible: r.eligible,
   createdAt: r.created_at,

@@ -26119,6 +26119,27 @@ export interface operations {
                             status: {
                                 groups: {
                                     account: string | null;
+                                    breaks?: {
+                                        count: number;
+                                        pairs: {
+                                            after: {
+                                                amount: string;
+                                                balance: string;
+                                                date: string | null;
+                                                record: number;
+                                                text: string | null;
+                                            };
+                                            before: {
+                                                amount: string;
+                                                balance: string;
+                                                date: string | null;
+                                                record: number;
+                                                text: string | null;
+                                            };
+                                            difference: string;
+                                            expected: string;
+                                        }[];
+                                    };
                                     currency: string | null;
                                     difference: {
                                         kind: string;
