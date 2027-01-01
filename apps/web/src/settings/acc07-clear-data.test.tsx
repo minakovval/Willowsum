@@ -367,7 +367,7 @@ describe("ACC-07@accounts AC10, FR 7: while it runs the screen shows «трив�
     await screen.findByText(/Очищення триває/);
     const status = screen.getAllByRole("status").find((s) => s.textContent !== "")!;
     expect(status.textContent).toContain("Очищення триває");
-    for (const name of [/Імпортувати/, /Налаштувати/, /Перейменувати/]) {
+    for (const name of [/Додати дані з файлів/, /Налаштувати/, /Перейменувати/]) {
       const link = screen.getByRole("link", { name });
       expect(link.getAttribute("aria-disabled")).toBe("true");
       expect(link.getAttribute("href")).toBeNull();
@@ -558,7 +558,7 @@ describe("ACC-07@accounts AC7, AC10 (security review #1311): a failed clearing i
     serverState = FAILED;
     await open({});
     await screen.findByText("Очищення не вдалося завершити");
-    for (const name of [/Імпортувати/, /Налаштувати/, /Перейменувати/]) {
+    for (const name of [/Додати дані з файлів/, /Налаштувати/, /Перейменувати/]) {
       const link = screen.getByRole("link", { name });
       expect(link.getAttribute("aria-disabled")).toBe("true");
       expect(link.getAttribute("href")).toBeNull();

@@ -85,14 +85,14 @@ describe("DS-15@poc chart forms", () => {
 });
 
 describe("DS-16@poc axes, labels, legend and tooltips", () => {
-  it("DS-16@poc AC1: net worth from 120 000 to 128 450 € has abbreviated axis labels «120 тис.» and its neighbours in ink-muted tabular figures, with no trailing zeros", () => {
+  it("DS-16@poc AC1: net worth from 120 000 to 128 450 € has abbreviated axis labels «120 тис. €» and its neighbours in ink-muted tabular figures, with no trailing zeros", () => {
     const { container } = line();
     const ticks = [...container.querySelectorAll("text.ws-chart-axis.ws-tabular")].map((t) =>
       norm(t.textContent),
     );
-    expect(ticks).toContain("120 тис.");
+    expect(ticks).toContain("120 тис. €");
     expect(ticks.length).toBeGreaterThan(2);
-    for (const tick of ticks) expect(tick).toMatch(/^\d+ тис\.$/);
+    for (const tick of ticks) expect(tick).toMatch(/^\d+ тис\. €$/);
     expect(css).toMatch(/\.ws-chart-axis\s*\{[^}]*fill:\s*var\(--ws-ink-muted\)/);
   });
 

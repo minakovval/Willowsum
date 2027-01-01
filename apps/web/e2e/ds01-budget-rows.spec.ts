@@ -66,7 +66,7 @@ async function colourAndToken(locator: ReturnType<Page["locator"]>, token: strin
   }, token);
 }
 
-test("DS-01@poc AC18: «Продукти» 580 € against the average 620 € is «▼ 40 €» in green; income 5 600 € on the plan 5 600 € is «—» in the blue `brand`", async () => {
+test("DS-01@poc AC18: «Продукти» 580 € against the average 620 € is «▼ 40 €» in green; income 5 600 € on the plan 5 600 € is «без змін» in the blue `brand`", async () => {
   expect(p.viewportSize()?.width).toBe(1280);
   await p.goto(`/#/planning/budget/compare?type=month&period=${shiftMonth(month, -1)}&base=avg3`);
   const expenses = main().getByRole("table", { name: "Витрати" });
@@ -82,7 +82,7 @@ test("DS-01@poc AC18: «Продукти» 580 € against the average 620 € i
   const income = main().getByRole("table", { name: "Доходи" });
   const total = income.getByRole("row", { name: /^Усього доходів/ });
   const planDiff = total.locator("td").nth(3).locator(".cmp-tone");
-  await expect(planDiff.locator("[aria-hidden=true]")).toHaveText("—");
+  await expect(planDiff).toHaveText("без змін");
   const blue = await colourAndToken(planDiff, "brand");
   expect(blue.got).toBe(blue.want);
   await p.screenshot({ path: `${shotDir}/ds01-ac18-compare-1280.png`, fullPage: true });

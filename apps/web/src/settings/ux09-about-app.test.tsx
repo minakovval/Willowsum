@@ -30,12 +30,10 @@ async function openSettings() {
 }
 
 describe("UX-09@poc FR 15: «Налаштування → Про застосунок»", () => {
-  it("UX-09@poc AC7: «Версія» and «Збірка» rows show the build and the page has no footer", async () => {
+  it("UX-09@poc AC7: «Версія» and «Номер збірки» rows show the build and the page has no footer", async () => {
     const about = await openSettings();
     expect(within(about).getByText("Версія").nextElementSibling!.textContent).toBe(BUILD_INFO.version);
-    expect(within(about).getByText("Збірка").nextElementSibling!.textContent).toBe(
-      `коміт ${BUILD_INFO.commit}`,
-    );
+    expect(within(about).getByText("Номер збірки").nextElementSibling!.textContent).toBe(BUILD_INFO.commit);
     expect(document.querySelector("footer")).toBeNull();
   });
 
@@ -49,7 +47,9 @@ describe("UX-09@poc FR 15: «Налаштування → Про застосу�
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     const about = await openSettings();
     fireEvent.click(within(about).getByRole("button", { name: "Копіювати" }));
-    expect(writeText).toHaveBeenCalledWith(`Версія ${BUILD_INFO.version} · коміт ${BUILD_INFO.commit}`);
+    expect(writeText).toHaveBeenCalledWith(
+      `Версія ${BUILD_INFO.version} · номер збірки ${BUILD_INFO.commit}`,
+    );
     await waitFor(() => expect(within(about).getByRole("status").textContent).toBe("Скопійовано"));
   });
 
