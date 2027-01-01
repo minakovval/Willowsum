@@ -181,20 +181,26 @@ export function ReviewQueue() {
     [t, base],
   );
   const showRule = useCallback(
-    (made: MadeRule, text?: string) =>
+    (made: MadeRule, track?: RuleTrack, text?: string) =>
       show(
         text ?? ruleText(made),
         () => {
-          void undoAutoRule(api, made).then((ok) =>
-            ok
-              ? show(t(made.result === "created" ? "autoRule.undone" : "autoRule.undoneChange"))
-              : show(t("autoRule.undoFailed"), undefined, "error"),
-          );
+          track?.(true);
+          void undoAutoRule(api, made).then((ok) => {
+            if (ok) return show(t(made.result === "created" ? "autoRule.undone" : "autoRule.undoneChange"));
+            track?.(false);
+            show(t("autoRule.undoFailed"), undefined, "error");
+          });
         },
         "success",
       ),
     [api, t, show, ruleText],
   );
+  /**
+   * BUD-14@poc FR 20: the rule made for a card whose confirmation failed, by transaction — the «Відмінити» of the card's
+   * later confirmation takes it back too. Kept until the card is confirmed or the rule is undone.
+   */
+  const carriedRules = useRef(new Map<string, MadeRule>());
   // CMP-20 keyboard (#1273): Ctrl/Cmd+Z and F6 reach «Відмінити» of the toast, as for «Транзакцію видалено».
   const { actionRef, giveFocusBack } = useUndoToastKeys(toast?.undo !== undefined);
 
@@ -362,6 +368,7 @@ export function ReviewQueue() {
           reloadCount={reloadCount}
           onRule={showRule}
           ruleText={ruleText}
+          carriedRules={carriedRules}
           onConfirmed={async (n, reports, { made, limit }) => {
             confirmed(n);
             // FR 6, AC12: «Відмінити» only while the API says `undo.available`, and not after its `undo.until`.
@@ -393,7 +400,7 @@ export function ReviewQueue() {
               : null;
             // One message, one undo (FR 20): the decision and the rule it made go back together.
             if (undoGroup) show(text, () => void undoGroup(), "success");
-            else if (made) showRule(made, text);
+            else if (made) showRule(made, undefined, text);
             else show(text);
             await reloadGroups();
           }}
@@ -433,6 +440,7 @@ export function ReviewQueue() {
           show={show}
           ruleText={ruleText}
           onRule={showRule}
+          carriedRules={carriedRules}
           reloadCategories={reloadCategories}
           reloadCount={reloadCount}
         />
@@ -552,6 +560,7 @@ function GroupsView({
   onConfirmed,
   onRule,
   ruleText,
+  carriedRules,
   onCardConfirmed,
   onDecided,
   show,
@@ -564,8 +573,9 @@ function GroupsView({
   ungrouped: ReviewGroups["ungrouped"] | null;
   categories: Categories;
   onConfirmed: (count: number, reports: BulkReport[], rule: RuleOutcome) => Promise<void>;
-  onRule: (made: MadeRule) => void;
+  onRule: (made: MadeRule, track?: RuleTrack) => void;
   ruleText: (made: MadeRule) => string;
+  carriedRules: CarriedRules;
   onCardConfirmed: (n: number) => void;
   onDecided: (transactionId: string, question: Question | null) => void;
   show: (text: string, undo?: () => void, tone?: ToastTone) => void;
@@ -638,6 +648,7 @@ function GroupsView({
             show={show}
             ruleText={ruleText}
             onRule={onRule}
+            carriedRules={carriedRules}
             reloadCategories={reloadCategories}
             reloadCount={reloadCount}
           />
@@ -1047,6 +1058,10 @@ function GroupPanel({
   );
 }
 
+/** Told when the «Відмінити» of a rule's message is pressed (true) and when the server refused it (false). */
+type RuleTrack = (undone: boolean) => void;
+type CarriedRules = { readonly current: Map<string, MadeRule> };
+
 /** FR 2–7: the cards one by one, the oldest first. */
 function CardsView({
   source,
@@ -1056,6 +1071,7 @@ function CardsView({
   show,
   ruleText,
   onRule,
+  carriedRules,
   reloadCategories,
   reloadCount,
 }: {
@@ -1066,7 +1082,8 @@ function CardsView({
   onDecided: (transactionId: string, question: Question | null) => void;
   show: (text: string, undo?: () => void, tone?: ToastTone, undoLabel?: MessageKey) => void;
   ruleText: (made: MadeRule) => string;
-  onRule: (made: MadeRule) => void;
+  onRule: (made: MadeRule, track?: RuleTrack) => void;
+  carriedRules: CarriedRules;
   reloadCategories: () => Promise<void>;
   reloadCount: () => void;
 }) {
@@ -1180,11 +1197,18 @@ function CardsView({
       limit = set.data.autoRule?.result === "limit";
       if (made) rulesChanged();
     }
+    const id = card.item.id;
+    const carried = carriedRules.current;
+    if (made) carried.set(id, made);
+    // A rule made by an earlier try for the same category goes back with this decision too.
+    const earlier = carried.get(id);
+    const rule = made ?? (earlier?.change.categoryId === categoryId ? earlier : null);
     // FR 13: the server answers only for a transaction still in the queue, so the question is read before confirming.
-    const question = await loadRuleQuestion(api, card.item.id, categoryId);
+    const question = await loadRuleQuestion(api, id, categoryId);
     const o = await confirmCard(api, card.item, categoryId);
     setBusy(false);
     if (o.ok) {
+      carried.delete(id);
       put(rest);
       onConfirmed(1);
       onDecided(card.item.id, question);
@@ -1197,7 +1221,7 @@ function CardsView({
       };
       const text = [
         t(previous !== undefined ? "review.toast.changed" : "review.toast.confirmed"),
-        ...(made ? [ruleText(made)] : limit ? [t("autoRule.limit")] : []),
+        ...(rule ? [ruleText(rule)] : limit ? [t("autoRule.limit")] : []),
       ].join(". ");
       // One message, one undo (FR 20): the decision and the rule it made go back together.
       show(
@@ -1206,12 +1230,16 @@ function CardsView({
           void (async () => {
             const back = await reopenCard(api, after);
             if (!back.ok) return show(failureText(t, back), undefined, "error");
-            if (previous !== undefined) await setCategory(api, card.item.id, previous);
-            const ruleKept = made !== null && !(await undoAutoRule(api, made));
-            backOnTop({ ...was, item: back.data as TransactionItem });
+            const set = previous !== undefined ? await setCategory(api, id, previous) : null;
+            const failed = set && !set.ok ? set : null;
+            // The category stays, so its rule stays too, as with the group.
+            const ruleKept = !failed && rule !== null && !(await undoAutoRule(api, rule));
+            if (failed && rule) carried.set(id, rule);
+            backOnTop({ ...was, item: back.data as TransactionItem, ...(failed ? { categoryId } : {}) });
             onConfirmed(-1);
             reloadCount();
-            if (ruleKept) show(t("autoRule.undoFailed"), undefined, "error");
+            if (failed) show(failureText(t, failed), undefined, "error");
+            else if (ruleKept) show(t("autoRule.undoFailed"), undefined, "error");
           })();
         },
         "success",
@@ -1219,7 +1247,7 @@ function CardsView({
       return;
     }
     // The rule is already made (or refused at the limit) even when the confirmation is refused below.
-    if (made) onRule(made);
+    if (made) onRule(made, (undone) => (undone ? carried.delete(id) : carried.set(id, made)));
     else if (limit) show(t("autoRule.limit"));
     if (o.kind === "problem" && o.problem.code === "VERSION_CONFLICT") {
       // FR 7, AC5: refused; the card shows what the transaction is now, and «Транзакцію змінено, перевірте ще раз».
