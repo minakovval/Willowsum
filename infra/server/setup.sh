@@ -16,6 +16,8 @@ domain=app.mirasum.com
 
 log() { printf '== %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+# Wait for the apt lock (Ubuntu's apt-daily holds it after a boot) instead of failing at once.
+apt-get() { command apt-get -o DPkg::Lock::Timeout=300 "$@"; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root: sudo bash setup.sh"
 [ -r /etc/os-release ] && . /etc/os-release
@@ -252,7 +254,7 @@ fi
 # 4. Delivery (ADR-0016, variant (а)): the application project, the one delivery script and the fetcher that starts it.
 #    The server looks into its delivery bucket itself (willowsum-fetch-release.timer, about every minute) and runs
 #    only a release signed by the owner's run of delivery.yml. The Run Command user (ocarun) has no delivery rule any
-#    more (the weekly restore drill has its own, backup/setup-backup.sh), is not in the docker group (equal to root) and
+#    more (the weekly restore drill is a timer, backup/setup-backup.sh), is not in the docker group (equal to root) and
 #    cannot reach the instance metadata. The app is started only by the delivery script, never here.
 log "delivery script and application project"
 command -v jq >/dev/null 2>&1 || apt-get install -y -qq jq >/dev/null
@@ -278,15 +280,16 @@ install -d -m 0755 /etc/willowsum
 for f in willowsum-fetch-release.service willowsum-fetch-release.timer; do write_if_changed "/etc/systemd/system/$f" <"$here/$f"; done
 systemctl daemon-reload
 systemctl enable --now willowsum-fetch-release.timer >/dev/null 2>&1
-# The Run Command delivery of before (ADR-0016 variant (б)) is gone, its sudoers rules with it.
+# The Run Command delivery and drill start of before (ADR-0016 variant (б)) are gone, their sudoers rules with them.
 rm -f /etc/sudoers.d/willowsum-deploy
+rm -f /etc/sudoers.d/willowsum-restore-drill
 if id -u ocarun >/dev/null 2>&1; then
   if id -nG ocarun | tr ' ' '\n' | grep -qx docker; then log "removing ocarun from the docker group"; gpasswd -d ocarun docker >/dev/null; fi
   if sudo -l -U ocarun 2>/dev/null | grep -qE 'NOPASSWD: *ALL|\(ALL( : ALL)?\) *ALL'; then
     printf 'WARNING: another sudoers rule lets ocarun run everything. Not changed here: remove it by hand.\n' >&2
   fi
 else
-  log "no Run Command user yet (plugin off): run this script again after enabling it (browser-task-12)"
+  log "no Run Command user (plugin off): nothing to restrict"
 fi
 
 # 5. Checks that only read: SSH stays key-only (set by the image; this script does not change it), proxy is up.

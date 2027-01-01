@@ -181,3 +181,13 @@ test('NFR-01@cloud FR 1 / CICD-07@cloud FR 1: automatic updates are security-onl
   assert.match(setup, /Automatic-Reboot-Time "03:30"/);
   assert.match(setup, /apt-daily-upgrade\.timer/);
 });
+
+test('CICD-07@cloud FR 1: the setup scripts wait for the apt lock instead of failing when Ubuntu updates itself', () => {
+  for (const file of ['infra/server/setup.sh', 'infra/server/backup/setup-backup.sh']) {
+    const text = read(file);
+    const at = text.search(/^apt-get\(\) \{ command apt-get -o DPkg::Lock::Timeout=300 "\$@"; \}$/m);
+    assert.ok(at >= 0, file);
+    const first = text.search(/^[^#\n]*apt-get (-\S+ )*(update|install)/m);
+    assert.ok(first === -1 || at < first, `${file}: defined before the first call`);
+  }
+});

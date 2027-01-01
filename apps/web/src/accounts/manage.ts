@@ -50,6 +50,14 @@ export const setOpeningBalance = (
     }),
   );
 
+export type DetailsBody = NonNullable<
+  paths["/v1/accounts/{accountId}/details"]["patch"]["requestBody"]
+>["content"]["application/json"];
+
+/** FIN-12@poc FR 4 «Реквізити» (`PATCH /v1/accounts/{id}/details`): only the fields sent are changed. */
+export const updateDetails = (api: ApiClient, accountId: string, body: DetailsBody) =>
+  outcome(api.PATCH("/v1/accounts/{accountId}/details", { params: { path: { accountId } }, body }));
+
 /** The issue the server gave a field of the request (`VALIDATION_FAILED`: `errors[].path` and `issue`). */
 export function fieldIssue(o: Outcome<unknown>, path: string): string | null {
   if (o.ok || o.kind !== "problem" || o.problem.code !== "VALIDATION_FAILED") return null;

@@ -1,0 +1,10 @@
+# Release cloud C7a: the restore drill every Sunday at 04:30 UTC, after the 02:15 full copy and the 03:30 reboot window.
+[Unit]
+Description=Willowsum: weekly restore drill
+
+[Timer]
+OnCalendar=Sun *-*-* 04:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

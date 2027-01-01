@@ -20,7 +20,7 @@ const server = statements.filter((s) => subjectOf(s) === '${local.server_group}'
 
 test('#2257: every statement of the owner root has a known subject, so no other name of the server goes unseen', () => {
   assert.ok(server.length > 0, 'statements are found');
-  const known = /^(\$\{local\.server_group\}|service (blockstorage, )?objectstorage-\$\{var\.(backup_)?region\}|group \$\{var\.(registry_push|delivery|drill)_group\}|group \$\{oci_identity_group\.files_app\.name\})$/;
+  const known = /^(\$\{local\.server_group\}|service (blockstorage, )?objectstorage-\$\{var\.(backup_)?region\}|group \$\{var\.(registry_push|delivery)_group\}|group \$\{oci_identity_group\.files_app\.name\})$/;
   for (const s of statements) assert.match(subjectOf(s) ?? '', known, `unknown subject or form: ${s}`);
   assert.equal(resources('oci_identity_dynamic_group', OWNER_DIR).length, 1, 'the server is in one dynamic group');
 });
@@ -38,7 +38,7 @@ test('#2257: each server statement on objects is «all {bucket, any {permissions
   let files = 0;
   for (const s of server) {
     const type = /^Allow \$\{local\.server_group\} to [a-z]+ (\S+) in /.exec(s)?.[1];
-    assert.ok(['keys', 'objects', 'repos', 'instance-agent-command-execution-family'].includes(type), `resource type: ${s}`);
+    assert.ok(['keys', 'objects', 'repos'].includes(type), `resource type: ${s}`);
     if (type !== 'objects') continue;
     const bucket = String.raw`target\.bucket\.name = '\$\{local\.bucket_[a-z_]+\}'`;
     // The delivery bucket alone is split further by object name (ADR-0016): read in requests/, create in results/.

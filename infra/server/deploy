@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # The one fixed delivery script of the server (ADR-0016; release cloud C5c part 2; CICD-05 FR1, FR6; CICD-08 FR3).
-# Installed by setup.sh as /opt/willowsum/deploy (root:root, 0755). OCI Run Command runs, as the agent user, exactly
-#   sudo /opt/willowsum/deploy <tag> <digest>      a release
-#   sudo /opt/willowsum/deploy rollback <tag>      the manual code rollback (C5e; CICD-05 FR5, CICD-08 FR3)
-# and sudoers lets that user run this file with these arguments only. A rollback goes back to the release before the
+# Installed by setup.sh as /opt/willowsum/deploy (root:root, 0755). /opt/willowsum/fetch-release runs it as root, without
+# a shell, for a verified request of the owner's delivery run (the owner may run the same by hand with sudo), exactly
+#   /opt/willowsum/deploy <tag> <digest>      a release
+#   /opt/willowsum/deploy rollback <tag>      the manual code rollback (C5e; CICD-05 FR5, CICD-08 FR3)
+# A rollback goes back to the release before the
 # live one (/opt/willowsum/app/previous), named by its tag; the digest comes from that file, never from the command. It
 # makes no restore point and runs no migrations: the schema stays as it is, the previous code works on it (ARC-03 FR 4).
 #
@@ -47,7 +48,7 @@ REPO_RE='^[a-z0-9-]+\.ocir\.io(/[a-z0-9]+([._-][a-z0-9]+)*)+/api$'
 
 say() { printf '== %s\n' "$*"; }
 # The optional alert hook: $app/alert, an executable of the owner (root, 0700 folder), called with one line of text. A
-# missing or failing hook never changes the result of the run; the line is on stderr too (the Run Command output).
+# missing or failing hook never changes the result of the run; the line is on stderr too (the journal of the unit that ran it).
 # The caller names the event for the owner's letter (C8b, CICD-09@cloud FR 1): `WS_ALERT_KIND=<kind> WS_ALERT_TAG=$tag alert "…"`;
 # /opt/willowsum/app/alert (infra/server/alert-hook) sends only that closed kind and the tag, never the line.
 alert() {

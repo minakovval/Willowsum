@@ -169,6 +169,7 @@ describe("DS-03@poc: error texts (FR 6, FR 7)", () => {
     "recurring.edit.error.title",
     "pairs.error.title",
     "history.error.load",
+    "accountSettings.error.load",
   ];
   /** Titles shown whole: the heading of an error state of a list, a widget or a page. */
   const errorTitleKeys = (c: Catalogue): string[] =>
