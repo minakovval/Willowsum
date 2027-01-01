@@ -3849,7 +3849,7 @@ export const uk = {
   "review.groups.more": "Отримувачів / платників у черзі: {count}; показано перші {shown}",
   "review.group.noMerchant": "Без отримувача / платника",
   "review.noMerchant.title": "Без отримувача / платника · по одній",
-  "review.noMerchant.hint": "{transactions} без отримувача / платника розбирають по одній.",
+  "review.noMerchant.hint": "Без отримувача / платника: {transactions}. Розбір по одній.",
   "review.card.suggested": "Отримувач / платник з опису банку:",
   "review.group.title": "{merchant} · {transactions}",
   "review.group.category": "Категорія для всієї групи",

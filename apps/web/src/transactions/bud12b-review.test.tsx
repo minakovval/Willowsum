@@ -637,7 +637,7 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
       );
       // The 5 as one card at a time, after the groups: the first (the oldest) is shown.
       const one = await screen.findByRole("region", { name: "Без отримувача / платника" });
-      expect(screen.getByText("5 транзакцій без отримувача / платника розбирають по одній.")).toBeTruthy();
+      expect(screen.getByText("Без отримувача / платника: 5 транзакцій. Розбір по одній.")).toBeTruthy();
       expect(within(one).getByText("PAYPAL *STEAMGAMES")).toBeTruthy();
       expect(screen.queryByRole("button", { name: nm("Підтвердити 5") })).toBeNull();
       expect(screen.queryByRole("checkbox", { name: /Запам/ })).toBeNull();
