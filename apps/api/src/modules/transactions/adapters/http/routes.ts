@@ -12,12 +12,15 @@ import {
   BASE_AMOUNT_SORT,
   SHOWN_NAME_SORT,
   baseAmountSort,
+  readSearchTexts,
   readShownMaps,
+  SEARCH_TEXT_MAX,
   shownNameSort,
   shownSearchCondition,
   takeSearchFilters,
   usesShownSort,
 } from "./shown-sort.ts";
+import { correctedSearches, vocabularyOf } from "../../domain/search-correction.ts";
 import { z } from "zod";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { rateCoversDate } from "../../../fx-rates/index.ts";
@@ -1034,6 +1037,15 @@ export const listTransactionsRoute = defineRoute({
       pageSize: z.number().int(),
       /** Matching transactions (M of «1–N з M»). */
       count: z.number().int(),
+      /** FIN-03@PoC FR 43: only when the search matched nothing — a query that does match, under the same filters. */
+      correctedSearch: z
+        .string()
+        .nullable()
+        .meta({
+          description:
+            "Only when `count` is 0 and the request has one `search.has`: the corrected query (typo, keyboard layout, " +
+            "transliteration) that matches under the same other filters, to ask for again; otherwise null",
+        }),
       from: z.number().int(),
       to: z.number().int(),
       /** The totals row (FR 13): the key is not `totals`, whose numbers the money lint rule (NFR-06) would read as amounts. */
@@ -1092,7 +1104,7 @@ export const listTransactionsRoute = defineRoute({
       householdId,
       inflowIds,
     );
-    const { page, parts, transfers, merged, names } = await ctx.inHousehold(async (q) => {
+    const { page, correctedSearch, parts, transfers, merged, names } = await ctx.inHousehold(async (q) => {
       const categoryOnly = await categoryCondition(
         q,
         ctx.principal.householdId,
@@ -1100,19 +1112,19 @@ export const listTransactionsRoute = defineRoute({
         own,
         categorized,
       );
-      const condition: ListCondition | null =
-        categoryOnly && searchCondition
+      const conditionWith = (search: ListCondition | null): ListCondition | undefined =>
+        categoryOnly && search
           ? (first) => {
               const a = categoryOnly(first);
-              const b = searchCondition(first + a.params.length);
+              const b = search(first + a.params.length);
               return { sql: `(${a.sql}) AND (${b.sql})`, params: [...a.params, ...b.params] };
             }
-          : (categoryOnly ?? searchCondition);
+          : (categoryOnly ?? search ?? undefined);
       const page = await transactionsList.run(q, {
         ...query,
         filter: rest,
         sort: dateAndTime(query.sort),
-        condition: condition ?? undefined,
+        condition: conditionWith(searchCondition),
         outOfTotals: outOfListTotals(flow),
         refunds: listRefunds(flow),
         derivedSorts: {
@@ -1120,12 +1132,29 @@ export const listTransactionsRoute = defineRoute({
           ...(amountSort ? { [BASE_AMOUNT_SORT]: amountSort } : {}),
         },
       });
+      // FIN-03@PoC FR 43: only a search that found nothing is corrected, and only to a query that does find rows.
+      let correctedSearch: string | null = null;
+      if (page.count === 0 && terms.length === 1) {
+        const hidden = shownUnlessAsked(query.filter).includes("hidden.eq:true");
+        const texts = await readSearchTexts(q, householdId, shown, hidden);
+        for (const candidate of correctedSearches(terms[0]!, vocabularyOf(texts))) {
+          if (candidate.length > SEARCH_TEXT_MAX) continue;
+          const found = await transactionsList.run(q, {
+            filter: rest,
+            condition: conditionWith(shownSearchCondition(shown, [candidate])),
+          });
+          if (found.count === 0) continue;
+          correctedSearch = candidate;
+          break;
+        }
+      }
       const split = page.items.filter((r) => r["splitMode"] !== null).map((r) => String(r["id"]));
       const transferIds = page.items
         .filter((r) => r["transferId"] !== null)
         .map((r) => String(r["transferId"]));
       return {
         page,
+        correctedSearch,
         parts: await partsOf(q, ctx.principal.householdId, split),
         transfers: await transfersOf(q, ctx.principal.householdId, transferIds),
         merged: await mergedOf(
@@ -1154,6 +1183,7 @@ export const listTransactionsRoute = defineRoute({
       page: page.page,
       pageSize: page.pageSize,
       count: page.count,
+      correctedSearch,
       from: page.from,
       to: page.to,
       summary: {

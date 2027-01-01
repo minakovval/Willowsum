@@ -340,6 +340,44 @@ describe("ENG-08@engine AC22: the panel «Прочитайте файл ще р�
     expect(states().slice(1, -1)).not.toContain("done");
   });
 
+  it("ENG-08@engine FR 16: the step row drops the marks of before the refusal while they are read anew", async () => {
+    let refuse = () => {};
+    const refusal = new Promise<void>((resolve) => (refuse = resolve));
+    let answer = () => {};
+    const anew = new Promise<void>((resolve) => (answer = resolve));
+    const readiness = { ready: true, refusals: [], codes: [], files: [] };
+    const { client, state } = api({
+      again: false,
+      over: {
+        [`POST ${BASE}/apply`]: async () => {
+          await refusal;
+          state.again = true;
+          return refused(409, "IMPORT_NOT_READY");
+        },
+        [`GET ${BASE}/readiness`]: async () => {
+          if (!state.again) return ok(readiness);
+          await anew;
+          const readAgain = { code: "read-again", message: { uk: TITLE, en: "Read the file again" } };
+          return ok({ ...readiness, ready: false, readAgain: { ...readAgain, files: [{ fileId: F1 }] } });
+        },
+        [`GET ${BASE}/files/${F1}/comparison`]: () =>
+          ok({ reimport: false, rows: [], missing: [], counts: {} }),
+      },
+    });
+    armApply(BATCH);
+    const view = open("result", client);
+    const states = () =>
+      [...view.container.querySelectorAll(".ws-stepper-step")].map((e) => e.getAttribute("data-state"));
+    // The marks of before the refusal are on the screen.
+    await waitFor(() => expect(states().slice(0, 2)).toEqual(["done", "done"]));
+    refuse();
+    await panel();
+    expect(states().slice(1, -1)).not.toContain("done");
+    answer();
+    await waitFor(() => expect(states()[0]).toBe("done"));
+    expect(states().slice(1, -1)).not.toContain("done");
+  });
+
   it("ENG-08@engine FR 16: the focus goes to the title when nothing holds it, and the button is reached by Tab", async () => {
     const { client } = api();
     open("review", client);

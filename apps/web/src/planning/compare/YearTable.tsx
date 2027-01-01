@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Decimal } from "@willowsum/domain-kernel";
 import {
   currencySymbolOf,
   formatLocaleOf,
@@ -37,10 +38,14 @@ export function YearTable({ data, today }: { data: YearData; today: string }) {
       new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5)) - 1, 1)),
     );
 
-  // FR 12: the running month and year have not ended — «триває» stands where less so far would read as a result.
+  // FR 12: the running month and year have not ended. While the fact is not over the plan (owner 2027-01-01: equal
+  // too, and a fact with no plan yet), «триває» stands instead of a result; an excess shows as always.
   const runningMonth = today.slice(0, 7);
-  const difference = (change: Line["difference"], running: boolean) =>
-    running && change?.direction === "down" ? (
+  const runningAt = year.months.findIndex((m) => m.period === runningMonth);
+  const counts = (cell: Cell | undefined) =>
+    !!cell && (cell.plan !== null || (cell.fact !== null && !new Decimal(cell.fact.amount).isZero()));
+  const difference = (change: Line["difference"], running: boolean, has: boolean) =>
+    running && change?.direction !== "up" && (change !== null || has) ? (
       <span className="ws-muted">{t(K("running.word"))}</span>
     ) : (
       <ChangeCell change={change} short />
@@ -63,7 +68,7 @@ export function YearTable({ data, today }: { data: YearData; today: string }) {
       ),
       total: money(line.total),
       plan: line.plan ? money(line.plan) : t(K("dash")),
-      diff: difference(line.difference, year.year === today.slice(0, 4)),
+      diff: difference(line.difference, year.year === today.slice(0, 4), counts(line.cells[runningAt])),
     };
     year.months.forEach((m, i) => {
       const c = line.cells[i];
@@ -76,7 +81,7 @@ export function YearTable({ data, today }: { data: YearData; today: string }) {
         ) : (
           <span className="cmp-year-cell">
             {c.fact === null ? t(K("dash")) : money(c.fact)}
-            <span className="cmp-sub">{difference(c.difference, m.period === runningMonth)}</span>
+            <span className="cmp-sub">{difference(c.difference, m.period === runningMonth, counts(c))}</span>
           </span>
         );
     });
