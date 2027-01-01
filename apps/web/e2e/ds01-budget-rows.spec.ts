@@ -16,6 +16,7 @@ test.describe.configure({ mode: "serial" });
 
 let world: World;
 let p: Page;
+let account: string;
 const month = monthOf(worldToday());
 const shotDir = process.env["WS_SHOT_DIR"] ?? "test-results";
 
@@ -32,6 +33,7 @@ test.beforeAll(async ({ browser }) => {
   const [groceries, cafes] = await Promise.all(
     ["Продукти", "Кафе і ресторани"].map((name) => world.categoryId(name)),
   );
+  account = accountId;
   await world.budgetSince(shiftMonth(month, -3), {
     incomePlan: eur("5600.00"),
     limits: [
@@ -180,4 +182,25 @@ test("BUD-02@poc AC12: the open limit field shows «1 234 567,89» with the curr
   expect(overflow).toBeLessThanOrEqual(0);
   await input.press("Escape");
   await expect(row.getByRole("textbox")).toHaveCount(0);
+});
+
+test("BUD-02@poc AC34: «перевитрата менше 1 €» and «майже вичерпано» at 1280 px leave the table inside the card's padding", async () => {
+  expect(p.viewportSize()?.width).toBe(1280);
+  await world.transaction(account, "-700.40", dayOf(month, 1), "Продукти");
+  await p.goto("about:blank");
+  await p.goto(`/#/planning/budget?period=${month}`);
+  const row = main().getByRole("row", { name: /^Продукти/ });
+  await expect(row.locator('td[data-col="remaining"]')).toHaveText(/перевитрата\s+менше\s1\s€/, {
+    timeout: 15_000,
+  });
+  await expect(main().locator('.ws-usage[data-state="almost"]')).toHaveCount(1);
+  await p.evaluate(() => document.fonts.ready);
+  const past = await row.locator("xpath=ancestor::table").evaluate((table) => {
+    const card = table.closest(".ws-card")!;
+    const style = getComputedStyle(card);
+    const px = (value: string) => Number(value.replace("px", ""));
+    const inner = card.getBoundingClientRect().right - px(style.paddingRight) - px(style.borderRightWidth);
+    return table.getBoundingClientRect().right - inner;
+  });
+  expect(past).toBeLessThanOrEqual(0.5);
 });
