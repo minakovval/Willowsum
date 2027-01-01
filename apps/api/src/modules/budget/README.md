@@ -164,9 +164,10 @@ FLW-38@poc, JRN-05@poc, JRN-06@poc.
     `currency`, `type`, `window` (до сьогодні, поки період триває; `ytd` минулого року — до тієї самої дати), `inProgress` (`false` для `ytd` минулого року, хоча вікно і база обрізані), `finished`, `year` (для «Рік: план і
     факт»), `finishedPeriods` (0 — порожній стан), `bases` (`available`, `reason` — `no_history` / `no_finished_periods`,
     `months` середнього), `base` (`window`, `months`, `full`), `expenses` і `income` (`overall` і `categories`:
-    `current`, `plan` — сума `monthPlan` місяців вікна, null — «Поза планом»; `planDifference` — проти факту періоду бюджету (пропорційний перший — від `countsFrom`), `base`,
+    `current`, `plan` — сума `monthPlan` місяців вікна, null — «Поза планом»; `planDifference` — `current` проти `plan`, `base`,
     `difference` — `amount`, `percent` (1 знак, null проти 0), `direction`, `tone`; `transactions`), `largest` (до 3),
-    `approximate` (обидва вікна; суми поза межами — як #586).
+    `countsFrom` (перший день бюджету, що почався посеред місяця періоду, інакше null: раніші дні того місяця не
+    враховано ні тут, ні в базі; `full` — база повністю), `approximate` (обидва вікна; суми поза межами — як #586).
   - `GET /v1/budget/compare/year` (`getBudgetCompareYear`, той самий прапорець) — `year` (YYYY) → `months` (12, `mode`),
     `income`, `groups` (у порядку дерева, «Без категорії» — `groupId` null, останньою) з `categories`, `expenses`:
     рядок — 12 `cells` (`fact`, null — майбутній; `plan`; `difference`), `total`, `plan`, `difference` за завершені

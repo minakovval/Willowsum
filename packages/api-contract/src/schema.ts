@@ -10156,6 +10156,8 @@ export interface operations {
                             /** @description Why not available: no_history — no data in the base's dates («імпортуйте старі виписки», FR 5); no_finished_periods — no whole finished period for an average */
                             reason: ("no_history" | "no_finished_periods") | null;
                         }[];
+                        /** @description The first day of a budget begun inside a month of the period (BUD-02 FR 14): the earlier days of that month count neither here nor in the base («Повний попередній період» — the base whole). Null — every day counts */
+                        countsFrom: string | null;
                         currency: string;
                         expenses: {
                             categories: {
@@ -10540,7 +10542,7 @@ export interface operations {
                                      */
                                     tone: "gain" | "gain-soft" | "loss" | "loss-soft" | "none";
                                 } | null;
-                                /** @description Null — a future month: the plan only (grey) */
+                                /** @description Null — a future month: the plan only (grey); or a month before the first transaction of the budget's accounts: no data («–») */
                                 fact: {
                                     amount: string;
                                     currency: string;
@@ -10601,7 +10603,7 @@ export interface operations {
                                          */
                                         tone: "gain" | "gain-soft" | "loss" | "loss-soft" | "none";
                                     } | null;
-                                    /** @description Null — a future month: the plan only (grey) */
+                                    /** @description Null — a future month: the plan only (grey); or a month before the first transaction of the budget's accounts: no data («–») */
                                     fact: {
                                         amount: string;
                                         currency: string;
@@ -10659,7 +10661,7 @@ export interface operations {
                                      */
                                     tone: "gain" | "gain-soft" | "loss" | "loss-soft" | "none";
                                 } | null;
-                                /** @description Null — a future month: the plan only (grey) */
+                                /** @description Null — a future month: the plan only (grey); or a month before the first transaction of the budget's accounts: no data («–») */
                                 fact: {
                                     amount: string;
                                     currency: string;
@@ -10719,7 +10721,7 @@ export interface operations {
                                      */
                                     tone: "gain" | "gain-soft" | "loss" | "loss-soft" | "none";
                                 } | null;
-                                /** @description Null — a future month: the plan only (grey) */
+                                /** @description Null — a future month: the plan only (grey); or a month before the first transaction of the budget's accounts: no data («–») */
                                 fact: {
                                     amount: string;
                                     currency: string;
