@@ -778,6 +778,7 @@ async function readAnswered(
     uploadedAt: cur.uploadedAt,
     accountId: account ? cur.parse.accountId : null,
     account,
+    picked: cur.sealed.picked,
     debt: account !== null && READ_BY_KIND.has(account.kind),
     // ENG-09@engine FR 5: the version of memory the batch already holds stays.
     remembered: cur.sealed.remembered,
@@ -1246,6 +1247,7 @@ async function writeReading(
     readOptions: next.readOptions,
     ...(next.engine ? { engine: next.engine } : {}),
     ...(next.remembered ? { remembered: next.remembered } : {}),
+    ...(cur.sealed.picked && next.accountId !== null ? { picked: true as const } : {}),
   };
   const plain = sealedRowsOf(sealedParse);
   if (plain === null) throw new ParseRefused(ROWS_TOO_LARGE);

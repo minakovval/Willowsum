@@ -60,8 +60,24 @@ describe("ENG-05@engine FR 7: a printed balance not proven with the signs", () =
       ],
     ],
     ["in a table below", [HEADER, ...ROWS, "", "Opening balance;Closing balance", "1000.00;995.00"]],
+    ["in a name the engine does not know", ["Money at the end;995.00", HEADER, ...ROWS]],
+    ["under short names", ["Opening;Closing", "1000.00;995.00", HEADER, ...ROWS]],
+    ["as a sum", ["Сума залишку;995.00", HEADER, ...ROWS]],
+    ["with the figure above the name", ["995.00", "Closing balance", HEADER, ...ROWS]],
+    ["in the fourth record", ["Closing balance", "Main", "EUR", "995.00", HEADER, ...ROWS]],
+    [
+      "far under its name",
+      ["Closing balance", "Main", "EUR", "Branch", "Office", "City", "995.00", HEADER, ...ROWS],
+    ],
+    ["below the table", [HEADER, ...ROWS, "Money at the end;995.00"]],
+    ["as two totals in one cell", ["Total debits: 30.00 Total credits: 35.00", HEADER, ...ROWS]],
   ])("%s: the signs do not close the direction", (_, lines) => {
     expect(bySign(lines)).toBe(false);
+  });
+
+  it("lines without money do not ask", () => {
+    const lines = ["Account;Main", "Period;2026-06-01 - 2026-06-30", HEADER, ...ROWS];
+    expect(bySign(lines)).toBe(true);
   });
 
   it("a text on balances without a figure does not ask", () => {

@@ -20,7 +20,13 @@ import { MAX_FILE_ACCOUNTS } from "../domain/parse.ts";
 import { decisionAt, targetOf } from "./account-currency.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { AccountOperation } from "./account-history.ts";
-import { contradicting, fillFromMemory, type RememberedTable } from "./account-memory.ts";
+import {
+  contradicting,
+  fillFromMemory,
+  searchedTable,
+  SEARCHES,
+  type RememberedTable,
+} from "./account-memory.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { readAtRates, type DailyRates } from "./debited-by-rate.ts";
 import { without } from "./engine-answers.ts";
@@ -81,6 +87,8 @@ export interface EngineFile {
   readonly uploadedAt: Date;
   readonly accountId: string | null;
   readonly account: { readonly currencies: readonly string[] } | null;
+  /** The server picked the account itself from the file's facts (IMP-08 FR 2): the person did not choose it. */
+  readonly picked?: boolean | undefined;
   /** The account is a card or a loan. */
   readonly debt: boolean;
   /** The old reading of the same bytes. */
@@ -165,8 +173,10 @@ async function inputOf(tx: Previous, file: Omit<EngineFile, "old">) {
     account: accountId === null || holds === null ? null : { id: accountId, currency: chosenCurrency, holds },
     chosenCurrency,
     ...(accountId === null && told === "money" && { newAccountHolds: told }),
-    // ENG-03@engine FR 5: the sign is still asked; the import does not tell yet whether the account's kind is a person's.
-    askSigns: true,
+    // The step «Рахунки» may be skipped or make a new account itself (IMP-08@main-flows FR 6, FR 22), and its decision
+    // looks the same as the person's own. So only an existing account the person named was surely chosen, not one the
+    // server picked from the file's facts (ENG-05@engine FR 7).
+    ...((accountId === null || file.picked) && { askSigns: true as const }),
     previous: await previousOf(tx, file),
   };
   return { input, holds };
@@ -311,6 +321,87 @@ function lookedAt(made: EngineStatement, remembered: readonly RememberedTable[])
   return { ...made, review: true, parsed: { ...made.parsed, checks: { ...checks, engine } } };
 }
 
+/** One reading of the file, with what it was told and the answer it makes. */
+interface Made {
+  readonly input: EngineInput;
+  readonly reading: EngineReading;
+  readonly answer: EngineAnswer;
+}
+
+/**
+ * The tables memory says something of the direction of, among those the engine closed by their signs or may close once
+ * the sum column, still open, is answered.
+ */
+async function spokenOf(
+  ports: NewEnginePorts,
+  file: Omit<EngineFile, "old">,
+  reading: EngineReading,
+): Promise<readonly number[]> {
+  const { householdId, accountId } = file;
+  const out: number[] = [];
+  // A hostile file holds tens of thousands of tables: each look is searched once, and no more looks than hints take.
+  const searches = new Map<string, boolean>();
+  let unread = false;
+  const speaks = async (table: EngineReading["tables"][number]): Promise<boolean> => {
+    const shape = searchedTable(table);
+    const key = JSON.stringify(shape);
+    const known = searches.get(key);
+    if (known !== undefined) return known;
+    // What is not searched may say «reversed»: the person is asked.
+    if (unread || searches.size >= SEARCHES) return true;
+    const found = await ports.accountMemory!.find(householdId, accountId!, shape);
+    const says = !!(found?.recall.direction || found?.held?.direction);
+    searches.set(key, says);
+    return says;
+  };
+  for (const table of reading.refused === null ? reading.tables : []) {
+    const open = reading.open.some((o) => o.field === "amount" && o.table === table.firstRecord);
+    if (!table.bySign && !open) continue;
+    const offered = file.remembered?.some(
+      (r) => r.table === table.firstRecord && r.fields.some((f) => f.field === "direction"),
+    );
+    try {
+      if (offered || (await speaks(table))) out.push(table.firstRecord);
+    } catch (error) {
+      // What cannot be read may say «reversed»: the person is asked.
+      unread = true;
+      ports.memoryFailed?.(error);
+      out.push(table.firstRecord);
+    }
+  }
+  return out;
+}
+
+/** Whether memory gives «as marked» for every one of these tables: then the signs and memory say one thing. */
+const agreed = (remembered: readonly RememberedTable[], tables: readonly number[]) =>
+  tables.every((table) =>
+    remembered.some(
+      (r) =>
+        r.table === table &&
+        r.fields.some(
+          (f) =>
+            f.field === "direction" &&
+            f.mark === "as-previous" &&
+            f.answers.tables?.[String(table)]?.direction?.[0]?.field === "table" &&
+            f.answers.tables[String(table)]!.direction![0]!.value === "as-marked",
+        ),
+    ),
+  );
+
+/** The ports with every page of the account's operations asked for once. */
+function askedOnce(ports: NewEnginePorts): NewEnginePorts {
+  const { accountOperations } = ports;
+  if (!accountOperations) return ports;
+  const pages = new Map<string, ReturnType<typeof accountOperations.page>>();
+  const page: typeof accountOperations.page = (household, query) => {
+    const key = JSON.stringify([household, query]);
+    const held = pages.get(key) ?? accountOperations.page(household, query);
+    pages.set(key, held);
+    return held;
+  };
+  return { ...ports, accountOperations: { page } };
+}
+
 /**
  * `answer` with what memory offers for the fields it leaves open and marks on those it contradicts (ENG-09@engine FR 3):
  * the reading itself is as it was.
@@ -319,27 +410,48 @@ async function withMemory(
   tx: Previous,
   ports: NewEnginePorts,
   file: Omit<EngineFile, "old">,
-  input: EngineInput,
-  reading: EngineReading,
+  first: Made,
   person: EngineAnswers,
-  answer: EngineAnswer,
+  /** The same file read with the question of the signs asked (ENG-03@engine FR 5). */
+  again: (input: EngineInput) => Promise<Made>,
 ): Promise<EngineAnswer> {
   const { accountMemory, readEngine } = ports;
-  const { householdId, accountId, account, bytes } = file;
-  if (!accountMemory || !readEngine || accountId === null || account === null) return answer;
+  const { accountId, account } = file;
+  if (!accountMemory || !readEngine || accountId === null || account === null) return first.answer;
+  if (!("made" in first.answer)) return first.answer;
+  // Memory of another direction comes before the signs: the field it speaks of is asked, and offers what it holds.
+  const spoken = await spokenOf(ports, file, first.reading);
+  if (spoken.length === 0) return filled(tx, ports, file, first, person);
+  // Both readings are compared with the same operations of the account, asked for once.
+  const once = askedOnce(ports);
+  const open = await again({ ...first.input, askSigns: true });
+  const answer = await filled(tx, once, file, open, person);
+  if (!("made" in answer) || !agreed(answer.remembered ?? [], spoken)) return answer;
+  return filled(tx, once, file, first, person);
+}
+
+/** `withMemory` of one reading. */
+async function filled(
+  tx: Previous,
+  ports: NewEnginePorts,
+  file: Omit<EngineFile, "old">,
+  { input, reading, answer }: Made,
+  person: EngineAnswers,
+): Promise<EngineAnswer> {
+  const { householdId, accountId, bytes } = file;
   if (!("made" in answer)) return answer;
-  const run = (held: EngineAnswers) => readEngine(bytes, input, held);
+  const run = (held: EngineAnswers) => ports.readEngine!(bytes, input, held);
   const { made } = answer;
   const history = historyOf(tx, ports, file, made);
   const told = (remembered: readonly RememberedTable[]) =>
     remembered.length > 0 ? { ...answer, made: lookedAt(made, remembered), remembered } : answer;
   try {
     const remembered = await fillFromMemory({
-      find: (table) => accountMemory.find(householdId, accountId, table),
+      find: (table) => ports.accountMemory!.find(householdId, accountId!, table),
       read: async (held) => readAtRates(ports.rates, await run(held), held, run),
       person,
       reading,
-      accountId,
+      accountId: accountId!,
       prior: file.remembered,
       reads: file.hintReads ?? HINT_READS,
       ...(history && { history }),
@@ -377,12 +489,27 @@ export async function readAnew(
   const told = await inputOf(tx, file);
   const country = file.old.events.country?.code ?? null;
   const given = await answers();
-  const input = { ...told.input, country };
-  const run = (held: EngineAnswers) => ports.readEngine!(file.bytes, input, held);
-  const summed = await readAtRates(ports.rates, await run(given), given, run);
-  const read = await balanced(ports, file, told, summed, given);
-  const asked = await askedOf(ports, file.bytes, input, read, given);
-  return withMemory(tx, ports, file, input, read, given, answerOf(file.old, read, told, asked));
+  const read = madeOf(ports, file, told, file.old, given);
+  const first = await read({ ...told.input, country });
+  return withMemory(tx, ports, file, first, given, read);
+}
+
+/** The reading of the file under `input`, with the rates, the typed balance and what it asked. */
+function madeOf(
+  ports: NewEnginePorts,
+  file: Omit<EngineFile, "old">,
+  told: Awaited<ReturnType<typeof inputOf>>,
+  old: StatementParse,
+  answers: EngineAnswers,
+) {
+  return async (input: EngineInput, done?: EngineReading): Promise<Made> => {
+    const run = (held: EngineAnswers) => ports.readEngine!(file.bytes, input, held);
+    const engine = done ?? (await run(answers));
+    const summed = ports.readEngine ? await readAtRates(ports.rates, engine, answers, run) : engine;
+    const reading = await balanced(ports, file, told, summed, answers);
+    const asked = await askedOf(ports, file.bytes, input, reading, answers);
+    return { input, reading, answer: answerOf(old, reading, told, asked) };
+  };
 }
 
 /**
@@ -400,11 +527,7 @@ export async function readBothAnew(
   const told = await inputOf(tx, file);
   const { old, engine } = await ports.readBoth(file.householdId, file.bytes, statement, told.input, answers);
   const input = { ...told.input, country: old.events.country?.code ?? null };
-  const summed = ports.readEngine
-    ? await readAtRates(ports.rates, engine, answers, (held) => ports.readEngine!(file.bytes, input, held))
-    : engine;
-  const read = await balanced(ports, file, told, summed, answers);
-  const asked = await askedOf(ports, file.bytes, input, read, answers);
-  const answer = answerOf(old, read, told, asked);
-  return { old, answer: await withMemory(tx, ports, file, input, read, answers, answer) };
+  const read = madeOf(ports, file, told, old, answers);
+  const first = await read(input, engine);
+  return { old, answer: await withMemory(tx, ports, file, first, answers, read) };
 }
