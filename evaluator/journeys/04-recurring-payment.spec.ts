@@ -102,7 +102,10 @@ test("регулярний платіж: «Спортзал» 40,00 € щомі
     const row = page.getByRole("table").getByRole("row", { name: /Спортзал/ });
     await expect(row).toContainText(/✓\s*Сплачено\s\d{1,2}\s\S+/);
     await expect(row).not.toContainText("Очікується");
-    await expect(page.getByRole("region", { name: "Підсумок" })).toContainText("Прострочених списань немає.");
+    await expect(page.getByRole("region", { name: "Підсумок" })).toContainText(
+      // The old or the new wording; the old alternative goes away once the renames are on main.
+      /Прострочених списань немає\.|Прострочених платежів немає\./,
+    );
   });
 
   await test.step("FR 19: на сторінці «Бюджет» картка «Регулярні платежі» — «сплачено 1 з 1»", async () => {
