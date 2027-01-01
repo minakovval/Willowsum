@@ -1596,6 +1596,8 @@ export const uk = {
   "planning.spend.noCategory.saved": "{name}: категорія «{category}»",
   "planning.spend.noCategory.undo": "Відмінити",
   "planning.spend.noCategory.undoError": "Не вдалося прибрати категорію в платежу «{name}».",
+  "planning.spend.noCategory.undoConflict":
+    "Платіж «{name}» щойно змінили в іншому місці, тому категорію не прибрано.",
   "planning.spend.noCategory.missing": "Щоб зберегти, оберіть категорію",
   "planning.spend.noCategory.saveError": "Не вдалося зберегти категорію. Спробуйте ще раз.",
   "planning.spend.noCategory.conflict": "Платіж щойно змінили в іншому місці. Перевірте і збережіть ще раз.",

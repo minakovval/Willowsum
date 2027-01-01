@@ -1608,6 +1608,8 @@ export const en: Messages = {
   "planning.spend.noCategory.saved": "{name}: category “{category}”",
   "planning.spend.noCategory.undo": "Undo",
   "planning.spend.noCategory.undoError": "Couldn’t remove the category of “{name}”.",
+  "planning.spend.noCategory.undoConflict":
+    "“{name}” was just changed elsewhere, so the category was not removed.",
   "planning.spend.noCategory.missing": "To save, choose a category",
   "planning.spend.noCategory.saveError": "Couldn’t save the category. Try again.",
   "planning.spend.noCategory.conflict": "The payment was just changed elsewhere. Check and save again.",

@@ -3,7 +3,7 @@ import type { ApiClient } from "@willowsum/api-contract";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
 import { Banner, Button, FieldError, Skeleton } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
-import { loadCategories, useLoad, type Load, type Payment } from "../../recurring/data.ts";
+import { readCategories, useLoad, type Load, type Payment } from "../../recurring/data.ts";
 import { Choice } from "../../recurring/NewRecurringPaymentPage.tsx";
 import { recurringEditPath } from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
@@ -29,16 +29,17 @@ export interface SavedCategory {
 async function loadChoices(api: ApiClient): Promise<Load<Choices>> {
   const [payments, categories, me] = await Promise.all([
     outcome(api.GET("/v1/recurring/payments")),
-    loadCategories(api),
+    readCategories(api),
     outcome(api.GET("/v1/me/permissions")),
   ]);
   if (!payments.ok) return { state: "error", failure: payments };
+  if (!categories.ok) return { state: "error", failure: categories };
   if (!me.ok) return { state: "error", failure: me };
   return {
     state: "ready",
     data: {
       payments: new Map(payments.data.items.map((p) => [p.id, p])),
-      categories: [...categories.values()]
+      categories: [...categories.data.values()]
         .filter((c) => c.kind === "expense" && !c.hidden)
         .map((c) => ({ value: c.id, label: c.name })),
       canEdit: !me.data.scoped && me.data.permissions.includes("household.data.write"),
@@ -63,7 +64,10 @@ export function NoCategory({
   const data = result.state === "ready" ? result.data : null;
   const [chosen, setChosen] = useState<Readonly<Record<string, string>>>({});
   const hintId = useId();
-  const missing = data?.canEdit === true && paymentIds.some((id) => data.payments.has(id) && !chosen[id]);
+  // A payment changed to an income keeps its older expense charge: it takes no expense category, so none is asked.
+  const asked = paymentIds.filter((id) => data?.payments.get(id)?.type !== "income");
+  const missing = data?.canEdit === true && asked.some((id) => data.payments.has(id) && !chosen[id]);
+  if (data !== null && asked.length === 0) return null;
   return (
     <Banner
       tone="warning"
@@ -85,7 +89,7 @@ export function NoCategory({
         </div>
       ) : (
         <>
-          {paymentIds.map((id) => {
+          {asked.map((id) => {
             const payment = data.payments.get(id);
             return payment && data.canEdit ? (
               <PaymentCategory
@@ -198,7 +202,7 @@ export function SavedToast({
 }) {
   const { t } = useI18n();
   const api = useAuthApi();
-  const [state, setState] = useState<"saved" | "undoing" | "failed">("saved");
+  const [state, setState] = useState<"saved" | "undoing" | "failed" | "conflict">("saved");
   // Ctrl/Cmd+Z and F6: the keyboard path to «Відмінити», as in every undo message.
   const { actionRef, giveFocusBack } = useUndoToastKeys(state === "saved");
   const undo = async () => {
@@ -209,31 +213,44 @@ export function SavedToast({
         body: { categoryId: null, version: saved.version },
       }),
     );
-    if (!o.ok) return setState("failed");
+    // Changed elsewhere since the save: a repeat would be refused again, or would undo the other change.
+    if (!o.ok)
+      return setState(o.kind === "problem" && o.problem.code === "VERSION_CONFLICT" ? "conflict" : "failed");
     onDone();
     onUndone();
   };
   if (state === "undoing") return null;
-  const failed = state === "failed";
+  const conflict = state === "conflict";
+  const failed = state === "failed" || conflict;
+  const openPayment = () => {
+    window.location.hash = hrefFor(recurringEditPath(saved.paymentId));
+    onDone();
+  };
   return (
     <AppToast
       tone={failed ? "error" : "success"}
       text={
-        failed
-          ? t("planning.spend.noCategory.undoError", { name: saved.name })
-          : t("planning.spend.noCategory.saved", { name: saved.name, category: saved.category })
+        conflict
+          ? t("planning.spend.noCategory.undoConflict", { name: saved.name })
+          : failed
+            ? t("planning.spend.noCategory.undoError", { name: saved.name })
+            : t("planning.spend.noCategory.saved", { name: saved.name, category: saved.category })
       }
-      action={{
-        label: t(failed ? "planning.spend.noCategory.retry" : "planning.spend.noCategory.undo"),
-        onAction: () => void undo(),
-      }}
+      action={
+        conflict
+          ? { label: t("planning.spend.noCategory.open"), onAction: openPayment }
+          : {
+              label: t(failed ? "planning.spend.noCategory.retry" : "planning.spend.noCategory.undo"),
+              onAction: () => void undo(),
+            }
+      }
       closeLabel={t("shell.close")}
       onDismiss={() => {
         giveFocusBack();
         onDone();
       }}
       actionRef={actionRef}
-      actionKeys={UNDO_KEYS}
+      {...(conflict ? {} : { actionKeys: UNDO_KEYS })}
     />
   );
 }

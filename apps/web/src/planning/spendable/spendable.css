@@ -16,7 +16,7 @@
   position: static;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 64rem) {
   .bud-spend-head .ws-popover {
     inset-inline: auto 0;
   }
@@ -126,7 +126,10 @@
   /* Down to the window's edge (`Popover`) less its own padding and border: a scroll of the page would close it. */
   max-block-size: max(
     calc(var(--ws-space-8) * 3),
-    min(70vh, calc(var(--ws-popover-room, 100vh) - 2 * (var(--ws-space-4) - var(--ws-space-2)) - 2px))
+    min(
+      70vh,
+      calc(var(--ws-popover-room, 100vh) - 2 * (var(--ws-space-4) - var(--ws-space-2)) - var(--ws-space-1))
+    )
   );
   overflow-y: auto;
   /* A focused control is scrolled clear of the pinned heading and total. */
@@ -217,10 +220,9 @@
   gap: var(--ws-space-2);
   inset-block-end: calc(-1 * var(--ws-space-2));
   margin-block-end: calc(-1 * var(--ws-space-2));
-  border-block-start: 1px solid var(--ws-line);
 }
 
-/* The total draws the one line before itself. */
+/* The total draws the one line before itself (`ws-popover-footer`). */
 .bud-spend-source:has(+ .bud-spend-total) {
   border-block-end: 0;
 }

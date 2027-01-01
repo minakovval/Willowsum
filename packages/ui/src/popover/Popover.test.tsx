@@ -47,15 +47,20 @@ describe("CMP-61@poc Popover", () => {
   });
 
   it("CMP-61@poc: tells its content the room left down to the window's edge", () => {
+    const windowHeight = 800;
+    const top = 396;
+    const edgeGap = 8; // `EDGE_GAP` of Popover.tsx
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
-      top: 396,
+      top,
       bottom: 500,
       height: 104,
     } as DOMRect);
-    vi.spyOn(window, "innerHeight", "get").mockReturnValue(800);
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(windowHeight);
     render(<Case />);
     fireEvent.click(screen.getByRole("button", { name: "Внести" }));
-    expect(screen.getByRole("dialog").style.getPropertyValue("--ws-popover-room")).toBe("396px");
+    expect(screen.getByRole("dialog").style.getPropertyValue("--ws-popover-room")).toBe(
+      `${windowHeight - top - edgeGap}px`,
+    );
   });
 
   it("CMP-61@poc AC8: Esc closes the popover and focus returns to the button", () => {

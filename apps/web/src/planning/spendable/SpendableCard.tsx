@@ -461,7 +461,7 @@ function Breakdown({
           amount: money(e.amount),
         }))}
       />
-      <p className="bud-spend-total">
+      <p className="bud-spend-total ws-popover-footer">
         <span>{t("planning.spend.title")}</span>
         <strong>{money(figures.amount)}</strong>
       </p>
