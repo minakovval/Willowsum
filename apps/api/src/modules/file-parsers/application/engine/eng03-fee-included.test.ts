@@ -326,6 +326,13 @@ describe("ENG-03 a fee whose place the balances do not settle", () => {
     },
   );
 
+  it("ENG-03@engine FR 8: both stay marked where the charge printed apart names itself as the fee", () => {
+    const rows = withLine(5).map((row, i) => (i === 5 ? { ...row, fee: 250 } : row));
+    const own = read(file({ rows, purchase: null }));
+    expect(markedAt(own)).toEqual([4, 5]);
+    expect(own.amounts).toEqual(rows.map((row) => row.moved / 100));
+  });
+
   it("ENG-03@engine FR 8: an operation of the same sum farther off brings no mark back", () => {
     const own = read(file({ rows: withLine(2) }));
     expect(markedAt(own)).toEqual([]);

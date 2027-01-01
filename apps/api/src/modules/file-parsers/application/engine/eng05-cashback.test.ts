@@ -98,6 +98,11 @@ describe("ENG-05 a cashback column beside the purchase", () => {
     "Amount excluding bonus",
     "Сума без кешбеку",
     "Сума з урахуванням бонусів",
+    "Amount net of cashback",
+    "Amount less rewards",
+    "Amount (cashback deducted)",
+    "Сума за вирахуванням кешбеку",
+    "Сума мінус бонуси",
   ])("ENG-05@engine FR 4: «%s» is money counted beside a cashback and keeps the purchase", (purchase) => {
     expect(originals(read(file({ purchase, cashback: "Note" })))).toEqual(PURCHASES);
   });

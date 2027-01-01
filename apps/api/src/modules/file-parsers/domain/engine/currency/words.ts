@@ -234,27 +234,26 @@ export const CASHBACK_STEMS: readonly string[] = [
   "кэшбек",
   "бонус",
 ];
-/** A name with one of these too speaks of an operation: it may head the purchase («Operation amount incl. cashback»). */
-export const OPERATION_STEMS: readonly string[] = [
-  ...["operation", "transaction", "purchase", "payment", "achat", "opération", "kauf", "umsatz"],
+/**
+ * What may stand beside a cashback in the name of its own column, with a currency code. Any other word («net of», «без»,
+ * «operation») may make the column the purchase, so the name then says nothing.
+ */
+export const BESIDE_CASHBACK: readonly string[] = [
   ...[
-    "compra",
-    "operación",
-    "transacc",
-    "acquisto",
-    "operazione",
-    "transazione",
-    "zakup",
-    "operacj",
-    "transakcj",
+    "cash",
+    "back",
+    "amount",
+    "sum",
+    "total",
+    "value",
+    "earned",
+    "received",
+    "accrued",
+    "credited",
+    "points",
   ],
-  ...["операц", "транзакц", "покупк", "оплат", "платеж", "платіж"],
-];
-/** Words that say the money is counted with or without the cashback: such a name may head the purchase. */
-export const CASHBACK_QUALIFIERS: readonly string[] = [
-  ...["with", "without", "incl", "including", "excl", "excluding", "before", "after"],
-  ...["ohne", "sans", "sin", "senza", "bez", "без", "з", "із", "с"],
-  ...["урахуванням", "врахуванням", "учетом", "учётом"],
+  ...["сума", "сумма", "разом", "всього", "нараховано", "нарахований", "отримано", "отриманий", "зараховано"],
+  ...["начислено", "получено", "бали", "баллы", "грн", "betrag", "montant", "importe"],
 ];
 export const CONVERTED_HEADER =
   /(?:^|\s)(?:sum|amount|total|сума|betrag|montant|importe)\s+(?:in|en|в|у)\s+([a-z]{3})(?![\p{L}])/u;

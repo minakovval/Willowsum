@@ -1938,7 +1938,10 @@ function provenFees(
       const abroad = !!currency && !!original?.currency && original.currency !== currency;
       return abroad ? original.amount : null;
     },
-    codes: new Set([...feeTable.figures.keys()].filter((column) => isMcc(input.cells, feeTable, column))),
+    // A sheet drops the first zero of «0742».
+    codes: new Set(
+      [...feeTable.figures.keys()].filter((column) => isMcc(input.cells, feeTable, column, /^\d{3,4}$/)),
+    ),
   });
 }
 

@@ -241,14 +241,17 @@ export function includedFees(input: FeeProofInput): ReadonlyMap<number, Decimal>
     placeOf: new Map(chronological.map((operation, place) => [operation, place])),
   }));
   const rowOf = new Map(table.data.map((record, row) => [record, row]));
-  /** Whether the operation is money gone, of exactly this fee, with no fee of its own: the charge printed apart. */
+  /**
+   * Whether the operation is money gone, of exactly this fee, with no fee of its own or with itself as the fee: the
+   * charge printed apart.
+   */
   const isChargeOf = (at: number | undefined, fee: Decimal): boolean => {
     if (at === undefined) return false;
     const { index } = operations[at]!;
     const amount = input.signed.get(index);
     const row = rowOf.get(index);
     const own = row === undefined ? null : feeCell(table, row);
-    return !!amount && amount.isNegative() && amount.abs().equals(fee) && !own?.fee;
+    return !!amount && amount.isNegative() && amount.abs().equals(fee) && (!own?.fee || own.fee.equals(fee));
   };
   operations.forEach(({ index, amount, balance }, i) => {
     const row = rowOf.get(index);
@@ -256,7 +259,7 @@ export function includedFees(input: FeeProofInput): ReadonlyMap<number, Decimal>
     const fee = feeCell(table, row)!.fee;
     const signed = input.signed.get(index);
     if (!fee || !amount || !signed || !balance || looseFee(table, amountColumns, row)) return;
-    if (amount.isZero() || fee.greaterThan(signed.abs())) return;
+    if (amount.isZero() || fee.greaterThanOrEqualTo(signed.abs())) return;
     // A fee printed in another currency, or in one nothing names, may be charged apart from these balances.
     const currency = input.currencyOf(index);
     if (table.feeCurrencies.some((codes) => !currency || !codes.includes(currency))) return;

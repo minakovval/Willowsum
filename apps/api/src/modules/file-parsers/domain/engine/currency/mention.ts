@@ -148,15 +148,15 @@ export function headerKind(header: string): HeaderKind {
 }
 
 /**
- * Whether a column name says a cashback or a reward and nothing of an operation or its money: such a column is never
- * taken for the purchase. A name with both ideas is left as any other.
+ * Whether a column name says a cashback or a reward and nothing else: such a column is never taken for the purchase. A
+ * name with any word nobody lists («Amount net of cashback») may head the purchase and is left as any other.
  */
 export function namesCashback(header: string): boolean {
   if (headerKind(header) !== null) return false;
   const words = plain(header).toLowerCase().match(WORD) ?? [];
-  const starts = (stems: readonly string[]) =>
-    words.some((word) => stems.some((stem) => word.startsWith(stem)));
-  const says = starts(data.CASHBACK_STEMS) || words.join(" ").includes("cash back");
-  const qualified = words.some((word) => data.CASHBACK_QUALIFIERS.includes(word));
-  return says && !qualified && !starts(data.OPERATION_STEMS);
+  const isStem = (word: string) => data.CASHBACK_STEMS.some((stem) => word.startsWith(stem));
+  const isBeside = (word: string) =>
+    data.BESIDE_CASHBACK.includes(word) || isCurrencyCode(word.toUpperCase());
+  const says = words.some(isStem) || words.join(" ").includes("cash back");
+  return says && words.every((word) => isStem(word) || isBeside(word));
 }
