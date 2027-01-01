@@ -83,6 +83,9 @@ export function Nearest({ data, today }: { data: RecurringData; today: string })
             {t("recurring.nearest.more", { count: nearest.length - shown.length })}
           </p>
         ) : null}
+        {shown.some((p) => p.variable) ? (
+          <p className="ws-muted rec-hint">{t("recurring.approx.note")}</p>
+        ) : null}
       </div>
     </section>
   );

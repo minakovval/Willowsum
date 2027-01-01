@@ -1231,11 +1231,7 @@ describe("BUD-21@poc i) S-197 «Правила категорій» and BUD-14 F
       expect.stringContaining("Сільпо"),
     ]);
     expect(rows.map((r) => within(r).queryByText("з історії") !== null)).toEqual([false, true, true, true]);
-    expect(
-      screen.getByText(
-        /Правила з позначкою «з історії» стоять нижче за ваші наявні правила; їх змінюють, вимикають і впорядковують так само\./,
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(/Правила «з історії» стоять нижче за ваші й керуються так само\./)).toBeTruthy();
     expect(a.writes()).toEqual([]);
     expect(SILPO.value).toBe("Сільпо");
   });

@@ -1455,7 +1455,8 @@ code {
   justify-content: center;
 }
 
-.rec-proposals > .rec-hint {
+.rec-proposals > .rec-hint,
+.rec-all > .rec-hint {
   padding: var(--ws-space-2) var(--ws-space-5) var(--ws-space-3);
 }
 
