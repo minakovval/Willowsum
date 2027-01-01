@@ -237,6 +237,15 @@ function Body() {
     reload();
   };
 
+  // «Завантажити файл історії» stands once on the screen (#2736): an empty state that offers it takes it from the header.
+  const emptyUpload =
+    page.kind === "none" ||
+    (page.kind === "ready" &&
+      page.run.status === "completed" &&
+      !!page.view &&
+      suggestions.length === 0 &&
+      page.view.check?.status !== "too_short");
+
   const header = (
     <div className="sug-head">
       <div className="sug-head-text">
@@ -248,7 +257,7 @@ function Body() {
           </p>
         ) : null}
       </div>
-      {page.kind === "off" || page.kind === "loading" ? null : (
+      {page.kind === "off" || page.kind === "loading" || page.kind === "none" ? null : (
         <div className="sug-head-actions" role="group" aria-label={t("suggestions.title")}>
           {page.kind === "ready" ? (
             <Button
@@ -260,11 +269,13 @@ function Body() {
               }}
             />
           ) : null}
-          <Button
-            icon="upload"
-            label={t("history.action.upload")}
-            onClick={() => setOpen({ kind: "upload" })}
-          />
+          {emptyUpload ? null : (
+            <Button
+              icon="upload"
+              label={t("history.action.upload")}
+              onClick={() => setOpen({ kind: "upload" })}
+            />
+          )}
         </div>
       )}
     </div>

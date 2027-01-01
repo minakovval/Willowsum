@@ -221,6 +221,7 @@ export function SavedViewsBar({
       <ConfirmDialog
         open={dialog?.kind === "delete"}
         onClose={close}
+        closeLabel={t("shell.close")}
         title={t("datalist.views.deleteTitle", { name: dialog?.kind === "delete" ? dialog.view.name : "" })}
         text={t("datalist.views.deleteText")}
         cancelLabel={t("dialog.form.cancel")}

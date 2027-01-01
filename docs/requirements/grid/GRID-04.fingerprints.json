@@ -12,7 +12,7 @@
   "poc/AC 4": "1cae262b3810faa6",
   "poc/AC 5": "209ab0e0361f3e85",
   "poc/EC 1": "c159866dd14177b0",
-  "poc/EC 2": "1ff00fc764170a02",
+  "poc/EC 2": "6bb81c26e0a36b2b",
   "poc/EC 3": "3a90b3d7ff88b44b",
   "budget/FR 2": "399cc81a2bb4b42b",
   "budget/FR 3": "aa9d537feabbc135",
@@ -24,7 +24,7 @@
   "budget/AC 5": "1cae262b3810faa6",
   "budget/AC 6": "ee23c69037ed622f",
   "budget/EC 1": "c159866dd14177b0",
-  "budget/EC 2": "1ff00fc764170a02",
+  "budget/EC 2": "6bb81c26e0a36b2b",
   "budget/EC 3": "3a90b3d7ff88b44b",
   "web-mobile/FR 3": "399cc81a2bb4b42b",
   "web-mobile/FR 6": "76227648c15cc933",
@@ -35,7 +35,7 @@
   "web-mobile/AC 4": "8e48d6f9dcad6ca7",
   "web-mobile/AC 6": "1cae262b3810faa6",
   "web-mobile/EC 1": "c159866dd14177b0",
-  "web-mobile/EC 2": "1ff00fc764170a02",
+  "web-mobile/EC 2": "6bb81c26e0a36b2b",
   "billing/FR 3": "399cc81a2bb4b42b",
   "billing/FR 6": "76227648c15cc933",
   "billing/FR 9": "b89942ce6de5b555",
@@ -45,5 +45,5 @@
   "billing/AC 4": "8e48d6f9dcad6ca7",
   "billing/AC 6": "1cae262b3810faa6",
   "billing/EC 1": "c159866dd14177b0",
-  "billing/EC 2": "1ff00fc764170a02"
+  "billing/EC 2": "6bb81c26e0a36b2b"
 }

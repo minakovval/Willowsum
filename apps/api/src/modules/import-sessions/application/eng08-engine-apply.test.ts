@@ -14,6 +14,7 @@ import { maskedEngine } from "./engine-checks.ts";
 import { runParse, type FileParse, type ParseBatchesTx, type ParsePorts } from "./parse.ts";
 import { carryDecisions } from "./reparse.ts";
 import {
+  type AccountBalanceState,
   checkDecision,
   readiness,
   READINESS_MESSAGES,
@@ -199,7 +200,7 @@ describe("IMP-05@engine FR 2: a field nothing proves", () => {
 });
 
 describe("IMP-17@engine FR 1, FR 2: the balance differs", () => {
-  it("IMP-17@engine AC1: −0,01 — unavailable, both choices offered and none chosen", async () => {
+  it("IMP-17@engine AC1: −0,01 — operations seem missing: nothing asked, the closing balance is taken", async () => {
     const got = await read({ text: SHORT, answers: SHORT_ANSWERS });
     expect(got.engine!.open).toEqual([]);
     expect(got.review.checks.flags).toContainEqual(
@@ -208,13 +209,12 @@ describe("IMP-17@engine FR 1, FR 2: the balance differs", () => {
     expect(got.review.checks.flags.map(({ code }) => code)).not.toContain("balance-not-checked");
     expect(got.review.checks.bounds.closing).toBe("649.99");
     const ready = readiness([got.review], [looked]);
-    expect(ready.ready).toBe(false);
-    expect(ready.refusals).toMatchObject([{ code: "flags" }]);
-    expect(JSON.stringify(ready.refusals)).toContain('"choices":["update","keep"]');
-    expect(ready.files[0]!.balance).toBeNull();
-    // Also once answered, when no refusal carries the choices any more.
-    for (const decisions of [[looked], [looked, chose("keep")]])
-      expect(readiness([got.review], decisions).files[0]!.balanceChoices).toEqual(["update", "keep"]);
+    expect(ready.refusals).toEqual([]);
+    expect(ready.files[0]).toMatchObject({
+      balance: "update",
+      balanceAuto: "update",
+      balanceChoices: ["update", "keep"],
+    });
   });
 
   it.each(["update", "keep"] as const)(
@@ -237,16 +237,102 @@ describe("IMP-17@engine FR 1, FR 2: the balance differs", () => {
     const review = { ...got.review, checks: { ...got.review.checks, bounds } };
     expect(offered(review, { kind: "balance", fileId: FILE, choice: "update" })).toThrow();
     expect(offered(review, { kind: "balance", fileId: FILE, choice: "keep" })).not.toThrow();
-    expect(JSON.stringify(readiness([review], []).refusals)).toContain('"choices":["keep"]');
-    expect(readiness([review], [looked, chose("keep")]).files[0]!.balanceChoices).toEqual(["keep"]);
+    expect(readiness([review], [looked]).files[0]).toMatchObject({
+      balance: "keep",
+      balanceAuto: "keep",
+      balanceChoices: ["keep"],
+    });
   });
 
   it("IMP-17@engine FR 2: a file whose printed balance is of no single account offers «keep» only", async () => {
     const got = await read({ text: SHORT, answers: SHORT_ANSWERS });
     const review = { ...got.review, checks: { ...got.review.checks, accountBalances: [] } };
     expect(offered(review, { kind: "balance", fileId: FILE, choice: "update" })).toThrow();
-    expect(JSON.stringify(readiness([review], []).refusals)).toContain('"choices":["keep"]');
-    expect(readiness([review], []).files[0]!.balanceChoices).toEqual(["keep"]);
+    expect(readiness([review], [looked]).files[0]).toMatchObject({
+      balance: "keep",
+      balanceAuto: "keep",
+      balanceChoices: ["keep"],
+    });
+  });
+});
+
+describe("IMP-17@engine: a balance nobody chooses", () => {
+  const own = (review: FileReview) => ({ ...review, accountId: ACCOUNT, accountCurrency: "EUR" });
+  const state = (over: Partial<AccountBalanceState>) =>
+    new Map([[`${ACCOUNT}:EUR`, { latest: null, locked: false, openedOn: "2026-01-01", ...over }]]);
+  const told = async (over: Partial<AccountBalanceState>, decisions: readonly Decided[] = [looked]) => {
+    const got = await read({ text: SHORT, answers: SHORT_ANSWERS });
+    return readiness([own(got.review)], decisions, new Set(), state(over)).files[0]!;
+  };
+
+  it("IMP-17@engine AC9: a file not older than the account updates it", async () => {
+    expect(await told({ latest: "2026-05-14" })).toMatchObject({ balance: "update", balanceAuto: "update" });
+  });
+
+  it("IMP-17@engine AC9: the account has newer data — the balance stays, whoever chose", async () => {
+    expect(await told({ latest: "2026-05-15" })).toMatchObject({
+      balance: "keep",
+      balanceAuto: "keep-newer",
+    });
+    expect(await told({ latest: "2026-05-15" }, [looked, chose("update")])).toMatchObject({
+      balance: "keep",
+      balanceAuto: "keep-newer",
+    });
+  });
+
+  it.each([
+    ["locked adjustment", { locked: true }],
+    ["account opened after the file ends", { openedOn: "2026-05-15" }],
+  ])("IMP-17@engine AC9: a balance the server cannot set stays — %s", async (_, over) => {
+    expect(await told(over)).toMatchObject({ balance: "keep", balanceAuto: "keep" });
+  });
+
+  it("IMP-17@engine AC9: an older file beside a newer one of the same account in the batch sets nothing", async () => {
+    const got = await read({ text: SHORT, answers: SHORT_ANSWERS });
+    const older = own(got.review);
+    const newer = {
+      ...structuredClone(older),
+      batchFileId: "00000000-0000-4000-8000-000000000009",
+      checks: { ...older.checks, bounds: { ...older.checks.bounds, end: "2026-06-14" } },
+    };
+    const files = readiness([older, newer], [], new Set(), state({})).files;
+    expect(files.map(({ balanceAuto }) => balanceAuto)).toEqual(["keep-newer", "update"]);
+  });
+
+  it("IMP-17@engine AC10: one misread mismatch among several, an unclear balance or a typed one is still asked", async () => {
+    const got = await read({ text: SHORT, answers: SHORT_ANSWERS });
+    const { checks } = got.review;
+    const mismatches = checks.engine!.mismatches!;
+    for (const over of [
+      {
+        engine: {
+          ...checks.engine!,
+          mismatches: [...mismatches, { ...mismatches[0]!, looks: "sign" as const }],
+        },
+      },
+      { bounds: { ...checks.bounds, balanceUnclear: true as const } },
+      { bounds: { ...checks.bounds, closingEntered: true as const } },
+    ]) {
+      const file = readiness([own({ ...got.review, checks: { ...checks, ...over } })], [looked]).files[0]!;
+      expect(file.balance).toBeNull();
+      expect(file.balanceAuto).toBeUndefined();
+    }
+  });
+
+  it("IMP-17@engine AC10: a mismatch that looks like a misread amount is asked as before", async () => {
+    const got = await read({ text: SHORT, answers: SHORT_ANSWERS });
+    const engine = got.review.checks.engine!;
+    const review = {
+      ...got.review,
+      checks: {
+        ...got.review.checks,
+        engine: { ...engine, mismatches: engine.mismatches!.map((m) => ({ ...m, looks: "sign" as const })) },
+      },
+    };
+    const ready = readiness([review], [looked]);
+    expect(ready.files[0]).toMatchObject({ balance: null });
+    expect(ready.files[0]!.balanceAuto).toBeUndefined();
+    expect(ready.refusals.map(({ code }) => code)).toContain("flags");
   });
 });
 

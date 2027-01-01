@@ -240,7 +240,7 @@ export const en: Messages = {
     "Savings account for the large expenses of the whole family a year ahead and also Averyveryverylongwordwithoutspacesthatdoesnotfitanyline and some more text so it does not fit two lines",
   "gallery.templates.empty": "Full-width empty state",
   "gallery.templates.emptyNoRights": "Empty state without the right to act",
-  "gallery.templates.emptyTitle": "Add your first goal",
+  "gallery.templates.emptyTitle": "No goals yet",
   "gallery.templates.emptyText":
     "Save for a trip, a purchase or a safety cushion — you will see how much is saved and whether you make the date.",
   "gallery.templates.emptyAction": "New goal",
@@ -1648,7 +1648,7 @@ export const en: Messages = {
   "planning.budget.toolbar": "List controls",
   "planning.budget.resetFilters": "Reset filters",
   "planning.budget.noMatch": "No categories match these filters",
-  "planning.goals.empty.title": "Add your first goal",
+  "planning.goals.empty.title": "No goals yet",
   "planning.goals.empty.body":
     "Save for a trip, a purchase or a safety cushion — you will see how much is saved and whether you will make it by the date.",
   "planning.goals.summary.one": "{count} active goal",
@@ -6627,6 +6627,25 @@ export const en: Messages = {
     "The balances in the rows of the file do not follow the amounts of the transactions. Difference {difference}.",
   "importCheck.sum.previous":
     "The balances in the file do not follow on from the previous statement of the account. Difference {difference}.",
+  "importCheck.told.title.single":
+    "In one place the balance in the file changed by something other than the operation",
+  "importCheck.told.title.one":
+    "In {count} place the balance in the file changed by something other than the operation",
+  "importCheck.told.title.few":
+    "In {count} places the balance in the file changed by something other than the operation",
+  "importCheck.told.title.many":
+    "In {count} places the balance in the file changed by something other than the operation",
+  "importCheck.told.title.other":
+    "In {count} places the balance in the file changed by something other than the operation",
+  "importCheck.told.text": "The file may be missing an operation. You can still apply it.",
+  "importCheck.told.text.several": "The file may be missing operations. You can still apply it.",
+  "importCheck.told.update": "The account will get a balance of {amount} on {date}.",
+  "importCheck.told.keep": "The account balance stays as it is.",
+  "importCheck.told.newer":
+    "The account already has newer data than the file, so its balance stays as it is.",
+  "importCheck.looks.half": "We may have misread the amounts: half of the rows or more do not add up.",
+  "importCheck.looks.sign": "One amount seems to have the wrong sign.",
+  "importCheck.looks.comma": "One amount seems to have its decimal point moved.",
   "importCheck.unmatched.title": "The balance in the file does not match the transactions",
   "importCheck.unmatched.typed": "The balance you entered does not match the transactions",
   "importCheck.file.opening": "Opening balance in the file: {amount} on {date}",
