@@ -155,10 +155,11 @@ const FIRST = csv("Date;Description;Amount", [
   "05.04.2026;B;-5.00",
   "07.04.2026;C;100.00",
 ]);
+// One sign only: with both in the file the sign is not asked at all (ENG-05@engine FR 7).
 const SECOND = csv("Date;Description;Amount", [
   "02.05.2026;D;-11.00",
   "04.05.2026;E;-6.00",
-  "06.05.2026;F;90.00",
+  "06.05.2026;F;-90.00",
 ]);
 
 interface Batch {
@@ -481,7 +482,7 @@ describe("ENG-09 account memory asks for one confirmation", () => {
     expect(after.operations).toEqual([
       ["2026-02-05", "-11"],
       ["2026-04-05", "-6"],
-      ["2026-06-05", "90"],
+      ["2026-06-05", "-90"],
     ]);
     expect(after).toEqual(await told(space, control));
   });
