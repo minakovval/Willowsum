@@ -49,6 +49,8 @@ export {
   reopenAccount,
   updateBalance,
   setOpeningBalance,
+  balanceStateOf,
+  type SaidEarlier,
   openingBalanceOf,
   restoreOpeningBalance,
   removeImportedAccount,

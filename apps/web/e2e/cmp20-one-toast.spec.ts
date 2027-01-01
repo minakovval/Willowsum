@@ -1,5 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, test } from "./fixtures.ts";
+import { answerSession, expect, test } from "./fixtures.ts";
+
+test.beforeEach(({ page }) => answerSession(page));
 
 /**
  * CMP-20@ds FR 4, 5 and #2719 in a real browser at 1280 px (jsdom has no layout): «Ціль збережено» is still on the

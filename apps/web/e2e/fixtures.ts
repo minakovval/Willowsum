@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Page, type Route } from "@playwright/test";
 import { clearSignUpLimits, confirmationLinkFor, spacesOf } from "../../api/test/e2e-support.ts";
 
 /** Shared steps of the end-to-end tests (NFR-07@PoC). Synthetic people and addresses only (`example.test`). */
@@ -113,4 +113,17 @@ export async function answerSpace(page: Page): Promise<void> {
         })
       : route.fallback(),
   );
+}
+
+/**
+ * ACC-04@PoC AC1: an app page without a session opens «Вхід». A spec that shows such a page with answers faked in the
+ * browser fakes a live session too (synthetic), both the check and the refresh a user action sends.
+ */
+export async function answerSession(page: Page): Promise<void> {
+  const live = (route: Route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ userId: "e2e" }) });
+  await page.route("**/v1/session", (route) =>
+    route.request().method() === "GET" ? live(route) : route.fallback(),
+  );
+  await page.route("**/v1/session/refresh", live);
 }

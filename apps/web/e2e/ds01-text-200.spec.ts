@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
-import { expect, h1, test } from "./fixtures.ts";
+import { answerSession, expect, h1, test } from "./fixtures.ts";
+
+test.beforeEach(({ page }) => answerSession(page));
 
 /**
  * DS-01@poc FR 10, text-only zoom to 200 %: the root font size is 200 % (what the browser's font-size setting does),

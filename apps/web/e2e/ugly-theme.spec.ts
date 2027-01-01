@@ -13,7 +13,7 @@ import {
   SETTINGS_PATH,
   SPACE_SETTINGS_PATH,
 } from "../src/routing/routes.ts";
-import { expect, h1, test } from "./fixtures.ts";
+import { answerSession, expect, h1, test } from "./fixtures.ts";
 import {
   compareToBaseline,
   findHardcoded,
@@ -21,6 +21,8 @@ import {
   ugliedTokens,
   violationKey,
 } from "./ugly-theme.ts";
+
+test.beforeEach(({ page }) => answerSession(page));
 
 /**
  * U1 (release ui-base, «потворна тема»): the app's colour, spacing and radius tokens are swapped for garish values;

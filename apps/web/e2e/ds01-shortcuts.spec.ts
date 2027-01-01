@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures.ts";
+import { answerSession, expect, test } from "./fixtures.ts";
+
+test.beforeEach(({ page }) => answerSession(page));
 
 /**
  * DS-01@poc FR 11 in a real browser at 1280 × 720 px: the keyboard shortcuts of the app shell over «Цілі» (synthetic
