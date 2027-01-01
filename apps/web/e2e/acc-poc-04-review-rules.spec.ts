@@ -68,8 +68,9 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
     }).toPass({ timeout: 60_000 });
     await page.getByText("По одній").click();
     // The categoriser may still touch the rows: a stale card answers «Транзакцію змінено…» and shows the fresh data.
+    // A card without a category has «Лишити без категорії» in place of «Підтвердити» (BUD-01@poc AC 25).
     await expect(async () => {
-      await page.getByRole("button", { name: "Підтвердити" }).click();
+      await page.getByRole("button", { name: /^(Підтвердити|Лишити без категорії)$/ }).click();
       await expect(page.getByText("1 з 6 · лишилось 5")).toBeVisible({ timeout: 3000 });
     }).toPass({ timeout: 30_000 });
     // The card is told apart by its transaction's link, not by the title: two rows of the batch are «Кавярня
@@ -189,7 +190,7 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
     // The rest of the queue is confirmed: «Усе розібрано».
     await page.goto("/#/money/transactions/review");
     const done = page.getByRole("heading", { name: "Усе розібрано" });
-    const confirm = page.getByRole("button", { name: /^Підтвердити/ }).first();
+    const confirm = page.getByRole("button", { name: /^(Підтвердити|Лишити без категорії)/ }).first();
     await expect(async () => {
       await expect(done.or(confirm)).toBeVisible();
       if (await done.isVisible()) return;

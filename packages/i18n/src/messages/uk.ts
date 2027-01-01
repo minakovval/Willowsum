@@ -3893,7 +3893,8 @@ export const uk = {
   "review.group.category": "Категорія для всієї групи",
   "review.group.remember": "Запам’ятати: {merchant} → {category}",
   "review.group.confirm": "Підтвердити {count}",
-  "review.group.mixed": "У групі різні категорії: «Підтвердити» призначить усім «{category}».",
+  "review.group.mixed":
+    "У групі різні категорії або є транзакції без категорії: «Підтвердити» призначить усім «{category}».",
   "review.group.truncated": "Групу показано не повністю. Розберіть її по одній.",
   "review.edit": "Змінити категорію",
   "review.card.label": "Транзакція до розбору",
@@ -3903,8 +3904,13 @@ export const uk = {
   "review.card.category": "Запропонована категорія",
   "review.skip": "Пропустити",
   "review.confirm": "Підтвердити",
+  // BUD-01@poc AC25 (#2948).
+  "review.choose": "Обрати категорію",
+  "review.leave": "Лишити без категорії",
   "review.conflict": "Транзакцію змінено, перевірте ще раз",
   "review.toast.confirmed": "Категорію підтверджено",
+  "review.toast.left": "Лишено без категорії",
+  "review.toast.groupLeft": "Лишено без категорії: {transactions}",
   "review.toast.changed": "Категорію змінено і підтверджено",
   "review.toast.skipped": "Транзакцію пропущено",
   "review.toast.group": "Категорію підтверджено для {transactions}",

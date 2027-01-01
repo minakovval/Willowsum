@@ -3924,7 +3924,8 @@ export const en: Messages = {
   "review.group.category": "Category for the whole group",
   "review.group.remember": "Remember: {merchant} → {category}",
   "review.group.confirm": "Confirm {count}",
-  "review.group.mixed": "The group has different categories: “Confirm” sets “{category}” for all of them.",
+  "review.group.mixed":
+    "The group has different categories or some without one: “Confirm” sets “{category}” for all of them.",
   "review.group.truncated": "The group is not shown in full. Review it one by one.",
   "review.edit": "Change category",
   "review.card.label": "Transaction to review",
@@ -3934,8 +3935,13 @@ export const en: Messages = {
   "review.card.category": "Suggested category",
   "review.skip": "Skip",
   "review.confirm": "Confirm",
+  // BUD-01@poc AC25 (#2948).
+  "review.choose": "Choose category",
+  "review.leave": "Leave uncategorized",
   "review.conflict": "The transaction has changed, check it again",
   "review.toast.confirmed": "Category confirmed",
+  "review.toast.left": "Left uncategorized",
+  "review.toast.groupLeft": "Left uncategorized: {transactions}",
   "review.toast.changed": "Category changed and confirmed",
   "review.toast.skipped": "Transaction skipped",
   "review.toast.group": "Category confirmed for {transactions}",

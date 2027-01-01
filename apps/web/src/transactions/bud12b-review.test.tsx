@@ -132,6 +132,7 @@ function space({
   ungrouped = [],
   sum = null,
   over = {},
+  uncategorised = [],
 }: {
   queue: Tx[];
   groups: ReturnType<typeof group>[];
@@ -142,8 +143,12 @@ function space({
   /** FR 15: `unreviewed.total` of `GET /v1/transaction-review`. */
   sum?: { amount: string; currency: string } | null;
   over?: Handlers;
+  /** BUD-01@poc AC25: the ids of the transactions without a category. */
+  uncategorised?: string[];
 }) {
-  const cats = new Map<string, string | null>(queue.map((t) => [t.id, CAFE]));
+  const cats = new Map<string, string | null>(
+    queue.map((t) => [t.id, uncategorised.includes(t.id) ? null : CAFE]),
+  );
   const state = { queue: [...queue], extra, groups: [...groups], lists: [] as URLSearchParams[] };
   const left = () => state.queue.length + state.extra;
   const h: Handlers = {
@@ -558,7 +563,8 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
     const rows = within(groups).getAllByRole("listitem");
     expect(rows.map((r) => plain(r.querySelector(".review-group-row")!.textContent))).toEqual([
       "SShell5 транзакційПальне−50,00 €Підтвердити 5",
-      "UUber5 транзакційБез категорії−50,00 €Підтвердити 5",
+      // BUD-01@poc AC25: no plain «Підтвердити» without a category.
+      "UUber5 транзакційБез категорії−50,00 €Лишити без категоріїОбрати категорію",
       "SStarbucks1 транзакціяКафе і ресторани−6,40 €Підтвердити 1",
       "AAmazon1 транзакціяДім−84,99 €Підтвердити 1",
     ]);
@@ -629,7 +635,7 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
         within(groups)
           .getAllByRole("listitem")
           .map((r) => plain(r.querySelector(".review-group-row")!.textContent)),
-      ).toEqual(["SShell2 транзакціїБез категорії−50,00 €Підтвердити 2"]);
+      ).toEqual(["SShell2 транзакціїБез категорії−50,00 €Лишити без категоріїОбрати категорію"]);
       expect(screen.queryByRole("heading", { name: /^Без отримувача \/ платника · 5/ })).toBeNull();
       // The list header counts the merchant groups' transactions only (2), not the 5 without a merchant.
       expect(plain(document.querySelector(".review-group-list-head")!.textContent)).toContain(
@@ -904,7 +910,9 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
     open(api);
     await screen.findByRole("button", { name: nm("Підтвердити 2") });
     act(() => screen.getByRole("button", { name: "Розгорнути групу «Rozetka»" }).click());
-    await screen.findByText("У групі різні категорії: «Підтвердити» призначить усім «Дім».");
+    await screen.findByText(
+      "У групі різні категорії або є транзакції без категорії: «Підтвердити» призначить усім «Дім».",
+    );
     await act(async () => screen.getByRole("button", { name: nm("Підтвердити 2") }).click());
     await waitFor(() =>
       expect(actions).toEqual(["transactions.set-category", "transactions.confirm-category"]),
@@ -930,7 +938,10 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
     const { api } = space({
       queue: [],
       extra: 103,
-      groups: [group("g-silpo", "Сільпо", 18, "-312.40"), group("g-other", "Нова пошта", 85, "-21.30")],
+      groups: [
+        group("g-silpo", "Сільпо", 18, "-312.40", { suggestedCategoryId: FOOD }),
+        group("g-other", "Нова пошта", 85, "-21.30"),
+      ],
     });
     open(api);
     await screen.findByRole("button", { name: nm("Підтвердити 18") });
@@ -1697,5 +1708,185 @@ describe("BUD-21@main-flows FR 13, FR 14: the unsure question under the decided 
     await screen.findByRole("tab", { name: nm("До розбору · 12") });
     expect(screen.queryByRole("region", { name: "Питання про правило" })).toBeNull();
     expect(api.calls.filter((c) => c.path.endsWith("/rule-question"))).toHaveLength(0);
+  });
+});
+
+describe("BUD-01@poc AC25 (#2948): no silent confirmation without a category", () => {
+  const dozen = Array.from({ length: 12 }, (_, i) => txId(800 + i));
+  const named = (name: string) => screen.queryByRole("button", { name: nm(name) });
+  const toastText = () => plain(document.querySelector(".ws-toast")!.textContent);
+
+  /** A group «Сільпо» of 12 without a category, and one more merchant so that «Мерчанти» stays. */
+  function uncategorisedGroup(over: Record<string, unknown> = {}) {
+    const actions: { action: string; ids: string[]; params: unknown }[] = [];
+    const undone: string[] = [];
+    const s = space({
+      queue: [],
+      extra: 13,
+      groups: [
+        group("g-silpo", "Сільпо", 12, "-312.40", over),
+        group("g-x", "Uber", 1, "-1.00", { suggestedCategoryId: CAFE }),
+      ],
+      over: {
+        "GET /v1/transaction-review/merchant-groups/g-silpo/transactions": {
+          status: 200,
+          body: { items: dozen, nextCursor: null },
+        },
+        "POST /v1/bulk-actions": (call) => {
+          const body = call.body as { action: string; selection: { ids: string[] }; params: unknown };
+          actions.push({ action: body.action, ids: body.selection.ids, params: body.params });
+          if (body.action === "transactions.confirm-category") s.state.extra -= body.selection.ids.length;
+          return { status: 201, body: bulkReport(body.action, body.selection.ids.length) };
+        },
+        "POST /v1/bulk-actions/a1/undo": () => {
+          undone.push("a1");
+          s.state.extra += 12;
+          return {
+            status: 200,
+            body: {
+              ...bulkReport("transactions.confirm-category", 12),
+              status: "undone",
+              undo: { available: false, until: null, restored: 12, notRestored: 0 },
+            },
+          };
+        },
+      },
+    });
+    return { ...s, actions, undone };
+  }
+
+  async function pick(name: string) {
+    const dialog = await screen.findByRole("dialog", { name: "Змінити категорію" });
+    act(() =>
+      within(dialog)
+        .getByRole("button", { name: /^Категорія/ })
+        .click(),
+    );
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Знайти категорію" }), {
+      target: { value: name },
+    });
+    await act(async () => within(dialog).getAllByRole("option", { name })[0]!.click());
+  }
+
+  it("BUD-01@poc AC25: the group of 12 has no «Підтвердити» — only «Обрати категорію» and «Лишити без категорії»; nothing is sent", async () => {
+    const { api, actions } = uncategorisedGroup();
+    open(api);
+    await screen.findByRole("button", { name: nm("Лишити без категорії") });
+    expect(named("Обрати категорію")).toBeTruthy();
+    expect(named("Підтвердити 12")).toBeNull();
+    expect(actions).toEqual([]);
+  });
+
+  it("BUD-01@poc AC25: «Лишити без категорії» confirms all 12 as they are; «Відмінити» brings them back", async () => {
+    const { api, actions, undone } = uncategorisedGroup();
+    open(api);
+    const leave = await screen.findByRole("button", { name: nm("Лишити без категорії") });
+    await act(async () => leave.click());
+    await waitFor(() => expect(progress()).toBe("12 з 13 · лишилось 1"));
+    expect(actions).toEqual([{ action: "transactions.confirm-category", ids: dozen, params: {} }]);
+    expect(toastText()).toContain("Лишено без категорії: 12 транзакцій");
+    await act(async () =>
+      within(document.querySelector<HTMLElement>(".ws-toast")!)
+        .getByRole("button", { name: "Відмінити" })
+        .click(),
+    );
+    await waitFor(() => expect(undone).toEqual(["a1"]));
+    await waitFor(() => expect(progress()).toBe("0 з 13 · лишилось 13"));
+  });
+
+  it("BUD-01@poc AC25: «Обрати категорію» sets the picked category on all 12, then confirms them", async () => {
+    const { api, actions } = uncategorisedGroup();
+    open(api);
+    const choose = await screen.findByRole("button", { name: nm("Обрати категорію") });
+    act(() => choose.click());
+    await pick("Пальне");
+    await waitFor(() => expect(actions).toHaveLength(2));
+    expect(actions).toEqual([
+      { action: "transactions.set-category", ids: dozen, params: { categoryId: FUEL } },
+      { action: "transactions.confirm-category", ids: dozen, params: {} },
+    ]);
+  });
+
+  it("BUD-01@poc AC25: a mixed group says on its closed row that some may have no category, and what «Підтвердити» sets", async () => {
+    const { api, actions } = uncategorisedGroup({ suggestedCategoryId: HOME, mixedCategories: true });
+    open(api);
+    await screen.findByRole("button", { name: nm("Підтвердити 12") });
+    expect(
+      screen.getByText(
+        "У групі різні категорії або є транзакції без категорії: «Підтвердити» призначить усім «Дім».",
+      ),
+    ).toBeTruthy();
+    expect(named("Лишити без категорії")).toBeNull();
+    await act(async () => screen.getByRole("button", { name: nm("Підтвердити 12") }).click());
+    await waitFor(() => expect(actions).toHaveLength(2));
+    expect(actions[0]).toEqual({
+      action: "transactions.set-category",
+      ids: dozen,
+      params: { categoryId: HOME },
+    });
+  });
+
+  it("BUD-01@poc AC25: a group whose transactions all have the suggested category is as before", async () => {
+    const { api } = uncategorisedGroup({ suggestedCategoryId: FOOD });
+    open(api);
+    await screen.findByRole("button", { name: nm("Підтвердити 12") });
+    expect(named("Лишити без категорії")).toBeNull();
+    expect(named("Обрати категорію")).toBeNull();
+    expect(screen.queryByText(/без категорії/i)).toBeNull();
+  });
+
+  async function card1() {
+    const s = space({ queue: twelve(), groups: groupsOfTwelve(), uncategorised: [txId(1)] });
+    open(s.api);
+    const one = await screen.findByRole("radio", { name: "По одній" });
+    act(() => one.click());
+    await screen.findByRole("region", { name: "Starbucks" });
+    return s;
+  }
+  const inCard = (name: string) => within(card()).queryByRole("button", { name });
+
+  it("BUD-01@poc AC25: a card without a category has no «Підтвердити»; with one it is as before", async () => {
+    await card1();
+    expect(inCard("Підтвердити")).toBeNull();
+    expect(inCard("Обрати категорію")).toBeTruthy();
+    expect(inCard("Лишити без категорії")).toBeTruthy();
+    expect(inCard("Пропустити")).toBeTruthy();
+    act(() => inCard("Пропустити")!.click());
+    await screen.findByRole("region", { name: "Amazon" });
+    expect(inCard("Підтвердити")).toBeTruthy();
+    expect(inCard("Лишити без категорії")).toBeNull();
+    expect(inCard("Обрати категорію")).toBeNull();
+  });
+
+  it("BUD-01@poc AC25: «Обрати категорію» on a card sets the category and confirms", async () => {
+    const { api } = await card1();
+    act(() => inCard("Обрати категорію")!.click());
+    await pick("Пальне");
+    await screen.findByRole("region", { name: "Amazon" });
+    expect(posts(api, `/v1/transactions/${txId(1)}/review/confirm`)[0]!.body).toEqual({
+      version: 1,
+      categoryId: FUEL,
+    });
+  });
+
+  it("BUD-01@poc AC25: «Лишити без категорії» on a card confirms without one; Ctrl+Z from the keyboard brings it back", async () => {
+    const { api } = await card1();
+    const leave = inCard("Лишити без категорії")!;
+    leave.focus();
+    expect(document.activeElement).toBe(leave);
+    await act(async () => leave.click());
+    await screen.findByRole("region", { name: "Amazon" });
+    expect(posts(api, `/v1/transactions/${txId(1)}/review/confirm`)[0]!.body).toEqual({
+      version: 1,
+      categoryId: null,
+    });
+    expect(toastText()).toContain("Лишено без категорії");
+    await act(async () =>
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }),
+      ),
+    );
+    await screen.findByRole("region", { name: "Starbucks" });
+    expect(posts(api, `/v1/transactions/${txId(1)}/review/reopen`)).toHaveLength(1);
   });
 });
