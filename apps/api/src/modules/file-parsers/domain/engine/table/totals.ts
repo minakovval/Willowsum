@@ -5,7 +5,7 @@ import { Decimal } from "@willowsum/domain-kernel";
 import { isCurrencyText } from "../currency/mention.ts";
 import { monthOfName } from "../dates/month-names.ts";
 import { stripInvisible } from "../text/clean.ts";
-import { addedWords } from "../words/hints.ts";
+import { addedWords, wordHint } from "../words/hints.ts";
 import { BALANCE_PHRASES, DOUBTFUL_BALANCES, TOTAL_PHRASES, TOTAL_QUALIFIERS } from "./figure-words.ts";
 
 const wordsOf = (text: string): string[] =>
@@ -43,6 +43,12 @@ function balanceSpan(words: readonly string[]): readonly [number, number] | null
 
 /** A balance word in the description only orders the variants: it proves nothing. */
 export const mentionsBalance = (description: string): boolean => balanceSpan(wordsOf(description)) !== null;
+
+/** As `mentionsBalance`, and a plain «Balance», «Available balance», «Залишок» too: a word that only makes us ask. */
+export const namesBalance = (text: string): boolean => {
+  const words = wordsOf(text);
+  return balanceSpan(words) !== null || words.slice(0, MAX_WORDS).some((word) => wordHint(word).balance);
+};
 
 /** A balance word and nothing but dates with their links, numbers, months or currencies beside it. */
 export function isBalanceWithDate(description: string): boolean {
