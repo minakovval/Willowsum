@@ -9,7 +9,7 @@ import { expectOperations } from "./defect.test-helper.ts";
 describe("ENG-12@engine FR 15: the sign, the sides and the rows that are operations", () => {
   it("ENG-12@engine FR 15 #1125: rows of the state REVERTED are imported as expenses", async () => {
     await expectOperations("defects/d1125-reverted-rows.csv", ["2026-03-02 -12 EUR", "2026-03-04 100 EUR"], {
-      asks: ["amount", "direction", "money-or-debt", "primary-date", "state"],
+      asks: ["amount", "money-or-debt", "primary-date", "state"],
     });
   });
 
