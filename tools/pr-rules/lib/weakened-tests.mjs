@@ -8,6 +8,7 @@ export const EXPLAIN_LINE = 'Змінені тести: <ID вимоги> — <�
 const MAX_WARNINGS = 10;
 const MAX_EXAMPLES = 3;
 const MAX_EXAMPLE = 80;
+const MAX_MATCHED = 2000; // a diff line is untrusted: the patterns read its start only
 // Narrower than the reviewer patches' DISABLED_TEST, which fails closed: here the marker stands on a test call, so a
 // property (`x.skip`), a spread (`...only`), a comment and `fit(` of the product code are not noise on a light PR.
 const OFF = '(?:skip|only|todo|fails|fixme|skipIf|runIf)\\b';
@@ -88,7 +89,8 @@ export function weakenedTests({ files = [], body, truncated = false, ids }) {
     const retitled = retitlePairs(left);
     const kinds = new Map();
     const examples = [];
-    for (const [sign, text, file] of left) {
+    for (const [sign, line, file] of left) {
+      const text = line.slice(0, MAX_MATCHED);
       let kind;
       if (sign === '+') kind = !COMMENT.test(text) && ADDED_SKIP.test(text) ? 'added skip/only/todo' : null;
       else if (REMOVED_TEST.test(text)) kind = retitled(text, file) ? null : 'removed or changed test';
