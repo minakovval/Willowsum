@@ -754,7 +754,7 @@ export function createDuplicateCandidates(db: ModuleDatabase): DuplicateCandidat
   };
 }
 export type { DuplicateSide, StoredDoubt };
-export type { DuplicateCheck, DuplicatePairSides } from "./application/index.ts";
+export type { DuplicateCheck, DuplicatePairSides, EnteredElsewhere } from "./application/index.ts";
 
 /**
  * IMP-04@PoC FR 1–6 (wave 2 row 43): the transactions of one account in a date window for module duplicate-matching's
