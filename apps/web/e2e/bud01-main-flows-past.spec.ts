@@ -4,7 +4,7 @@ import { World, eur } from "./world.ts";
 /**
  * BUD-01@main-flows FR 3 (AC6, the box in the details) on the real stack at 1280 px: in «Змінити категорію» of a
  * transaction, «Змінити й у N уже розібраних» counts the other transactions of the merchant the run will change, is
- * off until «Запам’ятати» is on, and saving with it changes the past ones «за правилом». A merchant name of 60+
+ * off until ticked, and saving with it (the merchant’s rule, made by itself) changes the past ones «за правилом». A merchant name of 60+
  * characters with one long word; the screenshot of the open dialog goes to `WS_SHOT`.
  */
 const LONG =
@@ -44,7 +44,7 @@ test("BUD-01@main-flows FR 3 e2e: «Змінити й у N уже розібра
       name: /^Змінити й у 3\s+уже розібраних транзакціях «Синтетичний/,
     });
     await expect(past).toBeVisible();
-    await expect(past).toBeDisabled();
+    await expect(past).not.toBeChecked();
     // What the three are: their categories now and, on request, the list; «було → стане» only with the box on.
     const summary = dialog.getByRole("list", { name: "Зараз у них такі категорії:" });
     await expect(summary).toContainText(/Без категорії · 3/);
@@ -58,7 +58,6 @@ test("BUD-01@main-flows FR 3 e2e: «Змінити й у N уже розібра
     await expect(dialog.getByRole("button", { name: "Скасувати" })).toBeInViewport({ ratio: 1 });
     await show.click();
     await p.setViewportSize({ width: 1280, height: 900 });
-    await dialog.getByRole("checkbox", { name: /^Запам’ятати: / }).check();
     await past.check();
     await show.click();
     await expect(rows.first().locator("ins")).toContainText("Продукти");

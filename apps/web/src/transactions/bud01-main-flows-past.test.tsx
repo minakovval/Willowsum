@@ -71,6 +71,19 @@ const run = {
   createdAt: "2026-11-29T10:00:00Z",
 };
 
+/** What the server says it did with the merchant's rule (BUD-14@poc FR 20). */
+const AUTO = {
+  result: "created",
+  ruleId: RULE,
+  change: {
+    version: 1,
+    merchant: "Сільпо",
+    categoryId: FOOD,
+    previousCategoryId: null,
+    previousEnabled: null,
+  },
+};
+
 const cat = (id: string, name: string, kind: string) => ({
   id,
   groupId: "g1",
@@ -101,8 +114,9 @@ function show(data: DetailData, over: Parameters<typeof fakeApi>[0] = {}) {
   const fake = fakeApi({
     [`PUT /v1/transactions/${TX}/category`]: {
       status: 200,
-      body: { transactionId: TX, categoryId: FOOD, source: "manual" },
+      body: { transactionId: TX, categoryId: FOOD, source: "manual", autoRule: AUTO },
     },
+    "GET /v1/category-rules": { status: 200, body: { items: [], hasFileCategories: false } },
     [`GET /v1/transactions/${TX}/merchant`]: {
       status: 200,
       body: {
@@ -167,11 +181,11 @@ const pickFood = async (dialog: HTMLElement) => {
 };
 
 const box = (dialog: HTMLElement) =>
-  within(dialog).getByRole("checkbox", { name: /Змінити й у .*\sуже розібраних/ }) as HTMLInputElement;
-const remember = (dialog: HTMLElement) => within(dialog).getByRole("checkbox", { name: /Запам’ятати/ });
+  within(dialog).getByRole("checkbox", { name: /Змінити й у .*\sуже розібран/ }) as HTMLInputElement;
+const ready = (dialog: HTMLElement) => waitFor(() => expect(box(dialog).disabled).toBe(false));
 
 describe("BUD-01@main-flows FR 3: «Змінити й у N уже розібраних»", () => {
-  it("BUD-01@main-flows FR 3: the box says how many other transactions of the merchant there are (15 match, one is this) and is off until «Запам’ятати» is on", async () => {
+  it("BUD-01@main-flows FR 3: the box says how many other transactions of the merchant there are (15 match, one is this), counted with the condition of the rule, and is off until ticked", async () => {
     const { fake } = show(detail());
     const dialog = await openDialog();
     await pickFood(dialog);
@@ -179,46 +193,55 @@ describe("BUD-01@main-flows FR 3: «Змінити й у N уже розібра
       expect(box(dialog).labels![0]!.textContent).toMatch(/Змінити й у 14\sуже розібраних/),
     );
     expect(sent(fake, "POST", "/v1/category-rules/matches")[0]!.body).toEqual({
-      conditions: [{ field: "merchant", operator: "contains", value: "Сільпо" }],
+      conditions: [{ field: "merchant", operator: "equals", value: "Сільпо" }],
     });
-    expect(box(dialog).disabled).toBe(true);
-    fireEvent.click(remember(dialog));
-    expect(box(dialog).disabled).toBe(false);
+    expect(box(dialog).checked).toBe(false);
     fireEvent.click(box(dialog));
     expect(box(dialog).checked).toBe(true);
-    fireEvent.click(remember(dialog));
-    expect(box(dialog).checked).toBe(false);
   });
 
-  it("BUD-01@main-flows AC6 (box in the details): with «Запам’ятати» and the box on, the category is set on this transaction, the rule is created and applied to the past — in that order", async () => {
+  it("BUD-01@main-flows FR 3: a merchant whose own rule says «містить» — N is counted with that rule's condition", async () => {
+    const conditions = [{ field: "merchant", operator: "contains", value: "Сільпо" }];
+    const { fake } = show(detail(), {
+      "GET /v1/category-rules": {
+        status: 200,
+        body: { items: [{ id: RULE, conditions, accountIds: [], enabled: true }], hasFileCategories: false },
+      },
+    });
+    const dialog = await openDialog();
+    await ready(dialog);
+    expect(sent(fake, "POST", "/v1/category-rules/matches")[0]!.body).toEqual({ conditions });
+  });
+
+  it("BUD-01@main-flows AC6 (box in the details): with the box on, the category is set on this transaction with the merchant's rule, and the rule is applied to the past — in that order", async () => {
     const { fake, reload } = show(detail());
     const dialog = await openDialog();
     await pickFood(dialog);
-    await waitFor(() => expect(box(dialog).labels![0]!.textContent).toMatch(/14/));
-    fireEvent.click(remember(dialog));
+    await ready(dialog);
     fireEvent.click(box(dialog));
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
     await waitFor(() => expect(reload).toHaveBeenCalled());
-    expect(sent(fake, "POST", `/v1/category-rules/${RULE}/apply`)).toHaveLength(1);
+    expect(sent(fake, "PUT", `/v1/transactions/${TX}/category`)[0]!.body).toEqual({
+      categoryId: FOOD,
+      merchantRule: "always",
+    });
     const order = fake.calls
       .map((c) => `${c.method} ${c.path}`)
       .filter((c) => !c.includes("matches") && !c.startsWith("GET"));
-    expect(order).toEqual([
-      `PUT /v1/transactions/${TX}/category`,
-      "POST /v1/category-rules",
-      `POST /v1/category-rules/${RULE}/apply`,
-    ]);
+    expect(order).toEqual([`PUT /v1/transactions/${TX}/category`, `POST /v1/category-rules/${RULE}/apply`]);
   });
 
-  it("BUD-01@main-flows FR 3: «Запам’ятати» without the box does not touch the past — the rule is created, not applied", async () => {
+  it("BUD-01@main-flows FR 3: a save without the box does not touch the past — the rule is made, not applied", async () => {
     const { fake, reload } = show(detail());
     const dialog = await openDialog();
     await pickFood(dialog);
-    await waitFor(() => expect(box(dialog).labels![0]!.textContent).toMatch(/14/));
-    fireEvent.click(remember(dialog));
+    await ready(dialog);
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
     await waitFor(() => expect(reload).toHaveBeenCalled());
-    expect(sent(fake, "POST", "/v1/category-rules")).toHaveLength(1);
+    expect(sent(fake, "PUT", `/v1/transactions/${TX}/category`)[0]!.body).toEqual({
+      categoryId: FOOD,
+      merchantRule: "auto",
+    });
     expect(sent(fake, "POST", `/v1/category-rules/${RULE}/apply`)).toHaveLength(0);
   });
 
@@ -226,8 +249,7 @@ describe("BUD-01@main-flows FR 3: «Змінити й у N уже розібра
     const { fake, reload } = show(detail(), { [`POST /v1/category-rules/${RULE}/apply`]: { status: 500 } });
     const dialog = await openDialog();
     await pickFood(dialog);
-    await waitFor(() => expect(box(dialog).labels![0]!.textContent).toMatch(/14/));
-    fireEvent.click(remember(dialog));
+    await ready(dialog);
     fireEvent.click(box(dialog));
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
     expect(
@@ -236,7 +258,6 @@ describe("BUD-01@main-flows FR 3: «Змінити й у N уже розібра
       ),
     ).toBeTruthy();
     expect(sent(fake, "PUT", `/v1/transactions/${TX}/category`)).toHaveLength(1);
-    expect(sent(fake, "POST", "/v1/category-rules")).toHaveLength(1);
     expect(reload).not.toHaveBeenCalled();
     expect(within(dialog).getByRole("button", { name: "Зберегти" }).getAttribute("aria-disabled")).toBe(
       "true",
@@ -273,7 +294,6 @@ describe("BUD-01@main-flows FR 3: «Змінити й у N уже розібра
     show(detail(), { "POST /v1/category-rules/matches": { status: 500 } });
     const dialog = await openDialog();
     await pickFood(dialog);
-    fireEvent.click(remember(dialog));
     expect(box(dialog).disabled).toBe(true);
     expect(box(dialog).labels![0]!.textContent).toMatch(/…/);
   });
@@ -382,8 +402,7 @@ describe("BUD-01@main-flows FR 3: what the N already sorted transactions are", (
     expect(before.flatMap((li) => [...li.querySelectorAll("ins")])).toHaveLength(0);
     await pickFood(dialog);
     expect(rowsOf(dialog).flatMap((li) => [...li.querySelectorAll("ins")])).toHaveLength(0);
-    await waitFor(() => expect(remember(dialog).hasAttribute("disabled")).toBe(false));
-    fireEvent.click(remember(dialog));
+    await ready(dialog);
     fireEvent.click(box(dialog));
     const after = rowsOf(dialog);
     expect(after[0]!.querySelector("del")!.textContent).toBe("було Дім");
@@ -399,8 +418,7 @@ describe("BUD-01@main-flows FR 3: what the N already sorted transactions are", (
     const dialog = await openDialog();
     await showList(dialog);
     expect(rowsOf(dialog)[0]!.querySelector("ins")).toBeNull();
-    await waitFor(() => expect(remember(dialog).hasAttribute("disabled")).toBe(false));
-    fireEvent.click(remember(dialog));
+    await ready(dialog);
     fireEvent.click(box(dialog));
     expect(rowsOf(dialog)[0]!.querySelector("ins")!.textContent).toBe("стало Дім");
   });
@@ -416,6 +434,18 @@ describe("BUD-01@main-flows FR 3: what the N already sorted transactions are", (
     await showList(dialog);
     expect(rowsOf(dialog)).toHaveLength(100);
     expect(within(dialog).getByText(/Показано 100\sнайновіших із 137/)).toBeTruthy();
+  });
+
+  it.each([
+    [1, /Змінити й у 1\sуже розібраній транзакції «Сільпо»/, "Зараз у неї така категорія:"],
+    [2, /Змінити й у 2\sуже розібраних транзакціях «Сільпо»/, "Зараз у них такі категорії:"],
+    [5, /Змінити й у 5\sуже розібраних транзакціях «Сільпо»/, "Зараз у них такі категорії:"],
+    [21, /Змінити й у 21\sуже розібраній транзакції «Сільпо»/, "Зараз у них такі категорії:"],
+  ])("BUD-01@main-flows FR 3: the words agree with N = %i", async (n, label, now) => {
+    show(detail(), { [MATCHES]: found([[HOME, n]]) });
+    const dialog = await openDialog();
+    expect(await within(dialog).findByRole("checkbox", { name: label })).toBeTruthy();
+    expect(within(dialog).getByRole("list", { name: now })).toBeTruthy();
   });
 
   it("BUD-01@main-flows FR 3: no others — no summary and no list", async () => {

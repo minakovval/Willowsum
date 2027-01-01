@@ -7,8 +7,15 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { formatCompactAmount } from "../amount/compact.ts";
-import { currencySymbolOf, formatMoney, formatPercent, useI18n, type Locale } from "@willowsum/i18n";
+import { formatCompactAmount, formatCompactNumber } from "../amount/compact.ts";
+import {
+  currencySymbolOf,
+  formatMoney,
+  formatNumber,
+  formatPercent,
+  useI18n,
+  type Locale,
+} from "@willowsum/i18n";
 import type { ColorTokenName } from "../tokens/color.ts";
 import { EmptyState } from "../states/EmptyState.tsx";
 import { ErrorState } from "../states/ErrorState.tsx";
@@ -131,6 +138,31 @@ export function shortMoney(
     ? { text: money(locale, value, currency), abbreviated: false }
     : { text: compact, abbreviated: true };
 }
+
+/**
+ * DS-16@poc FR 1, FR 2: a tick of the value axis — with the currency on every tick of a money axis («120 тис. €»,
+ * «500 €»), without it on a per cent axis. A tick position is geometry (a number), shown with no trailing zeros.
+ */
+export function valueTick(locale: Locale, tick: number, currency: string): string {
+  const value = String(Math.round(tick * 100) / 100);
+  if (currency === PERCENT)
+    return formatCompactNumber({ value, locale, axis: true }) ?? formatNumber(locale, value);
+  const symbol = currencySymbolOf(locale, currency);
+  return (
+    formatCompactAmount({ value, currency: symbol, locale, trimZeros: true }) ??
+    formatMoney(locale, value, currency, { digits: value.includes(".") ? 2 : 0 })
+  );
+}
+
+/** Where a tick label starts, past the end of the plot. */
+export const AXIS_LABEL_OFFSET = 8;
+
+/**
+ * The room right of the plot: `least`, or more when a tick label would not fit in it (a long currency sign). The
+ * estimate is widened: Cyrillic letters such as «м» are wider in the font than `labelWidth` counts them.
+ */
+export const axisRoom = (least: number, labels: readonly string[]): number =>
+  Math.max(least, ...labels.map((text) => AXIS_LABEL_OFFSET + Math.ceil(labelWidth(text) * 1.12) + 2));
 
 /** The width of a 12 px label, close to the font's own and never less: jsdom and the first paint measure nothing. */
 export function labelWidth(text: string): number {
