@@ -49,6 +49,7 @@ const row = (name: string, over: Record<string, unknown> = {}) => ({
   mergedFrom: [],
   reissuedOf: [],
   balanceMissing: false,
+  balanceAbsent: false,
   ...over,
 });
 
