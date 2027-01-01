@@ -1150,12 +1150,12 @@ describe("BUD-06@poc FR 12: a period that has not ended", () => {
     const [income, total] = running("Дохід");
     expect(income).toContain("триває");
     expect(total).toBe("триває");
-    expect(running(NAMES[C.cafe])[0]).toContain("триває");
-    expect(running(NAMES[C.cafe])[1]).toBe("триває");
-    expect(running(NAMES[C.food]).join()).not.toContain("триває");
-    expect(running(NAMES[C.food])[1]).toContain("▲");
-    expect(running(NAMES[C.fuel]).join()).not.toContain("триває");
-    expect(running(NAMES[C.fuel])[1]).toBe("–");
+    expect(running(NAMES[C.cafe]!)[0]).toContain("триває");
+    expect(running(NAMES[C.cafe]!)[1]).toBe("триває");
+    expect(running(NAMES[C.food]!).join()).not.toContain("триває");
+    expect(running(NAMES[C.food]!)[1]).toContain("▲");
+    expect(running(NAMES[C.fuel]!).join()).not.toContain("триває");
+    expect(running(NAMES[C.fuel]!)[1]).toBe("–");
   });
 
   it("BUD-06@poc FR 12: a long period heading wraps and ends where its amounts end", () => {

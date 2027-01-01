@@ -483,7 +483,7 @@ describe("FLW-10@poc AC2 — «Завантажити файл помилок» 
         historyFile(`00000000-0000-4000-8000-0000000000${String(i + 10)}`, `fail-${i + 1}.csv`, 1),
       );
       const answer = history(1, 1);
-      const body = answer.body as { items: { files: unknown[] }[] };
+      const { body } = answer as { body: { items: { files: unknown[] }[] } };
       body.items[0]!.files = files;
       const { client } = api({ "GET /v1/import/history": () => answer });
       renderAt(at, client);
