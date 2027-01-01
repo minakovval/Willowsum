@@ -9,7 +9,7 @@ import { PARSE_ENGINE_VERSION } from "./index.ts";
  * the import records. When this fails: raise `PARSE_ENGINE_VERSION` and pin the new hash under it.
  */
 const PINNED: Readonly<Record<string, string>> = {
-  "27": "4a30dec0d439115b0af680c1f836b057b0fa6546672b8a09d08ed8e786a676f2",
+  "28": "4a30dec0d439115b0af680c1f836b057b0fa6546672b8a09d08ed8e786a676f2",
 };
 
 const text = (lines: readonly string[]) => Buffer.from(lines.join("\r\n") + "\r\n", "utf8");
