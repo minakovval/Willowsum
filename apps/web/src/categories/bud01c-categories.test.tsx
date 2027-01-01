@@ -152,11 +152,11 @@ describe("BUD-01@poc S-196 «Категорії»", () => {
     );
     await screen.findByText("Оренда");
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => plain(h.textContent))).toEqual([
-      "Житло· 3 · витрата",
-      "Харчування· 4 · витрата",
-      "Відпочинок· 0 · витрата",
-      "Дохід від роботи· 1 · дохід",
-      "Службові· 2 · службова",
+      "Житло· 3 категорії · витрата",
+      "Харчування· 4 категорії · витрата",
+      "Відпочинок· 0 категорій · витрата",
+      "Дохід від роботи· 1 категорія · дохід",
+      "Службові· 2 категорії · службова",
     ]);
     expect(screen.getByRole("button", { name: "Нова група" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Нова категорія" })).toBeTruthy();
@@ -605,10 +605,12 @@ describe("BUD-01@poc S-196 «Категорії»", () => {
     expect(within(row("Сад")).queryByText("приховано")).toBeNull();
   });
 
-  it("S-196 opens from «Налаштування»: «Налаштування» leads to «Категорії» from «Модулі»", () => {
+  it("S-196 opens from «Налаштування»: «Налаштування» leads to «Категорії» from its card", () => {
     const { client } = api();
     renderAt("#/settings", client);
-    const link = within(screen.getByRole("main")).getByRole("link", { name: /Налаштувати — Категорії/ });
+    const link = within(screen.getByRole("main")).getByRole("link", {
+      name: /Налаштувати — Групи й категорії/,
+    });
     expect(link.getAttribute("href")).toBe(PATH);
   });
 });

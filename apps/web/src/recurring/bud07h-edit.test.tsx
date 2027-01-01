@@ -448,7 +448,7 @@ describe("BUD-07@poc FR 23: «Змінити платіж»", () => {
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
       "Змінити",
       "Позначити скасованим",
-      "Залишити",
+      "Залишити в регулярних",
     ]);
   });
 

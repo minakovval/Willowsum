@@ -301,7 +301,7 @@ function RulesBody({
             <a className="ws-button rules-suggestions" href={hrefFor(childPath("ruleSuggestions"))}>
               {pending !== null && pending > 0
                 ? t("rules.suggestions.link", { count: pending })
-                : t("suggestions.crumb")}
+                : t("rules.suggestions.learn")}
             </a>
             <Button label={t("rules.applyUncategorized")} onClick={() => void applyUncategorized()} />
             {noRules ? null : (
