@@ -14,12 +14,11 @@ function value(file: string, selector: string, property: string): string | undef
 }
 
 describe("UX guide: small gaps", () => {
-  it("GRID-00@poc: the step between cards of «Тренд», «Грошовий потік» and «Налаштування» is the grid gutter (#2736)", () => {
+  it("GRID-00@poc: the step between cards of «Тренд» and «Грошовий потік» is the grid gutter (#2736)", () => {
     for (const [file, selector] of [
       ["./planning/trend/trend.css", ".trend"],
       ["./planning/flow/flow.css", ".flow-body"],
       ["./planning/flow/flow.css", ".flow-main"],
-      ["./settings/settings.css", ".settings-form"],
     ] as const)
       expect(value(file, selector, "gap"), selector).toBe("var(--ws-gutter)");
   });
@@ -30,7 +29,11 @@ describe("UX guide: small gaps", () => {
     expect(value(file, ".trend-card .ws-dtable-frame", "overflow")).toBeUndefined();
   });
 
-  it("GRID-00@poc: the step between cards of every tab of «Борги» is the grid gutter (#2736)", () => {
+  it("GRID-00@poc: the step between cards of «Налаштування» is the 24 px gutter as a space token, as in its layout (#2736)", () => {
+    expect(value("./settings/settings.css", ".settings-form", "gap")).toBe("var(--ws-space-5)");
+  });
+
+  it("GRID-00@poc: the step between cards of every tab of «Борги» is the 24 px gutter as a space token, which the U1 check can swap (#2736)", () => {
     for (const [file, selector] of [
       [
         "./app.css",
@@ -42,8 +45,8 @@ describe("UX guide: small gaps", () => {
       ],
       ["./debts/debts.css", ".debts-payoff"],
     ] as const)
-      expect(value(file, selector, "margin-block-end"), selector).toBe("var(--ws-gutter)");
-    expect(value("./debts/debts.css", ".debts-plan-grid", "gap")).toBe("var(--ws-gutter)");
+      expect(value(file, selector, "margin-block-end"), selector).toBe("var(--ws-space-5)");
+    expect(value("./debts/debts.css", ".debts-plan-grid", "gap")).toBe("var(--ws-space-5)");
   });
 
   it("the title of the chart «Залишок боргу» stands a grid step above what is under it (#2736)", () => {

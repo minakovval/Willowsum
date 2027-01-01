@@ -68,7 +68,7 @@
 .settings-form {
   display: grid;
   align-content: start;
-  gap: var(--ws-gutter);
+  gap: var(--ws-space-5);
 }
 
 /* GRID-00 FR 12. The selector stays as on main: tools/ui-guards/baseline.json knows this px value by it. */

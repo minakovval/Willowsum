@@ -6,7 +6,7 @@
 .debts-prompt,
 .debts-calc-error,
 .debts-outcome {
-  margin-block-end: var(--ws-gutter);
+  margin-block-end: var(--ws-space-5);
 }
 
 .debts-pick {
@@ -179,7 +179,7 @@
 .debts-plan-grid {
   display: grid;
   grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-  gap: var(--ws-gutter);
+  gap: var(--ws-space-5);
   align-items: start;
 }
 
@@ -263,7 +263,7 @@
 .debts-payoff {
   --debts-name: 11rem;
   --debts-gap: var(--ws-space-4);
-  margin-block-end: var(--ws-gutter);
+  margin-block-end: var(--ws-space-5);
   container-type: inline-size;
 }
 

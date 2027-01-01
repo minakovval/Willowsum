@@ -83,7 +83,7 @@ button.app-quiet-link {
 .debts-remaining,
 .debts-table,
 .debts-warning {
-  margin-block-end: var(--ws-gutter);
+  margin-block-end: var(--ws-space-5);
 }
 
 .debts-summary dl {
