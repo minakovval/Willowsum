@@ -1679,8 +1679,11 @@ describe("IMP-08@main-flows AC29: «Рахунки» is passed when the one acco
     expect(screen.getByText("Крок 2: Рахунки — заповнено")).toBeTruthy();
   });
 
-  it("IMP-08@main-flows AC29: a card that is not in the space, or two accounts, leave «Рахунки» to the person", async () => {
-    const { client, of } = draft([accountRow({ name: "··5555" })]);
+  it("IMP-08@main-flows AC29: two accounts leave «Рахунки» to the person", async () => {
+    const { client, of } = draft([
+      accountRow({ name: "··5555" }),
+      accountRow({ name: "··7777", parts: [{ fileId: F1, key: "a1" }] }),
+    ]);
     renderAt(`#/import/${BATCH}`, client);
     await screen.findByText("a.csv");
     const next = await screen.findByText("Далі: рахунки");

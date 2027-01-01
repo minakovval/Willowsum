@@ -65,6 +65,6 @@ export function useAccountsPassed(batchId: string | null, enabled: boolean): boo
  * `false` too while the server refuses the apply or no file is read: «Перевірка» then says why (FR 13).
  */
 export function useReviewQuiet(batchId: string): boolean {
-  const { view, questions } = useQuestionsStep(batchId);
+  const { view, questions } = useQuestionsStep(batchId, true);
   return view.kind === "ready" && view.compared.length > 0 && view.readiness.ready && questions.length === 0;
 }

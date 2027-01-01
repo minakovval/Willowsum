@@ -86,6 +86,15 @@ export async function upload(page: Page, name: string, file: Buffer, account?: s
   if (account === undefined)
     await expect(page.getByText("визначено автоматично")).toBeVisible({ timeout: 25_000 });
   await leaveFiles(page);
+  // IMP-08@main-flows FR 6: one account with a known currency and no similar account skips «Рахунки»; a person whose
+  // account it is opens the step from «Перевірка» with «Змінити».
+  if (account !== undefined) {
+    await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/(accounts|review)$/, { timeout: 25_000 });
+    if (page.url().endsWith("/review")) {
+      await questionsLoaded(page);
+      await page.getByRole("link", { name: "Змінити: рахунок" }).click();
+    }
+  }
   await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
   // IMP-08@main-flows FR 3, FR 7: «Файли» asks no account; a file that names none is bound on «Рахунки».
   if (account !== undefined) await chooseExisting(page, account);
@@ -110,9 +119,14 @@ export async function uploadKnown(page: Page, name: string, file: Buffer): Promi
   await questionsLoaded(page);
 }
 
-/** G16: the step «Перевірка» is loaded when its heading («N питань перед записом» or «Питань немає») shows. */
+/**
+ * G16: the step «Перевірка» is loaded when its heading («N питань перед записом», «Питань немає», or «Усе готово до
+ * запису» when «Рахунки» is skipped) shows.
+ */
 export async function questionsLoaded(page: Page): Promise<void> {
-  await expect(page.getByRole("heading", { level: 2, name: /перед записом|Питань немає/ })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { level: 2, name: /перед записом|Питань немає|Усе готово до запису/ }),
+  ).toBeVisible({
     timeout: 25_000,
   });
 }
