@@ -16,7 +16,7 @@ const LOCK_FALLBACK_S = 15 * 60;
  * dialog with the current password (first field) and the new one, no repeat and no second window. The new password
  * is checked here first (at least 12 characters, the explanation under the field; the server checks again). Both go in
  * the one `POST /v1/profile/password`; no step-up confirmation is involved and none replaces the current password.
- * - A wrong current password (403 `STEP_UP_PASSWORD_INVALID`): the general «Пароль неправильний» under that field, no
+ * - A wrong current password (403 `STEP_UP_PASSWORD_INVALID`): the general «Пароль не підійшов…» under that field, no
  *   hint and no count; the field is cleared, the new password stays.
  * - The lockout (429 `SIGN_IN_LOCKED`): «Вхід тимчасово заблоковано. Спробуйте через N хв»; only «Закрити» stays (the
  *   server may have ended the session).

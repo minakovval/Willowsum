@@ -8,7 +8,7 @@ import { findContrastProblems } from "./contrast.ts";
  * it from `supportedMinimums` for today. The unsupported browser is a faked Firefox (it joins in PoC v2).
  */
 const FIREFOX = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:155.0) Gecko/20100101 Firefox/155.0";
-const notice = "Цей браузер не підтримується.";
+const notice = "Цей браузер не підтримується";
 const minimum = supportedMinimums(new Date());
 const CHROME_AT_MINIMUM = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${minimum.chromium}.0.0.0 Safari/537.36`;
 const SAFARI_AT_MINIMUM = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${minimum.safari} Safari/605.1.15`;
@@ -60,7 +60,7 @@ test.describe("NFR-07@poc EC1: unsupported browser", () => {
 
     await signUp(page, who);
     await page.goto(await stack.confirmationLink(who.email));
-    await expect(h1(page)).toHaveText("Email підтверджено");
+    await expect(h1(page)).toHaveText("Пошту підтверджено");
     await signIn(page, who.email, who.password);
     await expect(page).toHaveURL(/#\/money\/transactions$/);
     expect((await page.request.get("/v1/session")).status()).toBe(200);

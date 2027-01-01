@@ -16,7 +16,7 @@ describe("sec probes PR359", () => {
       "GET /v1/space": { status: 200, body: SPACE },
     });
     renderAt("#/login", client);
-    fireEvent.change(screen.getByRole("textbox", { name: /^Email/ }), { target: { value: "a@example.com" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /^Пошта/ }), { target: { value: "a@example.com" } });
     fireEvent.change(screen.getByLabelText(/^Пароль/, { selector: "input" }), {
       target: { value: "pw pw pw pw" },
     });
@@ -72,7 +72,7 @@ describe("sec probes PR359", () => {
     await waitFor(() => expect(within(header()).getByText("Space A")).toBeTruthy());
     window.location.hash = "#/login";
     await screen.findByRole("button", { name: /^Увійти/ });
-    fireEvent.change(screen.getByRole("textbox", { name: /^Email/ }), { target: { value: "b@example.com" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /^Пошта/ }), { target: { value: "b@example.com" } });
     fireEvent.change(screen.getByLabelText(/^Пароль/, { selector: "input" }), {
       target: { value: "pw pw pw pw" },
     });
@@ -101,7 +101,7 @@ describe("sec probes PR359", () => {
     await waitFor(() => expect(gets).toBe(1));
     window.location.hash = "#/login";
     await screen.findByRole("button", { name: /^Увійти/ });
-    fireEvent.change(screen.getByRole("textbox", { name: /^Email/ }), { target: { value: "b@example.com" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /^Пошта/ }), { target: { value: "b@example.com" } });
     fireEvent.change(screen.getByLabelText(/^Пароль/, { selector: "input" }), {
       target: { value: "pw pw pw pw" },
     });

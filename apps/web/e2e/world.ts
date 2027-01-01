@@ -84,7 +84,7 @@ export class World {
     };
     await signUp(page, who);
     await page.goto(await confirmationLinkFor(databaseUrl, who.email, baseUrl));
-    await expect(h1(page)).toHaveText("Email підтверджено");
+    await expect(h1(page)).toHaveText("Пошту підтверджено");
     await signIn(page, who.email, who.password);
     // UX-09@main-flows FR 1: a space with no transaction starts at «Транзакції». The scenarios seed their data after
     // this and open their own pages; leaving the empty list behind keeps a same-address visit from showing it stale.

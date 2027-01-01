@@ -7,7 +7,7 @@ import { fakeApi, plain, problem, renderAt, resetAuthState, TOKEN, type Reply } 
  * PocResetPasswordNew): where «Забули пароль?» and the letters of the reset and of «Це був не я» lead.
  */
 const REQUESTED: Reply = { status: 200, body: { status: "requested" } };
-const email = () => screen.getByRole("textbox", { name: /^Email/ }) as HTMLInputElement;
+const email = () => screen.getByRole("textbox", { name: /^Пошта/ }) as HTMLInputElement;
 const newPassword = () => screen.getByLabelText(/^Новий пароль/, { selector: "input" }) as HTMLInputElement;
 
 beforeEach(() => {
@@ -53,7 +53,7 @@ describe("ACC-01@poc S-007 password reset", () => {
     fireEvent.change(email(), { target: { value: "olena" } });
     fireEvent.click(screen.getByRole("button", { name: "Надіслати посилання" }));
     expect(email().getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByText(/Введіть email у форматі/)).toBeTruthy();
+    expect(screen.getByText(/Введіть пошту у форматі/)).toBeTruthy();
     expect(calls).toEqual([]);
   });
 
@@ -70,7 +70,7 @@ describe("ACC-01@poc S-007 password reset", () => {
       "false",
     );
     expect(newPassword().getAttribute("autocomplete")).toBe("new-password");
-    expect(screen.getByText("Після зміни пароля всі сесії буде завершено.")).toBeTruthy();
+    expect(screen.getByText("Після зміни пароля всі сесії буде завершено")).toBeTruthy();
 
     fireEvent.change(newPassword(), { target: { value: "short" } });
     expect(screen.getByText(/Пароль має бути не коротшим за 12 символів/)).toBeTruthy();
@@ -86,10 +86,10 @@ describe("ACC-01@poc S-007 password reset", () => {
     expect(screen.getByRole("link", { name: "Увійти" }).getAttribute("href")).toBe("#/login");
   });
 
-  it("ACC-01@poc FR 10: a used, replaced or old link — «Посилання недійсне» and a way to ask for a new one", async () => {
+  it("ACC-01@poc FR 10: a used, replaced or old link — «Посилання не працює» and a way to ask for a new one", async () => {
     const { client } = fakeApi({ "POST /v1/password-resets/check": problem(410, "RESET_LINK_INVALID") });
     renderAt(`#/password/reset?token=${TOKEN}`, client);
-    expect(await screen.findByRole("heading", { level: 1, name: "Посилання недійсне" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Посилання не працює" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Попросити нове посилання" }));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Відновлення пароля");
   });

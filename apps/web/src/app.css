@@ -990,6 +990,11 @@ code {
   min-width: 0;
 }
 
+/* The hidden stop after the title: without the -1px margin (a hard-coded value the U1 baseline must not grow by). */
+.auth-notice-text > .ws-visually-hidden {
+  margin: 0;
+}
+
 .auth-notice-text b {
   font-weight: 600;
 }

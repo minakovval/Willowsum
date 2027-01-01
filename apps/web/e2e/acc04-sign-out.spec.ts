@@ -17,7 +17,7 @@ test("ACC-04@poc AC3: «Вийти» from the profile menu ends the session on t
   const who = stack.person();
   await signUp(page, who);
   await page.goto(await stack.confirmationLink(who.email));
-  await expect(h1(page)).toHaveText("Email підтверджено");
+  await expect(h1(page)).toHaveText("Пошту підтверджено");
   await signIn(page, who.email, who.password);
   await expect(page).toHaveURL(/#\/money\/transactions$/);
   const header = page.getByRole("banner");
@@ -110,7 +110,7 @@ test("ACC-04@poc FR 1: a reload while the session refresh is in flight does not 
   const who = stack.person();
   await signUp(page, who);
   await page.goto(await stack.confirmationLink(who.email));
-  await expect(h1(page)).toHaveText("Email підтверджено");
+  await expect(h1(page)).toHaveText("Пошту підтверджено");
 
   const proxy = await holdingProxy(baseURL!);
   try {

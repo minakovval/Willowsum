@@ -12,7 +12,7 @@ test("ACC-07@accounts AC1, AC2, AC3, AC10: block, word, step-up, then «трив
   const who = stack.person();
   await signUp(page, who);
   await page.goto(await stack.confirmationLink(who.email));
-  await expect(h1(page)).toHaveText("Email підтверджено");
+  await expect(h1(page)).toHaveText("Пошту підтверджено");
   await signIn(page, who.email, who.password);
   await expect(page).toHaveURL(/#\/money\/transactions$/);
   await page.goto("/#/settings");
@@ -52,7 +52,7 @@ test("ACC-07@accounts AC1, AC7, FR 7: block, long error in the dialog, «три�
   const who = stack.person();
   await signUp(page, who);
   await page.goto(await stack.confirmationLink(who.email));
-  await expect(h1(page)).toHaveText("Email підтверджено");
+  await expect(h1(page)).toHaveText("Пошту підтверджено");
   await signIn(page, who.email, who.password);
   await expect(page).toHaveURL(/#\/money\/transactions$/);
   const WHEN = "2026-12-07T10:00:00.000Z";

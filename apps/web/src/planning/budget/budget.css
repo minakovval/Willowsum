@@ -1027,6 +1027,12 @@
 }
 
 .bud-skel-table td {
+  padding-block: var(--ws-space-5);
+}
+
+/* The real rows are taller than a line of text: the page must not jump when the figures arrive. */
+.bud-skel-figures {
+  gap: var(--ws-space-5);
   padding-block: var(--ws-space-3);
 }
 
