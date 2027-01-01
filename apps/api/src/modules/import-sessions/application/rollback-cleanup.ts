@@ -52,6 +52,12 @@ export interface OpeningBalancesTx {
     rows: readonly { readonly accountId: string; readonly currency: string; readonly after: string | null }[],
     at: Date,
   ): Promise<void>;
+  /** The figure the batch's step is about to set (issue #2687): it takes the place of the one recorded at the apply. */
+  replaceOpeningAfter(
+    batchId: string,
+    row: { readonly accountId: string; readonly currency: string; readonly after: string | null },
+    at: Date,
+  ): Promise<void>;
   openingsBefore(batchId: string): Promise<readonly OpeningBefore[]>;
 }
 

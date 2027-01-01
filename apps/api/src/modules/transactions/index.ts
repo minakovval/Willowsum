@@ -55,6 +55,7 @@ import {
   importBatchTransactions,
   importNewest,
   importWritten,
+  importWalletTotal,
   type ImportedListed,
   type ImportedNewestQuery,
   type ImportedWritten,
@@ -981,6 +982,21 @@ export interface ImportedTransactions {
     ignoring: readonly string[],
   ): Promise<ReadonlySet<string>>;
   /**
+   * IMP-08@main-flows FR 8 (issue #2687): the sum of the account's operations in the currency that move its balance,
+   * dated up to `day` — those of the batch and those recorded more than `ageMs` ago, so not what was entered since the
+   * batch was applied. A decimal string. Read only.
+   */
+  walletTotal(
+    householdId: string,
+    query: {
+      readonly accountId: string;
+      readonly currency: string;
+      readonly batchId: string;
+      readonly day: string;
+      readonly ageMs: number;
+    },
+  ): Promise<string>;
+  /**
    * The rollbacks recorded in `[since, before)` (at most `ROLLBACK_RECOVERY_LISTED`, earliest first), for module
    * import-sessions' recovery of a request that ended before it marked its batch. Read only.
    */
@@ -1115,6 +1131,8 @@ export function createImportedTransactions(
         );
       return result;
     },
+    walletTotal: (householdId, query) =>
+      db.inHousehold(householdId, (q) => importWalletTotal(q, householdId, query)),
     settle: (householdId, input) =>
       db.inHousehold(householdId, (q) =>
         settleImport({ now: () => new Date(ports.now()) }, importWriteTx(q), householdId, input),

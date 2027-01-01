@@ -6,9 +6,10 @@ const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
 
 describe("C11 part 2c: the composition root", () => {
   it("C11 part 2c: the worker's snapshots get the loans' carried interest the live summary gets", () => {
-    // The last argument is the directory of the places base (BUD-14@main-flows FR 11).
+    // After it: the directory of the places base (BUD-14@main-flows FR 11) and the accounts the worker sets an import's
+    // opening balance in (IMP-08@main-flows FR 8).
     expect(main).toMatch(
-      /\.\.\.workerQueues\([\s\S]*?importedAccounts,\s+loanInterest,\s+config\.placesDir,\s+\),/,
+      /\.\.\.workerQueues\([\s\S]*?importedAccounts,\s+loanInterest,\s+config\.placesDir,\s+\{\s+\.\.\.createFileAccountCreation\([^;]*?openingBalanceOf: importedAccounts\.openingBalanceOf,\s+\},\s+\),/,
     );
   });
 

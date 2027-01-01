@@ -38,6 +38,7 @@ function world(states: Record<string, string>, nowMs: number) {
   }[] = [];
   let current = "";
   const tx = {
+    cancelOpeningSteps: async () => undefined,
     lockBatch: async (id: string) => (id in states ? ((current = id), { id, state: states[id] }) : null),
     rollbackOf: async (id: string) => stored.get(id) ?? null,
     application: async () => ({ appliedAt: APPLIED, inProgress: false }),
