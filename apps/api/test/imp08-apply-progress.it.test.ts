@@ -14,7 +14,7 @@ import { createImportRecipesReader } from "../src/modules/import-recipes/index.t
 import { applicationsTx } from "../src/modules/import-sessions/adapters/db/applications.ts";
 import { createImportSessionsWorkerQueue } from "../src/modules/import-sessions/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
-import { createImportedTransactions } from "../src/modules/transactions/index.ts";
+import { createImportCandidates, createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { leakText } from "./leak-text.ts";
@@ -184,6 +184,7 @@ beforeAll(async () => {
     importSessions: testParts(db, { clock, audit }).importSessions({
       files,
       parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+      preview: { candidates: createImportCandidates(db.databases.for("transactions")) },
       apply: {
         transactions: createImportedTransactions(db.databases.for("transactions"), {
           accounts,
@@ -529,5 +530,61 @@ describe("IMP-08@main-flows FR 13: «Зупинити» the running write", () =
     });
     expect(res.statusCode, res.body).toBe(409);
     expect(await rowsWritten(space.householdId)).toBe(0);
+  });
+});
+
+describe("IMP-08@main-flows FR 6: the count of what «Застосувати» will write", () => {
+  const preview = async (space: Space, batchId: string, fileId: string) => {
+    const res = await call(space, "GET", `/v1/import/batches/${batchId}/files/${fileId}/duplicates`);
+    expect(res.statusCode, res.body).toBe(200);
+    return res.json() as { toWrite: { accountId: string; rows: number }[] | null };
+  };
+
+  it("IMP-08@main-flows FR 6: new rows are counted, rows the account already has are not — the same number the apply writes", async () => {
+    const space = await newSpace();
+    const first = await parsedBatch(space, [
+      {
+        name: "a.csv",
+        bytes: statement([
+          ["01.11.2026", "Кава"],
+          ["02.11.2026", "Хліб"],
+        ]),
+      },
+    ]);
+    const applied = await call(space, "POST", `/v1/import/batches/${first.batchId}/apply`, {});
+    expect(applied.statusCode, applied.body).toBe(200);
+    await work(space.householdId);
+
+    const second = await parsedBatch(space, [
+      {
+        name: "b.csv",
+        bytes: statement([
+          ["01.11.2026", "Кава"],
+          ["02.11.2026", "Хліб"],
+          ["03.11.2026", "Сир"],
+          ["04.11.2026", "Чай"],
+          ["05.11.2026", "Молоко"],
+        ]),
+      },
+    ]);
+    const said = await preview(space, second.batchId, second.fileIds[0]!);
+    expect(said.toWrite).toEqual([{ accountId: space.eur, rows: 3 }]);
+
+    const before = await rowsWritten(space.householdId);
+    const res = await call(space, "POST", `/v1/import/batches/${second.batchId}/apply`, {});
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await rowsWritten(space.householdId)) - before).toBe(3);
+  });
+
+  it("IMP-08@main-flows FR 6: a file that follows another one of the same account has no count yet", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [
+      { name: "a.csv", bytes: statement([["01.11.2026", "Кава"]]) },
+      { name: "b.csv", bytes: statement([["02.11.2026", "Хліб"]]) },
+    ]);
+    expect((await preview(space, batch.batchId, batch.fileIds[0]!)).toWrite).toEqual([
+      { accountId: space.eur, rows: 1 },
+    ]);
+    expect((await preview(space, batch.batchId, batch.fileIds[1]!)).toWrite).toBeNull();
   });
 });

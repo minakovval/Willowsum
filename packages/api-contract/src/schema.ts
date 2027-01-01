@@ -25486,6 +25486,11 @@ export interface operations {
                         }[];
                         /** @description Cursor of the next page; null on the last page. */
                         nextCursor: string | null;
+                        toWrite: {
+                            /** Format: uuid */
+                            accountId: string;
+                            rows: number;
+                        }[] | null;
                     };
                 };
             };

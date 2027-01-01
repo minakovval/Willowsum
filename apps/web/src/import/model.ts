@@ -234,3 +234,19 @@ export const transactionsText = (t: Translate, locale: string, count: number): s
   const form = rule === "one" || rule === "few" || rule === "many" ? rule : "other";
   return t(`import.card.tx.${form}` as MessageKey, { count });
 };
+
+/** IMP-08@main-flows FR 6: «Буде записано 7 транзакцій у 2 рахунках…», before «Застосувати». */
+export const willAddText = (
+  t: Translate,
+  locale: string,
+  add: { readonly rows: number; readonly accounts: number },
+): string => {
+  const form = (count: number) => {
+    const rule = new Intl.PluralRules(locale === "uk" ? "uk-UA" : "en-GB").select(count);
+    return rule === "one" || rule === "few" || rule === "many" ? rule : "other";
+  };
+  return t("importQ.willAdd", {
+    rows: t(`importQ.willAdd.rows.${form(add.rows)}` as MessageKey, { count: add.rows }),
+    accounts: t(`importQ.willAdd.accounts.${form(add.accounts)}` as MessageKey, { count: add.accounts }),
+  });
+};
