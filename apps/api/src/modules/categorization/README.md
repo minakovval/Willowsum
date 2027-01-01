@@ -50,9 +50,10 @@ name-suggestion-index, BSD-3-Clause, `docs/legal/third-party-licences.md`), ру
 `domain/known-shops-hand.ts` — лише блокування (маркетплейси, універсальні магазини, магазини застосунків). API нічого не
 завантажує.
 
-BUD-14@main-flows FR 11, AC19–AC23 (база закладів світу, останнє джерело перед «Без категорії», «за словником»): порт
+BUD-14@main-flows FR 11, AC19–AC27 (база закладів світу, останнє джерело перед «Без категорії», «за словником»): порт
 `PlacesPort.find(name, countries, cells?)` (`application/places.ts`), читач з диска `adapters/places.ts` (двійковий пошук;
-брак чи пошкодження файлу — «не відомо», без помилки), правила — `domain/places.ts`: країни лише з валюти операції, названої випискою,
+брак чи пошкодження файлу — «не відомо», без помилки), правила — `domain/places.ts` і `domain/purchase-place.ts`: місто з тексту, інакше із сусідніх витрат рахунку
+(`TransactionRuleInputs.around`), міста — `adapters/cities.json` (`PlacesPort.cities`); без міста — країни валюти операції;
 одна названа категорія в усіх записах, без загальних слів, переказів за MCC і назв, за які відповідають довідник, MCC чи категорія банку. Тека —
 `categorizationRulePorts({ placesDir })`, з `WS_PLACES_DIR`; без неї джерела немає. Файли готує й завантажує
 [`tools/places`](../../../../../tools/places/README.md).

@@ -161,3 +161,49 @@ export async function ruleCandidates(
   );
   return { items: rows.slice(0, limit).map(input), more: rows.length > limit };
 }
+
+/** BUD-14@main-flows FR 11: what says where an expense was made. */
+export type NearbyExpense = Pick<
+  RuleInput,
+  "date" | "amount" | "currency" | "originalCurrency" | "counterparty" | "bankDescription" | "mcc"
+>;
+
+/**
+ * BUD-14@main-flows FR 11: for each of `rows`, by its id, the other imported expenses of its account (shown, no side of a
+ * transfer, merged into none) within `days` of its date, at most `limit` before the row and `limit` after it, by
+ * (date, id). One query for all the rows; the planner reads each side through `transactions_by_date` (household, date),
+ * filtering by the account. A row without neighbours is absent.
+ */
+export async function expensesAround(
+  q: ModuleQueryRunner,
+  householdId: string,
+  rows: readonly { readonly id: string; readonly accountId: string; readonly date: string }[],
+  days: number,
+  limit: number,
+): Promise<ReadonlyMap<string, readonly NearbyExpense[]>> {
+  const side = (from: string, to: string, compare: "<" | ">", order: "ASC" | "DESC") =>
+    `(SELECT to_char(occurred_on, 'YYYY-MM-DD') AS date, amount::text AS amount, currency,
+             original_currency AS "originalCurrency", counterparty, bank_description AS "bankDescription", mcc
+        FROM transactions
+       WHERE household_id = $1 AND account_id = a.account_id AND occurred_on BETWEEN ${from} AND ${to}
+         AND (occurred_on, id) ${compare} (a.day, a.id)
+         AND source = 'imported' AND amount < 0 AND NOT hidden AND NOT is_transfer AND merged_into IS NULL
+       ORDER BY occurred_on ${order}, id ${order}
+       LIMIT $6)`;
+  const around = new Map<string, NearbyExpense[]>();
+  if (rows.length === 0) return around;
+  const found = await q.query<NearbyExpense & { at: string }>(
+    `SELECT a.id AS at, n.*
+       FROM unnest($2::uuid[], $3::uuid[], $4::date[]) AS a(id, account_id, day)
+      CROSS JOIN LATERAL (${side("a.day - $5::int", "a.day", "<", "DESC")}
+      UNION ALL
+      ${side("a.day", "a.day + $5::int", ">", "ASC")}) AS n`,
+    [householdId, rows.map((r) => r.id), rows.map((r) => r.accountId), rows.map((r) => r.date), days, limit],
+  );
+  for (const { at, ...expense } of found.rows) {
+    const list = around.get(at);
+    if (list) list.push(expense);
+    else around.set(at, [expense]);
+  }
+  return around;
+}

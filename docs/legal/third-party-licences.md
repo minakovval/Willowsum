@@ -39,7 +39,7 @@
 
 Разом із файлами бази поширюються [`places-base-NOTICE.txt`](places-base-NOTICE.txt) (NOTICE Foursquare, повідомлення про
 зміни, текст CDLA-Permissive-2.0) і повний текст [`Apache-2.0.txt`](Apache-2.0.txt): `tools/places publish` додає обидва
-в кожен реліз. Застосунок читає базу лише з диска; показ цієї атрибуції в самому застосунку ще не зроблено (PR 3).
+в кожен реліз. Застосунок читає базу лише з диска; атрибуцію показує «Про застосунок».
 
 Міста (`categorization/adapters/cities.json`, у репозиторії й образі API): GeoNames `cities15000`, дамп 2026-12-31,
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), атрибуція «GeoNames», geonames.org; дані змінені (див.

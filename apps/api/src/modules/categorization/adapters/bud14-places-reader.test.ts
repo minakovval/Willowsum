@@ -1,3 +1,4 @@
+import type * as NodeFs from "node:fs/promises";
 import {
   mkdirSync,
   mkdtempSync,
@@ -10,8 +11,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { writePlacesBase } from "../../../../test/places-base.ts";
+import { shopKey } from "../domain/known-shop-key.ts";
 import { placesReader } from "./places.ts";
 
 /** BUD-14@main-flows FR 11: the reader of the base of places over files written by `tools/places`. Synthetic data. */
@@ -61,6 +63,32 @@ describe("BUD-14@main-flows AC19: every place of exactly this name in the countr
   });
 });
 
+describe("BUD-14@main-flows AC26: the cities built into the product", () => {
+  it("are read once, folded as the base's names, with the country, the cell and the people of each", async () => {
+    const cities = await reader.cities();
+    expect(await reader.cities()).toBe(cities);
+    expect(cities("madrid").find((city) => city.country === "ES")).toMatchObject({
+      cell: 1304 * 3600 + 1762,
+    });
+    for (const name of ["Київ", "Киев", "Kyiv", "Львів", "Умань"])
+      expect(
+        cities(shopKey(name)).map((city) => city.country),
+        name,
+      ).toContain("UA");
+    expect(cities("valencia").length).toBeGreaterThan(1);
+    expect(cities("zielony koszyk")).toEqual([]);
+  });
+
+  it("every name in the file is folded as shopKey folds a bank's text now, so the look-up can find it", () => {
+    const { countries } = JSON.parse(readFileSync(new URL("./cities.json", import.meta.url), "utf8")) as {
+      countries: Record<string, [string, number, number][]>;
+    };
+    const names = Object.values(countries).flatMap((cities) => cities.flatMap(([list]) => list.split("|")));
+    expect(names.length).toBeGreaterThan(30_000);
+    expect(names.filter((name) => shopKey(name) !== name)).toEqual([]);
+  });
+});
+
 describe("BUD-14@main-flows AC23: a base that cannot answer is «not known», never a failure", () => {
   const base = { PL: { Koszyk: ["cafes"] }, CZ: { Koszyk: ["cafes"] } } as const;
 
@@ -90,6 +118,25 @@ describe("BUD-14@main-flows AC23: a base that cannot answer is «not known», ne
     await writePlacesBase(dir, base, { label: "new" });
     writeFileSync(path.join(dir, "PL.places"), stale);
     expect(await reader.find("Koszyk", ["PL"])).toBeNull();
+  });
+
+  it("a file longer than index.json says, or outside the directory", async () => {
+    const base = path.join(dir, "base");
+    mkdirSync(base);
+    const inner = placesReader(base);
+    try {
+      await writePlacesBase(base, { PL: { Koszyk: ["cafes"] }, CZ: { Koszyk: ["cafes"] } });
+      writeFileSync(path.join(base, "PL.places"), "x", { flag: "a" });
+      expect(await inner.find("Koszyk", ["PL"])).toBeNull();
+      // An index that names a path as a country.
+      renameSync(path.join(base, "CZ.places"), path.join(dir, "CZ.places"));
+      const index = JSON.parse(readFileSync(path.join(base, "index.json"), "utf8"));
+      index.countries["../CZ"] = index.countries.CZ;
+      writeFileSync(path.join(base, "index.json"), JSON.stringify(index));
+      expect(await inner.find("Koszyk", ["../CZ"])).toEqual([]);
+    } finally {
+      await inner.close();
+    }
   });
 
   it("reads the new release once index.json changes", async () => {
@@ -124,6 +171,29 @@ describe("BUD-14@main-flows AC19: many imported rows asked at once", () => {
       rmSync(next, { recursive: true });
       const answers = await Promise.all([...before, ...twenty()]);
       expect(answers).toEqual(Array.from({ length: 40 }, () => all));
+    }
+  });
+});
+
+describe("BUD-14@main-flows AC26: cities that could not be read", () => {
+  it("a failed read is not kept: the next look-up reads again", async () => {
+    vi.resetModules();
+    let fail = true;
+    vi.doMock("node:fs/promises", async (original) => {
+      const fs = await original<typeof NodeFs>();
+      return {
+        ...fs,
+        readFile: (...args: Parameters<typeof fs.readFile>) =>
+          fail ? Promise.reject(new Error("no file")) : fs.readFile(...args),
+      };
+    });
+    try {
+      const reader = (await import("./places.ts")).placesReader("/absent");
+      await expect(reader.cities()).rejects.toThrow("no file");
+      fail = false;
+      expect((await reader.cities())(shopKey("Madrid")).length).toBeGreaterThan(0);
+    } finally {
+      vi.doUnmock("node:fs/promises");
     }
   });
 });

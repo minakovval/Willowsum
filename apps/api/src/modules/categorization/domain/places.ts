@@ -23,13 +23,16 @@ KZT:KZ|KGS:KG|UZS:UZ|TJS:TJ`
     .map((line) => [line.slice(0, 3), line.slice(4).split(" ")]),
 ) as Readonly<Record<string, readonly string[]>>;
 
+/** Every country of the list above. */
+export const PAYING_COUNTRIES: ReadonlySet<string> = new Set(Object.values(PAYING).flat());
+
 export const countriesOfCurrency = (currency: string): readonly string[] => PAYING[currency] ?? [];
 
 /** Generic words, everyday phrases and people's names of the directory: never looked up. */
 const GENERIC = new Set([...NEVER_NAMES, ...PLAIN_PHRASES].map(shopKey));
 
 /** MCC of money sent or taken in cash: the text is a person or a bank, not a place of a purchase. */
-const MONEY_MOVED = new Set(["4829", "6010", "6011", "6012", "6051", "6536", "6537", "6538", "6540"]);
+export const MONEY_MOVED = new Set(["4829", "6010", "6011", "6012", "6051", "6536", "6537", "6538", "6540"]);
 
 /**
  * The names of a row to ask the base for, the cleaned one first; none when the directory or the keywords speak for the
@@ -49,9 +52,15 @@ export function namesForPlaces(
   if (keyOfBankCategory(bankCategory ?? null) !== null) return [];
   if (lookUpShop([cleaned, counterparty], amount) === null) return [];
   if (keyOfMerchant(cleaned, counterparty, amount, loanAccount) !== null) return [];
-  const names = [...new Set([cleaned ?? "", counterparty])].filter((name) => shopKey(name) !== "");
+  const names = byShopKey([cleaned ?? "", counterparty]);
   return names.some((name) => GENERIC.has(shopKey(name))) ? [] : names;
 }
+
+/** The names the base tells apart: the first of those with an equal key («KOSZYK», «Koszyk»), none with an empty one. */
+export const byShopKey = (names: readonly string[]): readonly string[] => {
+  const keys = names.map(shopKey);
+  return names.filter((_, i) => keys[i] !== "" && keys.indexOf(keys[i]!) === i);
+};
 
 /** The category every place of the name has, or null: several categories, or one not named, decide nothing. */
 export function keyOfPlaces(categories: readonly string[]): string | null {

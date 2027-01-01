@@ -1,3 +1,5 @@
+import type { Gazetteer } from "../domain/index.ts";
+
 /**
  * BUD-14@main-flows FR 11: the base of places on this computer (tools/places), as module categorization asks it.
  * The names asked for go nowhere: the answer is read from files on disk.
@@ -13,4 +15,6 @@ export interface PlacesPort {
     countries: readonly string[],
     cells?: ReadonlySet<number>,
   ): Promise<readonly string[] | null>;
+  /** The cities built into the product, by their folded names. */
+  cities(): Promise<Gazetteer>;
 }

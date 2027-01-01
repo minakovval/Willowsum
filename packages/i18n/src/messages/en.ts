@@ -2029,6 +2029,8 @@ export const en: Messages = {
   "settings.row.version": "Version",
   "settings.row.build": "Build number",
   "settings.row.buildValue": "{commit}",
+  "settings.row.placesData": "Data about places and cities",
+  "settings.row.placesDataValue": "Overture Maps Foundation, Foursquare OS Places, GeoNames (CC BY 4.0)",
   "settings.about.copy": "Copy",
   "settings.about.copied": "Copied",
   "settings.about.copyFailed": "Could not copy",
