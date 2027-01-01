@@ -1618,6 +1618,7 @@ export const en: Messages = {
   "planning.budget.total": "Total",
   "planning.budget.sum.spent": "Spent",
   "planning.budget.sum.spentOf": "of limits {limit}",
+  "planning.budget.overBy": "over by {amount}",
   "planning.budget.sum.over": "Overspent",
   "planning.budget.sum.overIn.one": "in {count} category",
   "planning.budget.sum.overIn.few": "in {count} categories",
