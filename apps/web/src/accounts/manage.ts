@@ -77,6 +77,12 @@ export type MergeResult =
   paths["/v1/accounts/{accountId}/merge"]["post"]["responses"]["200"]["content"]["application/json"];
 export type OpeningChoice = NonNullable<MergeBody["openingBalance"]>;
 
+/** The opening balance each choice leaves (AC20), from the answer that asks for the choice. */
+export type OpeningAmounts = readonly {
+  readonly choice: string;
+  readonly amounts: readonly { readonly amount: string; readonly currency: string }[];
+}[];
+
 export const mergeAccount = (
   api: ApiClient,
   accountId: string,

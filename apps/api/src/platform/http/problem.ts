@@ -132,7 +132,8 @@ export const PROBLEMS = {
   ACCOUNT_KIND_OTHER_GROUP: { status: 409, title: "The kind can change only within its group" },
   /**
    * FIN-12@PoC FR 12, AC20: the two accounts' opening balances differ and the merge names no `openingBalance`
-   * («без вибору об'єднання не виконується»); nothing was written. The dialog asks which stays.
+   * («без вибору об'єднання не виконується»); nothing was written. The dialog asks which stays, with the amounts of
+   * `openingChoices`.
    */
   ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED: {
     status: 409,
@@ -539,6 +540,21 @@ export const ProblemSchema = z
       description:
         "GOAL_ENVELOPES_OVER_BALANCE: by how much the envelopes would exceed the account's balance",
     }),
+    /** For ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED: the opening balance each choice leaves (FIN-12@PoC AC20). */
+    openingChoices: z
+      .array(
+        z.object({
+          choice: z
+            .string()
+            .meta({ "x-extensible-enum": true, description: "The value of `openingBalance`" }),
+          amounts: z.array(z.object({ amount: z.string(), currency: z.string() })),
+        }),
+      )
+      .optional()
+      .meta({
+        description:
+          "ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED: each choice offered (the first is the default) with the kept account's opening balance after it, one per currency both accounts have",
+      }),
     /** For CATEGORY_NOT_EMPTY and CATEGORY_LIMIT_CONFIRM: what holds the category and its budget entries (BUD-01 FR 12). */
     categoryUsage: categoryUsageSchema.optional().meta({
       description:
@@ -636,6 +652,7 @@ export type ProblemExtensions = Partial<
     | "limit"
     | "sessionEndReason"
     | "excess"
+    | "openingChoices"
     | "rejection"
     | "recipeErrors"
     | "categoryUsage"
@@ -676,6 +693,9 @@ export function problemBody(
       : {}),
     ...(options.extensions?.refusedRows !== undefined ? { refusedRows: options.extensions.refusedRows } : {}),
     ...(options.extensions?.excess !== undefined ? { excess: { ...options.extensions.excess } } : {}),
+    ...(options.extensions?.openingChoices !== undefined
+      ? { openingChoices: options.extensions.openingChoices }
+      : {}),
     ...(options.extensions?.rejection !== undefined
       ? {
           rejection: {

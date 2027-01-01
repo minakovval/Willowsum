@@ -77,7 +77,8 @@ GRID-02@poc п. 16 (серверна частина): історія балан�
   - `POST /v1/accounts/{accountId}/merge` (`mergeAccount`, FIN-12@poc п. 12, AC8, AC20, ГВ2) — «Об'єднати з іншим
     рахунком»: `{ mergeAccountId, openingBalance? }`; рахунок `accountId` лишається, другий закривається з
     `merged_into` (`0008`) і зникає зі списку, також із «Показати закриті». Різні початкові залишки без вибору — 409
-    `ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED`; вибір: ручний і імпортований — `manual` (типово) | `import` | `sum`, одного
+    `ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED` з `openingChoices` (для кожного вибору — початковий залишок після
+    об'єднання в кожній спільній валюті, той самий розрахунок, що й в об'єднанні); вибір: ручний і імпортований — `manual` (типово) | `import` | `sum`, одного
     джерела — `kept` (типово) | `merged` | `sum` (рішення власника 2026-11-28, 1 а; `manual`/`import` тоді — 400
     `openingBalance: not_offered`). Перекази переносяться (транзакцій — модуль transactions через `MergeTransactions`,
     закриття — цей модуль, `retransfer`); між двома рахунками — перестають бути переказами, відповідь `warnings:

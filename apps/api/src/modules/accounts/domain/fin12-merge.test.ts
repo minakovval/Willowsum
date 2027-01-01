@@ -6,6 +6,7 @@ import {
   MERGE_UNMOVABLE_EVENTS,
   mergePlan,
   openingChoicesFor,
+  openingsByChoice,
   otherEntriesRefusal,
   type MergeSide,
 } from "./index.ts";
@@ -42,6 +43,55 @@ describe("FIN-12@poc FR 12: which opening balance stays after a merge", () => {
     // Whichever account is kept: the choice names the account by how it was created.
     const kept = mergePlan(imported, manual, "manual");
     expect(kept.kind === "plan" && kept.openings[0]!.opening.toDecimalString()).toBe("1000");
+  });
+
+  it("FIN-12@PoC AC20: every offered choice comes with the very openings its merge records — negative, zero, several currencies, other dates", () => {
+    const usd = (amount: string) => Money.of(amount, "USD");
+    const pairs: [MergeSide, MergeSide][] = [
+      [manual, imported],
+      [imported, manual],
+      [manual, side({ id: "z", currencies: [{ currency: "EUR", opening: eur("0"), date: "2026-01-01" }] })],
+      [
+        side({ id: "k", currencies: [{ currency: "EUR", opening: eur("-200.50"), date: "2026-01-01" }] }),
+        side({ id: "m", currencies: [{ currency: "EUR", opening: eur("200.50"), date: "2026-02-01" }] }),
+      ],
+      [
+        side({
+          id: "w1",
+          currencies: [
+            { currency: "EUR", opening: eur("0.1"), date: "2026-01-01" },
+            { currency: "USD", opening: usd("7"), date: "2026-01-01" },
+            { currency: "UAH", opening: Money.of("9", "UAH"), date: "2026-01-01" },
+          ],
+        }),
+        side({
+          id: "w2",
+          source: "import",
+          currencies: [
+            { currency: "USD", opening: usd("7"), date: "2026-01-01" },
+            { currency: "EUR", opening: eur("0.2"), date: "2026-01-01" },
+          ],
+        }),
+      ],
+    ];
+    for (const [kept, merged] of pairs) {
+      const offered = openingsByChoice(kept, merged);
+      expect(offered.map((o) => o.choice)).toEqual(openingChoicesFor(kept, merged));
+      for (const { choice, openings } of offered)
+        expect(mergePlan(kept, merged, choice)).toEqual({ kind: "plan", openings });
+    }
+    const shown = (i: number) =>
+      openingsByChoice(...pairs[i]!).map((o) =>
+        o.openings.map((x) => `${x.opening.toDecimalString()} ${x.currency}`),
+      );
+    expect(shown(2)).toEqual([["1000 EUR"], ["0 EUR"], ["1000 EUR"]]);
+    expect(shown(3)).toEqual([["-200.5 EUR"], ["200.5 EUR"], ["0 EUR"]]);
+    // «Сума» adds the currency whose openings are equal too; a currency only the kept account has does not change.
+    expect(shown(4)).toEqual([
+      ["0.1 EUR", "7 USD"],
+      ["0.2 EUR", "7 USD"],
+      ["0.3 EUR", "14 USD"],
+    ]);
   });
 
   it("FIN-12@poc FR 12: equal openings need no choice; the date is the earlier one", () => {

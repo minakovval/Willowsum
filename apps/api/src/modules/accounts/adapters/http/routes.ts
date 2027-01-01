@@ -1609,7 +1609,14 @@ export const mergeAccountRoute = defineRoute({
       if (result.kind !== "postings-pending" || attempt >= SETTLE_ATTEMPTS) break;
     }
     if (result.kind === "opening-choice-required")
-      throw new ApiProblem("ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED");
+      throw new ApiProblem("ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED", {
+        extensions: {
+          openingChoices: result.choices.map((c) => ({
+            choice: c.choice,
+            amounts: c.openings.map((o) => o.opening.toJSON()),
+          })),
+        },
+      });
     if (result.kind !== "merged") throw refusal(result);
     // The transactions, the journal and the audit entry, after the commit (ARC-04 FR 2); else the worker's.
     if (result.handOff) await handOffNow(ctx, deps, result.handOff);
