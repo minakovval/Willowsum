@@ -51,7 +51,7 @@ import {
   accountFor,
   reissuedFor,
   PARSE_FILES_PER_HOUR,
-  maskNumbers,
+  maskText,
   matchRows,
   type RowMatch,
   move,
@@ -292,7 +292,7 @@ const identityOf = (e: StatementEvent): IdentityRow => ({
   description: e.description,
 });
 
-const masked = (t: string | null): string | null => (t === null ? null : (maskNumbers(t) ?? t));
+const masked = (t: string | null): string | null => maskText(t);
 
 /**
  * A stored decision as the person sent it, moved to the new reading: a row's to the row `row`, an account's to the
@@ -1086,7 +1086,7 @@ export interface ReparseRows {
 function shownText(raw: string | null): string | null {
   if (raw === null) return null;
   const clean = cellText(raw, Number.MAX_SAFE_INTEGER);
-  const text = maskNumbers(clean) ?? clean;
+  const text = maskText(clean);
   const max = REPARSE_ROWS_LIMITS.textChars;
   return text.length > max ? `${text.slice(0, max)}…` : text;
 }

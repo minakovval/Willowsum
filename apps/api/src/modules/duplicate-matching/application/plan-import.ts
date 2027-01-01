@@ -139,7 +139,14 @@ export async function planImport(
     const compared = compareSheet(
       request.rows.flatMap((r) =>
         r.sheetFingerprint != null
-          ? [{ row: r.row, accountId: request.accountId, fingerprint: r.sheetFingerprint }]
+          ? [
+              {
+                row: r.row,
+                accountId: request.accountId,
+                fingerprint: r.sheetFingerprint,
+                oldFingerprint: r.oldSheetFingerprint,
+              },
+            ]
           : [],
       ),
       holders.map((t) => ({

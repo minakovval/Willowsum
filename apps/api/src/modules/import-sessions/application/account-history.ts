@@ -1,5 +1,6 @@
 // ENG-09@engine FR 9: before memory's hints are kept, the file is compared with the operations the account already has
 // and with where its previous statement ended. Pure but for the two ports, each asked at most once.
+import { maskText } from "../domain/mask.ts";
 import { Decimal } from "@willowsum/domain-kernel";
 import { normalizeDescription } from "../../duplicate-matching/index.ts";
 import type { EngineAnswers, EngineReading } from "../../file-parsers/index.ts";
@@ -114,7 +115,8 @@ function rowsOf(input: CheckInput) {
         if (swaps) otherOrder.push(swapped(date));
       }
       const currency = operation.currency ?? input.currency;
-      const description = normalizeDescription(input.descriptions.get(row) ?? operation.text);
+      // Both sides of the comparison under one mask: a text stored before the stronger one still matches.
+      const description = normalizeDescription(maskText(input.descriptions.get(row) ?? operation.text));
       if (amount === null || currency === null || description === "") continue;
       const sum = new Decimal(amount);
       const base = [date, plain.get(record)].filter((d): d is string => !!d);
@@ -141,7 +143,11 @@ function matched(rows: readonly Row[], operations: readonly AccountOperation[]):
   const slot = (key: string, date: string, negative: boolean) => `${negative ? "-" : "+"}${date}${key}`;
   for (const operation of operations) {
     const { description, amount, currency, date } = operation;
-    const at = slot(keyOf(normalizeDescription(description), amount, currency), date, amount.isNegative());
+    const at = slot(
+      keyOf(normalizeDescription(maskText(description)), amount, currency),
+      date,
+      amount.isNegative(),
+    );
     const list = held.get(at);
     if (list) list.push(operation);
     else held.set(at, [operation]);

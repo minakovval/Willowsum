@@ -1,3 +1,5 @@
+import { EVENT_LIMITS } from "../../file-parsers/index.ts";
+
 /** IMP-05 business rule: an IBAN or a card or account number in a bank's text shows only its last 4 characters. */
 export function maskNumbers(text: string | null): string | null {
   if (text === null) return null;
@@ -151,5 +153,42 @@ export function maskCells(
     }
     from = to - 1;
   }
+  return out;
+}
+
+const JOIN = EVENT_LIMITS.descriptionJoin;
+
+/**
+ * IMP-05 business rule, ENG-05@engine FR 6: a text of the file as the books store it and a screen shows it — the parts
+ * of a joined description as cells (a number split over several columns), then the whole of it (`maskCells`: any
+ * separators, a number the text calls an account). Masked once more it stays the same.
+ */
+export function maskText(text: string): string;
+export function maskText(text: string | null): string | null;
+export function maskText(text: string | null): string | null {
+  return text === null ? null : maskCells([maskCells(text.split(JOIN)).join(JOIN)])[0]!;
+}
+
+// A label is a short cell of words; a label of a sum names an account too («Залишок на рахунку»).
+const LABEL_MAX = 40;
+const SUM_LABEL = /залиш|остат|balance|сума|сумма|amount|total|всього|итог|разом|оборот/iu;
+const LABELLED_NUMBER = /^[\d０-９](?:[\s.-]{0,2}[\d０-９]){4,}$/u;
+
+/**
+ * ENG-05@engine AC 15: the preamble above a table has no columns — a number in the cell after a label that names an
+ * account or a card («Рахунок | 26001234567», empty cells between) shows its last 4. `cells` — as printed, `masked` —
+ * after `maskCells`. A date or a written sum stays.
+ */
+export function maskLabelled(cells: readonly string[], masked: readonly string[]): string[] {
+  const out = [...masked];
+  cells.forEach((cell, i) => {
+    const label = cell.trim();
+    if (label.length > LABEL_MAX || /\d/.test(label) || !ACCOUNT_HEADER.test(label) || SUM_LABEL.test(label))
+      return;
+    const j = cells.findIndex((c, k) => k > i && c.trim() !== "");
+    const value = cells[j]?.trim() ?? "";
+    if (!LABELLED_NUMBER.test(value) || WRITTEN_DATE.test(value) || WRITTEN_SUM.test(value)) return;
+    out[j] = `…${value.replace(/[\s.-]/g, "").slice(-4)}`;
+  });
   return out;
 }

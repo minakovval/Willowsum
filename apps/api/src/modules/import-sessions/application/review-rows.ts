@@ -19,7 +19,7 @@ import type {
   EventLeg,
   StatementEvent,
 } from "../../file-parsers/index.ts";
-import { maskCells, maskNumbers, type BatchState } from "../domain/index.ts";
+import { accountColumns, maskCells, maskText, type BatchState } from "../domain/index.ts";
 import {
   accountCurrencies,
   accountParts,
@@ -319,7 +319,7 @@ export function reviewRows(
       ...(e.rateDate !== undefined && e.original && !amountTyped
         ? { byRate: { rateDate: e.rateDate, original: e.original } }
         : {}),
-      ...(filled ? { filled: { ...filled, header: maskNumbers(filled.header)! } } : {}),
+      ...(filled ? { filled: { ...filled, header: maskText(filled.header) } } : {}),
     };
   });
 }
@@ -383,8 +383,6 @@ export function summaryOf(
   };
 }
 
-const maskText = (t: string): string => maskCells([t])[0]!;
-
 function maskEvidence(e: Evidence): Evidence {
   return {
     ...e,
@@ -410,12 +408,25 @@ const maskDecision = <V>(x: Decision<V>): Decision<V> => ({
 
 /** The analysis with every text of the file masked (an IBAN or a card number keeps its last 4 characters). */
 export function maskedAnalysis(a: StatementAnalysis): StatementAnalysis {
+  // An account column's examples are numbers whatever their length: masked as the column's cells are.
+  const accounts = accountColumns(a.columns);
+  const asAccount = (t: string) => maskCells([t], new Set([0]))[0]!;
+  const maskAccount = <V>(x: Decision<V>): Decision<V> => {
+    const examples = (h: Hypothesis<V>): Hypothesis<V> => ({
+      ...h,
+      examples: h.examples.map((e) => ({
+        cell: asAccount(e.cell),
+        reads: e.reads === null ? null : asAccount(e.reads),
+      })),
+    });
+    return { ...x, chosen: examples(x.chosen), alternatives: x.alternatives.map(examples) };
+  };
   return {
     table: { ...a.table, evidence: a.table.evidence.map(maskEvidence) },
     columns: a.columns.map((c) => ({
       ...c,
       header: c.header === null ? null : maskText(c.header),
-      role: maskDecision(c.role),
+      role: accounts.has(c.column - 1) ? maskAccount(maskDecision(c.role)) : maskDecision(c.role),
     })),
     dates: a.dates ? maskDecision(a.dates) : null,
     numbers: a.numbers ? maskDecision(a.numbers) : null,
@@ -766,7 +777,12 @@ export interface ComparisonPorts {
   /** Module duplicate-matching's `compareTableRows` for the caller's space (the apply's plan reads the same rows). */
   readonly compare: (
     accountId: string,
-    rows: readonly { readonly row: number; readonly date: string; readonly sheetFingerprint: string }[],
+    rows: readonly {
+      readonly row: number;
+      readonly date: string;
+      readonly sheetFingerprint: string;
+      readonly oldSheetFingerprint?: string | undefined;
+    }[],
   ) => Promise<SheetComparison & { readonly known: number }>;
 }
 
@@ -823,13 +839,14 @@ export async function tableComparisonOf(
           {
             row: r.row,
             sheetFingerprint: r.sheetFingerprint,
+            oldSheetFingerprint: r.oldSheetFingerprint,
             // The fingerprint is the row's as read, so its earlier transaction is looked for around the date read.
             readOn: r.asRead?.date ?? r.date,
             sheet: {
               date: r.date,
               amount: r.amount,
               description: r.description,
-              category: cells.length === 0 ? null : maskNumbers(cells.join(" › ")),
+              category: cells.length === 0 ? null : maskText(cells.join(" › ")),
             },
           },
         ];
@@ -844,7 +861,12 @@ export async function tableComparisonOf(
     if (part.rows.length === 0) continue;
     const compared = await ports.compare(
       part.accountId,
-      part.rows.map((r) => ({ row: r.row, date: r.readOn, sheetFingerprint: r.sheetFingerprint })),
+      part.rows.map((r) => ({
+        row: r.row,
+        date: r.readOn,
+        sheetFingerprint: r.sheetFingerprint,
+        oldSheetFingerprint: r.oldSheetFingerprint,
+      })),
     );
     known += compared.known;
     const of = new Map(part.rows.map((r) => [r.row, r]));

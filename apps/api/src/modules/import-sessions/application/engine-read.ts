@@ -15,7 +15,7 @@ import {
 } from "../../file-parsers/index.ts";
 import type { ImportRecipesAccountMemory } from "../../import-recipes/index.ts";
 import { importedText, type ImportCandidates } from "../../transactions/index.ts";
-import { maskNumbers } from "../domain/mask.ts";
+import { maskText } from "../domain/mask.ts";
 import { MAX_FILE_ACCOUNTS } from "../domain/parse.ts";
 import { decisionAt, targetOf } from "./account-currency.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
@@ -277,7 +277,7 @@ function historyOf(
     descriptions: new Map(
       made.parsed.events.events.map((e) => [
         e.row,
-        importedText(maskNumbers(e.description), "description") ?? null,
+        importedText(maskText(e.description), "description") ?? null,
       ]),
     ),
     currency: account.currencies.length === 1 ? account.currencies[0]! : null,
