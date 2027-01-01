@@ -3035,7 +3035,8 @@ export type paths = {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** «Змінити платіж»: the fields sent change for the charges to come; those already paid stay as they were (BUD-07 FR 23) */
+        patch: operations["updateRecurringPayment"];
         trace?: never;
     };
     "/v1/recurring/payments/{paymentId}/cancel": {
@@ -37323,6 +37324,165 @@ export interface operations {
             };
             /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateRecurringPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    accountId?: string | null;
+                    amount?: {
+                        /** @description A plain positive decimal, at most the currency's minor units */
+                        amount: string;
+                        /** @description ISO 4217 code */
+                        currency: string;
+                    };
+                    /** @description YYYY-MM-DD */
+                    anchorDate?: string;
+                    categoryId?: string | null;
+                    endDate?: string | null;
+                    /** @enum {string} */
+                    frequency?: "week" | "two-weeks" | "month" | "quarter" | "year";
+                    name?: string;
+                    subscription?: boolean;
+                    /** @enum {string} */
+                    type?: "expense" | "income";
+                    variable?: boolean;
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The payment after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accountId: string | null;
+                        anchorDate: string;
+                        categoryId: string | null;
+                        createdOn: string;
+                        endDate: string | null;
+                        expectedAmount: {
+                            amount: string;
+                            currency: string;
+                        };
+                        /** @enum {string} */
+                        frequency: "week" | "two-weeks" | "month" | "quarter" | "year";
+                        holds: {
+                            from: string;
+                            /** @enum {string} */
+                            kind: "pause" | "cancel";
+                            until: string | null;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        merchantId: string | null;
+                        name: string;
+                        nextDate: string | null;
+                        /** @enum {string} */
+                        source: "proposal" | "manual";
+                        subscription: boolean;
+                        /** @enum {string} */
+                        type: "expense" | "income";
+                        variable: boolean;
+                        version: number;
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The record was changed by someone else; reload it and try again (VERSION_CONFLICT) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

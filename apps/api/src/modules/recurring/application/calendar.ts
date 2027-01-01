@@ -6,6 +6,7 @@ import {
   loanCharges,
   monthlyInterest,
   scheduleBetween,
+  termsSince,
   type ChargeStatus,
   type LoanInflow,
   type PaymentType,
@@ -144,7 +145,7 @@ function paymentCharges(
       paymentId: p.id,
       accountId: p.accountId,
       name: p.name,
-      type: p.type,
+      type: c.type,
       subscription: p.subscription,
       variable: p.variable,
       dueOn: c.dueOn,
@@ -294,7 +295,12 @@ export async function buildCalendar(
     const t = tracking.byPayment.get(p.id)!;
     const count =
       p.endDate !== null && p.endDate < yearEnd
-        ? scheduleBetween(p.anchorDate, p.frequency, today, p.endDate).length
+        ? scheduleBetween(
+            p.anchorDate,
+            p.frequency,
+            [today, termsSince(p.former) ?? today].sort()[1]!,
+            p.endDate,
+          ).length
         : CHARGES_A_YEAR[p.frequency];
     return Money.of(t.expected.amount.times(count), t.expected.currency);
   };
