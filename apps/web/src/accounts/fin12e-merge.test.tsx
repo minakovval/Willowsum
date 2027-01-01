@@ -301,6 +301,69 @@ describe("FIN-12@poc FR 12 S-055 «Об'єднати рахунки»", () => {
     ]);
   });
 
+  it("FIN-12@PoC AC8: once an account is picked the dialog says which one stays, which leaves the list, and that it cannot be undone", async () => {
+    renderAt(at, api().client);
+    const dialog = await openMerge();
+    const radio = await within(dialog).findByRole("radio");
+    expect(plain(dialog.textContent)).not.toContain("зникне зі списку");
+    fireEvent.click(radio);
+    expect(plain(dialog.textContent)).toContain(
+      "Лишиться «Поточний ··4417», а «Дубль з виписки ··1180» зникне зі списку рахунків. Скасувати об’єднання не можна.",
+    );
+  });
+
+  it("FIN-12@PoC FR 12: the balance in an account's row is marked as today's; an unknown one is a dash without the mark", async () => {
+    renderAt(
+      at,
+      api({
+        "GET /v1/accounts": {
+          status: 200,
+          body: {
+            items: [
+              row(DUP_ID, "Дубль з виписки"),
+              row(OTHER_KIND_ID, "Без суми", {
+                inProfileCurrency: { total: null, approximate: false, unavailableCount: 1 },
+              }),
+            ],
+            nextCursor: null,
+          },
+        },
+      }).client,
+    );
+    const dialog = await openMerge();
+    await within(dialog).findAllByRole("radio");
+    expect(
+      [...dialog.querySelectorAll(".aclose-option-body .ws-muted")].map((e) => plain(e.textContent)),
+    ).toEqual(["ПриватБанк · EUR · 18 400,00 € зараз", "ПриватБанк · EUR · —"]);
+  });
+
+  it.each([
+    ["manual", "import", ["Поточний ··4417", "Дубль з виписки ··1180", ""]],
+    ["import", "manual", ["Дубль з виписки ··1180", "Поточний ··4417", ""]],
+  ] as const)(
+    "FIN-12@PoC AC20: the open account is «%s», the other «%s» — «manual» and «import» name their account, the sum none",
+    async (kept, merged, expected) => {
+      renderAt(
+        at,
+        withAmounts([], {
+          [`GET /v1/accounts/${KEPT_ID}`]: { status: 200, body: detail({ source: kept }) },
+          "GET /v1/accounts": {
+            status: 200,
+            body: { items: [row(DUP_ID, "Дубль з виписки", { source: merged })], nextCursor: null },
+          },
+        }).client,
+      );
+      const { question } = await ask();
+      const described = within(question)
+        .getAllByRole("radio")
+        .map((o) => {
+          const id = o.getAttribute("aria-describedby");
+          return id ? plain(document.getElementById(id)?.textContent) : "";
+        });
+      expect(described).toEqual(expected);
+    },
+  );
+
   it("FIN-12@poc AC20: two accounts of one source name the choices by role — «kept» (default), «merged», «sum»", async () => {
     renderAt(
       at,

@@ -3497,6 +3497,9 @@ export const en: Messages = {
   "accountMerge.closeLabel": "Close",
   "accountMerge.pick": "Account to merge with",
   "accountMerge.row": "{institution} · {currencies} · {balance}",
+  "accountMerge.row.balance": "{amount} now",
+  "accountMerge.outcome":
+    "«{kept}» stays, and «{merged}» leaves the list of accounts. The merge cannot be undone.",
   "accountMerge.none": "There is no other active account of the same group and type.",
   "accountMerge.none.instead":
     "If you don’t need this account, close this window and choose “Close account” in the “…” menu.",

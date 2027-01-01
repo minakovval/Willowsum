@@ -262,6 +262,28 @@
   white-space: nowrap;
 }
 
+.amerge-outcome {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The account a choice means, under its text; the whole card stays one click target. */
+.amerge-choice {
+  position: relative;
+  gap: var(--ws-space-1);
+}
+
+.amerge-choice .aclose-option-head::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.amerge-source {
+  padding-inline-start: calc(var(--ws-space-4) + var(--ws-space-3));
+  overflow-wrap: anywhere;
+}
+
 .aclose-error p {
   margin: 0;
 }

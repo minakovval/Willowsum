@@ -19,7 +19,7 @@ function accountName(a: Pick<Account, "name" | "number">): string {
   return mask ? `${a.name} ${mask}` : a.name;
 }
 
-/** «ПриватБанк · EUR · 18 400,00 €» — the institution, the currencies and the balance in the profile currency. */
+/** «ПриватБанк · EUR · 18 400,00 € зараз» — the institution, the currencies and today's balance in the profile currency. */
 function describe(
   a: Account,
   t: ReturnType<typeof useI18n>["t"],
@@ -28,7 +28,10 @@ function describe(
   return t("accountMerge.row", {
     institution: a.institution?.name ?? "—",
     currencies: a.currencies.map((c) => c.currency).join(", "),
-    balance: a.inProfileCurrency.total ? money(locale, a.inProfileCurrency.total) : "—",
+    // Marked as today's: the question below is about the opening balances.
+    balance: a.inProfileCurrency.total
+      ? t("accountMerge.row.balance", { amount: money(locale, a.inProfileCurrency.total) })
+      : "—",
   });
 }
 
@@ -236,6 +239,11 @@ export function MergeAccountDialog({
           ) : null}
         </fieldset>
       )}
+      {other ? (
+        <p className="amerge-outcome">
+          {t("accountMerge.outcome", { kept: accountName(account), merged: accountName(other) })}
+        </p>
+      ) : null}
       <p className="abal-note" role="note">
         <Icon name="info" size={16} />
         <span>{t("accountMerge.duplicates")}</span>
@@ -249,13 +257,18 @@ export function MergeAccountDialog({
           <legend className="ws-field-label">{t("accountMerge.opening.question")}</legend>
           {choices.map((c) => {
             const offered = amounts.find((a) => a.choice === c)?.amounts;
+            // «manual» and «import» do not say which of the two accounts they mean: the line under them does.
+            const source =
+              c === "manual" || c === "import" ? [account, other].find((a) => a.source === c) : undefined;
+            const sourceId = `${choiceId}-${c}`;
             return (
-              <div key={c} className="aclose-option" data-checked={chosen === c || undefined}>
+              <div key={c} className="aclose-option amerge-choice" data-checked={chosen === c || undefined}>
                 <label className="aclose-option-head">
                   <input
                     type="radio"
                     name={`${choiceId}-opening`}
                     checked={chosen === c}
+                    aria-describedby={source ? sourceId : undefined}
                     onChange={() => setChoice(c)}
                   />
                   <span className="aclose-option-body">
@@ -278,6 +291,11 @@ export function MergeAccountDialog({
                     </>
                   ) : null}
                 </label>
+                {source ? (
+                  <span id={sourceId} className="ws-muted amerge-source">
+                    {accountName(source)}
+                  </span>
+                ) : null}
               </div>
             );
           })}
