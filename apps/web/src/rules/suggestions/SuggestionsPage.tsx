@@ -72,7 +72,7 @@ export function SuggestionsPage() {
             <li>
               <a href={hrefFor(childPath("rules"))}>{t("rules.crumb")}</a>
             </li>
-            <li aria-current="page">{t("suggestions.crumb")}</li>
+            <li aria-current="page">{t("suggestions.title")}</li>
           </ol>
         </nav>
         <Body />

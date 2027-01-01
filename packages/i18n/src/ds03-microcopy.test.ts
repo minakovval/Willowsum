@@ -105,7 +105,6 @@ const NOT_A_VERB_ALLOWED: Readonly<Record<string, string>> = {
     "pagination control «Наступна сторінка»: names the target page, the pattern of every pager",
   "importOriginal.next":
     "pagination control «Наступна сторінка»: names the target page, the pattern of every pager",
-  "txHistory.back": "link back to the transaction: «Назад до …» names the target, the pattern of a back link",
   "importRules.back": "link back to the review: «Назад до …» names the target, the pattern of a back link",
   "review.empty.back": "link «До транзакцій» names the target of the empty state's single action",
   "accountMerge.done.close": "«Готово» closes a finished flow: the confirmation word the success states use",

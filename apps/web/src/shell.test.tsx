@@ -234,7 +234,7 @@ describe("UX-09@ds navigation", () => {
       within(crumbs)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual(["Гроші", "Транзакції", "Правила", "Навчити з історії"]);
+    ).toEqual(["Гроші", "Транзакції", "Правила", "Правила з вашої історії"]);
     go("#/settings");
     expect(navLink("Ще").getAttribute("aria-current")).toBe("true");
     expect(pageLabels()).toEqual(MORE_PAGES);

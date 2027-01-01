@@ -297,6 +297,18 @@ describe("BUD-02@poc the bar of the limits step (SCR-02 «Панель дій»,
     expect(within(bar()).getByRole("status").classList.contains("bud-wiz-strip")).toBe(true);
   });
 
+  it("BUD-03@poc FR 2: the formula and the «i» of «Можна витратити» name the goal contributions and the planned expenses", async () => {
+    await toLimits();
+    await waitFor(() => expect(plain(document.body.textContent)).toContain("Не розподілено 2 740 €"));
+    expect(
+      screen.getByText(/− регулярні − внески в цілі − заплановані витрати − обов’язкові ≈ /),
+    ).toBeTruthy();
+    const about = screen.getByRole("button", { name: "Що таке «Можна витратити»" });
+    expect(document.getElementById(about.getAttribute("aria-describedby")!)!.textContent).toContain(
+      "внески в цілі, заплановані витрати",
+    );
+  });
+
   it("BUD-02@poc AC6: the formulas of the two totals stay, after the list and outside the bar", async () => {
     await toLimits();
     await waitFor(() => expect(plain(document.body.textContent)).toContain("Не розподілено 2 740 €"));

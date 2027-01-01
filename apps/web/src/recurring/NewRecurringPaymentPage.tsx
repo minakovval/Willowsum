@@ -1,4 +1,12 @@
-import { useId, useRef, useState, type FormEvent, type ReactNode, type ClipboardEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+  type ClipboardEvent,
+} from "react";
 import { newIdempotencyKey, type operations } from "@willowsum/api-contract";
 import { useI18n, type Locale, type MessageKey } from "@willowsum/i18n";
 import {
@@ -286,6 +294,13 @@ export function PaymentForm({
   const [elsewhere, setElsewhere] = useState<readonly SavedKey[]>([]);
   const refreshedRef = useRef<HTMLParagraphElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  // Set by a server refusal: the focus moves once the render that marks the fields is done.
+  const focusRefused = useRef(false);
+  useEffect(() => {
+    if (!focusRefused.current) return;
+    focusRefused.current = false;
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [refused]);
   const hintId = useId();
   // BUD-07 FR 22: only a hint; it never blocks saving and changes no calculation.
   const loanHint = [...choices.accounts.values()].some((a) => a.loanPayment);
@@ -388,8 +403,8 @@ export function PaymentForm({
         if (key && issue.path !== "frequency") fromServer[issue.path as Field] = key;
       }
       if (Object.keys(fromServer).length > 0) {
+        focusRefused.current = true;
         setRefused(fromServer);
-        focusFirstInvalid(formRef.current);
         return false;
       }
     }

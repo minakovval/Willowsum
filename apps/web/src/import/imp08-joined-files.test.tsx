@@ -10,7 +10,7 @@ import { POLLING } from "./useImportStep.ts";
 import { REQUEST_LIMIT } from "./useReviewStep.ts";
 
 /**
- * IMP-08@main-flows FR 21 (IMP-08@import FR 22): the step «Рахунки» shows files of one account as one row, says why and
+ * IMP-08@main-flows FR 21: the step «Рахунки» shows files of one account as one row, says why and
  * lets the person split or join. Synthetic bank, names and figures only; the fake server groups files as the real one
  * does: a file with its own decision is in no group, «into another file» makes one row.
  */
@@ -232,7 +232,7 @@ function rereading(s: ReturnType<typeof server>) {
   return { state, refusing };
 }
 
-describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on «Рахунки»", () => {
+describe("IMP-08@main-flows FR 21: files of one account on «Рахунки»", () => {
   it("IMP-08@main-flows AC51: a proven group is one row with its files, years and reason, never a file name, and one account", async () => {
     const s = server({ group: "proven" });
     await open(s);

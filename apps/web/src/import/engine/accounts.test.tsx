@@ -212,7 +212,7 @@ describe("ENG-08@engine: the step «Рахунки» of a file read by the new e
     const { client, sent } = api();
     renderAt(at, client);
     const first = await card("…4417");
-    expect(first.getByText(/48 (рядків|транзакцій)/)).toBeTruthy();
+    expect(first.getByText(/48 операцій/)).toBeTruthy();
     expect(await first.findByText("Corner shop")).toBeTruthy();
     expect(first.getByText("Corner shop").tagName).toBe("BDI");
     const second = await card("Savings");
@@ -245,11 +245,11 @@ describe("ENG-08@engine: the step «Рахунки» of a file read by the new e
     expect(document.activeElement?.textContent).toBe("Змінити");
   });
 
-  it("ENG-08@engine FR4: «Інший рахунок або валюта» offers every choice of the step, none preselected", async () => {
+  it("ENG-08@engine FR4: «Інші варіанти» offers every choice of the step, none preselected", async () => {
     const { client } = api();
     renderAt(at, client);
     const second = await card("Savings");
-    await userEvent.click(second.getByRole("button", { name: "Інший рахунок або валюта: Savings" }));
+    await userEvent.click(second.getByRole("button", { name: "Інші варіанти: Savings" }));
     const select = second.getByRole("combobox", { name: /Що зробити/ }) as HTMLSelectElement;
     expect(select.value).toBe("");
     await userEvent.selectOptions(select, "skip");
@@ -332,7 +332,7 @@ describe("ENG-08@engine: the step «Рахунки» of a file read by the new e
     });
     renderAt(at, client);
     const one = await card("Card ··4417");
-    expect(one.getByText(/7 (рядків|транзакцій)/)).toBeTruthy();
+    expect(one.getByText(/7 операцій/)).toBeTruthy();
     expect(await one.findByText("Deposit")).toBeTruthy();
   });
 
@@ -796,7 +796,7 @@ describe("IMP-08@engine FR2: a re-read moves no choice through its target or thr
       renderAt(at, client);
       for (const name of ["Savings", "Trips"])
         await userEvent.click((await card(name)).getByRole("button", { name: /Створити рахунок/ }));
-      await press("Інший рахунок або валюта: Card");
+      await press("Інші варіанти: Card");
       const pick = async (index: number, option: string) =>
         userEvent.selectOptions((await card("Card")).getAllByRole("combobox")[index]!, option);
       await pick(0, "Додати до іншого…");
@@ -928,7 +928,7 @@ describe("ENG-08@engine: what the step «Рахунки» saves by itself", () =
     renderAt(at, client);
     await screen.findByRole("button", { name: "Це мій борг" });
     expect(closed()).toBe(true);
-    await userEvent.click(screen.getByRole("button", { name: "Інший рахунок або валюта: Card" }));
+    await userEvent.click(screen.getByRole("button", { name: "Інші варіанти: Card" }));
     await userEvent.selectOptions(screen.getByRole("combobox", { name: /Що зробити/ }), "skip");
     await waitFor(() => expect(screen.queryByRole("button", { name: "Це мій борг" })).toBeNull());
     expect(closed()).toBe(false);
@@ -1048,7 +1048,7 @@ describe("ENG-08@engine: what was chosen before a file is read again never lands
       for (const name of ["Savings", "Trips"]) await make(name);
       await waitFor(() => expect(decided.size).toBe(2));
       await rest();
-      await press("Інший рахунок або валюта: Card");
+      await press("Інші варіанти: Card");
       const pick = async (index: number, option: string) =>
         userEvent.selectOptions((await card("Card")).getAllByRole("combobox")[index]!, option);
       await pick(0, "Додати до іншого…");
@@ -1141,7 +1141,7 @@ describe("ENG-08@engine: what was chosen before a file is read again never lands
     const one = await card("Savings");
     await make("Savings");
     await press("Змінити: Savings");
-    await press("Інший рахунок або валюта: Savings");
+    await press("Інші варіанти: Savings");
     await userEvent.selectOptions(one.getByRole("combobox", { name: /Що зробити/ }), "skip");
     pending = false;
     await rest();

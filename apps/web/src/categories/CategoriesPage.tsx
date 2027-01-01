@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useT } from "@willowsum/i18n";
+import { useI18n, useT, type MessageKey } from "@willowsum/i18n";
 import {
   Badge,
   Button,
@@ -293,7 +293,7 @@ function GroupBlock({
   onNewCategory: () => void;
   menuOf: (c: Category) => { items: MenuItem[]; note?: string | undefined };
 }) {
-  const t = useT();
+  const { t, locale } = useI18n();
   const listId = `cat-group-${group.id}`;
   const groupItems: MenuItem[] = [
     {
@@ -327,7 +327,10 @@ function GroupBlock({
               {group.name}
             </span>
             <span className="cat-group-meta">
-              {t("categories.group.meta", { count: String(count), kind: t(KIND_KEYS[group.kind]) })}
+              {t(`categories.group.meta.${new Intl.PluralRules(locale).select(count)}` as MessageKey, {
+                count: String(count),
+                kind: t(KIND_KEYS[group.kind]),
+              })}
             </span>
           </Disclosure>
         </h2>

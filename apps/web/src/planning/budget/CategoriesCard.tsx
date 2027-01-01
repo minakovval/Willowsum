@@ -454,7 +454,7 @@ export function CategoriesCard({
             {columns.map((c) =>
               plan ? (
                 <th key={c.key} scope="col">
-                  {t(c.key === "limit" ? "planning.budget.col.plan" : c.label)}
+                  {t(c.label)}
                 </th>
               ) : (
                 <SortHeader

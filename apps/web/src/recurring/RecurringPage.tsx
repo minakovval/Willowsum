@@ -446,6 +446,9 @@ function PaymentsTable({ data, onDecided }: { data: RecurringData; onDecided: (m
             ))}
         </table>
       </div>
+      {data.payments.some((p) => p.variable) ? (
+        <p className="ws-muted rec-hint">{t("recurring.approx.note")}</p>
+      ) : null}
     </section>
   );
 }

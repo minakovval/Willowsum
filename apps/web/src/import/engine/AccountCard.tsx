@@ -3,6 +3,7 @@ import { useI18n } from "@willowsum/i18n";
 import { Button, ChoiceCard, ChoiceGroup } from "@willowsum/ui";
 import { FileRow } from "./FileRow.tsx";
 import type { Reading } from "./readingApi.ts";
+import { Required } from "./Required.tsx";
 import "./card.css";
 
 export interface CardVariant {
@@ -27,10 +28,16 @@ export function AccountCard(props: {
   /** The account shown is the server's offer the person has not chosen. */
   suggested: boolean;
   variants: readonly CardVariant[];
-  /** «Інший рахунок або валюта»: the selects of the step are shown in `decision`. */
+  /** The words of the button that shows the selects; null — there is nothing else to choose. */
+  other: string | null;
+  /** IMP-08@main-flows FR 22: a card with nothing to ask is one line; null — the whole card. */
+  line: { readonly text: string; readonly onOpen: () => void } | null;
+  /** «Інші варіанти»: the selects of the step are shown in `decision`. */
   manual: boolean;
   onManual: (open: boolean) => void;
-  /** What goes with a choice: the balance for today, the currencies to add, a refusal. */
+  /** The balance for today of an account that will be made: before the button to every other choice. */
+  balance: ReactNode;
+  /** What else goes with a choice: the selects, the currencies to add, a refusal. */
   decision: ReactNode;
   children?: ReactNode;
 }) {
@@ -46,6 +53,24 @@ export function AccountCard(props: {
     change.current?.querySelector("button")?.focus();
   });
   const open = answer === null || changing;
+  if (props.line)
+    return (
+      <section className="ws-card imp-q" aria-label={name}>
+        <h3>
+          <bdi>{name}</bdi>
+        </h3>
+        <p className="imp-note">{props.details}</p>
+        <div className="imp-card-line">
+          <span>{props.line.text}</span>
+          <Button
+            variant="quiet"
+            label={t("importCard.change")}
+            ariaLabel={t("importAccounts.engine.change", { name })}
+            onClick={props.line.onOpen}
+          />
+        </div>
+      </section>
+    );
   return (
     <section className="ws-card imp-q" aria-label={name}>
       <h3>
@@ -53,9 +78,8 @@ export function AccountCard(props: {
       </h3>
       <p className="imp-note">{props.details}</p>
       {row !== null ? <FileRow batchId={batchId} fileId={fileId} row={row} reading={props.reading} /> : null}
-      {props.currency}
       {answer !== null ? (
-        <div className="imp-card-filled" ref={change}>
+        <div className="imp-card-filled imp-card-line" ref={change}>
           <span>
             {t(props.suggested ? "importAccounts.engine.suggestion" : "importAccounts.engine.answer")}{" "}
             <strong>{answer}</strong>
@@ -68,36 +92,44 @@ export function AccountCard(props: {
           />
         </div>
       ) : null}
-      {open ? (
-        <>
-          <ChoiceGroup mode="action" label={t("importAccounts.engine.choose", { name })}>
-            <div className="imp-card-variants">
-              {props.variants.map((v) => (
-                <ChoiceCard
-                  key={v.key}
-                  onChoose={() => {
-                    picked.current = true;
-                    setChanging(false);
-                    props.onManual(false);
-                    v.onPick();
-                  }}
-                >
-                  <span className="imp-card-option">
-                    <strong>{v.label}</strong>
-                    {v.note ? <span className="imp-note">{v.note}</span> : null}
-                  </span>
-                </ChoiceCard>
-              ))}
-            </div>
-          </ChoiceGroup>
-          <div>
-            <Button
-              label={t("importAccounts.engine.other")}
-              ariaLabel={`${t("importAccounts.engine.other")}: ${name}`}
-              onClick={() => props.onManual(!props.manual)}
-            />
+      {props.currency}
+      {open && props.variants.length > 0 ? (
+        <p>
+          <strong>{t("importAccounts.engine.which")}</strong>
+          <Required />
+        </p>
+      ) : null}
+      {open && props.variants.length > 0 ? (
+        <ChoiceGroup mode="action" label={t("importAccounts.engine.choose", { name })}>
+          <div className="imp-card-variants">
+            {props.variants.map((v) => (
+              <ChoiceCard
+                key={v.key}
+                onChoose={() => {
+                  picked.current = true;
+                  setChanging(false);
+                  props.onManual(false);
+                  v.onPick();
+                }}
+              >
+                <span className="imp-card-option">
+                  <strong>{v.label}</strong>
+                  {v.note ? <span className="imp-note">{v.note}</span> : null}
+                </span>
+              </ChoiceCard>
+            ))}
           </div>
-        </>
+        </ChoiceGroup>
+      ) : null}
+      {props.balance}
+      {open && props.other !== null ? (
+        <div>
+          <Button
+            label={props.other}
+            ariaLabel={`${props.other}: ${name}`}
+            onClick={() => props.onManual(!props.manual)}
+          />
+        </div>
       ) : null}
       {props.decision}
       {props.children}

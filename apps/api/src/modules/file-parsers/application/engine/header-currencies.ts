@@ -34,17 +34,40 @@ export function accountCurrencyHints(
   return [...new Set([...(reading.currencyOrder ?? []), ...headerCurrencyHints(reading)])];
 }
 
+const sumHeaders = (reading: Pick<EngineReading, "tables" | "open">): readonly string[] =>
+  reading.tables
+    .flatMap((table) =>
+      sumColumnsOf(table, reading.open).flatMap((at) => {
+        const header = table.columns[at]?.header;
+        return header ? [header] : [];
+      }),
+    )
+    .sort((a, b) => rankOf(a) - rankOf(b));
+
 /**
  * The codes in the names of the columns the engine takes, or may take, for the sum: the account's column first, then the
  * others in the engine's order, a purchase's or a conversion's last (it is not the account's currency).
  */
 export function headerCurrencyHints(reading: Pick<EngineReading, "tables" | "open">): readonly string[] {
-  const headers = reading.tables.flatMap((table) =>
-    sumColumnsOf(table, reading.open).flatMap((at) => {
-      const header = table.columns[at]?.header;
-      return header ? [header] : [];
-    }),
-  );
-  const ordered = headers.sort((a, b) => rankOf(a) - rankOf(b));
-  return [...new Set(ordered.flatMap((header) => mentionOf(header, "header").codes))];
+  return [...new Set(sumHeaders(reading).flatMap((header) => mentionOf(header, "header").codes))];
+}
+
+/** The name of the first of those columns that prints the code; null — none does. */
+export function headerCurrencyColumn(
+  reading: Pick<EngineReading, "tables" | "open">,
+  code: string,
+): string | null {
+  return sumHeaders(reading).find((header) => mentionOf(header, "header").codes.includes(code)) ?? null;
+}
+
+/** Rows per purchase currency over the tables of the file, the most printed first. */
+export function purchaseCurrencyCounts(
+  reading: Pick<EngineReading, "tables">,
+): readonly { readonly currency: string; readonly count: number }[] {
+  const counts = new Map<string, number>();
+  for (const { code, records } of reading.tables.flatMap((table) => table.purchaseCodes ?? []))
+    counts.set(code, (counts.get(code) ?? 0) + records);
+  return [...counts]
+    .map(([currency, count]) => ({ currency, count }))
+    .sort((a, b) => b.count - a.count || a.currency.localeCompare(b.currency));
 }

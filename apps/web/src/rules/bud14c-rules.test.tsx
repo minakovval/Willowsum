@@ -223,7 +223,11 @@ describe("BUD-14@poc S-197 «Правила категорій»", () => {
     expect(plain(r[3]!.textContent)).toContain("Якщо Мерчант = WOG · сума > 40,00 €");
     expect(plain(r[3]!.textContent)).toContain("+ тег «авто»");
     expect(within(r[0]!).getByRole("button", { name: "Ще дії" })).toBeTruthy();
-    expect(screen.getByText(/правило для її мерчанта створюється саме/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Правила з’являються самі, коли ви змінюєте категорію вручну. До наявних транзакцій правило застосовуєте ви.",
+      ),
+    ).toBeTruthy();
     expect(a.calls.every((c) => c.method === "GET")).toBe(true);
   });
 
