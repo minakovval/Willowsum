@@ -15,9 +15,9 @@ const statementsOf = (name) => {
   return [...p.body.matchAll(/^\s*"(Allow [^\n]*)",?$/gm)].map((m) => m[1]);
 };
 
-test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files bucket, add/read on the copies and on the erasure log, read of the API image repository, its delivery bucket and its own Run Commands", () => {
+test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files bucket, add/read on the copies and on the erasure log, read of the API image repository, and its delivery bucket", () => {
   const st = statementsOf("server");
-  assert.equal(st.length, 11, "no extra server statement (two of them only with the second-region switch)");
+  assert.equal(st.length, 10, "no extra server statement (two of them only with the second-region switch)");
   const S = "\\$\\{local\\.server_group\\}";
   const C = "\\$\\{local\\.compartment\\}";
   const allowed = [
@@ -55,10 +55,6 @@ test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files 
         new RegExp(
           `^Allow ${S} to manage objects in ${C} where all \\{target\\.bucket\\.name = '\\$\\{local\\.bucket_delivery\\}'${name}, any \\{request\\.permission = '${permission}'\\}\\}$`,
         ),
-    ),
-    // C5c part 3 (ADR-0016): the Run Command plugin fetches and answers only the commands addressed to this instance.
-    new RegExp(
-      `^Allow ${S} to use instance-agent-command-execution-family in ${C} where request\\.instance\\.id = target\\.instance\\.id$`,
     ),
   ];
   for (const s of st)

@@ -1086,10 +1086,16 @@ const server = buildServer({
                             }),
                           ],
                         ),
-                        readEngine: (bytes, input, answers) =>
-                          apiParser!.readEngine(() => Promise.resolve(bytes), input, answers),
-                        readBoth: (bytes, statement, input, answers) =>
-                          apiParser!.readBoth(() => Promise.resolve(bytes), statement, input, answers),
+                        readEngine: (bytes, input, answers, budget) =>
+                          apiParser!.readEngine(() => Promise.resolve(bytes), input, answers, budget),
+                        readBoth: (bytes, statement, input, answers, budget) =>
+                          apiParser!.readBoth(
+                            () => Promise.resolve(bytes),
+                            statement,
+                            input,
+                            answers,
+                            budget,
+                          ),
                         parser: apiParser!,
                       }),
                     },

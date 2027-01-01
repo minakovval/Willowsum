@@ -1,6 +1,6 @@
 # Ранбук відновлення і квартальна репетиція
 
-**Створено:** 2026-12-20 · **Оновлено:** 2026-12-25
+**Створено:** 2026-12-20 · **Оновлено:** 2027-01-01
 
 Реліз cloud, рядок C7b (NFR-16@cloud FR 7, FR 9–FR 12; CICD-07@cloud FR 3). Виконує **власник**: усі кроки з `sudo` — на
 сервері за SSH-ключем власника, усі кроки з `age` — на комп'ютері власника, де є набір відновлення
@@ -273,7 +273,7 @@
 | --- | --- | --- | --- |
 | Ключі сховища файлів | до A | `WS_S3_ACCESS_KEY_ID`, `WS_S3_SECRET_ACCESS_KEY`, `WS_FILE_LINK_KEY` (`api.env`) | старий ключ видалити в консолі хмари; ключ посилань міняє всі видані підписані посилання |
 | Ключі зовнішніх сервісів | до A | `WS_MAIL_API_KEY` (Resend), `WS_CAPTCHA_SECRET` (Cloudflare Turnstile), `WS_OTLP_AUTHORIZATION` (`api.env`) | новий ключ у консолі сервісу, старий видалити |
-| Ключі конвеєра і хмари | до A | `client_secret` застосунку обміну токенів OCI і всі його копії в середовищах GitHub (`production`, `production-deploy`, `restore-drill`, `registry`); customer secret key до відра `willowsum-tofu-state`; ключ-фраза `willowsum-tofu-state-passphrase` (OCI Vault); ключ користувача `willowsum-state-owner`; секрет репозиторію `OWNER_ANSWERS_PR_TOKEN`; токени Cloudflare `willowsum-edge-access` і `willowsum-smoke` | перегенерувати в консолі, оновити в кожному місці, де лежить копія, старі відкликати; ключ-фраза стану — нова версія секрету і перешифрування стану (**перевірити**) |
+| Ключі конвеєра і хмари | до A | `client_secret` застосунку обміну токенів OCI і всі його копії в середовищах GitHub (`production`, `production-deploy`, `registry`); customer secret key до відра `willowsum-tofu-state`; ключ-фраза `willowsum-tofu-state-passphrase` (OCI Vault); ключ користувача `willowsum-state-owner`; секрет репозиторію `OWNER_ANSWERS_PR_TOKEN`; токени Cloudflare `willowsum-edge-access` і `willowsum-smoke` | перегенерувати в консолі, оновити в кожному місці, де лежить копія, старі відкликати; ключ-фраза стану — нова версія секрету і перешифрування стану (**перевірити**) |
 | Доступ до сервера | до A | SSH-ключ власника; інстанс-принципал старого сервера | новий сервер — нові ключі хоста і новий принципал; старий сервер вивести з динамічної групи (`infra/start-owner`), щоб він не читав відер і Vault |
 | Ключ `age` набору відновлення | до A | менеджер паролів власника; одержувач `WS_SECRETS_RECIPIENT` | якщо міг потрапити в чужі руки комп'ютер чи менеджер паролів власника: новий ключ ([recovery-kit.md](recovery-kit.md)), новий одержувач і новий пакет секретів; старі пакети лишаються під старим ключем до кінця зберігання |
 | Паролі ролей бази | після A | `WS_DB_PASSWORD_<модуль>`, `WS_DB_PROBE_PASSWORD`, `WS_DB_CONTEXT_PASSWORD`, пароль ролі міграцій у `WS_ERASURE_ADMIN_URL` (`worker.env`), `DATABASE_URL` (`migrate.env`) | паролі ролей лежать у самій базі, тож A повертає старі; на сервері впиши нові значення `WS_DB_*PASSWORD*` в `api.env` і запусти `sudo /opt/willowsum/db-logins` (ролі `ws_mod_<модуль>`, `ws_context`, `ws_probe`); роль міграцій окремо: `sudo -u postgres psql -d willowsum -c '\password <роль>'` (пароль вводиться з клавіатури, не в командному рядку), те саме значення — в `migrate.env` і, лише якщо він уже є, в `worker.env` ([server-base.md](server-base.md), розділ 5) |
@@ -292,8 +292,7 @@
 Щокварталу, і після кожної зміни схеми зберігання (нова міграція, що змінює таблиці журналу, файли чи пакет секретів),
 **власник** проводить репетицію й заповнює протокол ([шаблон](restore-rehearsal-protocol.md), копія в
 `docs/ops/rehearsals/<РРРР-ММ-ДД>.md`). Репетиція — це сценарій A на момент у UTC у **одноразове середовище**, а не на
-робочу базу: на сервері запускається `sudo /opt/willowsum/restore-drill` (або Actions → restore-drill → Run workflow,
-`main`) і результат читається з `/var/lib/willowsum-restore-drill/last-result`; сценарій A повністю — на окремій
+робочу базу: на сервері запускається `sudo /opt/willowsum/restore-drill` (або `sudo systemctl start willowsum-restore-drill.service`) і результат читається з `/var/lib/willowsum-restore-drill/last-result`; сценарій A повністю — на окремій
 машині, коли вона є. Додатково щокварталу: розшифрувати найновіший пакет секретів лише з набору (підготовка, крок 1) і
 перевірити, що приватний ключ і набір не втрачені (recovery-kit.md).
 
