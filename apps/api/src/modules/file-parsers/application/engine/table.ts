@@ -6,6 +6,7 @@ import {
   answerOwed,
   decideOwed,
   newWork,
+  printedSignFirst,
   readOnce,
   showReadings,
   type FoundTable,
@@ -134,8 +135,10 @@ export function readTable(
       if (means !== used) found = search(means, answered);
     }
     const { reading, read } = found;
-    const shown = within(work, reading, () => showReadings(read, undefined, reading));
-    return { shown, owed, refusedMoney };
+    const seen = within(work, reading, () => showReadings(read, undefined, reading));
+    // Only an account known to hold money: a debt or an unknown kind keeps the order of the search.
+    const money = file.holds === "money" && (owed ? owed.balanceMeans?.value : used) === "money";
+    return { shown: money ? printedSignFirst(seen) : seen, owed, refusedMoney };
   };
   const { value, kept } = fitting(first, answers, run, rejected);
   if (value.refusedMoney) rejected.push({ code: value.refusedMoney, table: first, field: "moneyOrDebt" });
