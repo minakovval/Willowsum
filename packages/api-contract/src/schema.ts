@@ -4306,6 +4306,15 @@ export type components = {
             };
             /** @description LIMIT_REACHED: the limit that was reached */
             limit?: number;
+            /** @description ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED: each choice offered (the first is the default) with the kept account's opening balance after it, one per currency both accounts have */
+            openingChoices?: {
+                amounts: {
+                    amount: string;
+                    currency: string;
+                }[];
+                /** @description The value of `openingBalance` */
+                choice: string;
+            }[];
             /** @description RECIPE_INVALID: the recipe's errors with their codes and paths */
             recipeErrors?: {
                 /** @description The error's code */
