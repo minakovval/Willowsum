@@ -160,4 +160,11 @@ describe("BUD-14@main-flows FR 11: the look-up in the base of places", () => {
     expect(await lookedFor(101)).toBe(one + 100 * own);
     expect(own).toBeLessThan(one);
   });
+
+  it("BUD-14@main-flows AC23: cities that cannot be read give no category and no failure", async () => {
+    const { keys, deps } = world();
+    expect((await keys([row("a", "Zielony Koszyk")])).size).toBe(1);
+    deps.places!.cities = () => Promise.reject(new Error("broken"));
+    expect((await keys([row("a", "Zielony Koszyk")])).size).toBe(0);
+  });
 });
