@@ -168,6 +168,20 @@ describe("IMP-08@main-flows FR 8 — a file's only account on «Рахунки»
     expect(named(`vypyska ${number} 2025.csv`)).toBe("vypyska …7890 2025");
   });
 
+  it("ENG-05@engine AC15: a card's groups that read as years are not kept as years", () => {
+    const named = (fileName: string) =>
+      namedFromFile([own() as unknown as AccountRow], new Map([[F1, fileName]]), new Map())[0]!.name;
+    const group = "1".repeat(4);
+    const card = ["4111", group, group, "2034"];
+    expect(named(`vypyska ${card.join(" ")}.csv`)).toBe("vypyska …2034");
+    expect(named(`vypyska ${["4111", "2012", "2013", "2014"].join("-")}.csv`)).toBe("vypyska …2014");
+    expect(named(`vypyska ${["4111", group, "2011", "2034"].join("_")}.csv`)).toBe("vypyska …2034");
+    expect(named(`vypyska ${["4111", group, group, group].join(" - ")}.csv`)).toBe("vypyska …1111");
+    // Any other sign between the groups, also one that is not seen.
+    for (const sign of ["\u2014", "\u2011", "\u2212", ",", "+", "\u2022", ") (", "\u200b", "\u00ad"])
+      expect(named(`vypyska ${card.join(sign)}.csv`)).toBe("vypyska …2034");
+  });
+
   it("ENG-05@engine AC15: dates, years, times and short numbers of a file's name stay", () => {
     for (const stem of [
       "rozbir-2024",

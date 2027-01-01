@@ -279,4 +279,14 @@ describe("IMP-08@poc FR 4: the original of the file for the pane", () => {
     expect(res.statusCode).toBe(409);
     expect(leakText(res.body)).not.toContain("Покупка");
   });
+
+  it("ENG-05@engine FR 6, IMP-08@poc FR 4: a short account number in the account column shows its last 4 through the route", async () => {
+    const space = await newSpace();
+    const number = ["26001", "234567"].join("");
+    const rows = [1, 2, 3, 4].map((d) => `0${d}.03.2026;${number};${d}.50;Покупка ${d}`);
+    const b = await parsed(space, text(["Дата;Рахунок;Сума;Опис", ...rows]), space.eur);
+    const res = await original(space, b);
+    expect((res.json() as Page).rows[1]!.cells[1]).toBe("…4567");
+    expect(res.body).not.toContain(number);
+  });
 });
