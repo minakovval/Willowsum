@@ -197,6 +197,17 @@ describe("ENG-04@engine FR 5: the year is asked where the file does not tell it"
     expect(offered(read(lines, { uploadedOn: "2026-03-01" }))).toEqual([2025]);
   });
 
+  it("ENG-04@engine FR 3, FR 5: a date of the day after the upload is no date after it", () => {
+    const written = ["25.12", "26.12", "27.12", "28.12", "29.12", "30.12", "31.12", "02.01"];
+    const upload = { uploadedOn: "2026-01-01" };
+    const reading = read(statement(written), upload);
+    expect(offered(reading)).toEqual([2026, 2025]);
+    expect(datesOf(read(statement(written), upload, answer(reading, 2026)))).toEqual([
+      ...Array.from({ length: 7 }, (_, i) => `2025-12-${25 + i}`),
+      "2026-01-02",
+    ]);
+  });
+
   it("ENG-04@engine FR 5: a payment planned after the upload still gets years to choose", () => {
     const planned = statement(["13.06", "14.06", "15.06", "16.06", "17.06", "18.06", "19.06", "15.07"]);
     expect(offered(read(planned, { uploadedOn: "2026-06-20" }))).toEqual([2025]);
@@ -252,6 +263,29 @@ describe("ENG-04@engine FR 5: the answer names the year of the latest date", () 
     const done = read(statement(written), upload, answer(reading, 2025));
     expect(datesOf(done).map((date) => date!.slice(0, 4))).toEqual(Array(8).fill("2025"));
     expect(marksOf(done)).toEqual(Array(8).fill(["year-doubtful"]));
+  });
+});
+
+describe("ENG-04@engine FR 5: a long gap inside one year is not New Year", () => {
+  const upload = { uploadedOn: "2026-07-01" };
+  const gap = ["10.01", "15.01", "20.01", "25.01", "20.12", "22.12", "28.12", "29.12"];
+
+  it.each([
+    ["oldest first", gap],
+    ["newest first", [...gap].reverse()],
+  ])("ENG-04@engine FR 5: January and December of one year, %s: one year, and marked", (_, written) => {
+    const reading = read(statement(written), upload);
+    expect(offered(reading)).toContain(2025);
+    const done = read(statement(written), upload, answer(reading, 2025));
+    expect(datesOf(done)).toEqual(written.map((date) => `2025-${date.split(".").reverse().join("-")}`));
+    expect(marksOf(done)).toEqual(Array(8).fill(["year-doubtful"]));
+  });
+
+  it("ENG-04@engine FR 5: rows that run over a whole year are marked", () => {
+    const monthly = Array.from({ length: 14 }, (_, i) => `15.${two((i % 12) + 1)}`);
+    const reading = read(statement(monthly), upload);
+    const done = read(statement(monthly), upload, answer(reading, 2025));
+    expect(marksOf(done)).toEqual(Array(14).fill(["year-doubtful"]));
   });
 });
 

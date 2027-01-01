@@ -33,6 +33,8 @@ const MAX_PERIOD_YEARS = 10;
 /** Dates without a year: two rows further apart than a quarter do not tell which of them is the earlier. */
 const MAX_YEAR_STEP_DAYS = 92;
 const HALF_YEAR_DAYS = 183;
+/** So many steps the same way tell which way the rows run. */
+const MIN_ORDER_STEPS = 2;
 /** The circle of month and day, 29 February counted. */
 const YEAR_DAYS = 366;
 /** Years offered for dates without one, and how far back a year is looked for («29.02»). */
@@ -800,9 +802,27 @@ function yearSteps(rows: readonly YearlessRow[]): Pick<Context, "earlier" | "yea
   return { earlier: new Set(earlier), yearUnsure: false };
 }
 
+/**
+ * «10.01, 15.01, 20.12, 22.12»: every row of the column runs one way and the only step over New Year the other way. Two
+ * parts of one year with a long gap look the same as two years, so the rows do not tell which it is.
+ */
+function againstItsOrder(rows: readonly YearlessRow[]): boolean {
+  const over: number[] = [];
+  const plain: number[] = [];
+  rows.slice(1).forEach(({ key }, i) => {
+    const step = dayOfYear(key) - dayOfYear(rows[i]!.key);
+    if (Math.abs(step) > HALF_YEAR_DAYS) over.push(-Math.sign(step));
+    else if (step !== 0) plain.push(Math.sign(step));
+  });
+  return over.length === 1 && plain.length >= MIN_ORDER_STEPS && plain.every((sign) => sign === -over[0]!);
+}
+
 /** The columns read together, row by row: an operation of December posted in January crosses New Year in one row. */
-const stepsOf = (columns: readonly DateColumnFacts[]): ReturnType<typeof yearSteps> =>
-  yearSteps(columns.flatMap(yearlessRows).sort((a, b) => a.row - b.row));
+function stepsOf(columns: readonly DateColumnFacts[]): ReturnType<typeof yearSteps> {
+  const rows = columns.map(yearlessRows);
+  if (rows.some(againstItsOrder)) return { earlier: NONE_EARLIER, yearUnsure: true };
+  return yearSteps(rows.flat().sort((a, b) => a.row - b.row));
+}
 
 /**
  * The year of the dates the file gives none, as the year of the latest of them; dates before New Year step back where
@@ -827,8 +847,8 @@ const offers = new WeakMap<DateDecision, readonly YearOffer[]>();
 
 /**
  * The years to offer for dates without one, the likeliest first: the years of the period, then from the upload back,
- * each only where it dates every asked row, none after the upload. Where every year leaves one after it, those that date
- * every row are offered all the same. While an order of day and month is open, years are offered only where every order
+ * each only where it dates every asked row, none after the upload (FR 3: with a day to spare). Where every year leaves one
+ * after it, those that date every row are offered all the same. While an order of day and month is open, years are offered only where every order
  * offers the same ones: until then the question about the order is the one to answer.
  */
 export function yearOffers(input: DateDecision): readonly YearOffer[] {
@@ -869,6 +889,7 @@ function offersOf(input: DateDecision, columns: readonly number[]): YearOffer[] 
   const late = byDay.filter((row) => !earlier.has(row.key)).at(-1) ?? byDay.at(-1)!;
   const early = byDay.find((row) => earlier.has(row.key));
   const shown = early ? [early.row, late.row].sort((a, b) => a - b) : [late.row];
+  const lastDay = epochDay(uploadedOn) + UPLOAD_SLACK_DAYS;
   const past: YearOffer[] = [];
   const any: YearOffer[] = [];
   // The upload's year and the one before stand first; further back is looked only where none of them serves.
@@ -886,7 +907,7 @@ function offersOf(input: DateDecision, columns: readonly number[]): YearOffer[] 
       year,
       dates: shown.map((row) => ({ row, date: valueAt(answered[column]!, row)! })),
     };
-    if (every.every((date) => date! <= uploadedOn)) past.push(offer);
+    if (every.every((date) => epochDay(date!) <= lastDay)) past.push(offer);
     else if (any.length < OFFERED_YEARS) any.push(offer);
   }
   return past.length > 0 ? past : any;
