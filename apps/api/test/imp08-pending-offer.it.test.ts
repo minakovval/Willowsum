@@ -563,3 +563,45 @@ describe("IMP-17@engine, IMP-08@main-flows FR 8: the balance of an account the s
     expect(await balance(space)).toBe("830.00");
   });
 });
+
+describe("IMP-17@engine: a statement that still lists a «в обробці» row the account has completed since", () => {
+  /** The account: the statement with the pending row, then the bank's list with it completed on 19.04 — 829,80. */
+  async function completedSince(space: Space): Promise<void> {
+    await existing(space);
+    await updated(space, statement(WITHIN));
+    newReading.delete(space.householdId);
+    const { batchId } = await parsedBatch(space, COMPLETED);
+    await apply(space, batchId);
+    newReading.add(space.householdId);
+    expect(await balance(space)).toBe("829.80");
+  }
+  /** A newer export: one more posted row of −10,00, the same pending row still in it. */
+  const NEWER = file(
+    "1000.00",
+    "870.00",
+    ...POSTED,
+    "17.04.2026;Shop 04-17;-10.00;870.00;Completed;EUR",
+    WITHIN,
+  );
+
+  it("IMP-17@engine: the same statement again leaves the balance as it is — 829,80", async () => {
+    const space = await newSpace();
+    await completedSince(space);
+    await updated(space, statement(WITHIN));
+    expect(await balance(space)).toBe("829.80");
+  });
+
+  it("IMP-17@engine: a newer statement moves it by its new row alone — 819,80", async () => {
+    const space = await newSpace();
+    await completedSince(space);
+    await updated(space, NEWER);
+    expect(await balance(space)).toBe("819.80");
+  });
+
+  it("IMP-17@engine: the newer statement, its apply retried after the rows were written — 819,80", async () => {
+    const space = await newSpace();
+    await completedSince(space);
+    await updated(space, NEWER, () => [], applyRetried);
+    expect(await balance(space)).toBe("819.80");
+  });
+});

@@ -1589,6 +1589,8 @@ export async function applyBatch(
           const pendingAmounts = new Map<string, Money>();
           // IMP-17@engine: the transactions the plan read that are in the account's balance («Проведена»).
           const posted = new Set<string>();
+          // IMP-17@engine: the «в обробці» transactions the plan read that still stand, not yet completed.
+          const standing = new Set<string>();
           // IMP-16 FR 7: the import batch each transaction the plan read belongs to (a duplicate of a batch's row).
           const batchOf = new Map<string, string>();
           // IMP-18@main-flows FR 3: when each transaction the plan read was recorded.
@@ -1603,6 +1605,7 @@ export async function applyBatch(
                 if (t.status === "pending" || t.bankStatus === "processing")
                   pendingAmounts.set(t.transactionId, t.amount);
                 if (t.status === "posted") posted.add(t.transactionId.toLowerCase());
+                if (t.bankStatus === "processing" && !t.merged) standing.add(t.transactionId.toLowerCase());
                 if (pendingOutsideBalance && t.bankStatus === "failed") reversals.set(t.transactionId, t);
                 if (t.importBatchId !== null) batchOf.set(t.transactionId.toLowerCase(), t.importBatchId);
                 if (t.createdAt !== undefined) createdOf.set(t.transactionId.toLowerCase(), t.createdAt);
@@ -1723,6 +1726,16 @@ export async function applyBatch(
             // IMP-17@engine: a row whose operation the balance holds stays in the statement's closing figure. Read from
             // the plan that is written.
             for (const o of planned) {
+              // The switch off: a «в обробці» row whose operation is completed by now, or whose file was applied before.
+              if (!pendingOutsideBalance) {
+                if (
+                  p.pending.has(o.row) &&
+                  (o.kind === "already-imported" ||
+                    (o.kind === "duplicate" && !o.merge && !standing.has(o.of.toLowerCase())))
+                )
+                  inBalance.add(`${fileId}:${o.row}`);
+                continue;
+              }
               if (
                 o.kind === "merge" ||
                 (o.kind === "duplicate" && (o.merge || posted.has(o.of.toLowerCase())))
@@ -1732,7 +1745,7 @@ export async function applyBatch(
               if (o.kind === "already-imported" && p.pending.has(o.row)) inBalance.add(`${fileId}:*`);
             }
             // Kept before the write commits: a retry after a crash does not plan again.
-            if (pendingOutsideBalance && p.pending.size > 0)
+            if (p.pending.size > 0)
               await ports.run((tx) => tx.saveInBalance(batchId, attemptId, [...inBalance]));
             const create: ImportedRowInput[] = [];
             for (const o of planned) {
@@ -1893,12 +1906,11 @@ export async function applyBatch(
   );
   let statements: readonly StatementBalance[];
   let today: TodayFigures | undefined;
-  if (pendingOutsideBalance) {
-    // What an earlier try of this apply planned and wrote, when this one did not plan.
-    const kept = await ports.run((tx) => tx.application(batchId));
-    for (const key of kept?.result.inBalance ?? []) inBalance.add(key);
-    statements = withoutPending(printed, prepared, inBalance);
-  } else ({ statements, today } = withPendingPosted(printed, prepared));
+  // What an earlier try of this apply planned and wrote, when this one did not plan.
+  const kept = await ports.run((tx) => tx.application(batchId));
+  for (const key of kept?.result.inBalance ?? []) inBalance.add(key);
+  if (pendingOutsideBalance) statements = withoutPending(printed, prepared, inBalance);
+  else ({ statements, today } = withPendingPosted(printed, prepared, inBalance));
   // IMP-17@engine: an account the batch makes takes such a closing balance as its own, the opening one computed back.
   const made = autoBalances(checked, statements, today);
   const balances = [...checked.balances, ...made.balances];
@@ -2306,9 +2318,11 @@ type TodayFigures = ReadonlyMap<string, string | null>;
 export function withPendingPosted(
   statements: readonly StatementBalance[],
   prepared: readonly { file: ReadyFile; rows: readonly ApplyRow[] }[],
+  /** The rows (`file:row`) whose operation the account has completed: its date and sum are no longer the row's. */
+  completed: ReadonlySet<string> = new Set(),
 ): { readonly statements: readonly StatementBalance[]; readonly today: TodayFigures } {
   const today = new Map<string, string | null>();
-  const held = statements.map((statement) => {
+  const held = statements.flatMap((statement) => {
     const { batchFileId, accountId, currency, end } = statement;
     const pendingOf = (rows: readonly ApplyRow[]) =>
       rows.filter((r) => r.bankStatus === "processing" && r.amount.currency === currency);
@@ -2330,7 +2344,9 @@ export function withPendingPosted(
       else if (!holdsPending(checks, printed)) today.set(batchFileId, null);
     }
     const upToEnd = leftOut ? own.filter((r) => r.date <= end) : [];
-    return upToEnd.length > 0 ? { ...statement, closing: plus(upToEnd) } : statement;
+    // The printed figure says nothing of the completed operation: the rows alone move the balance.
+    if (upToEnd.some((r) => completed.has(`${batchFileId}:${r.row}`))) return [];
+    return [upToEnd.length > 0 ? { ...statement, closing: plus(upToEnd) } : statement];
   });
   return { statements: held, today };
 }
