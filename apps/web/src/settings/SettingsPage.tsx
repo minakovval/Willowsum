@@ -1,5 +1,5 @@
 import { useT } from "@willowsum/i18n";
-import { Skeleton } from "@willowsum/ui";
+import { Icon, Skeleton, Tooltip } from "@willowsum/ui";
 import {
   CATEGORIES_SETTINGS_PATH,
   IMPORT_WIZARD_PATH,
@@ -39,6 +39,7 @@ export function SettingsPage() {
           <ActionLink
             href={SPACE_SETTINGS_PATH}
             action={t("settings.action.rename")}
+            pencil
             item={t("settings.row.spaceName")}
             disabled={locked}
           />
@@ -87,6 +88,7 @@ function ProfileSection() {
             <ActionLink
               href={PROFILE_PATH}
               action={t("settings.action.change")}
+              pencil
               item={t("settings.row.name")}
             />
           </Row>
@@ -96,6 +98,7 @@ function ProfileSection() {
             <ActionLink
               href={PROFILE_PATH}
               action={t("settings.action.change")}
+              pencil
               item={t("settings.row.password")}
             />
           </Row>
@@ -105,34 +108,35 @@ function ProfileSection() {
   );
 }
 
-/** «Змінити» and the like: the visible word starts the accessible name, the row names what it changes. */
+/**
+ * «Змінити» and the like: the accessible name starts with the action, the row names what it changes. A change of the
+ * row's value is a `pencil` (ux-guide 9.4, as on «Профіль»); an action of another kind shows its word.
+ */
 function ActionLink({
   href,
   action,
   item,
+  pencil = false,
   disabled = false,
 }: {
   href: string;
   action: string;
   item: string;
+  pencil?: boolean;
   disabled?: boolean;
 }) {
   const t = useT();
+  const name = t("settings.action.for", { action, item });
+  const shown = {
+    className: pencil ? "ws-icon-button" : "ws-button",
+    "aria-label": name,
+    children: pencil ? <Icon name="edit" size={16} inButton /> : action,
+  };
   // A disabled link has no address: it cannot be followed, and assistive technology reads it as unavailable.
-  if (disabled)
-    return (
-      <span
-        className="ws-button"
-        role="link"
-        aria-disabled="true"
-        aria-label={t("settings.action.for", { action, item })}
-      >
-        {action}
-      </span>
-    );
-  return (
-    <a className="ws-button" href={hrefFor(href)} aria-label={t("settings.action.for", { action, item })}>
-      {action}
-    </a>
+  const link = disabled ? (
+    <span {...shown} role="link" aria-disabled="true" />
+  ) : (
+    <a {...shown} href={hrefFor(href)} />
   );
+  return pencil ? <Tooltip text={name}>{link}</Tooltip> : link;
 }
