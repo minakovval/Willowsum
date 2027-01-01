@@ -23,7 +23,7 @@ import { without } from "./engine-answers.ts";
 
 /** The words of one list that are kept, and the different tables one file is searched for. */
 const WORDS = 50;
-const SEARCHES = 20;
+export const SEARCHES = 20;
 /** A state word the engine masked: only its record is told, so it names no word of another file. */
 const BY_RECORD = /^#\d+$/;
 

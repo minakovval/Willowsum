@@ -21,7 +21,13 @@ import { MAX_FILE_ACCOUNTS } from "../domain/parse.ts";
 import { decisionAt, targetOf } from "./account-currency.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { AccountOperation } from "./account-history.ts";
-import { contradicting, fillFromMemory, searchedTable, type RememberedTable } from "./account-memory.ts";
+import {
+  contradicting,
+  fillFromMemory,
+  searchedTable,
+  SEARCHES,
+  type RememberedTable,
+} from "./account-memory.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { readAtRates, type DailyRates } from "./debited-by-rate.ts";
 import { without } from "./engine-answers.ts";
@@ -334,6 +340,21 @@ async function spokenOf(
 ): Promise<readonly number[]> {
   const { householdId, accountId } = file;
   const out: number[] = [];
+  // A hostile file holds tens of thousands of tables: each look is searched once, and no more looks than hints take.
+  const searches = new Map<string, boolean>();
+  let unread = false;
+  const speaks = async (table: EngineReading["tables"][number]): Promise<boolean> => {
+    const shape = searchedTable(table);
+    const key = JSON.stringify(shape);
+    const known = searches.get(key);
+    if (known !== undefined) return known;
+    // What is not searched may say «reversed»: the person is asked.
+    if (unread || searches.size >= SEARCHES) return true;
+    const found = await ports.accountMemory!.find(householdId, accountId!, shape);
+    const says = !!(found?.recall.direction || found?.held?.direction);
+    searches.set(key, says);
+    return says;
+  };
   for (const table of reading.refused === null ? reading.tables : []) {
     const open = reading.open.some((o) => o.field === "amount" && o.table === table.firstRecord);
     if (!table.bySign && !open) continue;
@@ -341,12 +362,10 @@ async function spokenOf(
       (r) => r.table === table.firstRecord && r.fields.some((f) => f.field === "direction"),
     );
     try {
-      const found = offered
-        ? null
-        : await ports.accountMemory!.find(householdId, accountId!, searchedTable(table));
-      if (offered || found?.recall.direction || found?.held?.direction) out.push(table.firstRecord);
+      if (offered || (await speaks(table))) out.push(table.firstRecord);
     } catch (error) {
       // What cannot be read may say «reversed»: the person is asked.
+      unread = true;
       ports.memoryFailed?.(error);
       out.push(table.firstRecord);
     }

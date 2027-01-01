@@ -39,7 +39,7 @@ import {
   type DirectionChoice,
   type DirectionInput,
 } from "../direction/decide.ts";
-import { sideOfHeader, sideOfWord, type Side } from "../direction/words.ts";
+import { sideOfBalanceMark, sideOfHeader, sideOfWord, type Side } from "../direction/words.ts";
 import type { ColumnFacts } from "../facts/columns.ts";
 import type { TableLayout } from "../layout.ts";
 import { buildLedger, NothingToImportError, type OpenChoice, type RecordLedger } from "../ledger.ts";
@@ -1262,6 +1262,8 @@ function directionOf(context: Context, chosen: Chosen, withEnds = true): Directi
     !hidden &&
     !read.overdrawn &&
     !read.sides &&
+    // A type column is outside the exception, whether or not its words are read (ENG-05 FR 7).
+    !mayHaveTypeColumn(context, read) &&
     !uncheckedBalance(context, read) &&
     !purchasesComeIn(context, read);
   const taken = (input: DirectionInput) => decideAny(closes ? { ...input, signCloses: true } : input);
@@ -1282,6 +1284,22 @@ function directionOf(context: Context, chosen: Chosen, withEnds = true): Directi
 }
 
 /**
+ * FR 5: a column mostly of marks of a side («D», «CR.»), or one of short single words that has a word of a side or only
+ * two repeating words, may say which rows are money out: with such a column the signs do not close the direction.
+ */
+function mayHaveTypeColumn({ input, table }: Context, read: Read): boolean {
+  if (read.direction.rows.some((row) => row.type !== null)) return true;
+  return table.texts.some((column) => {
+    const marks = read.operations.flatMap((record) => input.cells[record.index]![column]?.trim() || []);
+    const sided = marks.filter((mark) => sideOfBalanceMark(mark) !== null).length;
+    if (sided > 0 && 2 * sided >= marks.length) return true;
+    if (!marks.every((mark) => mark.length <= 12 && !/\s|\p{N}/u.test(mark))) return false;
+    const two = new Set(marks).size === 2 && marks.length > 2;
+    return two || marks.some((mark) => sideOfWord(mark) !== null);
+  });
+}
+
+/**
  * FR 5: the file prints a balance that the chosen columns do not hold the signs against: a line of one, or a column
  * headed as one that is in no role.
  */
@@ -1290,7 +1308,9 @@ function uncheckedBalance({ table, figureLines }: Context, { set }: Read): boole
     ({ kind }) => kind === "opening" || kind === "closing" || kind === "balanceOn",
   );
   const spare = [...table.figures.values()].some(
-    ({ column, hint }) => hint.balance && !hint.amount && column !== set.balance,
+    // «Balance amount», «Сума залишку» name a balance too, unless the column is read as the amount.
+    ({ column, hint }) =>
+      hint.balance && column !== set.balance && !columnsOfAmount(set.amount).includes(column),
   );
   return lines || (set.balance === null && spare);
 }

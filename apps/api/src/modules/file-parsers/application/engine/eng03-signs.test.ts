@@ -100,6 +100,34 @@ describe("ENG-03@engine FR 5: one column with both signs on a money account", ()
     expect(closed(reading)).toBe(false);
   });
 
+  it.each([
+    { name: "marks D and C", words: ["D", "D", "C", "D"] },
+    { name: "words nobody reads", words: ["Оплата", "Оплата", "Поповнення", "Оплата"] },
+    { name: "words read only in part", words: ["Debit", "Abc", "Credit", "Xyz"] },
+  ])("ENG-05@engine FR 7: a type column, $name: the question stays", ({ words }) => {
+    const lines = ["10.00", "5.00", "-100.00", "20.00"].map(
+      (amount, i) => `2026-06-${13 + i};Item ${i};${words[i]};${amount}`,
+    );
+    const reading = read(["Date;Description;Type;Amount", ...lines]);
+    expect(asks(reading)).toBe(true);
+    expect(closed(reading)).toBe(false);
+  });
+
+  it.each(["Balance amount", "Залишок, сума"])(
+    "ENG-05@engine FR 7: a broken balance headed «%s», left out by the person, leaves the question",
+    (header) => {
+      const lines = rows(MIXED).map((line, i) => `${line};${500 + ((i * 137) % 311)}.00`);
+      const reading = readEngineFile(
+        bytes([`${HEADER};${header}`, ...lines]),
+        current,
+        { tables: { "1": { roles: { amount: 2, balance: null } } } },
+        zlibUnzip,
+      );
+      expect(asks(reading)).toBe(true);
+      expect(closed(reading)).toBe(false);
+    },
+  );
+
   it("ENG-03@engine FR 5: most purchases with a minus do not ask", () => {
     const reading = read([HEADER, ...rows(["-10.00", "-12.00", "100.00"], "Card payment")]);
     expect(asks(reading)).toBe(false);
