@@ -302,6 +302,8 @@ FIN-03@poc (issue #438 — серверна частина S-048, крок 2): �
 - `createTransactionCategoryRead(db)` → `(householdId, ids)` → категорія й джерело кожної з `ids` (IMP-16@poc п. 4, рядок 44):
   порт `categories` `createImportedTransactions` модуля transactions (`src/main.ts`) — категорія «вручну» лишає транзакцію
   відкоченої партії. Лише читання, по 1 000 за запит за первинним ключем.
+- `createCategorySetByPerson(db)` → `(householdId, transactionId)` → чи категорію визначила людина («вручну», «з файлу»);
+  лише читання (FIN-03@poc п. 24, `personEntriesElsewhere` у `src/wiring.ts`).
 - `createCategorizationCategoryUsage(db, transactions)` → `CategoryUsage` модуля categories (п. 12): які з категорій
   мають наявні транзакції простору (рядок видаленої транзакції — не вжиток). З'єднує `src/main.ts`. Його
   `transactions(householdId, categoryId)` (BUD-02@poc п. 23) — скільки наявних нерозділених транзакцій мають цю категорію
