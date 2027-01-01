@@ -619,6 +619,7 @@ function NewTransactionForm({
                   <CounterpartyField
                     label={t(transfer ? "newTx.counterparty" : `newTx.counterparty.${type}`)}
                     merchants={choices.merchants}
+                    kind={transfer ? undefined : type}
                     value={counterparty}
                     onChange={setCounterparty}
                     count={(n) => {
@@ -801,6 +802,7 @@ export function CounterpartyField({
   onChange,
   count,
   label,
+  kind,
 }: {
   merchants: readonly { id: string; name: string; transactionCount: number }[];
   value: string;
@@ -808,8 +810,10 @@ export function CounterpartyField({
   count: (n: number) => string;
   /** «Отримувач» of an expense, «Платник» of an income; both where the kind is not one of them. */
   label?: string;
+  kind?: "expense" | "income" | undefined;
 }) {
   const t = useT();
+  const suffix = kind ? (`.${kind}` as const) : "";
   const known = merchants.map((m) => ({
     value: m.name,
     label: m.name,
@@ -820,7 +824,9 @@ export function CounterpartyField({
       </span>
     ),
   }));
-  const groups: SearchGroup[] = [{ id: "known", title: t("newTx.counterparty.known"), options: known }];
+  const groups: SearchGroup[] = [
+    { id: "known", title: t(`newTx.counterparty.known${suffix}`), options: known },
+  ];
   if (value && !merchants.some((m) => m.name === value))
     groups.push({ id: "new", title: "", options: [{ value, label: value }] });
   return (
@@ -832,7 +838,7 @@ export function CounterpartyField({
       placeholder={t("newTx.counterparty.placeholder")}
       searchLabel={t("newTx.counterparty.search")}
       create={{
-        label: (q) => t("newTx.counterparty.add", { name: q }),
+        label: (q) => t(`newTx.counterparty.add${suffix}`, { name: q }),
         onCreate: (q) => {
           if (q) onChange(q);
         },

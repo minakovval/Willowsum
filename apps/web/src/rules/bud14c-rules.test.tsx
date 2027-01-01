@@ -216,11 +216,11 @@ describe("BUD-14@poc S-197 «Правила категорій»", () => {
     expect(screen.getByText("6 правил · порядок = пріоритет")).toBeTruthy();
     const r = rows();
     expect(r).toHaveLength(6);
-    expect(plain(r[0]!.textContent)).toContain("Якщо Мерчант = Сільпо");
+    expect(plain(r[0]!.textContent)).toContain("Якщо Отримувач / платник = Сільпо");
     expect(plain(r[0]!.textContent)).toContain("Продукти");
     expect(plain(r[0]!.textContent)).toContain("23 транзакції");
     expect(plain(r[2]!.textContent)).toContain("Якщо Опис містить «KYIVSTAR»");
-    expect(plain(r[3]!.textContent)).toContain("Якщо Мерчант = WOG · сума > 40,00 €");
+    expect(plain(r[3]!.textContent)).toContain("Якщо Отримувач / платник = WOG · сума > 40,00 €");
     expect(plain(r[3]!.textContent)).toContain("+ тег «авто»");
     expect(within(r[0]!).getByRole("button", { name: "Ще дії" })).toBeTruthy();
     expect(
@@ -360,7 +360,9 @@ describe("BUD-14@poc S-197 «Правила категорій»", () => {
     const off = within(rowOf("Rozetka")).getByRole("switch");
     expect((off as HTMLInputElement).checked).toBe(false);
     expect(plain(rowOf("Rozetka").textContent)).toContain("вимкнено");
-    const on = within(rowOf("Uklon")).getByRole("switch", { name: /Увімкнено: Якщо Мерчант = Uklon/ });
+    const on = within(rowOf("Uklon")).getByRole("switch", {
+      name: /Увімкнено: Якщо Отримувач \/ платник = Uklon/,
+    });
     fireEvent.click(on);
     await waitFor(() => expect(sent(a, "PATCH")).toHaveLength(1));
     expect(sent(a, "PATCH")[0]!.body).toEqual({ enabled: false });
@@ -422,7 +424,7 @@ describe("BUD-14@poc S-197 «Правила категорій»", () => {
     await loaded();
     fireEvent.click(action("Uklon", "Видалити"));
     const dialog = await screen.findByRole("alertdialog");
-    expect(plain(dialog.textContent)).toContain("Видалити правило «Якщо Мерчант = Uklon»?");
+    expect(plain(dialog.textContent)).toContain("Видалити правило «Якщо Отримувач / платник = Uklon»?");
     // UX-09 (ux-guide 7.1): the title names the rule, the body does not repeat it.
     expect(plain(dialog.textContent)).toContain("Воно перестане діяти на нові транзакції");
     expect(plain(dialog.textContent)).toContain("лишаться як є");
@@ -820,7 +822,7 @@ describe("BUD-14@main-flows FR 1: «одне з» in the screens", () => {
     values,
   });
 
-  it("BUD-14@main-flows FR 1: the table shows the count and the first values with «…», «Мерчант — одне з 12»; a short list shows all", async () => {
+  it("BUD-14@main-flows FR 1: the table shows the count and the first values with «…», «Отримувач / платник — одне з 12»; a short list shows all", async () => {
     const twelve = Array.from({ length: 12 }, (_, i) => `Мерчант ${i + 1}`);
     const a = api([
       rule(1, [anyOf(twelve)], FOOD),
@@ -829,9 +831,11 @@ describe("BUD-14@main-flows FR 1: «одне з» in the screens", () => {
     open(a);
     await loaded();
     expect(plain(rowOf("одне з 12").textContent)).toContain(
-      "Мерчант — одне з 12: Мерчант 1, Мерчант 2, Мерчант 3…",
+      "Отримувач / платник — одне з 12: Мерчант 1, Мерчант 2, Мерчант 3…",
     );
-    expect(plain(rowOf("одне з 2").textContent)).toContain("Мерчант — одне з 2: Київенерго, Львівенергозбут");
+    expect(plain(rowOf("одне з 2").textContent)).toContain(
+      "Отримувач / платник — одне з 2: Київенерго, Львівенергозбут",
+    );
   });
 
   it("BUD-14@main-flows FR 1: the dialog offers «одне з» for «Мерчант», takes the values in the row of the condition and sends them as a list, each once", async () => {

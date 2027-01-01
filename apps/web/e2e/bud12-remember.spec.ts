@@ -56,8 +56,8 @@ test("BUD-12@poc FR 14 e2e: «Запам'ятати» in an opened group confirm
       )
       .toBe(true);
     await page.goto("/#/money/transactions/review");
-    await page.getByText("Мерчанти").click();
-    const queue = page.getByRole("list", { name: "Мерчанти в черзі" });
+    await page.getByText("Отримувачі / платники").click();
+    const queue = page.getByRole("list", { name: "Отримувачі / платники в черзі" });
     await expect(queue).toBeVisible();
     await queue.getByRole("button", { name: /^Розгорнути групу «Сільпо/ }).click();
     const action = page.getByRole("button", { name: "Запам’ятати й підтвердити групу" });
