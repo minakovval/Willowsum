@@ -4648,9 +4648,7 @@ export const uk = {
   "importAccounts.balance.multi":
     "Кілька валют: {currencies}. Буде створено один рахунок із залишком у кожній.",
   "importAccounts.balance.multiCreate": "Буде створено один рахунок із залишком у кожній валюті.",
-  "importAccounts.wallets.legend": "Як створити рахунок {name} з кількома валютами",
   "importAccounts.wallets.one": "Один рахунок з гаманцями",
-  "importAccounts.wallets.each": "Окремий рахунок на кожну валюту (ще не доступно)",
   "importAccounts.addCurrency.text":
     "У файлі є рядки в {added}, яких немає в рахунку. Щоб їх імпортувати, додайте валюту — гаманець з’явиться після «Застосувати»:",
   "importAccounts.addCurrency.action": "+ додати ще валюту",

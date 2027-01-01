@@ -4685,9 +4685,7 @@ export const en: Messages = {
   "importAccounts.balance.multi":
     "Several currencies: {currencies}. One account will be created with a balance in each.",
   "importAccounts.balance.multiCreate": "One account will be created with a balance in each currency.",
-  "importAccounts.wallets.legend": "How to make the multi-currency account {name}",
   "importAccounts.wallets.one": "One account with wallets",
-  "importAccounts.wallets.each": "A separate account for each currency (not available yet)",
   "importAccounts.addCurrency.text":
     "The file has rows in {added} that the account does not hold. To import them, add the currency — the wallet appears after «Apply»:",
   "importAccounts.addCurrency.action": "+ add another currency",

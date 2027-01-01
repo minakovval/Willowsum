@@ -86,25 +86,22 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("IMP-02@main-flows G14: the currencies of an account", () => {
-  it("IMP-02@main-flows AC1: «Wise» with rows in EUR and PLN — the row shows «EUR, PLN» and «Один рахунок з гаманцями» is chosen", async () => {
+  it("IMP-02@main-flows AC1: «Wise» with rows in EUR and PLN — the row shows «EUR, PLN» and says «Один рахунок з гаманцями», with no choice", async () => {
     const { client } = api([row("Wise", { currency: null, currencies: ["EUR", "PLN"] })]);
     renderAt(at, client);
     await ready();
     expect(await screen.findByText(/виписка · EUR, PLN/)).toBeTruthy();
-    expect(
-      (table().getByRole("radio", { name: "Один рахунок з гаманцями" }) as HTMLInputElement).checked,
-    ).toBe(true);
-    const each = table().getByRole("radio", { name: /Окремий рахунок на кожну валюту/ }) as HTMLInputElement;
-    expect(each.checked).toBe(false);
-    expect(each.disabled).toBe(true);
+    expect(table().getByText("Один рахунок з гаманцями")).toBeTruthy();
+    expect(table().queryByRole("radio")).toBeNull();
+    expect(table().queryByText(/Окремий рахунок на кожну валюту|ще не доступно/)).toBeNull();
   });
 
-  it("IMP-02@main-flows FR 1: an account in one currency has no choice of wallets, and the answers carry no currency list", async () => {
+  it("IMP-02@main-flows FR 1: an account in one currency says nothing of wallets, and the answers carry no currency list", async () => {
     const { client, calls } = api([row("Моно", { currency: "UAH", currencies: ["UAH"] })]);
     renderAt(at, client);
     await ready();
     expect(await screen.findByText(/виписка · UAH/)).toBeTruthy();
-    expect(table().queryByRole("radio")).toBeNull();
+    expect(table().queryByText("Один рахунок з гаманцями")).toBeNull();
     await screen.findByText(/Буде створено рахунків: 1/);
     expect(decisions(calls)).toEqual([
       expect.objectContaining({ action: "create", name: "Моно", currency: "UAH" }),
@@ -236,7 +233,7 @@ describe("IMP-02@main-flows G14: the currencies of an account", () => {
     expect(table().queryByRole("checkbox", { name: /\+ додати ще валюту/ })).toBeNull();
   });
 
-  it("IMP-02@main-flows FR 3: «Створити рахунок» chosen again for a row with several currencies keeps the choice of wallets on screen", async () => {
+  it("IMP-02@main-flows FR 3: «Створити рахунок» chosen again for a row with several currencies keeps the line on wallets on screen", async () => {
     const { client } = api(
       [row("Revolut", { currencies: ["EUR", "GBP"], decision: "existing", accountId: REVOLUT })],
       [account(["EUR"])],
@@ -246,7 +243,7 @@ describe("IMP-02@main-flows G14: the currencies of an account", () => {
     fireEvent.change(await screen.findByRole("combobox", { name: /Що зробити з рахунком Revolut/ }), {
       target: { value: "create" },
     });
-    expect(await screen.findByRole("radio", { name: "Один рахунок з гаманцями" })).toBeTruthy();
+    expect(await screen.findByText("Один рахунок з гаманцями")).toBeTruthy();
     expect(table().queryByRole("checkbox", { name: /\+ додати ще валюту/ })).toBeNull();
   });
 
