@@ -181,6 +181,14 @@ describe("FLW-38@poc FR 1: the figures of a finished month", () => {
     );
   });
 
+  it("FLW-38@poc FR 1: «Чистий потік» stands first and is the one large figure, the other three are a step smaller", async () => {
+    open(api());
+    await screen.findByText(/період завершено/);
+    const all = [...document.querySelectorAll<HTMLElement>("[data-figure]")];
+    expect(all.map((f) => f.dataset.figure)).toEqual(["net", "income", "expenses", "rate"]);
+    expect(all.filter((f) => !f.hasAttribute("data-minor")).map((f) => f.dataset.figure)).toEqual(["net"]);
+  });
+
   it("FLW-38@poc FR 1: an arrow is not the only sign — the figure has its spoken form, and the colour follows better or worse (spending above the plan is worse, income above it is better)", async () => {
     open(api());
     await screen.findByText(/період завершено/);

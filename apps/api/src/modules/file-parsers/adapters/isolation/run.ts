@@ -63,9 +63,10 @@ export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 
  * numbers whose name names no sum («Total», «Points») is no sum (#2510). "26": a history file with a purchase not
  * named «original amount» («Foreign amount», «Сума покупки») takes a row's sum and currency from one side (#2458).
  * "27": the balance chain proves a reading of «0.500» only where it confirms fewer rows under the other (#2378); a short
- * file of valid UTF-8 is not read as a legacy encoding (#2460).
+ * file of valid UTF-8 is not read as a legacy encoding (#2460). "28": a history row takes a currency column only
+ * when it is shown to be of the sum's side; else the currency is marked missing (#2515, #2549).
  */
-export const PARSE_ENGINE_VERSION = "27";
+export const PARSE_ENGINE_VERSION = "28";
 
 /**
  * The version of the engine's set of bank profiles — the bank-specific readings (the fee columns, the card statement's

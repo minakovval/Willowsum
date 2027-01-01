@@ -114,9 +114,7 @@
   color: var(--ws-ink-muted);
   font-size: var(--ws-text-label-size);
   font-weight: 600;
-  letter-spacing: 0.04em;
   text-align: start;
-  text-transform: uppercase;
 }
 
 .rules-table td {

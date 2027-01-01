@@ -20,6 +20,7 @@ import {
   operationKind,
   operationTypes,
   readEvents,
+  recognizeCurrency,
   repeatsHeader,
   shownColumns,
   sourceDate,
@@ -45,10 +46,10 @@ import {
 import {
   isAccountCurrencyHeader,
   isAccountSumHeader,
-  notAmountHeader,
   purchaseBeside,
   roleHeaderWord,
 } from "../domain/analysis.ts";
+import { currencySide, NO_SIDE, ofSide, saysPurchase, type NamedSide } from "../domain/history-sides.ts";
 import { readStatementFile } from "./parse-statement.ts";
 import type { FileReading, ReadOptions } from "./read-file.ts";
 
@@ -115,23 +116,30 @@ const columnOfRole = (view: StatementAnalysis, role: string): number | undefined
  */
 function namedPair(view: StatementAnalysis) {
   // A column of a balance, a fee, a rate or a cashback is neither a side's currency nor its sum.
-  const ofRow = (header: string | null): header is string =>
-    !!header &&
-    !notAmountHeader(header) &&
-    !/коміс|комисс/iu.test(header) &&
-    (["balance", "fee", "exchange-rate"] as const).every((r) => !roleHeaderWord(header, r));
   const codes = view.columns.filter(
     ({ header }) =>
-      ofRow(header) &&
+      ofSide(header) &&
       !isAmountHeader(header) &&
       (roleHeaderWord(header, "currency") || roleHeaderWord(header, "original-currency")),
   );
   const [code, otherCode] = [true, false].map((own) =>
     codes.filter((c) => isAccountCurrencyHeader(c.header!) === own),
   );
-  const sums = view.columns.filter(({ header }) => ofRow(header) && isAmountHeader(header));
+  const sums = view.columns.filter(({ header }) => ofSide(header) && isAmountHeader(header));
   const account = sums.filter((c) => isAccountSumHeader(c.header!) && !/local/i.test(c.header!));
-  const others = sums.filter((c) => c !== account[0]);
+  let others = sums.filter((c) => c !== account[0]);
+  // A third sum that is no side («Tax amount») does not stop telling the other two.
+  if (others.length > 1) others = others.filter((c) => !NO_SIDE.test(c.header!));
+  // A third currency column of the account («Card currency») is not the purchase's.
+  if (otherCode!.length > 1)
+    otherCode!.splice(
+      0,
+      Infinity,
+      ...otherCode!.filter((c) => !/card|account|billing|картк|рахунк/iu.test(c.header!)),
+    );
+  // Of two of the account's («Currency», «Card currency») the one beside the account's sum is the charge's.
+  const besideCharge = code!.filter((c) => Math.abs(c.column - (account[0]?.column ?? 0)) === 1);
+  if (code!.length > 1 && besideCharge.length === 1) code!.splice(0, Infinity, ...besideCharge);
   if (code!.length !== 1 || otherCode!.length !== 1 || account.length !== 1 || others.length !== 1)
     return null;
   return {
@@ -338,7 +346,33 @@ export function parseHistory(
     userRole(given, "currency") === null &&
     historyCode !== code &&
     historyCode === otherCode;
-  const sided = mixed ? sideCurrency(statement, code) : statement;
+  // #2515, #2549: whose the currency column is, by the names or the place; the one the person named stays.
+  const pairSides: NamedSide[] = [
+    ...(chargeColumn !== undefined && chargeCode !== undefined
+      ? [{ at: chargeColumn, code: chargeCode }]
+      : []),
+    ...(purchaseColumn !== undefined && purchaseCode !== undefined
+      ? [{ at: purchaseColumn, code: purchaseCode, purchase: true as const }]
+      : []),
+  ];
+  const side =
+    amount === null || userRole(given, "currency") !== null
+      ? null
+      : currencySide({
+          columns: pairs.columns,
+          rows,
+          data,
+          decimal,
+          candidates: amounts.map((v) => v.column),
+          chosen: amount.column,
+          named: pairSides,
+        });
+  const unproven = new Set(side ? data.filter((i) => !side.proven(rows[i]!)).map((i) => i + 1) : []);
+  const sided = side
+    ? sideCurrency(statement, unproven.size === data.length ? undefined : side.column)
+    : mixed
+      ? sideCurrency(statement, code)
+      : statement;
   const view = { ...sided, currency: historyCurrency(sided, amount) };
   const fileCode = view.currency.mode === "file" ? view.currency.code : null;
   const extracted = readEvents(rows, headerRow, firstRow, view, { history: true, preamble });
@@ -365,6 +399,46 @@ export function parseHistory(
       next = { ...next, currencyFromHeader: true };
     // No side of the row says the purchase's currency: a matched account's is not lent to it.
     if (bought && next.currency === null) next = { ...next, currencyUnknown: true };
+    // FR 28: nothing shows that the column's currency is the sum's: only the sum's own mark or name stands.
+    const mark = amount === null ? null : amountMark(cells[amount.column - 1] ?? "");
+    if (unproven.has(r.row) && mark !== null && view.currency.mode === "column") {
+      // The column stands for other rows of the file: this one is in the currency its own cell prints.
+      const printed = recognizeCurrency(mark);
+      const code = printed?.status === "code" ? printed.code : null;
+      const rest = { ...next };
+      delete rest.currencyUnknown;
+      const flags = rest.flags.filter((f) => !f.startsWith("currency-"));
+      next = code
+        ? { ...rest, currency: code, flags }
+        : {
+            ...rest,
+            currency: null,
+            flags: [...flags, "currency-missing" as const].sort(),
+            currencyUnknown: true,
+          };
+    }
+    if (amount !== null && unproven.has(r.row) && mark === null) {
+      const own = amount.header ? headerCurrency(amount.header) : null;
+      const rest = { ...next };
+      delete rest.currencyFromHeader;
+      delete rest.currencyUnknown;
+      const flags = rest.flags.filter((f) => f !== "currency-missing");
+      const accountSum = charged || isAccountSumHeader(amount.header ?? "");
+      next = own
+        ? {
+            ...rest,
+            currency: own,
+            flags,
+            ...(bought || saysPurchase(amount.header!) ? {} : { currencyFromHeader: true as const }),
+          }
+        : {
+            ...rest,
+            currency: null,
+            flags: [...flags, "currency-missing" as const].sort(),
+            // A matched account's currency is lent only to a sum that is the account's by its name or the pair.
+            ...(accountSum && !bought ? {} : { currencyUnknown: true as const }),
+          };
+    }
     return next;
   });
   // FR 31: where no amount has a sign, an expense is read negative and an income positive.

@@ -289,6 +289,31 @@ describe("ENG-04@engine FR 5: a long gap inside one year is not New Year", () =>
   });
 });
 
+describe("ENG-04@engine FR 5: rows out of order do not hide New Year", () => {
+  it.each([
+    ["a row out of order", ["20.12", "22.12", "21.12", "31.12", "03.01", "05.01", "09.01", "13.01"]],
+    [
+      "a row of December among January",
+      ["02.01", "31.12", "03.01", "05.01", "07.01", "09.01", "11.01", "13.01"],
+    ],
+  ])("ENG-04@engine FR 5: %s: December stands a year before, no mark", (_, written) => {
+    const upload = { uploadedOn: "2026-02-01" };
+    const done = read(statement(written), upload, answer(read(statement(written), upload), 2026));
+    expect(datesOf(done)).toEqual(
+      written.map((date) => {
+        const [day, month] = date.split(".");
+        return `${month === "12" ? 2025 : 2026}-${month}-${day}`;
+      }),
+    );
+    expect(marksOf(done)).toEqual(Array(8).fill([]));
+  });
+
+  it("ENG-04@engine FR 3, FR 5: a date two days after the upload is after it", () => {
+    const written = ["14.06", "15.06", "16.06", "17.06", "18.06", "19.06", "20.06", "22.06"];
+    expect(offered(read(statement(written), { uploadedOn: "2026-06-20" }))).toEqual([2025]);
+  });
+});
+
 describe("ENG-04@engine FR 5: figures with a point are not dates", () => {
   const figures = eight((day) => `${day}.05`).map((figure) => figure.replace(/^\d+/, "12"));
   const written = eight((day) => `${day}.06.2026`);
