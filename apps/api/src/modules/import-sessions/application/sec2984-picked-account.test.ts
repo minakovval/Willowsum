@@ -14,6 +14,7 @@ const HOUSEHOLD = "00000000-0000-4000-8000-000000000001";
 const BATCH = "00000000-0000-4000-8000-000000000002";
 const FILE = "00000000-0000-4000-8000-000000000003";
 const MONEY = "00000000-0000-4000-8000-000000000011";
+const OTHER = "00000000-0000-4000-8000-000000000012";
 const AT = new Date("2026-07-01T10:00:00Z");
 const encode = (text: string) => new TextEncoder().encode(text);
 const parser = isolatedStatementParser();
@@ -64,6 +65,7 @@ async function world(bytes: Uint8Array, candidate: Candidate, accountId: string 
   let reviews: FileReview[] = [];
   const decisions: Decided[] = [];
   const jobs: ParseJob[] = [];
+  let missing = false;
   const file = { id: FILE, batchId: BATCH, position: 1, fileId: "stored", format: "csv", createdAt: AT };
   const batch = () => ({ id: BATCH, state });
   const methods: Record<string, (...args: never[]) => unknown> = {
@@ -93,13 +95,13 @@ async function world(bytes: Uint8Array, candidate: Candidate, accountId: string 
         of[name]?.(...args),
   }) as unknown as ParseBatchesTx;
   const ports: ParsePorts = {
-    original: async () => bytes,
+    original: async () => (missing ? null : bytes),
     recipe: async () => null,
     recipeForFormat: async () => null,
     institutions: () => [],
     candidates: async () => [candidate],
     account: async (_household, account) =>
-      account === MONEY ? { currencies: ["EUR"], kind: "current" } : null,
+      account === MONEY || account === OTHER ? { currencies: ["EUR"], kind: "current" } : null,
     parse: (_household, from, options, statement) => parser.parse(from, options, statement),
     seal: async (_household, _purpose, plain) => plain,
     open: async (_household, _purpose, sealed) => sealed,
@@ -129,7 +131,9 @@ async function world(bytes: Uint8Array, candidate: Candidate, accountId: string 
     open,
     /** The person answers on the file's card, which reads the file again at once. */
     answer: (set: EngineAnswers) => applyAnswers(ctx, "member", BATCH, FILE, { parseId: parse.parseId, set }),
-    /** The person asks for the file to be read again; `accountId` only where they name one. */
+    /** The stored file cannot be read for now, so a reading of it is refused. */
+    lose: (now: boolean) => void (missing = now),
+    /** The file is read again; `accountId` as the request holds it (the web repeats the one the file is bound to). */
     async again(named: { accountId?: string; asStatement?: boolean }) {
       await requestParse(deps, tx, "member", BATCH, [{ fileId: FILE, ...named }], reread);
       await run(jobs.at(-1)!);
@@ -172,9 +176,29 @@ describe("ENG-05@engine FR 7: an account the server picked itself is not one the
     expect([w.state(), w.bound(), w.asks()]).toEqual(["parsed", MONEY, true]);
   });
 
-  it("read again for the same account the person now names: the question closes", async () => {
+  it("read again by a request that only repeats the picked account, as the web does: the question stays", async () => {
     const w = await world(BY_NUMBER, NUMBER);
-    await w.again({ accountId: MONEY });
-    expect([w.state(), w.bound(), w.asks()]).toEqual(["parsed", MONEY, false]);
+    await w.again({ accountId: MONEY, asStatement: true });
+    expect([w.state(), w.bound(), w.asks()]).toEqual(["parsed", MONEY, true]);
+    await w.again({ accountId: MONEY.toUpperCase() });
+    expect(w.asks()).toBe(true);
+  });
+
+  it("read again after a reading that was refused: the question about signs stays", async () => {
+    const w = await world(BY_NUMBER, NUMBER);
+    w.lose(true);
+    await w.again({});
+    expect(w.state()).toBe("failed");
+    w.lose(false);
+    await w.again({});
+    expect([w.state(), w.bound(), w.asks()]).toEqual(["parsed", MONEY, true]);
+  });
+
+  it("read again for another account the person names: the question closes and stays closed", async () => {
+    const w = await world(BY_NUMBER, NUMBER);
+    await w.again({ accountId: OTHER });
+    expect([w.state(), w.bound(), w.asks()]).toEqual(["parsed", OTHER, false]);
+    await w.again({});
+    expect([w.state(), w.bound(), w.asks()]).toEqual(["parsed", OTHER, false]);
   });
 });

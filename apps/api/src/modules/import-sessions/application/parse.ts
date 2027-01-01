@@ -339,11 +339,12 @@ export async function requestParse(
       const now = await toldOf(moved, t.fileId, t.accountId, decisions);
       columns = await beforeReread(tx, moved, batchId, t.fileId, was, now, reopened, at);
     }
-    // Read before the parse row loses its sealed rows: an account the request does not name stays as it was bound.
+    // Read before the parse row loses its sealed rows. A request that repeats the account the file is bound to (the web
+    // does) names nothing new, so the mark stays.
     const picked =
       moved !== null &&
       t.accountId !== null &&
-      chosen.get(t.fileId)?.accountId === undefined &&
+      sameId(t.accountId, stored.get(t.fileId)?.accountId ?? null) &&
       (await pickedBefore(tx, moved, batchId, t.fileId));
     const parse: FileParse = {
       batchFileId: t.fileId,
@@ -904,7 +905,10 @@ export async function runParse(
           changes: lostChanges(lost),
         }),
       );
-    return done("failed", { refusalCode: code, rowsSealed: null, rowCount: null });
+    // ENG-05@engine FR 7: the mark is sealed with the rows, so an account the server picked goes with them: the next
+    // reading picks it anew, never takes it for one the person named.
+    const unbound = job.picked ? { accountId: null } : {};
+    return done("failed", { refusalCode: code, rowsSealed: null, rowCount: null, ...unbound });
   };
   if (!file?.fileId) return refuse("FILE_MISSING");
   // IMP-01 FR 4: an XLSX book is read as a table; the XLS reader is a later part, so an accepted XLS is refused with its
