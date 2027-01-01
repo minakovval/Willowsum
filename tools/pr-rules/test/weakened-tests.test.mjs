@@ -37,6 +37,13 @@ test('CICD-02@PoC item 2: added skip, only, todo, fixme are reported, also in a 
   }
 });
 
+test('CICD-02@PoC item 2: a property, a word in a comment or a `fit(` call is not an added skip', () => {
+  const harmless = ['+  act(() => ref.current!.skip(F2));', '+  rows.map((x) => x.skip ?? null);', '+  { ...only, ...other },', '+  plain(fit().querySelector(".ws-visually-hidden"));', '+  return fit(this) === 1;', `+  // it fails on that head; remove \`.fails\` with the patch`];
+  assert.deepEqual(check([file(FILE, harmless)]), []);
+  const real = [`+  test.describe.${'skip'}('a', () => {});`, `+  t.${'skip'}();`, `+    .${'only'}('a', () => {});`, `+describe.concurrent.${'only'}('a', f);`, `+  it.${'skipIf'}(x)('a', f);`, `+  test['${'skip'}']('a', f);`, `+  f${'it'}('a', f);`];
+  assert.match(check([file(FILE, real)])[0], /7 added skip/);
+});
+
 test('CICD-02@PoC item 2: ordinary lines of a new test file and of other files are not reported', () => {
   assert.deepEqual(check([file(FILE, ["+it('a', () => {", '+  expect(a).toBe(1);', '+});'], { status: 'added' })]), []);
   assert.deepEqual(check([file('apps/web/src/a.ts', ['-  expect(a).toBe(1);', `+${SKIP}('a');`])]), []);

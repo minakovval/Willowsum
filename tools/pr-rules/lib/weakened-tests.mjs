@@ -2,12 +2,24 @@
 // Owner decision 2026-12-28: for the first week it only warns — nothing here may change an exit code.
 // The patches and the body are untrusted text: read line by line, never run; the caller escapes what it prints.
 import { bodyLines } from './sp-line.mjs';
-import { DISABLED_TEST, REMOVED_ASSERTION, REMOVED_TEST, TEST_FILE, changedLines, retitlePairs } from './test-lines.mjs';
+import { REMOVED_ASSERTION, REMOVED_TEST, TEST_FILE, changedLines, retitlePairs } from './test-lines.mjs';
 
 export const EXPLAIN_LINE = 'Змінені тести: <ID вимоги> — <причина, щонайменше 20 символів>';
 const MAX_WARNINGS = 10;
 const MAX_EXAMPLES = 3;
 const MAX_EXAMPLE = 80;
+// Narrower than the reviewer patches' DISABLED_TEST, which fails closed: here the marker stands on a test call, so a
+// property (`x.skip`), a spread (`...only`), a comment and `fit(` of the product code are not noise on a light PR.
+const OFF = '(?:skip|only|todo|fails|fixme|skipIf|runIf)\\b';
+const ADDED_SKIP = new RegExp(
+  [
+    `\\b(?:it|test|describe|suite|context|ctx|t)(?:\\.\\w+)*\\s*(?:\\.\\s*|\\[\\s*['"\`])${OFF}`,
+    `^\\s*\\.\\s*${OFF}\\s*\\(`, // the marker on its own line of a chain
+    '\\b(?:it|test|describe)\\s*\\.\\s*fail\\b',
+    '\\b[xf](?:it|test|describe)\\s*\\(\\s*[\'"`]',
+  ].join('|'),
+);
+const COMMENT = /^\s*(?:\/\/|\*)/;
 const CANDIDATE = /^ {0,3}(?:[-*] {1,4})?(?:\*\*)?Змінені тести(?=[ \t:*]|$)/iu;
 const LINE = /^ {0,3}(?:[-*] {1,4})?(?:\*\*)?Змінені тести:(?:\*\*)?[ \t]{0,4}([A-Z][A-Z0-9]*-\d{2}[a-z]?)(?:@[A-Za-z0-9.-]{1,20}(?: v\d)?)?[ \t]{1,4}[—–-][ \t]{1,4}(\S.*)$/u;
 
@@ -78,7 +90,7 @@ export function weakenedTests({ files = [], body, truncated = false, ids }) {
     const examples = [];
     for (const [sign, text, file] of left) {
       let kind;
-      if (sign === '+') kind = DISABLED_TEST.test(text) ? 'added skip/only/todo' : null;
+      if (sign === '+') kind = !COMMENT.test(text) && ADDED_SKIP.test(text) ? 'added skip/only/todo' : null;
       else if (REMOVED_TEST.test(text)) kind = retitled(text, file) ? null : 'removed or changed test';
       else kind = REMOVED_ASSERTION.test(text) ? 'removed or changed assertion' : null;
       if (!kind) continue;
