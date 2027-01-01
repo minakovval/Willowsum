@@ -2871,6 +2871,7 @@ export const en: Messages = {
   "recurring.noCategory": "No category",
   "recurring.noAccount": "No account",
   "recurring.ended": "ended",
+  "recurring.notYet": "none yet",
   "recurring.form.name": "Name",
   "recurring.form.amount": "Amount",
   "recurring.form.currency": "Currency",

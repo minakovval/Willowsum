@@ -2851,6 +2851,7 @@ export const uk = {
   "recurring.noCategory": "Без категорії",
   "recurring.noAccount": "Рахунок не вказано",
   "recurring.ended": "завершено",
+  "recurring.notYet": "ще не було",
   "recurring.form.name": "Назва",
   "recurring.form.amount": "Сума",
   "recurring.form.currency": "Валюта",
