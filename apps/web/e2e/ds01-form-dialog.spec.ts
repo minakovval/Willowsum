@@ -1,5 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, test } from "./fixtures.ts";
+import { answerSession, expect, test } from "./fixtures.ts";
+
+test.beforeEach(({ page }) => answerSession(page));
 
 /**
  * DS-01@poc b) (wave 3, row 18) in a real browser on the smallest supported desktop window, 1280 × 720 px: the real

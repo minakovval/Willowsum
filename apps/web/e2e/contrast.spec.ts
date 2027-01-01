@@ -12,7 +12,9 @@ import {
   SPACE_SETTINGS_PATH,
 } from "../src/routing/routes.ts";
 import { findContrastProblems, type ContrastProblem } from "./contrast.ts";
-import { expect, h1, signIn, signUp, test } from "./fixtures.ts";
+import { answerSession, expect, h1, signIn, signUp, test } from "./fixtures.ts";
+
+test.beforeEach(({ page }) => answerSession(page));
 
 /**
  * DS-06@poc AC2: the contrast check of every route in the light theme at 1280 px (NFR-07@poc), in Chromium and

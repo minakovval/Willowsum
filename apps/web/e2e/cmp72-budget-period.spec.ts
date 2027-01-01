@@ -1,4 +1,6 @@
-import { answerSpace, expect, h1, test } from "./fixtures.ts";
+import { answerSession, answerSpace, expect, h1, test } from "./fixtures.ts";
+
+test.beforeEach(({ page }) => answerSession(page));
 
 /**
  * CMP-72@poc AC9 in a real browser at 1280 px: the period control of «Бюджет» — arrows 36 × 36 px, the period button
