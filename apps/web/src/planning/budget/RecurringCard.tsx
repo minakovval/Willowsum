@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { Decimal } from "@willowsum/domain-kernel";
 import { formatMoneyWhole, useI18n } from "@willowsum/i18n";
 import { Button, Skeleton, StatusMark, useDesign, ErrorState } from "@willowsum/ui";
 import type { MessageKey } from "@willowsum/i18n";
@@ -9,7 +10,7 @@ import { expectedText, shortDate } from "../../recurring/format.ts";
 import { chargeMark } from "../../recurring/status.tsx";
 import { RECURRING } from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
-import type { BudgetView } from "./model.ts";
+import type { BudgetView, Money } from "./model.ts";
 import { loadRecurringMonth, paidOf, type MonthCharge } from "./recurringMonth.ts";
 
 /**
@@ -21,7 +22,9 @@ import { loadRecurringMonth, paidOf, type MonthCharge } from "./recurringMonth.t
  *
  * In design v2 (BUD-02 FR 9) a payment is «назва — сума» with «дата · статус» in one line under it (a paid one only the
  * status, which has the date), unpaid charges first. Three rows are shown; «Ще N …» expands the card in place (at most
- * `MAX_ROWS`, then «Усі платежі»). The figure is the card's bottom line, «Ще сплатити».
+ * `MAX_ROWS`, then «Усі платежі»). The card's bottom line is «Ще сплатити»: what of the month is not paid yet, loans'
+ * monthly payments with it (`summary.unpaidRecurring`, BUD-03 FR 5; «—» when not known). A future month has no such
+ * figure and nothing paid yet: it keeps the month's «Очікувані платежі».
  */
 export function RecurringCard({ view }: { view: BudgetView }) {
   const { t, locale } = useI18n();
@@ -37,17 +40,21 @@ export function RecurringCard({ view }: { view: BudgetView }) {
   const items = result.state === "ready" ? result.data.items : null;
   const [design, designRef] = useDesign();
   const v2 = design === "v2";
+  const amountText = (m: Money | null) =>
+    m === null ? t("planning.budget.recurring.unknown") : formatMoneyWhole(locale, m.amount, m.currency);
   const known = expected === null || expected.categories.length > 0;
-  const sum =
-    expected === null
-      ? t("planning.budget.recurring.unknown")
-      : formatMoneyWhole(locale, expected.total.amount, expected.total.currency);
+  const future = view.period.mode === "future";
+  const left = future ? (expected?.total ?? null) : (view.period.summary?.unpaidRecurring ?? null);
+  // A loan's payment is not in `expected`: something still to pay or a listed charge shows the line too.
+  const showLeft = future
+    ? known
+    : known || left === null || new Decimal(left.amount).gt(0) || (items !== null && items.length > 0);
   const figure =
     !v2 && known ? (
       <dl className="bud-figures">
         <div>
           <dt>{t("planning.budget.recurring.expected")}</dt>
-          <dd>{sum}</dd>
+          <dd>{amountText(expected?.total ?? null)}</dd>
         </div>
       </dl>
     ) : null;
@@ -75,10 +82,10 @@ export function RecurringCard({ view }: { view: BudgetView }) {
       ) : (
         <Charges items={items} v2={v2} />
       )}
-      {v2 && known ? (
+      {v2 && showLeft ? (
         <p className="bud-income-total bud-card-total">
           <span>{t("planning.budget.recurring.left")}</span>
-          <strong>{sum}</strong>
+          <strong>{amountText(left)}</strong>
         </p>
       ) : null}
     </section>

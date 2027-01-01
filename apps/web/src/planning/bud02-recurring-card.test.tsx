@@ -42,6 +42,16 @@ const PERIOD = {
   proportional: null,
   totals: { limits: eur("400.00"), spent: eur("100.00"), remaining: eur("300.00") },
   expectedPayments: { categories: [{ categoryId: id(1), amount: eur("209.49") }], total: eur("209.49") },
+  summary: {
+    spent: eur("100.00"),
+    limits: eur("400.00"),
+    overspend: { amount: eur("0.00"), count: 0 },
+    optionalLimits: eur("400.00"),
+    mandatoryRemaining: eur("0.00"),
+    unpaidRecurring: eur("209.49"),
+    mandatoryNeeded: eur("0.00"),
+    free: eur("300.00"),
+  },
 };
 const TREE = {
   groups: [
@@ -108,16 +118,20 @@ const month = (items: unknown) => ({
   body: { month: "2026-11", from: "2026-11-01", to: "2026-11-30", items },
 });
 
-function openBudget(reply: Reply | (() => Promise<Reply>)) {
+function openBudget(
+  reply: Reply | (() => Promise<Reply>),
+  period: Record<string, unknown> = {},
+  at = "2026-11",
+) {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-18T10:00:00Z"));
   const api = fakeApi({
     "GET /v1/budget": { status: 200, body: BUDGET },
     "GET /v1/categories": { status: 200, body: TREE },
-    "GET /v1/budget/periods/2026-11": { status: 200, body: PERIOD },
-    "GET /v1/recurring/months/2026-11": reply,
+    [`GET /v1/budget/periods/${at}`]: { status: 200, body: { ...PERIOD, period: at, ...period } },
+    [`GET /v1/recurring/months/${at}`]: reply,
   });
-  renderAt("#/planning/budget", api.client);
+  renderAt(`#/planning/budget?period=${at}`, api.client);
   return api;
 }
 const card = () => document.querySelector<HTMLElement>("[data-plan-region='recurring']")!;
@@ -215,5 +229,109 @@ describe("BUD-02@poc «Бюджет»: the card «Регулярні плате�
     await screen.findByRole("table");
     await waitFor(() => expect(plain(card().textContent)).toContain("Платежі цього місяця поки не відомі"));
     expect(plain(card().textContent)).not.toContain("регулярних платежів немає");
+  });
+
+  /** The summary and the expected payments of a month: `left` still to pay, `total` expected in it. */
+  const figures = (left: string | null, total: string | null) => ({
+    summary: { ...PERIOD.summary, unpaidRecurring: left === null ? null : eur(left) },
+    expectedPayments:
+      total === null
+        ? null
+        : {
+            categories: total === "0.00" ? [] : [{ categoryId: id(1), amount: eur(total) }],
+            total: eur(total),
+          },
+  });
+  const rent = charge(1, {
+    name: "Оренда",
+    expectedAmount: eur("950.00"),
+    status: "paid",
+    paidOn: "2026-11-01",
+  });
+  const loan = charge(3, {
+    kind: "loan",
+    paymentId: null,
+    accountId: id(300),
+    name: "Кредит",
+    counted: false,
+  });
+  const bottomLine = () => card().querySelector("section > .bud-card-total");
+  /** Waits for the list, so that the assertion sees the loaded card. */
+  const loaded = async () => {
+    await screen.findByRole("table");
+    await within(card()).findByRole("list", { name: "Регулярні платежі місяця" });
+  };
+
+  it("BUD-02@poc FR 9: «Ще сплатити» leaves out what is paid: 1 288 € in the month with the rent of 950 € paid is 338 €", async () => {
+    openBudget(month([rent, charge(2, { expectedAmount: eur("338.00") })]), figures("338.00", "1288.00"));
+    await loaded();
+    expect(plain(bottomLine()!.textContent)).toBe("Ще сплатити338 €");
+  });
+
+  it("BUD-02@poc FR 9: an overdue payment is still to pay", async () => {
+    openBudget(
+      month([rent, charge(2, { expectedAmount: eur("338.00"), status: "overdue", overdueDays: 8 })]),
+      figures("338.00", "1288.00"),
+    );
+    await loaded();
+    expect(plain(bottomLine()!.textContent)).toBe("Ще сплатити338 €");
+  });
+
+  it("BUD-02@poc FR 9: a loan's unpaid monthly payment is still to pay, also in a month without regular payments", async () => {
+    openBudget(month([loan]), figures("200.00", "0.00"));
+    await loaded();
+    expect(plain(bottomLine()!.textContent)).toBe("Ще сплатити200 €");
+  });
+
+  it("BUD-02@poc FR 9: all paid is 0 €", async () => {
+    openBudget(month([rent]), figures("0.00", "950.00"));
+    await loaded();
+    expect(plain(bottomLine()!.textContent)).toBe("Ще сплатити0 €");
+  });
+
+  it("BUD-02@poc FR 9: only a loan, already paid, is 0 €", async () => {
+    openBudget(month([{ ...loan, status: "paid", paidOn: "2026-11-05" }]), figures("0.00", "0.00"));
+    await loaded();
+    expect(plain(bottomLine()!.textContent)).toBe("Ще сплатити0 €");
+  });
+
+  it("BUD-02@poc FR 9: an unknown figure is «—», never 0", async () => {
+    openBudget(month([rent]), figures(null, null));
+    await loaded();
+    expect(plain(bottomLine()!.textContent)).toBe("Ще сплатити—");
+  });
+
+  it("BUD-02@poc FR 9: a month with nothing to pay and no payments has no bottom line", async () => {
+    openBudget(month([]), figures("0.00", "0.00"));
+    await screen.findByRole("table");
+    await waitFor(() => expect(plain(card().textContent)).toContain("регулярних платежів немає"));
+    expect(bottomLine()).toBeNull();
+  });
+
+  it("BUD-02@poc FR 9: a future month, where nothing is paid yet, keeps the month's total", async () => {
+    openBudget(
+      month([charge(1, { dueOn: "2026-12-05" })]),
+      {
+        mode: "future",
+        summary: null,
+        incomeActual: null,
+        expectedPayments: figures(null, "1288.00").expectedPayments,
+      },
+      "2026-12",
+    );
+    await loaded();
+    expect(plain(bottomLine()!.textContent)).toBe("Ще сплатити1 288 €");
+  });
+
+  it("BUD-02@poc FR 9: design v1 keeps the month's «Очікувані платежі», paid ones with it, and no «Ще сплатити»", async () => {
+    document.documentElement.setAttribute("data-design", "v1");
+    try {
+      openBudget(month([rent]), figures("338.00", "1288.00"));
+      await loaded();
+      expect(plain(card().querySelector(".bud-figures")!.textContent)).toBe("Очікувані платежі1 288 €");
+      expect(bottomLine()).toBeNull();
+    } finally {
+      document.documentElement.removeAttribute("data-design");
+    }
   });
 });

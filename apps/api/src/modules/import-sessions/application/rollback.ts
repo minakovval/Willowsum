@@ -113,6 +113,8 @@ export async function cleanBatch(
   batchId: string,
   actorId: string,
 ): Promise<CleanupCounts> {
+  // Issue #2687: a balance still to be set is not set after this; one being set now is waited for, then given back.
+  await ports.run((tx) => tx.cancelOpeningSteps(batchId));
   if (!ports.cleanup) return {};
   const cleanup = ports.cleanup(actorId);
   const data = await ports.run(async (tx) => ({

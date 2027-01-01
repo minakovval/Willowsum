@@ -17,6 +17,7 @@ export async function eraseHouseholdImports(
     for (const statement of [
       "DELETE FROM skipped_rows WHERE household_id = $1",
       "DELETE FROM statement_steps WHERE household_id = $1",
+      "DELETE FROM opening_balance_steps WHERE household_id = $1",
       "DELETE FROM history_parses WHERE household_id = $1",
       "DELETE FROM file_parses WHERE household_id = $1",
       "DELETE FROM decisions WHERE household_id = $1",

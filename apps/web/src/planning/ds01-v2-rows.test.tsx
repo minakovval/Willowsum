@@ -118,6 +118,16 @@ async function openBudget(payments: number | Payment[], extra: { hash?: string }
         proportional: null,
         totals: { limits: eur("400.00"), spent: eur("100.00"), remaining: eur("300.00") },
         expectedPayments: { categories: [{ categoryId: id(1), amount: eur("1.00") }], total: eur("1.00") },
+        summary: {
+          spent: eur("100.00"),
+          limits: eur("400.00"),
+          overspend: { amount: eur("0.00"), count: 0 },
+          optionalLimits: eur("400.00"),
+          mandatoryRemaining: eur("0.00"),
+          unpaidRecurring: eur("1.00"),
+          mandatoryNeeded: eur("0.00"),
+          free: eur("300.00"),
+        },
       },
     },
     "GET /v1/recurring/months/2026-11": {

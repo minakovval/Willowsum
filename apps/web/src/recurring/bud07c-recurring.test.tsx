@@ -998,7 +998,7 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     );
   });
 
-  it("BUD-07@poc AC8: «Позначити скасованим» opens a modal dialog with the title, the app-only explanation and two buttons; «Скасувати» changes nothing, «Позначити скасованим» marks the payment", async () => {
+  it("BUD-07@poc AC8: «Позначити скасованим» opens a modal dialog with the title, the app-only explanation and two buttons; «Не позначати» changes nothing, «Позначити скасованим» marks the payment", async () => {
     const cancel = vi.fn(() => ({ status: 200, body: PAYMENTS[2] }));
     const { client, calls } = statusApi({ "POST /v1/recurring/payments/p3/cancel": cancel });
     renderAt(PAGE, client);
@@ -1023,9 +1023,9 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
       within(dialog)
         .getAllByRole("button")
         .map((b) => b.textContent)
-        .filter((n) => n === "Скасувати" || n === "Позначити скасованим"),
-    ).toEqual(["Скасувати", "Позначити скасованим"]);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати" }));
+        .filter((n) => n === "Не позначати" || n === "Позначити скасованим"),
+    ).toEqual(["Не позначати", "Позначити скасованим"]);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Не позначати" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /скасованим\?/ })).toBeNull());
     expect(cancel).not.toHaveBeenCalled();
     fireEvent.click(within(rowOf("^Квартплата")).getByRole("button", { name: "Ще дії" }));
