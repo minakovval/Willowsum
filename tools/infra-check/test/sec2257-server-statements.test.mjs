@@ -30,10 +30,7 @@ test('#2257: policies are plain lists of literal statements: no .tf.json, heredo
   assert.doesNotMatch(text, /<<-?\s*[A-Za-z_]/, 'no heredoc');
   for (const p of resources('oci_identity_policy', OWNER_DIR)) {
     const rest = code(p.body).replace(STRING, '').replace(/\s+/g, '');
-    // The one other form: a literal list per group, empty while the group is not named (CICD-12@cloud FR 12).
-    const perGroup = 'statements=concat(var.delivery_group==?[]:[,],var.drill_group==?[]:[,],)';
-    if (p.labels[1] === 'run_command_target') assert.ok(rest.endsWith(perGroup), `${p.labels[1]}: literal statements`);
-    else assert.match(rest, /statements=(\[,*\]|concat\(\[,*\],var\.backup_region_enabled\?\[,*\]:\[\]\))(?=$|lifecycle\{)/, `${p.labels[1]}: literal statements`);
+    assert.match(rest, /statements=(\[,*\]|concat\(\[,*\],var\.backup_region_enabled\?\[,*\]:\[\]\))(?=$|lifecycle\{)/, `${p.labels[1]}: literal statements`);
   }
 });
 
@@ -44,7 +41,9 @@ test('#2257: each server statement on objects is «all {bucket, any {permissions
     assert.ok(['keys', 'objects', 'repos', 'instance-agent-command-execution-family'].includes(type), `resource type: ${s}`);
     if (type !== 'objects') continue;
     const bucket = String.raw`target\.bucket\.name = '\$\{local\.bucket_[a-z_]+\}'`;
-    const m = new RegExp(String.raw`^Allow \$\{local\.server_group\} to manage objects in \$\{local\.compartment\} where all \{(${bucket}|any \{${bucket}(?:, ${bucket})*\}), any \{([^{}]*)\}\}$`).exec(s);
+    // The delivery bucket alone is split further by object name (ADR-0016): read in requests/, create in results/.
+    const prefix = String.raw`(?:(?<=target\.bucket\.name = '\$\{local\.bucket_delivery\}'), target\.object\.name = '(?:requests|results)/\*')?`;
+    const m = new RegExp(String.raw`^Allow \$\{local\.server_group\} to manage objects in \$\{local\.compartment\} where all \{(${bucket}|any \{${bucket}(?:, ${bucket})*\})${prefix}, any \{([^{}]*)\}\}$`).exec(s);
     assert.ok(m, `bucket and permissions, joined by «all»: ${s}`);
     const permissions = m[2].split(', ').map((p) => /^request\.permission = '([A-Z_]+)'$/.exec(p)?.[1] ?? p);
     const onFiles = s.includes(FILES);

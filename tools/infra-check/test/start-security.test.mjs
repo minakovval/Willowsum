@@ -15,9 +15,9 @@ const statementsOf = (name) => {
   return [...p.body.matchAll(/^\s*"(Allow [^\n]*)",?$/gm)].map((m) => m[1]);
 };
 
-test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files bucket, add/read on the copies and on the erasure log, read of the API image repository and its own Run Commands", () => {
+test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files bucket, add/read on the copies and on the erasure log, read of the API image repository, its delivery bucket and its own Run Commands", () => {
   const st = statementsOf("server");
-  assert.equal(st.length, 8, "no extra server statement (two of them only with the second-region switch)");
+  assert.equal(st.length, 11, "no extra server statement (two of them only with the second-region switch)");
   const S = "\\$\\{local\\.server_group\\}";
   const C = "\\$\\{local\\.compartment\\}";
   const allowed = [
@@ -44,6 +44,17 @@ test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files 
     // C5c part 2 (ADR-0016): the server pulls the API image by digest with its own principal — read only, one repository.
     new RegExp(
       `^Allow ${S} to read repos in ${C} where all \\{target\\.repo\\.name = '\\$\\{local\\.registry_repository\\}', any \\{request\\.permission = 'REPOSITORY_INSPECT', request\\.permission = 'REPOSITORY_READ'\\}\\}$`,
+    ),
+    // ADR-0016 (а): the delivery bucket — list (names), read requests/, create results/; never overwrite or delete.
+    ...[
+      ["", "OBJECT_INSPECT"],
+      [", target\\.object\\.name = 'requests/\\*'", "OBJECT_READ"],
+      [", target\\.object\\.name = 'results/\\*'", "OBJECT_CREATE"],
+    ].map(
+      ([name, permission]) =>
+        new RegExp(
+          `^Allow ${S} to manage objects in ${C} where all \\{target\\.bucket\\.name = '\\$\\{local\\.bucket_delivery\\}'${name}, any \\{request\\.permission = '${permission}'\\}\\}$`,
+        ),
     ),
     // C5c part 3 (ADR-0016): the Run Command plugin fetches and answers only the commands addressed to this instance.
     new RegExp(
