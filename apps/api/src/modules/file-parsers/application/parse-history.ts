@@ -20,6 +20,7 @@ import {
   operationKind,
   operationTypes,
   readEvents,
+  recognizeCurrency,
   repeatsHeader,
   shownColumns,
   sourceDate,
@@ -48,7 +49,7 @@ import {
   purchaseBeside,
   roleHeaderWord,
 } from "../domain/analysis.ts";
-import { currencySide, NO_SIDE, ofSide, type NamedSide } from "../domain/history-sides.ts";
+import { currencySide, NO_SIDE, ofSide, saysPurchase, type NamedSide } from "../domain/history-sides.ts";
 import { readStatementFile } from "./parse-statement.ts";
 import type { FileReading, ReadOptions } from "./read-file.ts";
 
@@ -399,7 +400,24 @@ export function parseHistory(
     // No side of the row says the purchase's currency: a matched account's is not lent to it.
     if (bought && next.currency === null) next = { ...next, currencyUnknown: true };
     // FR 28: nothing shows that the column's currency is the sum's: only the sum's own mark or name stands.
-    if (amount !== null && unproven.has(r.row) && amountMark(cells[amount.column - 1] ?? "") === null) {
+    const mark = amount === null ? null : amountMark(cells[amount.column - 1] ?? "");
+    if (unproven.has(r.row) && mark !== null && view.currency.mode === "column") {
+      // The column stands for other rows of the file: this one is in the currency its own cell prints.
+      const printed = recognizeCurrency(mark);
+      const code = printed?.status === "code" ? printed.code : null;
+      const rest = { ...next };
+      delete rest.currencyUnknown;
+      const flags = rest.flags.filter((f) => !f.startsWith("currency-"));
+      next = code
+        ? { ...rest, currency: code, flags }
+        : {
+            ...rest,
+            currency: null,
+            flags: [...flags, "currency-missing" as const].sort(),
+            currencyUnknown: true,
+          };
+    }
+    if (amount !== null && unproven.has(r.row) && mark === null) {
       const own = amount.header ? headerCurrency(amount.header) : null;
       const rest = { ...next };
       delete rest.currencyFromHeader;
@@ -407,7 +425,12 @@ export function parseHistory(
       const flags = rest.flags.filter((f) => f !== "currency-missing");
       const accountSum = charged || isAccountSumHeader(amount.header ?? "");
       next = own
-        ? { ...rest, currency: own, flags, ...(bought ? {} : { currencyFromHeader: true as const }) }
+        ? {
+            ...rest,
+            currency: own,
+            flags,
+            ...(bought || saysPurchase(amount.header!) ? {} : { currencyFromHeader: true as const }),
+          }
         : {
             ...rest,
             currency: null,

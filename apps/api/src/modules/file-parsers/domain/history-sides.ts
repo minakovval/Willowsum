@@ -29,7 +29,10 @@ export const ofSide = (header: string | null): header is string =>
 
 /** Words of a sum or a currency that is the purchase's, beyond the reading's own («Foreign», «Operation»). */
 const PURCHASE_SIDE = /orig|foreign|purchase|operation|transaction|покупк|операці|операци|operacji/iu;
-const saysPurchase = (header: string): boolean => namesPurchase(header) || PURCHASE_SIDE.test(header);
+export const saysPurchase = (header: string): boolean => namesPurchase(header) || PURCHASE_SIDE.test(header);
+/** A count, a discount, a limit or a bonus: with two decimals too, no second sum beside one currency column. */
+const NO_SUM =
+  /\b(?:quantity|discount|tips?|points|installments|miles|price|interest|limit|store number)\b|бонус|доступно|знижк/iu;
 /** A currency column named as the account's; a bare «Currency» says nothing of the side. */
 const saysAccount = (header: string): boolean => /card|account|billing|картк|карти|рахунк/iu.test(header);
 
@@ -86,10 +89,27 @@ export function currencySide(input: SideInput): SideCurrency | null {
     .map((c) => c.column);
   // A number with two decimals reads as money whatever its column is called; «Quantity» does not.
   const money = (c: number) => filledCells(c).every((x) => /[.,]\d{2}\D*$/.test(x));
-  const beside = (c: number) => codes.includes(c - 1) || codes.includes(c + 1);
+  // A currency column is tied to a sum by the sum's own word («Total currency») or by a purchase's word in both.
+  const stemOf = (c: number) =>
+    header(c)!
+      .replace(/amount|kwota|сума/iu, "")
+      .trim()
+      .toLowerCase();
+  const tied = (c: number, code: number) => {
+    const name = header(code)!;
+    const word = stemOf(c);
+    return (
+      (word !== "" && name.toLowerCase().includes(word)) || (saysPurchase(header(c)!) && saysPurchase(name))
+    );
+  };
+  // Whole numbers beside a currency column are a sum only where its name repeats theirs («Local», «Local currency»):
+  // «Auth code» and «Points» are none.
+  const beside = (c: number) => [c - 1, c + 1].some((k) => codes.includes(k) && tied(c, k));
   const sides = input.candidates.filter((c) => {
     const h = header(c);
-    return ofSide(h) && !NO_SIDE.test(h) && (isAmountHeader(h) || saysPurchase(h) || money(c) || beside(c));
+    if (!ofSide(h) || NO_SIDE.test(h)) return false;
+    if (isAmountHeader(h) || saysPurchase(h)) return true;
+    return !(codes.length === 1 && c !== sum && NO_SUM.test(h)) && (money(c) || beside(c));
   });
   const others = sides.filter((c) => c !== sum);
   if (codes.length === 0 || others.length === 0 || !sides.includes(sum)) return null;
@@ -123,8 +143,12 @@ export function currencySide(input: SideInput): SideCurrency | null {
     const said = saysPurchase(name) ? purchases : saysAccount(name) ? charges : [];
     // Else the reading's own claim that the column is the purchase's («Сума в валюті операції», «Валюта»).
     const byName = said.length === 1 ? said[0] : named.find((s) => s.code === code && s.purchase)?.at;
+    // The reading names the column the charge's: a place beside the purchase does not make it the purchase's.
+    const against = purchases.some((c) => c === placed) && named.some((s) => s.code === code && !s.purchase);
     const owner =
-      byName !== undefined && placed !== undefined && byName !== placed ? undefined : (byName ?? placed);
+      against || (byName !== undefined && placed !== undefined && byName !== placed)
+        ? undefined
+        : (byName ?? placed);
     const accountSum = isAccountSumHeader(header(sum)!) && !saysPurchase(header(sum)!);
     return {
       column: code,
@@ -140,15 +164,19 @@ export function currencySide(input: SideInput): SideCurrency | null {
   const placings = [1, -1]
     .map((d) => new Map(sides.filter((c) => codes.includes(c + d)).map((c) => [c, c + d])))
     .filter((m) => m.size === 2);
+  // A place that gives a sum the column tied by its name to the other one («Debit», «Foreign currency», «Foreign
+  // amount», «Currency») contradicts the names, unless that one has its own beside it: nothing is proven.
+  const crossed = (m: ReadonlyMap<number, number>) => {
+    const settled = (c: number) => m.has(c) && tied(c, m.get(c)!);
+    return [...m].some(([c, code]) => !settled(c) && sides.some((x) => !settled(x) && tied(x, code)));
+  };
   const placed = placings.length === 1 ? placings[0]!.get(sum) : undefined;
+  const against = placed !== undefined && crossed(placings[0]!);
   // The names tell two sides only when each has a currency column of its own.
   // Else each side's own name: the account's sum with the account's only column, a purchase's with a purchase's.
   const own = header(sum)!;
   // A currency column that repeats the sum's own word is its own («Total currency», «Waluta transakcji»).
-  const stem = own
-    .replace(/amount|kwota|сума/iu, "")
-    .trim()
-    .toLowerCase();
+  const stem = stemOf(sum);
   const echo = stem ? codes.filter((c) => header(c)?.toLowerCase().includes(stem)) : [];
   const fits =
     echo.length === 1
@@ -162,7 +190,9 @@ export function currencySide(input: SideInput): SideCurrency | null {
     (named.length === 2 ? named.find((s) => s.at === sum)?.code : undefined) ??
     (fits.length === 1 ? fits[0] : undefined);
   const column =
-    byName !== undefined && placed !== undefined && byName !== placed ? undefined : (byName ?? placed);
+    against || (byName !== undefined && placed !== undefined && byName !== placed)
+      ? undefined
+      : (byName ?? placed);
   return {
     // Where no column is shown to be the sum's, a row stands only on one code in all of them: any of them says it.
     column: column ?? codes[0],

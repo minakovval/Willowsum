@@ -176,3 +176,42 @@ describe("BUD-21@PoC FR 28: names and place (#2549)", () => {
     expect(Number(PARSE_ENGINE_VERSION)).toBeGreaterThanOrEqual(28);
   });
 });
+
+describe("BUD-21@PoC FR 28: a column that names no sum is no second side of one currency column", () => {
+  it.each([
+    ["Transaction amount", "Quantity"],
+    ["Transaction amount", "Discount"],
+    ["Operation amount", "Reward points"],
+    ["Purchase amount", "Tip"],
+    ["Сума операції", "Бонуси"],
+  ])("BUD-21@PoC FR 28: «%s,Currency,%s» keeps the file's currency", (sum, other) => {
+    expect(read(`${sum},Currency,${other}`, ["-8.34,USD,1", "-10.00,USD,2"])).toEqual([
+      ["-8.34", "USD"],
+      ["-10.00", "USD"],
+    ]);
+  });
+});
+
+describe("BUD-21@PoC FR 28: a count, a discount or a limit with two decimals is no second sum either", () => {
+  it.each([
+    "Quantity",
+    "Discount",
+    "Бонуси",
+    "Tip",
+    "Tips",
+    "Points",
+    "Installments",
+    "Store number",
+    "Miles",
+    "Price",
+    "Interest",
+    "Limit",
+    "Доступно",
+    "Знижка",
+  ])("BUD-21@PoC FR 28: «Transaction amount,Currency,%s» keeps the file's currency", (other) => {
+    expect(read(`Transaction amount,Currency,${other}`, ["-8.34,USD,0.00", "-10.00,USD,1.50"])).toEqual([
+      ["-8.34", "USD"],
+      ["-10.00", "USD"],
+    ]);
+  });
+});
