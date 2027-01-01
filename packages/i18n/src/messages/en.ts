@@ -2034,7 +2034,7 @@ export const en: Messages = {
   "settings.row.password": "Password",
   "settings.row.spaceName": "Space name",
   "settings.row.import": "Statement import",
-  "settings.row.importFormats": "CSV, XLS, XLSX",
+  "settings.row.importFormats": "CSV, XLSX",
   "settings.action.change": "Change",
   "settings.action.rename": "Rename",
   "settings.action.import": "Add data from files",
@@ -3232,7 +3232,7 @@ export const en: Messages = {
   "accounts.stale.close": "Close banner",
   "accounts.addWay.recommended": "Recommended",
   "accounts.addWay.import.text":
-    "CSV, TSV, XLSX, XLS — the account is taken from the file, transactions are added with it",
+    "CSV, TSV, XLSX — the account is taken from the file, transactions are added with it",
   "accounts.addWay.manual": "Add by hand",
   "accounts.addWay.manual.text": "Cash, deposit, loan or bank — name, currency and balance",
   "accounts.addWay.cancel": "Cancel",
@@ -4831,8 +4831,7 @@ export const en: Messages = {
   "import.files.title": "Your files · {count}",
   "import.files.text":
     "Chosen together in the picker or dropped on the screen. Parsing started at once; you can add files until “Next”.",
-  "import.drop.more":
-    "More files? Drop them here or anywhere on the screen · several at once · CSV, XLSX, XLS",
+  "import.drop.more": "More files? Drop them here or anywhere on the screen · several at once · CSV, XLSX",
   "import.drop.chooseMore": "Add more files",
   "import.card.statement": "Bank statement",
   "import.card.table": "Your table with a breakdown",
@@ -4902,13 +4901,13 @@ export const en: Messages = {
   "import.draft.missing.text": "It was deleted in another window or on another device.",
   "import.draft.restart": "Start over",
   "import.draft.delete": "Delete draft",
-  "tx.empty.formats": "CSV, XLSX, XLS · several files at once",
+  "tx.empty.formats": "CSV, XLSX · several files at once",
   "tx.empty.draftBody": "They will appear when you finish the import and press “Apply”.",
   "accounts.empty.manual": "Add an account by hand",
   "import.intro":
     "The account is detected from each file automatically — by card number, IBAN or bank name. If we are not sure, we will ask you to choose.",
   "import.drop.title": "Drop statement files here or choose them",
-  "import.drop.formats": "CSV, TSV, XLSX, XLS · up to 100 MB and 100,000 rows per file · up to 50 files",
+  "import.drop.formats": "CSV, TSV, XLSX · up to 100 MB and 100,000 rows per file · up to 50 files",
   "import.drop.choose": "Choose files",
   "import.drop.release": "Release the files to upload them",
   "import.drop.label": "Statement files",
@@ -5660,7 +5659,7 @@ export const en: Messages = {
   "history.upload.text":
     "Upload your spreadsheet of transaction history in which you have already sorted them into categories. We will derive category rules from it. The transactions in this file are not imported: accounts, the budget and reports do not change.",
   "history.upload.drop": "Drag the file here or choose it",
-  "history.upload.formats": "CSV, TSV, XLSX, XLS · up to 25 MB and 20,000 rows",
+  "history.upload.formats": "CSV, TSV, XLSX · up to 25 MB and 20,000 rows",
   "history.upload.choose": "Choose file",
   "history.upload.cancel": "Cancel",
   "history.upload.close": "Close",
@@ -5668,7 +5667,7 @@ export const en: Messages = {
   "history.upload.step": "Detecting the encoding, columns, date and number formats",
   "history.upload.existing": "This file has already been uploaded. Opening its recognition.",
   "history.upload.error.read":
-    "Could not read the file. Check that it is a CSV, TSV, XLSX or XLS table without a password and try again.",
+    "Could not read the file. Check that it is a CSV, TSV or XLSX table without a password and try again.",
   "history.upload.error.macros":
     "The file was rejected: workbooks with macros are not accepted. Save the table as XLSX without macros and upload it again.",
   "history.upload.error.large": "The file is too large: we accept up to 25 MB and up to 20,000 rows.",

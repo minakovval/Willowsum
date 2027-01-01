@@ -2018,7 +2018,7 @@ export const uk = {
   "settings.row.password": "Пароль",
   "settings.row.spaceName": "Назва простору",
   "settings.row.import": "Імпорт виписок",
-  "settings.row.importFormats": "CSV, XLS, XLSX",
+  "settings.row.importFormats": "CSV, XLSX",
   "settings.action.change": "Змінити",
   "settings.action.rename": "Перейменувати",
   "settings.action.import": "Додати дані з файлів",
@@ -3213,8 +3213,7 @@ export const uk = {
     "Курс на сьогодні ще не отримано. Суми у валюті профілю показано за курсом на {date}.",
   "accounts.stale.close": "Закрити банер",
   "accounts.addWay.recommended": "Рекомендовано",
-  "accounts.addWay.import.text":
-    "CSV, TSV, XLSX, XLS — рахунок визначиться з файлу, транзакції додадуться разом",
+  "accounts.addWay.import.text": "CSV, TSV, XLSX — рахунок визначиться з файлу, транзакції додадуться разом",
   "accounts.addWay.manual": "Додати вручну",
   "accounts.addWay.manual.text": "Готівка, депозит, кредит або банк — назва, валюта і залишок",
   "accounts.addWay.cancel": "Скасувати",
@@ -4785,8 +4784,7 @@ export const uk = {
   "import.files.title": "Ваші файли · {count}",
   "import.files.text":
     "Обрані разом у вікні вибору або перетягнуті на екран. Розбір почався одразу; додавати файли можна до «Далі».",
-  "import.drop.more":
-    "Ще файли? Перетягніть їх сюди або куди завгодно на екран · кілька одразу · CSV, XLSX, XLS",
+  "import.drop.more": "Ще файли? Перетягніть їх сюди або куди завгодно на екран · кілька одразу · CSV, XLSX",
   "import.drop.chooseMore": "Додати ще файли",
   "import.card.statement": "Виписка банку",
   "import.card.table": "Ваша таблиця з розбором",
@@ -4856,13 +4854,13 @@ export const uk = {
   "import.draft.missing.text": "Його видалили в іншому вікні чи на іншому пристрої.",
   "import.draft.restart": "Почати заново",
   "import.draft.delete": "Видалити чернетку",
-  "tx.empty.formats": "CSV, XLSX, XLS · кілька файлів одразу",
+  "tx.empty.formats": "CSV, XLSX · кілька файлів одразу",
   "tx.empty.draftBody": "З’являться, коли ви завершите імпорт і натиснете «Застосувати».",
   "accounts.empty.manual": "Додати рахунок вручну",
   "import.intro":
     "Рахунок визначається з кожного файлу автоматично — за номером картки, IBAN або назвою банку. Якщо ми не впевнені, попросимо обрати.",
   "import.drop.title": "Перетягніть файли виписок сюди або оберіть їх",
-  "import.drop.formats": "CSV, TSV, XLSX, XLS · до 100 МБ і 100 000 рядків у файлі · до 50 файлів",
+  "import.drop.formats": "CSV, TSV, XLSX · до 100 МБ і 100 000 рядків у файлі · до 50 файлів",
   "import.drop.choose": "Обрати файли",
   "import.drop.release": "Відпустіть файли, щоб завантажити",
   "import.drop.label": "Файли виписок",
@@ -5606,7 +5604,7 @@ export const uk = {
   "history.upload.text":
     "Завантажте свою таблицю з історією транзакцій, у якій ви вже розібрали їх за категоріями. Ми виведемо з неї правила категорій. Транзакції з цього файлу не імпортуються: рахунки, бюджет і звіти не зміняться.",
   "history.upload.drop": "Перетягніть файл сюди або оберіть його",
-  "history.upload.formats": "CSV, TSV, XLSX, XLS · до 25 МБ і 20 000 рядків",
+  "history.upload.formats": "CSV, TSV, XLSX · до 25 МБ і 20 000 рядків",
   "history.upload.choose": "Обрати файл",
   "history.upload.cancel": "Скасувати",
   "history.upload.close": "Закрити",
@@ -5614,7 +5612,7 @@ export const uk = {
   "history.upload.step": "Визначаємо кодування, колонки, формат дат і чисел",
   "history.upload.existing": "Цей файл уже завантажено. Відкриваємо його розпізнавання.",
   "history.upload.error.read":
-    "Не вдалося прочитати файл. Перевірте, що це таблиця CSV, TSV, XLSX або XLS без пароля, і спробуйте ще раз.",
+    "Не вдалося прочитати файл. Перевірте, що це таблиця CSV, TSV або XLSX без пароля, і спробуйте ще раз.",
   "history.upload.error.macros":
     "Файл відхилено: книги з макросами не приймаються. Збережіть таблицю як XLSX без макросів і завантажте знову.",
   "history.upload.error.large": "Файл завеликий: приймаємо до 25 МБ і до 20 000 рядків.",

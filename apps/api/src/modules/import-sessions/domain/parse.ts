@@ -84,6 +84,35 @@ export const PARSE_REFUSALS = {
       en: "XLS books (Excel 97–2003) are not parsed yet. Save the sheet as XLSX or CSV and upload it.",
     },
   },
+  // IMP-01@engine FR 2: a file that is not a statement, or that the engine cannot decode, is refused with its cause.
+  WEB_PAGE: {
+    status: 422,
+    message: {
+      uk: "Файл є вебсторінкою, а не таблицею. Завантажте виписку як CSV або XLSX.",
+      en: "The file is a web page, not a table. Upload the statement as CSV or XLSX.",
+    },
+  },
+  INVESTMENT_STATEMENT: {
+    status: 422,
+    message: {
+      uk: "Виписка інвестиційного рахунку без грошових сум. Завантажте виписку з рухами грошей.",
+      en: "An investment account statement with no money amounts. Upload a statement with money movements.",
+    },
+  },
+  LOAN_SCHEDULE: {
+    status: 422,
+    message: {
+      uk: "Графік платежів позики, операцій немає. Завантажте виписку рахунку.",
+      en: "A loan payment schedule, there are no transactions. Upload an account statement.",
+    },
+  },
+  ENCODING_UNSUPPORTED: {
+    status: 422,
+    message: {
+      uk: "Кодування файлу не підтримується. Збережіть файл у UTF-8 і завантажте знову.",
+      en: "The file's encoding is not supported. Save the file as UTF-8 and upload it again.",
+    },
+  },
   FILE_MISSING: {
     status: 422,
     message: {

@@ -271,12 +271,21 @@ function readDelimited(bytes: Uint8Array, input: EngineInput, answers: EngineAns
     const { reading, candidate } = tried[choice.reading]!;
     return finish(reading, candidate);
   }
+  // A delimiter that leaves a refusal, or no operation and nothing to ask, is no way out: it is not offered. Where none
+  // is one, the first reading says why the file is not read.
+  const usable = tried.filter(
+    ({ reading }) =>
+      !reading.refused &&
+      (reading.tables.some((table) => table.operations.length > 0) ||
+        reading.open.some(({ blocks }) => blocks)),
+  );
+  if (usable.length === 0) return finish(tried[0]!.reading, tried[0]!.candidate);
   open.push(
     openField("delimiter", {
-      variants: tried.map(({ candidate }) => ({ answers: { delimiter: candidate.delimiter ?? "" } })),
+      variants: usable.map(({ candidate }) => ({ answers: { delimiter: candidate.delimiter ?? "" } })),
     }),
   );
-  return finish(notProven(tried[0]!.reading), tried[0]!.candidate);
+  return finish(notProven(usable[0]!.reading), usable[0]!.candidate);
 }
 
 /**
