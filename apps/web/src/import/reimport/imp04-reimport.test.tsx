@@ -198,7 +198,7 @@ describe("IMP-04@main-flows FR 3: the pills of the comparison", () => {
 });
 
 describe("IMP-04@main-flows FR 4: the changed rows and the decision «Взяти»", () => {
-  it("IMP-04@main-flows FR 4: a changed row shows «У таблиці тепер» on the left and «У Willowsum» on the right, the differing amount marked, the default «З таблиці»", async () => {
+  it("IMP-04@main-flows FR 4: a changed row shows «У таблиці тепер» on the left and «У Willowsum» on the right, the differing amount marked, the default «Як у таблиці»", async () => {
     const api = space();
     show(api);
     await screen.findByRole("tablist");
@@ -214,20 +214,24 @@ describe("IMP-04@main-flows FR 4: the changed rows and the decision «Взяти
     expect((within(cafe).getByRole("combobox", { name: "Взяти" }) as HTMLSelectElement).value).toBe("sheet");
   });
 
-  it("IMP-04@main-flows FR 4: the value from the bank is offered as «З банку», not «Як є», and is the default (AC7)", async () => {
+  it("IMP-04@main-flows FR 4: the value from the bank is offered as «Як у Willowsum» with the mark «з банку» and is the default (AC7)", async () => {
     const api = space();
     show(api);
     await screen.findByRole("tablist");
     await waitFor(() => expect(within(rowOf("Рядок 3")).getByText(/312,90/)).toBeTruthy());
     const select = within(rowOf("Рядок 3")).getByRole("combobox", { name: "Взяти" }) as HTMLSelectElement;
     expect(select.value).toBe("bank");
-    expect([...select.options].map((o) => o.textContent)).toEqual(["Оберіть…", "З таблиці", "З банку"]);
-    expect([...select.options].map((o) => o.value)).toContain("sheet");
-    expect([...select.options].map((o) => o.textContent)).toContain("З банку");
-    expect([...select.options].map((o) => o.textContent)).not.toContain("Як є");
+    expect([...select.options].map((o) => o.textContent)).toEqual([
+      "Оберіть…",
+      "Як у таблиці",
+      `Як у ${BRAND_NAME}`,
+    ]);
+    expect([...select.options].map((o) => o.value)).toEqual(["", "sheet", "bank"]);
+    expect(within(rowOf("Рядок 3")).getByText("з банку")).toBeTruthy();
+    expect(within(rowOf("Рядок 5")).queryByText("з банку")).toBeNull();
   });
 
-  it("IMP-04@main-flows AC7: applied with the default «З банку» — the request keeps the amount (no value sent) and carries the new fingerprint, so the change is not shown next time", async () => {
+  it("IMP-04@main-flows AC7: applied with the default of a value from the bank — the request keeps the amount (no value sent) and carries the new fingerprint, so the change is not shown next time", async () => {
     const api = space();
     show(api);
     await screen.findByRole("tablist");
@@ -241,7 +245,7 @@ describe("IMP-04@main-flows FR 4: the changed rows and the decision «Взяти
     });
   });
 
-  it("IMP-04@main-flows AC5: the category the user set by hand is «Як є» with the mark «ваша зміна», the category cell is highlighted and the apply sends «as-is»", async () => {
+  it("IMP-04@main-flows AC5: the category the user set by hand is «Як у Willowsum» with the mark «ваша зміна», the category cell is highlighted and the apply sends «as-is»", async () => {
     const api = space();
     show(api);
     await screen.findByRole("tablist");
@@ -251,6 +255,7 @@ describe("IMP-04@main-flows FR 4: the changed rows and the decision «Взяти
       [...roz.querySelectorAll<HTMLElement>('[data-diff="true"]')].map((c) => c.dataset["label"]),
     ).toEqual(["Категорія"]);
     expect((within(roz).getByRole("combobox", { name: "Взяти" }) as HTMLSelectElement).value).toBe("as-is");
+    expect(within(roz).queryByText("з банку")).toBeNull();
     await act(async () => screen.getByRole("button", { name: "Застосувати" }).click());
     await waitFor(() => expect(sent(api).length).toBe(1));
     expect(decisionsOf(api)).toContainEqual({
@@ -261,7 +266,7 @@ describe("IMP-04@main-flows FR 4: the changed rows and the decision «Взяти
     });
   });
 
-  it("IMP-04@main-flows FR 4: «З таблиці» sends the table's amount of the one differing field with the fingerprint; a change of the choice is the user's, not a second request", async () => {
+  it("IMP-04@main-flows FR 4: «Як у таблиці» sends the table's amount of the one differing field with the fingerprint; a change of the choice is the user's, not a second request", async () => {
     const api = space();
     show(api);
     await screen.findByRole("tablist");
@@ -373,7 +378,7 @@ describe("IMP-04@main-flows AC6 and #1702: «Взяти» carries the table's ca
     });
   });
 
-  it("IMP-04@main-flows AC6: «Як є» for a category sends no categoryId and no split", async () => {
+  it("IMP-04@main-flows AC6: «Як у Willowsum» for a category sends no categoryId and no split", async () => {
     const api = fileApi("as-is");
     show(api, "uk", FILE_ROWS);
     await screen.findByRole("tablist");
@@ -387,7 +392,7 @@ describe("IMP-04@main-flows AC6 and #1702: «Взяти» carries the table's ca
     });
   });
 
-  it("IMP-04@main-flows FR 4: a split row of the table is carried — «З таблиці» sends split with the parts' category ids and amounts, and a whole row sends split null", async () => {
+  it("IMP-04@main-flows FR 4: a split row of the table is carried — «Як у таблиці» sends split with the parts' category ids and amounts, and a whole row sends split null", async () => {
     const api = fileApi();
     show(api, "uk", FILE_ROWS);
     await screen.findByRole("tablist");
@@ -421,7 +426,7 @@ describe("IMP-04@main-flows AC6 and #1702: «Взяти» carries the table's ca
   });
 
   // that describe. On head 526b43b8 it fails (split: null and categoryId are sent); remove `.fails` with the patch.
-  it("IMP-04@main-flows FR 4, BR 1 «ні оновлена таблиця не перезаписують ручних змін»: «З таблиці» of a changed date, amount or description sends no split and no categoryId — a split Willowsum has (a person's own) stays", async () => {
+  it("IMP-04@main-flows FR 4, BR 1 «ні оновлена таблиця не перезаписують ручних змін»: «Як у таблиці» of a changed date, amount or description sends no split and no categoryId — a split Willowsum has (a person's own) stays", async () => {
     const changedField = (row: number, of: string, field: string) => ({
       row,
       fingerprint: FP(row),
@@ -454,7 +459,7 @@ describe("IMP-04@main-flows AC6 and #1702: «Взяти» carries the table's ca
 });
 
 describe("#1702: the table's split in the decisions of the model", () => {
-  it("IMP-04@main-flows FR 4: «З таблиці» of a category whose split has a part without a category id sends no split, never a partial one", () => {
+  it("IMP-04@main-flows FR 4: «Як у таблиці» of a category whose split has a part without a category id sends no split, never a partial one", () => {
     const sheet: SheetRowInput = {
       ...row(2, "2025-11-23", "-100.00", "Сільпо", null),
       categoryId: id(41),
@@ -569,5 +574,62 @@ describe("IMP-04@main-flows FR 4: failures and the texts", () => {
       "Add 1 · merge with the statement 1",
     );
     expect(screen.getByRole("button", { name: "Apply" })).toBeTruthy();
+  });
+});
+
+describe("IMP-04@main-flows FR 3 (guide 8.2): the comparison says that nothing is written yet", () => {
+  const UK = "Нічого ще не записано: це станеться лише після «Застосувати».";
+  const EN = "Nothing has been written yet: that happens only after “Apply”.";
+
+  it("IMP-04@main-flows FR 3: it stands by the line under the table and goes once the decisions are applied", async () => {
+    const api = space();
+    show(api);
+    await screen.findByRole("tablist");
+    expect(screen.getByText(UK)).toBeTruthy();
+    await act(async () => screen.getByRole("button", { name: "Застосувати" }).click());
+    await screen.findByTestId("reimport-applied");
+    expect(screen.queryByText(UK)).toBeNull();
+  });
+
+  it("IMP-04@main-flows FR 3: in English", async () => {
+    show(space(), "en");
+    await screen.findByRole("tablist");
+    expect(screen.getByText(EN)).toBeTruthy();
+  });
+});
+
+describe("IMP-04@main-flows FR 4: «Взяти» is named as the columns, in English too", () => {
+  it("IMP-04@main-flows FR 4: «As in the table» / «As in {brand}», the bank's value marked “from the bank”", async () => {
+    show(space(), "en");
+    await screen.findByRole("tablist");
+    const selects = screen.getAllByRole("combobox", { name: "Take" }) as HTMLSelectElement[];
+    const bank = selects.find((s) => s.value === "bank")!;
+    expect([...bank.options].map((o) => o.textContent).slice(1)).toEqual([
+      "As in the table",
+      `As in ${BRAND_NAME}`,
+    ]);
+    expect(screen.getByText("from the bank")).toBeTruthy();
+  });
+});
+
+describe("IMP-04@main-flows FR 3, guide 3.6: the summary says the period and the account of the sheet's rows", () => {
+  const scope = () => plain(screen.getByTestId("reimport-scope").textContent);
+
+  it("IMP-04@main-flows FR 3: the dates of the rows and the account's name", async () => {
+    const api = space({
+      "GET /v1/accounts": {
+        status: 200,
+        body: { items: [{ id: ACC, name: "Готівка", number: null }], nextCursor: null },
+      },
+    });
+    show(api);
+    await screen.findByRole("tablist");
+    await waitFor(() => expect(scope()).toMatch(/^Рядки таблиці за .+ · рахунок: Готівка$/));
+  });
+
+  it("IMP-04@main-flows FR 3: the names cannot be read — the period alone", async () => {
+    show(space());
+    await screen.findByRole("tablist");
+    expect(scope()).toMatch(/^Рядки таблиці за [^·]+$/);
   });
 });

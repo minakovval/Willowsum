@@ -15,7 +15,7 @@ import type {
  */
 export type Group = "changed" | "new" | "missing" | "unchanged";
 export type Pill = "all" | Group;
-/** «З таблиці» / «Як є» / «З банку» of a changed row; «Лишити» / «Прибрати» of a missing one. */
+/** «Як у таблиці» / «Як у Willowsum» (`sheet` / `as-is` or `bank`) of a changed row; «Лишити» / «Прибрати» of a missing one. */
 export type Choice = Take | "keep" | "remove";
 
 export interface ShownRow {
@@ -83,7 +83,7 @@ export function defaultChoices(shown: readonly ShownRow[]): ReadonlyMap<string, 
 }
 
 /**
- * «З таблиці» for a changed category needs the id of the table's category, or of every part of its split (IMP-04 AC6,
+ * «Як у таблиці» for a changed category needs the id of the table's category, or of every part of its split (IMP-04 AC6,
  * #1702); without them only Willowsum's value.
  */
 export const canTakeCategory = (r: ShownRow): boolean =>
@@ -106,7 +106,7 @@ function splitOf(sheet: SheetRowInput): TakeDecision["split"] | undefined {
   };
 }
 
-/** The value Willowsum has: «З банку» when it came from the bank, else «Як є». */
+/** The value Willowsum has: `bank` (marked «з банку») when it came from the bank, else `as-is`. */
 export const keepOf = (r: ShownRow): Take => (r.take === "bank" ? "bank" : "as-is");
 
 export const countOf = (shown: readonly ShownRow[], group: Group) =>
@@ -119,7 +119,7 @@ export type Books = ReadonlyMap<string, BooksTransaction>;
  * The apply's decisions: every changed row (the fingerprint is renewed whatever is chosen, so the same change is not
  * shown next time), except a category-only change whose category id is unknown and that is not «ваша зміна» (no
  * decision, so the table's category can still be taken later; IMP-04@main-flows AC6), and every missing row the user
- * chose «Прибрати» for. «З таблиці» carries the table's value of the one
+ * chose «Прибрати» for. «Як у таблиці» carries the table's value of the one
  * field; no choice is sent twice.
  */
 export function decisionsOf(

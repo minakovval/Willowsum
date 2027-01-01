@@ -59,6 +59,7 @@ import {
   type SummaryTotal,
 } from "./list.ts";
 import { activeCount, filtersFromHash } from "./filters.ts";
+import { totalsScope } from "./scope.ts";
 import { NewTransactionDialog } from "./NewTransactionDialog.tsx";
 import { DraftBanner } from "../import/DraftBanner.tsx";
 import type { DraftGone } from "../import/CancelDraft.tsx";
@@ -269,7 +270,7 @@ function TransactionsList({
     ready: shown,
     valid: isListView,
   });
-  const { state, refreshing, retry, refresh } = useTransactionsPage(view);
+  const { state, asked, refreshing, retry, refresh } = useTransactionsPage(view);
   if (state.kind === "ready" && !shown) setShown(true);
   const ready0 = state.kind === "ready" ? state.data : null;
   const isEmpty =
@@ -521,6 +522,9 @@ function TransactionsList({
               </div>
             )}
             <Totals summary={ready.summary} />
+            <p className="ws-muted tx-totals-scope">
+              {totalsScope(t, locale, asked, choices.names.accounts)}
+            </p>
             {progress.tracked ? (
               <BulkBanner
                 tracked={progress.tracked}

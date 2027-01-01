@@ -895,3 +895,27 @@ describe("BUD-08@poc FR 10, guide 19.5: «Помісячно» says the whole pe
     expect(await monthlyNote("quarter", "2026-Q3", ["2026-07", "2026-08", "2026-09"])).toBeNull();
   });
 });
+
+describe("BUD-08@poc FR 2, guide 3.6: every figure of the strip names the period", () => {
+  const titles = () =>
+    [...document.querySelectorAll(".flow-kpi > .ws-with-info")].map((el) => plain(el.textContent));
+
+  it("BUD-08@poc FR 2: «Місяць»", async () => {
+    open();
+    await ready();
+    expect(titles()).toEqual(
+      ["Дохід", "Витрати", "Чистий потік", "Норма заощаджень"].map((n) => `${n} · Вересень 2026`),
+    );
+  });
+
+  it("BUD-08@poc FR 10: «Помісячно»", async () => {
+    open(
+      { cashflow: { status: 200, body: yearReport("year", "2025", ["2025-01", "2025-02"]) } },
+      "#/planning/budget/money-flow?type=year&period=2025",
+    );
+    await screen.findByRole("table", { name: "Грошовий потік за місяцями" });
+    expect(titles()).toEqual(
+      ["Дохід", "Витрати", "Чистий потік", "Норма заощаджень"].map((n) => `${n} · 2025`),
+    );
+  });
+});

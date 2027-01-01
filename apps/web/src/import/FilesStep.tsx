@@ -295,6 +295,10 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
       </span>
       <h2 className="imp-title ws-text-heading-3">{t("import.files.title", { count: rows.length })}</h2>
       <p className="imp-intro ws-muted ws-measure">{t("import.files.text")}</p>
+      {/* Guide 8.2: said while it is true — an applied import opened by its address is in the books already. */}
+      {batch.kind === "ready" && batch.written ? null : (
+        <p className="imp-intro ws-muted ws-measure">{t("import.notWritten")}</p>
+      )}
 
       <div
         className="imp-drop"
