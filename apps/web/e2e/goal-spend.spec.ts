@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures.ts";
+import { answerSession, expect, test } from "./fixtures.ts";
+
+test.beforeEach(({ page }) => answerSession(page));
 
 /**
  * BUD-05@poc FR 8 (S-139 «Витратити з цілі», boards PocPlanGoalSpend / PocPlanGoalSpendStep2) in a real browser at the

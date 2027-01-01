@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures.ts";
+import { answerSession, expect, test } from "./fixtures.ts";
+
+test.beforeEach(({ page }) => answerSession(page));
 
 /**
  * BUD-21@poc FR 30 (AC37, AC38, AC46; board «S-299 Файл історії · Невдала») in a real browser at 1280 px: the step
