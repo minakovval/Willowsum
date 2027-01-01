@@ -312,7 +312,13 @@ export interface ApplyPorts {
    * рахунок». Absent — a batch with such a decision cannot be applied (the route answers 500).
    */
   readonly createAccount?: (
-    input: Pick<AccountToCreate, "accountId" | "name" | "bank" | "currency" | "number" | "otherCurrencies">,
+    input: Pick<
+      AccountToCreate,
+      "accountId" | "name" | "bank" | "currency" | "number" | "otherCurrencies"
+    > & {
+      /** The currencies whose balance the apply sets after the rows: not given until it is set. */
+      readonly balancesToCome?: readonly string[];
+    },
   ) => Promise<{ readonly kind: "created" | "exists" | "invalid" | "duplicate" }>;
   /**
    * IMP-08@main-flows FR 8, FIN-01@main-flows FR 2 (G3 part 2): module accounts' `FileAccountCreation.setOpeningBalance`
@@ -1404,7 +1410,16 @@ export async function applyBatch(
   // IMP-08@main-flows FR 8: «Створити рахунок» — the accounts are made now, before anything of the batch is written, so
   // a refusal leaves the batch as it was; recorded first (the batch's «створено цим пакетом»), made under the derived id.
   if (checked.creates.length > 0)
-    await makeAccounts(deps, ports, checked, withRowCurrencies(checked.creates, prepared));
+    await makeAccounts(deps, ports, checked, withRowCurrencies(checked.creates, prepared), [
+      ...checked.balances,
+      ...autoBalances(
+        checked,
+        statementBalances(
+          prepared.map((p) => p.file),
+          checked.decisions,
+        ),
+      ).balances,
+    ]);
 
   // IMP-08@main-flows FR 9, FR 10: «Створити категорію» — the same way, after the accounts and before the rows.
   if (checked.categories.length > 0) await makeCategories(deps, ports, batchId, checked.categories);
@@ -1848,6 +1863,7 @@ async function makeAccounts(
   ports: Pick<ApplyPorts, "run" | "createAccount">,
   checked: Pick<Checked, "batch" | "started">,
   creates: readonly AccountToCreate[],
+  balances: readonly BalanceToSet[],
 ): Promise<void> {
   if (!ports.createAccount) throw new Error("The apply is not wired to make accounts");
   const at = deps.now();
@@ -1863,7 +1879,14 @@ async function makeAccounts(
     await tx.recordCreatedAccounts(batchId, creates, at);
   });
   for (const c of creates) {
-    const made = await ports.createAccount(c);
+    const id = c.accountId.toLowerCase();
+    const toCome = [
+      ...new Set(balances.filter((b) => b.accountId.toLowerCase() === id).map((b) => b.currency)),
+    ];
+    const made = await ports.createAccount({
+      ...c,
+      ...(toCome.length > 0 ? { balancesToCome: toCome } : {}),
+    });
     if (made.kind === "invalid") throw new ApplyAccountRefused(c.fileId, c.key, "account-invalid");
     if (made.kind === "duplicate") throw new ApplyAccountRefused(c.fileId, c.key, "account-duplicate");
   }

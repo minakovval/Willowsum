@@ -106,3 +106,22 @@ describe("ENG-08@engine AC 12: rows a table's question keeps unread are still th
     expect(count(waiting(null))).toBe(0);
   });
 });
+
+describe("IMP-08@main-flows FR 8: whether a row's files have any balance", () => {
+  const bare = (n: number, noBalances: boolean): FileReview => {
+    const r = review(n, 3, undefined, [`${100 + n - 1}.00`, `${100 + n}.00`]);
+    const bounds = { ...r.checks!.bounds!, ...(noBalances && { noBalances: true as const }) };
+    return { ...r, checks: { ...r.checks!, bounds } };
+  };
+
+  it("IMP-08@main-flows FR 8: a file with no balances says so, one with a balance does not", () => {
+    expect(accountRows([bare(1, true)], []).map((r) => r.balanceAbsent)).toEqual([true]);
+    expect(accountRows([bare(1, false)], []).map((r) => r.balanceAbsent)).toEqual([false]);
+  });
+
+  it("IMP-08@main-flows FR 8: a joined row has none only when none of its files has", () => {
+    const rows = (second: boolean) => accountRows([bare(1, true), bare(2, second)], [], forms);
+    expect(rows(true).map((r) => [r.parts.length, r.balanceAbsent])).toEqual([[2, true]]);
+    expect(rows(false).map((r) => [r.parts.length, r.balanceAbsent])).toEqual([[2, false]]);
+  });
+});

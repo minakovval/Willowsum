@@ -16,6 +16,7 @@ export { keepNumbersTogether } from "./keepNumbersTogether.ts";
 export {
   currencySymbolOf,
   formatDate,
+  formatDateRange,
   formatDateTime,
   formatDelta,
   formatLocaleOf,

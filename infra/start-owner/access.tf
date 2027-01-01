@@ -42,7 +42,14 @@ resource "oci_identity_policy" "server" {
     # Delivery (ADR-0016, C5c part 2): /opt/willowsum/deploy pulls the API image with the server's own identity, so
     # no registry credential is stored on the server. Read only, the one API repository: no push, no delete.
     "Allow ${local.server_group} to read repos in ${local.compartment} where all {target.repo.name = '${local.registry_repository}', any {request.permission = 'REPOSITORY_INSPECT', request.permission = 'REPOSITORY_READ'}}",
-    # Delivery (ADR-0016, C5c part 3): the Run Command plugin of the server fetches and answers only the commands
+    # Delivery (ADR-0016, variant (а)): /opt/willowsum/fetch-release lists the delivery bucket (names only; it holds
+    # nothing but requests and results), reads requests/ and creates results/. No overwrite, no delete, no bucket
+    # permission. Listing is a bucket operation, so it cannot carry an object-name condition (Oracle: a condition on a
+    # variable the request does not have declines it). Verify on the first run that listing and both prefixes work.
+    "Allow ${local.server_group} to manage objects in ${local.compartment} where all {target.bucket.name = '${local.bucket_delivery}', any {request.permission = 'OBJECT_INSPECT'}}",
+    "Allow ${local.server_group} to manage objects in ${local.compartment} where all {target.bucket.name = '${local.bucket_delivery}', target.object.name = 'requests/*', any {request.permission = 'OBJECT_READ'}}",
+    "Allow ${local.server_group} to manage objects in ${local.compartment} where all {target.bucket.name = '${local.bucket_delivery}', target.object.name = 'results/*', any {request.permission = 'OBJECT_CREATE'}}",
+    # The weekly restore drill (ADR-0016, still by Run Command): the plugin of the server fetches and answers only the commands
     # addressed to this very instance (the form of the Oracle documentation; verify on the owner's first run).
     "Allow ${local.server_group} to use instance-agent-command-execution-family in ${local.compartment} where request.instance.id = target.instance.id",
     ], var.backup_region_enabled ? [
@@ -97,25 +104,25 @@ resource "oci_identity_policy" "registry_push" {
   ]
 }
 
-# CICD-12@cloud FR 12 (release cloud C5c part 3; owner decision 2026-12-19 «Окремий ключ для доставки»): the only
-# principal that may create an OCI Run Command. A group in the identity domain holding only the delivery service user
-# that the trust rule of the environment `production-deploy` maps to (primary variant) or whose API key is the
-# fallback secret; not the group of infra.yml (willowsum-ci) and not the push group. It may create a command for the
-# one server and read that command's state and output, nothing else: no delete, no other instance, no other resource.
-# Off until the owner names the group (delivery_group); the owner applies this root by hand.
-# It also needs to read that server (policy "run_command_target"; seen in the audit log 2026-12-31). Whether the command
-# conditions below hold is still to be shown by the next run: that instance-agent-command-family accepts the
-# target.instance.id condition (if not, no request matches and the delivery fails closed), that the commands are created
-# in this compartment while the server stays in the root compartment, and that these permission names are enough.
+# CICD-12@cloud FR 12 (release cloud C5c part 3; owner decision 2026-12-19 «Окремий ключ для доставки»; since 2027-01-01
+# ADR-0016 variant (а)): the delivery principal. A group in the identity domain holding only the delivery service user
+# that the trust rule of the environment `production-deploy` maps to (primary variant) or whose API key is the fallback
+# secret; not the group of infra.yml (willowsum-ci) and not the push group. It may create objects under requests/ of the
+# delivery bucket and read objects under results/, nothing else: no overwrite, delete or list, no bucket permission, no
+# Run Command, no instance. A request it writes is not enough to deploy: the server also needs GitHub's signature over
+# the same content (infra/server/fetch-release).
+# Off until the owner names the group (delivery_group); the owner applies this root by hand. Verify on the first run that
+# the object-name conditions let exactly these two operations through (if not, the delivery fails closed).
 resource "oci_identity_policy" "delivery" {
   count          = var.delivery_group == "" ? 0 : 1
   compartment_id = local.compartment_id
   name           = "${local.name}-delivery"
-  description    = "Run Command of the Willowsum ${var.environment} delivery script on the one server only (managed by OpenTofu)"
+  description    = "Requests and results of the Willowsum ${var.environment} delivery bucket only (managed by OpenTofu)"
   freeform_tags  = local.tags
 
   statements = [
-    "Allow group ${var.delivery_group} to manage instance-agent-command-family in ${local.compartment} where all {target.instance.id = '${var.server_ocid}', any {request.permission = 'INSTANCE_AGENT_COMMAND_CREATE', request.permission = 'INSTANCE_AGENT_COMMAND_INSPECT', request.permission = 'INSTANCE_AGENT_COMMAND_READ', request.permission = 'INSTANCE_AGENT_COMMAND_EXECUTION_INSPECT', request.permission = 'INSTANCE_AGENT_COMMAND_EXECUTION_READ'}}",
+    "Allow group ${var.delivery_group} to manage objects in ${local.compartment} where all {target.bucket.name = '${local.bucket_delivery}', target.object.name = 'requests/*', any {request.permission = 'OBJECT_CREATE'}}",
+    "Allow group ${var.delivery_group} to manage objects in ${local.compartment} where all {target.bucket.name = '${local.bucket_delivery}', target.object.name = 'results/*', any {request.permission = 'OBJECT_READ'}}",
   ]
 
   # Its own group: not the push group of the registry login, not the group of infra.yml.
@@ -137,8 +144,8 @@ resource "oci_identity_policy" "delivery" {
 # START the drill: create a Run Command for the one server and read that command's state and output. It reads no object
 # (no copy, no key, no secret) and no key of KMS: the drill reads the copies on the server with the server's own principal
 # (policy "server" above: add and read only, never delete). This statement names no `objects`, `keys` or `secret` resource.
-# What the command may run is fixed on the server, not here (sudoers of the user `ocarun`: this script with no arguments and
-# the delivery script with its checked arguments); a Run Command policy cannot name the command text.
+# What the command may run is fixed on the server, not here (sudoers of the user `ocarun`: this script with no
+# arguments); a Run Command policy cannot name the command text.
 # Off until the owner names the group (drill_group); the owner applies this root by hand. Verify on the first run, as for
 # the delivery policy, that the permission names and the instance condition are what create and status need.
 resource "oci_identity_policy" "drill" {
@@ -165,27 +172,23 @@ resource "oci_identity_policy" "drill" {
   }
 }
 
-# CICD-12@cloud FR 12, CICD-07@cloud FR 3: Oracle reads the server (GetInstance) as the calling user before
-# CreateInstanceAgentCommand; without that right both answer 404. Read only, the one server. The server is outside the
-# compartment of the policies above (the tenancy root by default), so the policy is attached where the server is. The
-# group names are checked by the preconditions of "delivery" and "drill", always applied together with this one.
+# CICD-07@cloud FR 3: Oracle reads the server (GetInstance) as the calling user before CreateInstanceAgentCommand;
+# without that right both answer 404. Read only, the one server, the drill group only (the delivery uses no Run Command
+# since 2027-01-01). The server is outside the compartment of the policies above (the tenancy root by default), so the
+# policy is attached where the server is. The group name is checked by the preconditions of "drill", always applied
+# together with this one.
 locals {
   server_scope = local.server_compartment_id == var.tenancy_ocid ? "tenancy" : "compartment id ${local.server_compartment_id}"
 }
 
 resource "oci_identity_policy" "run_command_target" {
-  count          = var.delivery_group == "" && var.drill_group == "" ? 0 : 1
+  count          = var.drill_group == "" ? 0 : 1
   compartment_id = local.server_compartment_id
   name           = "${local.name}-run-command-target"
-  description    = "Read of the one Willowsum ${var.environment} server by the delivery and drill groups (managed by OpenTofu)"
+  description    = "Read of the one Willowsum ${var.environment} server by the drill group (managed by OpenTofu)"
   freeform_tags  = local.tags
 
-  statements = concat(
-    var.delivery_group == "" ? [] : [
-      "Allow group ${var.delivery_group} to read instances in ${local.server_scope} where target.instance.id = '${var.server_ocid}'",
-    ],
-    var.drill_group == "" ? [] : [
-      "Allow group ${var.drill_group} to read instances in ${local.server_scope} where target.instance.id = '${var.server_ocid}'",
-    ],
-  )
+  statements = [
+    "Allow group ${var.drill_group} to read instances in ${local.server_scope} where target.instance.id = '${var.server_ocid}'",
+  ]
 }

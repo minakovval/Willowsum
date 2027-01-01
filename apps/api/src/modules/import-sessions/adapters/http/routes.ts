@@ -1494,6 +1494,8 @@ export const accountRowSchema = z.object({
       date: z.string(),
     })
     .nullable(),
+  /** IMP-08@main-flows FR 8: true only where the file was read and states no balance at all. */
+  balanceAbsent: z.boolean(),
   /** The rows added to this account by «Додати до іншого…» from other accounts of the file (included in `rowCount`). */
   mergedRows: z.number().int(),
   /** The accounts «Додати до іншого…» put into this one (their keys, in the file's order). */
@@ -1931,7 +1933,7 @@ function presentCard(
 
 /**
  * The checks without `detected` and `userColumns`: each is its own field (`detected`, `historyFile`). The border-day
- * figures of `bounds` (IMP-08@main-flows FR 21) and `closingOfRows` (FR 8) are the server's own: the schema is loose and would send them.
+ * figures of `bounds` (IMP-08@main-flows FR 21) and `closingOfRows` (FR 8) and `noBalances` are the server's own: the schema is loose and would send them.
  */
 export function checksWithout(checks: FileReview["checks"]): unknown {
   const without = (of: object, keys: readonly string[]) =>
@@ -1947,6 +1949,7 @@ export function checksWithout(checks: FileReview["checks"]): unknown {
             "balanceUnclear",
             "closingEntered",
             "closingOfRows",
+            "noBalances",
           ]),
         }
       : {}),

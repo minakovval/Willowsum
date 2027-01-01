@@ -242,7 +242,9 @@ export function CurrencyDialog({
 
   // An incomplete choice shows nothing of the one before it.
   const shown: Preview = complete ? preview : { kind: "none" };
-  const own = [...new Set([...hints, ...fileCurrencies, ...(spaceCurrency ? [spaceCurrency] : [])])];
+  // A code read from a column name is offered only where a person can choose it (not XAU or BTC).
+  const named = hints.filter((code) => SUPPORTED.includes(code));
+  const own = [...new Set([...named, ...fileCurrencies, ...(spaceCurrency ? [spaceCurrency] : [])])];
   const groups = currencyGroups(t, locale, own);
 
   return (

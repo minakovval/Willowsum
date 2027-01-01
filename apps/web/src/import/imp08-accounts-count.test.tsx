@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fakeApi, renderAt, resetAuthState } from "../auth/testing.tsx";
@@ -46,6 +46,7 @@ const row = (name: string, count: number | null, over: Record<string, unknown> =
   mergedFrom: [],
   reissuedOf: [],
   balanceMissing: false,
+  balanceAbsent: false,
   ...over,
 });
 
@@ -66,15 +67,6 @@ const open = async (rows: unknown[]) => {
 };
 const dataRows = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
 const countCell = (i: number) => within(dataRows()[i]!).getAllByRole("cell")[1]!;
-const group = (name: string, currency = "UAH") =>
-  screen.getByRole("group", { name: `Залишок на сьогодні, ${currency}, для рахунку ${name}` });
-const field = (name: string, currency = "UAH") =>
-  within(group(name, currency)).getByRole("textbox") as HTMLInputElement;
-const description = (input: HTMLElement) =>
-  (input.getAttribute("aria-describedby") ?? "")
-    .split(" ")
-    .map((id) => document.getElementById(id)?.textContent ?? "")
-    .join(" ");
 
 beforeEach(() => {
   installMatchMedia({ width: 1280 });
@@ -105,41 +97,8 @@ describe("IMP-08@main-flows FR 6: the count and the period of a row", () => {
   });
 });
 
-describe("IMP-08@main-flows FR 8: the balance for today on «Рахунки»", () => {
-  it("IMP-08@main-flows FR 8: the field has a visible label «Залишок на сьогодні» and no placeholder; the group names the account", async () => {
-    await open([row("Готівка", 2)]);
-    const input = field("Готівка");
-    expect(within(group("Готівка")).getByRole("textbox", { name: "Залишок на сьогодні" })).toBe(input);
-    expect(within(group("Готівка")).getByText("Залишок на сьогодні").className).toBe("ws-field-label");
-    expect(input.getAttribute("placeholder")).toBeNull();
-  });
-
-  it("IMP-08@main-flows FR 8: an account of several currencies labels each field with its currency", async () => {
-    await open([row("Мультивалютний", 2, { currencies: ["EUR", "UAH"] })]);
-    for (const cur of ["EUR", "UAH"])
-      expect(
-        within(group("Мультивалютний", cur)).getByRole("textbox", { name: `Залишок на сьогодні, ${cur}` }),
-      ).toBeTruthy();
-  });
-
-  it("IMP-08@main-flows FR 8: where the offered balance came from is under its field and describes it, until the value changes", async () => {
-    await open([row("Моно", 2, { suggestedBalance: SUGGESTED, currencies: ["UAH", "USD"] })]);
-    const input = field("Моно");
-    expect(description(input)).toMatch(/З виписки, на 20\sлист\./);
-    const note = screen.getByText(/^З виписки, на/);
-    expect(note.className).toBe("ws-field-hint");
-    expect(input.closest(".ws-field")!.contains(note)).toBe(true);
-    expect(description(field("Моно", "USD"))).not.toMatch(/виписки/);
-    expect(screen.getAllByText(/З виписки, на/)).toHaveLength(1);
-
-    fireEvent.focus(input);
-    fireEvent.change(input, { target: { value: "7" } });
-    fireEvent.blur(input);
-    await waitFor(() => expect(screen.queryByText(/З виписки, на/)).toBeNull());
-    expect(description(input)).not.toMatch(/виписки/);
-  });
-
-  it("IMP-08@main-flows FR 8: on a joined row the same note stands under the field, not among the row's facts", async () => {
+describe("IMP-08@main-flows FR 8: the balance of a new account on «Рахунки»", () => {
+  it("IMP-08@main-flows FR 8: no field and no question; the file's figure stands with its date", async () => {
     await open([
       row("Разом", 8, {
         parts: [
@@ -150,19 +109,9 @@ describe("IMP-08@main-flows FR 8: the balance for today on «Рахунки»", 
         joined: { status: "proven", reasons: [], gaps: [] },
       }),
     ]);
-    const input = field("Разом");
-    expect(description(input)).toMatch(/Залишок із виписки, на/);
-    expect(input.closest(".ws-field")!.textContent).toContain("Залишок із виписки, на");
-    expect(within(dataRows()[0]!).getAllByRole("cell")[0]!.textContent).not.toContain("Залишок із виписки");
-  });
-
-  it("IMP-08@main-flows FR 8: a balance left empty raises no error and no question", async () => {
-    await open([row("Готівка", 2)]);
-    const input = field("Готівка");
-    fireEvent.focus(input);
-    fireEvent.blur(input);
-    expect(input.getAttribute("aria-invalid")).toBeNull();
+    await waitFor(() => expect(document.body.textContent).toMatch(/алишок 1\s500,00\s₴ на 20\sлист/));
+    expect(screen.queryAllByRole("textbox")).toEqual([]);
     expect(screen.queryByRole("alert")).toBeNull();
-    await screen.findByText("Буде створено рахунків: 1 · без залишку: 1");
+    await screen.findByText("Буде створено рахунків: 1");
   });
 });

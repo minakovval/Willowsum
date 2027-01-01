@@ -215,8 +215,6 @@ export function useAccountsStep(
   /** IMP-08@main-flows FR 7: the space's currency, for an account made from a file that names none. */
   const [fallback, setFallback] = useState<string | null>(null);
   const fallbackRef = useRef<string | null>(null);
-  /** Rows whose balance changed since the last commit: leaving an untouched field is no answer. */
-  const typed = useRef(new Set<string>());
   /** Rows that show the server's offer the person has not chosen: it is named a suggestion. */
   const suggested = useRef(new Set<string>());
   const alive = useRef(true);
@@ -580,23 +578,25 @@ export function useAccountsStep(
       const listed = byId(sorted);
       for (const row of sorted) {
         const id = rowId(row);
-        const saved = savedChoice(row, ids);
+        const stored = savedChoice(row, ids);
+        // The server's choice may hold a figure the file no longer gives: the file's own is the only one (FR 8).
+        const saved = stored && reoffered(stored, row);
         // The person's choice the server may not have, or one made with an offered balance that has changed.
         // Read again, a key may name another account of the file: the choice was not made for that one.
         const before = prior.get(id);
         const kept = keptChoice(current.current.get(id), id, prior, listed);
-        const again = kept && before ? reoffered(kept, before, row) : kept;
-        // A balance being typed is the person's too: no read replaces it before the field is left.
-        const own = unsaved.current.has(id) || recent.current.has(id) || typed.current.has(id);
+        const again = kept && before ? reoffered(kept, row) : kept;
+        const own = unsaved.current.has(id) || recent.current.has(id);
         // A choice still to be completed is the person's alone: the server has nothing of it to show instead.
         if (again && (own || again !== kept || !complete(again, row))) {
           initial.set(id, again);
           if (!complete(again, row)) continue;
           if (row.offer && !saved && !own) held.current.add(id);
-          // Half a balance is not sent: the field's own leaving saves it.
-          else if (!typed.current.has(id)) fresh.set(id, again);
-        } else if (saved) initial.set(id, saved);
-        else if (row.accountId) {
+          else fresh.set(id, again);
+        } else if (saved) {
+          initial.set(id, saved);
+          if (saved !== stored && complete(saved, row)) fresh.set(id, saved);
+        } else if (row.accountId) {
           // A file already bound to an account (chosen on its card or found): that account, nothing to save.
           initial.set(rowId(row), { action: "existing", accountId: row.accountId });
         } else if (unread) {
@@ -683,17 +683,14 @@ export function useAccountsStep(
     (id: string, picked: Choice, remember?: Undo) => {
       let choice = picked;
       suggested.current.delete(id);
-      typed.current.delete(id);
       const next = new Map(current.current);
       const old = next.get(id);
       if (choice.action === "merge" && old && old.action !== "merge") before.current.set(id, old);
       if (choice.action === "skip" && old && old.action !== "skip") beforeSkip.current.set(id, old);
-      // «Створити рахунок» again keeps the balance typed before, else the file's own closing balance (FR 8).
+      // «Створити рахунок» takes the file's own balance (FR 8).
       const row = rows.find((x) => rowId(x) === id);
       const given =
-        choice.action === "create" && choice.balances === undefined
-          ? (old?.balances ?? (row ? offeredBalance(row) : undefined))
-          : undefined;
+        choice.action === "create" && choice.balances === undefined && row ? offeredBalance(row) : undefined;
       next.set(id, { ...choice, ...(given ? { balances: given } : {}) });
       put(next);
       choice = next.get(id)!;
@@ -714,21 +711,6 @@ export function useAccountsStep(
     [rows, save, put, onChosen, engine, settled],
   );
 
-  /** FR 8: the typed balance of one currency (null — cleared) is kept at once and saved when the field is left. */
-  const setBalance = useCallback((id: string, currency: string, amount: string | null) => {
-    typed.current.add(id);
-    const old = current.current.get(id);
-    if (old?.action !== "create") return;
-    const rest = Object.fromEntries(Object.entries(old.balances ?? {}).filter(([c]) => c !== currency));
-    const balances = amount === null ? rest : { ...rest, [currency]: amount };
-    const next = new Map(current.current);
-    next.set(id, {
-      action: "create",
-      ...(Object.keys(balances).length > 0 ? { balances } : {}),
-    });
-    current.current = next;
-    setChoices(next);
-  }, []);
   /**
    * IMP-02@main-flows FR 3, AC3 (G14 part 2): «+ додати ще валюту» — one currency of the file is added to, or taken off, the
    * currencies the apply gives the chosen account as wallets; saved at once as the row's decision.
@@ -752,17 +734,6 @@ export function useAccountsStep(
     },
     [rows, save],
   );
-  const commitBalance = useCallback(
-    (id: string) => {
-      // A balance whose save failed is still sent when the field is left again.
-      if (!typed.current.delete(id) && !unsaved.current.has(id)) return;
-      const c = current.current.get(id);
-      const row = rows.find((x) => rowId(x) === id);
-      if (row && c?.action === "create" && complete(c, row)) void save(rows, new Map([[id, c]]));
-    },
-    [rows, save],
-  );
-
   /** ENG-08@engine FR 7: what the last preview said the choice drops, by file: said once the choice is saved. */
   const previewed = useRef<readonly (readonly [string, Undone])[]>([]);
   const previews = useRef(0);
@@ -823,7 +794,7 @@ export function useAccountsStep(
         setRows(next);
         anew.current = null;
         const had = current.current.get(id);
-        const mine = again && had ? reoffered(had, row, again) : had;
+        const mine = again && had ? reoffered(had, again) : had;
         if (mine && mine !== had) put(new Map(current.current).set(id, mine));
         if (again && mine && complete(mine, again) && !again.offer) void save(next, new Map([[id, mine]]));
         // The new engine read the file again: the next answer needs its new parse.
@@ -1031,13 +1002,7 @@ export function useAccountsStep(
       // «Розділити»/«Об’єднати» still waits for the server: leaving now would drop it unsaved.
       if (leaving.current || busy.current) return;
       // Nothing is on its way, nothing has failed and no default is held back: at once.
-      if (
-        waitingSaves.current === 0 &&
-        unsaved.current.size === 0 &&
-        held.current.size === 0 &&
-        typed.current.size === 0
-      )
-        return go();
+      if (waitingSaves.current === 0 && unsaved.current.size === 0 && held.current.size === 0) return go();
       leaving.current = true;
       // IMP-08@main-flows FR 21: a held default the person never answered is saved as such, also on a later try.
       const marked = new Map(current.current);
@@ -1046,11 +1011,8 @@ export function useAccountsStep(
         if (c?.action === "create") marked.set(id, { ...c, byDefault: true });
       }
       put(marked);
-      // A balance whose field went away before it was left (a failed read of the step, say) was never sent.
-      const left = [...typed.current];
-      typed.current.clear();
-      if (unsaved.current.size > 0 || held.current.size > 0 || left.length > 0) {
-        const again = [...new Set([...unsaved.current, ...held.current, ...left])].flatMap(
+      if (unsaved.current.size > 0 || held.current.size > 0) {
+        const again = [...new Set([...unsaved.current, ...held.current])].flatMap(
           (id): [string, Choice][] => {
             const c = current.current.get(id);
             const row = was.current.find((x) => rowId(x) === id);
@@ -1121,9 +1083,7 @@ export function useAccountsStep(
     waiting,
     facts,
     choose,
-    setBalance,
     toggleCurrency,
-    commitBalance,
     confirm,
     leave,
     reload: () => {
