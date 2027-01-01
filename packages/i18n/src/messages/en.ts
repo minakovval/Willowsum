@@ -326,6 +326,8 @@ export const en: Messages = {
   "tx.empty.body":
     "Transactions come from your bank statements or spreadsheet, and the accounts and categories are created from them.",
   "tx.empty.add": "Add by hand",
+  "tx.corrected.text": "No transactions match “{query}”. Showing results for “{corrected}”.",
+  "tx.corrected.reset": "Clear search",
   "tx.noResults.title": "Nothing found",
   "tx.noResults.search": "No transactions match “{query}”. Try changing or resetting the filters.",
   "tx.error.title": "✕ Error",
