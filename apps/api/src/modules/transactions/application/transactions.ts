@@ -27,7 +27,7 @@ import { withManualEdit } from "./manual-fields.ts";
  * away, the worker if that fails): a failure anywhere before the commit leaves nothing in another module.
  */
 
-export type { NewStoredTransaction, StoredTransaction } from "./stored.ts";
+export type { MergeCarried, NewStoredTransaction, StoredTransaction } from "./stored.ts";
 
 /** IMP-03@PoC FR 25–27: a transaction as the obvious-pair rule reads it. An id outside the space is absent. */
 export interface ObviousFacts {
