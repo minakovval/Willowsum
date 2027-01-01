@@ -33,7 +33,12 @@ export type ResultView =
    * this page sent none, the batch was found `applying` and is only read until it ends. `noStop`: another member's import,
    * which only its author, the Owner and an Admin stop (as they cancel it, IMP-16@import FR 1).
    */
-  | { readonly kind: "applying"; readonly sent?: boolean; readonly watched?: boolean; readonly noStop?: boolean }
+  | {
+      readonly kind: "applying";
+      readonly sent?: boolean;
+      readonly watched?: boolean;
+      readonly noStop?: boolean;
+    }
   /** IMP-08@main-flows FR 13: the person stopped the write; nothing of the batch's transactions was added. */
   | { readonly kind: "stopped" }
   /** A reviewed batch, not applied yet, opened without a click on «Застосувати»: nothing is written until the button is pressed. */

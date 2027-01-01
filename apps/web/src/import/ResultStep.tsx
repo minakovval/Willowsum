@@ -128,7 +128,9 @@ export function ResultStep({ batchId }: { batchId: string }) {
         <>
           {title(
             t(
-              step.stopState === "stopping" ? "importResult.applying.stopping" : "importResult.applying.title",
+              step.stopState === "stopping"
+                ? "importResult.applying.stopping"
+                : "importResult.applying.title",
             ),
           )}
           <Applying
