@@ -1695,6 +1695,27 @@ code {
   max-width: calc(var(--ws-space-8) * 10);
 }
 
+/* BUD-07@PoC FR 23: the sentence, the refresh note and the version conflict of «Змінити платіж». */
+.rec-form-note {
+  margin: 0;
+}
+
+/* Kept in the accessibility tree while it has nothing to say, so what it says later is announced; no gap meanwhile. */
+.rec-form-refreshed:empty {
+  position: absolute;
+}
+
+.rec-form-conflict {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ws-space-2);
+}
+
+.rec-form-conflict p {
+  margin: 0;
+}
+
 .rec-loan-hint {
   display: flex;
   gap: var(--ws-space-2);

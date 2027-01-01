@@ -144,7 +144,7 @@ async function importSources(
       waiting.push({ row, loan });
       return null;
     });
-  const keys = await placeKeys(deps.places, waiting);
+  const keys = await placeKeys(deps, householdId, waiting);
   for (const { row } of waiting) if (keys.has(row.id)) await choose(row, async () => keys.get(row.id)!);
   return sourced;
 }

@@ -1017,6 +1017,125 @@ describe("BUD-14@main-flows: the base of places at import", () => {
     expect(await at(space, "Kantyna Testowa", 4)).toMatchObject({ categoryId: gifts, source: "rule" });
   });
 
+  describe("BUD-14@main-flows: the city of the purchase", () => {
+    const MADRID = 1304 * 3600 + 1762;
+    const VALENCIA = 1294 * 3600 + 1796;
+    /** `[date, merchant]`: an expense of the account with no currency of its own, no MCC and no bank category. */
+    async function spent(space: Space, where: string, rows: readonly (readonly [string, string])[]) {
+      let balance = 10000;
+      const lines = rows.map(([date, name]) => {
+        balance -= 50;
+        return [`${date} 10:00:00`, name, "", "", "-50,00", "", "", `${balance},00`].join(";");
+      });
+      await applied(space, "card.csv", csv([HEADER_OWN, ...lines]));
+      await runWorker(space.householdId, where);
+    }
+    let cityDir: string;
+    beforeAll(async () => {
+      cityDir = mkdtempSync(path.join(tmpdir(), "ws-places-city-"));
+      await writePlacesBase(cityDir, {
+        ES: {
+          "Zielony Koszyk": [
+            ["cafes", MADRID],
+            ["groceries", VALENCIA],
+          ],
+          "Tylko Tam": [["cafes", VALENCIA]],
+        },
+      });
+    });
+    afterAll(() => rmSync(cityDir, { recursive: true, force: true }));
+    const on = async (space: Space, name: string, date: string) => categorized(space, name, date);
+
+    it("BUD-14@main-flows AC25: the city the row names decides, among its places only", async () => {
+      const space = await newSpace("UAH");
+      await spent(space, cityDir, [
+        ["01.05.2026", "Zielony Koszyk MADRID ES"],
+        ["02.05.2026", "Zielony Koszyk VALENCIA ES"],
+        ["03.05.2026", "Tylko Tam MADRID ES"],
+      ]);
+      expect(await on(space, "Zielony Koszyk MADRID ES", "2026-05-01")).toMatchObject({
+        categoryId: await categoryId(space, "Кафе і ресторани"),
+        source: "dictionary",
+      });
+      expect(await on(space, "Zielony Koszyk VALENCIA ES", "2026-05-02")).toMatchObject({
+        categoryId: await categoryId(space, "Продукти"),
+      });
+      expect(await on(space, "Tylko Tam MADRID ES", "2026-05-03")).toMatchObject(none);
+    });
+
+    it("BUD-14@main-flows AC27: a row with no city takes the city of the same account's expenses around it, not another account's", async () => {
+      const space = await newSpace("UAH");
+      const other: Space = { ...space, account: randomUUID() };
+      const posting: PostingAccount = {
+        accountId: other.account,
+        kind: "current",
+        status: "active",
+        subaccounts: [{ subaccountId: randomUUID(), currency: "UAH", ledgerAccountId: randomUUID() }],
+      };
+      accountsOf.set(`${space.householdId}/${other.account}`, posting);
+      await seedPostingAccount(db.owner, space.householdId, posting);
+      const sub = posting.subaccounts[0]!;
+      await ledger.openAccount(
+        space.householdId,
+        { module: "accounts", id: sub.subaccountId },
+        { type: "asset", currency: "UAH", id: sub.ledgerAccountId },
+      );
+      // June: the other account was in Valencia on the day; only its own rows speak for a row.
+      await spent(other, cityDir, [["11.06.2026", "Sklep Obcy VALENCIA ES"]]);
+      await spent(space, cityDir, [
+        ["11.06.2026", "Zielony Koszyk"],
+        // Later in the file and in time: the order of the rows changes nothing.
+        ["13.06.2026", "Sklep Inny MADRID ES"],
+        // Three in Madrid, then a row far from them: the usual city.
+        ["01.08.2026", "Sklep A MADRID ES"],
+        ["02.08.2026", "Sklep B MADRID ES"],
+        ["03.08.2026", "Sklep C MADRID ES"],
+        ["20.08.2026", "Zielony Koszyk"],
+        // No city around: the account's currency proves no place.
+        ["01.12.2026", "Zielony Koszyk"],
+      ]);
+      const cafes = { categoryId: await categoryId(space, "Кафе і ресторани"), source: "dictionary" };
+      expect(await on(space, "Zielony Koszyk", "2026-06-11")).toMatchObject(cafes);
+      expect(await on(space, "Zielony Koszyk", "2026-08-20")).toMatchObject(cafes);
+      expect(await on(space, "Zielony Koszyk", "2026-12-01")).toMatchObject(none);
+    });
+
+    it("BUD-14@main-flows AC27: a manual, hidden or merged row and a side of a transfer prove no city, nor does another space", async () => {
+      const space = await newSpace("UAH");
+      // The first imported row is hidden and lives on as a copy entered by hand.
+      const excluded = ["hidden = true", "hidden = true", "merged_into = $3", "transfer_id = $3"];
+      await spent(
+        space,
+        cityDir,
+        excluded.map((_, i) => [`1${i}.10.2026`, `Sklep ${"ABCD"[i]} MADRID ES`] as const),
+      );
+      const inputs = createTransactionRuleInputs(db.databases.for("transactions"));
+      const at = { id: randomUUID(), date: "2026-10-11" };
+      const around = async (householdId: string) =>
+        (await inputs.around(householdId, [{ ...at, accountId: space.account }], 45, 100)).get(at.id) ?? [];
+      expect(await around(space.householdId)).toHaveLength(4);
+      expect(await around((await newSpace("UAH")).householdId)).toEqual([]);
+      await db.owner.query(
+        `INSERT INTO transactions.transactions
+           (household_id, id, account_id, subaccount_id, amount, currency, occurred_on, counterparty, source)
+         SELECT household_id, $3, account_id, subaccount_id, amount, currency, occurred_on, counterparty, 'manual'
+           FROM transactions.transactions WHERE household_id = $1 AND account_id = $2 AND counterparty = $4`,
+        [space.householdId, space.account, randomUUID(), "Sklep A MADRID ES"],
+      );
+      for (const [i, change] of excluded.entries()) {
+        const { rowCount } = await db.owner.query(
+          `UPDATE transactions.transactions SET ${change}
+            WHERE household_id = $1 AND account_id = $2 AND counterparty = $4 AND source = 'imported' AND $3::uuid IS NOT NULL`,
+          [space.householdId, space.account, randomUUID(), `Sklep ${"ABCD"[i]} MADRID ES`],
+        );
+        expect(rowCount).toBe(1);
+      }
+      expect(await around(space.householdId)).toEqual([]);
+      await spent(space, cityDir, [["11.10.2026", "Zielony Koszyk"]]);
+      expect(await on(space, "Zielony Koszyk", "2026-10-11")).toMatchObject(none);
+    });
+  });
+
   it("BUD-14@main-flows AC23: without a base, or with a broken one, the import is applied and the row stays «Без категорії»", async () => {
     const broken = mkdtempSync(path.join(tmpdir(), "ws-places-broken-"));
     try {

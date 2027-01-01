@@ -1,6 +1,7 @@
 import { Money } from "@willowsum/domain-kernel";
 import type { PlacesPort } from "./places.ts";
 import {
+  type PlaceRow,
   conditionKey,
   moved,
   proposalApplies,
@@ -162,6 +163,16 @@ export interface RuleDeps {
       householdId: string,
       limit: number,
     ): Promise<{ readonly items: readonly RuleInputRow[]; readonly more: boolean }>;
+    /**
+     * BUD-14@main-flows FR 11: the other expenses of its account around each of these rows, by the row's id (module
+     * transactions' `around`).
+     */
+    around?(
+      householdId: string,
+      rows: readonly { readonly id: string; readonly accountId: string; readonly date: string }[],
+      days: number,
+      limit: number,
+    ): Promise<ReadonlyMap<string, readonly PlaceRow[]>>;
   };
 }
 
