@@ -319,6 +319,44 @@ async function stored(space: Space) {
 }
 
 describe("BUD-01@main-flows AC1 (G6 part 2): the category of the file", () => {
+  it("BUD-14@main-flows AC18: the row's own category of the file wins over the directory of known shops", async () => {
+    // Each row in a space of its own: in one space the row without a category could take the other row's «з файлу»
+    // as the merchant's last category (BUD-01 AC4), whichever the worker reaches first.
+    const imported = async (category: string) => {
+      const space = await newSpace("UAH");
+      // The directory reads the counterparty, which the other files of this suite do not have.
+      const b = await parsed(
+        space,
+        csv(["Дата;Контрагент;Сума;Валюта;Категорія", rowOf("13", "Lewiatan", "-50,00", category)]),
+      );
+      if (category !== "") {
+        const groups = (await call(space, "GET", "/v1/categories")).json().groups as {
+          id: string;
+          kind: string;
+        }[];
+        const group = groups.find((g) => g.kind === "expense")!.id;
+        expect(
+          (await decide(space, b.batchId, [make(b.fileId, category, { groupId: group })])).statusCode,
+        ).toBe(200);
+      }
+      expect((await apply(space, b.batchId)).statusCode).toBe(200);
+      await runWorker(space.householdId);
+      const row = (await listed(space)).find((r) => r["date"] === "2026-03-13")!;
+      const shown = await call(space, "GET", `/v1/transactions/${row["id"] as string}/category`);
+      return { space, shown: shown.json() };
+    };
+    const own = await imported("Своя Файлова");
+    expect(own.shown).toMatchObject({
+      categoryId: await categoryId(own.space, "Своя Файлова"),
+      source: "file",
+    });
+    const without = await imported("");
+    expect(without.shown).toMatchObject({
+      categoryId: await categoryId(without.space, "Продукти"),
+      source: "dictionary",
+    });
+  });
+
   it("BUD-01@main-flows AC1, BUD-21@main-flows FR 1, FLW-17@main-flows FR 4: the file's category outranks the user's rule, with the source «з файлу»; BUD-12@main-flows FR 1 (part: a row with a category «з файлу»): the row is not queued; BUD-12@main-flows FR 2: no rule queues it", async () => {
     const space = await newSpace("UAH");
     const cafes = await categoryId(space, "Кафе і ресторани");

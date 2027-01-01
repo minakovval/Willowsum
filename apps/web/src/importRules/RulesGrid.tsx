@@ -1,6 +1,15 @@
 import { useId } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, ChoiceCard, ChoiceGroup, EmptyState, ErrorState, Select, Skeleton } from "@willowsum/ui";
+import {
+  Button,
+  ChoiceCard,
+  ChoiceGroup,
+  EmptyState,
+  ErrorState,
+  SearchSelect,
+  Select,
+  Skeleton,
+} from "@willowsum/ui";
 import { columnName } from "../import/OriginalPane.tsx";
 import { TABLE_ROWS, type Failed } from "./rulesApi.ts";
 import { COLUMN_ROLES, roleOf, type Recipe } from "./recipeModel.ts";
@@ -103,11 +112,24 @@ export function RulesGrid(props: {
     const part = partOf(c);
     return part !== null ? `part-${part}` : roleOf(recipe, c) || (props.detected.get(c)?.role ?? "");
   };
-  const roleOptions = COLUMN_ROLES.map((r) => (
-    <option key={r} value={r}>
-      {t(roleKey(r))}
-    </option>
-  ));
+  const roleOptions = COLUMN_ROLES.map((r) => ({ value: r as string, label: t(roleKey(r)) }));
+  const optionsOf = (c: number) => {
+    const part = partOf(c);
+    return [
+      { value: "", label: t("importRules.role.none") },
+      ...(part === null
+        ? []
+        : [
+            {
+              value: `part-${part}`,
+              label: t("importRules.role.partBySystem", {
+                part: t(`importRules.reading.part.${part}` as MessageKey),
+              }),
+            },
+          ]),
+      ...roleOptions,
+    ];
+  };
 
   return (
     <section aria-labelledby={titleId} className="imr-block">
@@ -142,7 +164,13 @@ export function RulesGrid(props: {
         </div>
       </div>
 
-      <div className="imp-orig-scroll" role="region" aria-label={t("importRules.grid.label")} tabIndex={0}>
+      <div
+        className="imp-orig-scroll"
+        data-panel-layer=""
+        role="region"
+        aria-label={t("importRules.grid.label")}
+        tabIndex={0}
+      >
         <ChoiceGroup
           mode="select"
           clearable
@@ -182,23 +210,15 @@ export function RulesGrid(props: {
                   const role = roleAt(c);
                   return (
                     <td key={c} className="imr-role-cell" data-ignored={role === "ignore" || undefined}>
-                      <select
-                        className="auth-input imr-role"
-                        aria-label={t("importRules.role.label", { column: columnName(c - 1) })}
-                        aria-invalid={props.invalid.has(c) || undefined}
+                      <SearchSelect
+                        className="imr-role"
+                        label={t("importRules.role.label", { column: columnName(c - 1) })}
+                        labelHidden
+                        invalid={props.invalid.has(c)}
                         value={role}
-                        onChange={(e) => props.onRole(c, e.target.value)}
-                      >
-                        <option value="">{t("importRules.role.none")}</option>
-                        {partOf(c) !== null ? (
-                          <option value={`part-${partOf(c)}`}>
-                            {t("importRules.role.partBySystem", {
-                              part: t(`importRules.reading.part.${partOf(c)}` as MessageKey),
-                            })}
-                          </option>
-                        ) : null}
-                        {roleOptions}
-                      </select>
+                        onChange={(value) => props.onRole(c, value)}
+                        groups={[{ id: "roles", title: "", options: optionsOf(c) }]}
+                      />
                     </td>
                   );
                 })}

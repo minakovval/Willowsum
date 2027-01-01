@@ -30,9 +30,10 @@ test("IMP-09@main-flows FR 1, FR 2, AC1: the action on the card opens the editor
     await expect(page.getByText(FILE).first()).toBeVisible({ timeout: 25_000 });
     await page.getByRole("link", { name: "Змінити, як читати файл" }).first().click();
     await expect(page.getByRole("heading", { level: 1, name: "Правила розбору" })).toBeVisible();
-    const role = page.getByRole("combobox", { name: "Роль колонки D" });
-    await expect(role.getByRole("option", { name: "Нотатка" })).toHaveCount(1);
-    await role.selectOption("account");
+    const role = page.getByRole("button", { name: /^Роль колонки D / });
+    await role.click();
+    await expect(page.getByRole("option", { name: "Нотатка", exact: true })).toHaveCount(1);
+    await page.getByRole("option", { name: "Рахунок", exact: true }).click();
     await expect(page.getByText("Синтетична картка А").first()).toBeVisible({ timeout: 25_000 });
     await expect(page.getByRole("columnheader", { name: "Рахунок", exact: true })).toBeVisible({
       timeout: 25_000,

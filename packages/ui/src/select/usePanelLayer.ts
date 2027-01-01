@@ -17,8 +17,9 @@ export interface PanelLayerOptions {
  * stays where it is in the DOM (outside press, focus trap and Esc work as before) and turns `position: fixed`: under
  * the field, or above it when there is not enough room below and more above; its height is limited to that room. It is
  * placed before paint, so a later effect may give it the focus, and again on window resize, on a scroll of anything
- * but the panel itself and when the dialog changes its size. Outside a dialog nothing is touched, unless `clipped`
- * says that an ancestor would cut the panel.
+ * but the panel itself and when the dialog changes its size. A box that cuts the list in the same way without being a
+ * `<dialog>` (a scrolled table, a dialog of the app's own) asks for it with `data-panel-layer`. Elsewhere nothing is
+ * touched, unless `clipped` says that an ancestor would cut the panel.
  */
 export function usePanelLayer(
   open: boolean,
@@ -27,7 +28,7 @@ export function usePanelLayer(
 ): void {
   useLayoutEffect(() => {
     const el = panel.current;
-    const dialog = el?.closest("dialog");
+    const dialog = el?.closest("dialog, [data-panel-layer]");
     if (!open || !el || !(dialog || el.hasAttribute("data-layer") || clipped?.(el))) return;
     const field = () => (anchor ? anchor(el) : el.parentElement);
     el.setAttribute("data-layer", "");

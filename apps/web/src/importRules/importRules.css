@@ -53,8 +53,12 @@
 }
 
 .imr-role {
-  min-inline-size: calc(var(--ws-space-8) * 2);
-  min-block-size: var(--ws-touch-target);
+  min-inline-size: calc(var(--ws-space-8) * 3);
+}
+
+/* The list of roles is wider than a narrow column: a role's name is read on one line. */
+.imr-role .ws-dropdown-panel {
+  min-inline-size: calc(var(--ws-space-8) * 4);
 }
 
 /* Ignored columns are grey and say «Ігнорувати» — never colour alone. */
@@ -266,9 +270,6 @@
   scroll-margin-block-start: calc(var(--ws-space-8) * 2);
 }
 
-.imr-grid .imr-role {
-  /* As wide as the chosen role: «Частина дати: місяць» is not cut. */
-  width: auto;
-  field-sizing: content;
+.imr-grid .imr-role .ws-select-control {
   scroll-margin-inline-start: var(--ws-space-8);
 }

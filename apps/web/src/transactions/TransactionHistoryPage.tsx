@@ -179,7 +179,6 @@ function HistoryPage({ transactionId }: { transactionId: string }) {
       <section className="ws-card txd">
         <div className="txd-page-head">
           <h1 className="ws-text-heading-2 txd-name">{title}</h1>
-          <a href={back}>{t("txHistory.back")}</a>
         </div>
         {state.kind === "loading" ? (
           <div aria-busy="true">

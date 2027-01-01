@@ -2,22 +2,26 @@ import { normalizeDescription } from "../../merchants/index.ts";
 import {
   UNCATEGORIZED,
   categoryAllowed,
+  countriesOfCurrency,
   isProtectedSource,
   keyOfBankCategory,
   keyOfMerchant,
   keyOfMcc,
+  keyOfPlaces,
+  namesForPlaces,
   pickCategory,
   proposalApplies,
   type TransactionCategory,
 } from "../domain/index.ts";
+import type { PlacesPort } from "./places.ts";
 import { categoryAudit, type RuleDeps, type RuleInputRow, type RulesTx } from "./rules.ts";
 import { writeCategory, type CategorizationTx } from "./transaction-categories.ts";
 
 /**
  * BUD-01@PoC FR 4, AC1, AC9–AC11 (wave 2 row 20, import part): the category of an imported transaction after the user's
  * rules (`applyRulesToNew`) — «остання ручна категорія цього мерчанта в просторі» («як раніше»), the category of the
- * bank (`bank_category` of the statement row, «з банку»), the built-in dictionary of MCC, known shops (BUD-14@main-flows) and keywords («за
- * словником»);
+ * bank (`bank_category` of the statement row, «з банку»), the built-in dictionary of MCC, known shops (BUD-14@main-flows) and keywords and then
+ * the base of places (BUD-14@main-flows FR 11), all «за словником»;
  * none of them — «Без категорії». The first source that has an allowed category decides (`pickCategory`); a category
  * set by hand or by a higher source is never replaced (`proposalApplies`). Runs in the job of `transactions.created`.
  */
@@ -26,6 +30,8 @@ export interface ImportCategoryDeps extends Pick<
   RuleDeps,
   "categories" | "merchants" | "inputs" | "accounts"
 > {
+  /** BUD-14@main-flows FR 11: the base of places on this computer; absent — nothing is looked up. */
+  readonly places?: PlacesPort;
   /**
    * The space's system categories by their stable key (module categories' directory): the category a merged one went
    * to for a merged one, none for a missing one. Absent — the bank's category and the dictionary give nothing.
@@ -35,7 +41,8 @@ export interface ImportCategoryDeps extends Pick<
 
 /**
  * BUD-01 FR 4: the category of a row from the first source that has an allowed one — the file's, «як раніше», the
- * bank's label, the dictionary (the MCC, a known shop, a keyword); «Без категорії» — none. The one place of this order: the
+ * bank's label, the dictionary (the MCC, a known shop, a keyword, then the base of places); «Без категорії» — none. The
+ * one place of this order: the
  * import (`applyImportCategories`) and the run over the uncategorized (BUD-14 FR 18, application/uncategorized.ts).
  */
 export async function importChoice(
@@ -49,24 +56,29 @@ export async function importChoice(
     readonly tree: ReadonlyMap<string, string>;
     /** The id when a transaction may take the category, else null. */
     readonly allowed: (id: string | null | undefined) => Promise<string | null>;
+    /**
+     * BUD-14@main-flows FR 11: the category key of the base of places; asked only when no source before it gave an
+     * allowed category. Absent — no base.
+     */
+    readonly place?: () => Promise<string | null>;
   },
 ): Promise<TransactionCategory> {
   const file = from.file ?? null;
   if (file !== null || from.merchant !== null) return pickCategory({ file, merchant: from.merchant });
   const byKey = async (key: string | null) => (key === null ? null : from.allowed(from.tree.get(key)));
-  return pickCategory({
-    bank: await byKey(keyOfBankCategory(row.bankCategory ?? null)),
-    dictionary:
-      (await byKey(keyOfMcc(row.mcc ?? null))) ??
-      (await byKey(
-        keyOfMerchant(
-          normalizeDescription(row.counterparty ?? "")?.name,
-          row.counterparty,
-          row.amount,
-          from.loan,
-        ),
-      )),
-  });
+  const bank = await byKey(keyOfBankCategory(row.bankCategory ?? null));
+  const known =
+    (await byKey(keyOfMcc(row.mcc ?? null))) ??
+    (await byKey(
+      keyOfMerchant(
+        normalizeDescription(row.counterparty ?? "")?.name,
+        row.counterparty,
+        row.amount,
+        from.loan,
+      ),
+    ));
+  const dictionary = known ?? (bank === null && from.place ? await byKey(await from.place()) : null);
+  return pickCategory({ bank, dictionary });
 }
 
 /** The id when a transaction may take the category (BUD-01 FR 9), else null. */
@@ -104,7 +116,14 @@ export async function applyImportCategories(
   const loan = (await deps.accounts.kindOf?.(householdId, row.accountId)) === "loan";
   const merchant =
     fromFile !== null ? null : await lastManualOfMerchant(tx, deps, householdId, row.id, row.counterparty);
-  const next = await importChoice(row, { file: fromFile, merchant, loan, tree, allowed });
+  const next = await importChoice(row, {
+    file: fromFile,
+    merchant,
+    loan,
+    tree,
+    allowed,
+    place: async () => (await placeKeys(deps.places, [{ row, loan }])).get(row.id) ?? null,
+  });
   if (next.categoryId === null) return "none";
   if (
     !proposalApplies(current, next) ||
@@ -118,6 +137,42 @@ export async function applyImportCategories(
   return "applied";
 }
 
+/** What the base of places is asked about a row. */
+type PlaceAsked = Pick<
+  RuleInputRow,
+  "id" | "counterparty" | "amount" | "originalCurrency" | "mcc" | "bankCategory"
+>;
+/**
+ * BUD-14@main-flows FR 11: the category key the base of places gives each of these rows, by id; a row it says nothing of
+ * is absent. Only the currency of the purchase says where it was made (the account's own proves no place); a base that
+ * cannot answer gives nothing. An equal name in equal places is looked up once per call. The one look-up of the import
+ * (one row) and of the run over the uncategorized (its rows together).
+ */
+export async function placeKeys(
+  places: PlacesPort | undefined,
+  rows: readonly { readonly row: PlaceAsked; readonly loan: boolean }[],
+): Promise<ReadonlyMap<string, string>> {
+  const keys = new Map<string, string>();
+  if (!places) return keys;
+  const asked = new Map<string, ReturnType<PlacesPort["find"]>>();
+  for (const { row, loan } of rows) {
+    const countries = countriesOfCurrency(row.originalCurrency ?? "");
+    if (countries.length === 0) continue;
+    const cleaned = normalizeDescription(row.counterparty ?? "")?.name;
+    for (const name of namesForPlaces(cleaned, row.counterparty, row.amount, loan, row)) {
+      const at = JSON.stringify([name, countries]);
+      let answer = asked.get(at);
+      if (!answer) asked.set(at, (answer = places.find(name, countries)));
+      const found = await answer;
+      if (found === null) break;
+      if (found.length === 0) continue;
+      const key = keyOfPlaces(found);
+      if (key !== null) keys.set(row.id, key);
+      break;
+    }
+  }
+  return keys;
+}
 /**
  * FR 4, AC10 «остання ручна категорія цього мерчанта в просторі»: the transactions of the shown merchant are found by
  * their counterparties (the index of the counterparty), whatever number of other manual changes lie after them; of

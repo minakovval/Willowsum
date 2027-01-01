@@ -3249,6 +3249,7 @@ export const en: Messages = {
   "accountCard.chart.label": "Balance, {currency}, {period}",
   "accountMemory.title": "How we read this account's files",
   "accountMemory.back": "Open the account",
+  "accountMemory.crumb": "Account",
   "accountMemory.format": "Format {number}",
   "accountMemory.confirmed": "Confirmed {date} · columns: {count}",
   "accountMemory.intro":
@@ -3431,6 +3432,8 @@ export const en: Messages = {
   "accountMerge.pick": "Account to merge with",
   "accountMerge.row": "{institution} · {currencies} · {balance}",
   "accountMerge.none": "There is no other active account of the same group and type.",
+  "accountMerge.none.instead":
+    "If you don’t need this account, close this window and choose “Close account” in the “…” menu.",
   "accountMerge.error.pick": "Choose the account to merge with.",
   "accountMerge.duplicates":
     "The transactions of both accounts become one list. Duplicates by date, amount and description are not repeated.",
@@ -3480,6 +3483,7 @@ export const en: Messages = {
   "accountOpening.error.failed": "Error. Could not set the balance: {reason}",
   "accountOpening.error.network": "check the connection and try again.",
   "accountBalance.title": "Update balance",
+  "accountBalance.closeLabel": "Close",
   "accountBalance.currency": "Currency",
   "accountBalance.now": "Now in {brand} · on {date}",
   "accountBalance.field": "Current balance",
@@ -5720,6 +5724,7 @@ export const en: Messages = {
   "history.format.encoding": "Encoding: {encoding}",
   "history.format.delimiter": "Delimiter: {delimiter}",
   "history.format.header": "Header row: {row}",
+  "history.format.details": "Technical details of the file",
   "history.format.numbers": "Number format: {format}",
   "history.format.sign": "Sign: {sign}",
   "history.format.numbers.comma": "1 234,56",

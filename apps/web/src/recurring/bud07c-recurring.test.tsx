@@ -1259,3 +1259,13 @@ describe("BUD-07@poc: a full day of the calendar and the account of a payment", 
     );
   });
 });
+
+describe("CMP-03@poc: the selects of «Новий регулярний платіж» are the shared ones", () => {
+  it("CMP-03@poc AC4: «Частота», «Категорія» and «Рахунок» are the shared select", async () => {
+    renderAt(FORM, api().client);
+    for (const name of [/^Частота/, /^Категорія$/, /^Рахунок$/]) {
+      const box = await screen.findByRole("combobox", { name });
+      expect(box.className).toContain("ws-select-control");
+    }
+  });
+});

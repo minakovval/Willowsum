@@ -182,3 +182,16 @@ describe("ENG-09@engine: erasing", () => {
     expect(writes(calls)).toHaveLength(1);
   });
 });
+
+describe("UX-09@accounts: the way back from the memory of an account", () => {
+  it("UX-09@accounts: breadcrumbs «Гроші › Рахунки › рахунок», and no second link back", async () => {
+    const { client } = api();
+    renderAt(memory, client);
+    await screen.findByRole("region", { name: "Формат 1" });
+    const nav = screen.getByRole("navigation", { name: "Хлібні крихти" });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((a) => a.textContent).slice(0, 2)).toEqual(["Гроші", "Рахунки"]);
+    expect(links[2]!.getAttribute("href")).toBe(card);
+    expect(screen.queryByRole("link", { name: "Повернутися до картки рахунку" })).toBeNull();
+  });
+});
