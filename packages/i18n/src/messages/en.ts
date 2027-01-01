@@ -2561,12 +2561,12 @@ export const en: Messages = {
   "gallery.amountDisplay.l": "l · symbol the size of the digits",
   "gallery.deltaV2.intro":
     "Design v2: the colour of a change says better or worse, not the direction, in two steps: up to 10 % inclusive — light, above 10 % — saturated; no change — brand.",
-  "gallery.deltaV2.betterSoft": "better, up to 10 %",
-  "gallery.deltaV2.betterStrong": "better, above 10 %",
-  "gallery.deltaV2.worseSoft": "worse, up to 10 %",
-  "gallery.deltaV2.worseStrong": "worse, above 10 %",
-  "gallery.deltaV2.flat": "no change",
-  "gallery.deltaV2.liability": "liabilities went down — that is better",
+  "gallery.deltaV2.betterSoft": "Better, up to 10 %",
+  "gallery.deltaV2.betterStrong": "Better, above 10 %",
+  "gallery.deltaV2.worseSoft": "Worse, up to 10 %",
+  "gallery.deltaV2.worseStrong": "Worse, above 10 %",
+  "gallery.deltaV2.flat": "No change",
+  "gallery.deltaV2.liability": "Liabilities went down — that is better",
   "gallery.goalProgress.intro":
     "Design v2: the goal bar — 6 px, coloured by the goal scale at the percent; the same bar for a debt. In the list: the selected goal has an info tint and a 3 px line, the main goal a plate with a star.",
   "gallery.goalProgress.goal": "Holiday",

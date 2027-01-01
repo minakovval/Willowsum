@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { PATHS_MODULE } from './fetch.mjs';
 import { classifyFiles, isFingerprintFile, ownerApprovalNeeded, ownerDecisionFiles, unionClassification } from './paths.mjs';
 import { firstNonMerge } from './sp-first.mjs';
+import { TEST_FILE } from './test-lines.mjs';
 
 /**
  * Parse `git diff --name-status -z -M` output into the API's shape: `{ filename, previous_filename?, status }`.
@@ -61,7 +62,7 @@ export function branchCommitsLocal(root, base) {
 
 /**
  * The branch's changed files against `base` (the merge base, as GitHub's PR file list), with the patch of
- * rule, requirement, workflow, package.json and lock files and the full text of changed workflows (ownerApprovalNeeded reads it).
+ * rule, requirement, workflow, test, package.json and lock files and the full text of changed workflows (ownerApprovalNeeded reads it).
  */
 export function changedFilesLocal(root, base) {
   const range = `${base}...HEAD`;
@@ -75,6 +76,8 @@ export function changedFilesLocal(root, base) {
     const needsPatch =
       /^(AGENTS\.md|CLAUDE\.md|\.claude\/|docs\/requirements\/|docs\/process\/change-log\.jsonl$|\.github\/workflows\/|infra\/)/.test(f.filename) ||
       (fingerprints && /^(apps|packages|tools)\//.test(f.filename)) ||
+      // CICD-02@PoC item 2: the warning on weakened tests reads these diffs (never `evaluator/`).
+      [f.filename, f.previous_filename].some((n) => n && !n.startsWith('evaluator/') && TEST_FILE.test(n.toLowerCase())) ||
       // NFR-15 FR 22: the description check reads the new dependencies from these diffs.
       /(^|\/)(package\.json|pnpm-lock\.yaml)$/.test(f.filename);
     if (!needsPatch) continue;

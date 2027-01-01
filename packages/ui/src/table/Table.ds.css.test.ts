@@ -77,8 +77,8 @@ describe("CMP-26@ds FR 2 / AC6: the row", () => {
       ).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.text);
     expect(rule(`${CARD} .ws-dtable td::before`, 1)).toMatchObject({
       "font-size": "var(--ws-text-label-size)",
-      "text-transform": "uppercase",
     });
+    expect(rule(`${CARD} .ws-dtable td::before`, 1)["text-transform"]).toBeUndefined();
     expect(rule(LINE)["border-block-start"]).not.toMatch(/#|rgb/);
   });
 

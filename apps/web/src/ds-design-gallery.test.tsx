@@ -151,7 +151,7 @@ describe("release ds, row C1 part 1: the v2 tokens in /gallery/", () => {
     expect(v2.label).toMatchObject({ size: 11, lineHeight: 14, weight: 500 });
     expect(v2["amount-s"]).toMatchObject({ weight: 400 });
     const px = (key: string) => `${v2[key]!.size} / ${v2[key]!.lineHeight} px`;
-    expect(meta(container, "label")).toBe(`Onest, ${px("label")}, 500, трекінг 14 %`);
+    expect(meta(container, "label")).toBe(`Onest, ${px("label")}, 500, трекінг 0 %`);
     expect(meta(container, "amount-s")).toBe(`Onest, ${px("amount-s")}, 400, трекінг 0 %`);
     const stacks = (container: HTMLElement) =>
       [...container.querySelectorAll(".gallery-type-stacks code")].map((code) => code.textContent);
@@ -169,7 +169,7 @@ describe("release ds, row C1 part 1: the v2 tokens in /gallery/", () => {
     const v1 = designTokens("v1").typeStyles;
     expect(v1.label).toMatchObject({ size: 13, lineHeight: 16 });
     expect(meta(container, "label")).toBe(
-      `Inter, ${v1.label!.size} / ${v1.label!.lineHeight} px, 500, трекінг 8 %`,
+      `Inter, ${v1.label!.size} / ${v1.label!.lineHeight} px, 500, трекінг 0 %`,
     );
     expect(meta(container, "heading-1")).toBe(
       `Inter Tight, ${v1["heading-1"]!.size} / ${v1["heading-1"]!.lineHeight} px, 600, трекінг -2 %`,
