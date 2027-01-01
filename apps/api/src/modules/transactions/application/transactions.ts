@@ -218,6 +218,11 @@ export interface TransactionsDeps extends HandOffDeps {
   readonly duplicates: DuplicateCheck | null;
   /** IMP-01@engine FR 3: whether a «в обробці» operation of the space is kept outside the balance; absent — no. */
   readonly pendingOutsideBalance?: (householdId: string) => Promise<boolean>;
+  /**
+   * FR 24: whether another module keeps something a person entered on the transaction (the category set by hand, the
+   * regular payment's charge it settles), for «Об'єднати» called on the bank's «Очікує» one; absent — not known, refused.
+   */
+  readonly enteredElsewhere?: (householdId: string, transactionId: string) => Promise<boolean>;
 }
 
 /** One side of a possible duplicate as the search finds it (FIN-03 FR 12). */
