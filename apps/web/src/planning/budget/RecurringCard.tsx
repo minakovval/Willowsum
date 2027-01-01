@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useState } from "react";
 import { formatMoneyWhole, useI18n } from "@willowsum/i18n";
 import { Button, Skeleton, StatusMark, useDesign, ErrorState } from "@willowsum/ui";
 import type { MessageKey } from "@willowsum/i18n";
@@ -92,44 +92,19 @@ const MAX_ROWS = 8;
 const unpaid = (c: MonthCharge) => c.status === "expected" || c.status === "overdue";
 const paid = (c: MonthCharge) => c.status === "paid" || c.status === "paid-late";
 
-/**
- * While the card is expanded the other cards of its row keep the height the row had (`height`, px): the grid holds
- * it and `budget.css` gives it to them where the cards stand side by side.
- */
-function useRowHeight(list: { current: HTMLElement | null }, height: number | null) {
-  useLayoutEffect(() => {
-    const grid = list.current?.closest<HTMLElement>(".plan-grid");
-    if (height === null || !grid) return;
-    grid.dataset["budCards"] = "expanded";
-    grid.style.setProperty("--bud-cards-height", `${height}px`);
-    return () => {
-      delete grid.dataset["budCards"];
-      grid.style.removeProperty("--bud-cards-height");
-    };
-  }, [list, height]);
-}
-
 function Charges({ items, v2 }: { items: readonly MonthCharge[]; v2: boolean }) {
   const { t, locale } = useI18n();
-  const list = useRef<HTMLUListElement>(null);
-  // The height of the row before the card expanded; `null` while it is closed.
-  const [rowHeight, setRowHeight] = useState<number | null>(null);
-  useRowHeight(list, rowHeight);
-  const expanded = rowHeight !== null;
+  const [expanded, setExpanded] = useState(false);
   const { settled, charges } = paidOf(items);
   const ordered = v2 ? [...items.filter(unpaid), ...items.filter((c) => !unpaid(c))] : items;
   const shown = v2 ? ordered.slice(0, expanded ? MAX_ROWS : ROWS) : ordered;
   const rest = items.length - ROWS;
-  const toggle = (e: MouseEvent<HTMLElement>) => {
-    const region = e.currentTarget.closest<HTMLElement>(".plan-region");
-    setRowHeight(expanded ? null : (region?.offsetHeight ?? 0));
-  };
   return (
     <>
       <p className="ws-muted bud-recurring-summary">
         {t("planning.budget.recurring.paidOf", { paid: settled, total: charges })}
       </p>
-      <ul ref={list} className="bud-recurring-list" aria-label={t("planning.budget.recurring.list")}>
+      <ul className="bud-recurring-list" aria-label={t("planning.budget.recurring.list")}>
         {shown.map((c) => {
           const date = <span className="bud-recurring-date">{shortDate(locale, c.dueOn)}</span>;
           const name = <span className="bud-recurring-name">{c.name}</span>;
@@ -187,7 +162,7 @@ function Charges({ items, v2 }: { items: readonly MonthCharge[]; v2: boolean }) 
                   },
                 )
           }
-          onClick={toggle}
+          onClick={() => setExpanded((open) => !open)}
         />
       ) : null}
     </>

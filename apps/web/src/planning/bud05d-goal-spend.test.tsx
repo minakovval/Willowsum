@@ -493,11 +493,11 @@ describe("BUD-05@poc d) S-139 «Витратити з цілі»", () => {
     expect(box.closest("label")?.className).toBe("goal-spend-row");
   });
 
-  it("BUD-05@poc FR 13: «Списати з цілі» is the primary action of an achieved goal and a secondary one of a goal in progress, and opens the dialog", async () => {
+  it("BUD-05@poc FR 13: «Списати з цілі» is the primary action of an achieved goal and a quiet one, without a border, of a goal in progress, and opens the dialog", async () => {
     const fake = api();
     for (const [g, variant] of [
       [goal({ achieved: true }), "primary"],
-      [goal(), "secondary"],
+      [goal(), "quiet"],
     ] as const) {
       render(
         <AuthApiProvider value={fake.client}>
@@ -512,7 +512,7 @@ describe("BUD-05@poc d) S-139 «Витратити з цілі»", () => {
         </AuthApiProvider>,
       );
       const spend = screen.getByRole("button", { name: "Списати з цілі" });
-      expect(spend.classList.contains("ws-button-primary")).toBe(variant === "primary");
+      expect(spend.classList.contains(`ws-button-${variant}`)).toBe(true);
       fireEvent.click(spend);
       expect(await screen.findByRole("dialog", { name: "Списати з цілі «Відпустка в Італії»" })).toBeTruthy();
       cleanup();

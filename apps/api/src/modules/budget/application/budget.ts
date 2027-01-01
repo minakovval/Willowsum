@@ -178,6 +178,8 @@ export interface BudgetReads {
     from: string,
     to: string,
     currency: string,
+    /** BUD-06@PoC FR 2: days inside the dates that do not count (a share «На кілька місяців» — still the whole month's). */
+    uncounted?: readonly { readonly from: string; readonly to: string }[],
   ): Promise<{
     readonly amounts: readonly (CountedAmount & {
       readonly period: Period;

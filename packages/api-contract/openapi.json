@@ -17496,6 +17496,13 @@
                       "additionalProperties": false,
                       "description": "What the table counts: the period, up to today while it lasts; ytd of a past year — 1 January to the same date of that year"
                     },
+                    "countsFrom": {
+                      "description": "The first day of a budget begun inside a month of the period (BUD-02 FR 14): the earlier days of that month count neither here nor in the base («Повний попередній період» — the base whole). Null — every day counts",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "inProgress": {
                       "type": "boolean",
                       "description": "Today is in the period: the window and the base are cut at the same date. False for a past year's ytd, although its window and base are cut at the same date too (`full` applies)"
@@ -18722,6 +18729,7 @@
                     "currency",
                     "type",
                     "window",
+                    "countsFrom",
                     "inProgress",
                     "finished",
                     "year",
@@ -18924,7 +18932,7 @@
                                     "type": "null"
                                   }
                                 ],
-                                "description": "Null — a future month: the plan only (grey)"
+                                "description": "Null — a future month: the plan only (grey); or a month before the first transaction of the budget's accounts: no data («–»)"
                               },
                               "plan": {
                                 "anyOf": [
@@ -19164,7 +19172,7 @@
                                       "type": "null"
                                     }
                                   ],
-                                  "description": "Null — a future month: the plan only (grey)"
+                                  "description": "Null — a future month: the plan only (grey); or a month before the first transaction of the budget's accounts: no data («–»)"
                                 },
                                 "plan": {
                                   "anyOf": [
@@ -19407,7 +19415,7 @@
                                             "type": "null"
                                           }
                                         ],
-                                        "description": "Null — a future month: the plan only (grey)"
+                                        "description": "Null — a future month: the plan only (grey); or a month before the first transaction of the budget's accounts: no data («–»)"
                                       },
                                       "plan": {
                                         "anyOf": [
@@ -19671,7 +19679,7 @@
                                     "type": "null"
                                   }
                                 ],
-                                "description": "Null — a future month: the plan only (grey)"
+                                "description": "Null — a future month: the plan only (grey); or a month before the first transaction of the budget's accounts: no data («–»)"
                               },
                               "plan": {
                                 "anyOf": [

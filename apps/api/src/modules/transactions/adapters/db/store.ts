@@ -844,6 +844,7 @@ export const transactionsList = defineList({
     rateDate: { column: "occurred_on" },
     bySign: true,
     // FR 13 (owner decision 2026-12-04): both sides of a confirmed transfer or manual pair are out of the totals.
+    // The other rows left out (a one-sided transfer, «Переказ») come with each request: adapters/http/list-flow.ts.
     outOfTotalsColumn: "is_transfer",
   },
 });
@@ -1181,6 +1182,20 @@ const duplicatePairs = (only = "") => `
 /** The pairs of one operation are among those of its account, currency and amount: only they are read for `$3`. */
 const LIKE_ONE = `AND (account_id, currency, amount) =
            (SELECT account_id, currency, amount FROM transactions WHERE household_id = $1 AND id = $3::uuid)`;
+
+/**
+ * FIN-03@PoC FR 13: the space's inflows that may be a refund — not split (an inflow is split over income categories
+ * only) and in no transfer; whether one is, its category says (module categorization).
+ */
+export async function possibleRefunds(q: ModuleQueryRunner, householdId: string): Promise<string[]> {
+  const { rows } = await q.query<{ id: string }>(
+    `SELECT id FROM transactions
+      WHERE household_id = $1 AND amount > 0 AND split_mode IS NULL AND transfer_id IS NULL
+        AND one_sided IS DISTINCT FROM 'marked'`,
+    [householdId],
+  );
+  return rows.map((r) => r.id);
+}
 
 /** IMP-04@main-flows AC12: why a stored pair is doubtful; `amountDifference` — the second's amount minus the first's. */
 export interface StoredDoubt {

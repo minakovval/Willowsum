@@ -88,6 +88,7 @@ function compare(base = "avg3", over: Record<string, unknown> = {}) {
     currency: "EUR",
     type: "month",
     window: { from: "2026-10-01", to: "2026-10-31" },
+    countsFrom: null,
     inProgress: false,
     finished: true,
     year: "2026",
@@ -201,7 +202,7 @@ function yearBody() {
 }
 
 const asked: URL[] = [];
-function api(answer: (u: URL) => Reply | undefined = () => undefined) {
+function api(answer: (u: URL) => Reply | undefined = () => undefined, year: unknown = yearBody()) {
   asked.length = 0;
   return fakeApi({
     "GET /v1/budget/compare": ((_c: never, u: URL) => {
@@ -212,7 +213,7 @@ function api(answer: (u: URL) => Reply | undefined = () => undefined) {
     }) as never,
     "GET /v1/budget/compare/year": ((_c: never, u: URL) => {
       asked.push(u);
-      return { status: 200, body: yearBody() };
+      return { status: 200, body: year };
     }) as never,
     "GET /v1/categories": { status: 200, body: tree },
   });
@@ -826,6 +827,62 @@ describe("CMP-72@poc: the period picker", () => {
   });
 });
 
+describe("BUD-06@poc FR 2: the budget's first period from the middle of a month", () => {
+  const first = (full: boolean, base = "previous") =>
+    api(() => ({
+      status: 200,
+      body: compare(base, {
+        countsFrom: "2026-10-18",
+        window: { from: "2026-10-18", to: "2026-10-31" },
+        base: {
+          ...baseInfo(base).base,
+          full,
+          window: { from: full ? "2026-09-01" : "2026-09-18", to: "2026-09-30" },
+        },
+      }),
+    }));
+  const notes = () => [...document.querySelectorAll(".cmp-note")].map((n) => plain(n.textContent));
+
+  it("BUD-06@poc FR 2: the page says from which day the month and its base count, and offers «Повний попередній період»", async () => {
+    open(first(false), "#/planning/budget/compare?type=month&period=2026-10&base=previous");
+    await screen.findByRole("table", { name: "Витрати" });
+    expect(notes()).toContain(
+      "Бюджет почався 18 жовт. 2026 р.: раніші дні того місяця не враховано, у базі — ті самі дні.",
+    );
+    expect(notes().some((n) => n.includes("база на ту саму дату: 18–30 вер. 2026"))).toBe(true);
+    fireEvent.click(screen.getByRole("switch", { name: "Повний попередній період" }));
+    await waitFor(() => expect(lastAsk().searchParams.get("full")).toBe("true"));
+  });
+
+  it("BUD-06@poc FR 2: with the whole base the note names only the month's own days; an average counts the same days", async () => {
+    const page = open(
+      first(true),
+      "#/planning/budget/compare?type=month&period=2026-10&base=previous&full=true",
+    );
+    await screen.findByRole("table", { name: "Витрати" });
+    expect(notes()).toContain("Бюджет почався 18 жовт. 2026 р.: раніші дні того місяця не враховано.");
+    page.unmount();
+    open(first(false, "avg3"));
+    await screen.findByRole("table", { name: "Витрати" });
+    expect(notes()).toContain(
+      "Бюджет почався 18 жовт. 2026 р.: раніші дні того місяця не враховано, у базі — ті самі дні.",
+    );
+    expect(screen.queryByRole("switch", { name: "Повний попередній період" })).toBeNull();
+    expect(notes().some((n) => n.includes("база на ту саму дату"))).toBe(false);
+  });
+
+  it("BUD-06@poc FR 2: when the only income came before the budget's first day, «Доходи» shows its empty state", async () => {
+    const data = compare("previous", { countsFrom: "2026-10-18" });
+    open(
+      api(() => ({ status: 200, body: { ...data, income: { ...data.income, categories: [] } } })),
+      "#/planning/budget/compare?type=month&period=2026-10&base=previous",
+    );
+    await screen.findByRole("table", { name: "Витрати" });
+    expect(screen.getByText("Записів немає")).toBeTruthy();
+    expect(screen.queryByRole("table", { name: "Доходи" })).toBeNull();
+  });
+});
+
 describe("BUD-06@poc FR 11: S-290 «Рік: план і факт»", () => {
   it("BUD-06@poc FR 11: the switch stands above the row of the filters; the row holds the period and «Порівняти з:»", async () => {
     open(api());
@@ -850,6 +907,27 @@ describe("BUD-06@poc FR 11: S-290 «Рік: план і факт»", () => {
     expect(within(rows[1]!).getAllByRole("cell")[12]!.querySelector(".ws-muted")).not.toBeNull();
     expect(lastAsk().pathname).toBe("/v1/budget/compare/year");
     expect(lastAsk().searchParams.get("year")).toBe("2026");
+  });
+
+  it("BUD-06@poc FR 11: a past month without data shows «–», never «0» nor a grey plan; a month with data and no spending keeps «0»", async () => {
+    const body = yearBody();
+    const line = body.groups[0]!.categories[0]!;
+    const month = (i: number, fact: string | null) => {
+      line.cells[i] = {
+        fact: fact === null ? null : eur(fact),
+        plan: fact === null ? eur("720.00") : null,
+        difference: null,
+      } as never;
+    };
+    month(0, null);
+    month(1, "0.00");
+    open(api(undefined, body), "#/planning/budget/compare?type=year&period=2026&view=year");
+    const table = await screen.findByRole("table", { name: /план і факт/ });
+    const food = cells(rowOf(table, NAMES[C.food]!));
+    expect(food[1]).toBe("––");
+    expect(food[2]).toBe("0–");
+    // December has not come: its plan, grey.
+    expect(food[12]).toBe("720план");
   });
 
   it("BUD-06@poc AC14: «Рік: план і факт» of «III квартал 2026» shows the 12 months of 2026", async () => {

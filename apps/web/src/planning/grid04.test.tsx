@@ -42,7 +42,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("GRID-04@poc page grids of «Планування»", () => {
-  it("GRID-04@poc FR 1, AC1: «Бюджет» — the header, three blocks of 4 columns, the categories on 12", async () => {
+  const stacked = () =>
+    [...document.querySelectorAll("[data-plan-region='side'] > [data-plan-region]")].map((e) =>
+      e.getAttribute("data-plan-region"),
+    );
+
+  it("GRID-04@poc FR 1, AC1: «Бюджет» — the header, the categories on 8 columns and the three cards in one column of 4", async () => {
     renderAt(
       "#/planning/budget",
       fakeApi({ "GET /v1/budget": () => new Promise<never>(() => undefined) }).client,
@@ -50,12 +55,25 @@ describe("GRID-04@poc page grids of «Планування»", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Бюджет");
     // The grid comes once the space's «сьогодні» is known (ARC-03@poc FR 7).
     await waitFor(() => expect(regions("budget")).not.toEqual([]));
+    // The cards stand first in the DOM (on a narrow window they are above the table), the table is drawn on the left.
     expect(regions("budget")).toEqual([
-      ["spendable", "4"],
-      ["income", "4"],
-      ["recurring", "4"],
-      ["categories", "12"],
+      ["side", "4"],
+      ["categories", "8"],
     ]);
+    expect(stacked()).toEqual(["spendable", "income", "recurring"]);
+    expect(document.querySelector("[data-plan-region='side']")!.className).toContain("plan-stack");
+  });
+
+  it("GRID-04@poc FR 1: from Expanded the table is on columns 1–8 and the column of cards on 9–12, in one row, with no band gap", () => {
+    expect(css).toContain('.plan-grid[data-plan-page="budget"] { grid-auto-flow: row dense; }');
+    expect(css).toContain(
+      '.plan-grid[data-plan-page="budget"] > [data-plan-region="side"] { grid-column: 9 / -1; }',
+    );
+    expect(css).toContain(
+      '.plan-grid[data-plan-page="budget"] > [data-plan-region="categories"].plan-span-8 { grid-column: 1 / span 8; margin-block-start: 0; }',
+    );
+    // A card of the column keeps its own height: no slot minimum stretches it.
+    expect(css).toContain('.plan-grid[data-plan-page="budget"] .plan-stack > .plan-slot { min-height: 0; }');
   });
 
   it("GRID-04@poc EC1: without a budget there are no empty cards, only the empty state", async () => {

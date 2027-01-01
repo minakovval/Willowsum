@@ -41,7 +41,10 @@ test("ACC-POC-05: «Створити за моїми витратами» gives 
     await page.goto("/#/planning/budget");
     await page.getByRole("link", { name: "Створити за моїми витратами" }).click();
     await page.getByRole("button", { name: "Далі" }).click();
-    await page.getByRole("radio", { name: /^З 1 / }).check();
+    // BUD-02@poc FR 5 and FR 14: the choice of the start opens only when today is not the first day of the month.
+    await expect(page.getByRole("heading", { name: "Період бюджету" })).toBeVisible();
+    if (worldToday().endsWith("-01")) await expect(page.getByRole("radio")).toHaveCount(0);
+    else await page.getByRole("radio", { name: /^З 1 / }).check();
     await page.getByRole("button", { name: "Далі" }).click();
     // The limits are the averages of the three months, rounded: 1 100 € and 250 €; then two of them are corrected.
     const limit = (category: string) => page.getByRole("textbox", { name: `Ліміт: ${category}` });
