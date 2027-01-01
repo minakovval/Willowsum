@@ -275,6 +275,8 @@ export type ApplyBatchesTx = ReviewBatchesTx &
   };
 
 export interface ApplyPorts {
+  /** IMP-16@import FR 1: whether the caller may cancel the batch's import. Absent — they may. */
+  readonly mayStop?: (batch: Batch) => boolean;
   /** ENG-08@engine FR 16: whether the space is on the new engine, one answer per request; absent — off. */
   readonly engineOn?: () => Promise<boolean>;
   /** IMP-01@engine FR 3: the space's new engine — a «в обробці» row does not move the balance. Absent — off. */
@@ -1458,8 +1460,9 @@ export async function applyBatch(
 ): Promise<Handed<Applied>> {
   const found = await ports.run((tx) => check(tx, batchId, ports.engineOn));
   if (!("files" in found)) return { result: { application: found, first: false }, handOffs: [] };
-  // A stop asked of an interrupted attempt before this request does not count; one asked from here on does.
-  const interrupted = found.started?.attemptId;
+  // A stop asked of an interrupted attempt before this request does not count; one asked from here on does. Who may not
+  // stop the import does not undo another's stop either: the write may still be running.
+  const interrupted = (ports.mayStop?.(found.batch) ?? true) ? found.started?.attemptId : undefined;
   if (interrupted !== undefined) await ports.run((tx) => tx.clearStop(batchId, interrupted));
   const checked = await withAccountStates(found, ports.statementState);
   const clockAhead = await ports.run((tx) => tx.databaseClockAhead(deps.now()));

@@ -2295,6 +2295,7 @@ export const applyImportBatchRoute = defineRoute({
         {
           run: (work) => inSpace(ctx, (q) => work(applyTx(q))),
           engineOn,
+          mayStop: (batch) => mayCancelImport(ctx.principal, batch),
           open: (purpose, sealed) => parse.keys.openBytes(householdId, purpose, sealed),
           write: (input, plan) => apply.transactions.write(householdId, input, plan),
           ...(apply.pendingOutsideBalance
@@ -2424,8 +2425,11 @@ export const stopImportApplyRoute = defineRoute({
   },
   handler: async ({ params }, ctx) => {
     owner(ctx);
-    // A stopped import is a cancelled one for its author: the same people as IMP-16@import FR 1.
-    await mayCancelOrRefuse(ctx, params.batchId);
+    // A stopped import is a cancelled one for its author: the same people as IMP-16@import FR 1. Every Editor reads all
+    // the space's batches, so «no such batch» tells nothing new.
+    const batch = await routeTx(ctx)((tx) => tx.findBatch(params.batchId));
+    if (!batch) throw new ApiProblem("NOT_FOUND");
+    if (!mayCancelImport(ctx.principal, batch)) throw new ApiProblem("FORBIDDEN");
     const { deps, audit } = importSessionsServices(ctx);
     const { result, handOffs } = await guarded(() =>
       stopApply(deps, (work) => inSpace(ctx, (q) => work(applyTx(q))), ctx.principal.userId, params.batchId),

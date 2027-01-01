@@ -507,6 +507,27 @@ describe("IMP-08@main-flows FR 13: «Зупинити» the running write", () =
     expect((await storedResult(batchId))!.attempt_id).toBe(interrupted!.attempt_id);
   });
 
+  it("IMP-08@main-flows FR 13: «Застосувати» of an Editor who may not stop the import does not undo the stop", async () => {
+    const space = await newSpace();
+    const { batchId } = await parsedBatch(space, pausing);
+    const joined: Promise<{ statusCode: number }>[] = [];
+    const res = await held(space, batchId, async () => {
+      await progressIs(space, batchId, { done: 3, rows: 4 });
+      expect((await stop(space, batchId)).json()).toEqual({ stopping: true });
+      const headers = {
+        origin: WEB,
+        ...principalHeader({ userId: randomUUID(), householdId: space.householdId, role: "editor" }),
+      };
+      const url = `/v1/import/batches/${batchId}/apply`;
+      joined.push(app.inject({ method: "POST", url, headers }).then((r) => r));
+      await new Promise((r) => setTimeout(r, 1500));
+      expect((await storedResult(batchId))!.result).toMatchObject({ stop: true });
+    });
+    expect(res.statusCode, res.body).toBe(409);
+    expect((await joined[0]!).statusCode).toBe(409);
+    expect(await rowsWritten(space.householdId)).toBe(0);
+  });
+
   it("IMP-08@main-flows FR 13: permissions — every role, a scoped member and another household", async () => {
     const space = await newSpace();
     const other = await newSpace();
@@ -527,6 +548,8 @@ describe("IMP-08@main-flows FR 13: «Зупинити» the running write", () =
       // As the cancel of an import (IMP-16@import FR 1): an Editor stops only the import they made.
       const another = await stop(space, batchId, { role: "editor", userId: randomUUID() });
       expect(another.statusCode, another.body).toBe(403);
+      const nothing = await stop(space, randomUUID(), { role: "editor" });
+      expect(nothing.statusCode, nothing.body).toBe(404);
       // None of them left the mark.
       expect((await storedResult(batchId))!.result).not.toHaveProperty("stop");
       for (const role of ["owner", "admin", "editor"]) {
