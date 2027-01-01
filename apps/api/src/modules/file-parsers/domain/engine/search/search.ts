@@ -1808,6 +1808,32 @@ function unreadCurrency(
   );
 }
 
+interface OrderedRow {
+  readonly amount: Decimal | null;
+  readonly balance: Decimal | null;
+  /** The printed time, or the day alone. */
+  readonly at: string | null;
+}
+
+/**
+ * IMP-17@engine FR 6: the balance after the last row, where that row is certain. Rows of one time, or of one day without
+ * times, prove which of them is the last only when their balances follow each other and do not come back to where they
+ * started. `leftOut`: the printed times of the rows with a balance that are no operations; any of them may stand last.
+ */
+function closingOf(ordered: readonly OrderedRow[], leftOut: readonly string[]): Decimal | null {
+  const last = ordered.at(-1)!;
+  if (!last.balance || last.at === null || leftOut.includes(last.at)) return null;
+  const tail = ordered.filter((row) => row.at === last.at);
+  if (tail.length === 1) return last.balance;
+  const [first] = tail;
+  if (!first!.balance || !first!.amount) return null;
+  const follows = tail.every(
+    ({ amount, balance }, i) =>
+      i === 0 || (amount && balance && tail[i - 1]!.balance?.plus(amount).equals(balance)),
+  );
+  return follows && !first!.balance.minus(first!.amount).equals(last.balance) ? last.balance : null;
+}
+
 /** IMP-17@engine: a mismatch of balances says where, when the file is in one currency and its order is known. */
 function withBreaks(
   status: FileStatus | null,
@@ -1862,10 +1888,11 @@ function withBreaks(
   const means = of.balanceMeans;
   if (breaks.count === 0 || means === null) return told;
   if (group.checks.length > 0 || group.difference?.kind !== "balance-chain") return told;
-  const rows = inTime.map(({ record, amount }) => ({
+  const rows = inTime.map(({ record, amount, date }) => ({
     amount,
     balance: balanceOf(record),
     moment: moments.get(record),
+    at: moments.get(record) ?? date,
   }));
   const { sequence } = timeOrder(rows, [...rows.keys()], "after", means);
   const ordered = sequence.map((i) => rows[i]!);
@@ -1878,11 +1905,10 @@ function withBreaks(
     closing: null,
     difference: new Decimal(group.difference.value),
   });
-  // The balance after the last row is the closing one, unless another row of its moment may be the last.
-  const last = ordered.at(-1)!;
-  const sameMoment =
-    last.moment !== undefined && ledger.records.filter((row) => row.moment === last.moment).length > 1;
-  const closing = means === "money" && !sameMoment ? last.balance?.toFixed() : undefined;
+  const leftOut = ledger.records.flatMap((row) =>
+    counted.has(row.index) || !balanceOf(row.index) ? [] : (row.moment ?? []),
+  );
+  const closing = means === "money" ? closingOf(ordered, leftOut)?.toFixed() : undefined;
   return { ...told, groups: [{ ...group, breaks, looks, ...(closing !== undefined && { closing }) }] };
 }
 

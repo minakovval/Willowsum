@@ -303,6 +303,30 @@ describe("status of what the search shows", () => {
     expect(group.closing).toBe(new Decimal(END.replace(",", ".")).toFixed());
   });
 
+  /** A row missing early in the file, and the last two rows of one day. */
+  const lastDayTwice = (edit: (rows: string[][]) => void = () => undefined) => {
+    const rows = statement(CENTS);
+    rows.at(-1)![0] = rows.at(-2)![0]!;
+    edit(rows);
+    rows.splice(3, 1);
+    return only(search(rows, toldBalance));
+  };
+
+  it("IMP-17@engine AC8: rows of the last day whose balances follow each other prove the closing balance", () => {
+    expect(lastDayTwice().closing).toBe(new Decimal(END.replace(",", ".")).toFixed());
+  });
+
+  it("IMP-17@engine AC8: no closing balance where the last day returns to its start, either row may be last", () => {
+    const group = lastDayTwice((rows) => {
+      const [, , amount, balance] = rows.at(-2)!;
+      const back = new Decimal(balance!.replace(",", ".")).minus(new Decimal(amount!.replace(",", ".")));
+      rows.at(-1)![2] = amount!.startsWith("-") ? amount!.slice(1) : `-${amount}`;
+      rows.at(-1)![3] = back.toFixed(2).replace(".", ",");
+    });
+    expect(group.status).toBe("mismatch");
+    expect(group.closing).toBeNull();
+  });
+
   it("IMP-17@engine AC7: a break of one day's rows alone tells no order, so no look and no closing", () => {
     const rows = statement(CENTS, () => 0);
     rows.splice(3, 1);
