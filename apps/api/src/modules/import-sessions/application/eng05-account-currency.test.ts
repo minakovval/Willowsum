@@ -656,6 +656,12 @@ describe("ENG-05@engine FR 2, FR 3: a code in a sum column's name reaches «Ра
     expect(fields.currencyHints).toEqual(["UAH", "EUR"]);
   });
 
+  it("ENG-05@engine FR 3: a sign in the name of the sum column is offered first and read into no row", async () => {
+    const { row, fields } = await fieldsOf(headed('"Card currency amount, ₴"', "Operation amount"));
+    expect(row.currency).toBeNull();
+    expect(fields).toMatchObject({ currencyBasis: "unknown", currencyHints: ["UAH"] });
+  });
+
   it("ENG-05@engine FR 3: names that print no code give no hint", async () => {
     const { fields } = await fieldsOf(headed("Card currency amount", "Operation amount"));
     expect(fields.currencyBasis).toBe("unknown");

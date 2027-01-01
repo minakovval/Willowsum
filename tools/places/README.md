@@ -3,7 +3,7 @@
 **Створено:** 2026-12-31
 
 BUD-14: по одному файлу на країну з хешами назв, клітинками 0,1° і категоріями. Застосунок читає її під час імпорту
-(`categorization/adapters/places.ts`); виведення міста — PR 3.
+(`categorization/adapters/places.ts`) і шукає лише там, де покупку ймовірно зроблено (`domain/purchase-place.ts`).
 
 ```bash
 node tools/places/index.mjs build --duckdb <duckdb> --work <тека> --out <тека>   # увесь світ

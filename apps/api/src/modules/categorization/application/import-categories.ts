@@ -1,7 +1,11 @@
 import { normalizeDescription } from "../../merchants/index.ts";
 import {
   UNCATEGORIZED,
+  USUAL_DAYS,
+  byShopKey,
   categoryAllowed,
+  cellsAround,
+  cityOfRow,
   countriesOfCurrency,
   isProtectedSource,
   keyOfBankCategory,
@@ -10,7 +14,12 @@ import {
   keyOfPlaces,
   namesForPlaces,
   pickCategory,
+  placeOfPurchase,
   proposalApplies,
+  shopKey,
+  type Gazetteer,
+  type City,
+  type PlaceRow,
   type TransactionCategory,
 } from "../domain/index.ts";
 import type { PlacesPort } from "./places.ts";
@@ -122,7 +131,7 @@ export async function applyImportCategories(
     loan,
     tree,
     allowed,
-    place: async () => (await placeKeys(deps.places, [{ row, loan }])).get(row.id) ?? null,
+    place: async () => (await placeKeys(deps, householdId, [{ row, loan }])).get(row.id) ?? null,
   });
   if (next.categoryId === null) return "none";
   if (
@@ -137,42 +146,102 @@ export async function applyImportCategories(
   return "applied";
 }
 
-/** What the base of places is asked about a row. */
-type PlaceAsked = Pick<
-  RuleInputRow,
-  "id" | "counterparty" | "amount" | "originalCurrency" | "mcc" | "bankCategory"
->;
+/** The most rows of the account read on each side of a row that names no city. */
+const AROUND = 100;
+/** The rows whose neighbours are read by one query. */
+export const AROUND_PAGE = 500;
+
+interface Where {
+  readonly countries: readonly string[];
+  /** Absent: the whole of the countries. */
+  readonly cells?: ReadonlySet<number>;
+  /** The row's name without its city. */
+  readonly names: readonly string[];
+}
+
+/** Where a row was bought. Used for this look-up only: never stored, logged or shown. */
+function whereBought(
+  row: RuleInputRow,
+  own: ReturnType<typeof cityOfRow>,
+  around: readonly PlaceRow[],
+  gazetteer: Gazetteer,
+  loan: boolean,
+  cityNamed: (other: PlaceRow) => City | undefined,
+): Where {
+  if (own)
+    return {
+      countries: [own.city.country],
+      cells: cellsAround(own.city.cell),
+      names: namesForPlaces(normalizeDescription(own.name)?.name, own.name, row.amount, loan),
+    };
+  const cities = placeOfPurchase(row, around, gazetteer, cityNamed);
+  if (cities.length === 0) return { countries: countriesOfCurrency(row.originalCurrency ?? ""), names: [] };
+  return {
+    countries: [...new Set(cities.map((city) => city.country))],
+    cells: new Set(cities.flatMap((city) => [...cellsAround(city.cell)])),
+    names: [],
+  };
+}
+
 /**
  * BUD-14@main-flows FR 11: the category key the base of places gives each of these rows, by id; a row it says nothing of
- * is absent. Only the currency of the purchase says where it was made (the account's own proves no place); a base that
- * cannot answer gives nothing. An equal name in equal places is looked up once per call. The one look-up of the import
- * (one row) and of the run over the uncategorized (its rows together).
+ * is absent. A row is looked up among the places of the city of the purchase, else in the countries of the currency of
+ * the operation; a base that cannot answer gives nothing. The one look-up of the import (one row) and of the run over
+ * the uncategorized (its rows together): the expenses around the rows that name no city are read by one query for each
+ * `AROUND_PAGE` of them, and an equal name in equal places is looked up once per call.
  */
 export async function placeKeys(
-  places: PlacesPort | undefined,
-  rows: readonly { readonly row: PlaceAsked; readonly loan: boolean }[],
+  deps: Pick<ImportCategoryDeps, "places" | "inputs">,
+  householdId: string,
+  rows: readonly { readonly row: RuleInputRow; readonly loan: boolean }[],
 ): Promise<ReadonlyMap<string, string>> {
   const keys = new Map<string, string>();
+  const places = deps.places;
   if (!places) return keys;
-  const asked = new Map<string, ReturnType<PlacesPort["find"]>>();
-  for (const { row, loan } of rows) {
-    const countries = countriesOfCurrency(row.originalCurrency ?? "");
-    if (countries.length === 0) continue;
+  const named = rows.flatMap(({ row, loan }) => {
     const cleaned = normalizeDescription(row.counterparty ?? "")?.name;
-    for (const name of namesForPlaces(cleaned, row.counterparty, row.amount, loan, row)) {
-      const at = JSON.stringify([name, countries]);
-      let answer = asked.get(at);
-      if (!answer) asked.set(at, (answer = places.find(name, countries)));
-      const found = await answer;
-      if (found === null) break;
-      if (found.length === 0) continue;
-      const key = keyOfPlaces(found);
-      if (key !== null) keys.set(row.id, key);
-      break;
+    const names = namesForPlaces(cleaned, row.counterparty, row.amount, loan, row);
+    return names.length === 0 ? [] : [{ row, loan, names }];
+  });
+  if (named.length === 0) return keys;
+  const gazetteer = await places.cities().catch(() => null);
+  if (!gazetteer) return keys;
+  const asked = new Map<string, ReturnType<PlacesPort["find"]>>();
+  // Reading a city from a text is CPU work, and one expense is a neighbour of many rows of a large run.
+  const read = new Map<string, City | undefined>();
+  const cityNamed = (other: PlaceRow) => {
+    const { counterparty, bankDescription, amount, currency, originalCurrency, mcc } = other;
+    const at = JSON.stringify([counterparty, bankDescription, amount, currency, originalCurrency, mcc]);
+    if (!read.has(at)) read.set(at, cityOfRow(other, gazetteer)?.city);
+    return read.get(at);
+  };
+  for (let i = 0; i < named.length; i += AROUND_PAGE) {
+    const page = named
+      .slice(i, i + AROUND_PAGE)
+      .map((one) => ({ ...one, own: cityOfRow(one.row, gazetteer) }));
+    const bare = page.flatMap((one) => (one.own ? [] : [one.row]));
+    const around =
+      bare.length > 0 ? await deps.inputs.around?.(householdId, bare, USUAL_DAYS, AROUND) : undefined;
+    for (const { row, loan, names, own } of page) {
+      const where = whereBought(row, own, around?.get(row.id) ?? [], gazetteer, loan, cityNamed);
+      if (where.countries.length === 0) continue;
+      const cells = where.cells ? [...where.cells].sort((a, b) => a - b) : null;
+      for (const name of byShopKey([...names, ...where.names])) {
+        const at = JSON.stringify([shopKey(name), where.countries, cells]);
+        let answer = asked.get(at);
+        if (!answer) asked.set(at, (answer = places.find(name, where.countries, where.cells)));
+        const found = await answer;
+        if (found === null) break;
+        if (found.length === 0) continue;
+        const key = keyOfPlaces(found);
+        if (key !== null) keys.set(row.id, key);
+        break;
+      }
     }
   }
   return keys;
 }
+
 /**
  * FR 4, AC10 «остання ручна категорія цього мерчанта в просторі»: the transactions of the shown merchant are found by
  * their counterparties (the index of the counterparty), whatever number of other manual changes lie after them; of
