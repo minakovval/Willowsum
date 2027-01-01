@@ -6,6 +6,8 @@ import type { EngineChecks, EngineMismatch } from "../../file-parsers/index.ts";
 const ITEMS_MAX = 200;
 const ROWS_MAX = 10_000;
 
+const LOOKS = ["missing", "half", "sign", "comma"] as const;
+
 const HELD: EngineChecks = {
   open: [{ field: "unreadable", table: null }],
   systemAnswered: 0,
@@ -28,7 +30,8 @@ function maskedMismatches(given: unknown): EngineMismatch[] | null {
     if (!isCount(group) || !isCode(kind)) return null;
     if (currency !== null && !(typeof currency === "string" && /^[A-Z]{3}$/.test(currency))) return null;
     if (typeof value !== "string" || !/^-?\d{1,30}(\.\d{1,18})?$/.test(value)) return null;
-    out.push({ group, currency, kind, value });
+    const looks = LOOKS.find((known) => known === one["looks"]);
+    out.push({ group, currency, kind, value, ...(looks && { looks }) });
   }
   return out.slice(0, ITEMS_MAX);
 }

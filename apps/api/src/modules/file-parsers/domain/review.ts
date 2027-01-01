@@ -103,6 +103,8 @@ export interface EngineChecks {
 }
 
 export interface EngineMismatch {
+  /** IMP-17@engine: what a balance mismatch looks like (`domain/engine/status/looks.ts`); absent — not told. */
+  readonly looks?: "missing" | "half" | "sign" | "comma";
   /** The group's place among the reading's groups (one per account and currency). */
   readonly group: number;
   readonly currency: string | null;

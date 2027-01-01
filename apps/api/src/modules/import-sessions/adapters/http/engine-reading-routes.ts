@@ -123,6 +123,7 @@ const readingSchema = z.object({
         review: z.array(z.number().int()),
         /** IMP-17@engine: pairs of neighbouring rows around each break; absent in a reading stored earlier. */
         breaks: z.object({ count: z.number().int(), pairs: z.array(breakPair) }).optional(),
+        looks: z.enum(["missing", "half", "sign", "comma"]).optional(),
       }),
     ),
     outOfMovement: z.array(z.number().int()),

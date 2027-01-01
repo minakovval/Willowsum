@@ -57181,6 +57181,15 @@
                                           "pairs"
                                         ],
                                         "additionalProperties": false
+                                      },
+                                      "looks": {
+                                        "type": "string",
+                                        "enum": [
+                                          "missing",
+                                          "half",
+                                          "sign",
+                                          "comma"
+                                        ]
                                       }
                                     },
                                     "required": [
@@ -66709,6 +66718,14 @@
                                 "keep"
                               ]
                             }
+                          },
+                          "balanceAuto": {
+                            "type": "string",
+                            "enum": [
+                              "update",
+                              "keep",
+                              "keep-newer"
+                            ]
                           },
                           "system": {
                             "type": "object",

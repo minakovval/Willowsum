@@ -3,6 +3,7 @@
 // check is impossible and the status «unverified». Pure and linear in the operations; reading the figures out of the
 // file is the caller's.
 import type { Breaks } from "./breaks.ts";
+import { looksOf, type Looks } from "./looks.ts";
 import { AMOUNT_MAX_INTEGER_DIGITS, AMOUNT_MAX_SCALE, Decimal } from "@willowsum/domain-kernel";
 
 import {
@@ -116,6 +117,8 @@ export interface GroupStatus {
   readonly gap?: string;
   /** IMP-17@engine: the places the balances of the rows break, of a mismatch; absent in a reading stored earlier. */
   readonly breaks?: Breaks;
+  /** IMP-17@engine: what a balance mismatch looks like; absent — not told, the question stays. */
+  readonly looks?: Looks;
   readonly checks: readonly Check[];
   readonly question: MismatchQuestion | null;
   /**
@@ -446,9 +449,24 @@ function groupStatus({ ledger, cellAt }: StatusInput, group: StatusGroup): Group
   const lastRow =
     balancePlace === "after" && !group.orderUnknown ? (operations.at(-1)?.balance ?? null) : null;
   const printedEnd = closing && "value" in closing ? closing.value : lastRow;
+  const off = failed.find((c) => BALANCE_KINDS.includes(c.kind));
+  const figure = (at: Anchor | undefined) => (at && isExact(at.value) ? at.value : null);
+  const looks =
+    off && balanceMeans !== null
+      ? looksOf({
+          operations,
+          place: balancePlace,
+          means: balanceMeans,
+          orderUnknown: group.orderUnknown === true,
+          opening: figure(atStart),
+          closing: figure(atEnd),
+          difference: new Decimal(off.difference!),
+        })
+      : null;
   return Object.freeze({
     account,
     currency,
+    ...(looks && { looks }),
     status: worst ? "mismatch" : holds ? "verified" : "unverified",
     reason,
     difference: worst ? Object.freeze({ kind: worst.kind, value: worst.difference! }) : null,

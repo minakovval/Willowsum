@@ -26145,6 +26145,8 @@ export interface operations {
                                         kind: string;
                                         value: string;
                                     } | null;
+                                    /** @enum {string} */
+                                    looks?: "missing" | "half" | "sign" | "comma";
                                     reason: string;
                                     review: number[];
                                     status: string;
@@ -28767,6 +28769,8 @@ export interface operations {
                         codes: ("confirm-account" | "file-accounts" | "clarifications" | "review-rows" | "flags" | "engine-fields")[];
                         files: {
                             balance: ("update" | "keep") | null;
+                            /** @enum {string} */
+                            balanceAuto?: "update" | "keep" | "keep-newer";
                             balanceChoices?: ("update" | "keep")[];
                             balanceWarnings: {
                                 breaks: number;
