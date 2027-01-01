@@ -314,6 +314,25 @@ describe("BUD-02@poc d) S-121 «Бюджет»: the current month", () => {
 });
 
 describe("BUD-02@poc d) FR 16: the budget period", () => {
+  it("BUD-02@poc FR 9: while the period is read, the placeholders have the shape of the totals, the toolbar, the table and the cards", async () => {
+    renderAt(PAGE, api({ "GET /v1/budget/periods/2026-11": (() => new Promise(() => {})) as never }).client);
+    await waitFor(() => expect(document.querySelector(".bud-skel-summary")).not.toBeNull());
+    const main = document.querySelector<HTMLElement>("[data-plan-region='categories']")!;
+    expect(main.querySelectorAll(".bud-skel-summary > div")).toHaveLength(2);
+    expect(main.querySelector(".ws-skeleton--field")).not.toBeNull();
+    const rows = [...main.querySelectorAll("table.bud-skel-table tbody tr")];
+    expect(rows).toHaveLength(6);
+    // The name on the left, three figures on the right, as the columns that will come.
+    for (const row of rows) expect(row.children).toHaveLength(4);
+    const income = document.querySelector<HTMLElement>("[data-plan-region='income']")!;
+    expect(income.querySelector(".bud-skel-amount .ws-skeleton--block")).not.toBeNull();
+    expect(income.querySelectorAll(".bud-skel-figures > div")).toHaveLength(3);
+    // No class of the loaded content, so nothing waits on a placeholder as if it were the table.
+    expect(document.querySelector(".bud-table, .bud-summary, .bud-figures")).toBeNull();
+    // The shapes are not read aloud: no empty table is announced.
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
   it("BUD-02@poc AC8: «›» shows the plan of December with the banner, without «Можна витратити» and the fact", async () => {
     await open();
     expect(screen.getByText("Листопад 2026")).toBeTruthy();
@@ -322,7 +341,7 @@ describe("BUD-02@poc d) FR 16: the budget period", () => {
     expect((await screen.findAllByText(/Це план на грудень — витрат ще немає/)).length).toBeGreaterThan(0);
     expect(screen.getByText(/з’явиться 1 грудня/)).toBeTruthy();
     expect(window.location.hash).toBe("#/planning/budget?period=2026-12");
-    expect(heads()).toEqual(["Категорія", "План"]);
+    expect(heads()).toEqual(["Категорія", "Ліміт"]);
     expect(screen.queryByText("Можна витратити")).toBeNull();
     expect(cellsOf(rowOf("Продукти"))).toEqual(["620 €"]);
     expect(document.querySelector(".ws-usage")).toBeNull();
@@ -532,7 +551,7 @@ describe("BUD-02@poc d) FR 9, FR 20: sorting and the filter of the card «Кат
     expect(plain(document.querySelector(".bud-summary")!.textContent)).toContain(
       "Перевитрата76 €у 4 категоріях",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Прибрати фільтр: Група — родина" }));
+    fireEvent.click(screen.getByRole("button", { name: "Прибрати фільтр: Група — Родина" }));
     expect(names()).toHaveLength(7);
   });
 

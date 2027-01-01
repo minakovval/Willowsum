@@ -109,7 +109,7 @@ test("ACC-POC-05: «Створити за моїми витратами» gives 
     await page.goto("/#/planning/budget");
     await expect(page.getByText(/на день/)).toBeVisible();
     await expect(page.locator("main")).toContainText(/Цілі\s*−[1-9][\d\s]*\s€/);
-    await expect(page.locator("main")).toContainText(/Обов’язкові\s*−1\s?200\s€/);
+    await expect(page.locator("main")).toContainText(/Обов’язкові: ще потрібно\s*−1\s?200\s€/);
     // 4 000 € of the plan − 1 200 € of the mandatory limit − the goal's need: less than the 2 800 € before the goal.
     await expect(page.getByText("2 800 €", { exact: true })).toHaveCount(0);
     await page.screenshot({ path: "test-results/acc-poc-05-budget-goal-1280.png" });

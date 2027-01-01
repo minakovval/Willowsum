@@ -260,14 +260,14 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     const [megogo, flat] = within(list).getAllByRole("listitem");
     expect(plain(megogo!.textContent)).toContain("Megogo");
     expect(plain(megogo!.textContent)).toContain(
-      "щомісяця · наступне 20 лист. · Кредитна ··9021 · 3 списання",
+      "щомісяця · наступне 20 лист. · Кредитна ··9021 · 3 витрати",
     );
     expect(plain(megogo!.textContent)).toContain("5,99 €");
     expect(within(megogo!).getByRole("button", { name: "Не регулярний: Megogo" })).toBeTruthy();
     expect(within(megogo!).getByRole("button", { name: "Підтвердити: Megogo" })).toBeTruthy();
     // FR 3: a variable series is said in words and its amount is approximate.
     expect(plain(flat!.textContent)).toContain(
-      "щомісяця · змінна · наступне 28 лист. · Поточний ··4417 · 6 списань",
+      "щомісяця · змінна · наступне 28 лист. · Поточний ··4417 · 6 витрат",
     );
     expect(plain(flat!.textContent)).toContain("≈ −90,00 €");
     expect(plain(screen.getByText(/· підтвердьте або відхиліть/).textContent)).toBe(
@@ -353,7 +353,7 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     const head = within(table.querySelector("thead")!)
       .getAllByRole("columnheader")
       .map((h) => plain(h.textContent));
-    expect(head).toEqual(["Платіж", "Частота", "Наступне", "Рахунок", "Сума", "Останнє списання", "Дії"]);
+    expect(head).toEqual(["Платіж", "Частота", "Наступне", "Рахунок", "Сума", "Остання витрата", "Дії"]);
     const order = screen.getAllByRole("rowheader").map((h) => plain(h.textContent));
     expect(order).toEqual([
       "YYouTubeПідписки",
@@ -814,6 +814,23 @@ describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
     expect(window.location.hash).toBe(FORM);
   });
 
+  it("BUD-07@poc FR 6: after an asynchronous 400 VALIDATION_FAILED the focus moves to the refused field", async () => {
+    const refusal = problem(400, "VALIDATION_FAILED") as { status: number; body: Record<string, unknown> };
+    refusal.body["errors"] = [{ in: "body", path: "name", issue: "invalid" }];
+    const reply = held(refusal);
+    renderAt(FORM, api({ "POST /v1/recurring/payments": reply.handler }).client);
+    await screen.findByRole("combobox", { name: "Рахунок" });
+    const name = screen.getByRole("textbox", { name: /^Назва/ });
+    fireEvent.change(name, { target: { value: "Воля" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /^Сума/ }), { target: { value: "14" } });
+    const save = screen.getByRole("button", { name: "Зберегти" });
+    save.focus();
+    fireEvent.click(save);
+    reply.release();
+    await waitFor(() => expect(name.getAttribute("aria-invalid")).toBe("true"));
+    await waitFor(() => expect(document.activeElement).toBe(name));
+  });
+
   it("BUD-07@poc FR 6: a repeated save of the same request keeps its idempotency key; a changed one takes a new key", async () => {
     const keys: string[] = [];
     const replies: Record<string, Reply> = {
@@ -923,7 +940,7 @@ function statusApi(over: Record<string, Handler> = {}) {
 }
 
 describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
-  it("BUD-07@poc FR 9, AC13: «Останнє списання» shows only the payment; a change of the amount is a mark beside the amount with its tooltip", async () => {
+  it("BUD-07@poc FR 9, AC13: «Остання витрата» shows only the payment; a change of the amount is a mark beside the amount with its tooltip", async () => {
     renderAt(PAGE, statusApi().client);
     await screen.findByRole("table");
     const youtube = cells(rowOf("^YouTube"));
@@ -951,27 +968,27 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     expect(screen.getAllByRole("menuitem").length).toBeGreaterThanOrEqual(3);
   });
 
-  it("BUD-07@poc FR 10, FR 21: «Залишити» and «Позначити пропущеним» have different icons", async () => {
+  it("BUD-07@poc FR 10, FR 21: «Залишити в регулярних» and «Позначити пропущеним» have different icons", async () => {
     renderAt(PAGE, statusApi().client);
     await screen.findByRole("table");
     fireEvent.click(within(rowOf("^Квартплата")).getByRole("button", { name: "Ще дії" }));
     const icon = async (name: string) =>
       (await screen.findByRole("menuitem", { name })).querySelector("svg")!.innerHTML;
     const icons = [
-      await icon("Залишити"),
+      await icon("Залишити в регулярних"),
       await icon("Позначити пропущеним"),
       await icon("Позначити скасованим"),
     ];
     expect(new Set(icons).size).toBe(3);
   });
 
-  it("BUD-07@poc FR 10: «Залишити» keeps the payment and the list is read again", async () => {
+  it("BUD-07@poc FR 10: «Залишити в регулярних» keeps the payment and the list is read again", async () => {
     const keep = vi.fn(() => ({ status: 200, body: PAYMENTS[2] }));
     const { client, calls } = statusApi({ "POST /v1/recurring/payments/p3/keep": keep });
     renderAt(PAGE, client);
     await screen.findByRole("table");
     fireEvent.click(within(rowOf("^Квартплата")).getByRole("button", { name: "Ще дії" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Залишити" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Залишити в регулярних" }));
     await waitFor(() => expect(keep).toHaveBeenCalledTimes(1));
     await waitFor(() =>
       expect(calls.filter((c) => c.path === "/v1/recurring/payments").length).toBeGreaterThan(1),
@@ -1036,7 +1053,7 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     fireEvent.click(within(rowOf("^Зарплата")).getByRole("button", { name: "Позначити пропущеним" }));
     await waitFor(() => expect(skip).toHaveBeenCalledTimes(1));
     expect(plain(document.getElementById("rec-notice")!.textContent)).toBe(
-      "Списання «Зарплата · Олена» за 10 лист. позначено пропущеним.",
+      "Витрату «Зарплата · Олена» за 10 лист. позначено пропущеною.",
     );
   });
 
@@ -1078,7 +1095,7 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     expect(grid.querySelector("[data-today]")?.getAttribute("data-date")).toBe("2026-11-16");
     const legend = document.querySelector(".rec-legend") as HTMLElement;
     const titles = [...legend.querySelectorAll(".rec-legend-group > .rec-label")].map((e) => e.textContent);
-    expect(titles).toEqual(["Статус списання", "Зміна суми", "Стан платежу"]);
+    expect(titles).toEqual(["Статус оплати", "Зміна суми", "Стан платежу"]);
   });
 
   it("BUD-07@poc FR 9, guide 5.7: the amount of a day cell takes the small digits and is never cut", () => {
@@ -1123,8 +1140,8 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     await screen.findByRole("table");
     expect(cells(rowOf("^YouTube"))[4]).toBe("");
     expect(within(screen.getByRole("table")).queryByText("Можливо, скасований")).toBeNull();
-    expect(screen.queryByText("Прострочених списань немає.")).toBeNull();
-    expect(screen.getByRole("note").textContent).toMatch(/^Списання не завантажено для: .*YouTube.*\.$/);
+    expect(screen.queryByText("Прострочених платежів немає.")).toBeNull();
+    expect(screen.getByRole("note").textContent).toMatch(/^Витрати не завантажено для: .*YouTube.*\.$/);
   });
 
   it("BUD-07@poc FR 9: with the statuses loaded and nothing overdue the summary says so; a variable amount of the nearest charges has «≈»", async () => {
@@ -1133,7 +1150,7 @@ describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
     });
     renderAt(PAGE, client);
     await screen.findByRole("table");
-    expect(screen.getByText("Прострочених списань немає.")).toBeTruthy();
+    expect(screen.getByText("Прострочених платежів немає.")).toBeTruthy();
     // Every payment's charges loaded: no «не завантажено» note above the calendar.
     expect(screen.queryByText(/Списання не завантажено/)).toBeNull();
     expect(plain(screen.getByRole("region", { name: "Найближчі" }).textContent)).toContain("≈ −90,00 €");

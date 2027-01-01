@@ -128,7 +128,7 @@ test.describe("FLW-02@poc: the sign-in page", () => {
     for (const absent of [
       "Продовжити з Google",
       "Продовжити з Apple",
-      "Увійти за посиланням на email",
+      "Увійти за посиланням",
       "Не вдається увійти?",
     ]) {
       await expect(page.getByText(absent)).toHaveCount(0);

@@ -7,7 +7,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Banner, Button, PeriodPicker, Skeleton, StatusMark, useDesign } from "@willowsum/ui";
+import { Banner, Button, PeriodPicker, Skeleton, SkeletonShapes, StatusMark, useDesign } from "@willowsum/ui";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { PlanEmpty } from "./PlanEmpty.tsx";
@@ -191,7 +191,7 @@ function BudgetPageBody({ today }: { today: string }) {
                 <div className="bud-card-head">
                   <Skeleton variant="text" lines={1} />
                 </div>
-                <Skeleton variant="row" lines={6} />
+                <TableSkeleton future={period > current} />
               </section>
             ) : data.kind === "none" ? (
               <PlanEmpty
@@ -258,8 +258,56 @@ function CardSkeleton({ title }: { title: string }) {
       <div className="bud-card-head">
         <Skeleton variant="text" lines={1} />
       </div>
-      <Skeleton variant="row" lines={3} />
+      <div className="bud-skel-amount">
+        <SkeletonShapes variant="block" count={1} />
+      </div>
+      <div className="bud-skel-figures" aria-hidden="true">
+        {[0, 1, 2].map((row) => (
+          <div key={row}>
+            <SkeletonShapes variant="text" count={1} />
+            <SkeletonShapes variant="text" count={1} />
+          </div>
+        ))}
+      </div>
     </section>
+  );
+}
+
+/** DS-01 FR 7, CMP-22: «Категорії» while the budget is read — totals, toolbar and rows; a future month has only rows. */
+function TableSkeleton({ future }: { future: boolean }) {
+  return (
+    <>
+      {future ? null : (
+        <>
+          <Skeleton variant="block" field />
+          <dl className="bud-skel-summary" aria-hidden="true">
+            {[0, 1].map((total) => (
+              <div key={total}>
+                <dt>
+                  <SkeletonShapes variant="text" count={1} />
+                </dt>
+                <dd>
+                  <SkeletonShapes variant="block" count={1} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
+      <table className="bud-skel-table" aria-hidden="true">
+        <tbody>
+          {[0, 1, 2, 3, 4, 5].map((row) => (
+            <tr key={row}>
+              {(future ? [0, 1] : [0, 1, 2, 3]).map((cell) => (
+                <td key={cell}>
+                  <SkeletonShapes variant="text" count={1} />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   );
 }
 
@@ -443,6 +491,9 @@ function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => vo
       ) : null}
       {incomeCategories.length > 0 ? (
         <>
+          {total?.gt(0) ? (
+            <p className="ws-muted bud-sub bud-income-about">{t("planning.budget.income.share.about")}</p>
+          ) : null}
           <ul className="bud-income-list">
             {shown.map((c) => {
               const category = categories.get(c.categoryId);
@@ -455,7 +506,9 @@ function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => vo
               const name = names.get(c.categoryId) ?? "";
               const of = (
                 <span className="ws-muted bud-income-plan">
-                  {t("planning.budget.income.of", { amount: money(c.plan) })}
+                  {new Decimal(c.plan.amount).isZero()
+                    ? t("planning.budget.income.noPlan")
+                    : t("planning.budget.income.of", { amount: money(c.plan) })}
                 </span>
               );
               return (

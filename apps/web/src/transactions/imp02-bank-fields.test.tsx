@@ -145,7 +145,7 @@ describe("IMP-02@poc FR 4: the statement's data in S-047", () => {
   it("IMP-02@poc FR 4: the balance after and the bank's reference are shown when present", async () => {
     await open(tx(FULL));
     const b = block()!;
-    expect(val(b, "Залишок після операції")).toBe("1 234,56 €");
+    expect(val(b, "Залишок після транзакції")).toBe("1 234,56 €");
     expect(row(b, "Референс банку").textContent).toContain("REF-0001234");
   });
 
@@ -175,7 +175,7 @@ describe("IMP-02@poc FR 4: the statement's data in S-047", () => {
     for (const label of [
       "Початкова сума",
       "Курс",
-      "Залишок після операції",
+      "Залишок після транзакції",
       "Референс банку",
       "Комісія банку",
       "Імпорт",

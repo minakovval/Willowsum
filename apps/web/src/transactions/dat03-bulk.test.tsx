@@ -196,8 +196,8 @@ const check = (n: number) => screen.getByRole("checkbox", { name: `Вибрат�
 const tickRows = (...ns: number[]) => {
   for (const n of ns) act(() => check(n).click());
 };
-const bar = () => screen.getByRole("toolbar", { name: "Дії з вибраними записами" });
-const queryBar = () => screen.queryByRole("toolbar", { name: "Дії з вибраними записами" });
+const bar = () => screen.getByRole("toolbar", { name: "Дії з вибраним" });
+const queryBar = () => screen.queryByRole("toolbar", { name: "Дії з вибраним" });
 const headCheck = () => screen.getByRole("checkbox", { name: "Вибрати сторінку" });
 const dialog = () => screen.getByRole("dialog");
 async function openAction(name: string) {
@@ -560,7 +560,7 @@ describe("DAT-03@poc b): S-036 «Дії з вибраними»", () => {
     vi.useRealTimers();
   });
 
-  it("DAT-03@poc AC5: «Деталі» lists a record of another space as «Недоступний запис» — no name, no link", async () => {
+  it("DAT-03@poc AC5: «Деталі» lists a record of another space as «Недоступна транзакція» — no name, no link", async () => {
     open(42, {
       [`GET /v1/bulk-actions/${ACTION}`]: {
         status: 200,
@@ -578,7 +578,7 @@ describe("DAT-03@poc b): S-036 «Дії з вибраними»", () => {
     await loaded();
     await act(async () => (await screen.findByRole("button", { name: "Деталі" })).click());
     const items = within(dialog()).getAllByRole("listitem");
-    expect(plain(items[0]!.textContent)).toBe("Недоступний запис — недоступний");
+    expect(plain(items[0]!.textContent)).toBe("Недоступна транзакція — недоступний");
     expect(within(items[0]!).queryByRole("link")).toBeNull();
     expect(within(items[1]!).getByRole("link", { name: "Відкрити" }).getAttribute("href")).toBe(
       `#/money/transactions/${txId(2)}`,
@@ -621,7 +621,7 @@ describe("DAT-03@poc b): S-036 «Дії з вибраними»", () => {
       await openAction("Підтвердити категорії");
       await waitFor(() =>
         expect(plain(dialog().textContent)).toContain(
-          "За одну дію — не більше 500 записів. Звузьте вибір фільтром.",
+          "За одну дію — не більше 500 транзакцій. Звузьте вибір фільтром.",
         ),
       );
       const run = within(dialog()).getByRole("button", { name: "Підтвердити категорії" });

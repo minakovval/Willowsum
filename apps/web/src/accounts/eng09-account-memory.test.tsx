@@ -89,7 +89,7 @@ describe("ENG-09@engine: erasing", () => {
     renderAt(memory, client);
     const dialog = await eraseAll();
     expect(writes(calls)).toHaveLength(0);
-    expect(dialog.textContent).toContain("Уже додані операції лишаться.");
+    expect(dialog.textContent).toContain("Уже додані транзакції лишаться.");
     fireEvent.click(within(dialog).getByRole("button", { name: "Стерти" }));
     await screen.findByText("Запам’ятоване стерто");
     expect(screen.queryByRole("region", { name: "Формат 1" })).toBeNull();

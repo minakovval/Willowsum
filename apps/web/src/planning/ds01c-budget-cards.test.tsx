@@ -430,7 +430,7 @@ describe("DS-01@poc the budget wizard", () => {
     fireEvent.focus(info);
     const tip = await screen.findByRole("tooltip");
     expect(plain(tip.textContent)).toBe(
-      "Скільки лишиться на витрати до кінця місяця: дохід мінус уже витрачене, регулярні платежі й обов’язкові категорії.",
+      "Скільки лишиться на витрати до кінця місяця: дохід мінус уже витрачене, регулярні платежі, внески в цілі, заплановані витрати й обов’язкові категорії.",
     );
     expect(within(tip).queryAllByRole("button")).toHaveLength(0);
     expect(within(tip).queryAllByRole("textbox")).toHaveLength(0);

@@ -280,13 +280,13 @@ describe("BUD-13@poc b): attributes in S-047 «Деталь транзакції
     expect(calls(api, ATTRS).map((c) => c.body)).toEqual([{ tags: ["родина"] }]);
   });
 
-  it("BUD-13@poc FR 2: at 20 tags «+ Тег» is gone and «Досягнуто 20 тегів» is shown", async () => {
+  it("BUD-13@poc FR 2: at 20 tags «+ Тег» is gone and «Досягнуто ліміт тегів: 20» is shown", async () => {
     const twenty = Array.from({ length: 20 }, (_, i) => tag(i + 1, `тег ${String(i + 1)}`));
     const state = { row: tx({ tags: twenty }) };
     open(handlers(() => state.row));
     await loaded();
     expect(within(row("Теги")!).queryByRole("button", { name: "Додати тег" })).toBeNull();
-    expect(within(row("Теги")!).getByText("Досягнуто 20 тегів")).toBeTruthy();
+    expect(within(row("Теги")!).getByText("Досягнуто ліміт тегів: 20")).toBeTruthy();
   });
 
   it("S-047 states: «Зберігаємо…» while a note is saved; a refused save — «Помилка», what failed and «Код: …», the note field stays open", async () => {
