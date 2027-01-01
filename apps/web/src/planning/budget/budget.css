@@ -23,23 +23,27 @@
   margin: calc(-1 * var(--ws-space-3)) 0 0;
 }
 
-.bud-figures {
+.bud-figures,
+.bud-skel-figures {
   display: grid;
   gap: var(--ws-space-2);
   margin: 0;
 }
 
-.bud-figures > div {
+.bud-figures > div,
+.bud-skel-figures > div {
   display: flex;
   justify-content: space-between;
   gap: var(--ws-space-3);
 }
 
-.bud-figures dt {
+.bud-figures dt,
+.bud-skel-figures dt {
   color: var(--ws-ink-muted);
 }
 
-.bud-figures dd {
+.bud-figures dd,
+.bud-skel-figures dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -52,35 +56,42 @@
   gap: var(--ws-space-3);
 }
 
-.bud-summary {
+.bud-summary,
+.bud-skel-summary {
   display: flex;
   flex-wrap: wrap;
   gap: var(--ws-space-3) var(--ws-space-6);
   margin: 0;
 }
 
-.bud-summary > div {
+.bud-summary > div,
+.bud-skel-summary > div {
   display: grid;
 }
 
-.bud-summary dt {
+.bud-summary dt,
+.bud-skel-summary dt {
   color: var(--ws-ink-muted);
   font-size: var(--ws-text-subline-size);
 }
 
-.bud-summary dd {
+.bud-summary dd,
+.bud-skel-summary dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 
-.bud-table {
+.bud-table,
+.bud-skel-table {
   inline-size: 100%;
   border-collapse: collapse;
 }
 
 .bud-table th,
-.bud-table td {
+.bud-skel-table th,
+.bud-table td,
+.bud-skel-table td {
   padding: var(--ws-space-3) var(--ws-space-2);
   text-align: end;
   vertical-align: top;
@@ -88,7 +99,9 @@
 }
 
 .bud-table th:first-child,
-.bud-table td:first-child {
+.bud-skel-table th:first-child,
+.bud-table td:first-child,
+.bud-skel-table td:first-child {
   text-align: start;
 }
 
@@ -997,4 +1010,33 @@
 .bud-rename:hover .ws-button-slot,
 .bud-rename:focus-visible .ws-button-slot {
   opacity: 1;
+}
+
+/* DS-01 FR 7, CMP-22: placeholders in the shape of the content — a short big figure, names left, figures right. */
+.bud-skel-amount {
+  inline-size: 50%;
+}
+
+.bud-skel-figures > div > .ws-skeleton-shapes {
+  inline-size: 30%;
+}
+
+.bud-skel-summary > div {
+  gap: var(--ws-space-2);
+  min-inline-size: 30%;
+}
+
+.bud-skel-table td {
+  padding-block: var(--ws-space-5);
+}
+
+/* The real rows are taller than a line of text: the page must not jump when the figures arrive. */
+.bud-skel-figures {
+  gap: var(--ws-space-5);
+  padding-block: var(--ws-space-3);
+}
+
+.bud-skel-table td:not(:first-child) .ws-skeleton-shapes {
+  inline-size: 50%;
+  margin-inline-start: auto;
 }
