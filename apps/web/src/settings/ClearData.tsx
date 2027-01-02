@@ -5,6 +5,7 @@ import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { failureOf, type Failure } from "../auth/failure.ts";
 import { START_PATH } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
+import { forgetBudgetDraft } from "../planning/budget/draft.ts";
 import { forgetSpace } from "../space/api.ts";
 import { isSignedOut } from "./api.ts";
 import { StepUpDialog } from "./StepUpDialog.tsx";
@@ -380,6 +381,7 @@ export function useOpenEmptySpace(): () => void {
   const api = useAuthApi();
   return useCallback(() => {
     forgetSpace(api);
+    forgetBudgetDraft();
     window.location.hash = hrefFor(START_PATH);
   }, [api]);
 }

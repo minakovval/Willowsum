@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type FocusEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent } from "react";
+import { flushSync } from "react-dom";
 import { formatLocaleOf, formatMoneyWhole, useI18n, type MessageKey } from "@willowsum/i18n";
 import { Decimal } from "@willowsum/domain-kernel";
 import {
@@ -9,12 +10,12 @@ import {
   Skeleton,
   Stepper,
   type StepState,
-  UnsavedDialog,
+  useBeforeUnload,
 } from "@willowsum/ui";
 import { BudgetError } from "./BudgetError.tsx";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { ActionBar, StatusMark } from "@willowsum/ui";
-import { useLoad } from "../../recurring/data.ts";
+import { useLoad, type Load } from "../../recurring/data.ts";
 import { BUDGET, childPath, IMPORT_WIZARD_PATH } from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
 import { useDocumentTitle } from "../../useDocumentTitle.ts";
@@ -51,12 +52,50 @@ import {
 import { GroupAdd, NameButton, RowMenu, useCategoryActions } from "./CategoryActions.tsx";
 import { UnbudgetedMark } from "./UnbudgetedMark.tsx";
 import { leave, replaceRoute } from "../../routing/origin.ts";
-import { useUnsavedGuard } from "../../routing/useUnsavedGuard.ts";
+import { AppToast } from "../../toast/AppToast.tsx";
+import {
+  budgetDraftGeneration,
+  budgetDraftOf,
+  budgetDraftOwner,
+  draftFits,
+  forgetBudgetDraft,
+  keepBudgetDraft,
+  overFresh,
+  type BudgetDraft,
+  type Typed,
+} from "./draft.ts";
 
 type Method = "spending" | "zero";
 /** The key of a problem field of a «План доходу» row (the rows of the limits are keyed by the category). */
 const INCOME = "inc:";
 type Ready = Extract<WizardData, { kind: "ready" }>;
+/** The wizard's data with whom the unfinished budget belongs to and what of it still holds. */
+type Opened =
+  | { readonly kind: "exists" }
+  | (Ready & { readonly owner: string | null; readonly draft: BudgetDraft | null });
+
+async function openWizard(api: Parameters<typeof loadWizard>[0]): Promise<Load<Opened>> {
+  const [loaded, owner] = await Promise.all([loadWizard(api), budgetDraftOwner(api)]);
+  if (loaded.state !== "ready") return loaded;
+  if (loaded.data.kind === "exists") {
+    if (owner) forgetBudgetDraft(owner);
+    return { state: "ready", data: { kind: "exists" } };
+  }
+  const data = loaded.data;
+  const kept = owner ? budgetDraftOf(owner) : null;
+  const draft = kept && draftFits(kept, data.wizard, data.currency) ? kept : null;
+  // The chosen base is read afresh too; one that is not offered any more gives way to the server's own.
+  const to = draft?.baseTo;
+  if (
+    !to ||
+    to === data.wizard.fromSpending.base?.to ||
+    !data.wizard.fromSpending.periods.some((p) => p.to === to)
+  )
+    return { state: "ready", data: { ...data, owner, draft } };
+  const base = await wizardOver(api, to);
+  if (!base.ok) return { state: "error", failure: base };
+  return { state: "ready", data: { ...data, wizard: base.data, owner, draft } };
+}
 
 /** The same amounts by key; an empty field and an absent one are the same, «120» and «120.00» too. */
 function sameAmounts(
@@ -87,8 +126,7 @@ export function BudgetWizardPage() {
   const { t } = useI18n();
   const title = t("planning.budget.wizard.title");
   useDocumentTitle(title);
-  const load = useCallback((api: Parameters<typeof loadWizard>[0]) => loadWizard(api), []);
-  const { result, reload } = useLoad(load);
+  const { result, reload } = useLoad(openWizard);
   // UX guide 11.5: back to the screen the wizard was opened from («План», a month of «Бюджет»); its own import link
   // is part of the wizard.
   const close = () =>
@@ -113,10 +151,10 @@ export function BudgetWizardPage() {
   );
 }
 
-function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
+function Wizard({ data, onClose }: { data: Extract<Opened, { kind: "ready" }>; onClose: () => void }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
-  const { currency } = data;
+  const { currency, owner } = data;
   // BUD-02@PoC FR 2: another base is another answer of the server; the screen computes no month and no average.
   const [wizard, setWizard] = useState(data.wizard);
   const [baseState, setBaseState] = useState<"ready" | "loading" | "failed">("ready");
@@ -125,13 +163,6 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
   const groups = groupsOf(tree, wizard);
   const incomeOptions = incomeCategories(tree);
   const spending = wizard.fromSpending;
-  const [step, setStep] = useState(0);
-  // «Почати з нуля» of the empty «Бюджет» names its way in the address (BUD-02@PoC FR 2); a reload keeps it.
-  // With enough history «Створити бюджет» opens the ready budget on one page; the steps are «Скласти бюджет інакше».
-  const [direct] = useState(() => spending.available && !window.location.hash.endsWith("?method=zero"));
-  const [view, setView] = useState<"page" | "steps">(direct ? "page" : "steps");
-  const [method, setMethod] = useState<Method>(direct ? "spending" : "zero");
-  const [startId, setStartId] = useState<Start["start"] | null>(null);
   /** What «за моїми витратами» opens with: the server's income plans and limits (of the next month — FR 3). */
   const suggestedOf = (from: Ready["wizard"], nextPeriod: boolean) =>
     new Map(
@@ -143,30 +174,63 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
     incomes: from.fromSpending.incomes.map((i) => ({ id: i.categoryId, amount: i.plan.amount })),
     limits: suggestedOf(from, false),
   });
-  const [initial] = useState(() =>
-    direct ? filledFrom(data.wizard) : { incomes: [], limits: new Map<string, string | null>() },
+  /** What was typed before this screen was left, over what the server says now (FR 2). */
+  const [restored] = useState(() => {
+    const draft = data.draft;
+    if (!draft) return null;
+    const present = new Set([
+      ...groupsOf(data.tree, data.wizard).flatMap((g) => g.categories.map((c) => c.id)),
+      ...incomeCategories(data.tree).map((c) => c.id),
+    ]);
+    const over = (typed: Typed, opened: Method | null, nextPeriod: boolean) =>
+      overFresh(
+        typed,
+        opened === "spending"
+          ? { ...filledFrom(data.wizard), limits: suggestedOf(data.wizard, nextPeriod) }
+          : { incomes: [], limits: new Map() },
+        present,
+      );
+    return {
+      ...draft,
+      ...over(draft, draft.opened, draft.view === "steps" && draft.startId === "next-period"),
+      stash: draft.stash ? over(draft.stash, "spending", false) : null,
+      // A start in the middle of a month is chosen before the limits.
+      step: data.wizard.midPeriod && draft.startId === null ? Math.min(draft.step, 1) : draft.step,
+    };
+  });
+  const [step, setStep] = useState(restored?.step ?? 0);
+  // «Почати з нуля» of the empty «Бюджет» names its way in the address (BUD-02@PoC FR 2); a reload keeps it.
+  // With enough history «Створити бюджет» opens the ready budget on one page; the steps are «Скласти бюджет інакше».
+  const [direct] = useState(
+    () => restored?.direct ?? (spending.available && !window.location.hash.endsWith("?method=zero")),
   );
-  const [incomes, setIncomes] = useState<readonly IncomeRow[]>(initial.incomes);
-  const [limits, setLimits] = useState<ReadonlyMap<string, string | null>>(initial.limits);
+  const [view, setView] = useState<"page" | "steps">(restored?.view ?? (direct ? "page" : "steps"));
+  const [method, setMethod] = useState<Method>(restored?.method ?? (direct ? "spending" : "zero"));
+  const [startId, setStartId] = useState<Start["start"] | null>(restored?.startId ?? null);
+  const [initial] = useState(
+    () =>
+      restored?.prefill ??
+      (direct ? filledFrom(data.wizard) : { incomes: [], limits: new Map<string, string | null>() }),
+  );
+  const [incomes, setIncomes] = useState<readonly IncomeRow[]>(restored?.incomes ?? initial.incomes);
+  const [limits, setLimits] = useState<ReadonlyMap<string, string | null>>(
+    restored?.limits ?? initial.limits,
+  );
   // The rows of the page that stay without an amount: erased by hand or added with «Додати категорію».
-  const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
+  const [kept, setKept] = useState<ReadonlySet<string>>(restored?.kept ?? new Set());
   // FR 25: the categories taken out of the budget with «Прибрати з бюджету» (they show «поза бюджетом» until a limit is set again).
-  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(restored?.removed ?? new Set());
   // Fields whose text does not parse (AmountField reports a problem): the budget cannot be created while any is there.
   const [problems, setProblems] = useState<ReadonlySet<string>>(new Set());
-  const [opened, setOpened] = useState<Method | null>(direct ? "spending" : null);
+  const [opened, setOpened] = useState<Method | null>(
+    restored ? restored.opened : direct ? "spending" : null,
+  );
   // The page's amounts while «Почати з нуля» replaces them on the steps: «Назад» brings them back.
-  const stash = useRef<{
-    incomes: readonly IncomeRow[];
-    limits: ReadonlyMap<string, string | null>;
-    prefill: { incomes: readonly IncomeRow[]; limits: ReadonlyMap<string, string | null> };
-    removed: ReadonlySet<string>;
-    kept: ReadonlySet<string>;
-  } | null>(null);
+  const [stash, setStash] = useState<Typed | null>(restored?.stash ?? null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   // The amounts chosen on «Розподіл», by row key (`plan:` rows of a surplus, `src:` rows of a deficit).
-  const [chosen, setChosen] = useState<ReadonlyMap<string, string | null>>(new Map());
+  const [chosen, setChosen] = useState<ReadonlyMap<string, string | null>>(restored?.chosen ?? new Map());
   const key = useRef<{ body: string; key: string } | null>(null);
   // What the limits step opened with (the server's suggestion or nothing): only a change of it counts as input.
   const [prefill, setPrefill] = useState<{
@@ -174,7 +238,13 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
     limits: ReadonlyMap<string, string | null>;
   }>(initial);
   const [adding, setAdding] = useState(false);
-  const [askFailed, setAskFailed] = useState(false);
+  /** The amounts «Почати спочатку» removed, while «Відмінити» can bring them back. */
+  const [undo, setUndo] = useState<(Typed & { chosen: BudgetDraft["chosen"]; stash: Typed | null }) | null>(
+    null,
+  );
+  /** Bumped when the amounts are replaced at once: the fields mount again. */
+  const [round, setRound] = useState(0);
+  const [since] = useState(budgetDraftGeneration);
 
   // The ready budget starts with the current month; «Скласти бюджет інакше» offers the other starts.
   const start =
@@ -227,7 +297,7 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
     if (request !== baseRequest.current) return;
     if (!o.ok) return setBaseState("failed");
     setWizard(o.data);
-    stash.current = null;
+    setStash(null);
     // The limits and the income plan of the next step are taken again, from the chosen base; the amounts typed under
     // «Почати з нуля» do not come from a base and stay.
     setOpened((old) => (old === "zero" ? old : null));
@@ -271,8 +341,8 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
     setPrefill({ ...from.prefill, limits: suggested });
   };
   /** The page's amounts again after «Почати з нуля»; the untouched limits follow the month they are now for. */
-  const restore = (saved: NonNullable<typeof stash.current>, nextPeriod: boolean) => {
-    stash.current = null;
+  const restore = (saved: Typed, nextPeriod: boolean) => {
+    setStash(null);
     setOpened("spending");
     setIncomes(saved.incomes);
     setRemoved(saved.removed);
@@ -298,9 +368,9 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
     setProblems(new Set());
     const nextPeriod = start?.start === "next-period";
     if (opened !== method) {
-      if (method === "spending" && stash.current !== null) restore(stash.current, nextPeriod);
+      if (method === "spending" && stash !== null) restore(stash, nextPeriod);
       else {
-        if (direct && opened === "spending") stash.current = { incomes, limits, prefill, removed, kept };
+        if (direct && opened === "spending") setStash({ incomes, limits, prefill, removed, kept });
         refill(method);
       }
     } else if (method === "spending") follow(nextPeriod);
@@ -311,7 +381,7 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
     baseRequest.current += 1;
     setBaseState("ready");
     setProblems(new Set());
-    const saved = stash.current;
+    const saved = stash;
     if (opened === "spending") follow(false);
     // The saved limits may be the next month's; the page starts with this one.
     else if (opened === "zero" && saved !== null) restore(saved, false);
@@ -324,7 +394,7 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
       setIncomes(filled.incomes);
       setLimits(filled.limits);
     }
-    stash.current = null;
+    setStash(null);
     setMethod("spending");
     setView("page");
   };
@@ -369,13 +439,12 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
     setBusy(false);
     const done = o.ok || (o.kind === "problem" && o.problem.code === "BUDGET_EXISTS");
     if (!done) setFailed(true);
+    else if (owner) forgetBudgetDraft(owner);
     return done;
   };
 
   const submit = async () => {
-    if (!(await create())) return;
-    guard.release();
-    onClose();
+    if (await create()) onClose();
   };
 
   const states = (i: number): StepState => (i === step ? "current" : i < step ? "done" : "unavailable");
@@ -433,11 +502,117 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
       new Map(prefill.incomes.filter((r) => present.has(r.id)).map((r) => [r.id, r.amount])),
       true,
     );
-  const guard = useUnsavedGuard(dirty);
-  const canCreate = (view === "page" || step === 3) && start !== null && createBlock === null;
+  // FR 2: leaving the screen inside the app asks nothing — the draft stays; only closing or reloading the tab warns.
+  useBeforeUnload(dirty);
+  const differs = (t: Typed) =>
+    t.removed.size > 0 ||
+    !sameAmounts(
+      new Map([...t.limits].filter(([id]) => present.has(id))),
+      new Map([...t.prefill.limits].filter(([id]) => present.has(id))),
+    ) ||
+    !sameAmounts(
+      new Map(t.incomes.filter((r) => present.has(r.id)).map((r) => [r.id, r.amount])),
+      new Map(t.prefill.incomes.filter((r) => present.has(r.id)).map((r) => [r.id, r.amount])),
+      true,
+    );
+  const now: Typed = { incomes, limits, prefill, removed, kept };
+  const typed = differs(now) || [...chosen.values()].some(Boolean) || (stash !== null && differs(stash));
+  useLayoutEffect(() => {
+    if (!owner) return;
+    const draft: BudgetDraft = {
+      ...now,
+      currency,
+      month: today.slice(0, 7),
+      baseTo: wizard.fromSpending.base?.to,
+      direct,
+      view,
+      step,
+      method,
+      opened,
+      startId,
+      chosen,
+      stash,
+    };
+    keepBudgetDraft(owner, typed ? draft : null, since);
+  });
+  if (undo !== null && typed) setUndo(null);
+  // A goal or a debt that is gone meanwhile takes its amount of «Розподіл» with it.
+  const lists = distribution.load.state === "ready" ? distribution.load.data : null;
+  const [checkedLists, setCheckedLists] = useState<typeof lists>(null);
+  if (lists !== checkedLists) {
+    setCheckedLists(lists);
+    if (lists) {
+      const ids = new Set([...lists.goals.map((g) => g.id), ...lists.debts.map((d) => d.id)]);
+      const next = new Map(
+        [...chosen].filter(([k]) => {
+          const id = k.split(":")[2];
+          return !id || ids.has(id);
+        }),
+      );
+      if (next.size !== chosen.size) setChosen(next);
+    }
+  }
+  /** «Почати спочатку» (FR 2): the proposed amounts at once, with «Відмінити» (UX guide 7.3). */
+  const startOver = () => {
+    const fresh =
+      opened === "spending"
+        ? { ...filledFrom(wizard), limits: suggestedOf(wizard, start?.start === "next-period") }
+        : { incomes: [], limits: new Map<string, string | null>() };
+    setUndo({ ...now, chosen, stash });
+    setStash(null);
+    setPrefill(fresh);
+    setIncomes(fresh.incomes);
+    setLimits(fresh.limits);
+    setRemoved(new Set());
+    setKept(new Set());
+    setChosen(new Map());
+    setProblems(new Set());
+    setAdding(false);
+    setRound((n) => n + 1);
+    const heading = root.current?.querySelector<HTMLElement>("h2");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+  };
+  const bringBack = () => {
+    if (!undo) return;
+    setStash(undo.stash);
+    setPrefill(undo.prefill);
+    setIncomes(undo.incomes);
+    setLimits(undo.limits);
+    setRemoved(undo.removed);
+    setKept(undo.kept);
+    setChosen(undo.chosen);
+    setProblems(new Set());
+    setUndo(null);
+    setRound((n) => n + 1);
+  };
+  const canStartOver = typed || problems.size > 0;
+  const startOverButton = canStartOver ? (
+    <Button variant="quiet" onClick={startOver} label={t("planning.budget.ready.startOver")} />
+  ) : null;
+  const undoToast = undo ? (
+    <AppToast
+      text={t("planning.budget.ready.startedOver")}
+      action={{ label: t("planning.budget.ready.undo"), onAction: bringBack }}
+      closeLabel={t("shell.close")}
+      onDismiss={() => setUndo(null)}
+    />
+  ) : null;
+
+  // Back and Forward do not take the focus from a field first: what is in it is taken before the screen goes.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const commit = () => {
+      const field = document.activeElement;
+      if (field instanceof HTMLInputElement && root.current?.contains(field)) flushSync(() => field.blur());
+    };
+    window.addEventListener("hashchange", commit, true);
+    return () => window.removeEventListener("hashchange", commit, true);
+  }, []);
 
   // Between the page and the steps the buttons go away: the heading of the new screen takes the focus.
-  const root = useRef<HTMLDivElement>(null);
   const shownView = useRef(view);
   useEffect(() => {
     if (shownView.current === view) return;
@@ -448,25 +623,6 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
     heading.focus();
   }, [view]);
 
-  const unsaved = (
-    <UnsavedDialog
-      open={guard.pending !== null}
-      subject="budget"
-      canSave={canCreate}
-      busy={busy}
-      busyLabel={t("planning.budget.wizard.create")}
-      error={askFailed ? t("dialog.unsaved.saveError") : undefined}
-      onKeep={() => {
-        setAskFailed(false);
-        guard.keep();
-      }}
-      onDiscard={guard.proceed}
-      onSave={() => {
-        setAskFailed(false);
-        void create().then((ok) => (ok ? guard.proceed() : setAskFailed(true)));
-      }}
-    />
-  );
   const errorLine = failed ? (
     <p role="alert" className="bud-wiz-error">
       {t("planning.budget.wizard.error.create")}
@@ -477,6 +633,8 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
     return (
       <div className="bud-ready" ref={root}>
         <ReadyBudget
+          key={round}
+          startOver={startOverButton}
           wizard={wizard}
           currency={currency}
           groups={groups}
@@ -511,7 +669,7 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
           onOtherWay={otherWay}
           money={money}
         />
-        {unsaved}
+        {undoToast}
       </div>
     );
 
@@ -540,6 +698,7 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
         <PeriodStep wizard={wizard} startId={startId} onStart={setStartId} />
       ) : step === 3 ? (
         <DistributionStep
+          key={round}
           currency={currency}
           today={today}
           load={distribution.load}
@@ -558,6 +717,7 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
         />
       ) : (
         <LimitsStep
+          key={round}
           data={{ ...data, wizard }}
           groups={groups}
           tree={tree}
@@ -589,6 +749,7 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
         </div>
       ) : null}
       {errorLine}
+      {startOverButton ? <div className="bud-wiz-over">{startOverButton}</div> : null}
       {/* SCR-02 «Панель дій», ux-guide 11.7: pinned only under the long list of limits. One element on every step, so
           the buttons are not remounted and keep the focus. */}
       <ActionBar className={step === 2 ? "bud-wiz-bar" : "bud-wiz-bar bud-wiz-bar-flow"}>
@@ -634,7 +795,7 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
           )}
         </div>
       </ActionBar>
-      {unsaved}
+      {undoToast}
     </div>
   );
 }
