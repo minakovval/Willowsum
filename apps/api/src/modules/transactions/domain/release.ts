@@ -3,8 +3,7 @@
  * the queue may leave it without a person, as far as the row and the space's money say. Whether its category is
  * reliable is module categorization's answer. Pure rules, no I/O.
  */
-import { Decimal } from "@willowsum/domain-kernel";
-import type { StoredTransaction } from "../application/stored.ts";
+import { Decimal, type Money } from "@willowsum/domain-kernel";
 
 /** The usual expense is read over this many days, today included. */
 export const USUAL_WINDOW_DAYS = 90;
@@ -34,14 +33,32 @@ export function usualExpense(sizes: readonly Decimal[]): UsualExpense | null {
 export const isLargeExpense = (size: Decimal, usual: UsualExpense): boolean =>
   size.times(usual.count).greaterThanOrEqualTo(usual.sum.times(LARGE_TIMES));
 
+/** What of a stored transaction decides whether it may leave the queue. */
+export interface QueuedRow {
+  readonly review: string | null;
+  readonly version: number;
+  readonly amount: Money;
+  readonly status: string;
+  readonly bankStatus?: unknown;
+  readonly hidden: boolean;
+  readonly mergedInto: string | null;
+  readonly transfer: unknown;
+  readonly oneSided?: { readonly state: string } | null | undefined;
+  readonly edited?: unknown;
+  readonly split: { readonly needsReview?: boolean } | null;
+  readonly manualFields?: readonly string[] | undefined;
+}
+
 /**
  * Whether the row itself is one a person need not see: still queued, a posted expense that is shown, no side of a
  * transfer (a one-sided one proposed or marked; a dismissed «не переказ» is none), no bank conflict, no split that needs
- * review, nothing changed by hand.
+ * review, nothing changed by hand. Any change since the import has raised the version, also one without an audit
+ * hand-off of its own (a bulk «Підтвердити категорії» and its «Відмінити»): such a row is for the person (AC20).
  */
-export function mayLeaveQueue(row: StoredTransaction): boolean {
+export function mayLeaveQueue(row: QueuedRow): boolean {
   return (
     row.review === "queued" &&
+    row.version === 1 &&
     row.amount.isNegative() &&
     row.status === "posted" &&
     row.bankStatus === undefined &&

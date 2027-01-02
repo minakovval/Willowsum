@@ -30,8 +30,8 @@ export interface CandidateRow extends DatedExpense {
 export interface ReleaseReads {
   /** Of `ids`, the queued expenses (no lock). */
   candidates(householdId: string, ids: readonly string[]): Promise<readonly CandidateRow[]>;
-  /** The space's expenses dated `from`…`to`, transfers, hidden and merged rows left out. */
-  expenses(householdId: string, from: string, to: string): Promise<readonly DatedExpense[]>;
+  /** The space's expenses dated `from`…`to`, transfers (a one-sided one proposed too), hidden and merged rows left out. */
+  expenses(householdId: string, from: string, to: string): Promise<readonly CandidateRow[]>;
 }
 
 export interface LockedReleaseReads {
@@ -51,31 +51,40 @@ export interface ReleaseDeps {
   readonly convert: (amounts: readonly DatedExpense[]) => Promise<readonly (Money | null)[]>;
   /** The transactions that pay a charge of a confirmed regular payment. */
   readonly regularPaid: (householdId: string) => Promise<ReadonlySet<string>>;
-  /** The sides of the transfers proposed and not yet confirmed. */
-  readonly proposedSides: (householdId: string) => Promise<ReadonlySet<string>>;
+  /** Of `ids`, the sides of the transfers proposed and not yet confirmed; one that cannot be told counts as a side. */
+  readonly proposedSides: (householdId: string, ids: readonly string[]) => Promise<ReadonlySet<string>>;
 }
 
 const daysBefore = (date: string, days: number): string =>
   new Date(Date.parse(`${date}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
 
-/** The candidates the money lets go: not large (and there is a usual one), or a regular payment's charge. */
+/**
+ * The candidates that may go as far as the money says: no side of a proposed transfer, and not large (and there is a
+ * usual one) or a regular payment's charge.
+ */
 async function affordable(
   deps: ReleaseDeps,
   householdId: string,
   candidates: readonly CandidateRow[],
 ): Promise<readonly CandidateRow[]> {
   const today = await deps.today(householdId);
-  const sample = await deps.read(householdId, (reads) =>
+  const inWindow = await deps.read(householdId, (reads) =>
     reads.expenses(householdId, daysBefore(today, USUAL_WINDOW_DAYS - 1), today),
   );
-  const converted = await deps.convert([...sample, ...candidates]);
+  // An unconfirmed transfer is no expense to compare with. A capped read answers every id: nothing leaves then.
+  const proposed = await deps.proposedSides(householdId, [
+    ...new Set([...inWindow, ...candidates].map((row) => row.id)),
+  ]);
+  const sample = inWindow.filter((row) => !proposed.has(row.id));
+  const free = candidates.filter((row) => !proposed.has(row.id));
+  const converted = await deps.convert([...sample, ...free]);
   const size = (value: Money): Decimal => value.amount.abs();
   const usual: UsualExpense | null = usualExpense(
     converted.slice(0, sample.length).flatMap((value) => (value === null ? [] : [size(value)])),
   );
   const asked = new Set<string>();
   const known: CandidateRow[] = [];
-  candidates.forEach((candidate, i) => {
+  free.forEach((candidate, i) => {
     const value = converted[sample.length + i] ?? null;
     // A row without a rate is asked about, a regular payment's too.
     if (value === null) return;
@@ -102,9 +111,7 @@ export async function releaseFromQueue(
   if (candidates.length === 0) return none;
   const cheap = await affordable(deps, householdId, candidates);
   if (cheap.length === 0) return none;
-  const proposed = await deps.proposedSides(householdId);
-  const asRead = new Map(cheap.filter((c) => !proposed.has(c.id)).map((c) => [c.id, c]));
-  if (asRead.size === 0) return none;
+  const asRead = new Map(cheap.map((c) => [c.id, c]));
 
   return deps.inTx(householdId, async (tx, reads) => {
     const locked = [];

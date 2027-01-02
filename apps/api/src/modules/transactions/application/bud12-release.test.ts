@@ -80,6 +80,12 @@ describe("BUD-12@PoC: «велика витрата» and the usual one", () => 
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
+const expense = (n: number, amount: string) => ({
+  id: ID(n),
+  amount: Money.of(amount, "EUR"),
+  date: "2026-12-01",
+});
+
 /** Fakes of the ports: a sample of 25 expenses of 50 EUR; «XXX» has no rate; 2 XXX of `UAH` are 1 EUR. */
 function world(rows: StoredTransaction[], over: Partial<ReleaseDeps> = {}) {
   const counts = { samples: 0, conversions: 0 };
@@ -91,7 +97,7 @@ function world(rows: StoredTransaction[], over: Partial<ReleaseDeps> = {}) {
         candidates: async () => [...store.values()].filter((r) => r.review === "queued"),
         expenses: async () => {
           counts.samples++;
-          return Array.from({ length: 25 }, () => ({ amount: Money.of("-50", "EUR"), date: "2026-12-01" }));
+          return Array.from({ length: 25 }, (_, i) => expense(1000 + i, "-50"));
         },
       }),
     inTx: (_h, run) =>
@@ -146,6 +152,17 @@ describe("BUD-12@PoC: taking rows out of the queue", () => {
     expect(out.released).toHaveLength(24);
     expect(out.released).not.toContain(ID(1));
     expect(counts).toEqual({ samples: 1, conversions: 1 });
+  });
+
+  it("BUD-12@PoC FR 17: a side of a proposed transfer is not part of the usual expense", async () => {
+    const transfers = Array.from({ length: 6 }, (_, i) => expense(2000 + i, "-2000"));
+    const sample = [...Array.from({ length: 25 }, (_, i) => expense(1000 + i, "-50")), ...transfers];
+    const rows = [row({ amount: Money.of("-1000", "EUR") })];
+    const { release } = world(rows, {
+      read: (_h, run) => run({ candidates: async () => rows, expenses: async () => sample }),
+      proposedSides: async (_h, ids) => new Set(transfers.map((t) => t.id).filter((id) => ids.includes(id))),
+    });
+    expect((await release()).released).toEqual([]);
   });
 
   it("BUD-12@PoC AC21: a second run finds nothing; a released row has no review state and one audit hand-off", async () => {

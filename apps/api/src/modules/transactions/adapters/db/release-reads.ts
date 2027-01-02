@@ -1,17 +1,12 @@
 import { Money } from "@willowsum/domain-kernel";
 import type { ModuleQueryRunner } from "../../../../platform/db/module-db.ts";
-import type {
-  CandidateRow,
-  DatedExpense,
-  LockedReleaseReads,
-  ReleaseReads,
-} from "../../application/release.ts";
+import type { CandidateRow, LockedReleaseReads, ReleaseReads } from "../../application/release.ts";
 import { HAND_OFF_JOB } from "../queue/job.ts";
 import { possibleDuplicateIds } from "./store.ts";
 
 type Row = { id: string; amount: string; currency: string; date: string };
 
-const expense = (r: Row): DatedExpense => ({ amount: Money.of(r.amount, r.currency), date: r.date });
+const withId = (r: Row): CandidateRow => ({ id: r.id, amount: Money.of(r.amount, r.currency), date: r.date });
 
 /** BUD-12 (owner, 2027-01-01): what the release of rows from «До розбору» reads of the space's transactions. */
 export function releaseReads(q: ModuleQueryRunner): ReleaseReads {
@@ -23,17 +18,17 @@ export function releaseReads(q: ModuleQueryRunner): ReleaseReads {
             AND rolled_back_at IS NULL`,
         [householdId, ids],
       );
-      return rows.map((r) => ({ id: r.id, ...expense(r) }));
+      return rows.map(withId);
     },
     async expenses(householdId, from, to) {
       const { rows } = await q.query<Row>(
         `SELECT id, amount::text AS amount, currency, occurred_on::text AS date FROM transactions
           WHERE household_id = $1 AND occurred_on BETWEEN $2::date AND $3::date AND amount < 0
             AND NOT hidden AND merged_into IS NULL AND rolled_back_at IS NULL AND transfer_id IS NULL
-            AND one_sided IS DISTINCT FROM 'marked' AND bank_status IS DISTINCT FROM 'failed'`,
+            AND (one_sided IS NULL OR one_sided = 'dismissed') AND bank_status IS DISTINCT FROM 'failed'`,
         [householdId, from, to],
       );
-      return rows.map(expense);
+      return rows.map(withId);
     },
   };
 }

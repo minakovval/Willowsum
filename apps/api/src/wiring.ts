@@ -884,7 +884,7 @@ function reviewRelease(databases: Pick<ModuleDatabases, "for">, audit: AuditLog)
         )
       ).items.map((item) => (item.kind === "rate-unavailable" ? null : item.value)),
     regularPaid: (householdId) => regular.paid(householdId),
-    proposedSides: (householdId) => proposals.pendingSides(householdId),
+    proposedSides: (householdId, ids) => proposals.possibleSides(householdId, ids),
     duplicateWindowDays: DUPLICATE_WINDOW_DAYS,
   });
 }
