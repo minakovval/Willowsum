@@ -306,13 +306,9 @@
   min-width: 0;
 }
 
-/* Inside the row the options have no frames of their own: a thin line parts them. */
+/* Inside the row the options have no frames of their own: the space parts them. */
 .pairs-choices.pair-candidates {
-  gap: 0;
-}
-
-.pairs-choice + .pairs-choice {
-  border-block-start: 1px solid var(--ws-line);
+  gap: var(--ws-space-3);
 }
 
 /* Under the text of its option, beyond the radio. */
@@ -367,9 +363,9 @@
   gap: var(--ws-space-2) var(--ws-space-3);
 }
 
-/* «Вибрати всі» stands over the checkboxes of the rows: the card's line and the cell's padding. */
+/* «Вибрати всі» stands over the checkboxes of the rows: the cell's padding. */
 .pairs-select > :first-child {
-  margin-inline-start: calc(var(--ws-space-3) + 1px);
+  margin-inline-start: var(--ws-space-3);
 }
 
 .pairs-selection {
