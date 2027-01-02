@@ -503,7 +503,7 @@ describe("IMP-19@main-flows AC1 — a large file lists only the rows with questi
     const { client } = api(server);
     renderAt(at(), client);
     expect(await screen.findByRole("note")).toBeTruthy();
-    expect(plain(screen.getByRole("note").textContent)).toContain("Великий файл (100 000 рядків)");
+    expect(plain(screen.getByRole("note").textContent)).toContain("Великий файл (рядків: 100 000)");
     expect(screen.queryByRole("radio", { name: "Усі рядки" })).toBeNull();
     expect(screen.queryByRole("combobox", { name: "Показати" })).toBeNull();
     await waitFor(() => expect(asked.length).toBeGreaterThan(0));
@@ -610,7 +610,7 @@ describe("IMP-08@poc FR 7, AC4 — one-click readings with «чому так»",
     await screen.findByText("Суму «1.234» можна прочитати двома способами.");
     expect(plain(screen.getByText(/Це 1,234 або 1 234\./).textContent)).toContain("Це 1,234 або 1 234.");
     fireEvent.click(screen.getByText("Чому так"));
-    expect(screen.getByText(/У 7 клітинок сума записана без дробової частини/)).toBeTruthy();
+    expect(screen.getByText(/Клітинки, де сума записана без дробової частини: 7/)).toBeTruthy();
     fireEvent.click(named("Це 1 234"));
     await waitFor(() => expect(screen.getByText("Питань немає")).toBeTruthy());
     expect(decisionsOf(calls)).toEqual([

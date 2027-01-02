@@ -369,7 +369,7 @@ describe("IMP-08@main-flows FR 12 — the heading and the summary", () => {
     });
     show(client);
     expect(
-      await screen.findByRole("heading", { level: 2, name: /^3\s+питання перед записом$/ }),
+      await screen.findByRole("heading", { level: 2, name: /^3\s+питання перед застосуванням$/ }),
     ).toBeTruthy();
     expect(plain(screen.getByText(/прочитано без сумнівів/).textContent)).toMatch(/2\s?828\s+рядків/);
   });
@@ -825,7 +825,7 @@ describe("IMP-08@main-flows FR 19 — states and languages", () => {
     const { client } = api({ rows: 200, dateOrder: true });
     show(client, "en");
     expect(
-      await screen.findByRole("heading", { level: 2, name: /^1\s+question before writing$/ }),
+      await screen.findByRole("heading", { level: 2, name: /^1\s+question before applying$/ }),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: /Open file/ })).toBeTruthy();
     expect(screen.getByText("Apply")).toBeTruthy();

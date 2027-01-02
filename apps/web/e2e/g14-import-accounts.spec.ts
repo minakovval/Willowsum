@@ -738,7 +738,9 @@ test.describe("files of one account", () => {
     await open(page, ELEVEN, "proven", [], [span("2021-03-12", "2021-05-04")]);
     await expect(rowsOf(page)).toHaveCount(1);
     await expect(page.getByText("Один рахунок · 11 файлів · 2017–2026")).toBeVisible();
-    await expect(page.getByText(/Немає операцій за .*2021.*: жоден файл не покриває ці дні\./)).toBeVisible();
+    await expect(
+      page.getByText(/Немає транзакцій за .*2021.*: жоден файл не покриває ці дні\./),
+    ).toBeVisible();
     await expect(page.getByText("Буде створено рахунків: 1")).toBeVisible();
     expect(await noSideways(page)).toBe(0);
     await exact(page, "joined-11-files");
@@ -825,7 +827,7 @@ test.describe("the offered account", () => {
       ["qx7_2025-11.csv", "qx8_2025-12.csv"],
     );
     await expect(page.getByText(/^Це\sваш\sрахунок/)).toHaveCount(2);
-    await expect(page.getByText(/18\sз\s20\sперевірених\sоперацій\sуже\sє\sв\sньому/)).toBeVisible();
+    await expect(page.getByText(/18\sз\s20\sперевірених\sтранзакцій\sуже\sє\sв\sньому/)).toBeVisible();
     await expect(page.getByRole("button", { name: /^Обрати цей рахунок/ })).toHaveCount(0);
     expect(await noSideways(page)).toBe(0);
     await page.screenshot({ path: shot("proposal-sure"), fullPage: true });

@@ -244,7 +244,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("CMP-03@poc: the role of a column is the shared select", () => {
   it("CMP-03@poc AC4: the long list of roles is the «з пошуком» variant, never the native one", async () => {
     await open(api().client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     const button = screen.getByRole("button", { name: /^Роль колонки A / });
     expect(button.className).toContain("ws-select-trigger");
     expect(document.querySelector(".imr-grid select")).toBeNull();
@@ -263,7 +263,7 @@ describe("IMP-09@poc FR 2, FR 12, AC9 — the raw table as a grid", () => {
     const { client, calls } = api();
     await open(client);
     await screen.findByRole("table", { name: "" }).catch(() => undefined);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     const get = calls.find((c) => c.method === "GET" && c.path === `${BASE}/review/table`)!;
     expect(get).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Наступні рядки" }));
@@ -274,7 +274,7 @@ describe("IMP-09@poc FR 2, FR 12, AC9 — the raw table as a grid", () => {
   it("IMP-09@poc AC9: an XLSX of two sheets is a grid with column letters, row numbers, the header row, the sheet choice, the caption «показано 50 з 312 рядків», a role list above each column and the result under the settings", async () => {
     const { client } = api();
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     const grid = screen.getByRole("region", { name: "Таблиця файлу" });
     for (const letter of ["A", "B", "C", "D", "E"])
       expect(within(grid).getByRole("columnheader", { name: letter })).toBeTruthy();
@@ -308,14 +308,14 @@ describe("IMP-09@poc FR 2, FR 12, AC9 — the raw table as a grid", () => {
     expect(screen.queryByText(/Дата;Опис;Сума/)).toBeNull();
     pick("C", "amount");
     await waitFor(() => expect(lastRows(calls).columns).toEqual([{ column: 3, role: "amount" }]));
-    await screen.findByText("186 рядків розпізнано");
+    await screen.findByText("Розпізнано рядків: 186");
   });
 
   it("IMP-09@poc EC1: a text file has no server window — the table comes from the original in the browser", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(new TextEncoder().encode("a,b\n1,2\n")));
     const { client, calls } = api({ format: "csv" });
     await open(client);
-    await screen.findByText("Показано 2 з 2 рядків");
+    await screen.findByText("Показано рядків: 2 із 2");
     expect(calls.some((c) => c.path === `${BASE}/review/table`)).toBe(false);
     expect(calls.some((c) => c.path === `${BASE}/link`)).toBe(true);
   });
@@ -332,7 +332,7 @@ describe("IMP-09@poc FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
   it("IMP-09@poc FR 3: each column has a role list of the roles (IMP-15 G2: with «Рахунок»; IMP-09@main-flows FR 2: also the person's own ones; FR 3: and the bank statement's); an ignored column is grey and still says «Ігнорувати» (BUD-11@poc EC4)", async () => {
     const { client } = api();
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     const labels = roleOptions("A");
     expect(labels).toEqual([
       "Оберіть роль",
@@ -344,7 +344,7 @@ describe("IMP-09@poc FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
       "Залишок",
       "Валюта",
       "Опис",
-      "Контрагент",
+      "Отримувач / платник",
       "Референс",
       "Статус",
       "Комісія",
@@ -379,7 +379,7 @@ describe("IMP-09@poc FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
       },
     });
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     pick("D", "amount");
     await screen.findByText(/5\s?140,00/);
     pick("D", "balance");
@@ -394,7 +394,7 @@ describe("IMP-09@poc FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
   it("IMP-09@poc FR 4: a row is marked as the header, the start of the table or a totals row", async () => {
     const { client, calls } = api();
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     pick("C", "amount");
     const mark = screen.getByRole("group", { name: "Позначити рядок" });
     expect(isOff(within(mark).getByRole("button", { name: "Це заголовок" }))).toBe(true);
@@ -409,7 +409,7 @@ describe("IMP-09@poc FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
   it("IMP-09@poc AC2: marking row 7 as the header sets the header row, and the rows above it are skipped", async () => {
     const { client, calls } = api();
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     pick("C", "amount");
     fireEvent.click(screen.getByRole("radio", { name: "Позначити рядок 7" }));
     fireEvent.click(screen.getByRole("button", { name: "Це заголовок" }));
@@ -465,7 +465,7 @@ describe("IMP-09@poc FR 5, AC3 — the panels", () => {
   it("IMP-09@poc FR 5: the panels «Файл», «Дати й числа» and «Знак» change the recipe", async () => {
     const { client, calls } = api();
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     pick("A", "date");
     pick("C", "amount");
     for (const name of ["Файл", "Дати й числа", "Знак"])
@@ -501,11 +501,15 @@ describe("IMP-09@poc FR 5, AC3 — the panels", () => {
       },
     });
     await open(client);
-    await screen.findByText(/Показано 5 з 312 рядків/);
+    await screen.findByText(/Показано рядків: 5 із 312/);
     pick("A", "date");
     fireEvent.change(screen.getByRole("textbox", { name: "Рядок заголовка" }), { target: { value: "1" } });
-    expect(await screen.findByRole("radio", { name: /день-місяць-рік\s·\s4\sз\s4\sвалідних/ })).toBeTruthy();
-    expect(screen.getByRole("radio", { name: /місяць-день-рік\s·\s2\sз\s4\sвалідних/ })).toBeTruthy();
+    expect(
+      await screen.findByRole("radio", { name: /день-місяць-рік\s·\sПравильні\sрядки:\s4\sз\s4/ }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("radio", { name: /місяць-день-рік\s·\sПравильні\sрядки:\s2\sз\s4/ }),
+    ).toBeTruthy();
   });
 });
 
@@ -523,7 +527,7 @@ describe("IMP-09@poc FR 6, FR 10 — the live preview and the errors", () => {
   it("IMP-09@poc FR 6: every change of a rule shows how the rows are read — state, date, amount, currency and description", async () => {
     const { client, calls } = api();
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     expect(screen.getByText("Ролей колонок ще немає")).toBeTruthy();
     pick("A", "date");
     const table = await screen.findByRole("region", { name: "Результат за рядками" });
@@ -531,7 +535,7 @@ describe("IMP-09@poc FR 6, FR 10 — the live preview and the errors", () => {
       expect(within(table).getByRole("columnheader", { name: h })).toBeTruthy();
     expect(within(table).getByText("Гаразд")).toBeTruthy();
     expect(within(table).getByText("Перегляд")).toBeTruthy();
-    expect(screen.getByText("186 рядків розпізнано")).toBeTruthy();
+    expect(screen.getByText("Розпізнано рядків: 186")).toBeTruthy();
     const before = posts(calls, "reparse/rows").length;
     pick("B", "description");
     await waitFor(() => expect(posts(calls, "reparse/rows").length).toBeGreaterThan(before));
@@ -555,11 +559,11 @@ describe("IMP-09@poc FR 6, FR 10 — the live preview and the errors", () => {
       rows: () => (++n === 1 ? problem(500, "INTERNAL") : { status: 200, body: liveBody() }),
     });
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     pick("A", "date");
     expect(await screen.findByText("Не вдалося показати результат.")).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: "Спробувати ще раз" }).at(-1)!);
-    expect(await screen.findByText("186 рядків розпізнано")).toBeTruthy();
+    expect(await screen.findByText("Розпізнано рядків: 186")).toBeTruthy();
   });
 
   it("IMP-09@poc FR 10: a refused recipe shows localized texts by code, the field is marked and the path is named", async () => {
@@ -579,10 +583,12 @@ describe("IMP-09@poc FR 6, FR 10 — the live preview and the errors", () => {
       },
     });
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     pick("A", "date");
     const alert = await screen.findByRole("alert");
-    expect(within(alert).getByText(/Недопустиме значення\. Поле: file\.skipRows\./)).toBeTruthy();
+    expect(
+      within(alert).getByText(/Таке значення не підходить\. Виберіть інше\. Поле: file\.skipRows\./),
+    ).toBeTruthy();
     expect(within(alert).getByText(/Для колонки вже є роль\./)).toBeTruthy();
     expect(role("A").getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByRole("textbox", { name: /Пропустити рядків/ }).getAttribute("aria-invalid")).toBe(
@@ -598,7 +604,7 @@ describe("IMP-09@poc FR 7, AC4, EC3 — the check on the whole file", () => {
   const ready = async (o: Over = {}) => {
     const a = api(o);
     await open(a.client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     pick("C", "amount");
     return a;
   };
@@ -655,7 +661,7 @@ describe("IMP-09@poc FR 8, AC7, AC8 — «Зберегти як шаблон»: 
   it("IMP-09@poc AC8: the Owner sees both scopes, «рахунок» and «простір»", async () => {
     const { client } = api();
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     fireEvent.click(screen.getByRole("button", { name: "Зберегти як шаблон" }));
     const dialog = await screen.findByRole("dialog", { name: "Зберегти як шаблон" });
     expect(within(dialog).getByRole("radio", { name: "Рахунок" })).toBeTruthy();
@@ -665,7 +671,7 @@ describe("IMP-09@poc FR 8, AC7, AC8 — «Зберегти як шаблон»: 
   it("IMP-09@poc FR 8, guide 6.2: the switch «Рахунок / Простір» has a visible label", async () => {
     const { client } = api();
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     fireEvent.click(screen.getByRole("button", { name: "Зберегти як шаблон" }));
     const dialog = await screen.findByRole("dialog", { name: "Зберегти як шаблон" });
     const label = within(dialog).getByText("Область шаблону");
@@ -676,7 +682,7 @@ describe("IMP-09@poc FR 8, AC7, AC8 — «Зберегти як шаблон»: 
     const user = userEvent.setup();
     const { client, calls } = api();
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     // the role list: focused, opened, searched and chosen by the keys alone
     role("C").focus();
     expect(document.activeElement).toBe(role("C"));
@@ -721,7 +727,7 @@ describe("IMP-09@poc FR 8, AC7, AC8 — «Зберегти як шаблон»: 
     const signature = { version: 1, columns: 3, header: ["дата", "рух коштів", "опис"], labels: ["рахунок"] };
     const { client, calls } = api({ fileFormat: { fingerprint: `fp1:${"a".repeat(64)}`, signature } });
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     pick("C", "amount");
     fireEvent.click(screen.getByRole("button", { name: "Зберегти як шаблон" }));
     const dialog = await screen.findByRole("dialog", { name: "Зберегти як шаблон" });
@@ -744,7 +750,7 @@ describe("IMP-09@poc FR 8, AC7, AC8 — «Зберегти як шаблон»: 
     for (const fileFormat of [null, undefined]) {
       const { client, calls } = api(fileFormat === undefined ? {} : { fileFormat });
       await open(client);
-      await screen.findByText("Показано 50 з 312 рядків");
+      await screen.findByText("Показано рядків: 50 із 312");
       fireEvent.click(screen.getByRole("button", { name: "Зберегти як шаблон" }));
       const dialog = await screen.findByRole("dialog", { name: "Зберегти як шаблон" });
       fireEvent.change(within(dialog).getByRole("textbox", { name: /Назва шаблону/ }), {
@@ -761,7 +767,7 @@ describe("IMP-09@poc FR 8, AC7, AC8 — «Зберегти як шаблон»: 
   it("IMP-09@poc FR 8: an empty name is refused before any request", async () => {
     const { client, calls } = api();
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     pick("C", "amount");
     fireEvent.click(screen.getByRole("button", { name: "Зберегти як шаблон" }));
     const dialog = await screen.findByRole("dialog", { name: "Зберегти як шаблон" });
@@ -773,7 +779,7 @@ describe("IMP-09@poc FR 8, AC7, AC8 — «Зберегти як шаблон»: 
   it("IMP-09@poc FR 8: the scope «простір» saves without an account", async () => {
     const { client, calls } = api();
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     pick("C", "amount");
     fireEvent.click(screen.getByRole("button", { name: "Зберегти як шаблон" }));
     const dialog = await screen.findByRole("dialog", { name: "Зберегти як шаблон" });
@@ -791,7 +797,7 @@ describe("IMP-09@poc FR 8, AC7, AC8 — «Зберегти як шаблон»: 
   it("IMP-09@poc FR 8 error: a refused save shows the error and keeps the dialog", async () => {
     const { client } = api({ save: problem(409, "CONFLICT") });
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     pick("C", "amount");
     fireEvent.click(screen.getByRole("button", { name: "Зберегти як шаблон" }));
     const dialog = await screen.findByRole("dialog", { name: "Зберегти як шаблон" });
@@ -807,8 +813,8 @@ describe("IMP-09@poc FR 9, AC6 — «Формат змінився»", () => {
   it("IMP-09@poc AC6: a file with another format than its template shows «Формат змінився» before anything is applied, and the check asks for the review", async () => {
     const { client, calls } = api({ recipeFormat: "changed" });
     await open(client);
-    expect(await screen.findByText("Формат змінився.")).toBeTruthy();
-    await screen.findByText("Показано 50 з 312 рядків");
+    expect(await screen.findByText("Формат змінився")).toBeTruthy();
+    await screen.findByText("Показано рядків: 50 із 312");
     // The editor opens with the template's rules (read once from the import-recipes route).
     expect(calls.some((c) => c.method === "GET" && c.path === `/v1/import/recipes/${TPL}`)).toBe(true);
     expect(roleValue("A")).toBe("date");
@@ -824,8 +830,8 @@ describe("IMP-09@poc FR 9, AC6 — «Формат змінився»", () => {
   it("IMP-09@poc FR 9: a file in the format of its template has no warning", async () => {
     const { client } = api({ recipeFormat: "match" });
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
-    expect(screen.queryByText("Формат змінився.")).toBeNull();
+    await screen.findByText("Показано рядків: 50 із 312");
+    expect(screen.queryByText("Формат змінився")).toBeNull();
   });
 });
 
@@ -833,7 +839,7 @@ describe("IMP-09@poc FR 11, AC7 — keyboard and accessible names", () => {
   it("IMP-09@poc FR 11: every control is a native, focusable element with an accessible name; Esc clears the picked row", async () => {
     const { client } = api();
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     const controls = [
       ...document.querySelectorAll<HTMLElement>(".imr button, .imr select, .imr input"),
     ].filter((el) => !el.closest(".ws-stepper"));
@@ -895,7 +901,7 @@ describe("UX-09@poc AC6 — «×» of the import wizard with unsaved changes on 
   const edited = async (o: Over = {}) => {
     const a = api(o);
     await open(a.client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     pick("C", "amount");
     return a;
   };
@@ -970,7 +976,7 @@ describe("UX-09@poc AC6 — «×» of the import wizard with unsaved changes on 
   it("UX-09@poc AC6: with no unsaved change on the step «×» closes the wizard at once, without the dialog", async () => {
     const { client } = api();
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     close();
     await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
     expect(screen.queryByRole("alertdialog", { name: "Зберегти зміни?" })).toBeNull();
@@ -979,7 +985,7 @@ describe("UX-09@poc AC6 — «×» of the import wizard with unsaved changes on 
   it("UX-09@poc AC6: a rule changed and changed back is not unsaved — «×» closes at once", async () => {
     const { client } = api();
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     const before = roleValue("C");
     pick("C", "amount");
     pick("C", before!);
@@ -997,7 +1003,7 @@ describe("UX-09@poc AC6 — «×» of the import wizard with unsaved changes on 
         </AuthApiProvider>
       </I18nProvider>,
     );
-    await screen.findByText("Showing 50 of 312 rows");
+    await screen.findByText("Rows shown: 50 of 312");
     fireEvent.click(screen.getByRole("button", { name: /^Role of column C / }));
     fireEvent.click(screen.getByRole("option", { name: "Amount" }));
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -1012,7 +1018,7 @@ describe("CMP-19@poc — banners of the rule editor use Banner", () => {
   it("CMP-19@poc AC3: «Формат змінився» is a polite warning Banner with the «!» marker, the heading and the text", async () => {
     const { client } = api({ recipeFormat: "changed" });
     await open(client);
-    const banner = (await screen.findByText("Формат змінився.")).closest(".ws-banner")!;
+    const banner = (await screen.findByText("Формат змінився")).closest(".ws-banner")!;
     expect(banner.getAttribute("role")).toBe("status");
     expect(banner.getAttribute("data-tone")).toBe("warning");
     expect(banner.querySelector(".ws-banner-marker")).not.toBeNull();
@@ -1033,7 +1039,7 @@ describe("CMP-19@poc — banners of the rule editor use Banner", () => {
       },
     });
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     pick("A", "date");
     const alert = await screen.findByRole("alert");
     expect(alert.classList.contains("ws-banner")).toBe(true);
@@ -1046,7 +1052,7 @@ describe("IMP-09@main-flows FR 2, AC1 — the role list and the account in the l
   it("IMP-09@main-flows FR 2: the role list has category, subcategory, transfer flag, note and tags, and a chosen one goes into the recipe as the server's role code", async () => {
     const { client, calls } = api();
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     const labels = roleOptions("B");
     for (const l of ["Категорія", "Підкатегорія", "Позначка переказу", "Нотатка", "Теги"])
       expect(labels).toContain(l);
@@ -1078,7 +1084,7 @@ describe("IMP-09@main-flows FR 2, AC1 — the role list and the account in the l
       },
     });
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     await screen.findByText("SILPO 2");
     expect(screen.queryByRole("columnheader", { name: "Рахунок" })).toBeNull();
     pick("E", "account");
@@ -1179,7 +1185,7 @@ describe("IMP-06@main-flows FR 1 — the roles the engine detected are shown, an
   it("IMP-06@main-flows FR 1: with no choice of the person every column shows the role the system detected, in plain words, and who chose it", async () => {
     const { client } = api({ rows: { status: 200, body: liveBody({ columns: READ }) } });
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     await waitFor(() => expect(roleValue("A")).toBe("date"));
     expect(roleValue("B")).toBe("description");
     expect(roleValue("C")).toBe("amount");
@@ -1318,7 +1324,7 @@ describe("IMP-09@main-flows FR 2 — the reading block shows the person's own ro
       }),
     });
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     const block = await screen.findByRole("region", { name: /Як система прочитала колонки/ });
     await within(block).findByText("Опис");
     pick("B", "note");
@@ -1436,7 +1442,7 @@ describe("ENG-06@engine FR 8 — the columns of a file the new engine read", () 
   it("ENG-06@engine FR 8: a file read the old way asks for no reading", async () => {
     const { client, calls } = api();
     await open(client);
-    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("Показано рядків: 50 із 312");
     expect(calls.filter((c) => c.path === `${BASE}/reading`)).toEqual([]);
   });
 });

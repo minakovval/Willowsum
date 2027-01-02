@@ -57,7 +57,7 @@ test("FLW-10@poc AC2: rows with errors are shown at the review step and the erro
     await answerQuestions(page);
     await page.getByRole("button", { name: "Застосувати", exact: true }).click();
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/result$/, { timeout: 25_000 });
-    await expect(page.getByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` })).toBeVisible({
+    await expect(page.getByRole("heading", { name: `Застосовано · Ваші дані в ${BRAND_NAME}` })).toBeVisible({
       timeout: 25_000,
     });
     const errors = page.getByRole("region", { name: "Файли помилок" });

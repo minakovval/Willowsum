@@ -201,7 +201,7 @@ describe("ENG-08@engine: the card", () => {
     );
     const c = await card();
     expect(choices(c)).toHaveLength(1);
-    await title(/^1 питання перед записом$/);
+    await title(/^1 питання перед застосуванням$/);
   });
 
   it("ENG-08@engine FR2: one row in words — date, description, expense or income, money and account — with its ready variants and the file's own cells", async () => {
@@ -433,7 +433,7 @@ describe("ENG-08@engine: the card", () => {
         { remembered: memory.remembered!.map((r) => ({ ...r, ...(checked !== undefined && { checked }) })) },
       );
     };
-    const caption = "не звірено з попередніми операціями";
+    const caption = "не звірено з попередніми транзакціями";
     show(api({ reading: reading(false) }).client);
     let c = await card();
     expect(c.querySelectorAll(".imp-card-filled")).toHaveLength(2);
@@ -505,8 +505,8 @@ describe("ENG-08@engine: the card", () => {
       within(c)
         .getAllByRole("heading", { level: 4 })
         .map((h) => h.textContent),
-    ).toEqual(["Коли була операція?", "Який це рік?"]);
-    await title(/^2 питання перед записом$/);
+    ).toEqual(["Коли була транзакція?", "Який це рік?"]);
+    await title(/^2 питання перед застосуванням$/);
   });
 
   it("ENG-08@engine: edge case 6 — no one row serves both fields — the variants show two rows, each for its own", async () => {
@@ -603,7 +603,7 @@ describe("ENG-08@engine: rows, sums and fields of the same name", () => {
     show(client);
     const c = await card();
     // Two fields of one heading are told apart by their number.
-    for (const n of [1, 2]) within(c).getByRole("button", { name: `Змінити: Чи пройшла операція? (${n})` });
+    for (const n of [1, 2]) within(c).getByRole("button", { name: `Змінити: Чи пройшла транзакція? (${n})` });
     await waitFor(() => expect(fileRows(c)).toContain("04.04.2024 · Market · 1.234"));
     await user.click(within(c).getByRole("button", { name: "Підтвердити" }));
     await waitFor(() =>
@@ -640,7 +640,7 @@ describe("ENG-08@engine: rows, sums and fields of the same name", () => {
     );
     show(client);
     await card();
-    await title(/^1 питання перед записом$/);
+    await title(/^1 питання перед застосуванням$/);
     expect(document.querySelectorAll("section.imp-q")).toHaveLength(1);
   });
 
@@ -685,7 +685,7 @@ describe("IMP-05@engine, IMP-08@engine: the questions of the card", () => {
     show(client);
     const c = await card();
     expect(choices(c)[0]!.map((x) => /витрата (.+?) €/.exec(x)![1])).toEqual(["1,234", "1 234,00"]);
-    await title(/^1 питання перед записом$/);
+    await title(/^1 питання перед застосуванням$/);
     await user.click(within(c).getByRole("button", { name: /234,00/ }));
     await waitFor(() => expect(answers(calls)).toEqual([{ parseId: PARSE, set: variants[1]!.answers }]));
   });
@@ -708,7 +708,7 @@ describe("IMP-05@engine, IMP-08@engine: the questions of the card", () => {
     show(api({ reading: readingOf([{ field: "direction", variants }]), errors: 3 }).client);
     const c = await card();
     expect(choices(c)[0]).toEqual(["Витрата 12,50 €", "Надходження 12,50 €"]);
-    await title(/^1 питання перед записом$/);
+    await title(/^1 питання перед застосуванням$/);
     expect(screen.queryByRole("button", { name: "Пропустити ці рядки" })).toBeNull();
   });
 
@@ -775,7 +775,7 @@ describe("ENG-08@engine: the states and the ways out", () => {
     const { client, calls } = api({ reading: joint(), answer: () => problem(500, "INTERNAL") });
     show(client);
     await user.click(within(await card()).getAllByRole("button", { name: /Netflix/ })[1]!);
-    await screen.findByText("Відповідь не збережено: сервер не зміг її прийняти.");
+    await screen.findByText("Відповідь не збережено. Спробуйте ще раз.");
     expect(choices(await card())[0]).toHaveLength(4);
     await user.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
     await waitFor(() => expect(answers(calls)).toHaveLength(2));
@@ -857,7 +857,7 @@ describe("ENG-08@engine: the states and the ways out", () => {
       ).client,
     );
     await card();
-    await title(/^1 питання перед записом$/);
+    await title(/^1 питання перед застосуванням$/);
     expect(screen.queryByRole("button", { name: /Пропустити/ })).toBeNull();
   });
 
@@ -1280,7 +1280,7 @@ describe("ENG-09@engine: an answer that stands on the hints of the table (afterH
     const first = api({ reading: reading() });
     show(first.client);
     const c = await card();
-    await userEvent.click(within(c).getByRole("button", { name: "Змінити: Коли була операція?" }));
+    await userEvent.click(within(c).getByRole("button", { name: "Змінити: Коли була транзакція?" }));
     expect(plain(c.textContent)).not.toContain(SAID);
     expect(await confirm(first.calls)).toEqual(AMOUNT);
     cleanup();
@@ -1288,7 +1288,7 @@ describe("ENG-09@engine: an answer that stands on the hints of the table (afterH
     const tapped = api({ reading: reading() });
     show(tapped.client);
     const again = await card();
-    await userEvent.click(within(again).getByRole("button", { name: "Змінити: Коли була операція?" }));
+    await userEvent.click(within(again).getByRole("button", { name: "Змінити: Коли була транзакція?" }));
     await userEvent.click(within(within(again).getByRole("group")).getAllByRole("button")[0]!);
     await waitFor(() =>
       expect(answers(tapped.calls)).toEqual([{ parseId: PARSE, set: fieldD("dmy").answers }]),
@@ -1300,7 +1300,7 @@ describe("ENG-09@engine: an answer that stands on the hints of the table (afterH
     const c = await card();
     await userEvent.click(within(c).getByRole("button", { name: "Підтвердити" }));
     await within(c).findByRole("button", { name: "Спробувати ще раз" });
-    await userEvent.click(within(c).getByRole("button", { name: "Змінити: Коли була операція?" }));
+    await userEvent.click(within(c).getByRole("button", { name: "Змінити: Коли була транзакція?" }));
     expect(within(c).queryByRole("button", { name: "Спробувати ще раз" })).toBeNull();
   });
 

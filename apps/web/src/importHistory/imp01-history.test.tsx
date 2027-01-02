@@ -155,7 +155,7 @@ describe("IMP-01@poc FR 9 — the record of a batch in the history", () => {
     expect(within(detail).getByText("Завершено")).toBeTruthy();
     expect(within(detail).getByText("Профілі банків, набір 7")).toBeTruthy();
     expect(within(detail).getByText("Шаблон «Raiffeisen · виписка XLSX», версія 3")).toBeTruthy();
-    expect(within(detail).getAllByText("Рушій розпізнавання 2")).toHaveLength(2);
+    expect(within(detail).getAllByText("Версія розпізнавання 2")).toHaveLength(2);
     expect(within(detail).getByRole("button", { name: "Оригінал mono_zhovten.csv" })).toBeTruthy();
     expect(within(detail).getByRole("button", { name: "Оригінал raiffeisen_q3.xlsx" })).toBeTruthy();
     fireEvent.click(toggle);

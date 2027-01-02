@@ -529,7 +529,7 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     await applyUah();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(loadError()).toBeTruthy());
-    expect(screen.queryByText(/не вдалося зберегти вибір/)).toBeNull();
+    expect(screen.queryByText(/Не вдалося зберегти вибір/)).toBeNull();
   });
 
   it("IMP-08@main-flows FR 6: «Рахунки» entered while a file is still read waits for it, with no error", async () => {
@@ -571,7 +571,7 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     choose(dialog, "UAH");
     await dialog.findByText("Зміниться транзакцій: 12 з 240");
     fireEvent.click(dialog.getByRole("button", { name: "Перечитати файл з цим вибором" }));
-    expect(await dialog.findByText("Помилка: не вдалося зберегти вибір. Спробуйте ще раз.")).toBeTruthy();
+    expect(await dialog.findByText("Помилка. Не вдалося зберегти вибір. Спробуйте ще раз.")).toBeTruthy();
     expect(within(rowOf("Подорожі")).getByText("EUR · одна валюта")).toBeTruthy();
   });
 
@@ -670,7 +670,7 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     await ready();
     for (const name of ["Подорожі", "Родинна"]) {
       expect(within(rowOf(name)).queryAllByRole("textbox")).toEqual([]);
-      expect(within(rowOf(name)).getByText("Залишок порахуємо з операцій")).toBeTruthy();
+      expect(within(rowOf(name)).getByText("Залишок порахуємо з транзакцій")).toBeTruthy();
     }
     await waitFor(() => expect(decisions(calls)).toHaveLength(2));
     for (const d of decisions(calls)) expect(d).not.toHaveProperty("balances");
@@ -731,7 +731,7 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     pick("Що зробити з рахунком Подорожі", "create");
     await waitFor(() => expect(decisions(calls).at(-1)).toMatchObject({ account: "t1", action: "create" }));
     expect(rowOf("Подорожі").textContent).toContain("Злоті");
-    expect(within(rowOf("Подорожі")).getByText("Залишок порахуємо з операцій")).toBeTruthy();
+    expect(within(rowOf("Подорожі")).getByText("Залишок порахуємо з транзакцій")).toBeTruthy();
     expect(within(rowOf("Подорожі")).queryByRole("checkbox", { name: /додати ще валюту/ })).toBeNull();
     pick("Що зробити з рахунком Подорожі", "existing");
     pick("Наявний рахунок для Подорожі", ACC);

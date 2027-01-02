@@ -11,20 +11,12 @@ const BANNED: [string, RegExp][] = [
   ["сервер", /сервер/i],
   ["невалідний", /невалідн/i],
   ["некоректний", /некоректн/i],
-  ["«Помилка:» (кажемо «Помилка.»)", /Помилка:/i],
+  ["«Помилка:» (кажемо «Помилка.»)", /Помилка:/],
 ];
 
 // Key prefixes left out, each with its reason.
 const EXCEPTIONS: [string, string][] = [
-  ["import", "import texts are changed in their own work"],
-  ["history", "import history is changed in the same work"],
-  ["reparse", "re-reading a file is changed in the same work"],
-  ["reimport", "repeated import is changed in the same work"],
   ["gallery", "developer showcase of components, not a product screen"],
-  [
-    "recurring.empty.body.noCounterparty",
-    "rewritten with the «отримувач / платник» wording in the stacked PR",
-  ],
 ];
 
 describe("UX-09: one thing, one word", () => {

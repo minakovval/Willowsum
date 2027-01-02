@@ -166,7 +166,9 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     a.unmount();
     renderAt(at, client, { strict: true });
     release({ status: 200, body: applied() });
-    expect(await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: `Застосовано · Ваші дані в ${BRAND_NAME}` }),
+    ).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 
@@ -180,7 +182,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
       [`POST /v1/import/batches/${BATCH}/apply`]: () => gate,
     });
     renderAt(at, client);
-    const bar = await screen.findByRole("progressbar", { name: "Записуємо транзакції" });
+    const bar = await screen.findByRole("progressbar", { name: "Застосовуємо імпорт" });
     expect(bar.getAttribute("aria-valuenow")).toBeNull();
     // FR 14: the earlier steps of the row are shown passed while the batch is written.
     const steps = within(screen.getByRole("list", { name: "Кроки імпорту" }));
@@ -188,12 +190,12 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
       expect(steps.getByRole("button", { name: `${name} — заповнено` })).toBeTruthy();
     expect(screen.queryByText("Рахуємо…")).toBeNull();
     // The sheet's decisions still go first: closing the window now would lose the apply.
-    expect(screen.queryByText("Можна закрити вікно, запис триватиме.")).toBeNull();
+    expect(screen.queryByText("Можна закрити вікно, застосування триватиме.")).toBeNull();
     compare({ status: 200, body: { reimport: false } });
-    expect(await screen.findByText("Можна закрити вікно, запис триватиме.")).toBeTruthy();
+    expect(await screen.findByText("Можна закрити вікно, застосування триватиме.")).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(1);
     release({ status: 200, body: applied() });
-    await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
+    await screen.findByRole("heading", { name: `Застосовано · Ваші дані в ${BRAND_NAME}` });
   });
 
   it("P2 back/forward after the apply: the remount reads the applied batch and sends no second apply", async () => {
@@ -206,7 +208,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
       }),
     });
     const a = renderAt(at, client, { strict: true });
-    await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
+    await screen.findByRole("heading", { name: `Застосовано · Ваші дані в ${BRAND_NAME}` });
     a.unmount();
     renderAt(at, client, { strict: true });
     await screen.findByText(/Імпорт уже застосовано/);
@@ -218,7 +220,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     const gate = new Promise<Reply>((r) => (release = r));
     const { client, calls } = api({ [`POST /v1/import/batches/${BATCH}/rollback`]: () => gate });
     renderAt(at, client);
-    await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
+    await screen.findByRole("heading", { name: `Застосовано · Ваші дані в ${BRAND_NAME}` });
     fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
     let dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Залишити змінені вручну" }));
@@ -245,7 +247,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
       }),
     });
     renderAt(at, client);
-    await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
+    await screen.findByRole("heading", { name: `Застосовано · Ваші дані в ${BRAND_NAME}` });
     expect(screen.queryByRole("button", { name: "Скасувати імпорт" })).toBeNull();
   });
 
@@ -270,7 +272,9 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     await screen.findByRole("heading", { name: "Застосувати імпорт?" });
     expect(posts(calls, "/apply")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Застосувати" }));
-    expect(await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: `Застосовано · Ваші дані в ${BRAND_NAME}` }),
+    ).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 
@@ -291,7 +295,11 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     expect(posts(calls, "/apply")).toHaveLength(0);
     applying = false;
     expect(
-      await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` }, { timeout: 3000 }),
+      await screen.findByRole(
+        "heading",
+        { name: `Застосовано · Ваші дані в ${BRAND_NAME}` },
+        { timeout: 3000 },
+      ),
     ).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(0);
   });
@@ -308,7 +316,9 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     await waitFor(() => expect(posts(calls, "/apply")).toHaveLength(2));
     await screen.findByRole("heading", { name: "Застосовуємо імпорт…" });
     release({ status: 200, body: applied() });
-    expect(await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: `Застосовано · Ваші дані в ${BRAND_NAME}` }),
+    ).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(2);
   });
 
@@ -367,7 +377,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
       }),
     });
     renderAt(at, client);
-    await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
+    await screen.findByRole("heading", { name: `Застосовано · Ваші дані в ${BRAND_NAME}` });
     fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByText(/Транзакцій з цих файлів/);
@@ -425,7 +435,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     fireEvent.click(b);
     await screen.findByRole("heading", { name: "Застосовуємо імпорт…" });
     release({ status: 200, body: applied() });
-    await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
+    await screen.findByRole("heading", { name: `Застосовано · Ваші дані в ${BRAND_NAME}` });
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 });
