@@ -2,9 +2,9 @@ import { expect, test } from "@playwright/test";
 import { dayOf, eur, monthOf, shiftMonth, worldToday, World } from "./world.ts";
 
 /**
- * BUD-02@poc FR 3 e2e (#2949) in a real browser at 1280 px: on the limits step of «Створити за моїми витратами» the
- * limit of a category is not less than its regular payments (23,98 € of payments gives 30 €, not 20 €), and the hint
- * says so. The real API, worker and PostgreSQL; synthetic data with long category names and large amounts. The
+ * BUD-02@poc FR 3 e2e (#2949) in a real browser at 1280 px: on the ready budget of «Створити за моїми витратами» and on
+ * the limits step behind «Скласти бюджет інакше» the limit of a category is not less than its regular payments (23,98 €
+ * of payments gives 30 €, not 20 €), and the hint of the step says so. The real API, worker and PostgreSQL; synthetic data with long category names and large amounts. The
  * screenshot goes to `WS_SHOT`.
  */
 test.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
@@ -50,13 +50,17 @@ test("BUD-02@poc FR 3 e2e: the proposed limit covers the category's regular paym
     // The page has read «no budget» before the seeding above.
     await page.reload();
     await page.getByRole("link", { name: "Створити за моїми витратами" }).click();
+    // BUD-02@PoC FR 2 (owner, 2027-01-01): the ready budget of one page; the steps are «Скласти бюджет інакше».
+    const limit = (category: string) => page.getByRole("textbox", { name: `Ліміт: ${category}` });
+    await expect(page.getByRole("heading", { name: /^Ось ваш бюджет на / })).toBeVisible();
+    await expect(limit(SUBSCRIPTIONS)).toHaveValue(/^30,00$/);
+    await page.getByRole("button", { name: "Скласти бюджет інакше" }).click();
     await page.getByRole("button", { name: "Далі" }).click();
     await expect(page.getByRole("heading", { name: "Період бюджету" })).toBeVisible();
     // On the first day of a month there is no choice of a start.
     if (!today.endsWith("-01")) await page.getByRole("radio", { name: /^З 1 / }).check();
     await page.getByRole("button", { name: "Далі" }).click();
 
-    const limit = (category: string) => page.getByRole("textbox", { name: `Ліміт: ${category}` });
     await expect(limit(SUBSCRIPTIONS)).toHaveValue(/^30,00$/);
     await expect(limit(LONG)).toHaveValue(/^987\s?650,00$/);
     await expect(

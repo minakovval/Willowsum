@@ -5,6 +5,7 @@ import { colors } from "@willowsum/ui";
 import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, plain, problem, resetAuthState, type Reply } from "../auth/testing.tsx";
 import { BudgetWizardPage } from "./budget/WizardPage.tsx";
+import { methodStep } from "./budget-wizard.testing.ts";
 
 /**
  * BUD-02@poc e) (wave 2, row 124): the wizard S-122 «Спосіб», S-123 «Період», S-124 «Ліміти». The page alone, on the
@@ -141,6 +142,7 @@ const ALLOCATION = {
     recurringOutsideLimits: eur("0.00"),
     unallocated: eur("2740.00"),
     debtMinimums: eur("0.00"),
+    goalContributions: eur("0.00"),
     difference: eur("2740.00"),
     kind: "surplus",
     amount: eur("2740.00"),
@@ -199,7 +201,7 @@ const postBody = (api: ReturnType<typeof mount>) =>
 describe("BUD-02@poc e) S-122 «Спосіб»", () => {
   it("BUD-02@poc FR 2: the step offers «Створити за моїми витратами» and «Почати з нуля» with the budget currency (FLW-34@poc FR 3)", async () => {
     mount();
-    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    await methodStep();
     expect(screen.getByText("Валюта бюджету — EUR.")).toBeTruthy();
     const radios = screen.getAllByRole("radio");
     expect(radios.map((r) => (r as HTMLInputElement).checked)).toEqual([true, false]);
@@ -211,7 +213,7 @@ describe("BUD-02@poc e) S-122 «Спосіб»", () => {
 
   it("BUD-02@poc EC 2: with fewer than 3 months the first option is inactive with the reason, «Почати з нуля» is chosen (FLW-34@poc AC2, FR 3)", async () => {
     mount({ "GET /v1/budget/wizard": { status: 200, body: wizard({ available: false, months: 2 }) } });
-    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    await methodStep();
     const radios = screen.getAllByRole("radio") as HTMLInputElement[];
     expect(radios[0]!.disabled).toBe(true);
     expect(radios[1]!.checked).toBe(true);
@@ -236,7 +238,7 @@ describe("BUD-02@poc e) S-123 «Період»", () => {
         },
       },
     });
-    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    await methodStep();
     next();
     await screen.findByRole("heading", { name: "Період бюджету" });
     // Owner 2027-01-01: on the last day there is no «посеред періоду» and no «1/30».
@@ -257,7 +259,7 @@ describe("BUD-02@poc e) S-123 «Період»", () => {
 
   it("BUD-02@poc AC15 and EC 3: in the middle of a month three starts are shown, none chosen, and «Далі» is inactive until one is (FLW-34@poc FR 5)", async () => {
     mount();
-    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    await methodStep();
     next();
     await screen.findByRole("heading", { name: "Період бюджету" });
     const radios = screen.getAllByRole("radio") as HTMLInputElement[];
@@ -278,7 +280,7 @@ describe("BUD-02@poc e) S-123 «Період»", () => {
 
   it("BUD-02@poc FR 5: on the first of a month there is no choice of a start", async () => {
     mount({ "GET /v1/budget/wizard": { status: 200, body: wizard({ mid: false }) } });
-    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    await methodStep();
     next();
     await screen.findByRole("heading", { name: "Період бюджету" });
     expect(screen.queryAllByRole("radio").length).toBe(0);
@@ -289,7 +291,7 @@ describe("BUD-02@poc e) S-123 «Період»", () => {
 
 describe("BUD-02@poc e) S-124 «Ліміти» and the creation", () => {
   async function toLimits(api = mount()) {
-    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    await methodStep();
     next();
     fireEvent.click((await screen.findAllByRole("radio"))[2]!);
     next();
@@ -365,7 +367,7 @@ describe("BUD-02@poc e) S-124 «Ліміти» and the creation", () => {
 
   it("BUD-02@poc AC1: «За моїми витратами» fills the limits and the income plan with the server's figures; they can be changed and go as decimal strings", async () => {
     const api = mount();
-    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    await methodStep();
     next();
     fireEvent.click((await screen.findAllByRole("radio"))[2]!);
     next();
@@ -396,7 +398,7 @@ describe("BUD-02@poc e) S-124 «Ліміти» and the creation", () => {
 
   it("BUD-02@poc FR 2: «Почати з нуля» opens the limits without amounts and creates a budget without limits", async () => {
     const api = mount();
-    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    await methodStep();
     fireEvent.click(screen.getAllByRole("radio")[1]!);
     next();
     fireEvent.click((await screen.findAllByRole("radio"))[1]!);
@@ -416,7 +418,7 @@ describe("BUD-02@poc e) S-124 «Ліміти» and the creation", () => {
   it("BUD-02@poc FR 2: the wizard opened by «Почати з нуля» has that way chosen and starts with empty amounts", async () => {
     window.location.hash = "#/planning/budget/new?method=zero";
     const api = mount();
-    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    await methodStep();
     expect((screen.getByRole("radio", { name: /Почати з нуля/ }) as HTMLInputElement).checked).toBe(true);
     next();
     fireEvent.click((await screen.findAllByRole("radio"))[1]!);
@@ -430,7 +432,7 @@ describe("BUD-02@poc e) S-124 «Ліміти» and the creation", () => {
 
   it("BUD-02 e) error state: a refused creation shows the error and keeps the entered amounts", async () => {
     const api = mount({ "POST /v1/budget": problem(500, "INTERNAL") });
-    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    await methodStep();
     next();
     fireEvent.click((await screen.findAllByRole("radio"))[0]!);
     next();
@@ -472,7 +474,7 @@ const text = () => plain(document.body.textContent);
 describe("BUD-02@poc: the base of the wizard is the last months with data", () => {
   it("BUD-02@poc AC30: an old base names its months with the year and warns that the data ends there", async () => {
     mount({ "GET /v1/budget/wizard": reply({ base: OLD, dataTo: "2025-12" }) });
-    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    await methodStep();
     expect(text()).toContain("середні витрати за жовтень–грудень 2025, округлені");
     expect(text()).toContain("Дані закінчуються в грудні 2025");
     expect(text()).toContain("Перевірте ліміти: витрати могли змінитися.");
@@ -488,7 +490,7 @@ describe("BUD-02@poc: the base of the wizard is the last months with data", () =
 
   it("BUD-02@poc AC30: a base ending with the last month reads as before, without the year, a warning or a choice", async () => {
     mount();
-    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    await methodStep();
     expect(text()).toContain("середні витрати за серпень–жовтень, округлені");
     expect(text()).not.toContain("Перевірте ліміти");
     expect(screen.queryByRole("combobox", { name: "За які місяці рахувати" })).toBeNull();
@@ -498,7 +500,7 @@ describe("BUD-02@poc: the base of the wizard is the last months with data", () =
     mount({
       "GET /v1/budget/wizard": reply({ base: { from: "2025-11", to: "2026-01" }, dataTo: "2026-10" }),
     });
-    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    await methodStep();
     expect(text()).toContain("Це не останні місяці: листопад 2025 – січень 2026");
     expect(text()).not.toContain("Дані закінчуються");
   });
@@ -510,6 +512,7 @@ describe("BUD-02@poc: the base of the wizard is the last months with data", () =
           ? reply({ base: EARLIER, periods: [OLD, EARLIER], dataTo: "2025-12", limit: "90.00" })
           : reply({ base: OLD, periods: [OLD, EARLIER], dataTo: "2025-12" }),
     });
+    await methodStep();
     const select = await screen.findByRole("combobox", { name: "За які місяці рахувати" });
     expect([...select.querySelectorAll("option")].slice(1).map((o) => plain(o.textContent))).toEqual([
       "Жовтень–грудень 2025",
@@ -549,7 +552,7 @@ describe("BUD-02@poc: the base of the wizard is the last months with data", () =
       mount({
         "GET /v1/budget/wizard": reply({ available: false, months: unavailable.count, unavailable }),
       });
-      await screen.findByRole("heading", { name: "Як створити бюджет?" });
+      await methodStep();
       expect((screen.getAllByRole("radio")[0] as HTMLInputElement).disabled).toBe(true);
       expect(text()).toContain(message);
       expect(screen.getByRole("link", { name: link }).getAttribute("href")).toBe(href);
@@ -565,6 +568,7 @@ describe("BUD-02@poc: the base of the wizard is the last months with data", () =
           dataTo: "2025-12",
         }),
     });
+    await methodStep();
     await screen.findByRole("combobox", { name: "За які місяці рахувати" });
     fireEvent.click(screen.getByRole("radio", { name: /Почати з нуля/ }));
     next();
@@ -622,7 +626,7 @@ describe("BUD-02@poc FR 3: the limits cover the regular payments of the budget's
 
   it("BUD-02@poc FR 3: «З наступного місяця» opens with that month's limits; another start moves only the untouched ones", async () => {
     mount({ "GET /v1/budget/wizard": answer() });
-    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    await methodStep();
     next();
     await choose(1);
     expect(field("Продукти")).toContain("100");
@@ -639,7 +643,7 @@ describe("BUD-02@poc FR 3: the limits cover the regular payments of the budget's
 
   it("BUD-02@poc FR 3: a limit the person removed stays removed after another start is chosen", async () => {
     mount({ "GET /v1/budget/wizard": answer() });
-    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    await methodStep();
     next();
     await choose(1);
     expect(field("Транспорт")).toContain("20");
@@ -654,7 +658,7 @@ describe("BUD-02@poc FR 3: the limits cover the regular payments of the budget's
 
   it("BUD-02@poc FR 3: a category with average 0 shows no average, only its limit", async () => {
     mount({ "GET /v1/budget/wizard": answer() });
-    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    await methodStep();
     next();
     await choose(1);
     const row = screen.getByRole("textbox", { name: "Ліміт: Продукти" }).closest("tr")!;

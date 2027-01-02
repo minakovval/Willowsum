@@ -21,6 +21,7 @@ import { useDocumentTitle } from "../../useDocumentTitle.ts";
 import "./budget.css";
 import { IncomeBlock } from "./IncomeBlock.tsx";
 import { monthOf } from "./model.ts";
+import { ReadyBudget } from "./ReadyBudget.tsx";
 import { genitive, monthWord, OutdatedBase, rangeOf } from "./wizardText.tsx";
 import {
   DistributionStep,
@@ -79,7 +80,8 @@ function sameAmounts(
  * no amounts; in the middle of a month the user must choose one of three starts, none preselected. Every figure is the
  * API's; the entered amounts go to `POST /v1/budget` as decimal strings. S-287 «Розподіл» and the bottom strip of the
  * limits step (AC6) show the server's calculation `POST /v1/budget/allocation` (BUD-02@PoC FR 3, FR 15, AC6, AC7; wave 2,
- * row 31): the screen computes no difference, rest or status. «Створити бюджет» is on «Розподіл».
+ * row 31): the screen computes no difference, rest or status. «Створити бюджет» is on «Розподіл». With enough history
+ * the wizard opens on the ready budget of one page (`ReadyBudget`); the steps are its «Скласти бюджет інакше».
  */
 export function BudgetWizardPage() {
   const { t } = useI18n();
@@ -125,9 +127,10 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
   const spending = wizard.fromSpending;
   const [step, setStep] = useState(0);
   // «Почати з нуля» of the empty «Бюджет» names its way in the address (BUD-02@PoC FR 2); a reload keeps it.
-  const [method, setMethod] = useState<Method>(() =>
-    spending.available && !window.location.hash.endsWith("?method=zero") ? "spending" : "zero",
-  );
+  // With enough history «Створити бюджет» opens the ready budget on one page; the steps are «Скласти бюджет інакше».
+  const [direct] = useState(() => spending.available && !window.location.hash.endsWith("?method=zero"));
+  const [view, setView] = useState<"page" | "steps">(direct ? "page" : "steps");
+  const [method, setMethod] = useState<Method>(direct ? "spending" : "zero");
   const [startId, setStartId] = useState<Start["start"] | null>(null);
   /** What «за моїми витратами» opens with: the server's income plans and limits (of the next month — FR 3). */
   const suggestedOf = (from: Ready["wizard"], nextPeriod: boolean) =>
@@ -140,13 +143,26 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
     incomes: from.fromSpending.incomes.map((i) => ({ id: i.categoryId, amount: i.plan.amount })),
     limits: suggestedOf(from, false),
   });
-  const [incomes, setIncomes] = useState<readonly IncomeRow[]>([]);
-  const [limits, setLimits] = useState<ReadonlyMap<string, string | null>>(new Map());
+  const [initial] = useState(() =>
+    direct ? filledFrom(data.wizard) : { incomes: [], limits: new Map<string, string | null>() },
+  );
+  const [incomes, setIncomes] = useState<readonly IncomeRow[]>(initial.incomes);
+  const [limits, setLimits] = useState<ReadonlyMap<string, string | null>>(initial.limits);
+  // The rows of the page that stay without an amount: erased by hand or added with «Додати категорію».
+  const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
   // FR 25: the categories taken out of the budget with «Прибрати з бюджету» (they show «поза бюджетом» until a limit is set again).
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
   // Fields whose text does not parse (AmountField reports a problem): the budget cannot be created while any is there.
   const [problems, setProblems] = useState<ReadonlySet<string>>(new Set());
-  const [opened, setOpened] = useState<Method | null>(null);
+  const [opened, setOpened] = useState<Method | null>(direct ? "spending" : null);
+  // The page's amounts while «Почати з нуля» replaces them on the steps: «Назад» brings them back.
+  const stash = useRef<{
+    incomes: readonly IncomeRow[];
+    limits: ReadonlyMap<string, string | null>;
+    prefill: { incomes: readonly IncomeRow[]; limits: ReadonlyMap<string, string | null> };
+    removed: ReadonlySet<string>;
+    kept: ReadonlySet<string>;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   // The amounts chosen on «Розподіл», by row key (`plan:` rows of a surplus, `src:` rows of a deficit).
@@ -156,13 +172,17 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
   const [prefill, setPrefill] = useState<{
     incomes: readonly IncomeRow[];
     limits: ReadonlyMap<string, string | null>;
-  }>({ incomes: [], limits: new Map() });
+  }>(initial);
   const [adding, setAdding] = useState(false);
   const [askFailed, setAskFailed] = useState(false);
 
-  const start = wizard.midPeriod
-    ? (wizard.starts.find((s) => s.start === startId) ?? null)
-    : (wizard.starts[0] ?? null);
+  // The ready budget starts with the current month; «Скласти бюджет інакше» offers the other starts.
+  const start =
+    view === "page"
+      ? (wizard.starts.find((s) => s.start === "period-start") ?? null)
+      : wizard.midPeriod
+        ? (wizard.starts.find((s) => s.start === startId) ?? null)
+        : (wizard.starts[0] ?? null);
   const money = (m: { amount: string; currency: string }) => formatMoneyWhole(locale, m.amount, m.currency);
   // A category that is gone (deleted, hidden or merged away) leaves no limit and no income row in the request.
   const present = new Set([
@@ -172,7 +192,9 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
   const liveLimits = new Map([...limits].filter(([id]) => present.has(id)));
   const liveIncomes = incomes.filter((r) => present.has(r.id));
   const args =
-    step >= 2 && start !== null ? { start, currency, incomes: liveIncomes, limits: liveLimits } : null;
+    (view === "page" || step >= 2) && start !== null
+      ? { start, currency, incomes: liveIncomes, limits: liveLimits }
+      : null;
   const prefix = (kind: string | undefined) => (kind === "surplus" ? PLAN : kind === "deficit" ? SRC : null);
   const [kind, setKind] = useState<string | undefined>(undefined);
   // The typed rows of «Розподіл» go to the calculation and to the create request only while that step is open and only
@@ -201,6 +223,7 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
     const o = await wizardOver(api, to);
     if (!o.ok) return setBaseState("failed");
     setWizard(o.data);
+    stash.current = null;
     // The limits and the income plan of the next step are taken again, from the chosen base; the amounts typed under
     // «Почати з нуля» do not come from a base and stay.
     setOpened((old) => (old === "zero" ? old : null));
@@ -245,6 +268,7 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
   const refill = (to: Method) => {
     setOpened(to);
     setRemoved(new Set());
+    setKept(new Set());
     // FR 3, FR 21: the list holds the income categories that had income, each with the server's plan.
     const filled =
       to === "spending"
@@ -259,9 +283,41 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
     // The fields mount again with the stored amounts (an invalid text is not stored), so an old problem is gone.
     setProblems(new Set());
     if (opened !== method) {
+      if (direct && opened === "spending") stash.current = { incomes, limits, prefill, removed, kept };
       refill(method);
     } else if (method === "spending") follow(start?.start === "next-period");
     setStep(2);
+  };
+  /** «Назад» of the first step: the ready budget again, with the changes made to it. */
+  const backToPage = () => {
+    setProblems(new Set());
+    const saved = stash.current;
+    if (opened === "spending") follow(false);
+    else if (opened === "zero" && saved !== null) {
+      setOpened("spending");
+      setIncomes(saved.incomes);
+      setLimits(saved.limits);
+      setPrefill(saved.prefill);
+      setRemoved(saved.removed);
+      setKept(saved.kept);
+    } else {
+      setOpened("spending");
+      setRemoved(new Set());
+      setKept(new Set());
+      const filled = filledFrom(wizard);
+      setPrefill(filled);
+      setIncomes(filled.incomes);
+      setLimits(filled.limits);
+    }
+    stash.current = null;
+    setMethod("spending");
+    setView("page");
+  };
+  const otherWay = () => {
+    // The fields of the steps mount with the stored amounts; an unparsed text of the page is not carried over.
+    setProblems(new Set());
+    setStep(0);
+    setView("steps");
   };
   const setLimit = (id: string, v: string | null, problem: boolean) => {
     setProblem(id, problem);
@@ -332,11 +388,17 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
   const createBlock: string | null =
     problems.size > 0
       ? fixReason
-      : alloc.pending || alloc.failed || alloc.allocation === null
-        ? t("planning.budget.wizard.dist.reason.wait")
-        : choiceStatus === "over" || alloc.refused === "over"
-          ? t("planning.budget.wizard.dist.reason.over")
-          : null;
+      : view === "page" && alloc.failed
+        ? t("planning.budget.ready.reason.failed")
+        : alloc.pending || alloc.failed || alloc.allocation === null
+          ? t(
+              view === "page"
+                ? "planning.budget.ready.reason.wait"
+                : "planning.budget.wizard.dist.reason.wait",
+            )
+          : choiceStatus === "over" || alloc.refused === "over"
+            ? t("planning.budget.wizard.dist.reason.over")
+            : null;
 
   // CMP-21@ds FR 6: a choice, an amount or a row that differs from what the wizard opened with. Going through the
   // steps alone enters nothing.
@@ -355,7 +417,19 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
       true,
     );
   const guard = useUnsavedGuard(dirty);
-  const canCreate = step === 3 && start !== null && createBlock === null;
+  const canCreate = (view === "page" || step === 3) && start !== null && createBlock === null;
+
+  // Between the page and the steps the buttons go away: the heading of the new screen takes the focus.
+  const root = useRef<HTMLDivElement>(null);
+  const shownView = useRef(view);
+  useEffect(() => {
+    if (shownView.current === view) return;
+    shownView.current = view;
+    const heading = root.current?.querySelector<HTMLElement>("h2");
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus();
+  }, [view]);
 
   const unsaved = (
     <UnsavedDialog
@@ -382,8 +456,50 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
     </p>
   ) : null;
 
+  if (view === "page")
+    return (
+      <div className="bud-ready" ref={root}>
+        <ReadyBudget
+          wizard={wizard}
+          currency={currency}
+          groups={groups}
+          tree={tree}
+          refresh={refreshTree}
+          incomes={incomes}
+          onIncomes={setIncomes}
+          onIncomeProblem={(id, problem) => setProblem(`${INCOME}${id}`, problem)}
+          onAdding={setAdding}
+          limits={limits}
+          kept={kept}
+          removed={removed}
+          onLimit={(id, v, problem) => {
+            setKept((old) => new Set(old).add(id));
+            setLimit(id, v, problem);
+          }}
+          onRemove={(id) => {
+            setLimit(id, null, false);
+            setRemoved((old) => new Set(old).add(id));
+          }}
+          onAdd={(id) => {
+            setKept((old) => new Set(old).add(id));
+            setRemoved((old) => new Set([...old].filter((x) => x !== id)));
+          }}
+          alloc={alloc}
+          invalid={problems.size > 0}
+          start={start}
+          blocked={createBlock}
+          busy={busy}
+          error={errorLine}
+          onSubmit={() => void submit()}
+          onOtherWay={otherWay}
+          money={money}
+        />
+        {unsaved}
+      </div>
+    );
+
   return (
-    <div className="bud-wiz">
+    <div className="bud-wiz" ref={root}>
       <Stepper
         steps={steps}
         label={t("planning.budget.wizard.steps")}
@@ -461,12 +577,13 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
       <ActionBar className={step === 2 ? "bud-wiz-bar" : "bud-wiz-bar bud-wiz-bar-flow"}>
         <div className="bud-wiz-actions">
           {step === 2 ? <LimitsStrip state={alloc} money={money} /> : null}
-          {step > 0 ? (
+          {step > 0 || direct ? (
             <Button
               variant="secondary"
               onClick={() => {
                 dropRows(null);
-                setStep(step - 1);
+                if (step === 0) backToPage();
+                else setStep(step - 1);
               }}
               label={t("planning.budget.wizard.back")}
             />

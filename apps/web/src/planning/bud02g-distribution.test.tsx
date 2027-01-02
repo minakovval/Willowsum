@@ -5,6 +5,7 @@ import { colors } from "@willowsum/ui";
 import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, plain, problem, resetAuthState, type Reply } from "../auth/testing.tsx";
 import { BudgetWizardPage } from "./budget/WizardPage.tsx";
+import { methodStep } from "./budget-wizard.testing.ts";
 
 /**
  * BUD-02@poc FR 3, FR 15, AC6, AC7 (wave 2, row 31, UI): S-287 «Розподіл» and the bottom strip of the limits step. The
@@ -109,6 +110,7 @@ const balance = (kind: "surplus" | "deficit" | "balanced", amount: string) => ({
   recurringOutsideLimits: eur("0.00"),
   unallocated: eur("2740.00"),
   debtMinimums: eur("30.00"),
+  goalContributions: eur("0.00"),
   difference: eur(kind === "deficit" ? `-${amount}` : amount),
   kind,
   amount: eur(amount),
@@ -207,7 +209,7 @@ const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("butto
 const disabled = (name: string | RegExp) =>
   screen.getByRole("button", { name }).getAttribute("aria-disabled") === "true";
 async function toLimits(api = mount(() => ({ status: 200, body: answer(balance("surplus", "2710.00")) }))) {
-  await screen.findByRole("heading", { name: "Як створити бюджет?" });
+  await methodStep();
   click(/Далі/);
   await screen.findByRole("heading", { name: "Період бюджету" });
   click(/Далі/);

@@ -40,6 +40,12 @@ test("ACC-POC-05: «Створити за моїми витратами» gives 
 
     await page.goto("/#/planning/budget");
     await page.getByRole("link", { name: "Створити за моїми витратами" }).click();
+    // BUD-02@PoC FR 2 (owner, 2027-01-01): the ready budget of one page; the steps are «Скласти бюджет інакше».
+    const limit = (category: string) => page.getByRole("textbox", { name: `Ліміт: ${category}` });
+    await expect(page.getByRole("heading", { name: /^Ось ваш бюджет на / })).toBeVisible();
+    await expect(limit("Продукти")).toHaveValue(/^1\s?100,00$/);
+    await expect(page.getByText("Не розподілено", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Скласти бюджет інакше" }).click();
     await page.getByRole("button", { name: "Далі" }).click();
     // BUD-02@poc FR 5 and FR 14: the choice of the start opens only when today is not the first day of the month.
     await expect(page.getByRole("heading", { name: "Період бюджету" })).toBeVisible();
@@ -47,7 +53,6 @@ test("ACC-POC-05: «Створити за моїми витратами» gives 
     else await page.getByRole("radio", { name: /^З 1 / }).check();
     await page.getByRole("button", { name: "Далі" }).click();
     // The limits are the averages of the three months, rounded: 1 100 € and 250 €; then two of them are corrected.
-    const limit = (category: string) => page.getByRole("textbox", { name: `Ліміт: ${category}` });
     await expect(limit("Продукти")).toHaveValue(/^1\s?100,00$/);
     await expect(limit("Кафе і ресторани")).toHaveValue(/^250,00$/);
     await limit("Продукти").fill("1200");
@@ -80,7 +85,18 @@ test("ACC-POC-05: «Створити за моїми витратами» gives 
     await page.setViewportSize(viewport);
     await next.click();
     await expect(page.getByText(/^Можна витратити в \S+ ≈/)).toBeVisible();
-    await page.getByRole("button", { name: "Створити бюджет" }).click();
+    await expect(page.getByRole("heading", { name: "Розподіл профіциту" })).toBeVisible();
+    // Back to the page of the ready budget: the corrected limits are on it, and it starts the budget.
+    const back = page.getByRole("button", { name: "Назад" });
+    for (const heading of ["Ліміти категорій", "Період бюджету", "Як створити бюджет?"]) {
+      await back.click();
+      await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    }
+    await back.click();
+    await expect(limit("Продукти")).toHaveValue(/^1\s?200,00$/);
+    await expect(limit("Кафе і ресторани")).toHaveValue(/^260,00$/);
+    await expect(page.getByText(/^Можна витратити в \S+ ≈/)).toBeVisible();
+    await page.getByRole("button", { name: "Почати з цим бюджетом" }).click();
     await expect(page).toHaveURL(/#\/planning\/budget$/);
     await expect(page.getByText("Можна витратити", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("2 800 €", { exact: true }).first()).toBeVisible();
