@@ -1,5 +1,6 @@
 import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
 import type {
+  OutsideRows,
   StatementBalance,
   StatementStep,
   StatementStepState,
@@ -24,11 +25,12 @@ interface Row {
   before_date: string | null;
   after_delta: string | null;
   after_date: string | null;
+  outside: OutsideRows | null;
 }
 
 const COLUMNS = `batch_id, batch_file_id, account_id, currency, statement_end::text AS statement_end, closing, choice,
   actor_id, state, refusal, before_recorded, before_delta, before_date::text AS before_date, after_delta,
-  after_date::text AS after_date`;
+  after_date::text AS after_date, outside`;
 
 const adjustment = (amount: string | null, date: string | null): StepAdjustment | null =>
   amount !== null && date !== null ? { amount, date } : null;
@@ -47,6 +49,7 @@ const step = (r: Row): StatementStep => ({
   beforeRecorded: r.before_recorded,
   before: adjustment(r.before_delta, r.before_date),
   after: adjustment(r.after_delta, r.after_date),
+  ...(r.outside ? { outside: r.outside } : {}),
 });
 
 const APPLIED = (s: string) =>
@@ -85,27 +88,35 @@ export function statementsTx(q: HouseholdQueryRunner): StatementStepTx & {
     step: (batchId, batchFileId) => read(batchId, batchFileId, false),
     async counted(of) {
       const { rows } = await q.query<{
+        batch_id: string;
+        batch_file_id: string;
+        outside: OutsideRows | null;
         statement_end: string;
         closing: string;
         choice: "update" | "keep" | null;
         done: boolean;
         covers: boolean;
       }>(
-        `SELECT statement_end::text AS statement_end, closing, choice, state = 'done' AS done,
+        `SELECT batch_id, batch_file_id, outside, statement_end::text AS statement_end, closing, choice,
+                state = 'done' AS done,
                 (batch_id = $4 OR statement_end = $6::date) AS covers
            FROM statement_steps s
           WHERE household_id = $1 AND account_id = $2 AND currency = $3 AND state IN ('pending', 'done')
             AND (batch_id, batch_file_id) <> ($4::uuid, $5::uuid)
             AND (statement_end > $6::date
               OR (statement_end = $6::date AND batch_id = $4 AND batch_file_id > $5)
-              OR (statement_end = $6::date AND state = 'done' AND closing::numeric = $7::numeric))
+              OR (statement_end = $6::date AND state = 'done' AND COALESCE(outside->>'printed', closing)::numeric = $7::numeric))
           ORDER BY statement_end DESC, state = 'done' DESC, ${NEWEST}
           LIMIT 1`,
-        [h, of.accountId, of.currency, of.batchId, of.batchFileId, of.end, of.closing],
+        // «The same statement again»: by the printed figures, which the account's operations do not move.
+        [h, of.accountId, of.currency, of.batchId, of.batchFileId, of.end, of.outside?.printed ?? of.closing],
       );
       const r = rows[0];
       return r
         ? {
+            batchId: r.batch_id,
+            batchFileId: r.batch_file_id,
+            ...(r.outside ? { outside: r.outside } : {}),
             end: r.statement_end,
             closing: r.closing,
             choice: r.choice,
@@ -143,13 +154,13 @@ export function statementsTx(q: HouseholdQueryRunner): StatementStepTx & {
         const found = await q.query(`SELECT 1 FROM statement_steps s WHERE ${UNADJUSTED} LIMIT 1`, ids);
         if (!found.rows.length) return null;
       }
-      const { rows } = await q.query<{ end: string; closing: string }>(
-        `SELECT statement_end::text AS end, closing FROM statement_steps s
+      const { rows } = await q.query<Row>(
+        `SELECT ${COLUMNS} FROM statement_steps s
           WHERE ${OTHERS} AND choice IS DISTINCT FROM 'keep'
           ORDER BY ${NEWEST} LIMIT 1`,
         ids,
       );
-      return rows[0] ?? null;
+      return rows[0] ? step(rows[0]) : null;
     },
     async inherit(of, now) {
       // The first of them takes over this step's «before», the others stand on what the recount left.
@@ -218,7 +229,8 @@ export function statementsTx(q: HouseholdQueryRunner): StatementStepTx & {
         `UPDATE statement_steps
             SET state = $4, refusal = $5,
                 after_delta = CASE WHEN $6::boolean THEN $7 ELSE after_delta END,
-                after_date = CASE WHEN $6::boolean THEN $8::date ELSE after_date END
+                after_date = CASE WHEN $6::boolean THEN $8::date ELSE after_date END,
+                closing = COALESCE($9, closing)
           WHERE household_id = $1 AND batch_id = $2 AND batch_file_id = $3`,
         [
           h,
@@ -229,6 +241,7 @@ export function statementsTx(q: HouseholdQueryRunner): StatementStepTx & {
           outcome.after !== undefined,
           outcome.after?.amount ?? null,
           outcome.after?.date ?? null,
+          outcome.closing ?? null,
         ],
       );
     },
@@ -239,10 +252,22 @@ export function statementsTx(q: HouseholdQueryRunner): StatementStepTx & {
       for (const s of statements) {
         await q.query(
           `INSERT INTO statement_steps
-             (household_id, batch_id, batch_file_id, account_id, currency, statement_end, closing, choice, actor_id)
-           VALUES ($1, $2, $3, $4, $5, $6::date, $7, $8, $9)
+             (household_id, batch_id, batch_file_id, account_id, currency, statement_end, closing, choice, actor_id,
+              outside)
+           VALUES ($1, $2, $3, $4, $5, $6::date, $7, $8, $9, $10::jsonb)
            ON CONFLICT (household_id, batch_id, batch_file_id) DO NOTHING`,
-          [h, batchId, s.batchFileId, s.accountId, s.currency, s.end, s.closing, s.choice, actorId],
+          [
+            h,
+            batchId,
+            s.batchFileId,
+            s.accountId,
+            s.currency,
+            s.end,
+            s.closing,
+            s.choice,
+            actorId,
+            s.outside ? JSON.stringify(s.outside) : null,
+          ],
         );
         await enqueueStatement(q, {
           batchId,

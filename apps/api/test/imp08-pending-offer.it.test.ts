@@ -26,7 +26,7 @@ import {
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
-import { createImportedTransactions } from "../src/modules/transactions/index.ts";
+import { createImportedTransactions, createImportOutsideSum } from "../src/modules/transactions/index.ts";
 import { createAccountCreationGate } from "../src/account-creation-gate.ts";
 import { principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
@@ -410,7 +410,11 @@ beforeAll(async () => {
       now: clock.now,
       newId: randomUUID,
     },
-    { accounts: createAccountStatements(db.databases.for("accounts"), accountsServices), newId: randomUUID },
+    {
+      accounts: createAccountStatements(db.databases.for("accounts"), accountsServices),
+      newId: randomUUID,
+      outsideSum: createImportOutsideSum(db.databases.for("transactions")),
+    },
   ];
   app = testServer(db, {
     accounts: accountsServices,
@@ -854,5 +858,143 @@ describe("IMP-08@main-flows FR 8, IMP-17@engine: a file with operations missing,
     await onlyAccount(space);
     expect(await balance(space)).toBe("830.00");
     expect(counts["accounts-without-balance"]).toBeUndefined();
+  });
+
+  it("IMP-17@engine FR 6: a plan kept before it named its files still gives way to an operation added meanwhile", async () => {
+    const space = await newSpace();
+    const { batchId, fileId } = await parsedBatch(space, gapOf());
+    await named(space, batchId, fileId, false);
+    await decide(space, batchId, [create(fileId)]);
+    await work(space);
+    await answered(space, batchId, [fileId]);
+    await looked(space, batchId, [fileId]);
+    crashAfterWrite = true;
+    const first = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+    expect(first.statusCode).toBe(500);
+    await work(space);
+    await onlyAccount(space);
+    const added = await call(space, "POST", "/v1/transactions", {
+      accountId: space.eur,
+      amount: { amount: "-10.00", currency: "EUR" },
+      date: "2026-11-20",
+      counterparty: "Синтетична пекарня",
+    });
+    expect(added.statusCode, added.body).toBe(201);
+    await work(space);
+    const before = await balance(space);
+    // The plan as an earlier version kept it: without `given` and `rowsTo`.
+    const kept = await db.owner.query(
+      `UPDATE import_sessions.batch_applications SET result = result #- '{finish,given}' #- '{finish,rowsTo}'
+        WHERE household_id = $1 AND batch_id = $2 AND result->'finish' ? 'given'`,
+      [space.householdId, batchId],
+    );
+    expect(kept.rowCount).toBe(1);
+    await apply(space, batchId);
+    expect(await balance(space)).toBe(before);
+    expect(before).toBe("-100.00");
+  });
+});
+
+describe("IMP-17@engine FR 6: the «в обробці» amount of a statement's balance is the one the account has at each use", () => {
+  const LIST = Buffer.from(
+    [
+      HEADER,
+      "17.04.2026;Shop L1;-10.00;;Completed;EUR",
+      "19.04.2026;HOLD SHOP;-50.20;;Completed;EUR",
+      "20.04.2026;Shop L2;-5.00;;Completed;EUR",
+    ].join("\r\n") + "\r\n",
+    "utf8",
+  );
+  const OLDER_AMOUNTS = ["-10.00", "-20.00", "5.00", "-5.00", "-10.00", "10.00", "-15.00", "15.00"];
+  const OLDER = file(
+    "1150.00",
+    "1120.00",
+    ...posted("1150.00", OLDER_AMOUNTS, "02", [2, 3, 4, 5, 9, 10, 11, 12]),
+  );
+  const OLDEST = file(
+    "1180.00",
+    "1150.00",
+    ...posted("1180.00", OLDER_AMOUNTS, "01", [2, 3, 4, 5, 9, 10, 11, 12]),
+  );
+  const row = (line: string) => Buffer.from([HEADER, line].join("\r\n") + "\r\n", "utf8");
+
+  /** A list without balances, read as today; returns its batch. */
+  async function listed(space: Space, bytes: Buffer): Promise<string> {
+    newReading.delete(space.householdId);
+    const { batchId } = await parsedBatch(space, bytes);
+    await apply(space, batchId);
+    newReading.add(space.householdId);
+    return batchId;
+  }
+
+  it("IMP-17@engine FR 6: an older statement leaves the balance as it is after the row is completed — 814,80", async () => {
+    const space = await newSpace();
+    await existing(space);
+    await updated(space, statement(WITHIN));
+    await updated(space, LIST);
+    await updated(space, OLDER);
+    expect(await balance(space)).toBe("814.80");
+  });
+
+  it("IMP-17@engine FR 6: an import finished after another one completed the row — 829,80", async () => {
+    const space = await newSpace();
+    await existing(space);
+    await updated(
+      space,
+      statement(WITHIN),
+      () => [],
+      async (_space, batchId) => {
+        crashAfterWrite = true;
+        const first = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+        expect(first.statusCode).toBe(500);
+        await work(space);
+        await listed(space, COMPLETED);
+        await apply(space, batchId);
+      },
+    );
+    expect(await balance(space)).toBe("829.80");
+  });
+
+  it("IMP-17@engine FR 6: completed on a date within the statement, it counts once — 829,80", async () => {
+    const space = await newSpace();
+    await existing(space);
+    await updated(space, statement(WITHIN));
+    await listed(space, row("16.04.2026;HOLD SHOP;-50.20;;Completed;EUR"));
+    await updated(space, OLDER);
+    expect(await balance(space)).toBe("829.80");
+  });
+
+  it("IMP-17@engine FR 6: after the completing import is rolled back the row is «в обробці» in the balance again — 830,00", async () => {
+    const space = await newSpace();
+    await existing(space);
+    await updated(space, statement(WITHIN));
+    const completing = await listed(space, COMPLETED);
+    await updated(space, OLDER);
+    expect(await balance(space)).toBe("829.80");
+    const back = await call(space, "POST", `/v1/import/batches/${completing}/rollback`, { mode: "all" });
+    expect(back.statusCode, back.body).toBe(200);
+    await work(space);
+    await updated(space, OLDEST);
+    expect(await balance(space)).toBe("830.00");
+  });
+
+  it("IMP-01 FR 16, IMP-17@engine FR 6: an operation a «Невдала» row reversed counts nothing — 880,00", async () => {
+    const space = await newSpace();
+    await existing(space);
+    await updated(space, statement(WITHIN));
+    await listed(space, row("15.04.2026;HOLD SHOP;-50.00;;Failed;EUR"));
+    await updated(space, OLDER);
+    expect(await balance(space)).toBe("880.00");
+  });
+
+  it("IMP-17@engine: a newer statement still listing the «в обробці» row takes it once — 820,00", async () => {
+    const space = await newSpace();
+    await existing(space);
+    await updated(space, statement(WITHIN));
+    await updated(
+      space,
+      file("1000.00", "870.00", ...POSTED, "17.04.2026;Shop 04-17;-10.00;870.00;Completed;EUR", WITHIN),
+    );
+    expect(await balance(space)).toBe("820.00");
   });
 });

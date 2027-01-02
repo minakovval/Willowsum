@@ -31,6 +31,7 @@ export {
   importWritten,
   importWalletTotal,
   importOrigin,
+  importOutsideSum,
   type ImportOrigin,
   type ImportedListed,
   type ImportedNewestQuery,

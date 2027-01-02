@@ -22,6 +22,9 @@ import type { BatchHandOff } from "./batches.ts";
  * it — unless the person changed it since; the audit trail says which. When a statement of another batch was counted on
  * top of it, that one takes over what was «before», and the newest statement left is recounted, after the rows skipped as
  * duplicates of the rolled-back batch are written back.
+ *
+ * A closing balance that leaves the file's «в обробці» rows out (`outside`) is never used as kept: at every use it is the
+ * printed figure plus what the account holds now of those operations, dated up to the statement's end.
  */
 
 /** One applied file's closing balance (IMP-17 FR 3, FR 4); the amount is a decimal string in the currency's units. */
@@ -32,6 +35,28 @@ export interface StatementBalance {
   readonly closing: string;
   readonly currency: string;
   readonly choice: "update" | "keep" | null;
+  /** The printed closing leaves the file's «в обробці» rows out; `closing` is then the figure as it was at plan time. */
+  readonly outside?: OutsideRows;
+}
+
+export interface OutsideRows {
+  /** The bank's printed closing balance. */
+  readonly printed: string;
+  /** The file's own «в обробці» rows of the statement's currency. */
+  readonly rows: readonly number[];
+  /** The transactions the account had already, for the rows planned as their duplicates. */
+  readonly of: readonly string[];
+}
+
+/** Which operations module transactions sums for such a statement. */
+export interface OutsideQuery {
+  readonly accountId: string;
+  readonly currency: string;
+  readonly batchId: string;
+  readonly batchFileId: string;
+  readonly end: string;
+  readonly rows: readonly number[];
+  readonly of: readonly string[];
 }
 
 export type StatementStepState = "pending" | "done" | "refused" | "cancelled" | "reverted" | "revert-skipped";
@@ -55,6 +80,9 @@ export interface StatementStep extends StatementBalance {
 
 /** A statement of the account and currency that already speaks for what a step's statement covers. */
 export interface CountedStatement {
+  readonly batchId: string;
+  readonly batchFileId: string;
+  readonly outside?: OutsideRows;
   readonly end: string;
   readonly closing: string;
   readonly choice: "update" | "keep" | null;
@@ -92,7 +120,9 @@ export interface StatementStepTx {
    * A done step of another batch that started from what this one left takes over its «before»; then the newest done
    * statement of the other batches — null when no step started from this one (`inherit` when this one left none).
    */
-  handBefore(step: StatementStep): Promise<Pick<StatementBalance, "end" | "closing"> | null>;
+  handBefore(
+    step: StatementStep,
+  ): Promise<Pick<StatementStep, "batchId" | "batchFileId" | "end" | "closing" | "outside"> | null>;
   /** After a step that removed the adjustment: the later steps that found none stand on the recount's outcome. */
   inherit(step: StatementStep, now: StepAdjustment | null): Promise<void>;
   /** The rows later batches skipped as duplicates of the rolled-back batch are still to be written (restore.ts). */
@@ -109,6 +139,8 @@ export interface StatementStepTx {
       readonly state: StatementStepState;
       readonly refusal?: string;
       readonly after?: StepAdjustment | null;
+      /** The figure the step ran with, where it differs from the one kept. */
+      readonly closing?: string;
     },
   ): Promise<void>;
   enqueueHandOff(handOff: BatchHandOff): Promise<void>;
@@ -153,7 +185,29 @@ export interface StatementPorts {
   /** A transaction of this module that commits at once (not the job's): the record of «before» survives a retry. */
   readonly own: <T>(work: (tx: StatementStepTx) => Promise<T>) => Promise<T>;
   readonly newId: () => string;
+  /** Module transactions' sum of `OutsideQuery`, a decimal string; a step with `outside` cannot run without it. */
+  readonly outsideSum?: (householdId: string, query: OutsideQuery) => Promise<string>;
 }
+
+/** The figure of a statement as the account has it now. */
+async function figureOf(
+  ports: StatementPorts,
+  householdId: string,
+  statement: OutsideSource,
+): Promise<string> {
+  const { outside, accountId, currency, batchId, batchFileId, end } = statement;
+  if (!outside) return statement.closing;
+  if (!ports.outsideSum) throw new Error("statement step: no port for the «в обробці» rows");
+  const { rows, of } = outside;
+  const query = { accountId, currency, batchId, batchFileId, end, rows, of };
+  const sum = await ports.outsideSum(householdId, query);
+  return Money.of(outside.printed, currency).plus(Money.of(sum, currency)).toDecimalString();
+}
+
+type OutsideSource = Pick<
+  StatementStep,
+  "accountId" | "currency" | "batchId" | "batchFileId" | "end" | "closing" | "outside"
+>;
 
 /** The accounts refused a statement's balance step; `refusal` carries the class only, never a value (П-10). */
 export class StatementStepRefused extends Error {
@@ -280,6 +334,7 @@ export async function runStatementStep(
   if (!isAmount(step)) return refuse("bad-amount");
   // FIN-12 FR 17: without the user's answer, a statement not newer than a counted one never overrules it.
   let figures: StatementBalance = step;
+  let own = true;
   const counted = step.choice === null && step.beforeRecorded ? await tx.counted(step) : null;
   if (counted) {
     // The newer one is still to run: wait for its outcome (the account may refuse it, e.g. an end in the future).
@@ -287,10 +342,13 @@ export async function runStatementStep(
     if (counted.choice === "keep") return refuse("superseded");
     // The adjustment in effect now, not the recorded «before»: a retry must not overrule a later figure of the person.
     const live = await adjustmentNow(ports, householdId, step);
-    if (live && (await tx.left(step, live)))
-      figures = { ...step, end: counted.end, closing: counted.closing };
-    else if ((live || step.before) && counted.covers) return refuse("superseded");
+    if (live && (await tx.left(step, live))) {
+      const newer = { ...counted, accountId: step.accountId, currency: step.currency };
+      figures = { ...step, end: counted.end, closing: await figureOf(ports, householdId, newer) };
+      own = false;
+    } else if ((live || step.before) && counted.covers) return refuse("superseded");
   }
+  if (own) figures = { ...step, closing: await figureOf(ports, householdId, step) };
   let failure: unknown = null;
   await reconcileStatementBalances(
     ports.accounts,
@@ -309,7 +367,12 @@ export async function runStatementStep(
     if (after.kind === "postings-pending") throw new StatementStepRefused("postings-pending");
     return refuse("not-found");
   }
-  await tx.finishStep(batchId, batchFileId, { state: "done", after: after.adjustment });
+  // The figure used is kept: a rollback compares it with the one on the account's card («keep»).
+  await tx.finishStep(batchId, batchFileId, {
+    state: "done",
+    after: after.adjustment,
+    ...(own && step.outside ? { closing: figures.closing } : {}),
+  });
 }
 
 /** The adjustment in effect; null — none, or no such account. */
@@ -347,12 +410,14 @@ async function recountRest(
     if (given.kind === "postings-pending") throw new StatementStepRefused("postings-pending");
     if (given.kind !== "restored") return false;
   }
+  const { accountId, currency } = step;
+  const closing = await figureOf(ports, householdId, { ...newest, accountId, currency });
   let failure: unknown = null;
   await reconcileStatementBalances(
     ports.accounts,
     householdId,
     actorId,
-    [{ accountId: step.accountId, currency: step.currency, choice: null, ...newest }],
+    [{ accountId, currency, choice: null, end: newest.end, closing }],
     (e) => (failure = e),
   );
   if (failure instanceof StatementStepRefused && failure.refusal !== "postings-pending") {
