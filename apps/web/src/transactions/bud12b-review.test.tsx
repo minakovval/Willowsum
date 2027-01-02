@@ -10,6 +10,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import {
   fakeApi,
   plain,
+  problem,
   renderAt,
   resetAuthState,
   SUPPORT_ID,
@@ -303,6 +304,26 @@ function space({
   return { api, state, cats };
 }
 
+/** The server's answer to a press on a category: one action that makes the rule and confirms `n`. */
+const remembered = (n: number, categoryId: string): Reply => ({
+  status: 201,
+  body: {
+    id: "run1",
+    status: "completed",
+    rule: { id: RULE, created: true, removed: null },
+    categoryId,
+    confirmed: n,
+    categorized: n,
+    restored: null,
+    notRestored: null,
+    createdAt: "2026-11-17T12:00:00Z",
+    undo: { available: true, until: "2099-01-01T00:00:00Z" },
+  },
+});
+const rememberPath = (group: string) => `/v1/transaction-review/merchant-groups/${group}/remember`;
+/** The button of a category in the row of a merchant, and the one that opens the dialog. */
+const choice = (category: string, merchant: string) => `${category} для «${merchant}»`;
+const other = (merchant: string) => `Інша категорія для «${merchant}»`;
 const posts = (api: ReturnType<typeof fakeApi>, path: string) =>
   api.calls.filter((c) => c.method === "POST" && c.path === path);
 const progress = () => plain(document.querySelector(".ws-progress-text")?.textContent);
@@ -556,25 +577,26 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
     await screen.findByRole("region", { name: "Starbucks" });
     expect(progress()).toBe("0 з 12 · лишилось 12");
   });
-  it("BUD-12@poc FR 14: «Мерчанти» by default when a merchant has more than one transaction; each group is a row with its name, count, category, sum and «Підтвердити N»; the switch is a radio group (FLW-35@poc FR 2)", async () => {
+  it("BUD-12@poc FR 14: «Мерчанти» by default when a merchant has more than one transaction; each group is a row with its name, count, category buttons, «Інша категорія» and sum; the switch is a radio group (FLW-35@poc FR 2)", async () => {
     const { api } = space({ queue: twelve(), groups: groupsOfTwelve() });
     open(api);
     const groups = await screen.findByRole("list", { name: "Отримувачі / платники в черзі" });
     const rows = within(groups).getAllByRole("listitem");
-    expect(rows.map((r) => plain(r.querySelector(".review-group-row")!.textContent))).toEqual([
-      "SShell5 транзакційПальне−50,00 €Підтвердити 5",
-      // BUD-01@poc AC25: no plain «Підтвердити» without a category.
-      "UUber5 транзакційБез категорії−50,00 €Лишити 5 без категоріїОбрати категорію для 5",
-      "SStarbucks1 транзакціяКафе і ресторани−6,40 €Підтвердити 1",
-      "AAmazon1 транзакціяДім−84,99 €Підтвердити 1",
-    ]);
+    // The suggestion first, then the most used category of the description (here always «Пальне»), no duplicates.
+    await waitFor(() =>
+      expect(rows.map((r) => plain(r.querySelector(".review-group-row")!.textContent))).toEqual([
+        "SShell5 транзакційПальнеІнша категорія−50,00 €",
+        // BUD-01@poc AC25: no plain «Підтвердити» without a category.
+        "UUber5 транзакційПальнеІнша категорія−50,00 €",
+        "SStarbucks1 транзакціяКафе і рестораниПальнеІнша категорія−6,40 €",
+        "AAmazon1 транзакціяДімПальнеІнша категорія−84,99 €",
+      ]),
+    );
     const radios = within(screen.getByRole("group", { name: "Показати" })).getAllByRole("radio");
     expect(radios.map((r) => (r as HTMLInputElement).checked)).toEqual([true, false]);
     // No group is open until one is chosen; the headers of the table are there.
     expect(groups.querySelector("[data-open]")).toBeNull();
-    expect(document.querySelector(".review-group-columns")!.textContent).toBe(
-      "Отримувач / платникКатегоріяСума",
-    );
+    expect(document.querySelector(".review-group-columns")!.textContent).toBe("Отримувач / платникСума");
     const one = await screen.findByRole("radio", { name: "По одній" });
     act(() => one.click());
     await screen.findByRole("region", { name: "Starbucks" });
@@ -631,11 +653,13 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
       const { api } = shellAndFive();
       open(api);
       const groups = await screen.findByRole("list", { name: "Отримувачі / платники в черзі" });
-      expect(
-        within(groups)
-          .getAllByRole("listitem")
-          .map((r) => plain(r.querySelector(".review-group-row")!.textContent)),
-      ).toEqual(["SShell2 транзакціїБез категорії−50,00 €Лишити 2 без категоріїОбрати категорію для 2"]);
+      await waitFor(() =>
+        expect(
+          within(groups)
+            .getAllByRole("listitem")
+            .map((r) => plain(r.querySelector(".review-group-row")!.textContent)),
+        ).toEqual(["SShell2 транзакціїПальнеІнша категорія−50,00 €"]),
+      );
       expect(screen.queryByRole("heading", { name: /^Без отримувача \/ платника · 5/ })).toBeNull();
       // The list header counts the merchant groups' transactions only (2), not the 5 without a merchant.
       expect(plain(document.querySelector(".review-group-list-head")!.textContent)).toContain(
@@ -687,9 +711,7 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
     });
   });
 
-  it("BUD-12@poc AC8: «Підтвердити» on the opened group confirms its 18 without a «Запам'ятати» checkbox (the button is its own path); «18 з 103 · лишилось 85» (FLW-34@poc FR 2, AC6)", async () => {
-    const silpo = Array.from({ length: 18 }, (_, i) => txId(500 + i));
-    const confirmBodies: unknown[] = [];
+  it("BUD-12@poc AC8: a press on «Продукти» in the row «Сільпо» confirms its 18 and makes the rule in one action; «18 з 103 · лишилось 85» (FLW-34@poc FR 2, AC6)", async () => {
     const { api, state } = space({
       queue: [],
       extra: 103,
@@ -698,102 +720,28 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
         group("g-other", "Нова пошта", 85, "-21.30"),
       ],
       over: {
-        "GET /v1/transaction-review/merchant-groups/g-silpo/transactions": (_c, url) => {
-          const cursor = url.searchParams.get("cursor");
-          return {
-            status: 200,
-            body: cursor
-              ? { items: silpo.slice(10), nextCursor: null }
-              : { items: silpo.slice(0, 10), nextCursor: "c2" },
-          };
-        },
-        "POST /v1/category-rules": { status: 201, body: { id: RULE } },
-        "POST /v1/bulk-actions": (call) => {
-          const body = call.body as { action: string; selection: { ids: string[] } };
-          confirmBodies.push(body);
-          state.extra -= body.selection.ids.length;
+        [`POST ${rememberPath("g-silpo")}`]: () => {
+          state.extra -= 18;
           state.groups = state.groups.slice(1);
-          return {
-            status: 201,
-            body: {
-              id: "a1",
-              action: body.action,
-              background: false,
-              status: "completed",
-              count: 18,
-              processed: 18,
-              changed: 18,
-              skipped: { unavailable: 0, unchanged: 0, conflict: 0, invalid: 0 },
-              skippedRecords: [],
-              undo: { available: true, until: "2026-11-18T12:00:00Z", restored: 0, notRestored: 0 },
-              createdAt: "2026-11-17T12:00:00Z",
-              endedAt: "2026-11-17T12:00:00Z",
-            },
-          };
+          return remembered(18, FOOD);
         },
       },
     });
     open(api);
-    await screen.findByRole("button", { name: nm("Підтвердити 18") });
+    const press = await screen.findByRole("button", { name: choice("Продукти", "Сільпо") });
     expect(progress()).toBe("0 з 103 · лишилось 103");
-    act(() => screen.getByRole("button", { name: "Розгорнути групу «Сільпо»" }).click());
-    await screen.findByRole("button", { name: "Запам’ятати й підтвердити групу" });
-    expect(screen.queryByRole("checkbox", { name: /^Запам/ })).toBeNull();
-    await act(async () => screen.getByRole("button", { name: nm("Підтвердити 18") }).click());
+    await act(async () => press.click());
     await waitFor(() => expect(progress()).toBe("18 з 103 · лишилось 85"));
+    expect(posts(api, rememberPath("g-silpo")).map((c) => c.body)).toEqual([{ categoryId: FOOD }]);
+    // One action on the server: no bulk action and no rule request beside it.
+    expect(posts(api, "/v1/bulk-actions")).toHaveLength(0);
     expect(posts(api, "/v1/category-rules")).toHaveLength(0);
-    // One action: the group's own category stays (no «Змінити категорію» first).
-    expect(confirmBodies).toEqual([
-      { action: "transactions.confirm-category", selection: { kind: "ids", ids: silpo }, params: {} },
-    ]);
-    expect(plain(document.querySelector(".ws-toast")!.textContent)).toContain(
-      "Категорію підтверджено для 18 транзакцій",
-    );
+    expect(plain(document.querySelector(".ws-toast")!.textContent)).toContain("Підтверджено 18 транзакцій");
     await screen.findByRole("tab", { name: nm("До розбору · 85") });
   });
 
-  it("BUD-12@poc AC10: in a group of «Shell» of 4 the pencil with «Пальне» from the search sets and confirms «Пальне» for all 4", async () => {
-    const shell = [1, 2, 3, 4].map((n) => txId(600 + n));
-    const actions: { action: string; ids: string[]; params: unknown }[] = [];
-    const { api } = space({
-      queue: [],
-      extra: 5,
-      groups: [
-        group("g-shell", "Shell", 4, "-208.40", { suggestedCategoryId: CAFE }),
-        group("g-x", "Uber", 1, "-1.00"),
-      ],
-      over: {
-        "GET /v1/transaction-review/merchant-groups/g-shell/transactions": {
-          status: 200,
-          body: { items: shell, nextCursor: null },
-        },
-        "POST /v1/bulk-actions": (call) => {
-          const body = call.body as { action: string; selection: { ids: string[] }; params: unknown };
-          actions.push({ action: body.action, ids: body.selection.ids, params: body.params });
-          return {
-            status: 201,
-            body: {
-              id: `a${actions.length}`,
-              action: body.action,
-              background: false,
-              status: "completed",
-              count: 4,
-              processed: 4,
-              changed: 4,
-              skipped: { unavailable: 0, unchanged: 0, conflict: 0, invalid: 0 },
-              skippedRecords: [],
-              undo: { available: true, until: "2026-11-18T12:00:00Z", restored: 0, notRestored: 0 },
-              createdAt: "2026-11-17T12:00:00Z",
-              endedAt: "2026-11-17T12:00:00Z",
-            },
-          };
-        },
-      },
-    });
-    open(api);
-    await screen.findByRole("button", { name: nm("Підтвердити 4") });
-    act(() => screen.getByRole("button", { name: "Розгорнути групу «Shell»" }).click());
-    act(() => screen.getByRole("button", { name: "Змінити категорію" }).click());
+  async function pickOther(merchant: string, query: string, name: string) {
+    act(() => screen.getByRole("button", { name: other(merchant) }).click());
     const dialog = await screen.findByRole("dialog", { name: "Змінити категорію" });
     act(() =>
       within(dialog)
@@ -801,18 +749,32 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
         .click(),
     );
     fireEvent.change(within(dialog).getByRole("combobox", { name: "Знайти категорію" }), {
-      target: { value: "Паль" },
+      target: { value: query },
     });
-    await act(async () => within(dialog).getAllByRole("option", { name: "Пальне" })[0]!.click());
-    await waitFor(() => expect(actions).toHaveLength(2));
-    expect(actions).toEqual([
-      { action: "transactions.set-category", ids: shell, params: { categoryId: FUEL } },
-      { action: "transactions.confirm-category", ids: shell, params: {} },
-    ]);
+    await act(async () => within(dialog).getAllByRole("option", { name })[0]!.click());
+  }
+
+  it("BUD-12@poc AC10: in a group of «Shell» of 4 «Інша категорія» with «Пальне» from the search confirms «Пальне» for all 4", async () => {
+    const { api } = space({
+      queue: [],
+      extra: 5,
+      groups: [
+        group("g-shell", "Shell", 4, "-208.40", { suggestedCategoryId: CAFE }),
+        group("g-x", "Uber", 1, "-1.00"),
+      ],
+      over: { [`POST ${rememberPath("g-shell")}`]: remembered(4, FUEL) },
+    });
+    open(api);
+    await screen.findByRole("button", { name: choice("Кафе і ресторани", "Shell") });
+    await pickOther("Shell", "Паль", "Пальне");
+    await waitFor(() => expect(posts(api, rememberPath("g-shell"))).toHaveLength(1));
+    expect(posts(api, rememberPath("g-shell"))[0]!.body).toEqual({ categoryId: FUEL });
+    expect(posts(api, "/v1/bulk-actions")).toHaveLength(0);
   });
 
-  it("BUD-12@poc FR 14: with a transaction switched off «Запам'ятати» creates the rule for the category its label shows, also when the pencil confirms the group with another one", async () => {
+  it("BUD-12@poc FR 14: with a transaction switched off «Інша категорія» gives the category to the flagged ones only, by the bulk actions, and makes no rule", async () => {
     const four = [1, 2, 3, 4].map((n) => tx(n, "Shell", "-52.10"));
+    const actions: { action: string; ids: string[]; params: unknown }[] = [];
     const { api } = space({
       queue: four,
       extra: 1,
@@ -821,64 +783,38 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
         group("g-x", "Uber", 1, "-1.00"),
       ],
       over: {
-        "POST /v1/category-rules": { status: 201, body: { id: RULE } },
         "POST /v1/bulk-actions": (call) => {
-          const body = call.body as { action: string };
-          return {
-            status: 201,
-            body: {
-              id: "a1",
-              action: body.action,
-              background: false,
-              status: "completed",
-              count: 4,
-              processed: 4,
-              changed: 4,
-              skipped: { unavailable: 0, unchanged: 0, conflict: 0, invalid: 0 },
-              skippedRecords: [],
-              undo: { available: true, until: "2026-11-18T12:00:00Z", restored: 0, notRestored: 0 },
-              createdAt: "2026-11-17T12:00:00Z",
-              endedAt: "2026-11-17T12:00:00Z",
-            },
-          };
+          const body = call.body as { action: string; selection: { ids: string[] }; params: unknown };
+          actions.push({ action: body.action, ids: body.selection.ids, params: body.params });
+          return { status: 201, body: bulkReport(body.action, body.selection.ids.length) };
         },
       },
     });
     open(api);
-    await screen.findByRole("button", { name: nm("Підтвердити 4") });
-    act(() => screen.getByRole("button", { name: "Розгорнути групу «Shell»" }).click());
-    // The checkbox shows only with an exclusion (owner 2026-12-11): switch the first transaction off.
+    const expand = await screen.findByRole("button", { name: "Розгорнути групу «Shell»" });
+    act(() => expand.click());
     const [first] = await screen.findAllByRole("checkbox", {
       name: /^Підтвердити разом з групою: /,
       checked: true,
     });
     act(() => first!.click());
-    act(() => screen.getByRole("checkbox", { name: "Запам’ятати: Shell → Продукти" }).click());
-    act(() => screen.getByRole("button", { name: "Змінити категорію" }).click());
-    const dialog = await screen.findByRole("dialog", { name: "Змінити категорію" });
-    act(() =>
-      within(dialog)
-        .getByRole("button", { name: /^Категорія/ })
-        .click(),
-    );
-    fireEvent.change(within(dialog).getByRole("combobox", { name: "Знайти категорію" }), {
-      target: { value: "Паль" },
-    });
-    await act(async () => within(dialog).getAllByRole("option", { name: "Пальне" })[0]!.click());
-    await waitFor(() => expect(posts(api, "/v1/category-rules")).toHaveLength(1));
-    expect(posts(api, "/v1/category-rules")[0]!.body).toEqual({
-      conditions: [{ field: "merchant", operator: "equals", value: "Shell" }],
-      categoryId: FOOD,
-    });
+    await pickOther("Shell", "Паль", "Пальне");
+    await waitFor(() => expect(actions).toHaveLength(2));
+    const rest = [2, 3, 4].map(txId);
+    expect(actions).toEqual([
+      { action: "transactions.set-category", ids: rest, params: { categoryId: FUEL } },
+      { action: "transactions.confirm-category", ids: rest, params: {} },
+    ]);
+    expect(posts(api, "/v1/category-rules")).toHaveLength(0);
+    expect(posts(api, rememberPath("g-shell"))).toHaveLength(0);
   });
 
-  it("BUD-12@poc FR 14: a group with different categories gets its suggestion on all of them before it is confirmed", async () => {
-    const ids = [txId(701), txId(702)];
+  it("BUD-12@poc FR 14: a group with different categories gets the pressed category on all of the flagged ones before they are confirmed", async () => {
+    const ids = [txId(1), txId(2), txId(3)];
     const actions: string[] = [];
     const { api } = space({
-      queue: [],
-      extra: 2,
-      groups: [group("g-mix", "Rozetka", 2, "-188.00", { suggestedCategoryId: HOME, mixedCategories: true })],
+      queue: [1, 2, 3].map((n) => tx(n, "Rozetka", "-94.00")),
+      groups: [group("g-mix", "Rozetka", 3, "-282.00", { suggestedCategoryId: HOME, mixedCategories: true })],
       over: {
         "GET /v1/transaction-review/merchant-groups/g-mix/transactions": {
           status: 200,
@@ -887,39 +823,25 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
         "POST /v1/bulk-actions": (call) => {
           const body = call.body as { action: string };
           actions.push(body.action);
-          return {
-            status: 201,
-            body: {
-              id: "a1",
-              action: body.action,
-              background: false,
-              status: "completed",
-              count: 2,
-              processed: 2,
-              changed: 2,
-              skipped: { unavailable: 0, unchanged: 0, conflict: 0, invalid: 0 },
-              skippedRecords: [],
-              undo: { available: true, until: "2026-11-18T12:00:00Z", restored: 0, notRestored: 0 },
-              createdAt: "2026-11-17T12:00:00Z",
-              endedAt: "2026-11-17T12:00:00Z",
-            },
-          };
+          return { status: 201, body: bulkReport(body.action, 2) };
         },
       },
     });
     open(api);
-    await screen.findByRole("button", { name: nm("Підтвердити 2") });
-    act(() => screen.getByRole("button", { name: "Розгорнути групу «Rozetka»" }).click());
-    await screen.findByText(
-      "У групі різні категорії або є транзакції без категорії: «Підтвердити» призначить усім «Дім».",
-    );
-    await act(async () => screen.getByRole("button", { name: nm("Підтвердити 2") }).click());
+    const expand = await screen.findByRole("button", { name: "Розгорнути групу «Rozetka»" });
+    act(() => expand.click());
+    const [first] = await screen.findAllByRole("checkbox", {
+      name: /^Підтвердити разом з групою: /,
+      checked: true,
+    });
+    act(() => first!.click());
+    await act(async () => screen.getByRole("button", { name: choice("Дім", "Rozetka") }).click());
     await waitFor(() =>
       expect(actions).toEqual(["transactions.set-category", "transactions.confirm-category"]),
     );
   });
 
-  it("BUD-12@poc FR 14: on a page read from part of the queue (`truncated`) a group offers no «Підтвердити» and no pencil", async () => {
+  it("BUD-12@poc FR 14: on a page read from part of the queue (`truncated`) a group offers no category button and no «Інша категорія»", async () => {
     const { api } = space({
       queue: twelve(),
       groups: groupsOfTwelve(),
@@ -929,8 +851,8 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
     await screen.findByRole("button", { name: "Розгорнути групу «Shell»" });
     act(() => screen.getByRole("button", { name: "Розгорнути групу «Shell»" }).click());
     expect(screen.getByText("Групу показано не повністю. Розберіть її по одній.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Підтвердити/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Змінити категорію" })).toBeNull();
+    expect(screen.queryByRole("button", { name: / для «Shell»$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Лишити/ })).toBeNull();
     expect(screen.queryByRole("checkbox", { name: /Запам/ })).toBeNull();
   });
 
@@ -944,7 +866,7 @@ describe("BUD-12@poc b): «До розбору» (S-058)", () => {
       ],
     });
     open(api);
-    await screen.findByRole("button", { name: nm("Підтвердити 18") });
+    await screen.findByRole("button", { name: choice("Продукти", "Сільпо") });
     const bar = screen.getByRole("progressbar", { name: "Розібрано" });
     expect(bar.getAttribute("aria-valuemax")).toBe("103");
     expect(progress()).toBe("0 з 103 · лишилось 103");
@@ -1239,6 +1161,8 @@ describe("CMP-20@poc: the undo toasts of «До розбору» from the keyboa
           status: 200,
           body: { items: [1, 2, 3, 4, 5].map((n) => txId(700 + n)), nextCursor: null },
         },
+        // The limit of rules: the group is confirmed by the bulk action.
+        [`POST ${rememberPath("g-silpo")}`]: problem(409, "LIMIT_REACHED"),
         "POST /v1/bulk-actions": () => {
           state.extra = 0;
           return {
@@ -1275,7 +1199,7 @@ describe("CMP-20@poc: the undo toasts of «До розбору» from the keyboa
       },
     });
     open(api);
-    const confirm = await screen.findByRole("button", { name: nm("Підтвердити 5") });
+    const confirm = await screen.findByRole("button", { name: choice("Продукти", "Сільпо") });
     await act(async () => confirm.click());
     await waitFor(() => expect(document.querySelector(".ws-toast")).not.toBeNull());
     expect(plain(document.querySelector(".ws-toast")!.textContent)).toContain("для 5 транзакцій");
@@ -1398,7 +1322,7 @@ describe("BUD-12@poc E-3 (#1499): «лишилось N на <сума>», the op
     expect(document.querySelectorAll("[data-open]")).toHaveLength(1);
   });
 
-  it("BUD-12@poc FR 14: the flag of a transaction in the opened group is off — it stays in the queue, «Підтвердити» counts one less and confirms the others", async () => {
+  it("BUD-12@poc FR 14: the flag of a transaction in the opened group is off — it stays in the queue, the note counts one less, the press confirms the others and makes no rule", async () => {
     const four = Array.from({ length: 4 }, (_, i) => tx(i + 1, "Сільпо", "-10.00"));
     const sent: string[][] = [];
     const { api, state } = space({
@@ -1422,32 +1346,34 @@ describe("BUD-12@poc E-3 (#1499): «лишилось N на <сума>», the op
     });
     expect(screen.getAllByRole("checkbox", { name: /^Підтвердити разом з групою/ })).toHaveLength(4);
     act(() => first!.click());
-    expect(screen.getByRole("button", { name: nm("Підтвердити 3") })).toBeTruthy();
-    await act(async () => screen.getByRole("button", { name: nm("Підтвердити 3") }).click());
+    screen.getByText("Позначено 3 із 4. Категорію отримають лише вони, правило не створиться.");
+    await act(async () => screen.getByRole("button", { name: choice("Продукти", "Сільпо") }).click());
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toEqual([txId(2), txId(3), txId(4)]);
     expect(state.queue.map((q) => q.id)).toEqual([txId(1)]);
   });
 
-  it("BUD-12@poc FR 14: next to «Запам'ятати й підтвердити групу» the opened group says to how many transactions of the queue the rule applies (the API's `rule-preview`)", async () => {
+  it("BUD-12@poc FR 14: an opened group with every flag on reads no rule preview, shows no «Запам'ятати» and no note; with every flag off its buttons are disabled", async () => {
+    const two = [tx(1, "Сільпо", "-10.00"), tx(2, "Сільпо", "-10.00")];
     const { api } = space({
-      queue: [],
-      extra: 64,
-      groups: [group("g-silpo", "Сільпо", 64, "-640.00", { suggestedCategoryId: FOOD })],
-      over: {
-        "GET /v1/transaction-review/merchant-groups/g-silpo/rule-preview": {
-          status: 200,
-          body: { count: 63 },
-        },
-      },
+      queue: two,
+      groups: [group("g-silpo", "Сільпо", 2, "-20.00", { suggestedCategoryId: FOOD })],
     });
     open(api);
     const expand = await screen.findByRole("button", { name: "Розгорнути групу «Сільпо»" });
     act(() => expand.click());
-    await screen.findByText("Застосується до 63 таких транзакцій у черзі і до нових");
-    expect(screen.getByRole("button", { name: "Запам’ятати й підтвердити групу" })).toBeTruthy();
+    const flags = await screen.findAllByRole("checkbox", { name: /^Підтвердити разом з групою: / });
     expect(screen.queryByRole("checkbox", { name: /^Запам/ })).toBeNull();
-    expect(api.calls.some((c) => c.path.endsWith("/rule-preview"))).toBe(true);
+    expect(screen.queryByRole("button", { name: /Запам/ })).toBeNull();
+    expect(screen.queryByText(/^Позначено/)).toBeNull();
+    expect(api.calls.some((c) => c.path.endsWith("/rule-preview"))).toBe(false);
+    act(() => flags[0]!.click());
+    act(() => flags[1]!.click());
+    const press = screen.getByRole("button", { name: choice("Продукти", "Сільпо") });
+    expect(press.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("button", { name: other("Сільпо") }).getAttribute("aria-disabled")).toBe("true");
+    await act(async () => press.click());
+    expect(api.calls.filter((c) => c.method === "POST")).toHaveLength(0);
   });
 
   it("BUD-12@poc «Стани інтерфейсу»: when the explanation or the transactions of an opened group fail to load (network), the panel says so with «Спробувати ще раз», and the retry loads them", async () => {
@@ -1474,8 +1400,9 @@ describe("BUD-12@poc E-3 (#1499): «лишилось N на <сума>», the op
     const expand = await screen.findByRole("button", { name: "Розгорнути групу «Сільпо»" });
     act(() => expand.click());
     const alert = await screen.findByText("Не вдалося завантажити склад групи.");
-    // «Підтвердити» of the row still works: the failure is only of the panel.
-    expect(screen.getByRole("button", { name: nm("Підтвердити 2") })).toBeTruthy();
+    // The buttons of the row still work: the failure is only of the panel.
+    const press = screen.getByRole("button", { name: choice("Продукти", "Сільпо") });
+    expect(press.getAttribute("aria-disabled")).not.toBe("true");
     fail = false;
     act(() =>
       within(alert.closest("[role=alert]") as HTMLElement)
@@ -1619,7 +1546,7 @@ describe("BUD-21@main-flows FR 13, FR 14: the unsure question under the decided 
     expect(posts(api, CREATE.replace("POST ", "")).map((c) => c.body)).toEqual([{ categoryId: FOOD }]);
   });
 
-  it("BUD-21@main-flows FR 13, AC18: «Підтвердити» on a group asks the question of its first transaction before confirming, and «Створити правило» then creates the rule", async () => {
+  it("BUD-21@main-flows FR 13, AC18: a press on a category of a group with a flag off asks the question of its first flagged transaction before confirming, and «Створити правило» then creates the rule", async () => {
     const two = [tx(1, "Rozetka", "-10.00"), tx(2, "Rozetka", "-20.00")];
     let held: () => { state: { queue: { id: string }[] } } = () => ({ state: { queue: [] } });
     let hadQuestion = false;
@@ -1642,13 +1569,33 @@ describe("BUD-21@main-flows FR 13, FR 14: the unsure question under the decided 
     });
     held = () => ({ state });
     open(api);
-    const confirm = await screen.findByRole("button", { name: nm("Підтвердити 2") });
-    act(() => confirm.click());
+    const expand = await screen.findByRole("button", { name: "Розгорнути групу «Rozetka»" });
+    act(() => expand.click());
+    const flags = await screen.findAllByRole("checkbox", { name: /^Підтвердити разом з групою: / });
+    act(() => flags[1]!.click());
+    act(() => screen.getByRole("button", { name: choice("Дім", "Rozetka") }).click());
     const asked = await screen.findByRole("region", { name: "Питання про правило" });
     expect(plain(asked.textContent)).toContain("в 11 з 26 минулих покупок");
     await act(async () => within(asked).getByRole("button", { name: "Створити правило" }).click());
     expect(await within(asked).findByText("Правило створено: Rozetka → Дім.")).toBeTruthy();
     expect(posts(api, CREATE.replace("POST ", ""))).toHaveLength(1);
+  });
+
+  it("BUD-21@main-flows FR 13: a press on a category of a group makes the rule itself, so no question is asked", async () => {
+    const { api } = space({
+      queue: [tx(1, "Rozetka", "-10.00"), tx(2, "Rozetka", "-20.00")],
+      groups: [group("g-roz", "Rozetka", 2, "-30.00", { suggestedCategoryId: HOME })],
+      over: {
+        [QUESTION]: { status: 200, body: question },
+        [`POST ${rememberPath("g-roz")}`]: remembered(2, HOME),
+      },
+    });
+    open(api);
+    const press = await screen.findByRole("button", { name: choice("Дім", "Rozetka") });
+    await act(async () => press.click());
+    await waitFor(() => expect(document.querySelector(".ws-toast")).not.toBeNull());
+    expect(api.calls.filter((c) => c.path.endsWith("/rule-question"))).toHaveLength(0);
+    expect(screen.queryByRole("region", { name: "Питання про правило" })).toBeNull();
   });
 
   it("BUD-21@main-flows FR 13: a question that takes over 1.5 s does not hold «Підтвердити» — the row is confirmed without it", async () => {
@@ -1738,6 +1685,8 @@ describe("BUD-01@poc AC25 (#2948): no silent confirmation without a category", (
           if (body.action === "transactions.confirm-category") s.state.extra -= body.selection.ids.length;
           return { status: 201, body: bulkReport(body.action, body.selection.ids.length) };
         },
+        // The limit of rules, unless a test answers otherwise.
+        [`POST ${rememberPath("g-silpo")}`]: problem(409, "LIMIT_REACHED"),
         "POST /v1/bulk-actions/a1/undo": () => {
           undone.push("a1");
           s.state.extra += 12;
@@ -1768,18 +1717,28 @@ describe("BUD-01@poc AC25 (#2948): no silent confirmation without a category", (
     await act(async () => within(dialog).getAllByRole("option", { name })[0]!.click());
   }
 
-  it("BUD-01@poc AC25: the group of 12 has no «Підтвердити» — only «Обрати категорію» and «Лишити без категорії»; nothing is sent", async () => {
+  const expandSilpo = async () => {
+    const expand = await screen.findByRole("button", { name: "Розгорнути групу «Сільпо»" });
+    act(() => expand.click());
+  };
+
+  it("BUD-01@poc AC25: the group of 12 has no «Підтвердити» — category buttons and «Інша категорія» in the row, «Лишити без категорії» in the opened one; nothing is sent", async () => {
     const { api, actions } = uncategorisedGroup();
     open(api);
-    await screen.findByRole("button", { name: nm("Лишити 12 без категорії") });
-    expect(named("Обрати категорію для 12")).toBeTruthy();
+    await screen.findByRole("button", { name: other("Сільпо") });
+    await screen.findByRole("button", { name: choice("Пальне", "Сільпо") });
     expect(named("Підтвердити 12")).toBeNull();
+    expect(named("Лишити 12 без категорії")).toBeNull();
+    await expandSilpo();
+    expect(named("Лишити 12 без категорії")).toBeTruthy();
     expect(actions).toEqual([]);
+    expect(posts(api, rememberPath("g-silpo"))).toHaveLength(0);
   });
 
   it("BUD-01@poc AC25: «Лишити без категорії» confirms all 12 as they are; «Відмінити» brings them back", async () => {
     const { api, actions, undone } = uncategorisedGroup();
     open(api);
+    await expandSilpo();
     const leave = await screen.findByRole("button", { name: nm("Лишити 12 без категорії") });
     await act(async () => leave.click());
     await waitFor(() => expect(progress()).toBe("12 з 13 · лишилось 1"));
@@ -1794,30 +1753,28 @@ describe("BUD-01@poc AC25 (#2948): no silent confirmation without a category", (
     await waitFor(() => expect(progress()).toBe("0 з 13 · лишилось 13"));
   });
 
-  it("BUD-01@poc AC25: «Обрати категорію» sets the picked category on all 12, then confirms them", async () => {
+  it("BUD-01@poc AC25: «Інша категорія» gives the picked category to all 12 and confirms them", async () => {
     const { api, actions } = uncategorisedGroup();
     open(api);
-    const choose = await screen.findByRole("button", { name: nm("Обрати категорію для 12") });
+    const choose = await screen.findByRole("button", { name: other("Сільпо") });
     act(() => choose.click());
     await pick("Пальне");
+    // The limit of rules here, so the two bulk actions are seen.
     await waitFor(() => expect(actions).toHaveLength(2));
+    expect(posts(api, rememberPath("g-silpo")).map((c) => c.body)).toEqual([{ categoryId: FUEL }]);
     expect(actions).toEqual([
       { action: "transactions.set-category", ids: dozen, params: { categoryId: FUEL } },
       { action: "transactions.confirm-category", ids: dozen, params: {} },
     ]);
   });
 
-  it("BUD-01@poc AC25: a mixed group says on its closed row that some may have no category, and what «Підтвердити» sets", async () => {
+  it("BUD-01@poc AC25: a mixed group sets the pressed category on all 12 and offers no «Лишити без категорії»", async () => {
     const { api, actions } = uncategorisedGroup({ suggestedCategoryId: HOME, mixedCategories: true });
     open(api);
-    await screen.findByRole("button", { name: nm("Підтвердити 12") });
-    expect(
-      screen.getByText(
-        "У групі різні категорії або є транзакції без категорії: «Підтвердити» призначить усім «Дім».",
-      ),
-    ).toBeTruthy();
+    const press = await screen.findByRole("button", { name: choice("Дім", "Сільпо") });
+    await expandSilpo();
     expect(named("Лишити 12 без категорії")).toBeNull();
-    await act(async () => screen.getByRole("button", { name: nm("Підтвердити 12") }).click());
+    await act(async () => press.click());
     await waitFor(() => expect(actions).toHaveLength(2));
     expect(actions[0]).toEqual({
       action: "transactions.set-category",
@@ -1826,16 +1783,16 @@ describe("BUD-01@poc AC25 (#2948): no silent confirmation without a category", (
     });
   });
 
-  it("BUD-01@poc AC25: a group whose transactions all have the suggested category is as before", async () => {
+  it("BUD-01@poc AC25: a group whose transactions all have the suggested category has no «Лишити без категорії»", async () => {
     const { api } = uncategorisedGroup({ suggestedCategoryId: FOOD });
     open(api);
-    await screen.findByRole("button", { name: nm("Підтвердити 12") });
+    await screen.findByRole("button", { name: choice("Продукти", "Сільпо") });
+    await expandSilpo();
     expect(named("Лишити 12 без категорії")).toBeNull();
-    expect(named("Обрати категорію для 12")).toBeNull();
     expect(screen.queryByText(/без категорії/i)).toBeNull();
   });
 
-  it("BUD-01@poc AC25: a group of one transaction keeps both labels without a number", async () => {
+  it("BUD-01@poc AC25: a group of one transaction keeps the label without a number", async () => {
     const { api } = space({
       queue: twelve(),
       groups: [
@@ -1844,8 +1801,9 @@ describe("BUD-01@poc AC25 (#2948): no silent confirmation without a category", (
       ],
     });
     open(api);
+    await expandSilpo();
     await screen.findByRole("button", { name: nm("Лишити без категорії") });
-    expect(named("Обрати категорію")).toBeTruthy();
+    expect(screen.getByRole("button", { name: other("Сільпо") })).toBeTruthy();
   });
 
   async function card1() {

@@ -118,8 +118,8 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
       page.getByRole("tab", { name: /^Підтверджені · 1/ }).or(page.getByText(/Підтверджені · 1/)),
     ).toBeVisible();
 
-    // A merchant's group with «Запам'ятати» makes the rule: the next transaction of the merchant gets the category.
-    // The group offers «Запам’ятати» only with a category, and the categoriser sets it in the background (the worker's
+    // A press on a category of a merchant's group makes the rule: the next transaction of the merchant gets the category.
+    // The row has a category button only with a suggestion, and the categoriser sets it in the background (the worker's
     // jobs of earlier specs come first): wait until both «Сільпо» rows have one, then open the queue.
     const silpo = (await transactions(world)).filter((t) => t.counterparty?.startsWith("Сільпо"));
     expect(silpo).toHaveLength(2);
@@ -139,25 +139,15 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
     await page.goto("/#/money/transactions/review");
     await page.getByText("Отримувачі / платники").click();
     // «По одній» above confirmed whichever row the queue showed first: take a «Сільпо» store still in the queue (both
-    // have a category, so their group offers «Запам’ятати»).
+    // have a category, so their row has its button).
     const queue = page.getByRole("list", { name: "Отримувачі / платники в черзі" });
     await expect(queue).toBeVisible();
-    // BUD-12 Е-3 (#1503): a merchant is a row; its «Розгорнути групу «<мерчант>»» opens the group, and
-    // «Запам’ятати й підтвердити групу» (owner 2026-12-11, 2а: no whole-group checkbox) makes the rule and confirms it.
+    // BUD-12 FR 14: a merchant is a row with its suggested category as the first button; one press makes the rule and
+    // confirms the group.
     const merchant = (await queue.getByRole("button", { name: "Розгорнути групу «Сільпо 14»" }).count())
       ? "Сільпо 14"
       : "Сільпо 12";
-    const row = queue.getByRole("listitem").filter({ hasText: merchant });
-    await row.getByRole("button", { name: `Розгорнути групу «${merchant}»` }).click();
-    // The opened panel loads its «Застосується до …» line above the button: until it is there the button still moves,
-    // and a click at the position Playwright checked for stability lands on that line (CI, #1549 and #1599: no request
-    // was sent, the trace's click point was inside the new line).
-    await expect(row.getByText(/^Застосується до\s+\d+\s+так/)).toBeVisible();
-    // The same for the parts below it: while «Чому …» and the group's transactions load, the panel changes its height
-    // and the page may scroll under the pointer (CI of #2694).
-    await expect(row.getByRole("region", { name: `Чому ${merchant}` })).toBeVisible();
-    await expect(row.getByRole("list", { name: `Транзакції групи «${merchant}»` })).toBeVisible();
-    await row.getByRole("button", { name: "Запам’ятати й підтвердити групу" }).click();
+    await queue.locator(`button.review-choice[aria-label$='«${merchant}»']`).first().click();
     await expect
       .poll(async () => (await world.api<{ items: unknown[] }>("GET", "/v1/category-rules")).items.length)
       .toBe(1);
@@ -190,6 +180,10 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
     // The rest of the queue is confirmed: «Усе розібрано».
     await page.goto("/#/money/transactions/review");
     const done = page.getByRole("heading", { name: "Усе розібрано" });
+    // A row of a group has no plain «Підтвердити»: the rest is taken one by one.
+    const oneByOne = page.locator(".review-mode").getByText("По одній");
+    await expect(done.or(oneByOne)).toBeVisible();
+    if (!(await done.isVisible())) await oneByOne.click();
     const confirm = page.getByRole("button", { name: /^(Підтвердити|Лишити (\d+ )?без категорії)/ }).first();
     await expect(async () => {
       await expect(done.or(confirm)).toBeVisible();

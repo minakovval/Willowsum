@@ -151,16 +151,6 @@ export async function loadExplanation(api: ApiClient, groupId: string): Promise<
   return o.ok ? { kind: "ready", data: o.data } : failed(o);
 }
 
-/** FR 14: to how many transactions in the queue a rule «<мерчант> → <категорія>» applies (reviewed ones never count). */
-export async function loadRulePreview(api: ApiClient, groupId: string): Promise<number | null> {
-  const o = await outcome(
-    api.GET("/v1/transaction-review/merchant-groups/{groupId}/rule-preview", {
-      params: { path: { groupId } },
-    }),
-  );
-  return o.ok ? o.data.count : null;
-}
-
 /** One transaction of an opened group: the row of its first 4 (or all, «Показати всі N») with its account. */
 export interface GroupRow {
   readonly item: TransactionItem;
@@ -270,15 +260,6 @@ export const setCategory = (
     }),
   );
 
-/** BUD-14@poc FR 20: the same rule for a group of «До розбору», from the category its transaction just got. */
-export const makeMerchantRule = (api: ApiClient, transactionId: string) =>
-  outcome(
-    api.POST("/v1/transactions/{transactionId}/category-rule", {
-      params: { path: { transactionId } },
-      body: {},
-    }),
-  );
-
 /** FR 16: «Часто для <мерчанта>» — the categories the space uses most with the group's description. */
 export async function frequentFor(api: ApiClient, counterparty: string | null): Promise<string[]> {
   // FR 16: without a (accepted) merchant the first group is «Нещодавні», which the API gives for no counterparty.
@@ -380,14 +361,6 @@ export async function undoBulk(
   }
   return { restored, undone, notRestored, failure: null };
 }
-
-/** FR 14 «Запам'ятати: <мерчант> → <категорія>»: a rule for new transactions of the merchant. */
-export const rememberRule = (api: ApiClient, merchant: string, categoryId: string) =>
-  outcome(
-    api.POST("/v1/category-rules", {
-      body: { conditions: [{ field: "merchant", operator: "equals", value: merchant }], categoryId },
-    }),
-  );
 
 export type { BulkReport };
 

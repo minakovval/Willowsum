@@ -9,8 +9,8 @@ import { ReviewQueue } from "./ReviewQueue.tsx";
 import { resetReviewCount } from "./reviewCount.ts";
 
 /**
- * BUD-12@poc b): «Запам'ятати: <мерчант> → <категорія>» of an opened group and its «Відмінити» (FR 14, FR 6, AC8,
- * AC12) on `POST …/merchant-groups/{groupId}/remember` and `POST …/rule-runs/{runId}/undo` of the merged server part. Only `ReviewQueue` is rendered, with a fake API that
+ * BUD-12@poc b): a press on a category button of a group — one action that makes the merchant's rule and confirms the
+ * group — and its «Відмінити» (FR 14, FR 6, AC8, AC12) on `POST …/merchant-groups/{groupId}/remember` and `POST …/rule-runs/{runId}/undo` of the merged server part. Only `ReviewQueue` is rendered, with a fake API that
  * answers as the server does. Synthetic data only.
  */
 const FOOD = "00000000-0000-4000-8000-0000000000c3";
@@ -115,7 +115,6 @@ function space({
       status: 200,
       body: { moreTexts: false, nameSource: "bank_description", texts: [] },
     },
-    "GET /v1/transaction-review/merchant-groups/g-silpo/rule-preview": { status: 200, body: { count: n } },
     "GET /v1/transaction-review/merchant-groups/g-silpo/transactions": {
       status: 200,
       body: { items: txs, nextCursor: null },
@@ -150,6 +149,19 @@ function space({
         },
       ]),
     ),
+    "POST /v1/bulk-actions": (call) => ({
+      status: 201,
+      body: {
+        id: "b1",
+        action: (call.body as { action: string }).action,
+        status: "completed",
+        total: 1,
+        processed: 1,
+        changed: 1,
+        skipped: [],
+        undo: { available: true, until: FAR_AT() },
+      },
+    }),
     "POST /v1/transaction-review/merchant-groups/g-silpo/remember": async () => {
       const reply = (typeof remember === "function" ? await remember() : remember) ?? {
         status: 201,
@@ -201,13 +213,10 @@ function open(api: ReturnType<typeof fakeApi>, locale: "uk" | "en" = "uk") {
     </I18nProvider>,
   );
 }
-async function expand() {
-  const row = await screen.findByRole("button", { name: "Розгорнути групу «Сільпо»" });
-  await act(async () => row.click());
-  return screen.findByRole("button", { name: "Запам’ятати й підтвердити групу" });
-}
+const CHOICE = "Продукти для «Сільпо»";
+const choice = () => screen.findByRole("button", { name: CHOICE });
 async function remember() {
-  const button = await expand();
+  const button = await choice();
   await act(async () => button.click());
   await waitFor(() => expect(document.querySelector(".ws-toast")).not.toBeNull());
 }
@@ -225,8 +234,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("BUD-12@poc b): «Запам'ятати: <мерчант> → <категорія>» from an opened group", () => {
-  it("BUD-12@poc AC8: «Запам'ятати» of «Сільпо → Продукти» sends the suggested category, the toast says 18 confirmed, the queue refreshes: progress «18 з 103 · лишилось 85»", async () => {
+describe("BUD-12@poc b): a category button of a group makes the rule and confirms", () => {
+  it("BUD-12@poc AC8: a press on «Продукти» in the row «Сільпо» sends the suggested category, the toast says 18 confirmed, the queue refreshes: progress «18 з 103 · лишилось 85»", async () => {
     const { api } = space({ n: 18, total: 103 });
     open(api);
     await remember();
@@ -245,22 +254,26 @@ describe("BUD-12@poc b): «Запам'ятати: <мерчант> → <кате
     expect(toastText()).toContain("Підтверджено 11 транзакцій");
   });
 
-  it("BUD-12@poc FR 14: with a transaction of the group switched off the action is disabled and says why — the rule confirms the whole group; with it back on, the action works", async () => {
-    const id = ids(900, 1)[0]!;
-    const { api } = space({ n: 18, total: 103, txs: [id] });
+  it("BUD-12@poc FR 14: with a transaction of the group switched off the press takes only the flagged ones, by the bulk actions, and makes no rule", async () => {
+    const [off, on] = ids(900, 2);
+    const { api } = space({ n: 2, total: 103, txs: [off!, on!] });
     open(api);
-    const button = (await expand()) as HTMLButtonElement;
-    const flag = await screen.findByRole("checkbox", { name: "Підтвердити разом з групою: Кава" });
-    await act(async () => flag.click());
-    expect(button.getAttribute("aria-disabled")).toBe("true");
-    // Owner 2026-12-11: «Запам'ятати» is the button for the whole group; the checkbox shows only with an exclusion.
-    expect(screen.getByRole("checkbox", { name: "Запам’ятати: Сільпо → Продукти" })).toBeTruthy();
-    screen.getByText("Зніміть виключення, щоб запам’ятати правило для всієї групи");
-    await act(async () => button.click());
+    const row = await screen.findByRole("button", { name: "Розгорнути групу «Сільпо»" });
+    await act(async () => row.click());
+    const flags = await screen.findAllByRole("checkbox", { name: "Підтвердити разом з групою: Кава" });
+    await act(async () => flags[0]!.click());
+    screen.getByText("Позначено 1 із 2. Категорію отримають лише вони, правило не створиться.");
+    await act(async () => (await choice()).click());
+    await waitFor(() => expect(document.querySelector(".ws-toast")).not.toBeNull());
     expect(rememberCalls(api)).toHaveLength(0);
-    await act(async () => flag.click());
-    expect(button.getAttribute("aria-disabled")).not.toBe("true");
-    expect(screen.queryByRole("checkbox", { name: /^Запам/ })).toBeNull();
+    const bulk = api.calls.filter((c) => c.method === "POST" && c.path === "/v1/bulk-actions");
+    expect(bulk.map((c) => c.body)).toEqual([
+      expect.objectContaining({
+        action: "transactions.confirm-category",
+        selection: { kind: "ids", ids: [on] },
+      }),
+    ]);
+    expect(toastText()).not.toContain("правило");
   });
 
   it("BUD-12@poc AC12: «Відмінити» of the toast calls undo of the run, the 18 are back in the queue, progress shows the previous values", async () => {
@@ -331,7 +344,7 @@ describe("BUD-12@poc b): «Запам'ятати: <мерчант> → <кате
     await waitFor(() => expect(toastText()).toBe("Відмінено: 15 транзакцій знову в черзі, не відновлено 3"));
   });
 
-  it("BUD-12@poc «Стани інтерфейсу»: when «Запам'ятати» fails the error shows in the group, there is no toast and no change in progress, and a retry works", async () => {
+  it("BUD-12@poc «Стани інтерфейсу»: when the press on a category fails the error shows in the group, there is no toast and no change in progress, and a retry works", async () => {
     let first = true;
     const { api } = space({
       n: 18,
@@ -343,21 +356,21 @@ describe("BUD-12@poc b): «Запам'ятати: <мерчант> → <кате
       },
     });
     open(api);
-    const button = await expand();
+    const button = await choice();
     await act(async () => button.click());
     await screen.findByText(`Дію не виконано · Код: ${SUPPORT_ID}`);
     expect(document.querySelector(".ws-toast")).toBeNull();
     expect(progress()).toBe("0 з 103 · лишилось 103");
-    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect(button.getAttribute("aria-disabled")).not.toBe("true"));
     await act(async () => button.click());
     await waitFor(() => expect(toastText()).toContain("Підтверджено 18 транзакцій"));
     expect(rememberCalls(api)).toHaveLength(2);
   });
 
-  it("BUD-12@poc «Стани інтерфейсу»: when «Запам'ятати» fails on the network the error shows in the group and no toast", async () => {
+  it("BUD-12@poc «Стани інтерфейсу»: when the press on a category fails on the network the error shows in the group and no toast", async () => {
     const { api } = space({ n: 18, total: 103, remember: "network" });
     open(api);
-    const button = await expand();
+    const button = await choice();
     await act(async () => button.click());
     await screen.findByText("Дію не виконано");
     expect(document.querySelector(".ws-toast")).toBeNull();
@@ -375,7 +388,7 @@ describe("BUD-12@poc b): «Запам'ятати: <мерчант> → <кате
       },
     });
     open(api);
-    const button = await expand();
+    const button = await choice();
     fireEvent.click(button);
     fireEvent.click(button);
     fireEvent.click(button);
@@ -411,9 +424,8 @@ describe("BUD-12@poc b): «Запам'ятати: <мерчант> → <кате
   it("BUD-12@poc FR 14: the texts are in English too (the action, the toast and its «Undo», ux-guide 7.5)", async () => {
     const { api } = space({ n: 18, total: 103 });
     open(api, "en");
-    const row = await screen.findByRole("button", { name: "Expand the group “Сільпо”" });
-    await act(async () => row.click());
-    const action = await screen.findByRole("button", { name: "Remember and confirm the group" });
+    const action = await screen.findByRole("button", { name: "Продукти for “Сільпо”" });
+    screen.getByRole("button", { name: "Other category for “Сільпо”" });
     await act(async () => action.click());
     await waitFor(() => expect(document.querySelector(".ws-toast")).not.toBeNull());
     expect(toastText()).toBe("Remembered: Сільпо → Продукти. Confirmed 18 transactions");
