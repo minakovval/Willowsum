@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2027-01-02T03:59:40.443Z",
-  "sha": "a87e9a91d4e3c2b7b0d7678e8ffc2045d9c1576c",
+  "generatedAt": "2027-01-02T05:05:18.141Z",
+  "sha": "c477148ba8d04dacaf7aeee0ed68eedbad341c54",
   "releases": [
     {
       "release": "PoC",
@@ -12,16 +12,16 @@
         "total": 1197
       },
       "AC": {
-        "covered": 1233,
-        "total": 1257
+        "covered": 1237,
+        "total": 1261
       },
       "EC": {
         "covered": 219,
         "total": 220
       },
       "items": {
-        "covered": 2613,
-        "total": 2674
+        "covered": 2617,
+        "total": 2678
       }
     },
     {
@@ -192,16 +192,16 @@
         "total": 340
       },
       "AC": {
-        "covered": 221,
-        "total": 377
+        "covered": 225,
+        "total": 381
       },
       "EC": {
         "covered": 68,
         "total": 124
       },
       "items": {
-        "covered": 444,
-        "total": 841
+        "covered": 448,
+        "total": 845
       }
     },
     {
@@ -212,16 +212,16 @@
         "total": 1246
       },
       "AC": {
-        "covered": 428,
-        "total": 1315
+        "covered": 432,
+        "total": 1319
       },
       "EC": {
         "covered": 110,
         "total": 338
       },
       "items": {
-        "covered": 937,
-        "total": 2899
+        "covered": 941,
+        "total": 2903
       }
     },
     {
@@ -432,16 +432,16 @@
         "total": 1082
       },
       "AC": {
-        "covered": 223,
-        "total": 1071
+        "covered": 227,
+        "total": 1075
       },
       "EC": {
         "covered": 58,
         "total": 289
       },
       "items": {
-        "covered": 456,
-        "total": 2442
+        "covered": 460,
+        "total": 2446
       }
     },
     {
@@ -913,8 +913,8 @@
     }
   ],
   "distinct": {
-    "covered": 4100,
-    "mentions": 26627
+    "covered": 4104,
+    "mentions": 26666
   },
   "itemKeys": [
     "ACC-01:0836ff2d28a372e3",
@@ -1205,7 +1205,6 @@
     "BUD-02:0b8332ee73bc687f",
     "BUD-02:0b8428a74212e93e",
     "BUD-02:15669121d51779ec",
-    "BUD-02:15a8a69d1bed2d92",
     "BUD-02:19c86c8df3603b3b",
     "BUD-02:1f4293311dfc941f",
     "BUD-02:1fba7e8d0d49ac31",
@@ -1216,8 +1215,10 @@
     "BUD-02:2dd6598d1aabba15",
     "BUD-02:35b97e94978a67b0",
     "BUD-02:37521fe61ab17f42",
+    "BUD-02:3c2c8d5c831a85ce",
     "BUD-02:412c2da9d02cdac7",
     "BUD-02:43c1d570b0cb0e61",
+    "BUD-02:45ed485425b69605",
     "BUD-02:47207327d403ea19",
     "BUD-02:486639b5243644c1",
     "BUD-02:4c6118f5fb2ef230",
@@ -1227,7 +1228,9 @@
     "BUD-02:6409a692f6ea6c99",
     "BUD-02:66312a325e21c39d",
     "BUD-02:67b139fd9056641b",
+    "BUD-02:6ae9a28afd2cfa62",
     "BUD-02:71151af4a4bb397b",
+    "BUD-02:72a969aa47cbe1c2",
     "BUD-02:7bbd4e1a7d3b5dbc",
     "BUD-02:7f15fec19d785267",
     "BUD-02:8574169628160196",
@@ -1253,6 +1256,7 @@
     "BUD-02:cb7507f96fb3b5e6",
     "BUD-02:cbb56b44273989cb",
     "BUD-02:cc0c6d3e9527ae2a",
+    "BUD-02:d77def58669c79e9",
     "BUD-02:d86ef153c8a645d0",
     "BUD-02:dfe61dad30376a16",
     "BUD-02:ea5d8a85cdc6b495",
@@ -5432,16 +5436,16 @@
         "total": 26
       },
       "AC": {
-        "covered": 34,
-        "total": 35
+        "covered": 38,
+        "total": 39
       },
       "EC": {
         "covered": 6,
         "total": 6
       },
       "items": {
-        "covered": 66,
-        "total": 67
+        "covered": 70,
+        "total": 71
       },
       "fingerprintErrors": 0,
       "status": "у роботі"
