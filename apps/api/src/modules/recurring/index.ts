@@ -186,6 +186,17 @@ export const recurringSubscriptions: readonly EventSubscription[] = [
 ];
 
 /**
+ * FIN-03@PoC FR 24: whether a person settled a regular payment's charge with the transaction («Зарахувати за <місяць>»,
+ * BUD-07@PoC FR 20). Read only; bound to one space; `db` is the recurring database.
+ */
+export function createSettledCharges(
+  db: ModuleDatabase,
+): (householdId: string, transactionId: string) => Promise<boolean> {
+  return (householdId, transactionId) =>
+    db.inHousehold(householdId, (q) => recurringTx(q).settledElsewhere(householdId, transactionId));
+}
+
+/**
  * BUD-01@PoC FR 12: a custom category is deleted only while empty — which of these categories a regular payment of the
  * space has (module categories' `createCategoriesServices({ usage })`, src/main.ts). `db` is the recurring database.
  */

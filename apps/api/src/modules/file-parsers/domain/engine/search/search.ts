@@ -1313,7 +1313,9 @@ function directionOf(context: Context, chosen: Chosen, withEnds = true): Directi
 
 /** A header that names the type or the side of an operation, and not the type of a card or an account. */
 const TYPE_HEADER =
-  /^\s*(?:(?:transaction|operation|payment|entry|booking|trans\.?|txn)\s+)?(?:type|code|direction)\s*(?::\s*)?$|^\s*type\s+of\s+(?:transaction|operation|payment|entry)\s*$|^\s*(?:тип|вид|код|напрям|напрямок)(?:\s+(?:операції|транзакції|платежу|проведення))?\s*$|^\s*(?:dr|debit)\s*\/\s*(?:cr|credit)\s*$|^\s*(?:дебет|дт)\s*\/\s*(?:кредит|кт)\s*$/iu;
+  /^\s*(?:(?:transaction|operation|payment|entry|booking|trans\.?|txn)\s+)?(?:type|code|type\s*\/\s*code|direction)\s*(?::\s*)?$|^\s*type\s+of\s+(?:transaction|operation|payment|entry)\s*$|^\s*(?:тип|вид|код|напрям|напрямок)(?:\s+(?:операції|транзакції|платежу|проведення))?\s*$|^\s*(?:dr?|debit)\s*\/\s*(?:cr?|credit)\s*$|^\s*(?:дебет|дт)\s*\/\s*(?:кредит|кт)\s*$|^\s*(?:buchungsart|umsatzart|typ\s+(?:operacji|transakcji)|rodzaj\s+(?:operacji|transakcji)|tipo\s+de\s+(?:operación|movimiento))\s*$/iu;
+/** Names of a column of types or of descriptions: of types only where the values repeat. */
+const MAYBE_TYPE_HEADER = /^\s*(?:transaction|operation|buchungstext|операція|транзакція)\s*$/iu;
 
 /**
  * FR 5: a column mostly of marks of a side («D», «CR.») or of words of a type, or one of short single words that has a
@@ -1323,10 +1325,25 @@ const TYPE_HEADER =
 function mayHaveTypeColumn({ input, table }: Context, read: Read): boolean {
   if (read.direction.rows.some((row) => row.type !== null)) return true;
   const valuesOf = (column: number) =>
-    read.operations.flatMap((record) => input.cells[record.index]![column]?.trim() || []);
-  if (table.headers.some((header, at) => TYPE_HEADER.test(header ?? "") && new Set(valuesOf(at)).size > 1)) {
-    return true;
-  }
+    read.operations.flatMap((record) => input.cells[record.index]![column]?.trim().toLowerCase() || []);
+  const named = table.headers.some((header, at) => {
+    const sure = TYPE_HEADER.test(header ?? "");
+    if (!sure && !MAYBE_TYPE_HEADER.test(header ?? "")) return false;
+    const values = valuesOf(at);
+    const kinds = new Set(values).size;
+    return kinds > 1 && (sure || 2 * kinds <= values.length);
+  });
+  if (named) return true;
+  // Two whole codes («1», «2») in a column of no role may be the two sides.
+  const taken = [read.set.balance, ...columnsOfAmount(read.set.amount)];
+  const coded = [...table.figures.values()].some(({ column }) => {
+    if (taken.includes(column)) return false;
+    const codes = valuesOf(column);
+    return (
+      codes.length > 2 && new Set(codes).size === 2 && codes.every((code) => /^\p{Nd}{1,3}$/u.test(code))
+    );
+  });
+  if (coded) return true;
   return table.texts.some((column) => {
     const marks = valuesOf(column);
     const sided = marks.filter((mark) => sideOfBalanceMark(mark) !== null).length;
@@ -1334,11 +1351,9 @@ function mayHaveTypeColumn({ input, table }: Context, read: Read): boolean {
     // Words of a type («Payment», «Deposit», «Fee»), however many: signed sums leave such a column without a role.
     const types = marks.filter(isTypeWord);
     if (new Set(types).size > 1 && 2 * types.length >= marks.length) return true;
-    const first = marks.filter((mark) => mark === marks[0]).length;
-    if (new Set(marks).size === 2 && first > 1 && marks.length - first > 1) return true;
+    if (new Set(marks).size === 2 && marks.length > 2) return true;
     if (!marks.every((mark) => mark.length <= 12 && !/\s|\p{N}/u.test(mark))) return false;
-    const two = new Set(marks).size === 2 && marks.length > 2;
-    return two || marks.some((mark) => sideOfWord(mark) !== null);
+    return marks.some((mark) => sideOfWord(mark) !== null);
   });
 }
 

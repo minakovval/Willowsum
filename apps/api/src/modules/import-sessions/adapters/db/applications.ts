@@ -182,6 +182,13 @@ export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
         [h, batchId, attemptId, JSON.stringify(rows)],
       );
     },
+    async saveFinish(batchId, attemptId, plan) {
+      await q.query(
+        `UPDATE batch_applications SET result = jsonb_set(result, '{finish}', $4::jsonb)
+          WHERE household_id = $1 AND batch_id = $2 AND in_progress AND ${OF_ATTEMPT}`,
+        [h, batchId, attemptId, JSON.stringify(plan)],
+      );
+    },
     async finishApplication(batchId, attemptId, result) {
       await q.query(
         `UPDATE batch_applications SET result = $4::jsonb, in_progress = false

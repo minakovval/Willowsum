@@ -2,7 +2,7 @@ import { IconButton } from "@willowsum/ui";
 import { formatNumber, useI18n } from "@willowsum/i18n";
 import type { Debt } from "./api.ts";
 import { formatMonth, laterMonth, money } from "./format.ts";
-import { DebtName, Disclaimer, PaidBar } from "./parts.tsx";
+import { DebtName, Disclaimer, MissingTerms, noDateKey, PaidBar } from "./parts.tsx";
 
 /**
  * S-146 «Прогрес» (BUD-19@PoC FR 7, FR 8, AC8): «Залишилось N міс.» by the regular payments and, for each debt,
@@ -37,10 +37,11 @@ export function DebtsProgress({ debts }: { debts: readonly Debt[] }) {
         </p>
         <p className="debts-big">
           {remaining === null
-            ? t("debts.summary.never")
+            ? t(noDateKey(debts))
             : t("debts.progress.remaining", { months: formatNumber(locale, String(remaining)) })}
         </p>
         {hint ? <p className="ws-muted">{hint}</p> : null}
+        <MissingTerms debts={debts} />
       </section>
       <section className="ws-card debts-table ws-table-wrap" aria-labelledby="debts-by-debt">
         <span className="ws-with-info">

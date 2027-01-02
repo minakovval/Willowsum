@@ -1,4 +1,5 @@
 import type { ApplyProgress } from "./apply-progress.ts";
+import type { BalanceToSet } from "./opening-balances.ts";
 import type { StatementBalance } from "./statements.ts";
 
 /**
@@ -6,6 +7,20 @@ import type { StatementBalance } from "./statements.ts";
  * batch. The apply stores it «in progress» before module transactions writes the rows and finishes it with the counts
  * after (#637: a crash between them is finished by the next apply); every later apply gets the stored one back.
  */
+
+/**
+ * What the finish records beside the counts, made from the rows as they were planned. Ids, codes and decimal strings;
+ * never part of an answer, a log or an error.
+ */
+export interface FinishPlan {
+  readonly statements: readonly StatementBalance[];
+  /** The balances for today: typed, and those the server gives by itself. */
+  readonly balances: readonly BalanceToSet[];
+  /** The answers the system gave (`systemAnswers`). */
+  readonly system: string;
+  /** The balance choices the server made where nothing was asked. */
+  readonly chosen: readonly { readonly fileId: string; readonly choice: "update" | "keep" }[];
+}
 
 /** Counts by outcome (duplicate-matching `ROW_OUTCOMES`, `outcomeCounts`) and the apply step's own counts. */
 export interface ApplicationResult {
@@ -16,6 +31,8 @@ export interface ApplicationResult {
   readonly inBalance?: readonly string[];
   /** Only while «in progress» (IMP-08@main-flows FR 13): the person asked to stop this write. */
   readonly stop?: true;
+  /** Only while «in progress» (IMP-17@engine): kept before the rows commit, so a crashed apply is finished whole. */
+  readonly finish?: FinishPlan;
 }
 
 export interface StoredApplication {

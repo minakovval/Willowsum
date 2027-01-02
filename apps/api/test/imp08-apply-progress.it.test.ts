@@ -456,6 +456,12 @@ describe("IMP-08@main-flows FR 13: «Зупинити» the running write", () =
     expect(res.json().code).toBe("IMPORT_APPLY_STOPPED");
     expect(await rowsWritten(space.householdId)).toBe(0);
     expect(await storedResult(batchId)).toBeUndefined();
+    // No step for a statement's balance either: what was kept for the finish went with the attempt.
+    const { rows: kept } = await db.owner.query(
+      `SELECT 1 FROM import_sessions.statement_steps WHERE household_id = $1`,
+      [space.householdId],
+    );
+    expect(kept).toEqual([]);
     expect((await read(space, batchId)).json()).toMatchObject({
       state: before,
       applying: false,
