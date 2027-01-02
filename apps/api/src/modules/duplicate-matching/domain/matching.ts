@@ -23,6 +23,10 @@ export interface DuplicateSide {
   /** FIN-03@main-flows FR 5: the record's text for the list of pairs; matching never reads it. */
   readonly counterparty?: string | null;
   readonly description?: string | null;
+  /** …and where it came from, for the same list; matching never reads it. */
+  readonly source?: "manual" | "imported";
+  readonly importFileId?: string | null;
+  readonly importRow?: number | null;
 }
 
 export interface DuplicatePair {

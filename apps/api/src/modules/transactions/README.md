@@ -500,7 +500,7 @@ actorAccountId, outflowId, inflowId)` (BUD-01@poc п. 7, AC4; #722 D) — «По
 - `createDuplicateCandidates(db)` → `DuplicateCandidates.candidatePairs(householdId, { windowDays, limit })` — пари
   можливих дублів для `duplicate-matching`: показані,
   на одному рахунку, та сама сума й валюта, у межах `windowDays`, не сторони переказу, не «Не дубль»; `first` — раніша
-  (лише читання; правило вирішує той модуль).
+  (лише читання; правило вирішує той модуль). Кожен бік несе текст, а з `withOrigin` — і джерело (`source`, `importFileId`, `importRow`).
 - `createImportOrigins(db)` → `ImportOrigins.originOf(householdId, transactionId)` (ENG-07@engine FR 6): джерело
   (`manual`/`imported`), партія, файл і рядок операції; `null` — такої операції немає (чужа чи відкочена). Лише читання,
   для походження в import-sessions.
