@@ -3,6 +3,7 @@ import { useAuthApi } from "../auth/api.ts";
 import { loadActiveAccounts, loadParse } from "./api.ts";
 import { loadAccountRows, saveAccountDecisions } from "./accountsApi.ts";
 import { decisionsOf, defaultChoice, proposedOf, savedChoice, rowId, type Choice } from "./accountsModel.ts";
+import { toBeWritten } from "./questionsModel.ts";
 import { useQuestionsStep } from "./useQuestionsStep.ts";
 
 /**
@@ -64,7 +65,13 @@ export function useAccountsPassed(batchId: string | null, enabled: boolean): boo
  * itself shows, so the two cannot drift. `false` while it is read and when a read fails: the step keeps «Далі». It is
  * `false` too while the server refuses the apply or no file is read: «Перевірка» then says why (FR 13).
  */
-export function useReviewQuiet(batchId: string): boolean {
+export function useReviewQuiet(batchId: string): {
+  readonly quiet: boolean;
+  /** IMP-08@main-flows FR 6: what «Застосувати» will add, while quiet and the server's count is known. */
+  readonly add: ReturnType<typeof toBeWritten>;
+} {
   const { view, questions } = useQuestionsStep(batchId, true);
-  return view.kind === "ready" && view.compared.length > 0 && view.readiness.ready && questions.length === 0;
+  if (view.kind !== "ready" || view.compared.length === 0 || !view.readiness.ready || questions.length > 0)
+    return { quiet: false, add: null };
+  return { quiet: true, add: toBeWritten(view.files, view.data) };
 }

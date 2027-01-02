@@ -251,7 +251,7 @@ export interface ImportPlanContext {
   creditCard(accountId: string): boolean;
   /**
    * Writes these rows now (each once by its key) and their links; the next file's plan sees them. `progress` is told how
-   * many of `rows` are handled (before each row and at the end); it must not throw. Nothing is committed yet.
+   * many of `rows` are handled (before each row and at the end); a throw gives up the write. Nothing is committed yet.
    */
   create(rows: readonly ImportedRowInput[], progress?: (handled: number) => void): Promise<ImportCreated>;
 }

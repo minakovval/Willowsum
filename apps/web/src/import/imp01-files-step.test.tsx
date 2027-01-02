@@ -598,3 +598,40 @@ describe("IMP-01@main-flows FR 9 (guide 8.2): the step says that nothing is writ
     expect(screen.queryByText(UK)).toBeNull();
   });
 });
+
+describe("IMP-01@main-flows FR 7: the dialogs and the text of the step «Файли»", () => {
+  const INTRO = /Обрані разом у вікні вибору або перетягнуті на екран/;
+  const withFile = () =>
+    api({
+      "GET /v1/import/batches/{b}": {
+        status: 200,
+        body: { ...batch("parsed", 1), fileList: [file(F1, "a.csv")] },
+      },
+      [`GET ${PARSE}`]: { status: 200, body: view([parsed(F1)]) },
+    });
+
+  it.each(["Почати заново", "Видалити чернетку"])(
+    "IMP-01@main-flows FR 7: the cross of «%s» closes the dialog and sends nothing",
+    async (action) => {
+      const server = withFile();
+      open(server);
+      await screen.findByText("a.csv");
+      press(action);
+      fireEvent.click(inDialog("Закрити"));
+      await waitFor(() => expect(dialog()).toBeNull());
+      expect(server.sent.filter((s) => s.method === "DELETE" || s.path.endsWith("/cancel"))).toEqual([]);
+    },
+  );
+
+  it("IMP-08@main-flows FR 4: with no file the step does not speak of chosen files", async () => {
+    renderAt("#/import", api().client);
+    await screen.findByText(/Нічого ще не записано/);
+    expect(screen.queryByText(INTRO)).toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 4: with a file it does", async () => {
+    open(withFile());
+    await screen.findByText("a.csv");
+    expect(screen.getByText(INTRO)).toBeTruthy();
+  });
+});

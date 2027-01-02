@@ -683,7 +683,7 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     const one = within(rowOf("Родинна"));
     expect(one.getByText("Буде створено один рахунок із залишком у кожній валюті.")).toBeTruthy();
     expect(rowOf("Родинна").textContent!.match(/UAH, EUR/g)).toHaveLength(1);
-    expect(one.getByRole("radio", { name: "Один рахунок з гаманцями" })).toBeTruthy();
+    expect(one.getByText("Один рахунок з гаманцями")).toBeTruthy();
   });
 
   it("IMP-08@main-flows FR 7, FR 8: a balance in another currency than the account's one is neither offered nor sent", async () => {
