@@ -1266,6 +1266,7 @@ export const uk = {
   "planning.budget.period.next": "Наступний місяць",
   "planning.budget.period.list": "Періоди бюджету",
   "planning.budget.period.shown": "Показано: {period}",
+  "planning.budget.ready.average": "у середньому {amount} на місяць",
   // BUD-02@PoC e), S-122 … S-124: the wizard «Новий бюджет». Texts of the boards PocPlanBudgetWiz1, Wiz1NoHist, Wiz2, Wiz3;
   // what the boards lack (marked «варіант агента») is on PocPlanBudgetTexts and waits for the owner.
   "planning.budget.wizard.title": "Новий бюджет",
