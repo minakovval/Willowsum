@@ -37,4 +37,5 @@ The rules live only in [text-guide.md](../../../docs/design/text-guide.md) and, 
 
 The requirement in force wins until it is changed (DS-03 on errors, «Скасувати» and «ми»). Do not choose yourself: name
 the rule and the requirement to the lead, who asks the owner. Old texts that break the guide are queued apart: fix only
-those your PR already touches.
+those your PR already touches. A screen built from an approved proposal keeps its «Тексти» word for word: a text there
+that breaks the guide is a question for the lead, not an edit.
