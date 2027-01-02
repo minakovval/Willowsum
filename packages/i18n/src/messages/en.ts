@@ -3989,12 +3989,13 @@ export const en: Messages = {
   "review.noMerchant.hint": "{transactions} without a merchant are reviewed one by one.",
   "review.card.suggested": "Merchant from the bank description:",
   "review.group.title": "{merchant} · {transactions}",
-  "review.group.category": "Category for the whole group",
-  "review.group.remember": "Remember: {merchant} → {category}",
-  "review.group.confirm": "Confirm {count}",
-  "review.group.mixed":
-    "The group has different categories or some without one: “Confirm” sets “{category}” for all of them.",
   "review.group.truncated": "The group is not shown in full. Review it one by one.",
+  "review.group.choose": "{category} for “{merchant}”",
+  "review.group.other": "Other category",
+  "review.group.otherFor": "Other category for “{merchant}”",
+  "review.group.partial": "Selected {count} of {total}. Only they get the category, and no rule is created.",
+  "review.group.setOnly":
+    "The category “{category}” is saved, but not everything was confirmed. Check the queue",
   "review.edit": "Change category",
   "review.card.label": "Transaction to review",
   "review.card.amount": "Amount",
@@ -4006,7 +4007,6 @@ export const en: Messages = {
   // BUD-01@poc AC25 (#2948).
   "review.choose": "Choose category",
   "review.leave": "Leave uncategorized",
-  "review.choose.count": "Choose category for {count}",
   "review.leave.count": "Leave {count} uncategorized",
   "review.conflict": "The transaction has changed, check it again",
   "review.toast.confirmed": "Category confirmed",
@@ -4016,11 +4016,10 @@ export const en: Messages = {
   "review.toast.skipped": "Transaction skipped",
   "review.toast.group": "Category confirmed for {transactions}",
   // BUD-12@PoC FR 14, FR 6 «Remember: <merchant> → <category>» from an opened group; texts are an agent variant, need approval.
-  "review.remember.action": "Remember and confirm the group",
-  "review.remember.kept": "Turn the exclusions off to remember the rule for the whole group",
   "review.remember.toast": "Remembered: {merchant} → {category}. Confirmed {transactions}",
   "review.remember.undo": "Undo",
   "review.remember.undone": "Undone: {transactions} back in the queue, the rule is removed",
+  "review.remember.undoneKept": "Undone: {transactions} back in the queue",
   "review.remember.undonePartial": "Undone: {transactions} back in the queue, {notRestored} not restored",
   "review.undo": "Undo",
   "review.undo.partial":
@@ -4038,14 +4037,9 @@ export const en: Messages = {
   // BUD-12@PoC E-3 (#1499): the texts of the ScreenReview board; the rest is an agent's variant pending approval.
   "review.progress.onSum": "worth",
   "review.col.merchant": "Payee / payer",
-  "review.col.category": "Category",
   "review.col.amount": "Amount",
   "review.group.expand": "Expand the group “{merchant}”",
   "review.group.collapse": "Collapse the group “{merchant}”",
-  "review.group.preview.one": "Applies to {count} such transaction in the queue and to new ones",
-  "review.group.preview.few": "Applies to {count} such transactions in the queue and to new ones",
-  "review.group.preview.many": "Applies to {count} such transactions in the queue and to new ones",
-  "review.group.preview.other": "Applies to {count} such transactions in the queue and to new ones",
   "review.why.title": "Why {merchant}",
   "review.why.source.bank_description":
     "The name comes from the bank’s description. Descriptions in the group:",

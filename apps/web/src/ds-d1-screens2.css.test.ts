@@ -57,8 +57,9 @@ describe("design v2 layout, third batch", () => {
 
   it("stands the review queue's headings and counts over and under their values", () => {
     const css = read("transactions/transactions.css");
-    expect(rule(css, `${V2} :is(.review-group-columns, .review-group-row)`)).toMatch(
-      /grid-template-columns:\s*var\(--ws-touch-target\) minmax\(0, 1fr\) 11rem 10rem 9rem/,
+    // BUD-12@poc FR 14: the category stands under the merchant's name, so three columns, the last of one width.
+    expect(rule(css, ".review-group-columns,\n.review-group-row")).toMatch(
+      /grid-template-columns:\s*var\(--ws-touch-target\) minmax\(0, 1fr\) 10rem/,
     );
     expect(rule(css, `${V2} .review-group-name > .ws-muted`)).toMatch(/padding-inline-start:/);
     expect(rule(css, `${V2} .review-group-columns`)).toMatch(/text-transform:\s*none/);
@@ -66,9 +67,8 @@ describe("design v2 layout, third batch", () => {
 
   it("leaves the narrow card layout of the review queue alone", () => {
     const flat = read("transactions/transactions.css").replace(/\s+/g, " ");
-    expect(flat).toContain(
-      `@container (width >= 45rem) { ${V2} :is(.review-group-columns, .review-group-row) {`,
-    );
+    // No design v2 rule sets the columns again, at any width.
+    expect(flat).not.toContain(`${V2} :is(.review-group-columns, .review-group-row)`);
   });
 
   it("uses the whole width of «Бюджетний потік» without a side column", () => {

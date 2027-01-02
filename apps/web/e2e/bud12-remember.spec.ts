@@ -5,7 +5,7 @@ import { test } from "./fixtures.ts";
 import { eur, worldToday, World } from "./world.ts";
 
 /**
- * BUD-12@poc FR 14, FR 6, AC8, AC12 in a real browser at 1280 px: in the opened group of «До розбору» «Запам'ятати» makes
+ * BUD-12@poc FR 14, FR 6, AC8, AC12 in a real browser at 1280 px: a press on a category in a row of «До розбору» makes
  * the rule and confirms the group, the toast says how many, and «Відмінити» brings them back. The real API, worker and
  * PostgreSQL; the file is made here from synthetic rows (a long description among them).
  */
@@ -13,7 +13,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 
 const LONG = "Синтетичний-постачальник-із-дуже-довгою-назвою-для-перевірки-переносу-тексту-в-групі-черги";
 
-test("BUD-12@poc FR 14 e2e: «Запам'ятати» in an opened group confirms it with a toast, «Відмінити» brings the group back, at 1280 px", async ({
+test("BUD-12@poc FR 14 e2e: a category button of a group confirms it with a toast, «Відмінити» brings the group back, at 1280 px", async ({
   browser,
 }) => {
   test.setTimeout(600_000);
@@ -35,7 +35,7 @@ test("BUD-12@poc FR 14 e2e: «Запам'ятати» in an opened group confirm
       "Поточний",
     );
     await apply(page);
-    // The group offers «Запам'ятати» only with a category, and the categoriser sets it in the background.
+    // The row has a category button only with a suggestion, and the categoriser sets it in the background.
     await expect
       .poll(
         async () => {
@@ -60,9 +60,9 @@ test("BUD-12@poc FR 14 e2e: «Запам'ятати» in an opened group confirm
     const queue = page.getByRole("list", { name: "Отримувачі / платники в черзі" });
     await expect(queue).toBeVisible();
     await queue.getByRole("button", { name: /^Розгорнути групу «Сільпо/ }).click();
-    const action = page.getByRole("button", { name: "Запам’ятати й підтвердити групу" });
+    // The suggested category is the first button of the row; there is no «Запам'ятати» checkbox on a whole group.
+    const action = queue.locator("button.review-choice[aria-label*='«Сільпо']").first();
     await expect(action).toBeVisible();
-    // Owner 2026-12-11: «Запам'ятати й підтвердити групу» is the only «Запам'ятати» of a whole group — no checkbox.
     await expect(page.getByRole("checkbox", { name: /^Запам’ятати/ })).toHaveCount(0);
     // The panel's transaction list has loaded (rows, not the skeleton) before the screenshot.
     await expect(page.getByRole("checkbox", { name: /^Підтвердити разом з групою/ })).toHaveCount(2);

@@ -1,5 +1,5 @@
 import { cardOf } from "../categories/look.ts";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   formatDate,
   formatLocaleOf,
@@ -44,17 +44,14 @@ import {
   loadExplanation,
   loadGroupRows,
   loadGroups,
-  loadRulePreview,
   loadUngroupedCards,
   merchantFromDescription,
   reloadCard,
   rememberGroup,
-  rememberRule,
   type RuleRun,
   reopenCard,
   runBulk,
   setCategory,
-  makeMerchantRule,
   undoableReports,
   undoBulk,
   undoRuleRun,
@@ -72,15 +69,15 @@ import { autoRuleText, madeRule, rulesChanged, undoAutoRule, type MadeRule } fro
 /**
  * BUD-12@PoC b) (wave 2, row 121): S-058 «До розбору», the tab of «Гроші → Транзакції» (canvas PocMoneyReview,
  * PocMoneyReviewDone; texts PocMoneyReviewTexts). The progress in transactions (FR 15), the switch «Мерчанти / По
- * одній» (FR 14; «Мерчанти» by default when a merchant has more than one transaction), the merchant groups with
- * «Підтвердити» of a group and «Запам'ятати» (FR 14), the cards one by one with «Пропустити», «Змінити категорію»
- * and «Підтвердити» (FR 2–5), «Відмінити» of the last action in a toast (FR 6), the version conflict (FR 7), the
- * category picker (FR 16) and «Усе розібрано» (FR 13). There is no group «Без мерчанта» (owner correction 2026-11-26,
- * row 226): the transactions the server reports as `ungrouped` follow the merchant groups as cards one by one, each with
- * the merchant its bank description names (FR 14). E-3 (canvas-proposals 2026-12-07 ScreenReview, #1499): the groups are
- * rows of a table that open under the row — «Чому <мерчант>», the first 4 transactions, «Запам'ятати» with its count —
- * and the progress says «лишилось N на <сума>» (FR 15). On a page of groups read from part of the queue (`truncated`,
- * #491 security review) a group's suggestion may come from part of the group: no «Підтвердити» of a group there.
+ * одній» (FR 14; «Мерчанти» by default when a merchant has more than one transaction), the merchant groups, the cards
+ * one by one with «Пропустити», «Змінити категорію» and «Підтвердити» (FR 2–5), «Відмінити» of the last action in a
+ * toast (FR 6), the version conflict (FR 7), the category picker (FR 16) and «Усе розібрано» (FR 13). There is no
+ * group «Без мерчанта» (owner correction 2026-11-26, row 226): the transactions the server reports as `ungrouped`
+ * follow the merchant groups as cards one by one, each with the merchant its bank description names (FR 14).
+ * A group is a row with up to two category buttons and «Інша категорія»: one press makes the merchant's rule and
+ * confirms the group (FR 14, FR 16). The row opens under itself — «Чому <мерчант>» and the first 4 transactions — and
+ * the progress says «лишилось N на <сума>» (FR 15). On a page of groups read from part of the queue (`truncated`, #491
+ * security review) a group's suggestion may come from part of the group: its row has no actions there.
  */
 type Mode = "groups" | "cards";
 const FORMS = ["one", "few", "many", "other"] as const;
@@ -98,12 +95,6 @@ interface ToastState {
   readonly undo?: (() => void) | undefined;
   /** The action's label when it is not «Відмінити» (FR 14: «Скасувати» of «Запам'ятати»). */
   readonly undoLabel?: MessageKey | undefined;
-}
-
-/** BUD-14@poc FR 20: what a manual change of the queue did with the merchant's rule. */
-interface RuleOutcome {
-  readonly made: MadeRule | null;
-  readonly limit: boolean;
 }
 
 interface Base {
@@ -126,6 +117,16 @@ export function ReviewQueue() {
   const [decided, setDecided] = useState<{ id: string; question: Question } | null>(null);
   const decide = (id: string, question: Question | null) => setDecided(question ? { id, question } : null);
   const modeId = useId();
+  /** The group row an action started on: when it leaves the queue with the focus, the focus goes on. */
+  const leaving = useRef<{ id: string; index: number } | null>(null);
+  useEffect(() => {
+    const row = leaving.current;
+    if (!row || base.kind !== "ready" || base.data.groups?.items.some((g) => g.id === row.id)) return;
+    leaving.current = null;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const rows = document.querySelectorAll<HTMLElement>(".review-group-name");
+    (rows[Math.min(row.index, rows.length - 1)] ?? document.querySelector<HTMLElement>("h1"))?.focus();
+  });
 
   useEffect(() => {
     let live = true;
@@ -181,9 +182,9 @@ export function ReviewQueue() {
     [t, base],
   );
   const showRule = useCallback(
-    (made: MadeRule, track?: RuleTrack, text?: string) =>
+    (made: MadeRule, track?: RuleTrack) =>
       show(
-        text ?? ruleText(made),
+        ruleText(made),
         () => {
           track?.(true);
           void undoAutoRule(api, made).then((ok) => {
@@ -369,7 +370,13 @@ export function ReviewQueue() {
           onRule={showRule}
           ruleText={ruleText}
           carriedRules={carriedRules}
-          onConfirmed={async (n, reports, { made, limit }, leftUncategorised) => {
+          reloadGroups={reloadGroups}
+          onActing={(row) => {
+            // The person works in this list: it does not turn into cards when the last group of several is gone.
+            setChosen("groups");
+            leaving.current = row;
+          }}
+          onConfirmed={async (n, reports, limit, leftUncategorised) => {
             confirmed(n);
             // FR 6, AC12: «Відмінити» only while the API says `undo.available`, and not after its `undo.until`.
             const undoable = undoableReports(reports);
@@ -377,15 +384,13 @@ export function ReviewQueue() {
               leftUncategorised
                 ? t("review.toast.groupLeft", { transactions: plural(t, locale, "review.count", n) })
                 : t("review.toast.group", { transactions: plural(t, locale, "bulk.tx", n) }),
-              ...(made ? [ruleText(made)] : limit ? [t("autoRule.limit")] : []),
+              ...(limit ? [t("autoRule.limit")] : []),
             ].join(". ");
             const undoGroup = undoable
               ? async () => {
                   if (Date.now() >= undoable.until) return show(t("bulk.error.title"), undefined, "error");
                   const back = await undoBulk(api, undoable.ids);
                   if (back.restored > 0) confirmed(-back.restored);
-                  // The rule goes back only with the decision: after a failed undo the category stays, and its rule too.
-                  const ruleKept = made !== null && !back.failure && !(await undoAutoRule(api, made));
                   await reloadGroups();
                   // The first undo passed and a later one failed: the group is back, its category is not.
                   if (back.failure && back.undone > 0)
@@ -397,12 +402,9 @@ export function ReviewQueue() {
                       "error",
                     );
                   else if (back.failure) show(failureText(t, back.failure), undefined, "error");
-                  else if (ruleKept) show(t("autoRule.undoFailed"), undefined, "error");
                 }
               : null;
-            // One message, one undo (FR 20): the decision and the rule it made go back together.
             if (undoGroup) show(text, () => void undoGroup(), "success");
-            else if (made) showRule(made, undefined, text);
             else show(text);
             await reloadGroups();
           }}
@@ -417,16 +419,24 @@ export function ReviewQueue() {
                       return show(t("bulk.error.title"), undefined, "error");
                     const back = await undoRuleRun(api, run.id);
                     if (!back.ok) return show(failureText(t, back), undefined, "error");
+                    if (back.data.rule.removed) rulesChanged();
                     const restored = back.data.restored ?? run.confirmed;
                     confirmed(-restored);
                     await reloadGroups();
                     const transactions = plural(t, locale, "bulk.tx", restored);
                     const notRestored = back.data.notRestored ?? 0;
-                    show(
+                    const done =
                       notRestored > 0
                         ? t("review.remember.undonePartial", { transactions, notRestored })
-                        : t("review.remember.undone", { transactions }),
-                    );
+                        : t(
+                            back.data.rule.removed === false
+                              ? "review.remember.undoneKept"
+                              : "review.remember.undone",
+                            { transactions },
+                          );
+                    // BUD-14 AC31: a rule this action made and could not take back is told, not passed over.
+                    const stayed = back.data.rule.created && back.data.rule.removed === false;
+                    show(stayed ? `${done}. ${t("autoRule.undoFailed")}` : done);
                   })();
                 }
               : undefined;
@@ -567,8 +577,10 @@ function GroupsView({
   onDecided,
   show,
   reloadCount,
+  reloadGroups,
   reloadCategories,
   onRemembered,
+  onActing,
 }: {
   groups: ReviewGroups;
   /** The transactions without a merchant: no group, the cards one by one after the groups. */
@@ -577,7 +589,7 @@ function GroupsView({
   onConfirmed: (
     count: number,
     reports: BulkReport[],
-    rule: RuleOutcome,
+    limit: boolean,
     leftUncategorised: boolean,
   ) => Promise<void>;
   onRule: (made: MadeRule, track?: RuleTrack) => void;
@@ -587,11 +599,17 @@ function GroupsView({
   onDecided: (transactionId: string, question: Question | null) => void;
   show: (text: string, undo?: () => void, tone?: ToastTone) => void;
   reloadCount: () => void;
+  reloadGroups: () => Promise<void>;
   reloadCategories: () => Promise<void>;
   onRemembered: (toastText: string, run: RuleRun) => Promise<void>;
+  /** A press on a row started: where the row stands, for the focus after it leaves. */
+  onActing: (row: { id: string; index: number }) => void;
 }) {
   const { t, locale } = useI18n();
   const [openId, setOpenId] = useState<string | null>(null);
+  /** One action of a group at a time: a second press, on this row or another, starts nothing. */
+  const acting = useRef(false);
+  const [actingNow, setActingNow] = useState(false);
   return (
     <>
       {groups.items.length > 0 ? (
@@ -609,12 +627,10 @@ function GroupsView({
           <div className="review-group-columns" aria-hidden="true">
             <span />
             <span>{t("review.col.merchant")}</span>
-            <span>{t("review.col.category")}</span>
             <span className="review-col-amount">{t("review.col.amount")}</span>
-            <span />
           </div>
           <ul className="review-group-rows" aria-label={t("review.groups.label")}>
-            {groups.items.map((g) => (
+            {groups.items.map((g, index) => (
               <GroupItem
                 key={g.id}
                 group={g}
@@ -622,8 +638,21 @@ function GroupsView({
                 onToggle={() => setOpenId((id) => (id === g.id ? null : g.id))}
                 truncated={groups.truncated}
                 categories={categories}
+                waiting={actingNow}
+                start={() => {
+                  if (acting.current) return false;
+                  acting.current = true;
+                  setActingNow(true);
+                  onActing({ id: g.id, index });
+                  return true;
+                }}
+                end={() => {
+                  acting.current = false;
+                  setActingNow(false);
+                }}
+                show={show}
+                reloadGroups={reloadGroups}
                 onConfirmed={onConfirmed}
-                onRule={onRule}
                 onDecided={onDecided}
                 reloadCategories={reloadCategories}
                 onRemembered={onRemembered}
@@ -667,6 +696,60 @@ function GroupsView({
 
 /** The most transactions of an opened group shown before «Показати всі N» (the canvas: the first 4). */
 const GROUP_PREVIEW = 4;
+/** The category buttons of a row. */
+const ROW_CHOICES = 2;
+
+/** True once the element has come into view (at once where the browser cannot tell). */
+function useShown(ref: { readonly current: Element | null }): boolean {
+  const [shown, setShown] = useState(typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    const el = ref.current;
+    if (shown || !el) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) setShown(true);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, shown]);
+  return shown;
+}
+
+/**
+ * FR 14: the categories of a row's buttons — the group's suggestion first, then the most used ones with its
+ * description. A button never changes its category: what is read later only comes after. Hidden and unknown ones
+ * are not offered; a failed read leaves the suggestion alone.
+ */
+function useRowChoices(
+  group: ReviewGroup,
+  categories: Categories,
+  shown: boolean,
+): { id: string; name: string }[] {
+  const api = useAuthApi();
+  const [frequent, setFrequent] = useState<string[]>([]);
+  const counterparty = group.counterparty;
+  useEffect(() => {
+    // Without a description the API answers with the categories used lately, which are not this merchant's.
+    if (!shown || !counterparty) return;
+    let live = true;
+    void frequentFor(api, counterparty).then(
+      (ids) => live && setFrequent(ids),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [api, counterparty, shown]);
+  const offered = useMemo(
+    () => new Map(choicesOf(categories, null).flatMap((g) => g.categories.map((c) => [c.value, c.label]))),
+    [categories],
+  );
+  return [...new Set([group.suggestedCategoryId, ...frequent])]
+    .flatMap((id) => {
+      const name = id ? offered.get(id) : undefined;
+      return id && name !== undefined ? [{ id, name }] : [];
+    })
+    .slice(0, ROW_CHOICES);
+}
 
 function GroupItem({
   group,
@@ -674,8 +757,12 @@ function GroupItem({
   onToggle,
   truncated,
   categories,
+  waiting,
+  start,
+  end,
+  show,
+  reloadGroups,
   onConfirmed,
-  onRule,
   onDecided,
   reloadCategories,
   onRemembered,
@@ -685,13 +772,19 @@ function GroupItem({
   onToggle: () => void;
   truncated: boolean;
   categories: Categories;
+  /** An action of some group is in flight. */
+  waiting: boolean;
+  /** False when another action is in flight; `end` when this one is over. */
+  start: () => boolean;
+  end: () => void;
+  show: (text: string, undo?: () => void, tone?: ToastTone) => void;
+  reloadGroups: () => Promise<void>;
   onConfirmed: (
     count: number,
     reports: BulkReport[],
-    rule: RuleOutcome,
+    limit: boolean,
     leftUncategorised: boolean,
   ) => Promise<void>;
-  onRule: (made: MadeRule) => void;
   onDecided: (transactionId: string, question: Question | null) => void;
   reloadCategories: () => Promise<void>;
   onRemembered: (toastText: string, run: RuleRun) => Promise<void>;
@@ -699,101 +792,95 @@ function GroupItem({
   const { t, locale } = useI18n();
   const api = useAuthApi();
   const panelId = useId();
-  const [remember, setRemember] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const row = useRef<HTMLLIElement>(null);
+  /** The control whose action runs: a category id, `leave` or `other` (the dialog). */
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   /** FR 14: the transactions whose flag is off stay in the queue. */
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
-  const suggested = group.suggestedCategoryId;
-  const category = suggested ? (categories.byId.get(suggested) ?? null) : null;
+  // A closed row says nothing of switched-off flags, so closing it clears them.
+  if (!open && kept.size > 0) setKept(new Set());
   const name = group.merchant.name;
   const selected = group.count - kept.size;
+  const choices = useRowChoices(group, categories, useShown(row));
+  const blocked = (control: string) => selected === 0 || (waiting && busy !== control);
 
   /**
-   * FR 14 «Підтвердити» or, for a group without a category, «Лишити без категорії» (`override` — the picked category,
-   * FR 16): the transactions of the group that are flagged.
+   * FR 14: a press on a category (`categoryId`) or «Лишити без категорії» (null). With every transaction flagged a
+   * category makes the merchant's rule and confirms the group in one server action; with a flag off, or at the limit
+   * of rules, the flagged ones are categorised and confirmed by bulk actions and no rule is made.
    */
-  const confirm = async (override?: string) => {
-    if (busy) return;
-    setBusy(true);
+  const decide = async (control: string, categoryId: string | null) => {
+    if (selected === 0 || !start()) return;
+    setBusy(control);
     setError(null);
-    const target = override ?? suggested;
-    const read = await groupIds(api, group.id);
-    const fail = (o: Exclude<Outcome<unknown>, { ok: true }>) => {
-      setBusy(false);
-      setError(failureText(t, o));
-    };
-    if (!read.ok) return fail(read);
-    const ids = read.data.filter((id) => !kept.has(id));
-    if (ids.length === 0) return setBusy(false);
-    // The rule is for the category the label «Запам'ятати: <мерчант> → <категорія>» shows (the group's suggestion), never
-    // for the pencil's pick the user was not shown next to the checkbox (#498 item 1).
-    // The checkbox exists only while a transaction is switched off (owner 2026-12-11); a stale tick never makes a rule.
-    if (remember && kept.size > 0 && suggested) {
-      const rule = await rememberRule(api, name, suggested);
-      if (!rule.ok) return fail(rule);
+    try {
+      await run(categoryId);
+    } finally {
+      setBusy(null);
+      end();
     }
-    // A category chosen with the pencil, or a group with different categories: the category goes to all of them first
-    // (lead decision 2026-11-17 in #491: the client sets the suggestion on the whole group before it confirms it).
-    let setReports: BulkReport[] = [];
-    let made: MadeRule | null = null;
-    let limit = false;
-    if (target && (override !== undefined || group.mixedCategories)) {
-      const set = await runBulk(api, "transactions.set-category", ids, { categoryId: target });
-      if (!set.ok) return fail(set);
-      setReports = set.data;
-      // BUD-14@poc FR 20: a category chosen with the pencil is a manual change — one rule for the group's merchant,
-      // before the question below is read. The category is saved, so a failure here does not stop the confirmation.
-      if (override !== undefined && override !== suggested) {
-        const rule = await makeMerchantRule(api, ids[0]!);
-        if (rule.ok) {
-          made = madeRule(rule.data.autoRule);
-          limit = rule.data.autoRule.result === "limit";
-          if (made) rulesChanged();
-        }
-      }
-    }
-    // FR 13: the server answers only for a transaction still in the queue, so the question is read before confirming.
-    const question = await loadRuleQuestion(api, ids[0]!, target ?? null);
-    const confirmedAll = await runBulk(api, "transactions.confirm-category", ids, {});
-    if (!confirmedAll.ok) {
-      // The rule is already there: say so even though the group was not confirmed.
-      if (made) onRule(made);
-      fail(confirmedAll);
-      if (limit) setError(`${failureText(t, confirmedAll)}. ${t("autoRule.limit")}`);
-      return;
-    }
-    const changed = confirmedAll.data.reduce((n, r) => n + r.changed, 0);
-    await onConfirmed(changed, [...setReports, ...confirmedAll.data], { made, limit }, target === null);
-    onDecided(ids[0]!, question);
-    setBusy(false);
   };
 
-  /** FR 14: «Запам'ятати: <мерчант> → <категорія>» — one call makes the rule and confirms the whole group. */
-  const rememberNow = async () => {
-    if (busy || !suggested || !category || kept.size > 0) return;
-    setBusy(true);
-    setError(null);
-    const run = await rememberGroup(api, group.id, suggested);
-    if (!run.ok) {
-      setBusy(false);
-      setError(failureText(t, run));
-      return;
+  const run = async (categoryId: string | null) => {
+    const fail = async (o: Exclude<Outcome<unknown>, { ok: true }>, note?: string) => {
+      setError(note ? `${failureText(t, o)}. ${note}` : failureText(t, o));
+      await reloadGroups();
+    };
+    const label = categoryId
+      ? (choicesOf(categories, null)
+          .flatMap((g) => g.categories)
+          .find((c) => c.value === categoryId)?.label ?? "—")
+      : null;
+    let limit = false;
+    if (categoryId && kept.size === 0) {
+      const made = await rememberGroup(api, group.id, categoryId);
+      if (made.ok) {
+        if (made.data.rule.created) rulesChanged();
+        return onRemembered(
+          t("review.remember.toast", {
+            merchant: name,
+            category: label!,
+            transactions: plural(t, locale, "bulk.tx", made.data.confirmed),
+          }),
+          made.data,
+        );
+      }
+      // The server changes nothing when it refuses: the category is still saved, without a rule.
+      if (made.kind !== "problem" || made.problem.code !== "LIMIT_REACHED") return fail(made);
+      limit = true;
     }
-    await onRemembered(
-      t("review.remember.toast", {
-        merchant: name,
-        category: category.name,
-        transactions: plural(t, locale, "bulk.tx", run.data.confirmed),
-      }),
-      run.data,
-    );
-    setBusy(false);
+    const read = await groupIds(api, group.id);
+    if (!read.ok) return fail(read);
+    const ids = read.data.filter((id) => !kept.has(id));
+    if (ids.length === 0) return;
+    // The category goes to all of them first (lead decision 2026-11-17 in #491).
+    let setReports: BulkReport[] = [];
+    if (categoryId && (categoryId !== group.suggestedCategoryId || group.mixedCategories)) {
+      const set = await runBulk(api, "transactions.set-category", ids, { categoryId });
+      if (!set.ok) return fail(set);
+      setReports = set.data;
+    }
+    // BUD-21 FR 13: the server answers only for a transaction still in the queue, so the question is read before
+    // confirming. At the limit of rules there is no rule to offer.
+    const question = limit ? null : await loadRuleQuestion(api, ids[0]!, categoryId);
+    const confirmed = await runBulk(api, "transactions.confirm-category", ids, {});
+    if (!confirmed.ok) {
+      const note = limit ? t("autoRule.limit") : undefined;
+      if (setReports.length === 0) return fail(confirmed, note);
+      // Half done: the row may be gone or changed after the reload, so the message stands apart from it.
+      const text = [t("review.group.setOnly", { category: label! }), failureText(t, confirmed)];
+      show([...text, ...(note ? [note] : [])].join(". "), undefined, "error");
+      return reloadGroups();
+    }
+    const changed = confirmed.data.reduce((n, r) => n + r.changed, 0);
+    await onConfirmed(changed, [...setReports, ...confirmed.data], limit, categoryId === null);
+    onDecided(ids[0]!, question);
   };
 
   return (
-    <li className="review-group-item ws-divided-item" data-open={open ? "true" : undefined}>
+    <li ref={row} className="review-group-item ws-divided-item" data-open={open ? "true" : undefined}>
       <div
         className="review-group-row"
         onClick={(e) => {
@@ -808,53 +895,50 @@ function GroupItem({
           controls={panelId}
           onClick={onToggle}
         />
-        <span className="review-group-name">
-          <span className="review-group-title">
-            <span className="review-initials" aria-hidden="true">
-              {group.merchant.initials}
+        <div className="review-group-main">
+          {/* Takes the focus when the row above leaves: no control, so a second Enter decides nothing. */}
+          <span className="review-group-name" tabIndex={-1}>
+            <span className="review-group-title">
+              <span className="review-initials" aria-hidden="true">
+                {group.merchant.initials}
+              </span>
+              <span className="review-group-merchant">{name}</span>
             </span>
-            <span className="review-group-merchant">{name}</span>
+            <span className="ws-muted">{plural(t, locale, "review.count", group.count)}</span>
           </span>
-          <span className="ws-muted">{plural(t, locale, "review.count", group.count)}</span>
-        </span>
-        <span className="review-group-chip">
-          <CategoryChip category={category} />
-        </span>
+          {truncated ? null : (
+            <div className="review-group-actions">
+              {choices.map((c) => (
+                <Button
+                  key={c.id}
+                  className="review-choice"
+                  label={c.name}
+                  ariaLabel={t("review.group.choose", { category: c.name, merchant: name })}
+                  loading={busy === c.id}
+                  disabled={blocked(c.id)}
+                  onClick={() => void decide(c.id, c.id)}
+                />
+              ))}
+              {/* At the end of the line, so that it does not move when a category button is added. */}
+              <button
+                type="button"
+                className="ws-link review-other"
+                aria-label={t("review.group.otherFor", { merchant: name })}
+                aria-disabled={blocked("other") || undefined}
+                aria-busy={busy === "other" || undefined}
+                onClick={() => {
+                  if (!blocked("other") && busy === null) setEditing(true);
+                }}
+              >
+                {t("review.group.other")}
+              </button>
+            </div>
+          )}
+        </div>
         <span className="ws-tabular review-amount review-group-total">
           <Amount value={totalsText(locale, group.totals)} />
         </span>
-        {truncated ? null : suggested === null ? (
-          // BUD-01@poc AC25: without a category there is no plain «Підтвердити»; the two choices take their own line.
-          <span className="review-group-choose">
-            <Button
-              // Rule 1.8: a button of a group says how many transactions it touches.
-              label={group.count > 1 ? t("review.leave.count", { count: selected }) : t("review.leave")}
-              disabled={selected === 0 || busy}
-              onClick={() => void confirm()}
-            />
-            <Button
-              label={group.count > 1 ? t("review.choose.count", { count: selected }) : t("review.choose")}
-              loading={busy}
-              disabled={selected === 0}
-              onClick={() => setEditing(true)}
-            />
-          </span>
-        ) : (
-          <span className="review-group-confirm">
-            <Button
-              label={t("review.group.confirm", { count: selected })}
-              loading={busy}
-              disabled={selected === 0}
-              onClick={() => void confirm()}
-            />
-          </span>
-        )}
       </div>
-      {!open && !truncated && group.mixedCategories && category ? (
-        <p className="review-note review-group-note">
-          {t("review.group.mixed", { category: category.name })}
-        </p>
-      ) : null}
       {error && !open ? (
         <p className="review-error review-group-error" role="alert">
           {error}
@@ -864,17 +948,21 @@ function GroupItem({
         <GroupPanel
           id={panelId}
           group={group}
-          category={category}
           truncated={truncated}
-          remember={remember}
-          setRemember={setRemember}
-          busy={busy}
-          onRemember={() => void rememberNow()}
           kept={kept}
           setKept={setKept}
           error={error}
-          onEdit={() => setEditing(true)}
-        />
+        >
+          {!truncated && group.suggestedCategoryId === null ? (
+            <Button
+              // Rule 1.8: a button of a group says how many transactions it touches.
+              label={group.count > 1 ? t("review.leave.count", { count: selected }) : t("review.leave")}
+              loading={busy === "leave"}
+              disabled={blocked("leave")}
+              onClick={() => void decide("leave", null)}
+            />
+          ) : null}
+        </GroupPanel>
       ) : null}
       {editing ? (
         <CategoryDialog
@@ -886,7 +974,7 @@ function GroupItem({
           onClose={() => setEditing(false)}
           onChoose={(id) => {
             setEditing(false);
-            void confirm(id);
+            void decide("other", id);
           }}
         />
       ) : null}
@@ -894,41 +982,29 @@ function GroupItem({
   );
 }
 
-/** The part of the opened row: the category, «Запам'ятати» with its count, «Чому <мерчант>» and the transactions. */
+/** The part of the opened row: «Чому <мерчант>», the transactions and, without a suggestion, «Лишити без категорії». */
 function GroupPanel({
   id,
   group,
-  category,
   truncated,
-  remember,
-  setRemember,
-  busy,
-  onRemember,
   kept,
   setKept,
   error,
-  onEdit,
+  children,
 }: {
   id: string;
   group: ReviewGroup;
-  category: { name: string } | null;
   truncated: boolean;
-  remember: boolean;
-  setRemember: (v: boolean) => void;
-  busy: boolean;
-  onRemember: () => void;
   kept: ReadonlySet<string>;
   setKept: (next: ReadonlySet<string>) => void;
   error: string | null;
-  onEdit: () => void;
+  children: ReactNode;
 }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
   const name = group.merchant.name;
-  const keptId = useId();
   const [attempt, setAttempt] = useState(0);
   const [why, setWhy] = useState<Loaded<GroupExplanation>>({ kind: "loading" });
-  const [preview, setPreview] = useState<number | null>(null);
   const [rows, setRows] = useState<Loaded<GroupRow[]>>({ kind: "loading" });
   const [all, setAll] = useState(false);
 
@@ -942,16 +1018,6 @@ function GroupPanel({
       live = false;
     };
   }, [api, group.id, attempt]);
-  useEffect(() => {
-    let live = true;
-    void loadRulePreview(api, group.id).then(
-      (n) => live && setPreview(n),
-      () => live && setPreview(null),
-    );
-    return () => {
-      live = false;
-    };
-  }, [api, group.id]);
   useEffect(() => {
     let live = true;
     void loadGroupRows(api, group.id, all ? null : GROUP_PREVIEW).then(
@@ -977,48 +1043,13 @@ function GroupPanel({
 
   return (
     <div id={id} className="review-group-panel">
-      <div className="review-group-category">
-        <span className="review-category-line">
-          <span className="ws-muted">{t("review.group.category")}</span>
-          <strong>{category?.name ?? t("transactionRow.uncategorized")}</strong>
-          {truncated ? null : <IconButton icon="edit" label={t("review.edit")} onClick={onEdit} />}
-        </span>
-        {truncated ? (
-          <p className="review-note">{t("review.group.truncated")}</p>
-        ) : (
-          <>
-            {group.mixedCategories && category ? (
-              <p className="review-note">{t("review.group.mixed", { category: category.name })}</p>
-            ) : null}
-            {category ? (
-              <>
-                {kept.size > 0 ? (
-                  <Checkbox
-                    label={t("review.group.remember", { merchant: name, category: category.name })}
-                    checked={remember}
-                    onChange={setRemember}
-                  />
-                ) : null}
-                {preview !== null ? (
-                  <p className="ws-muted review-note">{plural(t, locale, "review.group.preview", preview)}</p>
-                ) : null}
-                <Button
-                  label={t("review.remember.action")}
-                  loading={busy}
-                  disabled={kept.size > 0}
-                  describedBy={kept.size > 0 ? keptId : undefined}
-                  onClick={onRemember}
-                />
-                {kept.size > 0 ? (
-                  <p id={keptId} className="ws-muted review-note">
-                    {t("review.remember.kept")}
-                  </p>
-                ) : null}
-              </>
-            ) : null}
-          </>
-        )}
-      </div>
+      {truncated ? <p className="review-note">{t("review.group.truncated")}</p> : null}
+      {kept.size > 0 ? (
+        <p className="review-note" role="status">
+          {t("review.group.partial", { count: group.count - kept.size, total: group.count })}
+        </p>
+      ) : null}
+      {children ? <div className="review-group-leave">{children}</div> : null}
       {error ? (
         <p className="review-error" role="alert">
           {error}

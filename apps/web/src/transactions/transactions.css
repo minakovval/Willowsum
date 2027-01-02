@@ -175,11 +175,11 @@
   list-style: none;
 }
 
-/* The columns of the table of groups: the toggle, the merchant, the category, the amount, «Підтвердити N». */
+/* The columns of the table of groups: the toggle, the merchant with its category buttons, the amount. */
 .review-group-columns,
 .review-group-row {
   display: grid;
-  grid-template-columns: var(--ws-touch-target) minmax(0, 1fr) 11rem 10rem auto;
+  grid-template-columns: var(--ws-touch-target) minmax(0, 1fr) 10rem;
   align-items: center;
   gap: var(--ws-space-3);
   padding-inline: var(--ws-space-3);
@@ -229,23 +229,53 @@
   text-align: end;
 }
 
-.review-group-confirm {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.review-group-error,
-.review-group-note {
+.review-group-error {
   padding: 0 var(--ws-space-4) var(--ws-space-3);
 }
 
-/* BUD-01@poc AC25: «Лишити без категорії» and «Обрати категорію» under the row, so that the columns stay in line. */
-.review-group-choose {
-  grid-column: 1 / -1;
+.review-group-main {
+  display: grid;
+  gap: var(--ws-space-2);
+  min-inline-size: 0;
+}
+
+/* The buttons stand under the merchant's name, past the initials; the line keeps its height while they load. */
+.review-group-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  align-items: center;
   gap: var(--ws-space-2);
+  min-block-size: var(--ws-touch-target);
+  padding-inline-start: calc(var(--ws-space-6) + var(--ws-space-1) + var(--ws-space-2));
+}
+
+.review-choice {
+  max-inline-size: min(20rem, 100%);
+}
+
+.review-choice .ws-button-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-other {
+  min-block-size: var(--ws-touch-target);
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.review-other[aria-disabled="true"] {
+  color: var(--ws-muted);
+  cursor: default;
+}
+
+.review-group-leave {
+  justify-self: start;
 }
 
 .review-group-panel {
@@ -349,21 +379,6 @@
   margin: 0;
 }
 
-.review-group-category {
-  display: grid;
-  gap: var(--ws-space-2);
-}
-
-.review-group-category > .ws-button {
-  justify-self: start;
-}
-
-.review-category-line {
-  display: flex;
-  align-items: center;
-  gap: var(--ws-space-2);
-}
-
 .review-note,
 .review-error {
   margin: 0;
@@ -464,9 +479,7 @@
     grid-template-columns: var(--ws-touch-target) minmax(0, 1fr);
   }
 
-  .review-group-chip,
-  .review-group-total,
-  .review-group-confirm {
+  .review-group-total {
     grid-column: 2;
     justify-content: flex-start;
     text-align: start;
@@ -546,16 +559,9 @@
 }
 
 /*
- * Release ds, row D1 (design v2): the headings stand over their values (the last column has one width in the header and
- * in the rows), the header is that of the v2 tables, and a group's count stands under the merchant's name.
+ * Release ds, row D1 (design v2): the header of the table of groups is that of the v2 tables, and a group's count
+ * stands under the merchant's name.
  */
-/* Only in a wide container: narrower, the columns and the cards above stay as they are (GRID-02@PoC FR 9). */
-@container (width >= 45rem) {
-  [data-design="v2"] :is(.review-group-columns, .review-group-row) {
-    grid-template-columns: var(--ws-touch-target) minmax(0, 1fr) 11rem 10rem 9rem;
-  }
-}
-
 /* CMP-26@ds FR 2, DS-08@ds: column headings are `table-head` in sentence case, as in the v2 tables. */
 [data-design="v2"] .review-group-columns {
   background: var(--ws-table-head-bg);

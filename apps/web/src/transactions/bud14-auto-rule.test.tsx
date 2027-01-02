@@ -3,7 +3,7 @@ import { I18nProvider } from "@willowsum/i18n";
 import { colors, HideAmountsProvider } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../auth/api.ts";
-import { fakeApi, plain, resetAuthState, type Reply } from "../auth/testing.tsx";
+import { fakeApi, plain, resetAuthState, type Reply, problem } from "../auth/testing.tsx";
 import { announceAutoRule } from "./autoRule.ts";
 import { AutoRuleToast } from "./AutoRuleToast.tsx";
 import { resetTracked } from "./bulk.ts";
@@ -316,7 +316,7 @@ describe("BUD-14@poc FR 20: the transaction details", () => {
   });
 });
 
-describe("BUD-14@poc AC32: the pencil of «До розбору»", () => {
+describe("BUD-14@poc AC32: the category of «До розбору»: a card's pencil, a group's button", () => {
   const TX2 = "00000000-0000-4000-8000-0000000000ab";
   const group = {
     id: "g-silpo",
@@ -343,6 +343,33 @@ describe("BUD-14@poc AC32: the pencil of «До розбору»", () => {
     skipped: [],
     undo: { available: true, until: "2099-01-01T00:00:00Z" },
   });
+  const REMEMBER = "/v1/transaction-review/merchant-groups/g-silpo/remember";
+  const UNDO_RUN = "/v1/transaction-review/rule-runs/run1/undo";
+  /** The server's answer to a press on a category: one action that makes the rule and confirms the group. */
+  const run = (categoryId: string, over: Record<string, unknown> = {}) => ({
+    id: "run1",
+    status: "completed",
+    rule: { id: RULE, created: true, removed: null },
+    categoryId,
+    confirmed: 2,
+    categorized: 2,
+    restored: null,
+    notRestored: null,
+    createdAt: "2026-12-11T10:00:00Z",
+    undo: { available: true, until: "2099-01-01T00:00:00Z" },
+    ...over,
+  });
+  const undone = (removed: boolean) => ({
+    status: 200,
+    body: run(FOOD, {
+      status: "undone",
+      restored: 2,
+      notRestored: 0,
+      rule: { id: RULE, created: true, removed },
+    }),
+  });
+  /** No rule at the limit of rules: the server changes nothing. */
+  const atLimit = { [`POST ${REMEMBER}`]: problem(409, "LIMIT_REACHED") };
 
   function groups(over: Parameters<typeof fakeApi>[0] = {}) {
     return fakeApi({
@@ -385,47 +412,68 @@ describe("BUD-14@poc AC32: the pencil of «До розбору»", () => {
           undo: { available: false, until: null, notRestored: 0 },
         },
       },
-      [`POST /v1/transactions/${TX}/category-rule`]: { status: 200, body: { autoRule: made() } },
-      [`DELETE /v1/category-rules/${RULE}`]: { status: 200, body: { deleted: true } },
+      [`GET /v1/transactions/${TX}`]: { status: 200, body: item },
+      [`GET /v1/transactions/${TX2}`]: { status: 200, body: { ...item, id: TX2 } },
+      // The second button of the row: the most used category of the description.
+      "GET /v1/category-suggestions": {
+        status: 200,
+        body: {
+          merchant: null,
+          suggestion: null,
+          top: { categoryIds: [FOOD] },
+          merchants: [],
+          truncated: false,
+        },
+      },
+      [`POST ${REMEMBER}`]: (call) => ({
+        status: 201,
+        body: run((call.body as { categoryId: string }).categoryId),
+      }),
+      [`POST ${UNDO_RUN}`]: undone(true),
       ...over,
     });
   }
 
-  const pickForGroup = async () => {
+  const choice = (category: string) => screen.findByRole("button", { name: `${category} для «Сільпо»` });
+  const press = async (category = "Продукти") => fireEvent.click(await choice(category));
+  /** Opens the group and switches off the flag of its first transaction. */
+  const switchOneOff = async () => {
     fireEvent.click(await screen.findByRole("button", { name: /Сільпо/, expanded: false }));
-    fireEvent.click(await screen.findByRole("button", { name: "Змінити категорію" }));
-    await pick(/Продукти/);
+    const [first] = await screen.findAllByRole("checkbox", { name: /^Підтвердити разом з групою/ });
+    fireEvent.click(first!);
   };
 
-  it("BUD-14@poc AC32: a failed «Відмінити» of a group keeps the rule with the category it left", async () => {
-    const api = groups({ "POST /v1/bulk-actions/b2/undo": { status: 500, body: {} } });
-    wrap(api, <ReviewQueue />);
-    await pickForGroup();
-    await waitFor(() => expect(toastText()).toContain("Створено правило"));
-    const reads = () => calls(api, "GET", "/v1/transaction-review/merchant-groups").length;
-    const before = reads();
+  const undo = async (expected: string) => {
+    await waitFor(() => expect(toastText()).toContain(expected));
     fireEvent.click(undoButton());
-    await waitFor(() => expect(reads()).toBeGreaterThan(before));
-    await waitFor(() => expect(document.querySelector(".ws-toast")).toBeTruthy());
+  };
+
+  it("BUD-14@poc AC32: a failed «Відмінити» of a group leaves the rule and says so", async () => {
+    const api = groups({ [`POST ${UNDO_RUN}`]: { status: 500, body: {} } });
+    wrap(api, <ReviewQueue />);
+    await press();
+    await waitFor(() => expect(toastText()).toContain("Запам’ятано"));
+    fireEvent.click(undoButton());
+    await waitFor(() => expect(toastText()).toContain("Дію не виконано"));
+    expect(calls(api, "POST", UNDO_RUN)).toHaveLength(1);
     expect(calls(api, "DELETE", `/v1/category-rules/${RULE}`)).toHaveLength(0);
   });
 
   it("BUD-14@poc AC33: a group whose confirmation failed still says the rule was not made at the limit", async () => {
     const api = groups({
+      ...atLimit,
       "POST /v1/bulk-actions": (call) => {
         const { action } = call.body as { action: string };
         return action === "transactions.set-category"
           ? { status: 201, body: report(action) }
           : { status: 500, body: {} };
       },
-      [`POST /v1/transactions/${TX}/category-rule`]: {
-        status: 200,
-        body: { autoRule: { result: "limit", ruleId: null, change: null } },
-      },
     });
     wrap(api, <ReviewQueue />);
-    await pickForGroup();
-    expect(await screen.findByText(/але правило не створено/)).toBeTruthy();
+    await press();
+    await waitFor(() => expect(toastText()).toContain("але правило не створено"));
+    // The half that worked is told as it is (FR 14).
+    expect(toastText()).toContain("Категорію «Продукти» записано, але підтверджено не все");
   });
 
   it("BUD-14@poc AC33: a card whose confirmation failed still says the rule was not made at the limit", async () => {
@@ -458,236 +506,36 @@ describe("BUD-14@poc AC32: the pencil of «До розбору»", () => {
   it("BUD-14@poc AC32: a group — one rule for its merchant, one message and one «Відмінити» that takes back both", async () => {
     const api = groups();
     wrap(api, <ReviewQueue />);
-    fireEvent.click(await screen.findByRole("button", { name: /Сільпо/, expanded: false }));
-    fireEvent.click(await screen.findByRole("button", { name: "Змінити категорію" }));
-    await pick(/Продукти/);
-    await waitFor(() => expect(toastText()).toContain("Створено правило: Сільпо → Продукти"));
-    expect(toastText()).toContain("Категорію підтверджено");
+    await press();
+    await waitFor(() => expect(toastText()).toContain("Запам’ятано: Сільпо → Продукти"));
+    expect(toastText()).toContain("Підтверджено 2 транзакц");
     expect(document.querySelectorAll(".ws-toast")).toHaveLength(1);
-    expect(calls(api, "POST", `/v1/transactions/${TX}/category-rule`)).toHaveLength(1);
+    expect(calls(api, "POST", REMEMBER)).toHaveLength(1);
     fireEvent.click(undoButton());
-    await waitFor(() => expect(calls(api, "DELETE", `/v1/category-rules/${RULE}`)).toHaveLength(1));
-    expect(calls(api, "POST", "/v1/bulk-actions/b1/undo")).toHaveLength(1);
+    await waitFor(() => expect(toastText()).toContain("правило прибрано"));
+    expect(calls(api, "POST", UNDO_RUN)).toHaveLength(1);
   });
 
-  it("BUD-14@poc AC32: a plain «Підтвердити» of a group asks for no rule", async () => {
+  it("BUD-14@poc AC32: a press on the suggested category of a group makes the rule with it", async () => {
     const api = groups();
     wrap(api, <ReviewQueue />);
-    fireEvent.click(await screen.findByRole("button", { name: "Підтвердити 2" }));
+    await press("Дім");
+    await waitFor(() => expect(toastText()).toContain("Запам’ятано: Сільпо → Дім"));
+    expect(calls(api, "POST", REMEMBER).map((c) => c.body)).toEqual([{ categoryId: HOME }]);
+  });
+
+  it("BUD-14@poc AC32: a press on a group with a flag off asks for no rule", async () => {
+    const api = groups();
+    wrap(api, <ReviewQueue />);
+    await switchOneOff();
+    await press("Дім");
     await waitFor(() => expect(toastText()).toContain("Категорію підтверджено"));
     expect(toastText()).not.toContain("правило");
-    expect(calls(api, "POST", `/v1/transactions/${TX}/category-rule`)).toHaveLength(0);
+    expect(calls(api, "POST", "/v1/bulk-actions")).toHaveLength(1);
+    expect(calls(api, "POST", REMEMBER)).toHaveLength(0);
   });
 
-  it("BUD-14@poc AC32: a card — the pencil asks for the rule; one «Відмінити» returns the card, the category and deletes the rule", async () => {
-    const card = { ...item, category: null };
-    const api = fakeApi({
-      "GET /v1/categories": CATEGORIES,
-      "GET /v1/accounts": { status: 200, body: { items: [] } },
-      "GET /v1/transaction-review": { status: 200, body: { count: 1 } },
-      // Grouping switched off: the queue is the cards alone.
-      "GET /v1/transaction-review/merchant-groups": { status: 404, body: { code: "FEATURE_DISABLED" } },
-      "GET /v1/transactions": { status: 200, body: { items: [card], nextCursor: null } },
-      [`GET /v1/transactions/${TX}/category`]: {
-        status: 200,
-        body: { transactionId: TX, categoryId: HOME, source: "dictionary" },
-      },
-      [`PUT /v1/transactions/${TX}/category`]: (call) =>
-        put((call.body as { merchantRule?: string }).merchantRule ? made() : undefined) as Exclude<
-          Reply,
-          "network"
-        >,
-      [`POST /v1/transactions/${TX}/review/confirm`]: { status: 200, body: { ...item, version: 2 } },
-      [`POST /v1/transactions/${TX}/review/reopen`]: { status: 200, body: { ...item, version: 3 } },
-      [`DELETE /v1/category-rules/${RULE}`]: { status: 200, body: { deleted: true } },
-    });
-    wrap(api, <ReviewQueue />);
-    fireEvent.click(await screen.findByRole("button", { name: "Змінити категорію" }));
-    await pick(/Продукти/);
-    await waitFor(() => expect(toastText()).toContain("Створено правило: Сільпо → Продукти"));
-    expect(toastText()).toContain("Категорію змінено і підтверджено");
-    expect(document.querySelectorAll(".ws-toast")).toHaveLength(1);
-    fireEvent.click(undoButton());
-    await waitFor(() => expect(calls(api, "DELETE", `/v1/category-rules/${RULE}`)).toHaveLength(1));
-    expect(calls(api, "PUT", `/v1/transactions/${TX}/category`).map((c) => c.body)).toEqual([
-      { categoryId: FOOD, merchantRule: "auto" },
-      { categoryId: HOME },
-    ]);
-    expect(calls(api, "POST", `/v1/transactions/${TX}/review/reopen`)).toHaveLength(1);
-  });
-  const LIMIT = { result: "limit", ruleId: null, change: null };
-  const FAILED: Reply = { status: 500, body: {} };
-  const CONFIRM = `POST /v1/transactions/${TX}/review/confirm`;
-  const DEL = `/v1/category-rules/${RULE}`;
-
-  /** A queue of one card with the dictionary's «Дім»; `confirms` are the answers of «Підтвердити», in order. */
-  function oneCard(
-    over: Parameters<typeof fakeApi>[0] = {},
-    {
-      confirms = [],
-      rule = made(),
-      serverCategory = () => HOME,
-    }: { confirms?: Reply[]; rule?: unknown; serverCategory?: () => string } = {},
-  ) {
-    let asked = 0;
-    let confirmed = 0;
-    return fakeApi({
-      "GET /v1/categories": CATEGORIES,
-      "GET /v1/accounts": { status: 200, body: { items: [] } },
-      "GET /v1/transaction-review": { status: 200, body: { count: 1 } },
-      "GET /v1/transaction-review/merchant-groups": { status: 404, body: { code: "FEATURE_DISABLED" } },
-      "GET /v1/transactions": {
-        status: 200,
-        body: { items: [{ ...item, category: null }], nextCursor: null },
-      },
-      [`GET /v1/transactions/${TX}`]: { status: 200, body: item },
-      [`GET /v1/transactions/${TX}/category`]: () => ({
-        status: 200,
-        body: { transactionId: TX, categoryId: serverCategory(), source: "dictionary" },
-      }),
-      // The server makes the rule once: the same category again answers `none`.
-      [`PUT /v1/transactions/${TX}/category`]: (call) => {
-        if (!(call.body as { merchantRule?: string }).merchantRule) return put() as Exclude<Reply, "network">;
-        return put(asked++ === 0 ? rule : { result: "none", ruleId: null, change: null }) as Exclude<
-          Reply,
-          "network"
-        >;
-      },
-      [CONFIRM]: () =>
-        (confirms[confirmed++] ?? { status: 200, body: { ...item, version: 2 } }) as Exclude<
-          Reply,
-          "network"
-        >,
-      [`POST /v1/transactions/${TX}/review/reopen`]: { status: 200, body: { ...item, version: 3 } },
-      [`DELETE ${DEL}`]: { status: 200, body: { deleted: true } },
-      ...over,
-    });
-  }
-
-  const pencil = async (name: RegExp) => {
-    fireEvent.click(await screen.findByRole("button", { name: "Змінити категорію" }));
-    await pick(name);
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  };
-  const confirmButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Підтвердити" });
-  const undo = async (expected: string) => {
-    await waitFor(() => expect(toastText()).toContain(expected));
-    fireEvent.click(undoButton());
-  };
-  const reopened = () =>
-    waitFor(() => expect(screen.getByRole("button", { name: "Підтвердити" })).toBeTruthy());
-
-  it("BUD-14@poc AC32: a card whose category could not be put back keeps the rule, shows that category and says why", async () => {
-    const api = oneCard({
-      [`PUT /v1/transactions/${TX}/category`]: (call) =>
-        (call.body as { merchantRule?: string }).merchantRule
-          ? (put(made()) as Exclude<Reply, "network">)
-          : { status: 500, body: {} },
-    });
-    wrap(api, <ReviewQueue />);
-    await pencil(/Продукти/);
-    await undo("Створено правило");
-    await waitFor(() => expect(document.querySelector(".ws-toast")).toBeTruthy());
-    await reopened();
-    await waitFor(() =>
-      expect(document.querySelector(".review-card-facts")!.textContent).toContain("Продукти"),
-    );
-    expect(toastText()).toBeTruthy();
-    expect(toastText()).not.toContain("правило");
-    expect(calls(api, "DELETE", DEL)).toHaveLength(0);
-    // The rule is still there: the «Відмінити» of the next confirmation takes it back.
-    fireEvent.click(confirmButton());
-    await undo("Створено правило");
-    await waitFor(() => expect(calls(api, "DELETE", DEL)).toHaveLength(1));
-  });
-
-  it("BUD-14@poc AC32: after a failed confirmation the «Відмінити» of the same category again takes the rule back", async () => {
-    const api = oneCard({}, { confirms: [FAILED] });
-    wrap(api, <ReviewQueue />);
-    await pencil(/Продукти/);
-    await waitFor(() => expect(toastText()).toContain("Створено правило: Сільпо → Продукти"));
-    await pencil(/Продукти/);
-    await undo("Категорію змінено і підтверджено. Створено правило: Сільпо → Продукти");
-    await waitFor(() => expect(calls(api, "DELETE", DEL)).toHaveLength(1));
-  });
-
-  it("BUD-14@poc AC32: after a refused confirmation a plain «Підтвердити» of the new category takes the rule back too", async () => {
-    let now = HOME;
-    const api = oneCard(
-      {},
-      {
-        confirms: [
-          {
-            status: 409,
-            body: { type: "about:blank", title: "Conflict", status: 409, code: "VERSION_CONFLICT" },
-          },
-        ],
-        serverCategory: () => now,
-      },
-    );
-    wrap(api, <ReviewQueue />);
-    await screen.findByRole("button", { name: "Підтвердити" });
-    now = FOOD;
-    await pencil(/Продукти/);
-    await screen.findByText("Транзакцію змінено, перевірте ще раз");
-    fireEvent.click(confirmButton());
-    await undo("Категорію підтверджено. Створено правило");
-    await waitFor(() => expect(calls(api, "DELETE", DEL)).toHaveLength(1));
-  });
-
-  it("BUD-14@poc AC31: a rule undone from its message after a failed confirmation is not undone again", async () => {
-    const api = oneCard({}, { confirms: [FAILED] });
-    wrap(api, <ReviewQueue />);
-    await pencil(/Продукти/);
-    await undo("Створено правило");
-    await waitFor(() => expect(toastText()).toContain("Правило відмінено"));
-    await pencil(/Продукти/);
-    await undo("Категорію змінено і підтверджено");
-    await waitFor(() => expect(calls(api, "POST", `/v1/transactions/${TX}/review/reopen`)).toHaveLength(1));
-    await reopened();
-    expect(calls(api, "DELETE", DEL)).toHaveLength(1);
-  });
-
-  it("BUD-14@poc AC32: a card confirmed with another category leaves the earlier rule alone", async () => {
-    const api = oneCard({}, { confirms: [FAILED] });
-    wrap(api, <ReviewQueue />);
-    await pencil(/Продукти/);
-    await waitFor(() => expect(toastText()).toContain("Створено правило"));
-    await pencil(/Дім/);
-    await undo("підтверджено");
-    await reopened();
-    expect(calls(api, "DELETE", DEL)).toHaveLength(0);
-  });
-
-  it("BUD-14@poc AC32: a card — the pencil with the same category asks for no rule", async () => {
-    const api = oneCard();
-    wrap(api, <ReviewQueue />);
-    await pencil(/Дім/);
-    await waitFor(() => expect(toastText()).toContain("підтверджено"));
-    expect(toastText()).not.toContain("правило");
-    expect(calls(api, "PUT", `/v1/transactions/${TX}/category`).map((c) => c.body)).toEqual([
-      { categoryId: HOME },
-    ]);
-  });
-
-  it("BUD-14@poc AC33: a card confirmed at the limit of rules says no rule was made", async () => {
-    wrap(oneCard({}, { rule: LIMIT }), <ReviewQueue />);
-    await pencil(/Продукти/);
-    await waitFor(() => expect(toastText()).toContain("але правило не створено"));
-    expect(toastText()).toContain("Категорію змінено і підтверджено");
-  });
-
-  it("BUD-14@poc AC31: a card whose rule could not be undone says so", async () => {
-    wrap(
-      oneCard({ [`DELETE ${DEL}`]: { status: 409, body: { code: "VERSION_CONFLICT" } } }),
-      <ReviewQueue />,
-    );
-    await pencil(/Продукти/);
-    await undo("Створено правило");
-    await waitFor(() => expect(toastText()).toContain("Правило не відмінено"));
-  });
-
-  it("BUD-14@poc AC32: a plain «Підтвердити» of a group with different categories asks for no rule", async () => {
+  it("BUD-14@poc AC32: a press on a group with different categories and a flag off asks for no rule", async () => {
     const api = groups({
       "GET /v1/transaction-review/merchant-groups": {
         status: 200,
@@ -703,51 +551,35 @@ describe("BUD-14@poc AC32: the pencil of «До розбору»", () => {
       },
     });
     wrap(api, <ReviewQueue />);
-    fireEvent.click(await screen.findByRole("button", { name: "Підтвердити 2" }));
+    await switchOneOff();
+    await press("Дім");
     await waitFor(() => expect(toastText()).toContain("Категорію підтверджено"));
     expect(calls(api, "POST", "/v1/bulk-actions")).toHaveLength(2);
-    expect(calls(api, "POST", `/v1/transactions/${TX}/category-rule`)).toHaveLength(0);
+    expect(calls(api, "POST", REMEMBER)).toHaveLength(0);
   });
 
-  it("BUD-14@poc AC32: a group — the pencil with the same category asks for no rule", async () => {
-    const api = groups();
+  it("BUD-14@poc AC32: a group whose press failed makes neither the rule nor a confirmation", async () => {
+    const api = groups({ [`POST ${REMEMBER}`]: { status: 500, body: {} } });
     wrap(api, <ReviewQueue />);
-    fireEvent.click(await screen.findByRole("button", { name: /Сільпо/, expanded: false }));
-    fireEvent.click(await screen.findByRole("button", { name: "Змінити категорію" }));
-    await pick(/Дім/);
-    await waitFor(() => expect(toastText()).toContain("Категорію підтверджено"));
-    expect(calls(api, "POST", `/v1/transactions/${TX}/category-rule`)).toHaveLength(0);
-  });
-
-  it("BUD-14@poc AC32: a group whose confirmation failed still says its rule was made", async () => {
-    const api = groups({
-      "POST /v1/bulk-actions": (call) => {
-        const { action } = call.body as { action: string };
-        return action === "transactions.set-category"
-          ? { status: 201, body: report(action) }
-          : { status: 500, body: {} };
-      },
-    });
-    wrap(api, <ReviewQueue />);
-    await pickForGroup();
-    await waitFor(() => expect(toastText()).toBe("Створено правило: Сільпо → Продукти"));
+    await press();
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(document.querySelector(".ws-toast")).toBeNull();
+    expect(calls(api, "POST", "/v1/bulk-actions")).toHaveLength(0);
   });
 
   it("BUD-14@poc AC33: a group confirmed at the limit of rules says no rule was made", async () => {
-    const api = groups({
-      [`POST /v1/transactions/${TX}/category-rule`]: { status: 200, body: { autoRule: LIMIT } },
-    });
+    const api = groups(atLimit);
     wrap(api, <ReviewQueue />);
-    await pickForGroup();
+    await press();
     await waitFor(() => expect(toastText()).toContain("але правило не створено"));
     expect(toastText()).toContain("Категорію підтверджено");
   });
 
   it("BUD-14@poc AC31: a group whose rule could not be undone says so", async () => {
-    const api = groups({ [`DELETE ${DEL}`]: { status: 409, body: { code: "VERSION_CONFLICT" } } });
+    const api = groups({ [`POST ${UNDO_RUN}`]: undone(false) });
     wrap(api, <ReviewQueue />);
-    await pickForGroup();
-    await undo("Створено правило");
+    await press();
+    await undo("Запам’ятано");
     await waitFor(() => expect(toastText()).toContain("Правило не відмінено"));
   });
 

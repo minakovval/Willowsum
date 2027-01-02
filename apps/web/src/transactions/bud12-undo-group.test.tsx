@@ -65,7 +65,7 @@ function space({
   total: number;
   undo?: Record<string, unknown>;
   undoReply?: Reply;
-  /** A mixed group: «Підтвердити» sets the category first (action a0), then confirms it (a1). */
+  /** A mixed group: the press sets the category first (action a0), then confirms it (a1). */
   setUndoReply?: Reply;
 }) {
   const members = ids(500, n);
@@ -115,6 +115,8 @@ function space({
       body: { items: members, nextCursor: null },
     },
     "POST /v1/category-rules": { status: 201, body: { id: "r1" } },
+    // The limit of rules: the server changes nothing, so the press goes by the two bulk actions (FR 14).
+    [`POST /v1/transaction-review/merchant-groups/${g.id}/remember`]: problem(409, "LIMIT_REACHED"),
     "POST /v1/bulk-actions": (call) => {
       if ((call.body as { action: string }).action === "transactions.set-category")
         return { status: 201, body: report("a0", "transactions.set-category", n, undo) };
@@ -149,8 +151,10 @@ function open(api: ReturnType<typeof fakeApi>) {
     </I18nProvider>,
   );
 }
-async function confirmGroup(count: number) {
-  await act(async () => screen.getByRole("button", { name: nm(`Підтвердити ${count}`) }).click());
+/** The button of the row's category: with no rule to make it confirms the group by the bulk actions. */
+const CHOICE = "Продукти для «Сільпо»";
+async function confirmGroup() {
+  await act(async () => screen.getByRole("button", { name: nm(CHOICE) }).click());
   await waitFor(() => expect(document.querySelector(".ws-toast")).not.toBeNull());
 }
 const toastText = () => plain(document.querySelector(".ws-toast")!.textContent);
@@ -171,15 +175,15 @@ describe("BUD-12@poc b): «Відмінити» after a group", () => {
   it("BUD-12@poc AC12: «Відмінити» on the toast of a group of 18 undoes it with the id of the action — the 18 are back in the queue, progress shows the previous values (FLW-35@poc FR 3)", async () => {
     const { api } = space({ g: group("g-silpo", "Сільпо", 18, FOOD), n: 18, total: 103 });
     open(api);
-    await screen.findByRole("button", { name: nm("Підтвердити 18") });
-    await confirmGroup(18);
+    await screen.findByRole("button", { name: nm(CHOICE) });
+    await confirmGroup();
     await waitFor(() => expect(progress()).toBe("18 з 103 · лишилось 85"));
     expect(toastText()).toContain("Категорію підтверджено для 18 транзакцій");
 
     await act(async () => screen.getByRole("button", { name: "Відмінити" }).click());
     await waitFor(() => expect(progress()).toBe("0 з 103 · лишилось 103"));
     expect(undoCalls(api)).toHaveLength(1);
-    await screen.findByRole("button", { name: nm("Підтвердити 18") });
+    await screen.findByRole("button", { name: nm(CHOICE) });
   });
 
   it("BUD-12@poc AC12: when the API says `undo.available` = ні, the toast has no «Відмінити»", async () => {
@@ -190,8 +194,8 @@ describe("BUD-12@poc b): «Відмінити» after a group", () => {
       undo: { available: false, until: null },
     });
     open(api);
-    await screen.findByRole("button", { name: nm("Підтвердити 18") });
-    await confirmGroup(18);
+    await screen.findByRole("button", { name: nm(CHOICE) });
+    await confirmGroup();
     expect(toastText()).toContain("Категорію підтверджено для 18 транзакцій");
     expect(screen.queryByRole("button", { name: "Відмінити" })).toBeNull();
   });
@@ -204,8 +208,8 @@ describe("BUD-12@poc b): «Відмінити» after a group", () => {
       undo: { until: new Date(Date.now() + 60_000).toISOString() },
     });
     open(api);
-    await screen.findByRole("button", { name: nm("Підтвердити 18") });
-    await confirmGroup(18);
+    await screen.findByRole("button", { name: nm(CHOICE) });
+    await confirmGroup();
     // 24 hours later: the window the API reported is over.
     const now = Date.now();
     vi.spyOn(Date, "now").mockReturnValue(now + 25 * 3600_000);
@@ -224,8 +228,8 @@ describe("BUD-12@poc b): «Відмінити» after a group", () => {
       undoReply: problem(409, "BULK_UNDO_UNAVAILABLE"),
     });
     open(api);
-    await screen.findByRole("button", { name: nm("Підтвердити 18") });
-    await confirmGroup(18);
+    await screen.findByRole("button", { name: nm(CHOICE) });
+    await confirmGroup();
     await act(async () => screen.getByRole("button", { name: "Відмінити" }).click());
     await waitFor(() => expect(toastText()).toContain(`Дію не виконано · Код: ${SUPPORT_ID}`));
     expect(undoCalls(api)).toHaveLength(1);
@@ -240,15 +244,15 @@ describe("BUD-12@poc b): «Відмінити» after a group", () => {
       setUndoReply: problem(500, "INTERNAL"),
     });
     open(api);
-    await screen.findByRole("button", { name: nm("Підтвердити 18") });
-    await confirmGroup(18);
+    await screen.findByRole("button", { name: nm(CHOICE) });
+    await confirmGroup();
     await act(async () => screen.getByRole("button", { name: "Відмінити" }).click());
     await waitFor(() => expect(toastText()).toContain("Відмінено частково"));
     const undos = api.calls.filter((c) => c.method === "POST" && c.path.endsWith("/undo")).map((c) => c.path);
     expect(undos).toEqual(["/v1/bulk-actions/a1/undo", "/v1/bulk-actions/a0/undo"]);
     // The confirmations came back before the failure: progress and the group show them.
     expect(progress()).toBe("0 з 103 · лишилось 103");
-    await screen.findByRole("button", { name: nm("Підтвердити 18") });
+    await screen.findByRole("button", { name: nm(CHOICE) });
   });
 
   it("BUD-12@poc FR 6: a partial undo (confirm-category undone, set-category refused) shows its own text, not «Дію не виконано»", async () => {
@@ -259,8 +263,8 @@ describe("BUD-12@poc b): «Відмінити» after a group", () => {
       setUndoReply: problem(500, "INTERNAL"),
     });
     open(api);
-    await screen.findByRole("button", { name: nm("Підтвердити 18") });
-    await confirmGroup(18);
+    await screen.findByRole("button", { name: nm(CHOICE) });
+    await confirmGroup();
     await act(async () => screen.getByRole("button", { name: "Відмінити" }).click());
     await waitFor(() =>
       expect(toastText()).toBe("Відмінено частково: транзакції знову в черзі, але категорію не повернуто"),
@@ -281,8 +285,8 @@ describe("BUD-12@poc b): «Відмінити» after a group", () => {
       setUndoReply: problem(500, "INTERNAL"),
     });
     open(api);
-    await screen.findByRole("button", { name: nm("Підтвердити 18") });
-    await confirmGroup(18);
+    await screen.findByRole("button", { name: nm(CHOICE) });
+    await confirmGroup();
     await act(async () => screen.getByRole("button", { name: "Відмінити" }).click());
     await waitFor(() =>
       expect(toastText()).toBe("Відмінено частково: не відновлено 3. Категорію не повернуто"),
