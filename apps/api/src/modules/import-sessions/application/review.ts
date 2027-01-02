@@ -1187,8 +1187,21 @@ export function readiness(
       // An account this batch makes is dated today: a retried apply finds it, and it takes the file all the same.
       const decided = f.accountId === null ? at.get(`file-account:${id}:${OWN_ACCOUNT}`) : undefined;
       const making = decided?.kind === "file-account" && decided.action === "create";
+      // IMP-08@main-flows FR 8: an account the batch makes takes no closing balance by itself where a file of it has «в
+      // обробці» rows: they are written to the account too, and a balance that does not add up is not shown to hold them.
+      const unheld =
+        own !== null &&
+        decided?.kind === "file-account" &&
+        decided.action !== "existing" &&
+        files.some(
+          (o) =>
+            o.checks.bounds?.pendingRows !== undefined &&
+            !ownSkipped(o, at) &&
+            (o.accountId ?? ownAccountOf(o, at)) === own,
+        );
       const settable =
         !several &&
+        !unheld &&
         !!end &&
         currency !== null &&
         choices.includes("update") &&

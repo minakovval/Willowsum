@@ -1294,7 +1294,9 @@ describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, a
     expect(await screen.findByRole("link", { name: "Крамниця «Зразок» 3" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Показати ще" })).toBeNull();
     // The button is gone: the focus goes to the heading of the list.
-    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Залишені транзакції" }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Залишені транзакції" })),
+    );
     expect(calls.filter((c) => c.path.endsWith("/transactions"))).toHaveLength(3);
   });
 
