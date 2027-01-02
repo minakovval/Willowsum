@@ -71,7 +71,7 @@ test("IMP-03@poc FR 29, FR 31: a system pair is marked and unpaired; a refund's 
     const clipped = (p: Page) =>
       p.evaluate(
         () =>
-          [...document.querySelectorAll(".pairs-card, .pairs-side, .pairs-choice")].filter(
+          [...document.querySelectorAll(".pairs-table td, .pairs-side, .pairs-choice")].filter(
             (e) => e.scrollWidth > e.clientWidth,
           ).length,
       );
@@ -80,7 +80,7 @@ test("IMP-03@poc FR 29, FR 31: a system pair is marked and unpaired; a refund's 
     const first = await open(1280, 900);
     await first.p.getByRole("button", { name: "Шукати пари знову" }).first().click();
     await expect(first.p.getByText("Пар поєднано системою: 1")).toBeVisible();
-    await expect(first.p.getByRole("article")).toHaveCount(1);
+    await expect(first.p.locator(".pairs-table tbody tr")).toHaveCount(1);
     // FR 34: the joined pair left the total of the proposals; the refund with two purchases counts once.
     await expect(first.p.locator(".pairs-total")).toHaveText(/Загальна сума80,00.€/);
     await first.p.screenshot({ path: `${shots}/joined-message-desktop.png`, fullPage: true });
@@ -91,7 +91,7 @@ test("IMP-03@poc FR 29, FR 31: a system pair is marked and unpaired; a refund's 
       [390, 844, "phone"],
     ] as const) {
       const { context, p } = await open(width, height);
-      const refund = p.getByRole("article", { name: /^Повернення/ });
+      const refund = p.getByRole("row", { name: /^Повернення/ });
       await expect(refund.getByRole("radio")).toHaveCount(2);
       await expect(refund.getByRole("radio").first()).toBeChecked();
       await expect(refund.getByRole("radio", { name: /Найімовірніша/ })).toBeChecked();
@@ -111,7 +111,7 @@ test("IMP-03@poc FR 29, FR 31: a system pair is marked and unpaired; a refund's 
       expect(await runAxe(p)).toEqual([]);
       await p.screenshot({ path: `${shots}/refund-choice-${size}.png`, fullPage: true });
       await part(p, /^Підтверджені/);
-      await expect(p.getByRole("article")).toHaveCount(2);
+      await expect(p.locator(".pairs-table tbody tr")).toHaveCount(2);
       await expect(p.getByText("Поєднала система")).toHaveCount(1);
       await expect(p.locator(".pairs-total")).toHaveText(/Загальна сума700,00.€/);
       expect(await clipped(p)).toBe(0);
@@ -122,14 +122,14 @@ test("IMP-03@poc FR 29, FR 31: a system pair is marked and unpaired; a refund's 
 
     const { context, p } = await open(1280, 900);
     await part(p, /^Підтверджені/);
-    const system = p.getByRole("article").filter({ hasText: "Поєднала система" });
+    const system = p.locator(".pairs-table tbody tr").filter({ hasText: "Поєднала система" });
     await system.getByRole("button", { name: "Роз'єднати" }).click();
     await expect(p.getByText("Поєднала система")).toHaveCount(0);
-    await expect(p.getByRole("article")).toHaveCount(1);
+    await expect(p.locator(".pairs-table tbody tr")).toHaveCount(1);
     await expect(p.locator(".pairs-total")).toHaveText(/Загальна сума200,00.€/);
     await part(p, /^Пропозиції/);
     await expect(p.locator(".pairs-total")).toHaveText(/Загальна сума580,00.€/);
-    const refund = p.getByRole("article", { name: /^Повернення/ });
+    const refund = p.getByRole("row", { name: /^Повернення/ });
     await refund.getByRole("radio").nth(1).check();
     await expect(refund.getByRole("radio", { name: /Найімовірніша/ })).not.toBeChecked();
     await expect(refund.getByRole("button", { name: "Підтвердити" })).not.toHaveAttribute(
@@ -139,7 +139,7 @@ test("IMP-03@poc FR 29, FR 31: a system pair is marked and unpaired; a refund's 
     await expect(refund.getByText(/упевненість ·/)).toHaveCount(0);
     await p.screenshot({ path: `${shots}/refund-choice-chosen-desktop.png`, fullPage: true });
     await refund.getByRole("button", { name: "Підтвердити" }).click();
-    await expect(p.getByRole("article", { name: /^Повернення/ })).toHaveCount(0);
+    await expect(p.getByRole("row", { name: /^Повернення/ })).toHaveCount(0);
     await context.close();
   } finally {
     await world.close();

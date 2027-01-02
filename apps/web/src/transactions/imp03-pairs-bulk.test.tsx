@@ -177,6 +177,14 @@ const sent = (api: ReturnType<typeof page>["api"], path: string) =>
 const reads = (api: ReturnType<typeof page>["api"], path: string) =>
   api.calls.filter((c) => c.method === "GET" && c.path === path).length;
 
+/** The rows of the table of pairs, without the row of headings. */
+const rows = () => screen.queryAllByRole("row").filter((r) => r.closest("tbody"));
+const findRows = () =>
+  waitFor(() => {
+    expect(rows().length).toBeGreaterThan(0);
+    return rows();
+  });
+
 beforeEach(() => {
   window.history.replaceState(null, "");
   sessionStorage.clear();
@@ -214,7 +222,7 @@ describe("IMP-03@poc FR 33: the selection of «Пари»", () => {
 
   it("without data.bulk_actions there are no checkboxes, panel or «Підтвердити всі»", async () => {
     page({ features: [] });
-    await screen.findAllByRole("article");
+    await findRows();
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Підтвердити всі/ })).toBeNull();
   });
@@ -227,11 +235,11 @@ describe("IMP-03@poc FR 33: the selection of «Пари»", () => {
     fireEvent.click(box(/Переказ 2/));
     await screen.findByText("Вибрано 2");
     state.proposals = PROPOSALS.slice(1);
-    fireEvent.click(within(screen.getAllByRole("article")[0]!).getByRole("button", { name: "Підтвердити" }));
+    fireEvent.click(within(rows()[0]!).getByRole("button", { name: /^Підтвердити:/ }));
     await waitFor(() => expect(within(bar()).getByText("Вибрано 1")).toBeTruthy());
     fireEvent.click(screen.getByRole("radio", { name: /^Односторонні/ }));
     fireEvent.click(screen.getByRole("radio", { name: /^Пропозиції/ }));
-    await screen.findAllByRole("article");
+    await findRows();
     expect(queryBar()).toBeNull();
   });
 });
