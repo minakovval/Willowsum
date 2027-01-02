@@ -43,9 +43,9 @@ For the thread that leads a PR. Rules: AGENTS.md «Process». The thread runs on
    `model: opus`; Sonnet may do `sensitive:pipeline`).
    Wait for both, then send **one** fix request (`fix-review-findings`) to a fresh `pr-author` agent.
 5. **Confirmation** on the new head: a fresh `pr-reviewer` agent checks only the fixes and its previous findings; for a
-   `sensitive` PR one agent posts both verdicts (Opus when its code changed). No agent is needed when `node tools/pr-rules/patch-equal.mjs <old-head>
-   <new-head> <patch-file…>` prints `equal` (for `sensitive` also: the diff adds no guard, endpoint, query or sensitive
-   path). At most two rounds, then the reviewer gives a ready fix; a third means the PR is closed and split.
+   `sensitive` PR one agent posts both verdicts (Opus when its code changed). No agent is needed when the review says `Patch closes review: yes`
+   and the author applied its patches word for word: the merge script (`merge-ready --sync-confirm`) checks that and
+   posts the verdicts. At most two rounds, then the reviewer gives a ready fix; a third means the PR is closed and split.
 6. **Merge**: mark the PR ready, wait for the full CI once, then `tools/lead/mq.sh`
    ([README](../../../tools/lead/README.md)); [merge checklist](references/merge-checklist.md) (read when it refuses,
    or before a sync). A red CI: `investigate-ci-failure`.
