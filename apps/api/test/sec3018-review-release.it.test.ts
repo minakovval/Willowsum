@@ -268,7 +268,7 @@ const statement = (rows: readonly Op[], currency = "EUR") => {
 const everyday = (count: number): Op[] =>
   Array.from({ length: count }, (_, i) => ({ day: 20 + (i % 30), name: `Zapas ${i}`, amount: "-50,00" }));
 
-async function runWorker(householdId: string, placesDir?: string): Promise<void> {
+async function runWorker(householdId: string, placesDir?: string, concurrency = 20): Promise<void> {
   for (let pass = 0; pass < 100; pass++) {
     const { rows } = await db.owner.query(
       `SELECT (SELECT count(*) FROM categorization.jobs WHERE household_id = $1 AND state IN ('queued', 'running'))
@@ -289,7 +289,7 @@ async function runWorker(householdId: string, placesDir?: string): Promise<void>
         placesDir,
       ),
       households: async () => [householdId],
-      concurrency: 20,
+      concurrency,
     });
     try {
       await worker.tick();
@@ -391,6 +391,17 @@ describe("BUD-12@PoC security: what the release must never take out of «До р
       await runWorker(space.householdId);
       expect(inQueue(await stored(space), "Kiosk Zeta")).toEqual(all("queued", "Kiosk Zeta"));
     });
+
+  // One worker slot: the release jobs of both rows are claimed as one batch, so one read asks about both.
+  it("BUD-12@PoC AC16: both rows that may be the side of one proposed transfer stay", async () => {
+    const space = await newSpace();
+    const rival = { ...CAFE, name: "Kiosk Eta" };
+    await applied(space, "rivals.csv", statement([...everyday(20), CAFE, rival]));
+    await received(space, (await stored(space)).get("Kiosk Zeta")!.id, randomUUID(), 1);
+    await runWorker(space.householdId, undefined, 1);
+    const names = ["Kiosk Zeta", "Kiosk Eta"];
+    expect(inQueue(await stored(space), ...names)).toEqual(all("queued", ...names));
+  });
 
   // #3025: the release may run before the pairing after an import flags a row as a possible one-sided transfer.
   for (const [title, prepare, review] of [

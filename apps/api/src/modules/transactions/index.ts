@@ -136,7 +136,6 @@ import { lockedReleaseReads, releaseJobExists, releaseReads } from "./adapters/d
 import { releaseFromQueue, type ReleaseDeps } from "./application/release.ts";
 import { holdCandidates, holdSides, type HoldSideRow } from "./adapters/db/hold-reads.ts";
 import { setHoldHidden } from "./application/holds.ts";
-import type { StoredTransaction } from "./application/stored.ts";
 import { transferDifference } from "./domain/index.ts";
 import {
   transactionCreated,
@@ -754,17 +753,11 @@ export function createOneSidedFlagging(
     async flag(householdId, actorAccountId, items) {
       if (items.length === 0) return 0;
       const { flagged, handOffs } = await flagOneSided(
-        (work) =>
-          db.inHousehold(householdId, (q) =>
-            work(
-              Object.assign(transactionsTx(q), {
-                releasedBySystem: async (household: string, row: StoredTransaction) =>
-                  ((await releaseJobExists(q, household, row.id, row.version)) ||
-                    (await releaseAudited(ports.audit, household, row.id))) &&
-                  !(await ports.categorizedByHand(household, [row.id])).has(row.id),
-              }),
-            ),
-          ),
+        (work) => db.inHousehold(householdId, (q) => work(transactionsTx(q))),
+        async (household, row) =>
+          ((await db.inHousehold(household, (q) => releaseJobExists(q, household, row.id, row.version))) ||
+            (await releaseAudited(ports.audit, household, row.id))) &&
+          !(await ports.categorizedByHand(household, [row.id])).has(row.id),
         { householdId, accountId: actorAccountId },
         items,
       );

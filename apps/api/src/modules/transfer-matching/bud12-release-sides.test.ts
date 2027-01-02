@@ -83,6 +83,6 @@ describe("BUD-12@PoC: the transfers the release asks about", () => {
     const { of, reads } = sides(expenses.flatMap((out) => inflows.map((into) => pair(out, into))));
     const asked = [...expenses, "free"];
     expect(await of.possibleSides("space", asked)).toEqual(new Set(asked));
-    expect(reads.reduce((sum, n) => sum + n, 0)).toBeLessThanOrEqual(520_001);
+    expect(reads.reduce((sum, n) => sum + n, 0)).toBeLessThanOrEqual(90_001);
   });
 });

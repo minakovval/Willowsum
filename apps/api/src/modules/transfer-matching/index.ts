@@ -105,8 +105,8 @@ export interface TransferProposalSides {
 const SIDES_PAGE_MAX = 20_000;
 /** The most ids one such read asks about. */
 const SIDES_IDS_MAX = 500;
-/** The most pair rows one answer reads, the parts read again included. */
-const SIDES_READ_MAX = 500_000;
+/** The most pair rows one answer reads, the parts read again included: its pairs are held at once (under 200 MB of heap). */
+const SIDES_READ_MAX = 70_000;
 
 /**
  * The scored candidate pairs with one of `ids` on a side, read in parts: a part whose read was not whole is read again

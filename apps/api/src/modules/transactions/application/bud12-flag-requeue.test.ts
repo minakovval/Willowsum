@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { Money } from "@willowsum/domain-kernel";
 import { releaseAudited } from "../adapters/http/services.ts";
-import { flagOneSided, type FlaggingTx } from "./one-sided.ts";
+import { flagOneSided } from "./one-sided.ts";
 import type { StoredTransaction } from "./stored.ts";
+import type { TransactionsTx } from "./transactions.ts";
 
 /**
  * BUD-12@PoC FR 17 (#3025): the release from «До розбору» may run before the system's flag «односторонній переказ»; a
@@ -42,11 +43,13 @@ async function flag(row: Partial<StoredTransaction>, releasedBySystem = true, ma
       return next;
     },
     enqueueHandOff: async () => undefined,
-    releasedBySystem: async () => releasedBySystem,
-  } as unknown as FlaggingTx;
-  const result = await flagOneSided((work) => work(tx), { householdId: "space", accountId: null }, [
-    { transactionId: ID, evidence: ["transfer-word"], mark },
-  ]);
+  } as unknown as TransactionsTx;
+  const result = await flagOneSided(
+    (work) => work(tx),
+    async () => releasedBySystem,
+    { householdId: "space", accountId: null },
+    [{ transactionId: ID, evidence: ["transfer-word"], mark }],
+  );
   const review = result.handOffs[0]?.audit.find((c) => c.field === "review");
   return { result, row: written[0], review };
 }
