@@ -343,3 +343,17 @@ describe("BUD-03@poc: the mini breakdown", () => {
     expect(s.plannedExpenses).toEqual(eur("100"));
   });
 });
+
+describe("BUD-03@poc AC14: a payment of 74 € without a category beside a mandatory rest of 70 €", () => {
+  const with74 = (categoryId: string | null) =>
+    spendable({
+      ...AC1,
+      lines: [line("groceries", "70", "0", true)],
+      obligations: { recurring: [unpaid("74", categoryId)], debtMinimums: [] },
+    });
+
+  it("BUD-03@poc AC14: before the choice both are subtracted; after it 74 € once and the mandatory rest is max(0, 70 − 74) = 0", () => {
+    expect([with74(null).regularPayments, with74(null).mandatory]).toEqual([eur("74"), eur("70")]);
+    expect([with74("groceries").regularPayments, with74("groceries").mandatory]).toEqual([eur("74"), zero]);
+  });
+});

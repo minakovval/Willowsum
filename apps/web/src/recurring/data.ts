@@ -112,9 +112,15 @@ export async function loadAccounts(api: ApiClient): Promise<Map<string, AccountL
   return out;
 }
 
-async function loadCategories(api: ApiClient): Promise<Map<string, CategoryLabel>> {
+/** The categories by id, or the failure — for a screen that cannot do without them. */
+export async function readCategories(api: ApiClient): Promise<Outcome<Map<string, CategoryLabel>>> {
   const o = await outcome(api.GET("/v1/categories"));
-  return o.ok ? categoryLabels(o.data.groups) : new Map();
+  return o.ok ? { ok: true, data: categoryLabels(o.data.groups) } : o;
+}
+
+export async function loadCategories(api: ApiClient): Promise<Map<string, CategoryLabel>> {
+  const o = await readCategories(api);
+  return o.ok ? o.data : new Map();
 }
 
 async function loadStatuses(api: ApiClient): Promise<Map<string, Status>> {

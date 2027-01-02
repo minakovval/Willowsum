@@ -1,6 +1,6 @@
 # Rules for AI agents working in this repository
 
-**Створено:** 2026-11-01 · **Оновлено:** 2027-01-01
+**Створено:** 2026-11-01 · **Оновлено:** 2027-01-02
 
 Read this file; everything else is opened only when a line here or a skill sends you there. A task that conflicts with
 these rules: stop and ask the owner. The light process below also holds after the first server launch (owner,
@@ -102,7 +102,9 @@ changes it.
 - **Regulatory boundary:** facts only; no personalised investment, credit, tax or insurance advice; no third-party
   offers; the product never moves money.
 - **UI:** every screen has empty, loading and error states; no "Coming soon"; WCAG 2.2 AA; all user-facing strings via
-  i18n (uk and en complete).
+  i18n (uk and en complete). A PR that adds, changes or removes a text: before the push run
+  `node tools/copydeck/index.mjs check` (a new screen gets a name in `sections.mjs`, an empty one leaves it) and read
+  `… changes --base origin/main` in both languages; the copydeck page itself refreshes daily, never edit it by hand.
 - **Ambiguity:** on a real product question (direction, scope, legal, money, access, infrastructure) do not guess: ask
   the owner. Small details (formats, wording, icons, default views) decide yourself and write
   `Рішення ведучого (…)` with a weight `гроші|дані|обсяг|дрібне` in the PR body
