@@ -1225,33 +1225,40 @@ export async function setBatchBalances(
 }
 
 /**
- * IMP-17@engine FR 6: in an apply finished later, the balance the server took from a file for an account the batch made is
- * set only while the account holds the batch's rows alone and nobody has said its balance: dates do not tell a person's
- * operation from a «в обробці» row of the file. The figure an earlier try set stands. A typed balance is set as before.
+ * IMP-17@engine FR 6: the balance the server took from a file for an account the batch made is set, now or by a step,
+ * only while the account holds the batch's rows alone: dates do not tell a person's operation from a «в обробці» row of
+ * the file, and the account may be there before the rows (a stopped apply leaves it). `later` — an apply finished later:
+ * only while nobody has said its balance either; the figure an earlier try set stands. A typed balance is set as before.
  */
 function overBatchAlone(
   ports: Pick<ApplyPorts, "setOpeningBalance" | "openingBalanceOf" | "balanceSnapshot">,
   batchId: string,
   plan: FinishPlan,
-): Pick<ApplyPorts, "setOpeningBalance"> {
+  later: boolean,
+): Pick<ApplyPorts, "setOpeningBalance" | "balanceSnapshot"> {
   const { setOpeningBalance: set, openingBalanceOf: read, balanceSnapshot: snapshot } = ports;
   if (!set || !read || !snapshot) return set ? { setOpeningBalance: set } : {};
   const files = new Set(plan.given);
   const keyOf = (b: { accountId: string; currency: string }) => `${b.accountId.toLowerCase()}:${b.currency}`;
   const given = new Set(plan.statements.flatMap((s) => (files.has(s.batchFileId) ? [keyOf(s)] : [])));
+  const alone = async ({ accountId, currency }: { accountId: string; currency: string }) => {
+    // As of the beginning of time: the batch's own operations only. Read before the balance, so one said since differs.
+    const now = await snapshot({ batchId, accountId, currency, asOf: new Date(0) });
+    const was = await read(accountId, currency);
+    return now && was.kind === "read" ? { now, said: later && was.amount !== null } : null;
+  };
   return {
     setOpeningBalance: async (b) => {
       if (!given.has(keyOf(b))) return set(b);
-      const { accountId, currency } = b;
-      // As of the beginning of time: the batch's own operations only. Read before the balance, so one said since differs.
-      const now = await snapshot({ batchId, accountId, currency, asOf: new Date(0) });
-      const was = await read(accountId, currency);
-      if (!now || was.kind !== "read") return { kind: "not-found" };
-      return set(b, {
-        day: now.day,
-        operations: now.operations,
-        expected: was.amount === null ? [now.state] : [],
-      });
+      const found = await alone(b);
+      if (!found) return { kind: "not-found" };
+      const { now, said } = found;
+      return set(b, { day: now.day, operations: now.operations, expected: said ? [] : [now.state] });
+    },
+    balanceSnapshot: async (input) => {
+      if (!given.has(keyOf(input))) return snapshot(input);
+      const found = await alone(input);
+      return found && !found.said ? found.now : null;
     },
   };
 }
@@ -2026,18 +2033,13 @@ export async function applyBatch(
   let given: GivenBalances | undefined;
   if (balances.length > 0) {
     let left: readonly BalanceToSet[] = balances;
+    const own = { ...ports, ...overBatchAlone(ports, batchId, plan, !finishing) };
     counts = {
       ...counts,
-      ...(await setBatchBalances(
-        deps,
-        finishing ? ports : { ...ports, ...overBatchAlone(ports, batchId, plan) },
-        batchId,
-        balances,
-        (l) => (left = l),
-      )),
+      ...(await setBatchBalances(deps, own, batchId, balances, (l) => (left = l))),
     };
     const saidAt = (await ports.run((tx) => tx.application(batchId)))?.appliedAt ?? deps.now();
-    given = await givenBalances(ports, batchId, actorId, saidAt, balances, left);
+    given = await givenBalances(own, batchId, actorId, saidAt, balances, left);
   }
   const without = withoutBalance(checked.creates, balances);
   if (without > 0) counts = { ...counts, "accounts-without-balance": without };
@@ -2657,12 +2659,13 @@ export async function recoverStuckApplications(
       const figures = plan?.balances ?? balances;
       // Issue #1653 item 1: the apply that crashed after its rows were written never set the batch's balances; the
       // recovery does (idempotent: a figure set already is corrected to itself, the earlier value kept stays the first).
-      const own = ports.balances?.(a.appliedBy) ?? {};
+      const asked = ports.balances?.(a.appliedBy) ?? {};
+      const own = { ...asked, ...(plan && overBatchAlone(asked, a.batchId, plan, true)) };
       // Told nothing (a failure): every figure is left for its step.
       let left: readonly BalanceToSet[] = figures;
       const set = await setBatchBalances(
         deps,
-        { run: ports.run, ...own, ...(plan && overBatchAlone(own, a.batchId, plan)) },
+        { run: ports.run, ...own },
         a.batchId,
         figures,
         (l) => (left = l),

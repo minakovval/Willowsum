@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import pg from "pg";
 import { Decimal } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
@@ -594,6 +595,67 @@ describe("IMP-08@main-flows FR 8: a new account, no balance typed, «в обро
         expect(typed.statusCode, typed.body).toBe(200);
       });
       expect(after).toBe("500.00");
+    },
+  );
+
+  /** The first apply is stopped while it writes; `meanwhile` in the account it made, then «Застосувати» again. */
+  async function stoppedThenApplied(line: string, meanwhile: (space: Space) => Promise<void>) {
+    const space = await newSpace();
+    await madeFrom(space, [statement(line)], undefined, async (_space, batchId) => {
+      // The write is held at its first row while the test holds the lock.
+      await db.owner.query(`
+        CREATE FUNCTION public.hold_row() RETURNS trigger LANGUAGE plpgsql AS
+          $$ BEGIN PERFORM pg_advisory_xact_lock(2990); RETURN NEW; END $$;
+        CREATE TRIGGER hold_row BEFORE INSERT ON transactions.transactions
+          FOR EACH ROW EXECUTE FUNCTION public.hold_row();`);
+      const holder = new pg.Client({ connectionString: db.url });
+      await holder.connect();
+      try {
+        await holder.query("SELECT pg_advisory_lock(2990)");
+        const writing = call(space, "POST", `/v1/import/batches/${batchId}/apply`).then((r) => r);
+        try {
+          const stop = () => call(space, "POST", `/v1/import/batches/${batchId}/apply/stop`);
+          await expect.poll(async () => (await stop()).json().stopping, { timeout: 10_000 }).toBe(true);
+        } finally {
+          await holder.query("SELECT pg_advisory_unlock(2990)");
+        }
+        expect((await writing).json().code).toBe("IMPORT_APPLY_STOPPED");
+      } finally {
+        await holder.end();
+        await db.owner.query(
+          "DROP TRIGGER hold_row ON transactions.transactions; DROP FUNCTION public.hold_row()",
+        );
+      }
+      await onlyAccount(space);
+      await meanwhile(space);
+      await work(space);
+      await apply(space, batchId);
+    });
+    return balance(space);
+  }
+
+  it("IMP-08@main-flows FR 8, FR 13: a stopped apply pressed again gives the new account the same balance", async () => {
+    expect(await stoppedThenApplied(AFTER, async () => {})).toBe("830.00");
+  });
+
+  it.each([
+    ["between the statement's end and the row", AFTER, "2026-04-17"],
+    ["after every row", AFTER, "2026-04-19"],
+    ["long after the statement", WITHIN, "2026-11-10"],
+  ])(
+    "IMP-17@engine FR 6, IMP-08@main-flows FR 13: an apply after a stopped one never takes an operation the person dated %s into the opening balance",
+    async (_name, line, date) => {
+      const after = await stoppedThenApplied(line, async (space) => {
+        const added = await call(space, "POST", "/v1/transactions", {
+          accountId: space.eur,
+          amount: { amount: "-10.00", currency: "EUR" },
+          date,
+          counterparty: "Синтетична пекарня",
+        });
+        expect(added.statusCode, added.body).toBe(201);
+      });
+      // The operations alone (-120, -50, -10): no balance was set, the person says it.
+      expect(after).toBe("-180.00");
     },
   );
 
