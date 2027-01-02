@@ -1938,7 +1938,7 @@ function presentCard(
 
 /**
  * The checks without `detected` and `userColumns`: each is its own field (`detected`, `historyFile`). The border-day
- * figures of `bounds` (IMP-08@main-flows FR 21) and `closingOfRows` (FR 8) and `noBalances` are the server's own: the schema is loose and would send them.
+ * figures of `bounds` (IMP-08@main-flows FR 21) and `closingOfRows`, `pendingRows` (FR 8) and `noBalances` are the server's own: the schema is loose and would send them.
  */
 export function checksWithout(checks: FileReview["checks"]): unknown {
   const without = (of: object, keys: readonly string[]) =>
@@ -1955,6 +1955,7 @@ export function checksWithout(checks: FileReview["checks"]): unknown {
             "closingEntered",
             "closingOfRows",
             "noBalances",
+            "pendingRows",
           ]),
         }
       : {}),

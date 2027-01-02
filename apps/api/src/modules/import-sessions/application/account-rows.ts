@@ -211,11 +211,19 @@ type Offered = AccountRow["suggestedBalance"];
 /**
  * Two rows that are one account. The balance offered for today is the printed closing one of the file which ends latest.
  * A figure taken from the rows of one file (`fromRows`) is not offered: it says nothing of the other file's rows, and a
- * «pending» one is written to the account too (IMP-08@main-flows FR 8).
+ * «pending» one is written to the account too (IMP-08@main-flows FR 8). Nor is a figure of one file offered where the
+ * other has «в обробці» rows (`pending`, the files with the mark): it does not hold them.
  */
-function combine(first: AccountRow, r: AccountRow, fromRows: ReadonlySet<Offered>): AccountRow {
+function combine(
+  first: AccountRow,
+  r: AccountRow,
+  fromRows: ReadonlySet<Offered>,
+  pending: ReadonlySet<string>,
+): AccountRow {
   const end = (x: AccountRow) => x.period?.to ?? "";
-  const printed = ({ suggestedBalance: s }: AccountRow) => (fromRows.has(s) ? null : s);
+  const marked = (x: AccountRow) => x.parts.some((p) => pending.has(p.fileId));
+  const printed = (x: AccountRow) =>
+    fromRows.has(x.suggestedBalance) || marked(x === first ? r : first) ? null : x.suggestedBalance;
   return {
     ...first,
     parts: [...first.parts, ...r.parts],
@@ -253,6 +261,7 @@ function joinRows(
   at: ReadonlyMap<string, Decided["decision"]>,
   groups: readonly JoinGroup[],
   fromRows: ReadonlySet<Offered>,
+  pending: ReadonlySet<string>,
 ): AccountRow[] {
   const byFile = new Map(reviews.map((f) => [f.batchFileId, f]));
   // The row each file's own account is in.
@@ -286,7 +295,7 @@ function joinRows(
     const row = own.get(fileId)!;
     if (!ids) return [{ ...row, offer: offers.get(fileId) ?? null }];
     const files = ids.map((id) => byFile.get(id)!);
-    const all = ids.map((id) => own.get(id)!).reduce((a, b) => combine(a, b, fromRows));
+    const all = ids.map((id) => own.get(id)!).reduce((a, b) => combine(a, b, fromRows, pending));
     const { status, reasons, gaps, repeatedRows } = judgeFiles(files);
     // FR 7: the row's currency is the one chosen on the head file, also before the other files are put into it.
     const choice = at.get(`account-currency:${fileId}:${OWN_ACCOUNT}`);
@@ -325,6 +334,7 @@ export function accountRows(
   const rows: AccountRow[] = [];
   // The offers taken from the rows' balances, not from a printed closing one.
   const fromRows = new Set<Offered>();
+  const pending = new Set(reviews.flatMap((f) => (f.checks.bounds.pendingRows ? [f.batchFileId] : [])));
   for (const f of reviews) {
     const found = f.checks.accounts;
     if (!found) {
@@ -434,7 +444,7 @@ export function accountRows(
   const merged: AccountRow[] = [];
   const shared: AccountRow[][] = [];
   const byAccount = new Map<string, number>();
-  for (const r of joinRows(rows, reviews, at, groups, fromRows)) {
+  for (const r of joinRows(rows, reviews, at, groups, fromRows, pending)) {
     const at2 = r.accountId === null ? undefined : byAccount.get(r.accountId);
     if (at2 === undefined) {
       if (r.accountId !== null) byAccount.set(r.accountId, merged.length);
@@ -442,7 +452,7 @@ export function accountRows(
       shared.push([r]);
       continue;
     }
-    merged[at2] = combine(merged[at2]!, r, fromRows);
+    merged[at2] = combine(merged[at2]!, r, fromRows, pending);
     shared[at2]!.push(r);
   }
   return merged.map((r, i) => (shared[i]!.length > 1 ? provenShare(r, shared[i]!, reviews, forms) : r));
