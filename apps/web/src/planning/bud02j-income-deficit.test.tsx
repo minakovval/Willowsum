@@ -13,6 +13,7 @@ import {
   type Reply,
 } from "../auth/testing.tsx";
 import { BudgetWizardPage } from "./budget/WizardPage.tsx";
+import { methodStep } from "./budget-wizard.testing.ts";
 
 /**
  * BUD-02@poc i) (owner, 2026-11-21: «1 а», «2 а», «3 а»; web part of #697): the income plan by income categories in the
@@ -118,6 +119,7 @@ const balance = (kind: "surplus" | "deficit", amount: string) => ({
   recurringOutsideLimits: eur("0.00"),
   unallocated: eur("2740.00"),
   debtMinimums: eur("0.00"),
+  goalContributions: eur("0.00"),
   difference: eur(kind === "deficit" ? `-${amount}` : amount),
   kind,
   amount: eur(amount),
@@ -170,7 +172,7 @@ afterEach(cleanup);
 
 const next = () => fireEvent.click(screen.getByRole("button", { name: /Далі/ }));
 const toLimits = async () => {
-  await screen.findByRole("heading", { name: "Як створити бюджет?" });
+  await methodStep();
   next();
   await screen.findByRole("heading", { name: "Період бюджету" });
   next();
@@ -210,7 +212,7 @@ describe("BUD-02@poc i) wizard «Ліміти»: «План доходу» by in
     expect(plain(rowOf("Фриланс").textContent)).toContain("598 €");
     expect((within(rowOf("Фриланс")).getByRole("textbox") as HTMLInputElement).value).toContain("600");
     expect(within(section).getByRole("button", { name: "Додати категорію доходу" })).toBeTruthy();
-    expect(screen.getByText("Оберіть категорію без плану або створіть нову.")).toBeTruthy();
+    expect(screen.getByText("Оберіть категорію, якої ще немає в бюджеті, або створіть нову.")).toBeTruthy();
 
     type(/План доходу: Фриланс/, "700");
     expect(incomeSum()).toBe("сума категорій доходу 5 700 €");

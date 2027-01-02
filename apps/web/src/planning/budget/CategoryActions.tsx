@@ -28,6 +28,8 @@ export interface CategoryActions {
   readonly remove: (category: Category) => void;
   /** «Нова категорія» of a group of expenses. */
   readonly addTo: (groupId: string) => void;
+  /** «Нова категорія» of expenses with the group chosen in the dialog. */
+  readonly add: () => void;
   /** «Нова категорія доходу». */
   readonly addIncome: () => void;
   /** BUD-02@PoC FR 26: the rename of a group (by its name) and «Порядок груп» of the card. */
@@ -58,6 +60,7 @@ export function useCategoryActions({
     remove: (c) => setOpen({ kind: "delete", category: c }),
     addTo: (groupId) =>
       setOpen({ kind: "name", target: { kind: "newCategory", groupId }, groupKind: "expense" }),
+    add: () => setOpen({ kind: "name", target: { kind: "newCategory" }, groupKind: "expense" }),
     addIncome: () => setOpen({ kind: "name", target: { kind: "newCategory" }, groupKind: "income" }),
     renameGroup: (id, name) => setOpen({ kind: "name", target: { kind: "renameGroup", id, name } }),
     reorderGroups: () => setOpen({ kind: "order" }),

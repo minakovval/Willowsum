@@ -4,6 +4,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, problem, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
 import { forgetOrigins } from "./origin.ts";
 import { resetNavigationSession } from "./session.ts";
+import { methodStep } from "../planning/budget-wizard.testing.ts";
 
 /**
  * CMP-21@ds FR 6 (UX guide 9.7, 20.1; owner 2026-12-30): entered data never disappears without a question — on the
@@ -104,6 +105,7 @@ const ALLOCATION = {
     recurringOutsideLimits: eur("0.00"),
     unallocated: eur("2740.00"),
     debtMinimums: eur("0.00"),
+    goalContributions: eur("0.00"),
     difference: eur("2740.00"),
     kind: "surplus",
     amount: eur("2740.00"),
@@ -415,7 +417,7 @@ describe("CMP-21@ds FR 6: «Нова транзакція»", () => {
 describe("CMP-21@ds FR 6: the budget wizard", () => {
   const FORM = "#/planning/budget/new";
   const next = () => act(async () => void fireEvent.click(screen.getByRole("button", { name: /Далі/ })));
-  const ready = () => screen.findByRole("heading", { name: "Як створити бюджет?" });
+  const ready = methodStep;
 
   it("CMP-21@ds AC11: opened and only walked through, it closes by the cross without a question", async () => {
     await open(FORM);
