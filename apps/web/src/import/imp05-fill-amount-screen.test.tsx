@@ -541,7 +541,7 @@ describe("IMP-05@main-flows FR 10: filling empty amounts from another column", (
     await column("SUM in EUR");
     await currency("EUR");
     const d = await dialog();
-    await within(d).findByText(/Її буде додано під час запису/);
+    await within(d).findByText(/Її буде додано під час застосування/);
     expect(within(d).queryByRole("checkbox")).toBeNull();
     await within(d).findByText("Заповниться рядків: 2");
     await userEvent.click(await confirm());

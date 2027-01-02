@@ -252,9 +252,15 @@ beforeAll(async () => {
     linkKey: linkKey(randomBytes(32)),
     now: () => new Date(clock.now()),
   });
+  app = buildServerOfTests();
+  await app.ready();
+});
+
+/** A server of its own has its own counts of the upload limit. */
+function buildServerOfTests() {
   const fx = createFxRates({ db: db.databases.for("fx-rates"), now: clock.now });
   const serverParts = testParts(db, { clock, audit, fxRates: fx });
-  app = testServer(db, {
+  return testServer(db, {
     importSessions: serverParts.importSessions({
       files,
       parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
@@ -278,8 +284,7 @@ beforeAll(async () => {
       createImportBatchDirectory(db.databases.for("import-sessions")),
     ),
   });
-  await app.ready();
-});
+}
 
 afterAll(async () => {
   await app?.close();
@@ -1046,5 +1051,161 @@ describe("IMP-04@main-flows AC2: a manual change survives a new statement", () =
     const all = await rows(space.householdId);
     expect(all.length).toBe(count + 1);
     expect(all.find((r) => r.id === merged.id)).toMatchObject({ occurred_on: "2025-11-01" });
+  });
+});
+
+describe("FIN-03@main-flows FR 5: each side of a pair says where it came from", () => {
+  type Origin = { kind: "manual" } | { kind: "file"; fileName: string; row: number };
+  beforeAll(async () => {
+    await app.close();
+    app = buildServerOfTests();
+    await app.ready();
+  });
+  const origins = async (space: Space) =>
+    (await proposals(space)).items.map((p) =>
+      [p.first, p.second].map((s) => (s as { origin?: Origin }).origin),
+    );
+
+  /** One import of two statement files with the same row; returns the batch and its file ids. */
+  async function twoFiles(space: Space, [a, b]: readonly string[] = ["bank-a.csv", "bank-b.csv"]) {
+    const batch = await batchWith(space, [
+      { name: a!, bytes: statement("05.04.2026", "-85.00", "SYNTH CAFE") },
+      { name: b!, bytes: statement("06.04.2026", "-85.00", "SYNTH BAKERY") },
+    ]);
+    const started = await call(space, "POST", `/v1/import/batches/${batch.batchId}/parse`, {
+      files: batch.fileIds.map((fileId) => ({ fileId, accountId: space.eur })),
+    });
+    expect(started.statusCode, started.body).toBe(200);
+    await work(space.householdId);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    return batch;
+  }
+  /** The file names of the pair that holds the −85,00 rows, sorted. */
+  const cafe = async (space: Space) =>
+    (await origins(space))
+      .map((pair) => pair.map((o) => (o?.kind === "file" ? `${o.fileName}:${o.row}` : o?.kind)).sort())
+      .filter((pair) => pair.some((o) => o?.startsWith("bank-")));
+
+  it("FIN-03@main-flows FR 5: two files of one import — each side has its file's name and row", async () => {
+    const space = await newSpace();
+    await twoFiles(space);
+    const found = await cafe(space);
+    expect(found.length).toBeGreaterThan(0);
+    expect(found[0]![0]).toMatch(/^bank-a\.csv:\d+$/);
+    expect(found[0]![1]).toMatch(/^bank-b\.csv:\d+$/);
+    const listed = await proposals(space);
+    expect(listed.items.map((p) => (p as { sameFile?: boolean }).sameFile)).toContain(false);
+  });
+
+  it("FIN-03@main-flows FR 5: two files of one name are not one file — sameFile is false", async () => {
+    const space = await newSpace();
+    await twoFiles(space, ["statement.csv", "statement.csv"]);
+    const listed = await proposals(space);
+    const named = listed.items.filter((p) =>
+      [p.first, p.second].every((s) => {
+        const origin = (s as { origin?: Origin }).origin;
+        return origin?.kind === "file" && origin.fileName === "statement.csv";
+      }),
+    );
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.map((p) => (p as { sameFile?: boolean }).sameFile)).toEqual(named.map(() => false));
+  });
+
+  it("FIN-03@main-flows FR 5: one file's operation shown twice, «В обробці» and done — sameFile is true", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(
+      space,
+      "hold.csv",
+      text([
+        "Дата;Сума;Опис;Статус",
+        "05.04.2026;-45.00;SYNTH HOLD;В обробці",
+        "05.04.2026;-45.00;SYNTH HOLD;Виконано",
+        "20.04.2026;10.00;Повернення;Виконано",
+      ]),
+    );
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    const listed = await proposals(space);
+    expect(listed.items.map((p) => (p as { sameFile?: boolean }).sameFile)).toEqual([true]);
+  });
+
+  it("FIN-03@main-flows FR 5: a manual and a file's record — «manual» beside the file; a stored doubtful pair has origins too", async () => {
+    const space = await newSpace();
+    const manual = await call(space, "POST", "/v1/transactions", {
+      accountId: space.eur,
+      amount: { amount: "-25.00", currency: "EUR" },
+      date: "2026-04-01",
+      counterparty: "SYNTH MANUAL",
+    });
+    expect(manual.statusCode, manual.body).toBe(201);
+    const batch = await parsedBatch(space, "kviten.csv", statement("06.04.2026", "-25.00", "SHOP ONLINE"));
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const listed = await proposals(space, batch.batchId);
+    expect(listed.items.map((i) => i.reason)).toEqual(["date"]);
+    const sides = [listed.items[0]!.first, listed.items[0]!.second].map(
+      (s) => (s as { origin?: Origin }).origin,
+    );
+    expect(sides).toContainEqual({ kind: "manual" });
+    expect(sides).toContainEqual({ kind: "file", fileName: "kviten.csv", row: expect.any(Number) });
+    expect(listed.items[0]).not.toHaveProperty("sameFile");
+  });
+
+  it("FIN-03@main-flows FR 5: a record whose file is unknown has no origin", async () => {
+    const space = await newSpace();
+    await tableRow(space, "-9.99", "2026-04-05", "table:synth-2026-04");
+    const batch = await parsedBatch(space, "kviten.csv", statement("05.04.2026", "-10.99", "SYNTH MUSIC"));
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const [sides] = await origins(space);
+    expect(sides!.filter((o) => o === undefined)).toHaveLength(1);
+    expect((await proposals(space)).items[0]).not.toHaveProperty("sameFile");
+  });
+
+  it("FIN-03@main-flows FR 5: another space's file gives no name; a file of a deleted batch gives none", async () => {
+    const mine = await newSpace();
+    const theirs = await newSpace();
+    const own = await twoFiles(mine);
+    const other = await twoFiles(theirs);
+    const directory = createImportBatchDirectory(db.databases.for("import-sessions"));
+    expect((await directory.fileNames(mine.householdId, [...own.fileIds, ...other.fileIds])).size).toBe(2);
+    expect((await directory.fileNames(mine.householdId, other.fileIds)).size).toBe(0);
+
+    // A record of mine that names their file (no such write exists): the name stays theirs.
+    await db.owner.query(
+      `UPDATE transactions.transactions SET import_file_id = $3, import_row = import_row + 1000
+        WHERE household_id = $1 AND import_file_id = $2`,
+      [mine.householdId, own.fileIds[0], other.fileIds[0]],
+    );
+    const crossed = await cafe(mine);
+    expect(crossed.length).toBeGreaterThan(0);
+    expect(crossed.flat().join()).not.toContain("bank-a.csv");
+
+    await db.owner.query(`UPDATE import_sessions.batches SET deleting_at = now() WHERE id = $1`, [
+      own.batchId,
+    ]);
+    expect(await cafe(mine)).toEqual([]);
+  });
+
+  it("FIN-03@main-flows FR 5 (sec2993): the directory's own query names only the space's files, without the database policy", async () => {
+    const mine = await newSpace();
+    const theirs = await newSpace();
+    const own = await twoFiles(mine);
+    const other = await twoFiles(theirs);
+    // The owner's connection is not held by row-level security: only the query's own household filter is left.
+    const unguarded = {
+      inHousehold: (_: string, run: (q: unknown) => unknown) =>
+        run({
+          query: (sql: string, params: unknown[]) =>
+            db.owner.query(
+              sql.replace(/\b(FROM|JOIN) (batch_files|batches)\b/g, "$1 import_sessions.$2"),
+              params,
+            ),
+        }),
+    } as unknown as Parameters<typeof createImportBatchDirectory>[0];
+    const names = await createImportBatchDirectory(unguarded).fileNames(mine.householdId, [
+      ...own.fileIds,
+      ...other.fileIds,
+    ]);
+    expect([...names.keys()].sort()).toEqual([...own.fileIds].sort());
   });
 });

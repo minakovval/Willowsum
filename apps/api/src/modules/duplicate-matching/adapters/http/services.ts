@@ -18,7 +18,11 @@ export interface DuplicateMatchingServices {
    * FIN-03@main-flows FR 5: whether a batch (`?batchId=`) is one of the space's; module import-sessions' directory. A
    * batch of another space — not found, as one that does not exist. Absent — a `?batchId=` is not found (fail closed).
    */
-  readonly batches?: { known(householdId: string, batchId: string): Promise<boolean> };
+  readonly batches?: {
+    known(householdId: string, batchId: string): Promise<boolean>;
+    /** The names of the space's batch files among `fileIds`; absent — the list shows no file names. */
+    fileNames?(householdId: string, fileIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
+  };
 }
 
 export function createDuplicateMatchingServices(

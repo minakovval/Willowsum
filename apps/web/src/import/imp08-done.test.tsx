@@ -144,7 +144,7 @@ function api(over: Handlers = {}, fu = followUp()) {
 }
 const at = `#${importPath(BATCH, "result")}`;
 const shown = async () => {
-  await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
+  await screen.findByRole("heading", { name: `Застосовано · Ваші дані в ${BRAND_NAME}` });
   await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
 };
 const list = () => screen.getByRole("region", { name: /^(Лишилось вирішити|Усе вирішено)/ });
@@ -398,7 +398,7 @@ describe("IMP-08@main-flows FR 14, ПВ-24, ПВ-25 — «Лишилось ви�
     try {
       // The first visit (this click applied the batch): the step shows, even with nothing left to decide.
       const first = visit(api(empty, nothing).client);
-      await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
+      await screen.findByRole("heading", { name: `Застосовано · Ваші дані в ${BRAND_NAME}` });
       await new Promise((r) => setTimeout(r, 30));
       expect(replace).not.toHaveBeenCalled();
       first.unmount();
@@ -725,7 +725,7 @@ describe("IMP-08@main-flows FR 14 — languages", () => {
       </I18nProvider>,
     );
     expect(
-      await screen.findByRole("heading", { name: `Written · Your data is in ${BRAND_NAME}` }),
+      await screen.findByRole("heading", { name: `Applied · Your data is in ${BRAND_NAME}` }),
     ).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Accounts created: 2" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Categories created: 3, New groups: 1" })).toBeTruthy();
@@ -1076,8 +1076,8 @@ describe("IMP-08@main-flows FR 14 — what each open item asks", () => {
     const rows = within(list())
       .getAllByRole("listitem")
       .map((li) => plain(li.textContent));
-    expect(rows[0]).toContain("доки цього не зроблено, обидві операції рахуються як дохід і витрата");
-    expect(rows[1]).toContain("обидві операції лишаються в обліку і сума може порахуватися двічі");
+    expect(rows[0]).toContain("доки цього не зроблено, обидві транзакції рахуються як дохід і витрата");
+    expect(rows[1]).toContain("обидві транзакції лишаються в обліку і сума може порахуватися двічі");
     expect(rows[2]).toContain("доти в бюджеті й звітах вони стоятимуть як «Без категорії»");
   });
 });

@@ -327,6 +327,10 @@
   margin: 0;
 }
 
+.bud-wiz-over {
+  display: flex;
+  justify-content: flex-end;
+}
 .bud-wiz-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1044,4 +1048,107 @@
 .bud-skel-table td:not(:first-child) .ws-skeleton-shapes {
   inline-size: 50%;
   margin-inline-start: auto;
+}
+
+/* BUD-02@PoC FR 2 (owner, 2027-01-01): the ready budget on one page — the lists and a sticky summary. Tokens only. */
+.bud-ready-page {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--ws-space-5);
+  align-items: start;
+  padding-block-start: var(--ws-space-5);
+}
+
+.bud-ready-head {
+  grid-column: 1 / -1;
+}
+
+.bud-ready-lists {
+  display: grid;
+  gap: var(--ws-space-5);
+  min-inline-size: 0;
+}
+
+.bud-ready-lists > .ws-card {
+  display: grid;
+  gap: var(--ws-space-3);
+}
+
+.bud-ready-lists .bud-wiz-income {
+  margin: 0;
+}
+
+/* The category to add: its field and «×» on one line. */
+.bud-ready-lists .bud-wiz-income-add[data-add] {
+  flex-wrap: nowrap;
+}
+
+.bud-ready-lists .bud-wiz-income-add[data-add] > :first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.bud-ready-average {
+  display: block;
+  font-size: var(--ws-text-body-sm-size);
+  font-weight: 400;
+}
+
+.bud-wiz-table .bud-ready-amount {
+  inline-size: calc(var(--ws-space-8) * 3);
+  text-align: end;
+}
+
+.bud-ready-add {
+  margin-block-start: var(--ws-space-3);
+}
+
+.bud-ready-summary {
+  position: sticky;
+  inset-block-start: var(--ws-space-4);
+  display: grid;
+  gap: var(--ws-space-3);
+}
+
+/* The figures and the sentences under them stand apart by one step. */
+.bud-ready-summary > [role="status"] {
+  display: grid;
+  gap: var(--ws-space-3);
+}
+
+.bud-ready-summary > [role="status"] p {
+  margin: 0;
+}
+
+.bud-ready-terms {
+  display: grid;
+  gap: var(--ws-space-3);
+  margin: 0;
+}
+
+.bud-ready-terms > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ws-space-3);
+}
+
+.bud-ready-terms dd {
+  margin: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.bud-ready-terms .bud-ready-result {
+  padding-block-start: var(--ws-space-3);
+  font-weight: 600;
+}
+
+.bud-ready-result[data-kind="deficit"] dd {
+  color: var(--ws-loss);
+}
+
+.bud-ready-failed {
+  display: grid;
+  gap: var(--ws-space-2);
+  justify-items: start;
 }

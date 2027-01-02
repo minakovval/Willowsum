@@ -5,6 +5,7 @@ import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { failureOf, type Failure } from "../auth/failure.ts";
 import { START_PATH } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
+import { forgetBudgetDraft } from "../planning/budget/draft.ts";
 import { forgetSpace } from "../space/api.ts";
 import { isSignedOut } from "./api.ts";
 import { StepUpDialog } from "./StepUpDialog.tsx";
@@ -94,6 +95,8 @@ export function useClearData(onDone: () => void) {
 
   /** The server took the request (or the retry): show «триває» and poll. */
   const started = useCallback(() => {
+    // Already here: the person may leave this screen before the clearing is done.
+    forgetBudgetDraft();
     watching.current = true;
     setLoad({ kind: "ready", status: { state: "running" } });
     setRound((n) => n + 1);
@@ -380,6 +383,7 @@ export function useOpenEmptySpace(): () => void {
   const api = useAuthApi();
   return useCallback(() => {
     forgetSpace(api);
+    forgetBudgetDraft();
     window.location.hash = hrefFor(START_PATH);
   }, [api]);
 }

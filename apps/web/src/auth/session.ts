@@ -3,6 +3,7 @@ import { forgetListStates } from "@willowsum/ui";
 import { forgetUnauthorized, onUnauthorized, outcome, useAuthApi, type Outcome } from "./api.ts";
 import { pathFromHash } from "../routing/useHashPath.ts";
 import { navigate, SIGN_IN_PATH } from "./navigation.ts";
+import { forgetBudgetDraft } from "../planning/budget/draft.ts";
 import { forgetAutoRule } from "../transactions/autoRule.ts";
 import { forgetBulkReport } from "../transactions/bulk.ts";
 import { clearDeleted } from "../transactions/deleted.ts";
@@ -45,6 +46,8 @@ export const SIGNED_IN_KEY = "ws-signed-in";
 
 export function markSignedIn(): void {
   forgetListStates();
+  // This tab may have missed the end of the last session (the keeper is not mounted on the sign-in pages).
+  forgetBudgetDraft();
   forgetUnauthorized();
   try {
     window.localStorage.setItem(SIGNED_IN_KEY, "1");
@@ -125,6 +128,7 @@ export function endSession(reason: SessionEnd, { share = true }: { share?: boole
   clearDeleted();
   forgetBulkReport();
   forgetAutoRule();
+  forgetBudgetDraft();
   if (share)
     try {
       window.localStorage.setItem(SESSION_END_KEY, JSON.stringify({ reason, at: Date.now() }));

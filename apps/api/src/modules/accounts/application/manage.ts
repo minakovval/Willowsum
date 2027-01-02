@@ -521,6 +521,9 @@ export interface SaidEarlier {
   readonly keep?: (opening: string) => Promise<void>;
 }
 
+/** The mark ({@link saidStateOf}) of a balance nothing was said about. */
+const NOTHING_SAID = "||";
+
 /**
  * What has been said about a currency's balance, as a mark that changes with every new word of it: the opening event in
  * effect, «the sum of the operations is the balance», the adjustments of «Оновити залишок». Ids and a flag only.
@@ -549,11 +552,13 @@ export async function balanceStateOf(
   householdId: string,
   accountId: string,
   currency: string,
-): Promise<{ readonly state: string; readonly day: string } | null> {
+): Promise<{ readonly state: string; readonly said: boolean; readonly day: string } | null> {
   const subaccount = (await tx.subaccounts(householdId, accountId)).find((s) => s.currency === currency);
   if (!subaccount) return null;
+  const state = await saidStateOf(deps, householdId, subaccount);
   return {
-    state: await saidStateOf(deps, householdId, subaccount),
+    state,
+    said: state !== NOTHING_SAID,
     day: await deps.today(householdId),
   };
 }

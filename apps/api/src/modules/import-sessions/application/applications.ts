@@ -20,6 +20,8 @@ export interface FinishPlan {
   readonly system: string;
   /** The balance choices the server made where nothing was asked. */
   readonly chosen: readonly { readonly fileId: string; readonly choice: "update" | "keep" }[];
+  /** The files the server took a made account's balance for today from. */
+  readonly given?: readonly string[];
 }
 
 /** Counts by outcome (duplicate-matching `ROW_OUTCOMES`, `outcomeCounts`) and the apply step's own counts. */

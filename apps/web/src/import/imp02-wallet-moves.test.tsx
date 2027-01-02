@@ -158,7 +158,7 @@ describe("IMP-02@main-flows FR 2: split, join, undo in the step «Рахунки
     );
     renderAt(at, client);
     fireEvent.click(await splitButton());
-    const undo = await screen.findByRole("button", { name: "Скасувати винесення рахунку Wise · PLN" });
+    const undo = await screen.findByRole("button", { name: "Відмінити винесення рахунку Wise · PLN" });
     fireEvent.click(undo);
     await screen.findByText("Гаманець PLN повернуто в його рахунок.");
     expect(posts(calls).map((c) => c.path)).toContain(`/v1/accounts/wallet-moves/${MOVE}/undo`);
@@ -185,10 +185,10 @@ describe("IMP-02@main-flows FR 2: split, join, undo in the step «Рахунки
     });
     renderAt(at, client);
     fireEvent.click(await splitButton());
-    fireEvent.click(await screen.findByRole("button", { name: /Скасувати винесення/ }));
-    await screen.findByText("Минуло 7 днів: винесення вже не скасувати.");
+    fireEvent.click(await screen.findByRole("button", { name: /Відмінити винесення/ }));
+    await screen.findByText("Минуло 7 днів: винесення вже не відмінити.");
     // the button of an undo the server refuses goes away
-    expect(screen.queryByRole("button", { name: /Скасувати винесення/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Відмінити винесення/ })).toBeNull();
     fireEvent.click(await splitButton());
     await screen.findByText(/Основну валюту рахунку не можна винести/);
   });
@@ -203,7 +203,7 @@ describe("IMP-02@main-flows FR 2: split, join, undo in the step «Рахунки
     fireEvent.click(await splitButton());
     await screen.findByText(/ще проводять/);
     fireEvent.click(await splitButton());
-    await screen.findByText("Немає зв’язку з сервером. Спробуйте ще раз.");
+    await screen.findByText("Немає зв’язку. Перевірте інтернет і спробуйте ще раз.");
   });
 
   it("IMP-02@main-flows FR 2: «Приєднати рахунок як гаманець» asks for a confirmation (it cannot be undone), then joins the one-currency account to the chosen one", async () => {
@@ -226,7 +226,7 @@ describe("IMP-02@main-flows FR 2: split, join, undo in the step «Рахунки
     });
     fireEvent.click(join);
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/Це не можна скасувати/)).toBeTruthy();
+    expect(within(dialog).getByText(/Це не можна відмінити/)).toBeTruthy();
     expect(posts(calls)).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole("button", { name: "Приєднати рахунок як гаманець" }));
     await screen.findByText("Рахунок «Моно» тепер гаманець рахунку «Wise».");

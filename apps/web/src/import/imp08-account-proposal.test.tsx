@@ -161,7 +161,7 @@ describe("IMP-08@main-flows FR 7: the offered account on «Рахунки»", ()
   it("IMP-08@main-flows AC57: a sure offer is chosen and says why, with the plural of the operations", async () => {
     open([row({ proposed: offer(true, [{ kind: "number" }, OPS]) })]);
     await screen.findByText(
-      "Це ваш рахунок «Повсякденний»: збігається номер картки чи рахунку; 7 з 8 перевірених операцій уже є в ньому.",
+      "Це ваш рахунок «Повсякденний»: збігається номер картки чи рахунку; 7 з 8 перевірених транзакцій уже є в ньому.",
     );
     expect(decision().value).toBe("existing");
     expect(screen.queryByRole("button", { name: /^Обрати цей рахунок/ })).toBeNull();

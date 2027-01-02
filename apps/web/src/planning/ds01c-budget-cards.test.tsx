@@ -5,6 +5,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { colors } from "@willowsum/ui";
 import { fakeApi, plain, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
+import { methodStep } from "./budget-wizard.testing.ts";
 
 /**
  * DS-01@poc AC14, AC15, AC21 (wave 3, row 19): the cards of «Бюджет» (S-121) and the budget wizard. Boards
@@ -402,6 +403,7 @@ describe("DS-01@poc the budget wizard", () => {
       recurringOutsideLimits: eur("0.00"),
       unallocated: eur("5190.00"),
       debtMinimums: eur("0.00"),
+      goalContributions: eur("0.00"),
       difference: eur("5190.00"),
       kind: "surplus",
       amount: eur("5190.00"),
@@ -431,7 +433,7 @@ describe("DS-01@poc the budget wizard", () => {
     window.dispatchEvent(new HashChangeEvent("hashchange"));
 
     // Its own page: the page heading and the steps, no dialog over «Бюджет».
-    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    await methodStep();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.querySelector("[aria-modal='true']")).toBeNull();
     expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();

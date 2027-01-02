@@ -41,7 +41,7 @@ test("IMP-08@poc AC11: a file is uploaded, its recognition reviewed and applied 
     await answerQuestions(page);
     await page.getByRole("button", { name: "Застосувати", exact: true }).click();
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/result$/, { timeout: 25_000 });
-    await expect(page.getByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` })).toBeVisible({
+    await expect(page.getByRole("heading", { name: `Застосовано · Ваші дані в ${BRAND_NAME}` })).toBeVisible({
       timeout: 25_000,
     });
     await expect(page.getByRole("button", { name: /^Транзакцій записано: / })).toBeVisible({
@@ -100,7 +100,7 @@ test("IMP-08@poc AC10: a row the bank marked «Невдала» creates no trans
     await answerQuestions(page);
     await page.getByRole("button", { name: "Застосувати", exact: true }).click();
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/result$/, { timeout: 25_000 });
-    await expect(page.getByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` })).toBeVisible({
+    await expect(page.getByRole("heading", { name: `Застосовано · Ваші дані в ${BRAND_NAME}` })).toBeVisible({
       timeout: 25_000,
     });
     const tiles = page.getByRole("list", { name: "Підсумок імпорту" });
@@ -191,7 +191,7 @@ test("IMP-08@poc AC9: upload, review and apply are done with the keyboard alone,
     await expect(apply).toBeEnabled({ timeout: 25_000 });
     await tabTo(page, apply);
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` })).toBeVisible({
+    await expect(page.getByRole("heading", { name: `Застосовано · Ваші дані в ${BRAND_NAME}` })).toBeVisible({
       timeout: 25_000,
     });
   } finally {

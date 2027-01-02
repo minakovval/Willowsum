@@ -404,7 +404,7 @@ describe("BUD-21@poc g) S-299 «Перевірка розпізнавання»"
     });
     open(a);
     await ready();
-    choose("Опис Опис", "Контрагент");
+    choose("Опис Опис", "Отримувач / платник");
     await waitFor(() => expect(a.of("POST", `/v1/import/history-files/${BATCH}/reading`)).toHaveLength(1));
     expect(a.of("POST", `/v1/import/history-files/${BATCH}/reading`)[0]!.body).toEqual({
       columns: [{ column: 3, role: "counterparty" }],
@@ -552,7 +552,7 @@ describe("BUD-21@poc g) S-299 «Перевірка розпізнавання»"
     open(a);
     await ready();
     const alert = screen.getByText(
-      "Правила вивести не можна: у файлі немає колонки з описом чи контрагентом. Якщо така колонка є, позначте її роль вище.",
+      "Правила вивести не можна: у файлі немає колонки з описом або з отримувачем чи платником. Якщо така колонка є, позначте її роль вище.",
     );
     expect(alert.closest("[role=alert]")).toBeTruthy();
     expect(confirmButton().getAttribute("aria-disabled")).toBe("true");
@@ -1319,7 +1319,7 @@ describe("BUD-21@poc FR 27, FR 28, FR 31: the questions about the date source, t
       operationTypes: null,
       ...over,
     });
-  const questions = () => within(section("Звідки взято дату, суму і вид операції"));
+  const questions = () => within(section("Звідки взято дату, суму і вид транзакції"));
 
   it("BUD-21@poc AC32: two sources of the date are one question — every variant with its rows and an example of the date read, the system's choice selected and named", async () => {
     const a = fake({ [`GET /v1/import/history-files/${BATCH}`]: get(view(asked())) });
@@ -1465,7 +1465,7 @@ describe("BUD-21@poc FR 27, FR 28, FR 31: the questions about the date source, t
     await ready();
     expect(screen.queryByRole("group", { name: "Звідки взято дату рядка" })).toBeNull();
     expect(screen.queryByRole("group", { name: "Яка колонка є сумою рядка" })).toBeNull();
-    expect(screen.queryByText("Звідки взято дату, суму і вид операції")).toBeNull();
+    expect(screen.queryByText("Звідки взято дату, суму і вид транзакції")).toBeNull();
     expect(screen.getByText("Прочитано рядків: 500")).toBeTruthy();
     expect(screen.getByText("Пропущено рядків: 0")).toBeTruthy();
   });
@@ -1503,7 +1503,7 @@ describe("BUD-21@poc FR 27, FR 28, FR 31: the questions about the date source, t
     open(a);
     await ready();
     const group = within(
-      questions().getByRole("group", { name: "Що означає кожне значення колонки виду операції" }),
+      questions().getByRole("group", { name: "Що означає кожне значення колонки виду транзакції" }),
     );
     expect(
       group.getByText(

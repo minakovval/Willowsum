@@ -209,7 +209,7 @@ describe("IMP-02@main-flows G14: the currencies of an account", () => {
     renderAt(at, failing.client);
     await ready();
     fireEvent.click(await screen.findByRole("checkbox", { name: "+ додати ще валюту GBP" }));
-    expect(await screen.findByText("Помилка: не вдалося зберегти рішення. Спробуйте ще раз.")).toBeTruthy();
+    expect(await screen.findByText("Помилка. Не вдалося зберегти рішення. Спробуйте ще раз.")).toBeTruthy();
   });
 
   it("IMP-02@main-flows FR 3: an account that has the file's currencies already has no proposal; a multi-currency one has none either", async () => {

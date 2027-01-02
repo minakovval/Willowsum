@@ -1,27 +1,30 @@
-import { useCallback, useEffect, useRef, useState, type FocusEvent } from "react";
-import { formatLocaleOf, formatMoneyWhole, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent } from "react";
+import { flushSync } from "react-dom";
+import { formatLocaleOf, formatMoneyWhole, useI18n, type MessageKey } from "@willowsum/i18n";
 import { Decimal } from "@willowsum/domain-kernel";
 import {
   AmountField,
-  Banner,
   Button,
   FocusShell,
-  IconButton,
   Select,
   Skeleton,
   Stepper,
   type StepState,
   UnsavedDialog,
+  useBeforeUnload,
 } from "@willowsum/ui";
 import { BudgetError } from "./BudgetError.tsx";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { ActionBar, StatusMark } from "@willowsum/ui";
-import { useLoad } from "../../recurring/data.ts";
+import { useLoad, type Load } from "../../recurring/data.ts";
 import { BUDGET, childPath, IMPORT_WIZARD_PATH } from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
 import { useDocumentTitle } from "../../useDocumentTitle.ts";
 import "./budget.css";
+import { IncomeBlock } from "./IncomeBlock.tsx";
 import { monthOf } from "./model.ts";
+import { ReadyBudget } from "./ReadyBudget.tsx";
+import { genitive, monthWord, OutdatedBase, rangeOf } from "./wizardText.tsx";
 import {
   DistributionStep,
   LimitsFormulas,
@@ -41,7 +44,6 @@ import {
   loadWizard,
   newKey,
   wizardOver,
-  type Base,
   type IncomeRow,
   type Start,
   type Tree,
@@ -51,12 +53,51 @@ import {
 import { GroupAdd, NameButton, RowMenu, useCategoryActions } from "./CategoryActions.tsx";
 import { UnbudgetedMark } from "./UnbudgetedMark.tsx";
 import { leave, replaceRoute } from "../../routing/origin.ts";
+import { AppToast } from "../../toast/AppToast.tsx";
 import { useUnsavedGuard } from "../../routing/useUnsavedGuard.ts";
+import {
+  budgetDraftGeneration,
+  budgetDraftOf,
+  budgetDraftOwner,
+  draftFits,
+  forgetBudgetDraft,
+  keepBudgetDraft,
+  overFresh,
+  type BudgetDraft,
+  type Typed,
+} from "./draft.ts";
 
 type Method = "spending" | "zero";
 /** The key of a problem field of a «План доходу» row (the rows of the limits are keyed by the category). */
 const INCOME = "inc:";
 type Ready = Extract<WizardData, { kind: "ready" }>;
+/** The wizard's data with whom the unfinished budget belongs to and what of it still holds. */
+type Opened =
+  | { readonly kind: "exists" }
+  | (Ready & { readonly owner: string | null; readonly draft: BudgetDraft | null });
+
+async function openWizard(api: Parameters<typeof loadWizard>[0]): Promise<Load<Opened>> {
+  const [loaded, owner] = await Promise.all([loadWizard(api), budgetDraftOwner(api)]);
+  if (loaded.state !== "ready") return loaded;
+  if (loaded.data.kind === "exists") {
+    if (owner) forgetBudgetDraft(owner);
+    return { state: "ready", data: { kind: "exists" } };
+  }
+  const data = loaded.data;
+  const kept = owner ? budgetDraftOf(owner) : null;
+  const draft = kept && draftFits(kept, data.wizard, data.currency) ? kept : null;
+  // The chosen base is read afresh too; one that is not offered any more gives way to the server's own.
+  const to = draft?.baseTo;
+  if (
+    !to ||
+    to === data.wizard.fromSpending.base?.to ||
+    !data.wizard.fromSpending.periods.some((p) => p.to === to)
+  )
+    return { state: "ready", data: { ...data, owner, draft } };
+  const base = await wizardOver(api, to);
+  if (!base.ok) return { state: "error", failure: base };
+  return { state: "ready", data: { ...data, wizard: base.data, owner, draft } };
+}
 
 /** The same amounts by key; an empty field and an absent one are the same, «120» and «120.00» too. */
 function sameAmounts(
@@ -73,12 +114,6 @@ function sameAmounts(
   });
 }
 
-/** The month in the running text: lower case in Ukrainian («листопад»), as the catalogue has it in English. */
-const monthWord = (t: Translate, locale: string, period: string): string => {
-  const name = t(`planning.budget.month.${period.slice(5, 7)}` as MessageKey);
-  return locale === "uk" ? name.toLocaleLowerCase("uk") : name;
-};
-
 /**
  * BUD-02@PoC e) (wave 2, row 124): the wizard «Новий бюджет», S-122 «Спосіб» (PocPlanBudgetWiz1, Wiz1NoHist), S-123
  * «Період» (Wiz2) and S-124 «Ліміти» (Wiz3), in focus mode (UX-09). «Створити за моїми витратами» takes the limits and
@@ -86,14 +121,14 @@ const monthWord = (t: Translate, locale: string, period: string): string => {
  * no amounts; in the middle of a month the user must choose one of three starts, none preselected. Every figure is the
  * API's; the entered amounts go to `POST /v1/budget` as decimal strings. S-287 «Розподіл» and the bottom strip of the
  * limits step (AC6) show the server's calculation `POST /v1/budget/allocation` (BUD-02@PoC FR 3, FR 15, AC6, AC7; wave 2,
- * row 31): the screen computes no difference, rest or status. «Створити бюджет» is on «Розподіл».
+ * row 31): the screen computes no difference, rest or status. «Створити бюджет» is on «Розподіл». With enough history
+ * the wizard opens on the ready budget of one page (`ReadyBudget`); the steps are its «Скласти бюджет інакше».
  */
 export function BudgetWizardPage() {
   const { t } = useI18n();
   const title = t("planning.budget.wizard.title");
   useDocumentTitle(title);
-  const load = useCallback((api: Parameters<typeof loadWizard>[0]) => loadWizard(api), []);
-  const { result, reload } = useLoad(load);
+  const { result, reload } = useLoad(openWizard);
   // UX guide 11.5: back to the screen the wizard was opened from («План», a month of «Бюджет»); its own import link
   // is part of the wizard.
   const close = () =>
@@ -118,47 +153,112 @@ export function BudgetWizardPage() {
   );
 }
 
-function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
+function Wizard({ data, onClose }: { data: Extract<Opened, { kind: "ready" }>; onClose: () => void }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
-  const { currency } = data;
+  const { currency, owner } = data;
   // BUD-02@PoC FR 2: another base is another answer of the server; the screen computes no month and no average.
   const [wizard, setWizard] = useState(data.wizard);
   const [baseState, setBaseState] = useState<"ready" | "loading" | "failed">("ready");
+  // Only a base the person chose is kept: the server's own default follows the fresh data (FR 2).
+  const [chosenBase, setChosenBase] = useState(
+    data.draft?.baseTo === data.wizard.fromSpending.base?.to ? data.draft?.baseTo : undefined,
+  );
   // The category tree is read again after a rename, a delete, a hide, a merge or a new category (FR 22, FR 23).
   const [tree, setTree] = useState<Tree>(data.tree);
   const groups = groupsOf(tree, wizard);
   const incomeOptions = incomeCategories(tree);
   const spending = wizard.fromSpending;
-  const [step, setStep] = useState(0);
+  /** What «за моїми витратами» opens with: the server's income plans and limits (of the next month — FR 3). */
+  const suggestedOf = (from: Ready["wizard"], nextPeriod: boolean) =>
+    new Map(
+      groupsOf(tree, from)
+        .flatMap((g) => g.categories)
+        .map((c) => [c.id, (nextPeriod ? c.suggestedNext : c.suggested)?.amount ?? null]),
+    );
+  const filledFrom = (from: Ready["wizard"]) => ({
+    incomes: from.fromSpending.incomes.map((i) => ({ id: i.categoryId, amount: i.plan.amount })),
+    limits: suggestedOf(from, false),
+  });
+  /** What was typed before this screen was left, over what the server says now (FR 2). */
+  const [restored] = useState(() => {
+    const draft = data.draft;
+    if (!draft) return null;
+    const present = new Set([
+      ...groupsOf(data.tree, data.wizard).flatMap((g) => g.categories.map((c) => c.id)),
+      ...incomeCategories(data.tree).map((c) => c.id),
+    ]);
+    const over = (typed: Typed, opened: Method | null, nextPeriod: boolean) =>
+      overFresh(
+        typed,
+        opened === "spending"
+          ? { ...filledFrom(data.wizard), limits: suggestedOf(data.wizard, nextPeriod) }
+          : { incomes: [], limits: new Map() },
+        present,
+      );
+    return {
+      ...draft,
+      ...over(draft, draft.opened, draft.view === "steps" && draft.startId === "next-period"),
+      stash: draft.stash ? over(draft.stash, "spending", false) : null,
+      // A start in the middle of a month is chosen before the limits.
+      step: data.wizard.midPeriod && draft.startId === null ? Math.min(draft.step, 1) : draft.step,
+    };
+  });
+  const [step, setStep] = useState(restored?.step ?? 0);
   // «Почати з нуля» of the empty «Бюджет» names its way in the address (BUD-02@PoC FR 2); a reload keeps it.
-  const [method, setMethod] = useState<Method>(() =>
-    spending.available && !window.location.hash.endsWith("?method=zero") ? "spending" : "zero",
+  // With enough history «Створити бюджет» opens the ready budget on one page; the steps are «Скласти бюджет інакше».
+  const [direct] = useState(
+    () => restored?.direct ?? (spending.available && !window.location.hash.endsWith("?method=zero")),
   );
-  const [startId, setStartId] = useState<Start["start"] | null>(null);
-  const [incomes, setIncomes] = useState<readonly IncomeRow[]>([]);
-  const [limits, setLimits] = useState<ReadonlyMap<string, string | null>>(new Map());
+  const [view, setView] = useState<"page" | "steps">(restored?.view ?? (direct ? "page" : "steps"));
+  const [method, setMethod] = useState<Method>(restored?.method ?? (direct ? "spending" : "zero"));
+  const [startId, setStartId] = useState<Start["start"] | null>(restored?.startId ?? null);
+  const [initial] = useState(
+    () =>
+      restored?.prefill ??
+      (direct ? filledFrom(data.wizard) : { incomes: [], limits: new Map<string, string | null>() }),
+  );
+  const [incomes, setIncomes] = useState<readonly IncomeRow[]>(restored?.incomes ?? initial.incomes);
+  const [limits, setLimits] = useState<ReadonlyMap<string, string | null>>(
+    restored?.limits ?? initial.limits,
+  );
+  // The rows of the page that stay without an amount: erased by hand or added with «Додати категорію».
+  const [kept, setKept] = useState<ReadonlySet<string>>(restored?.kept ?? new Set());
   // FR 25: the categories taken out of the budget with «Прибрати з бюджету» (they show «поза бюджетом» until a limit is set again).
-  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(restored?.removed ?? new Set());
   // Fields whose text does not parse (AmountField reports a problem): the budget cannot be created while any is there.
   const [problems, setProblems] = useState<ReadonlySet<string>>(new Set());
-  const [opened, setOpened] = useState<Method | null>(null);
+  const [opened, setOpened] = useState<Method | null>(
+    restored ? restored.opened : direct ? "spending" : null,
+  );
+  // The page's amounts while «Почати з нуля» replaces them on the steps: «Назад» brings them back.
+  const [stash, setStash] = useState<Typed | null>(restored?.stash ?? null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   // The amounts chosen on «Розподіл», by row key (`plan:` rows of a surplus, `src:` rows of a deficit).
-  const [chosen, setChosen] = useState<ReadonlyMap<string, string | null>>(new Map());
+  const [chosen, setChosen] = useState<ReadonlyMap<string, string | null>>(restored?.chosen ?? new Map());
   const key = useRef<{ body: string; key: string } | null>(null);
   // What the limits step opened with (the server's suggestion or nothing): only a change of it counts as input.
   const [prefill, setPrefill] = useState<{
     incomes: readonly IncomeRow[];
     limits: ReadonlyMap<string, string | null>;
-  }>({ incomes: [], limits: new Map() });
+  }>(initial);
   const [adding, setAdding] = useState(false);
-  const [askFailed, setAskFailed] = useState(false);
+  /** The amounts «Почати спочатку» removed, while «Відмінити» can bring them back. */
+  const [undo, setUndo] = useState<(Typed & { chosen: BudgetDraft["chosen"]; stash: Typed | null }) | null>(
+    null,
+  );
+  /** Bumped when the amounts are replaced at once: the fields mount again. */
+  const [round, setRound] = useState(0);
+  const [since] = useState(budgetDraftGeneration);
 
-  const start = wizard.midPeriod
-    ? (wizard.starts.find((s) => s.start === startId) ?? null)
-    : (wizard.starts[0] ?? null);
+  // The ready budget starts with the current month; «Скласти бюджет інакше» offers the other starts.
+  const start =
+    view === "page"
+      ? (wizard.starts.find((s) => s.start === "period-start") ?? null)
+      : wizard.midPeriod
+        ? (wizard.starts.find((s) => s.start === startId) ?? null)
+        : (wizard.starts[0] ?? null);
   const money = (m: { amount: string; currency: string }) => formatMoneyWhole(locale, m.amount, m.currency);
   // A category that is gone (deleted, hidden or merged away) leaves no limit and no income row in the request.
   const present = new Set([
@@ -168,7 +268,9 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
   const liveLimits = new Map([...limits].filter(([id]) => present.has(id)));
   const liveIncomes = incomes.filter((r) => present.has(r.id));
   const args =
-    step >= 2 && start !== null ? { start, currency, incomes: liveIncomes, limits: liveLimits } : null;
+    (view === "page" || step >= 2) && start !== null
+      ? { start, currency, incomes: liveIncomes, limits: liveLimits }
+      : null;
   const prefix = (kind: string | undefined) => (kind === "surplus" ? PLAN : kind === "deficit" ? SRC : null);
   const [kind, setKind] = useState<string | undefined>(undefined);
   // The typed rows of «Розподіл» go to the calculation and to the create request only while that step is open and only
@@ -192,11 +294,17 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
   }
   const distribution = useDistribution(currency, step === 3);
   const today = wizard.today;
+  // «Назад» to the page drops an answer on its way: it would name other months above the amounts of the old base.
+  const baseRequest = useRef(0);
   const chooseBase = async (to: string) => {
     setBaseState("loading");
+    const request = ++baseRequest.current;
     const o = await wizardOver(api, to);
+    if (request !== baseRequest.current) return;
     if (!o.ok) return setBaseState("failed");
     setWizard(o.data);
+    setChosenBase(to);
+    setStash(null);
     // The limits and the income plan of the next step are taken again, from the chosen base; the amounts typed under
     // «Почати з нуля» do not come from a base and stay.
     setOpened((old) => (old === "zero" ? old : null));
@@ -229,30 +337,92 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
 
   // The limits step opens with the server's suggestion («за моїми витратами») or empty («з нуля»); going back
   // and forward keeps what was edited, and a changed method starts over.
-  const openLimits = () => {
-    if (opened === method) {
-      // The fields mount again with the stored amounts (an invalid text is not stored), so an old problem is gone.
-      setProblems(new Set());
-      setStep(2);
-      return;
-    }
-    setOpened(method);
-    setProblems(new Set());
+  // Another start: only the limits still as suggested follow it; typed and removed ones stay.
+  const follow = (nextPeriod: boolean, from = { limits, prefill, removed }) => {
+    const suggested = suggestedOf(wizard, nextPeriod);
+    const follows = [...suggested].filter(
+      ([id]) =>
+        !from.removed.has(id) && (from.limits.get(id) ?? null) === (from.prefill.limits.get(id) ?? null),
+    );
+    setLimits(new Map([...from.limits, ...follows]));
+    setPrefill({ ...from.prefill, limits: suggested });
+  };
+  /** The page's amounts again after «Почати з нуля»; the untouched limits follow the month they are now for. */
+  const restore = (saved: Typed, nextPeriod: boolean) => {
+    setStash(null);
+    setOpened("spending");
+    setIncomes(saved.incomes);
+    setRemoved(saved.removed);
+    setKept(saved.kept);
+    follow(nextPeriod, saved);
+  };
+  const refill = (to: Method) => {
+    setOpened(to);
     setRemoved(new Set());
+    setKept(new Set());
     // FR 3, FR 21: the list holds the income categories that had income, each with the server's plan.
     const filled =
-      method === "spending"
-        ? {
-            incomes: spending.incomes.map((i) => ({ id: i.categoryId, amount: i.plan.amount })),
-            limits: new Map(
-              groups.flatMap((g) => g.categories).map((c) => [c.id, c.suggested?.amount ?? null]),
-            ),
-          }
+      to === "spending"
+        ? // FR 3: the suggestion covers the regular payments of the budget's first month — the next one's when it starts then.
+          { ...filledFrom(wizard), limits: suggestedOf(wizard, start?.start === "next-period") }
         : { incomes: [], limits: new Map<string, string | null>() };
     setPrefill(filled);
     setIncomes(filled.incomes);
     setLimits(filled.limits);
+  };
+  const openLimits = () => {
+    // The fields mount again with the stored amounts (an invalid text is not stored), so an old problem is gone.
+    setProblems(new Set());
+    const nextPeriod = start?.start === "next-period";
+    if (opened !== method) {
+      if (method === "spending" && stash !== null) restore(stash, nextPeriod);
+      else {
+        if (direct && opened === "spending") setStash({ incomes, limits, prefill, removed, kept });
+        refill(method);
+      }
+    } else if (method === "spending") follow(nextPeriod);
     setStep(2);
+  };
+  /** «Назад» of the first step: the ready budget again, with the changes made to it. */
+  const backToPage = () => {
+    baseRequest.current += 1;
+    setBaseState("ready");
+    setProblems(new Set());
+    const saved = stash;
+    if (opened === "spending") follow(false);
+    // The saved limits may be the next month's; the page starts with this one.
+    else if (opened === "zero" && saved !== null) restore(saved, false);
+    else {
+      setOpened("spending");
+      setRemoved(new Set());
+      setKept(new Set());
+      const filled = filledFrom(wizard);
+      setPrefill(filled);
+      setIncomes(filled.incomes);
+      setLimits(filled.limits);
+    }
+    setStash(null);
+    setMethod("spending");
+    setView("page");
+  };
+  const otherWay = () => {
+    // The fields of the steps mount with the stored amounts; an unparsed text of the page is not carried over.
+    setProblems(new Set());
+    setStep(0);
+    setView("steps");
+  };
+  const setLimit = (id: string, v: string | null, problem: boolean) => {
+    setProblem(id, problem);
+    if (problem) return;
+    setLimits((old) => new Map(old).set(id, v));
+    // A limit typed again brings the category back into the budget (FR 25).
+    if (v !== null && v !== "")
+      setRemoved((old) => {
+        if (!old.has(id)) return old;
+        const next = new Set(old);
+        next.delete(id);
+        return next;
+      });
   };
 
   const next = () => {
@@ -276,11 +446,13 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
     setBusy(false);
     const done = o.ok || (o.kind === "problem" && o.problem.code === "BUDGET_EXISTS");
     if (!done) setFailed(true);
+    else if (owner) forgetBudgetDraft(owner);
     return done;
   };
 
   const submit = async () => {
-    if (!(await create())) return;
+    // The page may have been left while the request was on its way: then nobody is pulled back.
+    if (!(await create()) || !root.current) return;
     guard.release();
     onClose();
   };
@@ -310,11 +482,19 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
   const createBlock: string | null =
     problems.size > 0
       ? fixReason
-      : alloc.pending || alloc.failed || alloc.allocation === null
-        ? t("planning.budget.wizard.dist.reason.wait")
-        : choiceStatus === "over" || alloc.refused === "over"
-          ? t("planning.budget.wizard.dist.reason.over")
-          : null;
+      : view === "page" && adding
+        ? t("planning.budget.ready.reason.adding")
+        : view === "page" && alloc.failed
+          ? t("planning.budget.ready.reason.failed")
+          : alloc.pending || alloc.failed || alloc.allocation === null
+            ? t(
+                view === "page"
+                  ? "planning.budget.ready.reason.wait"
+                  : "planning.budget.wizard.dist.reason.wait",
+              )
+            : choiceStatus === "over" || alloc.refused === "over"
+              ? t("planning.budget.wizard.dist.reason.over")
+              : null;
 
   // CMP-21@ds FR 6: a choice, an amount or a row that differs from what the wizard opened with. Going through the
   // steps alone enters nothing.
@@ -332,11 +512,190 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
       new Map(prefill.incomes.filter((r) => present.has(r.id)).map((r) => [r.id, r.amount])),
       true,
     );
-  const guard = useUnsavedGuard(dirty);
-  const canCreate = step === 3 && start !== null && createBlock === null;
+  // FR 2: leaving the screen inside the app asks nothing — the draft stays; only closing or reloading the tab warns.
+  useBeforeUnload(dirty);
+  // With no known owner nothing can be kept, so leaving asks, as on any other form (CMP-21@ds FR 6).
+  const guard = useUnsavedGuard(!owner && dirty);
+  const question = (
+    <UnsavedDialog
+      open={guard.pending !== null}
+      subject="budget"
+      canSave={false}
+      onKeep={guard.keep}
+      onDiscard={guard.proceed}
+      onSave={guard.keep}
+    />
+  );
+  const differs = (t: Typed) =>
+    t.removed.size > 0 ||
+    !sameAmounts(
+      new Map([...t.limits].filter(([id]) => present.has(id))),
+      new Map([...t.prefill.limits].filter(([id]) => present.has(id))),
+    ) ||
+    !sameAmounts(
+      new Map(t.incomes.filter((r) => present.has(r.id)).map((r) => [r.id, r.amount])),
+      new Map(t.prefill.incomes.filter((r) => present.has(r.id)).map((r) => [r.id, r.amount])),
+      true,
+    );
+  const now: Typed = { incomes, limits, prefill, removed, kept };
+  const typed = differs(now) || [...chosen.values()].some(Boolean) || (stash !== null && differs(stash));
+  useLayoutEffect(() => {
+    if (!owner) return;
+    const draft: BudgetDraft = {
+      ...now,
+      currency,
+      month: today.slice(0, 7),
+      baseTo: chosenBase,
+      direct,
+      view,
+      step,
+      method,
+      opened,
+      startId,
+      chosen,
+      stash,
+    };
+    keepBudgetDraft(owner, typed ? draft : null, since);
+  });
+  if (undo !== null && typed) setUndo(null);
+  // A goal or a debt that is gone meanwhile takes its amount of «Розподіл» with it.
+  const lists = distribution.load.state === "ready" ? distribution.load.data : null;
+  const [checkedLists, setCheckedLists] = useState<typeof lists>(null);
+  if (lists !== checkedLists) {
+    setCheckedLists(lists);
+    if (lists) {
+      const ids = new Set([...lists.goals.map((g) => g.id), ...lists.debts.map((d) => d.id)]);
+      const next = new Map(
+        [...chosen].filter(([k]) => {
+          const id = k.split(":")[2];
+          return !id || ids.has(id);
+        }),
+      );
+      if (next.size !== chosen.size) setChosen(next);
+    }
+  }
+  /** «Почати спочатку» (FR 2): the proposed amounts at once, with «Відмінити» (UX guide 7.3). */
+  const startOver = () => {
+    const fresh =
+      opened === "spending"
+        ? { ...filledFrom(wizard), limits: suggestedOf(wizard, start?.start === "next-period") }
+        : { incomes: [], limits: new Map<string, string | null>() };
+    // Only an unreadable text on screen: there is no amount to bring back.
+    if (typed) setUndo({ ...now, chosen, stash });
+    setStash(null);
+    setPrefill(fresh);
+    setIncomes(fresh.incomes);
+    setLimits(fresh.limits);
+    setRemoved(new Set());
+    setKept(new Set());
+    setChosen(new Map());
+    setProblems(new Set());
+    setAdding(false);
+    setRound((n) => n + 1);
+  };
+  const bringBack = () => {
+    if (!undo) return;
+    setStash(undo.stash);
+    setPrefill(undo.prefill);
+    setIncomes(undo.incomes);
+    setLimits(undo.limits);
+    setRemoved(undo.removed);
+    setKept(undo.kept);
+    setChosen(undo.chosen);
+    setProblems(new Set());
+    setUndo(null);
+    setRound((n) => n + 1);
+  };
+  const canStartOver = typed || problems.size > 0;
+  const startOverButton = canStartOver ? (
+    <Button variant="quiet" onClick={startOver} label={t("planning.budget.ready.startOver")} />
+  ) : null;
+  const undoToast = undo ? (
+    <AppToast
+      text={t("planning.budget.ready.startedOver")}
+      action={{ label: t("planning.budget.ready.undo"), onAction: bringBack }}
+      closeLabel={t("shell.close")}
+      onDismiss={() => setUndo(null)}
+    />
+  ) : null;
+
+  // Back and Forward do not take the focus from a field first: what is in it is taken before the screen goes.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const commit = () => {
+      const field = document.activeElement;
+      if (field instanceof HTMLInputElement && root.current?.contains(field)) flushSync(() => field.blur());
+    };
+    window.addEventListener("hashchange", commit, true);
+    return () => window.removeEventListener("hashchange", commit, true);
+  }, []);
+
+  // Between the page and the steps, and when the amounts are replaced at once, the focused element goes away: the
+  // heading of what is shown now takes the focus.
+  const shown = useRef(`${view} ${round}`);
+  useEffect(() => {
+    if (shown.current === `${view} ${round}`) return;
+    shown.current = `${view} ${round}`;
+    const heading = root.current?.querySelector<HTMLElement>("h2");
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus();
+  }, [view, round]);
+
+  const errorLine = failed ? (
+    <p role="alert" className="bud-wiz-error">
+      {t("planning.budget.wizard.error.create")}
+    </p>
+  ) : null;
+
+  if (view === "page")
+    return (
+      <div className="bud-ready" ref={root}>
+        <ReadyBudget
+          key={round}
+          startOver={startOverButton}
+          wizard={wizard}
+          currency={currency}
+          groups={groups}
+          tree={tree}
+          refresh={refreshTree}
+          incomes={incomes}
+          onIncomes={setIncomes}
+          onIncomeProblem={(id, problem) => setProblem(`${INCOME}${id}`, problem)}
+          onAdding={setAdding}
+          limits={limits}
+          kept={kept}
+          removed={removed}
+          onLimit={(id, v, problem) => {
+            setKept((old) => new Set(old).add(id));
+            setLimit(id, v, problem);
+          }}
+          onProblemGone={(id) => setProblem(id, false)}
+          onRemove={(id) => {
+            setLimit(id, null, false);
+            setRemoved((old) => new Set(old).add(id));
+          }}
+          onAdd={(id) => {
+            setKept((old) => new Set(old).add(id));
+            setRemoved((old) => new Set([...old].filter((x) => x !== id)));
+          }}
+          alloc={alloc}
+          invalid={problems.size > 0}
+          start={start}
+          blocked={createBlock}
+          busy={busy}
+          error={errorLine}
+          onSubmit={() => void submit()}
+          onOtherWay={otherWay}
+          money={money}
+        />
+        {undoToast}
+        {question}
+      </div>
+    );
 
   return (
-    <div className="bud-wiz">
+    <div className="bud-wiz" ref={root}>
       <Stepper
         steps={steps}
         label={t("planning.budget.wizard.steps")}
@@ -360,6 +719,7 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
         <PeriodStep wizard={wizard} startId={startId} onStart={setStartId} />
       ) : step === 3 ? (
         <DistributionStep
+          key={round}
           currency={currency}
           today={today}
           load={distribution.load}
@@ -378,6 +738,7 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
         />
       ) : (
         <LimitsStep
+          key={round}
           data={{ ...data, wizard }}
           groups={groups}
           tree={tree}
@@ -390,20 +751,7 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
           limits={limits}
           removed={removed}
           onRemoved={(id) => setRemoved((old) => new Set(old).add(id))}
-          onLimit={(id, v, problem) => {
-            setProblem(id, problem);
-            if (!problem) {
-              setLimits((old) => new Map(old).set(id, v));
-              // A limit typed again brings the category back into the budget (FR 25).
-              if (v !== null && v !== "")
-                setRemoved((old) => {
-                  if (!old.has(id)) return old;
-                  const next = new Set(old);
-                  next.delete(id);
-                  return next;
-                });
-            }
-          }}
+          onLimit={setLimit}
           money={money}
         />
       )}
@@ -421,22 +769,20 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
           />
         </div>
       ) : null}
-      {failed ? (
-        <p role="alert" className="bud-wiz-error">
-          {t("planning.budget.wizard.error.create")}
-        </p>
-      ) : null}
+      {errorLine}
+      {startOverButton ? <div className="bud-wiz-over">{startOverButton}</div> : null}
       {/* SCR-02 «Панель дій», ux-guide 11.7: pinned only under the long list of limits. One element on every step, so
           the buttons are not remounted and keep the focus. */}
       <ActionBar className={step === 2 ? "bud-wiz-bar" : "bud-wiz-bar bud-wiz-bar-flow"}>
         <div className="bud-wiz-actions">
           {step === 2 ? <LimitsStrip state={alloc} money={money} /> : null}
-          {step > 0 ? (
+          {step > 0 || direct ? (
             <Button
               variant="secondary"
               onClick={() => {
                 dropRows(null);
-                setStep(step - 1);
+                if (step === 0) backToPage();
+                else setStep(step - 1);
               }}
               label={t("planning.budget.wizard.back")}
             />
@@ -470,69 +816,9 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
           )}
         </div>
       </ActionBar>
-      <UnsavedDialog
-        open={guard.pending !== null}
-        subject="budget"
-        canSave={canCreate}
-        busy={busy}
-        busyLabel={t("planning.budget.wizard.create")}
-        error={askFailed ? t("dialog.unsaved.saveError") : undefined}
-        onKeep={() => {
-          setAskFailed(false);
-          guard.keep();
-        }}
-        onDiscard={guard.proceed}
-        onSave={() => {
-          setAskFailed(false);
-          void create().then((ok) => (ok ? guard.proceed() : setAskFailed(true)));
-        }}
-      />
+      {undoToast}
+      {question}
     </div>
-  );
-}
-
-/** «листопада» (the month in the genitive, after a day number). */
-const genitive = (t: Translate, period: string): string =>
-  t(`planning.budget.month.${period.slice(5, 7)}.gen` as MessageKey);
-
-/**
- * The months of a base as the text names them: «жовтень–грудень», with the year when it is not the current one
- * («жовтень–грудень 2025»), both years over a year boundary.
- */
-const rangeOf = (
-  t: Translate,
-  locale: string,
-  { from, to }: Base,
-  today: string,
-  form: "nominative" | "genitive" = "nominative",
-): string => {
-  const name = (period: string) => (form === "genitive" ? genitive(t, period) : monthWord(t, locale, period));
-  const [first, last] = [from.slice(0, 4), to.slice(0, 4)];
-  if (first !== last) return `${name(from)} ${first} – ${name(to)} ${last}`;
-  return `${name(from)}–${name(to)}${last === today.slice(0, 4) ? "" : ` ${last}`}`;
-};
-
-/** BUD-02@PoC FR 2: the warning of a base that does not end with the last month. */
-function OutdatedBase({ wizard }: { wizard: Ready["wizard"] }) {
-  const { t, locale } = useI18n();
-  const { base, outdated, dataTo } = wizard.fromSpending;
-  if (!outdated || base === null) return null;
-  return (
-    <Banner
-      inline
-      tone="warning"
-      title={
-        dataTo === base.to
-          ? t("planning.budget.wizard.base.dataEnds", {
-              month: t(`planning.budget.month.${base.to.slice(5, 7)}.loc` as MessageKey),
-              year: base.to.slice(0, 4),
-            })
-          : t("planning.budget.wizard.base.older", {
-              months: rangeOf(t, locale, base, wizard.today),
-            })
-      }
-      text={t("planning.budget.wizard.base.check")}
-    />
   );
 }
 
@@ -804,40 +1090,12 @@ function LimitsStep({
   const { t, locale } = useI18n();
   const spending = method === "spending";
   const { base } = data.wizard.fromSpending;
-  // The row being added under the list of income categories: the chosen category and its plan (FR 21).
-  const [adding, setAdding] = useState<{ category: string; amount: string | null } | null>(null);
-  const [addProblem, setAddProblem] = useState(false);
-  const filled = adding !== null && (adding.category !== "" || adding.amount !== null);
-  useEffect(() => {
-    onAdding(filled);
-    return () => onAdding(false);
-  }, [filled, onAdding]);
-  const creating = useRef<"income" | "expense">("expense");
   const actions = useCategoryActions({
     tree,
     onChanged: () => void refresh(),
-    onCreated: (id) => {
-      void refresh().then(() => {
-        // «Нова категорія доходу» fills the row being added; «Нова категорія» of a group adds its row at once (FR 22).
-        if (creating.current === "income") setAdding((a) => ({ category: id, amount: a?.amount ?? null }));
-      });
-    },
+    // «Нова категорія» of a group adds its row at once (FR 22).
+    onCreated: () => void refresh(),
   });
-  const averages = new Map(data.wizard.fromSpending.incomes.map((i) => [i.categoryId, i.average]));
-  const names = new Map(incomeCategories(tree).map((c) => [c.id, c.name]));
-  const free = incomeCategories(tree).filter((c) => !incomes.some((r) => r.id === c.id));
-  const total = incomes.reduce((sum, r) => (r.amount === null ? sum : sum.plus(r.amount)), new Decimal("0"));
-  const confirmAdd = () => {
-    if (adding === null || adding.category === "" || addProblem) return;
-    onIncomes([...incomes, { id: adding.category, amount: adding.amount }]);
-    setAdding(null);
-    setAddProblem(false);
-  };
-  const cancelAdd = () => {
-    setAdding(null);
-    setAddProblem(false);
-  };
-  const NEW_INCOME = "__new";
   return (
     <section aria-labelledby="bud-wiz-h" className="bud-wiz-step" onBlur={keepErrorClearOfBar}>
       <h2 id="bud-wiz-h" className="ws-text-heading-2">
@@ -852,119 +1110,18 @@ function LimitsStep({
           : t("planning.budget.wizard.limits.zero")}
       </p>
       {spending ? <OutdatedBase wizard={data.wizard} /> : null}
-      <div className="bud-wiz-income">
-        <div className="bud-wiz-income-head">
-          <h3 className="ws-text-heading-3">{t("planning.budget.wizard.income.title")}</h3>
-          <p className="bud-wiz-income-sum">
-            <span className="ws-muted">{t("planning.budget.wizard.income.sum")}</span>{" "}
-            <strong>{money({ amount: total.toFixed(), currency: data.currency })}</strong>
-          </p>
-        </div>
-        {spending && data.wizard.fromSpending.incomeIrregular ? (
-          <p className="ws-muted">{t("planning.budget.wizard.limits.income.irregular")}</p>
-        ) : null}
-        {/* FR 21 (owner, 2026-11-26): the row to add is the first of the list, above the categories. */}
-        {adding !== null ? (
-          <div className="bud-wiz-income-add">
-            <Select
-              label={t("planning.budget.wizard.income.category")}
-              value={adding.category}
-              onChange={(v) => {
-                if (v === NEW_INCOME) {
-                  creating.current = "income";
-                  actions.addIncome();
-                } else setAdding({ ...adding, category: v });
-              }}
-              options={[
-                ...free.map((c) => ({ value: c.id, label: c.name })),
-                { value: NEW_INCOME, label: t("planning.budget.wizard.income.new") },
-              ]}
-            />
-            <AmountField
-              label={t("planning.budget.wizard.income.col.plan")}
-              currency={data.currency}
-              value={adding.amount}
-              onChange={(v, problem) => {
-                setAddProblem(problem !== null);
-                if (problem === null) setAdding({ ...adding, amount: v });
-              }}
-            />
-            <IconButton
-              icon="check"
-              label={t("planning.budget.wizard.income.confirm")}
-              onClick={confirmAdd}
-            />
-            <IconButton icon="close" label={t("planning.budget.wizard.cancel")} onClick={cancelAdd} />
-          </div>
-        ) : (
-          <div className="bud-wiz-income-new">
-            <Button
-              variant="secondary"
-              onClick={() => setAdding({ category: "", amount: null })}
-              label={t("planning.budget.wizard.income.add")}
-            />
-            <span className="ws-muted">{t("planning.budget.wizard.income.add.hint")}</span>
-          </div>
-        )}
-        {incomes.length > 0 ? (
-          <table className="bud-wiz-table ws-sticky-head">
-            <thead>
-              <tr>
-                <th scope="col">{t("planning.budget.wizard.limits.col.category")}</th>
-                {spending ? <th scope="col">{t("planning.budget.wizard.limits.col.average")}</th> : null}
-                <th scope="col">{t("planning.budget.wizard.income.col.plan")}</th>
-                <th scope="col">
-                  <span className="ws-visually-hidden">{t("planning.budget.wizard.income.remove")}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {incomes.map((r) => {
-                const name = names.get(r.id) ?? "";
-                const incomeCategory = tree.groups.flatMap((g) => g.categories).find((c) => c.id === r.id);
-                const average = averages.get(r.id);
-                return (
-                  <tr key={r.id}>
-                    <th scope="row" aria-label={name}>
-                      {incomeCategory ? (
-                        <NameButton name={name} onRename={() => actions.rename(incomeCategory)} />
-                      ) : (
-                        name
-                      )}
-                    </th>
-                    {spending ? <td className="bud-num">{average ? money(average) : "—"}</td> : null}
-                    <td>
-                      <AmountField
-                        label={t("planning.budget.wizard.income.of", { category: name })}
-                        labelHidden
-                        currency={data.currency}
-                        value={r.amount}
-                        onChange={(v, problem) => {
-                          onIncomeProblem(r.id, problem !== null);
-                          if (problem === null)
-                            onIncomes(incomes.map((x) => (x.id === r.id ? { ...x, amount: v } : x)));
-                        }}
-                      />
-                    </td>
-                    <td className="bud-menu">
-                      <span className="bud-row-actions">
-                        <IconButton
-                          icon="close"
-                          label={t("planning.budget.wizard.income.removeOf", { name })}
-                          onClick={() => {
-                            onIncomeProblem(r.id, false);
-                            onIncomes(incomes.filter((x) => x.id !== r.id));
-                          }}
-                        />
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        ) : null}
-      </div>
+      <IncomeBlock
+        wizard={data.wizard}
+        currency={data.currency}
+        tree={tree}
+        refresh={refresh}
+        spending={spending}
+        incomes={incomes}
+        onIncomes={onIncomes}
+        onIncomeProblem={onIncomeProblem}
+        onAdding={onAdding}
+        money={money}
+      />
       {/* BUD-02@PoC FR 26: the order of the groups changes in one place; one group has nothing to reorder. */}
       {groups.length > 1 ? (
         <div className="bud-wiz-order">
@@ -993,13 +1150,7 @@ function LimitsStep({
                 <NameButton name={g.name} onRename={() => actions.renameGroup(g.id, g.name)} />
               </th>
               <td className="bud-wiz-group-add">
-                <GroupAdd
-                  group={g.name}
-                  onAdd={() => {
-                    creating.current = "expense";
-                    actions.addTo(g.id);
-                  }}
-                />
+                <GroupAdd group={g.name} onAdd={() => actions.addTo(g.id)} />
               </td>
             </tr>
             {g.categories.map((c) => {

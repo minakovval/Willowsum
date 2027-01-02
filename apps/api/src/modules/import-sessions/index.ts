@@ -1,4 +1,5 @@
 // Public interface of the import-sessions module (ARC-01 FR 2). Other modules import only this file.
+import { shortFileName } from "@willowsum/domain-kernel";
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { eraseHouseholdImports } from "./adapters/db/erasure.ts";
 import { defineModule } from "../../platform/modules/define.ts";
@@ -169,9 +170,13 @@ export function createHistoryDerivationRows(options: {
   };
 }
 
-/** FIN-03@main-flows FR 5: whether a batch (any kind, not being deleted) is one of the space's. */
+/**
+ * FIN-03@main-flows FR 5: whether a batch (any kind, not being deleted) is one of the space's, and the names of the
+ * space's batch files (by batch file id; a file of another space or of a batch being deleted is not in the answer).
+ */
 export function createImportBatchDirectory(db: ModuleDatabase): {
   known(householdId: string, batchId: string): Promise<boolean>;
+  fileNames(householdId: string, fileIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
 } {
   return {
     known: (householdId, batchId) =>
@@ -181,6 +186,16 @@ export function createImportBatchDirectory(db: ModuleDatabase): {
           [householdId, batchId],
         );
         return rows.length > 0;
+      }),
+    fileNames: (householdId, fileIds) =>
+      db.inHousehold(householdId, async (q) => {
+        const { rows } = await q.query<{ id: string; file_name: string }>(
+          `SELECT f.id, f.file_name FROM batch_files f
+             JOIN batches b ON b.household_id = f.household_id AND b.id = f.batch_id
+            WHERE f.household_id = $1 AND f.id = ANY($2::uuid[]) AND b.deleting_at IS NULL`,
+          [householdId, fileIds],
+        );
+        return new Map(rows.map((r) => [r.id, shortFileName(r.file_name)]));
       }),
   };
 }
@@ -409,15 +424,14 @@ export function createImportSessionsApplyRecovery(options: {
             ...(options.cleanup
               ? {
                   balances: (actorId: string) => ({
-                    setOpeningBalance: ({
-                      accountId,
-                      ...balance
-                    }: {
-                      accountId: string;
-                      amount: string;
-                      currency: string;
-                    }) =>
-                      options.cleanup!.accounts.setOpeningBalance(householdId, actorId, accountId, balance),
+                    setOpeningBalance: ({ accountId, ...balance }, said) =>
+                      options.cleanup!.accounts.setOpeningBalance(
+                        householdId,
+                        actorId,
+                        accountId,
+                        balance,
+                        said,
+                      ),
                     openingBalanceOf: (accountId: string, currency: string) =>
                       options.cleanup!.accounts.openingBalanceOf(householdId, accountId, currency),
                     ...(options.cleanup!.accounts.balanceState

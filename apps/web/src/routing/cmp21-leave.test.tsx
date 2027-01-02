@@ -4,6 +4,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, problem, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
 import { forgetOrigins } from "./origin.ts";
 import { resetNavigationSession } from "./session.ts";
+import { methodStep } from "../planning/budget-wizard.testing.ts";
 
 /**
  * CMP-21@ds FR 6 (UX guide 9.7, 20.1; owner 2026-12-30): entered data never disappears without a question — on the
@@ -104,6 +105,7 @@ const ALLOCATION = {
     recurringOutsideLimits: eur("0.00"),
     unallocated: eur("2740.00"),
     debtMinimums: eur("0.00"),
+    goalContributions: eur("0.00"),
     difference: eur("2740.00"),
     kind: "surplus",
     amount: eur("2740.00"),
@@ -135,6 +137,8 @@ const HANDLERS: Record<string, Reply> = {
   "GET /v1/merchants": ok({ items: [] }),
   "GET /v1/categories": ok(TREE),
   "GET /v1/profile": ok(PROFILE),
+  "GET /v1/session": ok({ email: "a@example.test", name: "Тест" }),
+  "GET /v1/spaces": ok({ spaces: [{ id: "s-1", name: "Дім", current: true, role: "owner" }] }),
   "GET /v1/budget": ok({ budget: null }),
   "GET /v1/budget/wizard": ok(WIZARD),
   "GET /v1/budget/accounts": ok({
@@ -415,7 +419,7 @@ describe("CMP-21@ds FR 6: «Нова транзакція»", () => {
 describe("CMP-21@ds FR 6: the budget wizard", () => {
   const FORM = "#/planning/budget/new";
   const next = () => act(async () => void fireEvent.click(screen.getByRole("button", { name: /Далі/ })));
-  const ready = () => screen.findByRole("heading", { name: "Як створити бюджет?" });
+  const ready = methodStep;
 
   it("CMP-21@ds AC11: opened and only walked through, it closes by the cross without a question", async () => {
     await open(FORM);
@@ -426,7 +430,7 @@ describe("CMP-21@ds FR 6: the budget wizard", () => {
     noQuestion();
   });
 
-  it("CMP-21@ds AC27: opened by its address, the cross has no origin and the fallback is asked about too", async () => {
+  it("BUD-02@PoC AC40: opened by its address with a changed choice, «Скасувати» asks nothing", async () => {
     await go(FORM);
     forgetOrigins();
     resetNavigationSession();
@@ -434,46 +438,33 @@ describe("CMP-21@ds FR 6: the budget wizard", () => {
     await ready();
     await act(async () => screen.getAllByRole("radio")[1]!.click());
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Скасувати" })));
-    const dialog = await question();
-    expect(hash()).toBe(FORM);
-    await press(dialog, "Не зберігати");
     await waitFor(() => expect(hash()).not.toBe(FORM));
+    noQuestion();
   });
 
-  it("CMP-21@ds AC26, AC31: another method chosen — the cross asks «Вийти без збереження?» and names the budget", async () => {
+  it("CMP-21@ds AC26, BUD-02@PoC AC40: another method chosen — the tab warns, the cross asks nothing", async () => {
     await open(FORM);
     await ready();
     await act(async () => screen.getAllByRole("radio")[1]!.click());
     expect(tabAsks()).toBe(true);
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Закрити" })));
-    const dialog = await question();
-    expect(dialog.textContent).toContain("Бюджет не збережено.");
-    expect(names(dialog)).toEqual(TWO);
-    await press(dialog, "Не зберігати");
     await at(START);
+    noQuestion();
     expect(tabAsks()).toBe(false);
   });
 
-  it("CMP-21@ds AC29: on the last step with limits changed, «Зберегти» creates the budget and leaves", async () => {
-    const api = await open(FORM, {
-      "POST /v1/budget": { status: 201, body: { id: "b1" } },
-      "POST /v1/budget/allocation": ok(ALLOCATION),
-    });
+  it("BUD-02@PoC AC40: on the last step with limits changed, a link leaves at once and creates nothing", async () => {
+    const api = await open(FORM, { "POST /v1/budget/allocation": ok(ALLOCATION) });
     await ready();
     await next();
     await next();
     await type(await textbox(/Продукти/), "500");
     await next();
     await screen.findByRole("heading", { name: "Розподіл профіциту" });
-    const create = screen.getByRole("button", { name: "Створити бюджет" });
-    await waitFor(() => expect(create.getAttribute("aria-disabled")).not.toBe("true"));
     await leaveTo(START);
-    const dialog = await question();
-    expect(names(dialog)).toEqual(BOTH);
-    await press(dialog, "Зберегти");
-    await waitFor(() => expect(hash()).not.toBe(FORM));
-    expect(api.calls.filter((c) => c.method === "POST" && c.path === "/v1/budget")).toHaveLength(1);
+    await at(START);
     noQuestion();
+    expect(api.calls.filter((c) => c.method === "POST" && c.path === "/v1/budget")).toHaveLength(0);
   });
 });
 
