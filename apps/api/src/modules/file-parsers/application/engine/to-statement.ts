@@ -373,10 +373,6 @@ export function statementOfEngine(
           closing,
           currency,
           ...(offered !== null && { closingOfRows: offered }),
-          // The engine's equation leaves the «в обробці» rows out, so no closing balance of it holds them.
-          ...(events.some(({ bankStatus, legs }) => bankStatus === "processing" && legs.length > 0) && {
-            pendingRows: "outside" as const,
-          }),
           ...(closing === null &&
             !old.checks.bounds?.balanceUnclear &&
             operations.every(({ balance }) => balance === null) && { noBalances: true as const }),

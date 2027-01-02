@@ -20,10 +20,8 @@ export interface FinishPlan {
   readonly system: string;
   /** The balance choices the server made where nothing was asked. */
   readonly chosen: readonly { readonly fileId: string; readonly choice: "update" | "keep" }[];
-  /** The files the server took a made account's balance for today from (with «в обробці» rows it is not their closing). */
+  /** The files the server took a made account's balance for today from. */
   readonly given?: readonly string[];
-  /** By file: the date of its last row written, which may be later than the statement's end («в обробці» rows). */
-  readonly rowsTo?: Readonly<Record<string, string>>;
 }
 
 /** Counts by outcome (duplicate-matching `ROW_OUTCOMES`, `outcomeCounts`) and the apply step's own counts. */

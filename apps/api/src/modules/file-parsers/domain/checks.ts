@@ -54,11 +54,6 @@ export interface StatementBounds {
   readonly closingOfRows?: string;
   /** IMP-08@main-flows FR 8: the engine read no balance beside any row and no closing one; absent — not told. */
   readonly noBalances?: true;
-  /**
-   * IMP-08@main-flows FR 8: the file has a «в обробці» row with an amount. «in-closing» — the file's own equation shows
-   * that `closing` holds such rows; «outside» — nothing shows it. Absent — no such row, or recorded before the mark.
-   */
-  readonly pendingRows?: "in-closing" | "outside";
   /** ENG-07@engine FR 12: `closing` is the figure the person typed: no evidence for another file. */
   readonly closingEntered?: true;
   /**
@@ -506,12 +501,6 @@ export function checkControls(figures: DeclaredFigures, statement: StatementEven
     ? ops.reduce((a, e) => (e.date! >= end ? a.minus(e.legs[0]!.amount) : a), closing)
     : null;
   const start = period?.from ?? span?.from ?? null;
-  // The equation adds the «в обробці» rows, so a verified one shows that the closing balance holds them.
-  const pendingRows = ops.some((e) => e.bankStatus === "processing")
-    ? status("balance-equation") === "verified"
-      ? ("in-closing" as const)
-      : ("outside" as const)
-    : undefined;
   // Kept only up to DAY_AMOUNTS_MAX operations a day: the worker's answer is bounded; more — not known.
   const amountsOf = (on: readonly StatementEvent[]) => {
     return beforeLastDay === null || on.length > DAY_AMOUNTS_MAX
@@ -533,7 +522,6 @@ export function checkControls(figures: DeclaredFigures, statement: StatementEven
       opening: opening && fmt(opening),
       closing: closing && fmt(closing),
       currency,
-      ...(pendingRows && { pendingRows }),
     },
     chainRows: new Set([...(chain?.confirmed ?? []), ...series.flatMap((x) => [...x.chain.confirmed])]),
     totalsVerified: status("debit-total") === "verified" && status("credit-total") === "verified",

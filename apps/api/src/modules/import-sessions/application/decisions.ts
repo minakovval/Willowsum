@@ -792,7 +792,7 @@ async function releaseFromHead(
 
 /**
  * What the row of these files offers (`joinRows`): the figure of the file which ends latest, in the head's currency; of
- * several files only a printed closing balance, and none where another of them has «в обробці» rows.
+ * several files only a printed closing balance.
  */
 function rowOffer(files: readonly FileReview[], headId: string, decisions: readonly Decided[]) {
   const end = ({ checks: { bounds } }: FileReview) => (bounds.start && bounds.end) || "";
@@ -800,11 +800,7 @@ function rowOffer(files: readonly FileReview[], headId: string, decisions: reado
   const offer = [...files]
     .sort((a, b) => Number(b.batchFileId === headId) - Number(a.batchFileId === headId))
     .filter((f) => end(f) === last && (files.length === 1 || f.checks.bounds.closing !== null))
-    .map((f) =>
-      files.some((other) => other !== f && other.checks.bounds.pendingRows)
-        ? null
-        : suggestedBalanceOf(f, decisions),
-    )
+    .map((f) => suggestedBalanceOf(f, decisions))
     .find((x) => x !== null);
   const choice = decisions.find((d) => d.slot === `account-currency:${headId}:${OWN_ACCOUNT}`)?.decision;
   const only = choice?.kind === "account-currency" ? choice.currency : null;
