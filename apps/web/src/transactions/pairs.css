@@ -363,9 +363,9 @@
   gap: var(--ws-space-2) var(--ws-space-3);
 }
 
-/* «Вибрати всі» stands over the checkboxes of the rows: the cell's padding. */
+/* «Вибрати всі» stands over the checkboxes of the rows: the card's line and the cell's padding. */
 .pairs-select > :first-child {
-  margin-inline-start: var(--ws-space-3);
+  margin-inline-start: calc(var(--ws-card-line) + var(--ws-space-3));
 }
 
 .pairs-selection {
