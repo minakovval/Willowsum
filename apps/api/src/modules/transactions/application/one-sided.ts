@@ -5,6 +5,7 @@ import {
   oneSidedIssues,
   type FieldIssue,
 } from "../domain/index.ts";
+import { mayReturnToQueue } from "../domain/release.ts";
 import { transactionAuditValues, type TransactionHandOff } from "./hand-off.ts";
 import type { Caller, TransactionsDeps, TransactionsTx } from "./transactions.ts";
 import { anyClosed, type InTransactions, type TransferResult } from "./transfers.ts";
@@ -24,8 +25,10 @@ export async function writeOneSided(
   householdId: string,
   current: StoredTransaction,
   next: StoredTransaction["oneSided"],
+  /** The row to write the state on when it differs from `current` in more (the audit entry shows it all). */
+  changed: StoredTransaction = current,
 ): Promise<{ row: StoredTransaction; handOff: TransactionHandOff }> {
-  const row = await tx.update(householdId, { ...current, oneSided: next, version: current.version + 1 });
+  const row = await tx.update(householdId, { ...changed, oneSided: next, version: current.version + 1 });
   const handOff: TransactionHandOff = {
     transactionId: row.id,
     actorAccountId,
@@ -69,13 +72,24 @@ export async function decideOneSided(
 }
 
 /**
+ * BUD-12@PoC FR 17 (#3025): whether `row`, for which `domain/release.ts` `mayReturnToQueue` holds, left «До розбору» by
+ * itself and no person has set its category since. Asked with no transaction open: the answer comes from other modules'
+ * pools, and module categorization waits for this one's inside its own transaction.
+ */
+export type ReleasedBySystem = (householdId: string, row: StoredTransaction) => Promise<boolean>;
+
+/**
  * The system's flag «односторонній переказ» on each of `items` (FR 14, FR 15) that is still free (posted, shown, not
  * split, not merged, in no transfer) and never had a state — a dismissed one never again; the others are skipped. Each
  * in its own transactions transaction, so one refusal never undoes the others. The audit entry is the caller's (the
  * user whose import or search ran it; null — the system's: a category rule on a new transaction, BUD-21 FR 16). The flagged ids, with the hand-offs to run once committed.
+ *
+ * BUD-12@PoC FR 17 (#3025): the release from «До розбору» may run before this flag; a row it took out goes back, in the
+ * same write, so the entry of the flag shows it. Transfers stay in the queue.
  */
 export async function flagOneSided(
   inTransactions: InTransactions,
+  releasedBySystem: ReleasedBySystem,
   caller: { readonly householdId: string; readonly accountId: string | null },
   items: readonly {
     readonly transactionId: string;
@@ -88,16 +102,28 @@ export async function flagOneSided(
   const flagged: string[] = [];
   const handOffs: TransactionHandOff[] = [];
   for (const item of items) {
-    const done = await inTransactions(async (tx) => {
-      const current = await tx.lock(householdId, item.transactionId);
-      if (!current || oneSidedIssues(current).length > 0) return null;
-      const next = item.mark
-        ? autoMarkedOneSided(current.oneSided, item.evidence)
-        : flaggedOneSided(current.oneSided, item.evidence);
-      if (next === null) return null;
-      return writeOneSided(tx, caller.accountId, householdId, current, next);
-    });
-    if (done) {
+    // One transaction; a second one when the row may go back: the first writes nothing, the release is asked about with
+    // the row let go, and the row is locked and judged again. The answer is of version 2, the only one that may go back.
+    let released: boolean | undefined;
+    const flagLocked = () =>
+      inTransactions(async (tx) => {
+        const current = await tx.lock(householdId, item.transactionId);
+        if (!current || oneSidedIssues(current).length > 0) return null;
+        const next = item.mark
+          ? autoMarkedOneSided(current.oneSided, item.evidence)
+          : flaggedOneSided(current.oneSided, item.evidence);
+        if (next === null) return null;
+        const mayReturn = mayReturnToQueue(current);
+        if (mayReturn && released === undefined) return { ask: current };
+        const row: StoredTransaction = mayReturn && released ? { ...current, review: "queued" } : current;
+        return writeOneSided(tx, caller.accountId, householdId, current, next, row);
+      });
+    let done = await flagLocked();
+    if (done && "ask" in done) {
+      released = await releasedBySystem(householdId, done.ask);
+      done = await flagLocked();
+    }
+    if (done && !("ask" in done)) {
       flagged.push(done.row.id);
       handOffs.push(done.handOff);
     }

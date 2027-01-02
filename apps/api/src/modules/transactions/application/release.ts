@@ -51,6 +51,8 @@ export interface ReleaseDeps {
   readonly convert: (amounts: readonly DatedExpense[]) => Promise<readonly (Money | null)[]>;
   /** The transactions that pay a charge of a confirmed regular payment. */
   readonly regularPaid: (householdId: string) => Promise<ReadonlySet<string>>;
+  /** Of `ids`, those that may be a side of a proposed transfer (any candidate pair); one that cannot be told counts. */
+  readonly possibleSides: (householdId: string, ids: readonly string[]) => Promise<ReadonlySet<string>>;
   /** Of `ids`, the sides of the transfers proposed and not yet confirmed; one that cannot be told counts as a side. */
   readonly proposedSides: (householdId: string, ids: readonly string[]) => Promise<ReadonlySet<string>>;
 }
@@ -59,7 +61,7 @@ const daysBefore = (date: string, days: number): string =>
   new Date(Date.parse(`${date}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
 
 /**
- * The candidates that may go as far as the money says: no side of a proposed transfer, and not large (and there is a
+ * The candidates that may go as far as the money says: no possible side of a transfer, and not large (and there is a
  * usual one) or a regular payment's charge.
  */
 async function affordable(
@@ -67,16 +69,23 @@ async function affordable(
   householdId: string,
   candidates: readonly CandidateRow[],
 ): Promise<readonly CandidateRow[]> {
+  // Careful with a row that may leave: any candidate pair keeps it (asked about its few ids alone).
+  const possible = await deps.possibleSides(
+    householdId,
+    candidates.map((row) => row.id),
+  );
+  const free = candidates.filter((row) => !possible.has(row.id));
+  if (free.length === 0) return [];
   const today = await deps.today(householdId);
   const inWindow = await deps.read(householdId, (reads) =>
     reads.expenses(householdId, daysBefore(today, USUAL_WINDOW_DAYS - 1), today),
   );
-  // An unconfirmed transfer is no expense to compare with. A capped read answers every id: nothing leaves then.
-  const proposed = await deps.proposedSides(householdId, [
-    ...new Set([...inWindow, ...candidates].map((row) => row.id)),
-  ]);
+  // A proposed transfer is no expense to compare with; one that only looks like a pair of it still is (#3026).
+  const proposed = await deps.proposedSides(
+    householdId,
+    inWindow.map((row) => row.id),
+  );
   const sample = inWindow.filter((row) => !proposed.has(row.id));
-  const free = candidates.filter((row) => !proposed.has(row.id));
   const converted = await deps.convert([...sample, ...free]);
   const size = (value: Money): Decimal => value.amount.abs();
   const usual: UsualExpense | null = usualExpense(

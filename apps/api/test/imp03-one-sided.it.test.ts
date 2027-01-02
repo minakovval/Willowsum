@@ -215,11 +215,12 @@ beforeAll(async () => {
         createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
       ).numbers(h),
     flag: (h, actor, items) =>
-      createOneSidedFlagging(db.databases.for("transactions"), { accounts, ledger, audit }).flag(
-        h,
-        actor,
-        items,
-      ),
+      createOneSidedFlagging(db.databases.for("transactions"), {
+        accounts,
+        ledger,
+        audit,
+        categorizedByHand: async () => new Set<string>(),
+      }).flag(h, actor, items),
     today: async () => TODAY,
   };
   const cardPayments = createCardPaymentTransfers({

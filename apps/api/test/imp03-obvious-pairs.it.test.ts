@@ -235,11 +235,12 @@ function serverOver(databases: RealModulesDatabase["databases"]) {
       actor: string,
       items: Parameters<ReturnType<typeof createOneSidedFlagging>["flag"]>[2],
     ) =>
-      createOneSidedFlagging(databases.for("transactions"), { accounts, ledger, audit }).flag(
-        h,
-        actor,
-        items,
-      ),
+      createOneSidedFlagging(databases.for("transactions"), {
+        accounts,
+        ledger,
+        audit,
+        categorizedByHand: async () => new Set<string>(),
+      }).flag(h, actor, items),
     today: async () => "2026-11-20",
   };
   const serverObvious = createObviousPairs(ports);
@@ -281,7 +282,11 @@ function serverOver(databases: RealModulesDatabase["databases"]) {
       holds: {
         audit,
         sides: candidates,
-        settlement: createHoldSettlement(databases.for("transactions"), { accounts, ledger, audit }),
+        settlement: createHoldSettlement(databases.for("transactions"), {
+          accounts,
+          ledger,
+          audit,
+        }),
       },
       obvious: serverObvious,
       totals: (amounts) =>

@@ -295,6 +295,8 @@ FIN-03@poc (issue #438 — серверна частина S-048, крок 2): �
   задача нічого не змінює).
 - `createTransactionCategories(db)` також дає `TransactionCategorizing.queued(householdId, ids)` (IMP-08@main-flows п. 14;
   лише читання): які з `ids` мають задачу `categorization.transaction-created` у стані `queued` чи `running`.
+- `createTransactionCategories(db)` також дає `TransactionsCategorizedByHand.categorizedByHand(householdId, ids)`
+  (BUD-12@poc п. 17, #3025; лише читання): яким з `ids` категорію поставила людина.
 - `createCategoryTransactions(db)` → `CategoryTransactions` модуля transactions (FIN-03@poc п. 22 «Категорії»; BUD-01@poc
   AC 20, BUD-02@poc AC 19 «Показати транзакції»): `withCategories(householdId, categoryIds, limit)` — транзакції простору з
   власною категорією з `categoryIds` (точно ці категорії), не більше `limit`, за індексом `transaction_categories_category`.

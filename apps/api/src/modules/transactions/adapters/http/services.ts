@@ -241,6 +241,26 @@ export function transactionsServices(ctx: ProtectedContext): TransactionsService
 }
 
 /**
+ * BUD-12 (#3025): whether the space's log has the system taking the transaction's review state `queued` away — what
+ * only the release from «До розбору» does.
+ */
+export async function releaseAudited(
+  audit: Pick<AuditLog, "entriesFor">,
+  householdId: string,
+  transactionId: string,
+): Promise<boolean> {
+  const entries = await audit.entriesFor(householdId, {
+    type: "transactions.transaction",
+    id: transactionId,
+  });
+  return entries.some(
+    (e) =>
+      e.actorKind === "system" &&
+      e.changes.some((c) => c.field === "review" && c.before === "queued" && c.after === null),
+  );
+}
+
+/**
  * The transaction's entries in the space's own log (FIN-03 FR 20, П-10), written by the hand-off (ARC-04) with its key:
  * the values come from the hand-off with the counterparty and the description masked already (application/hand-off.ts
  * `transactionAuditValues`); the log masks them again (`sensitive`). Also the worker's (src/wiring.ts).

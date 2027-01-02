@@ -126,6 +126,7 @@ function world(rows: StoredTransaction[], over: Partial<ReleaseDeps> = {}) {
       );
     },
     regularPaid: async () => new Set<string>(),
+    possibleSides: async () => new Set<string>(),
     proposedSides: async () => new Set<string>(),
     ...over,
   };
@@ -147,7 +148,8 @@ describe("BUD-12@PoC: taking rows out of the queue", () => {
 
   it("BUD-12@PoC AC16: a side of a proposed transfer stays; the sample and the rates are read once a call", async () => {
     const rows = Array.from({ length: 25 }, (_, i) => row({ id: ID(i + 1) }));
-    const { release, counts } = world(rows, { proposedSides: async () => new Set([ID(1)]) });
+    const sides = async () => new Set([ID(1)]);
+    const { release, counts } = world(rows, { possibleSides: sides, proposedSides: sides });
     const out = await release();
     expect(out.released).toHaveLength(24);
     expect(out.released).not.toContain(ID(1));

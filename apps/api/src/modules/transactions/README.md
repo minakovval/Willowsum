@@ -474,15 +474,18 @@ amountCurrency?, search?, exclude, limit })` (IMP-03@import п. 24, AC24; `adapt
 - `TransferCandidates.pairingTexts(householdId, ids)` (IMP-03 п. 15, BUD-01 п. 7, #731; лише читання) — тексти транзакцій
   `ids` простору (контрагент; опис з описом банку) для перевірки transfer-matching, чи зарахування картки читається як
   погашення. Id поза простором немає у відповіді.
-- `createOneSidedFlagging(db, { accounts, ledger, audit })` → `OneSidedFlagging.flag(householdId, actorAccountId, items)`
+- `createOneSidedFlagging(db, { accounts, ledger, audit, categorizedByHand })` → `OneSidedFlagging.flag(householdId, actorAccountId, items)`
   (IMP-03 п. 14, 15) — позначка системи «односторонній переказ» з доказами кожній із `items`, що ще вільна і ніколи не мала
   стану («Це не переказ» — ніколи знову): версія рядка, передача й аудит від імені `actorAccountId` (null — системи:
   правило «категорія „Переказ“» модуля categorization на новій транзакції, доказ `category-rule`, BUD-21@poc п. 16).
-  Повертає кількість.
-- `createReviewRelease(db, { today, convert, regularPaid, proposedSides, duplicateWindowDays })` →
+  Повертає кількість. Рядок, який система перед цим вивела з «До розбору» (BUD-12, #3025), повертається туди тим самим
+  записом: імпортований, `review` порожній, версія 2, вихід записано передачею чи журналом аудиту, і людина не ставила
+  категорію вручну (`categorizedByHand`, модуль categorization).
+- `createReviewRelease(db, { today, convert, regularPaid, possibleSides, proposedSides, duplicateWindowDays })` →
   `ReviewRelease.release(householdId, ids, stillDecided)` (BUD-12, власник 2027-01-01): які з `ids` виходять з «До
   розбору» без людини — черговані проведені витрати без переказу, «Можливого дубля», конфлікту з банком і зміни людини,
-  не «велика витрата» (`domain/release.ts`; у звичайну непідтверджені перекази не входять) чи списання регулярного
+  не «велика витрата» (`domain/release.ts`; `possibleSides` — які з `ids` можуть бути стороною переказу, такі
+  лишаються; `proposedSides` — запропоновані пари, лише вони не входять у звичайну) чи списання регулярного
   платежу. `stillDecided` — чия категорія досі та
   надійна (module categorization). `review` стає порожнім (не `confirmed`), версія й аудит — через передачу системи.
 - `createTransferMarking(db, { accounts, ledger, audit, newId, rates })` → `TransferMarking.mark(householdId,

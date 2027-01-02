@@ -59,3 +59,23 @@ export function lockedReleaseReads(q: ModuleQueryRunner, duplicateWindowDays: nu
     },
   };
 }
+
+/**
+ * BUD-12 (#3025): whether the module's own jobs still hold the release of the row that is now at `version`: the
+ * hand-off of the system's change that took its review state away. It is written with the release and kept for days;
+ * the audit entry it writes is kept for good.
+ */
+export async function releaseJobExists(
+  q: ModuleQueryRunner,
+  householdId: string,
+  id: string,
+  version: number,
+): Promise<boolean> {
+  const { rows } = await q.query(
+    `SELECT 1 FROM jobs
+      WHERE household_id = $1 AND name = $2 AND dedupe_key = $3 AND payload->>'actorAccountId' IS NULL
+        AND payload->'audit' @> '[{"field": "review", "before": "queued", "after": null}]'::jsonb`,
+    [householdId, HAND_OFF_JOB.name, `update:${id}:${version}`],
+  );
+  return rows.length > 0;
+}

@@ -233,11 +233,12 @@ beforeAll(async () => {
           full,
         })),
     flag: async (h, actor, items) => {
-      return createOneSidedFlagging(db.databases.for("transactions"), { accounts, ledger, audit }).flag(
-        h,
-        actor,
-        items,
-      );
+      return createOneSidedFlagging(db.databases.for("transactions"), {
+        accounts,
+        ledger,
+        audit,
+        categorizedByHand: async () => new Set<string>(),
+      }).flag(h, actor, items);
     },
     today: async () => "2026-10-20",
   };

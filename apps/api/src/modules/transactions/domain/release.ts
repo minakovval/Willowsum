@@ -71,3 +71,12 @@ export function mayLeaveQueue(row: QueuedRow): boolean {
     (row.manualFields ?? []).length === 0
   );
 }
+
+/**
+ * #3025: whether a row the system now calls a transfer may go back into «До розбору», as far as the row says: imported,
+ * never confirmed, and nothing has changed it since it left — a release takes only a row of version 1, so it is at
+ * version 2. That it did leave by a release (a row of a table was never in the queue), and that no person set its
+ * category since (which does not change the row), the caller asks.
+ */
+export const mayReturnToQueue = (row: Pick<QueuedRow, "review" | "version"> & { readonly source: string }) =>
+  row.source === "imported" && row.review === null && row.version === 2;
