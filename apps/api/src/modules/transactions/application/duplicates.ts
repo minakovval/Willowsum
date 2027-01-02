@@ -220,7 +220,8 @@ export async function unmergeDuplicate(
     }
     // The duplicates' own accounts too: the one that stays may have moved to another account since the merge.
     if (await anyClosed(deps, tx, householdId, [kept, ...duplicates])) return { kind: "closed" };
-    const stillMerged = (await mergedRows(tx, householdId, keptId)).filter((m) => !named.includes(m.id));
+    const given = new Set(duplicates.map((d) => d.id));
+    const stillMerged = (await mergedRows(tx, householdId, keptId)).filter((m) => !given.has(m.id));
     const handOffs: TransactionHandOff[] = [];
     let result = kept;
     for (const duplicate of duplicates) {
@@ -373,8 +374,9 @@ function carriedOver(
       if (fields.has(field) || !gave(kept, other, field) || !sameValue(kept, pending, field)) continue;
       if (isText(field) && !personTexts(pending).includes(field)) continue;
       fields.add(field);
-      if (field === "counterparty") counterparty = other.mergeCarried!.counterparty;
-      if (field === "description") description = other.mergeCarried!.description;
+      const bank = other.mergeCarried!.completed ?? other.mergeCarried!;
+      if (field === "counterparty") counterparty = bank.counterparty;
+      if (field === "description") description = bank.description;
     }
     for (const t of pending.tagIds) if (gaveTag(kept, other, t)) tagIds.add(t);
   }
@@ -393,6 +395,7 @@ function withoutPendingValues(
   stillMerged: readonly StoredTransaction[],
 ): StoredTransaction {
   const carried = pending.mergeCarried!;
+  const bank = carried.completed ?? carried;
   const back = new Set(
     carried.fields.filter(
       (f) =>
@@ -408,8 +411,8 @@ function withoutPendingValues(
   if (back.size === 0 && tagIds.length === kept.tagIds.length) return kept;
   return {
     ...kept,
-    counterparty: back.has("counterparty") ? carried.counterparty : kept.counterparty,
-    description: back.has("description") ? carried.description : kept.description,
+    counterparty: back.has("counterparty") ? bank.counterparty : kept.counterparty,
+    description: back.has("description") ? bank.description : kept.description,
     note: back.has("note") ? null : kept.note,
     oneOff: back.has("oneOff") ? false : kept.oneOff,
     split: back.has("split") ? null : kept.split,

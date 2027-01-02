@@ -984,7 +984,7 @@ export async function writeImport(
         if (!duplicate || duplicate.mergedInto !== replaced!.id) continue;
         const after = await tx.update(householdId, {
           ...duplicate,
-          ...movedCarried(duplicate, replaced!.id, row.id),
+          ...movedCarried(duplicate, replaced!.id, row.id, { counterparty, description: bankDescription }),
           mergedInto: row.id,
           version: duplicate.version + 1,
         });

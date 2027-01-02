@@ -100,11 +100,18 @@ export interface MergeCarried {
   /** The bank's own texts the carried ones replaced. */
   readonly counterparty: string | null;
   readonly description: string | null;
+  /** The bank's texts of the completed row `into` has moved to (FIN-03@accounts FR 44): these are its own, not those above. */
+  readonly completed?:
+    { readonly counterparty: string | null; readonly description: string | null } | undefined;
 }
 
 /** The record of `t` when the row it is merged into, `from`, gives its place to `to` (FIN-03@accounts FR 44) or back. */
-export const movedCarried = (t: StoredTransaction, from: string, to: string) =>
-  t.mergeCarried?.into === from ? { mergeCarried: { ...t.mergeCarried, into: to } } : {};
+export const movedCarried = (
+  t: StoredTransaction,
+  from: string,
+  to: string,
+  completed?: MergeCarried["completed"],
+) => (t.mergeCarried?.into === from ? { mergeCarried: { ...t.mergeCarried, into: to, completed } } : {});
 
 /** IMP-04@main-flows FR 6: an imported transaction from the user's table alone — a statement row is merged into it. */
 export const isTableOnly = (t: Pick<StoredTransaction, "source" | "sheetFingerprint" | "statementSource">) =>

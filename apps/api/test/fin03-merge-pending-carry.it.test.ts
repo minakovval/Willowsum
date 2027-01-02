@@ -958,6 +958,21 @@ describe("FIN-03@poc FR 24: «Об'єднати» of the bank's «Очікує»
     expect(await balance(space, a)).toBe("70");
   });
 
+  it("FIN-03@accounts FR 44: «Роз'єднати» of the completed row gives back its own bank texts, not the «в обробці» one's", async () => {
+    const { space, a, pending, posted: held } = await twoOfBank({ bankStatus: "processing" });
+    await ok(space, "PATCH", `/v1/transactions/${pending}`, {
+      counterparty: "Синтетична назва",
+      description: "синтетичний опис",
+    });
+    await mergeInto(space, held, pending);
+    const own = { counterparty: "SYNTH CAFE DONE", description: "SYNTH CAFE DONE *0002" };
+    const done = await imported(space, a, "-30.00", "2026-10-12", own, {
+      replaces: { transactionId: held, amount: Money.of("-30.00", "EUR") },
+    });
+    await giveBack(space, done);
+    expect(await get(space, done)).toMatchObject(own);
+  });
+
   it("FIN-03@accounts FR 44: the completed row rolled back — the «в обробці» one gives back what was carried to it", async () => {
     const { space, a, pending, posted: held } = await twoOfBank({ bankStatus: "processing" });
     await ok(space, "PATCH", `/v1/transactions/${pending}/attributes`, { note: "синтетична нотатка" });
@@ -979,5 +994,23 @@ describe("FIN-03@poc FR 24: «Об'єднати» of the bank's «Очікує»
     await rollbackOf(space, a, pending);
     expect(await get(space, posted)).toMatchObject({ hidden: false, note: "синтетична нотатка" });
     expect(await balance(space, a)).toBe("70");
+  });
+
+  it("FIN-03@poc EC3: «Роз'єднати» by the pending one's id in capital letters takes the carried values off", async () => {
+    const { space, pending, posted } = await twoOfBank();
+    await split(space, pending);
+    await ok(space, "PATCH", `/v1/transactions/${pending}`, { counterparty: "Синтетична назва" });
+    await ok(space, "PATCH", `/v1/transactions/${pending}/attributes`, {
+      note: "синтетична нотатка",
+      tags: ["синтетичний-тег"],
+    });
+    await mergeInto(space, posted, pending);
+    await giveBack(space, pending.toUpperCase());
+    expect(await get(space, posted)).toMatchObject({
+      counterparty: "SYNTH CAFE",
+      note: null,
+      split: null,
+      tags: [],
+    });
   });
 });
