@@ -1,8 +1,11 @@
+import type { z } from "zod";
 import type { HouseholdQueryRunner, ModuleDatabase } from "../../../../platform/db/module-db.ts";
 import {
   defineJobHandler,
+  enqueueJob,
   postgresJobStore,
   requeueDeadJobs,
+  type JobContext,
   type WorkerQueue,
 } from "../../../../platform/queue/index.ts";
 import {
@@ -16,11 +19,13 @@ import {
   derivationJob,
   flagsOnly,
   moveRulesToCategory,
+  reliableCategory,
   runPart,
   RUN_PART_SIZE,
   type CategoryAudit,
   type CategoryFactsPort,
   type DerivationDeps,
+  type ReviewReleasePort,
   type RuleDeps,
   type RulesAuditLog,
   type TransactionHoldPort,
@@ -37,6 +42,7 @@ import {
   IMPORT_MERGED_JOB,
   IMPORT_UNMERGED_JOB,
   RULE_RUN_PART_JOB,
+  REVIEW_RELEASE_JOB,
   TRANSACTION_CREATED_JOB,
 } from "./job.ts";
 
@@ -45,6 +51,7 @@ const JOBS = [
   HAND_OFF_JOB,
   CATEGORY_MERGED_JOB,
   TRANSACTION_CREATED_JOB,
+  REVIEW_RELEASE_JOB,
   IMPORT_MERGED_JOB,
   IMPORT_UNMERGED_JOB,
   AUDIT_JOB,
@@ -156,7 +163,28 @@ export function categorizationWorkerQueue(
   derivations?: DerivationDeps,
   /** #674: module transactions' hold — a carry after the bank's row was rolled back writes nothing (`carryUnlessRolledBack`). */
   transactions?: Pick<TransactionHoldPort, "holding">,
+  /** BUD-12: module transactions' release from «До розбору»; without it every imported row waits there. */
+  review?: ReviewReleasePort,
 ): WorkerQueue {
+  /** One call for a whole batch: module transactions reads what the rows share once. */
+  const release = async (
+    jobs: readonly JobContext<z.infer<typeof REVIEW_RELEASE_JOB.schema>>[],
+    q: HouseholdQueryRunner,
+  ): Promise<void> => {
+    if (!review) throw new Error("categorization: no review release port wired");
+    const householdId = jobs[0]!.householdId;
+    const decided = new Map(jobs.map((job) => [job.payload.transactionId, job.payload]));
+    await review.release(householdId, [...decided.keys()], async (ids) => {
+      const now = await categorizationTx(q).read(householdId, ids);
+      return new Set(
+        ids.filter((id) => {
+          const was = decided.get(id);
+          const is = now.get(id);
+          return !!was && is?.categoryId === was.categoryId && is.version === was.version;
+        }),
+      );
+    });
+  };
   return {
     // The heavy history derivation works in transactions of its own and holds nothing in the job's: no row lock, so the
     // erasure does not wait for its minutes.
@@ -210,7 +238,27 @@ export function categorizationWorkerQueue(
             if (imported === "conflict")
               throw new Error("categorization.transaction-created: version conflict");
           }
+          // BUD-12: a reliable category lets the row of an import leave «До розбору» — asked in a job of its own.
+          if (full && review) {
+            const { transactionId } = job.payload;
+            const decided = await reliableCategory(
+              categorizationTx(q),
+              rules.deps,
+              job.householdId,
+              transactionId,
+            );
+            if (decided)
+              await enqueueJob(q, REVIEW_RELEASE_JOB, `${transactionId}:${decided.version}`, {
+                transactionId,
+                ...decided,
+              });
+          }
         },
+      }),
+      defineJobHandler({
+        job: REVIEW_RELEASE_JOB,
+        run: (job, q) => release([job], q),
+        runMany: release,
       }),
       defineJobHandler({
         job: IMPORT_MERGED_JOB,

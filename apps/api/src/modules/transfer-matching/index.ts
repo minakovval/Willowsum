@@ -87,7 +87,16 @@ export function createTransferMatchingErasure(db: ModuleDatabase): TransferMatch
  */
 export interface TransferProposalSides {
   pendingSides(householdId: string, into?: ReadonlySet<string>): Promise<ReadonlySet<string>>;
+  /**
+   * BUD-12@PoC FR 17, AC16: of `ids`, those that may be a side of a proposed transfer — every scored candidate pair of
+   * theirs, however many newer pairs the space has (`pendingSides` looks at the newest `CANDIDATES_MAX`). A read that
+   * was not whole answers all of `ids`: nobody can tell, so the person is asked.
+   */
+  possibleSides(householdId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
 }
+
+/** The most candidate pairs one read of `possibleSides` looks at: pairs of two currencies are candidates at any amount. */
+const POSSIBLE_SIDES_MAX = 20_000;
 
 /** `deps` as for `createTransferMatchingServices`: the transactions module's candidate pairs and fx-rates' rates. */
 export function createTransferProposalSides(deps: ProposalDeps): TransferProposalSides {
@@ -96,6 +105,13 @@ export function createTransferProposalSides(deps: ProposalDeps): TransferProposa
       const { proposals } = await listProposals(deps, householdId);
       const asked = into ? proposals.filter((p) => into.has(p.inflow.accountId)) : proposals;
       return new Set(asked.flatMap((p) => [p.outflow.transactionId, p.inflow.transactionId]));
+    },
+    async possibleSides(householdId, ids) {
+      if (ids.length === 0) return new Set();
+      const { candidates, more } = await listProposals(deps, householdId, POSSIBLE_SIDES_MAX, ids);
+      if (more) return new Set(ids);
+      const sides = new Set(candidates.flatMap((c) => [c.outflow.transactionId, c.inflow.transactionId]));
+      return new Set(ids.filter((id) => sides.has(id)));
     },
   };
 }

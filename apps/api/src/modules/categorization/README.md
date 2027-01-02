@@ -323,14 +323,18 @@ FIN-03@poc (issue #438 — серверна частина S-048, крок 2): �
   Зміна категорії користувачем (`PUT /v1/transactions/{id}/category`) і запис масової дії
   «Змінити категорію» — так само під `TransactionLookup.holding` (рішення 9): відкат чекає на зміну й залишає рядок
   «зміненим після імпорту», або зміна після відкату — 404 / «недоступно».
-- `createCategorizationWorkerQueue(db, audit, categories, rules, flags?, clock?, history?, transactions?)`, `categorizationSubscriptions` — черга воркера і
+- `createCategorizationWorkerQueue(db, audit, categories, rules, flags?, clock?, history?, transactions?, review?)`, `categorizationSubscriptions` — черга воркера і
   підписки (`src/wiring.ts`): задачі `categorization.hand-off` (`HAND_OFF_JOB`, запис аудиту зміни),
   `categorization.rule-run-part` (`RULE_RUN_PART_JOB`, BUD-14 п. 7: наступні 100 записів запуску чи його «Відмінити»),
   `categorization.category-merged` (`CATEGORY_MERGED_JOB`, подія `categories.merged`: транзакції й правила),
   `categorization.transaction-created` (`TRANSACTION_CREATED_JOB`, подія `transactions.created`: правила нової
   транзакції), `categorization.audit` (`AUDIT_JOB`, запис аудиту правила чи категорії «за правилом») і
   `categorization.history-derivation` (`HISTORY_DERIVATION_JOB`, важка: виведення правил з файлу історії у фоні; останній
-  аргумент `history` — `{ source, newId, transfers }`, без нього задача падає й чекає відновлення).
+  аргумент `history` — `{ source, newId, transfers }`, без нього задача падає й чекає відновлення);
+  `categorization.review-release` (`REVIEW_RELEASE_JOB`, BUD-12: задача нової транзакції з надійною категорією —
+  правило, «як раніше», MCC чи відомий магазин, лише категорія витрат, лише з прапорцем `categorization.import-categories`
+  — ставить її в тій самій транзакції; пачка просить `ReviewRelease` модуля transactions (`review`) прибрати рядки з «До
+  розбору»; без `review` задача не ставиться).
 - `createCategorizationRecovery(db, households)` → `{ run() }` — щоденна задача планувальника `categorization.recovery`
   (до очищення черги): задачі `dead` усіх назв (і `categorization.history-derivation`) повертаються в чергу; подія логу
   `categorization.jobs_requeued` (WARN).

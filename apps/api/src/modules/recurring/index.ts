@@ -81,6 +81,33 @@ export function createRecurringMonth(db: ModuleDatabase, services: RecurringServ
 }
 
 /**
+ * BUD-12 (owner, 2027-01-01 «Про відомі регулярні платежі не питаємо»): the space's transactions that pay a charge of a
+ * regular payment the user has (added or confirmed), as «Регулярні платежі» tracks them now. Read only.
+ */
+export interface RecurringPaidTransactions {
+  paid(householdId: string): Promise<ReadonlySet<string>>;
+}
+
+/** `db` is the recurring module's own database; `services` — the same `createRecurringServices` the routes use. */
+export function createRecurringPaidTransactions(
+  db: ModuleDatabase,
+  services: RecurringServices,
+): RecurringPaidTransactions {
+  return {
+    async paid(householdId) {
+      const { payments, marks, holds } = await db.inHousehold(householdId, async (q) => ({
+        payments: await recurringTx(q).payments(householdId),
+        marks: await recurringTx(q).marks(householdId),
+        holds: await recurringTx(q).holds(householdId),
+      }));
+      if (payments.length === 0) return new Set();
+      const tracked = await trackSpace(services.tracking, householdId, payments, marks, holds);
+      return new Set(tracked.used.keys());
+    },
+  };
+}
+
+/**
  * FLW-38@PoC FR 1 (S-135 «Підсумок періоду», card «Регулярні платежі»): the space's charges of a finished calendar month
  * (YYYY-MM) of every payment, whatever its state now, with the status «Регулярні платежі» shows and the day each was paid,
  * by date. Expenses and incomes alike (`type`); amounts in the payment's currency. Read only (the expected amount the

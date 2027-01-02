@@ -131,7 +131,23 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const card = (name: RegExp) => screen.findByRole("article", { name });
+/** The rows of the table of pairs, without the row of headings. */
+const rows = () =>
+  screen.queryAllByRole("row").filter((r) => r.closest("tbody") && !r.matches(".pairs-error-row"));
+const findRows = () =>
+  waitFor(() => {
+    expect(rows().length).toBeGreaterThan(0);
+    return rows();
+  });
+
+/** The text a control points to with aria-describedby: what is said once above the table. */
+const described = (el: HTMLElement) =>
+  (el.getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .map((id) => document.getElementById(id)?.textContent ?? "")
+    .join(" ");
+
+const card = (name: RegExp) => screen.findByRole("row", { name });
 
 describe("IMP-03@poc FR 17, FR 18, FR 20: the tab «Пари»", () => {
   it("IMP-03@poc FR 17: a proposal shows the kind, the confidence with the score, both operations and the evidence (FLW-19@poc FR 4)", async () => {
@@ -145,8 +161,8 @@ describe("IMP-03@poc FR 17, FR 18, FR 20: the tab «Пари»", () => {
     expect(within(c).getByLabelText("плюс 200,00 євро")).toBeTruthy();
     expect(within(c).getByText("однакова сума")).toBeTruthy();
     expect(within(c).getByText("той самий день")).toBeTruthy();
-    expect(within(c).getByRole("button", { name: "Підтвердити" })).toBeTruthy();
-    expect(within(c).getByRole("button", { name: "Не пара" })).toBeTruthy();
+    expect(within(c).getByRole("button", { name: /^Підтвердити:/ })).toBeTruthy();
+    expect(within(c).getByRole("button", { name: /^Не пара:/ })).toBeTruthy();
   });
 
   it("IMP-03@poc FR 20: the parts are a radio group with the count in the name, not tabs; the tab shows «Пари · N»", async () => {
@@ -163,10 +179,8 @@ describe("IMP-03@poc FR 17, FR 18, FR 20: the tab «Пари»", () => {
     const proposalsRadio = await screen.findByRole("radio", { name: "Пропозиції · 1" });
     proposalsRadio.focus();
     fireEvent.click(screen.getByRole("radio", { name: "Односторонні" }));
-    expect(
-      await screen.findByText(new RegExp(`друга частина якого на рахунку поза ${BRAND_NAME}`)),
-    ).toBeTruthy();
-    expect(screen.queryByRole("article")).toBeNull();
+    expect(await screen.findByText("Не вдалося завантажити односторонні перекази")).toBeTruthy();
+    expect(rows()).toHaveLength(0);
   });
 
   it("GRID-02@poc FR 20: a segmented switch, not tabs, with the count in every name — «Пропозиції · 2», «Односторонні · 1», «Підтверджені · 3»; «Шукати пари знову» in the head; no «Поєднати вручну»", async () => {
@@ -189,7 +203,7 @@ describe("IMP-03@poc FR 17, FR 18, FR 20: the tab «Пари»", () => {
     expect(screen.queryByRole("button", { name: "Поєднати вручну" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Поєднати вручну" })).toBeNull();
     fireEvent.click(within(group).getByRole("radio", { name: "Підтверджені · 3" }));
-    expect(await screen.findAllByRole("article")).toHaveLength(3);
+    await waitFor(() => expect(rows()).toHaveLength(3));
   });
 
   it("IMP-03@poc AC22, FR 24: there is no «Поєднати вручну» on the tab", async () => {
@@ -230,7 +244,7 @@ describe("IMP-03@poc FR 21, AC16: the difference of a pair", () => {
 
   it("IMP-03@poc FR 21: USD→EUR shows the loss at the rate with the bank rate beside the reference one, never «Комісія»", async () => {
     pairsPage([EXCHANGE]);
-    const c = await card(/Обмін валют/);
+    const c = await card(/USD → EUR/);
     const text = plain(c.textContent);
     expect(within(c).getByRole("heading", { name: "Обмін валют" })).toBeTruthy();
     expect(text).toContain("Втрата за курсом 2,40 € — стане витратою «Комісії банку»");
@@ -242,7 +256,7 @@ describe("IMP-03@poc FR 21, AC16: the difference of a pair", () => {
 
   it("IMP-03@poc FR 21: a gain is an income, said in words", async () => {
     pairsPage([{ ...EXCHANGE, difference: eur("1.10") }]);
-    const c = await card(/Обмін валют/);
+    const c = await card(/USD → EUR/);
     expect(plain(c.textContent)).toContain("Виграш за курсом 1,10 € — стане доходом «Комісії банку»");
   });
 });
@@ -257,7 +271,7 @@ describe("IMP-03@poc FR 8, FR 12: «Підтвердити» and «Не пара
         return { status: 200, body: {} };
       }) as never,
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Підтвердити" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Підтвердити:/ }));
     await screen.findByText("Пропозицій немає");
     const post = api.calls.find((c) => c.method === "POST")!;
     expect(post.path).toBe(`/v1/transactions/${OUT}/transfer`);
@@ -274,7 +288,7 @@ describe("IMP-03@poc FR 8, FR 12: «Підтвердити» and «Не пара
         return { status: 200, body: {} };
       }) as never,
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Не пара" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Не пара:/ }));
     await screen.findByText("Пропозицій немає");
     expect(api.calls.find((c) => c.method === "POST")!.body).toEqual({ counterpartId: INN });
   });
@@ -287,10 +301,10 @@ describe("IMP-03@poc FR 8, FR 12: «Підтвердити» and «Не пара
         headers: { "content-type": "application/problem+json" },
       },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Підтвердити" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Підтвердити:/ }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain(`Код: ${SUPPORT_ID}`);
-    expect(screen.getByRole("article")).toBeTruthy();
+    expect(rows()).toHaveLength(1);
   });
 });
 
@@ -348,7 +362,7 @@ describe("IMP-03@poc «Стани інтерфейсу»: empty, loading, error"
     });
     const c = await card(/Переказ/);
     expect(c.textContent).toContain(LONG);
-    expect(within(c).getByRole("button", { name: "Підтвердити" })).toBeTruthy();
+    expect(within(c).getByRole("button", { name: /^Підтвердити:/ })).toBeTruthy();
   });
 });
 
@@ -440,7 +454,7 @@ describe("IMP-03@poc FR 10, AC8: a «повернення» pair in «Пропо
     expect(within(c).getByText("той самий продавець")).toBeTruthy();
     expect(within(c).getByText("повернення протягом 30 днів після покупки")).toBeTruthy();
     expect(plain(c.textContent)).toContain("не є доходом");
-    expect(screen.getAllByRole("article")).toHaveLength(2);
+    expect(rows()).toHaveLength(2);
     expect(screen.getByRole("radio", { name: "Пропозиції · 2" })).toBeTruthy();
     expect(screen.queryByText(/Поєднати вручну/)).toBeNull();
   });
@@ -454,7 +468,7 @@ describe("IMP-03@poc FR 10, AC8: a «повернення» pair in «Пропо
         return { status: 201, body: {} };
       }) as never,
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Підтвердити" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Підтвердити:/ }));
     await screen.findByText("Пропозицій немає");
     const post = api.calls.find((c) => c.method === "POST")!;
     expect(post.path).toBe("/v1/refund-pairs");
@@ -470,7 +484,7 @@ describe("IMP-03@poc FR 10, AC8: a «повернення» pair in «Пропо
         return { status: 200, body: {} };
       }) as never,
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Не пара" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Не пара:/ }));
     await screen.findByText("Пропозицій немає");
     const post = api.calls.find((c) => c.method === "POST")!;
     expect(post.path).toBe("/v1/refund-pairs/dismiss");
@@ -499,7 +513,7 @@ describe("IMP-03@poc FR 11, AC9: a «холд → списання» pair in «�
         return { status: 201, body: {} };
       }) as never,
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Підтвердити" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Підтвердити:/ }));
     await screen.findByText("Пропозицій немає");
     const post = api.calls.find((c) => c.method === "POST")!;
     expect(post.path).toBe("/v1/hold-pairs");
@@ -515,7 +529,7 @@ describe("IMP-03@poc FR 11, AC9: a «холд → списання» pair in «�
         return { status: 200, body: {} };
       }) as never,
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Не пара" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Не пара:/ }));
     await screen.findByText("Пропозицій немає");
     expect(api.calls.find((c) => c.method === "POST")!.body).toEqual({ holdId: HOLD, chargeId: CHARGE });
   });
@@ -528,9 +542,9 @@ describe("IMP-03@poc FR 11, AC9: a «холд → списання» pair in «�
         headers: { "content-type": "application/problem+json" },
       },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Підтвердити" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Підтвердити:/ }));
     expect((await screen.findByRole("alert")).textContent).toContain(`Код: ${SUPPORT_ID}`);
-    expect(screen.getByRole("article")).toBeTruthy();
+    expect(rows()).toHaveLength(1);
   });
 });
 
@@ -538,11 +552,11 @@ describe("IMP-03@poc FR 18, FR 10, FR 11: «Підтверджені» and «Р�
   it("IMP-03@poc FR 18: «Підтверджені» lists the pairs of every kind from /v1/transfer-pairs", async () => {
     pairsPage([], { "GET /v1/transfer-pairs": pairList(CONFIRMED_ALL) });
     await open();
-    expect(await screen.findAllByRole("article")).toHaveLength(3);
+    await waitFor(() => expect(rows()).toHaveLength(3));
     expect(screen.getByRole("heading", { name: "Переказ" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Повернення" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Тимчасове блокування → витрата" })).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Роз'єднати" })).toHaveLength(3);
+    expect(screen.getAllByRole("button", { name: /^Роз'єднати:/ })).toHaveLength(3);
     expect(screen.queryByText("Цей список ще не підключено: сервер поки не віддає його.")).toBeNull();
   });
 
@@ -553,6 +567,23 @@ describe("IMP-03@poc FR 18, FR 10, FR 11: «Підтверджені» and «Р�
     await open();
     const c = await card(/Переказ/);
     expect(plain(c.textContent)).toContain("Комісія 2,00 € — витрата «Комісії банку»");
+  });
+
+  it("IMP-03@poc FR 18, FR 21: a confirmed exchange names the reference rate with both currencies", async () => {
+    pairsPage([], {
+      "GET /v1/transfer-pairs": pairList([
+        confirmed({
+          kind: "exchange",
+          inflow: side(CURRENT, "905.00", INN),
+          outflow: { ...side(SAVINGS, "-1000.00", OUT), amount: { amount: "-1000.00", currency: "USD" } },
+          rate: { date: "2026-10-28", rate: "1.096491228070175439", source: "nbu" },
+          currencyDifference: eur("-7.00"),
+        }),
+      ]),
+    });
+    await open();
+    const c = await card(/USD → EUR/);
+    expect(plain(c.textContent)).toContain("довідковий курс: 1 EUR = 1,0965 USD");
   });
 
   it("IMP-03@poc FR 18: an empty list and a failed read have their states", async () => {
@@ -580,7 +611,7 @@ describe("IMP-03@poc FR 18, FR 10, FR 11: «Підтверджені» and «Р�
       [`DELETE /v1/refund-pairs/${REFUND}`]: { status: 200, body: {} },
     });
     await open();
-    fireEvent.click(await screen.findByRole("button", { name: "Роз'єднати" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Роз'єднати:/ }));
     await waitFor(() => expect(api.calls.some((c) => c.method === "DELETE")).toBe(true));
     expect(api.calls.find((c) => c.method === "DELETE")!.path).toBe(`/v1/refund-pairs/${REFUND}`);
   });
@@ -596,7 +627,7 @@ describe("IMP-03@poc FR 18, FR 10, FR 11: «Підтверджені» and «Р�
       }) as never,
     });
     await open();
-    fireEvent.click(await screen.findByRole("button", { name: "Роз'єднати" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Роз'єднати:/ }));
     await screen.findByText("Підтверджених пар немає");
     expect(api.calls.find((c) => c.method === "DELETE")!.path).toBe(`/v1/hold-pairs/${HOLD}`);
     fireEvent.click(screen.getByRole("radio", { name: /^Пропозиції/ }));
@@ -610,7 +641,7 @@ describe("IMP-03@poc FR 18, FR 10, FR 11: «Підтверджені» and «Р�
       [`DELETE /v1/transactions/${OUT}/transfer`]: { status: 200, body: {} },
     });
     await open();
-    fireEvent.click(await screen.findByRole("button", { name: "Роз'єднати" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Роз'єднати:/ }));
     await waitFor(() => expect(api.calls.some((c) => c.method === "DELETE")).toBe(true));
     expect(api.calls.find((c) => c.method === "DELETE")!.path).toBe(`/v1/transactions/${OUT}/transfer`);
   });
@@ -625,9 +656,9 @@ describe("IMP-03@poc FR 18, FR 10, FR 11: «Підтверджені» and «Р�
       },
     });
     await open();
-    fireEvent.click(await screen.findByRole("button", { name: "Роз'єднати" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Роз'єднати:/ }));
     expect((await screen.findByRole("alert")).textContent).toContain(`Код: ${SUPPORT_ID}`);
-    expect(screen.getByRole("article")).toBeTruthy();
+    expect(rows()).toHaveLength(1);
   });
 });
 
@@ -976,7 +1007,9 @@ describe("IMP-03@poc FR 18, FR 20, AC 9: «Односторонні» lists the 
     expect(plain(c.textContent)).toContain("Переказ на рахунок в іншому банку");
     expect(within(c).getByLabelText("мінус 300,00 євро")).toBeTruthy();
     expect(within(c).getByText("в описі є слово «переказ»")).toBeTruthy();
-    expect(within(c).getByText(/рахується як звичайна/)).toBeTruthy();
+    expect(described(within(c).getByRole("button", { name: /^Це переказ:/ }))).toMatch(
+      /рахується як звичайна/,
+    );
     expect(screen.queryByText("Цей список ще не підключено: сервер поки не віддає його.")).toBeNull();
   });
 
@@ -986,7 +1019,9 @@ describe("IMP-03@poc FR 18, FR 20, AC 9: «Односторонні» lists the 
     expect(within(c).getByText("платіж на картку")).toBeTruthy();
     expect(plain(c.textContent)).toContain("Payment received — thank you");
     expect(within(c).getByLabelText("плюс 600,00 євро")).toBeTruthy();
-    expect(within(c).getByText(/рахується як звичайна/)).toBeTruthy();
+    expect(described(within(c).getByRole("button", { name: /^Це переказ:/ }))).toMatch(
+      /рахується як звичайна/,
+    );
   });
 
   it("IMP-03@poc AC 11: after the card payment is paired with −600,00 EUR the pair is confirmed, the mark is gone and the segment count falls", async () => {
@@ -1002,7 +1037,7 @@ describe("IMP-03@poc FR 18, FR 20, AC 9: «Односторонні» lists the 
       }) as never,
     });
     expect(await screen.findByRole("radio", { name: "Односторонні · 1" })).toBeTruthy();
-    fireEvent.click(await screen.findByRole("button", { name: "Підтвердити" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Підтвердити:/ }));
     expect(await screen.findByRole("radio", { name: "Односторонні · 0" })).toBeTruthy();
   });
 
@@ -1030,13 +1065,12 @@ describe("IMP-03@poc FR 14, FR 22: «Це переказ» and «Це не пе�
   it("IMP-03@poc FR 22: the explanation stands next to «Це переказ»", async () => {
     await openOneSided([oneSided()]);
     const c = await card(/Односторонній переказ/);
-    expect(
-      within(c).getByText(
-        `друга частина переказу — на рахунку поза ${BRAND_NAME}; позначена транзакція не рахується витратою чи доходом`,
-      ),
-    ).toBeTruthy();
-    expect(within(c).getByRole("button", { name: "Це переказ" })).toBeTruthy();
-    expect(within(c).getByRole("button", { name: "Це не переказ" })).toBeTruthy();
+    // The same for every row, so it stands once above the table; «Це переказ» of the row points to it.
+    const explanation = `друга частина переказу — на рахунку поза ${BRAND_NAME}; позначена транзакція не рахується витратою чи доходом`;
+    expect(screen.getByText(explanation)).toBeTruthy();
+    expect(described(within(c).getByRole("button", { name: /^Це переказ:/ }))).toContain(explanation);
+    expect(within(c).getByRole("button", { name: /^Це переказ:/ })).toBeTruthy();
+    expect(within(c).getByRole("button", { name: /^Це не переказ:/ })).toBeTruthy();
   });
 
   it("IMP-03@poc FR 22: «Це переказ» sends isTransfer true; the card becomes «Позначено як переказ» and is neither income nor expense", async () => {
@@ -1049,13 +1083,15 @@ describe("IMP-03@poc FR 14, FR 22: «Це переказ» and «Це не пе�
       }) as never,
     });
     fireEvent.click(await screen.findByRole("radio", { name: /^Односторонні/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Це переказ" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Це переказ:/ }));
     expect(await screen.findByText("Позначено як переказ")).toBeTruthy();
     expect(api.calls.find((c) => c.method === "PUT")!.body).toEqual({ isTransfer: true });
-    const c = screen.getByRole("article");
-    expect(within(c).getByText(/не рахується ні витратою, ні доходом/)).toBeTruthy();
-    expect(within(c).queryByRole("button", { name: "Це переказ" })).toBeNull();
-    expect(within(c).getByRole("button", { name: "Це не переказ" })).toBeTruthy();
+    const c = rows()[0]!;
+    expect(described(within(c).getByRole("button", { name: /^Це не переказ:/ }))).toMatch(
+      /не рахується витратою чи доходом/,
+    );
+    expect(within(c).queryByRole("button", { name: /^Це переказ:/ })).toBeNull();
+    expect(within(c).getByRole("button", { name: /^Це не переказ:/ })).toBeTruthy();
   });
 
   it("IMP-03@poc FR 14: «Це не переказ» sends isTransfer false; the mark goes and the card leaves the list", async () => {
@@ -1068,7 +1104,7 @@ describe("IMP-03@poc FR 14, FR 22: «Це переказ» and «Це не пе�
       }) as never,
     });
     fireEvent.click(await screen.findByRole("radio", { name: /^Односторонні/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Це не переказ" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Це не переказ:/ }));
     expect(await screen.findByRole("heading", { name: "Односторонніх переказів немає" })).toBeTruthy();
     expect(api.calls.find((c) => c.method === "PUT")!.body).toEqual({ isTransfer: false });
   });
@@ -1077,7 +1113,7 @@ describe("IMP-03@poc FR 14, FR 22: «Це переказ» and «Це не пе�
     await openOneSided([oneSided({ state: "marked" })]);
     const c = await card(/Односторонній переказ/);
     expect(within(c).getByText("Позначено як переказ")).toBeTruthy();
-    expect(within(c).getByRole("button", { name: "Це не переказ" })).toBeTruthy();
+    expect(within(c).getByRole("button", { name: /^Це не переказ:/ })).toBeTruthy();
   });
 
   it("IMP-03@poc FR 18: «Шукати пари знову» searches over every free operation (POST) and reads both lists again", async () => {
@@ -1098,7 +1134,7 @@ describe("IMP-03@poc FR 14, FR 22: «Це переказ» and «Це не пе�
 });
 
 describe("IMP-03@poc FR 8, FR 12, FR 18: a refused action says why", () => {
-  const confirm = async () => fireEvent.click(await screen.findByRole("button", { name: "Підтвердити" }));
+  const confirm = async () => fireEvent.click(await screen.findByRole("button", { name: /^Підтвердити:/ }));
 
   it("IMP-03@poc FR 8: 409 ACCOUNT_CLOSED on «Підтвердити» says the account is closed, with the code", async () => {
     pairsPage([proposal()], { [`POST /v1/transactions/${OUT}/transfer`]: problem(409, "ACCOUNT_CLOSED") });
@@ -1117,7 +1153,7 @@ describe("IMP-03@poc FR 8, FR 12, FR 18: a refused action says why", () => {
 
   it("IMP-03@poc FR 12: 404 NOT_FOUND on «Не пара» says the pair is gone", async () => {
     pairsPage([proposal()], { [`POST /v1/transactions/${OUT}/not-transfer`]: problem(404, "NOT_FOUND") });
-    fireEvent.click(await screen.findByRole("button", { name: "Не пара" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Не пара:/ }));
     expect((await screen.findByRole("alert")).textContent).toContain("вже немає");
   });
 
@@ -1141,7 +1177,7 @@ describe("IMP-03@poc FR 8, FR 12, FR 18: a refused action says why", () => {
       [`DELETE /v1/refund-pairs/${REFUND}`]: problem(409, "VERSION_CONFLICT"),
     });
     fireEvent.click(await screen.findByRole("radio", { name: /^Підтверджені/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Роз'єднати" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Роз'єднати:/ }));
     expect((await screen.findByRole("alert")).textContent).toContain("змінив хтось інший");
   });
 
@@ -1149,9 +1185,9 @@ describe("IMP-03@poc FR 8, FR 12, FR 18: a refused action says why", () => {
     await openOneSided([oneSided()], {
       [`PUT /v1/transactions/${ONE}/one-sided-transfer`]: problem(409, "ACCOUNT_CLOSED"),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Це переказ" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Це переказ:/ }));
     expect((await screen.findByRole("alert")).textContent).toContain("Рахунок закрито");
-    expect(screen.getByRole("article")).toBeTruthy();
+    expect(rows()).toHaveLength(1);
   });
 });
 
@@ -1209,7 +1245,7 @@ describe("IMP-03@poc FR 35: each side of a pair says which operation it is", () 
     const hold: Proposal = { ...SHOP, pairKind: "hold", kind: "hold" };
     for (const p of [proposal(), EXCHANGE, SHOP, hold]) {
       pairsPage([p]);
-      const c = await screen.findByRole("article");
+      const c = (await findRows())[0]!;
       const links = open(c);
       expect(links.map((l) => l.getAttribute("href"))).toEqual(
         ["outflow", "inflow"].map(
@@ -1230,7 +1266,7 @@ describe("IMP-03@poc FR 35: each side of a pair says which operation it is", () 
       "GET /v1/transfer-pairs": pairList([withTexts(pair, texts("Олена Синтетична", null, CATEGORY), {})]),
     });
     fireEvent.click(await screen.findByRole("radio", { name: "Підтверджені · 1" }));
-    const c = await screen.findByRole("article");
+    const c = (await findRows())[0]!;
     expect(within(c).getByText("Олена Синтетична")).toBeTruthy();
     expect(await within(c).findByText("Продукти")).toBeTruthy();
     fireEvent.click(open(c)[0]!);
@@ -1320,7 +1356,7 @@ describe("IMP-03@poc FR 34: the total of the open part, one line under the switc
       [`POST /v1/transactions/${OUT}/not-transfer`]: acted,
     });
     await waitFor(() => expect(lineText()).toContain("700,00 €"));
-    fireEvent.click(screen.getAllByRole("button", { name: action })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: new RegExp(`^${action}:`) })[0]!);
     await waitFor(() => expect(lineText()).toContain("500,00 €"));
   });
 
@@ -1335,9 +1371,9 @@ describe("IMP-03@poc FR 34: the total of the open part, one line under the switc
       }) as never,
     });
     fireEvent.click(await screen.findByRole("radio", { name: /^Підтверджені/ }));
-    await screen.findByRole("article");
+    await findRows();
     await waitFor(() => expect(lineText()).toContain("46,00 €"));
-    fireEvent.click(screen.getByRole("button", { name: "Роз'єднати" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Роз'єднати:/ }));
     await waitFor(() => expect(line()).toBeNull());
   });
 
@@ -1368,7 +1404,7 @@ describe("IMP-03@poc FR 34: the total of the open part, one line under the switc
       }) as never,
     });
     await waitFor(() => expect(lineText()).toContain("400,00 €"));
-    fireEvent.click(screen.getByRole("button", { name: "Це не переказ" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Це не переказ:/ }));
     await waitFor(() => expect(lineText()).toContain("150,00 €"));
   });
 
@@ -1379,9 +1415,79 @@ describe("IMP-03@poc FR 34: the total of the open part, one line under the switc
     });
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain(`Не вдалося порахувати суму Код: ${SUPPORT_ID}`);
-    expect(screen.getByRole("article")).toBeTruthy();
+    expect(rows()).toHaveLength(1);
     fail = false;
     fireEvent.click(within(line()!).getByRole("button", { name: "Спробувати ще раз" }));
     await waitFor(() => expect(lineText()).toContain("200,00 €"));
+  });
+});
+
+describe("IMP-03@poc FR 17, FR 22, FR 31, FR 35: «Пари» as a table, one row a pair (ux-guide 1.1, 1.11, 7.1)", () => {
+  const amountCell = (row: HTMLElement) => row.querySelector<HTMLElement>(".pairs-cell-amount")!;
+
+  it("IMP-03@poc FR 17: equal sums stand once, without a mark; each side still says its own sum", async () => {
+    pairsPage([proposal()]);
+    const row = await card(/Переказ/);
+    expect(plain(amountCell(row).textContent).trim()).toBe("200,00 €");
+    expect(row.querySelector("mark")).toBeNull();
+    expect(within(row).getByLabelText("мінус 200,00 євро")).toBeTruthy();
+    expect(within(row).getByLabelText("плюс 200,00 євро")).toBeTruthy();
+  });
+
+  it("IMP-03@poc FR 17, FR 21: different sums are both shown and marked as what differs", async () => {
+    pairsPage([FEE_PAIR]);
+    const row = await card(/Переказ/);
+    const marked = [...amountCell(row).querySelectorAll("mark")].map((m) => plain(m.textContent));
+    expect(marked).toEqual(["500,00 €", "498,00 €"]);
+    // Without signs on the screen, as equal sums; a screen reader still hears each with its sign.
+    expect(within(amountCell(row)).getByLabelText("мінус 500,00 євро")).toBeTruthy();
+    expect(within(amountCell(row)).getByLabelText("плюс 498,00 євро")).toBeTruthy();
+  });
+
+  it("IMP-03@poc FR 22: the explanation stands once above the table for any number of rows", async () => {
+    await openOneSided([oneSided(), CARD_PAYMENT]);
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(screen.getAllByText(/друга частина переказу — на рахунку поза/)).toHaveLength(1);
+    expect(screen.getAllByText(/рахується як звичайна, доки/)).toHaveLength(1);
+    // Two lines say it all, and they stand above the table.
+    const notes = document.querySelectorAll(".pairs-notes p");
+    expect(notes).toHaveLength(2);
+    expect(
+      notes[0]!.compareDocumentPosition(screen.getByRole("table")) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    for (const button of screen.getAllByRole("button", { name: /^Це переказ:/ }))
+      expect(described(button)).toMatch(/друга частина переказу/);
+  });
+
+  it("IMP-03@poc FR 12, FR 17: a failed action is a strip over the whole width right under its row", async () => {
+    pairsPage([proposal()], {
+      "POST /v1/transactions/00000000-0000-4000-8000-0000000000a1/transfer": {
+        status: 500,
+        body: {},
+      },
+    });
+    const row = await card(/Переказ/);
+    fireEvent.click(within(row).getByRole("button", { name: /^Підтвердити:/ }));
+    const alert = await screen.findByRole("alert");
+    const strip = alert.closest("tr")!;
+    expect(strip.previousElementSibling).toBe(row);
+    expect(strip.querySelectorAll("td")).toHaveLength(1);
+    expect(strip.querySelector("td")!.colSpan).toBe(screen.getAllByRole("columnheader").length);
+  });
+
+  it("IMP-03@poc FR 17, FR 20: the table names its columns, no row has a main button, the buttons tell the rows apart", async () => {
+    pairsPage([proposal(), FEE_PAIR]);
+    const table = await screen.findByRole("table", { name: "Пропозиції" });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent),
+    ).toEqual(["Перша транзакція", "Друга транзакція", "Сума", "Чому разом", "Дії"]);
+    expect(rows()).toHaveLength(2);
+    expect(table.querySelector(".ws-button-primary")).toBeNull();
+    const names = within(table)
+      .getAllByRole("button", { name: /^Підтвердити:/ })
+      .map((b) => b.getAttribute("aria-label"));
+    expect(new Set(names).size).toBe(2);
   });
 });

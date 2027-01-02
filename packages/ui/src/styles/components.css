@@ -863,6 +863,11 @@
   outline-offset: var(--ws-focus-ring-offset);
 }
 
+/* The width of the card's line, for what stands outside a card and lines up with its content. */
+:root {
+  --ws-card-line: 1px;
+}
+
 /*
  * Card: level 0 is a line border; one raised card per screen (DS-01 item 5, DS-09 item 5). Design v2 (DS-09@ds FR 5):
  * every card on the page has `shadow-raised` and keeps its line; a card inside a card or a dialog has none.

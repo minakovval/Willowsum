@@ -96,17 +96,18 @@ test("IMP-03@poc FR 35: a pair's sides are recognisable, open their operation an
       );
       return { context, p };
     };
-    // Where, name and amount of the two sides of every card stand line to line.
+    // Where and name of the two sides of every row stand line to line, and their equal sum stands once.
     const rows = (p: Page) =>
       p.evaluate(() =>
-        [...document.querySelectorAll(".pairs-sides")].flatMap((pair) =>
-          ["where", "name", "amount"].map((row) => {
-            const [a, b] = [...pair.querySelectorAll(`.pairs-side-${row}`)].map(
+        [...document.querySelectorAll(".pairs-table tbody tr")].flatMap((row) => [
+          ...["where", "open"].map((line) => {
+            const [a, b] = [...row.querySelectorAll(`.pairs-side-${line}`)].map(
               (e) => e.getBoundingClientRect().top,
             );
             return Math.abs(a! - b!);
           }),
-        ),
+          row.querySelectorAll(".pairs-cell-amount .pairs-sum").length - 1,
+        ]),
       );
     for (const [width, height, name] of [
       [1280, 900, "card-desktop"],
@@ -114,8 +115,8 @@ test("IMP-03@poc FR 35: a pair's sides are recognisable, open their operation an
     ] as const) {
       const { context, p } = await open(width, height);
       await p.goto("/#/money/transactions/pairs");
-      await expect(p.getByRole("article")).toHaveCount(2);
-      const refund = p.getByRole("article", { name: /^Повернення/ });
+      await expect(p.locator(".pairs-table tbody tr")).toHaveCount(2);
+      const refund = p.getByRole("row", { name: /^Повернення/ });
       await expect(refund.getByText("SYNTHETIC MARKET 001")).toBeVisible();
       await expect(refund.getByText("Продукти")).toHaveCount(1);
       await expect(p.getByText("Лишилось вирішити після імпорту")).toBeVisible();
@@ -133,11 +134,11 @@ test("IMP-03@poc FR 35: a pair's sides are recognisable, open their operation an
         ).toBe(0);
       expect(
         await p.evaluate(() =>
-          [...document.querySelectorAll(".pairs-card, .pairs-side")].map(
-            (e) => e.scrollWidth - e.clientWidth,
-          ),
+          [...document.querySelectorAll(".pairs-table td, .pairs-side")]
+            .filter((e) => e.scrollWidth > e.clientWidth + 1)
+            .map((e) => e.textContent),
         ),
-      ).toEqual(Array(6).fill(0));
+      ).toEqual([]);
       await p.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
 
       const link = refund.getByRole("link", { name: /^Відкрити транзакцію: Покупка/ });
@@ -146,7 +147,7 @@ test("IMP-03@poc FR 35: a pair's sides are recognisable, open their operation an
       await expect(p).toHaveURL(new RegExp(`#/money/transactions/${purchase}$`));
       await p.goBack();
       await expect(p).toHaveURL(/#\/money\/transactions\/pairs$/);
-      await expect(p.getByRole("article")).toHaveCount(2);
+      await expect(p.locator(".pairs-table tbody tr")).toHaveCount(2);
       await context.close();
     }
 
@@ -155,7 +156,7 @@ test("IMP-03@poc FR 35: a pair's sides are recognisable, open their operation an
     const { context, p } = await open(1280, 900);
     await p.goto("/#/money/transactions/pairs");
     await p.getByRole("radio", { name: /^Підтверджені/ }).check({ force: true });
-    await expect(p.getByRole("article")).toHaveCount(2);
+    await expect(p.locator(".pairs-table tbody tr")).toHaveCount(2);
     await expect(p.getByText(/Комісія/)).toHaveCount(0);
     expect(await rows(p)).toEqual(Array(6).fill(0));
     await p.screenshot({ path: `${shots}/confirmed-desktop.png`, fullPage: true });

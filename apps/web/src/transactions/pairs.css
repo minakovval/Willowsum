@@ -63,17 +63,105 @@
   font-weight: 600;
 }
 
-.pairs-list {
-  display: grid;
-  gap: var(--ws-space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* One row a pair (ux-guide 1.1): the table is `ws-table` in a card; here only its layout. */
+.pairs-table-wrap {
+  container-type: inline-size;
+  min-width: 0;
 }
 
-.pairs-card {
+.ws-card.pairs-table-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.ws-table.pairs-table {
+  table-layout: fixed;
+}
+
+.ws-table.pairs-table th,
+.ws-table.pairs-table td {
+  padding: var(--ws-space-3);
+  overflow-wrap: anywhere;
+}
+
+/* A row is tall: every column starts at its top, so the two sides stand line to line. */
+.ws-table.pairs-table td {
+  vertical-align: top;
+}
+
+.pairs-col-pick {
+  width: calc(var(--ws-touch-target) + var(--ws-space-3));
+}
+
+/* «Чому разом» has no width of its own: it takes what the others leave. */
+.pairs-col-side {
+  width: 19%;
+}
+
+.pairs-col-wide {
+  width: 30%;
+}
+
+.pairs-col-amount {
+  width: 11%;
+}
+
+.pairs-col-actions {
+  width: 10rem;
+}
+
+.ws-table.pairs-table th.pairs-col-amount,
+.ws-table.pairs-table td.pairs-cell-amount {
+  text-align: end;
+}
+
+.pairs-table td p {
+  margin: 0;
+}
+
+.pairs-side {
+  min-width: 0;
+}
+
+.pairs-side-where,
+.pairs-side-label,
+.pairs-side-text {
+  color: var(--ws-ink-muted);
+}
+
+.pairs-side-name,
+.pairs-sum {
+  font-weight: 600;
+}
+
+/* The name of the operation is its link, one line or several; its target reaches 44 px over the lines around it. */
+.pairs-side-open {
+  position: relative;
+  display: inline-block;
+  font-weight: 600;
+}
+
+.pairs-side-open::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: max(100%, var(--ws-touch-target));
+  translate: 0 -50%;
+}
+
+/* The account and the date, a line each: no separator is left at the end of a line. */
+.pairs-side-where > span {
+  display: block;
+}
+
+.pairs-date {
+  white-space: nowrap;
+}
+
+.pairs-why-cell {
   display: grid;
-  gap: var(--ws-space-3);
+  gap: var(--ws-space-1);
   min-width: 0;
 }
 
@@ -81,116 +169,31 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ws-space-3);
+  gap: var(--ws-space-1) var(--ws-space-2);
 }
 
-.pairs-head h3 {
+.pairs-kind {
   margin: 0;
-}
-
-.pairs-sides {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: start;
-  gap: var(--ws-space-4);
-}
-
-.pairs-side {
-  min-width: 0;
-}
-
-.pairs-side p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.pairs-side-where {
-  color: var(--ws-ink-muted);
-}
-
-.pairs-side-label {
-  color: var(--ws-ink-muted);
-}
-
-.pairs-side-text {
-  color: var(--ws-ink-muted);
-}
-
-.pairs-side-name {
+  font-size: inherit;
+  line-height: inherit;
   font-weight: 600;
 }
 
-/* The two sides of a pair share their rows: date, name and amount stand line to line, whatever wraps or is missing. */
-.pairs-sides:has(> .pairs-side-detailed) {
-  row-gap: 0;
+/* What differs between the sides (ux-guide 1.11): the fee, the rate of the bank beside the reference one. */
+.pairs-difference {
+  padding: var(--ws-space-1) var(--ws-space-2);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-tint-warning);
 }
 
-.pairs-side-detailed {
+/* What is the same for every row of «Односторонні», once above the table. */
+.pairs-notes {
   display: grid;
-  grid-row: span 7;
-  grid-template-rows: subgrid;
+  gap: var(--ws-space-1);
 }
 
-.pairs-side-detailed > .pairs-side-label {
-  grid-row: 1;
-}
-
-.pairs-side-detailed > .pairs-side-where {
-  grid-row: 2;
-}
-
-.pairs-side-detailed > .pairs-side-name {
-  grid-row: 3;
-}
-
-.pairs-side-detailed > .pairs-side-amount {
-  grid-row: 4;
-}
-
-.pairs-side-detailed > .pairs-side-description {
-  grid-row: 5;
-}
-
-.pairs-side-detailed > .pairs-side-category {
-  grid-row: 6;
-  margin-block-start: var(--ws-space-2);
-}
-
-.pairs-side-detailed > .pairs-side-link {
-  grid-row: 7;
-}
-
-.pairs-sides:has(> .pairs-side-detailed) > .pairs-arrow {
-  grid-row: span 7;
-  align-self: center;
-}
-
-.pairs-side-open {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--ws-touch-target);
-}
-
-.pairs-side-amount {
-  font-weight: 600;
-}
-
-.pairs-arrow {
-  color: var(--ws-ink-muted);
-}
-
-/* A narrow window: the two sides one under the other. */
-@media (max-width: 40rem) {
-  .pairs-sides {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .pairs-arrow,
-  .pairs-sides:has(> .pairs-side-detailed) > .pairs-arrow {
-    grid-row: auto;
-    justify-self: start;
-    transform: rotate(90deg);
-  }
+.pairs-notes p {
+  margin: 0;
 }
 
 .pairs-fee {
@@ -204,21 +207,23 @@
   overflow-wrap: anywhere;
 }
 
-.pairs-why {
-  margin: 0 0 var(--ws-space-1);
-}
-
 .pairs-evidence {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ws-space-2) var(--ws-space-4);
+  display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* The marker hangs: the next lines of an item start under its text. */
+.pairs-evidence li {
+  position: relative;
+  padding-inline-start: var(--ws-space-3);
+}
+
 .pairs-evidence li::before {
-  content: "• ";
+  content: "•";
+  position: absolute;
+  inset-inline-start: 0;
 }
 
 .pairs-error {
@@ -227,10 +232,22 @@
   font-weight: 600;
 }
 
+/* No main button in a row (ux-guide 7.1): an ordinary one and a quiet one, one under the other. */
 .pairs-actions {
   display: flex;
-  justify-content: flex-end;
-  gap: var(--ws-space-3);
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--ws-space-2);
+}
+
+/* The strip of a failed action is of one piece with its row. */
+.ws-table.pairs-table tr:has(+ .pairs-error-row),
+.ws-table.pairs-table tr:has(+ .pairs-error-row) > td {
+  border-block-end: 0;
+}
+
+.ws-table.pairs-table .pairs-error-row > td {
+  padding-block-start: 0;
 }
 
 /* «Позначити як переказ» (FR 24): the list of candidates in the details of a transaction. */
@@ -284,20 +301,43 @@
   outline-offset: var(--ws-focus-ring-offset);
 }
 
-/* FR 31: the purchases that fit one refund; the link of each stands under its label. */
+/* FR 31: the purchases that fit one refund, inside one cell; the link of each stands under its label. */
 .pairs-choice {
   min-width: 0;
 }
 
-/* A narrow window: the amount goes under the text, so a date is not broken over three lines. */
-@media (max-width: 40rem) {
-  .pairs-choice .pair-candidate {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
+/* Inside the row the options have no frames of their own: the space parts them. */
+.pairs-choices.pair-candidates {
+  gap: var(--ws-space-3);
+}
 
-  .pairs-choice .pair-candidate-amount {
-    grid-column: 2;
-  }
+/* Under the text of its option, beyond the radio. */
+.pairs-choice .pairs-side-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ws-touch-target);
+  margin-inline-start: calc(var(--ws-space-5) + var(--ws-space-2));
+}
+
+/* The cell is narrow: the sum goes under the text. */
+.pairs-choice .pair-candidate {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--ws-space-2);
+  row-gap: 0;
+  padding: var(--ws-space-2) 0 0;
+  border: 0;
+  border-radius: 0;
+}
+
+/* The radio stands on the line of the name. */
+.pairs-choice .pair-candidate input {
+  margin: 0;
+  margin-block-start: calc(var(--ws-space-1) / 2);
+}
+
+.pairs-choice .pair-candidate-amount {
+  grid-column: 2;
 }
 
 /* FR 32–34: «Вибрати всі» and «Підтвердити всі» above the list; the panel of the selection stays in view while it scrolls. */
@@ -307,6 +347,25 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--ws-space-3);
+}
+
+/* «Вибрати всі» stands right above the table it selects. */
+.pairs-select {
+  margin-block-end: calc(var(--ws-space-1) - var(--ws-space-4));
+}
+
+/* The button and why it is inactive stand side by side. */
+.pairs-confirm-all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ws-space-2) var(--ws-space-3);
+}
+
+/* «Вибрати всі» stands over the checkboxes of the rows: the card's line and the cell's padding. */
+.pairs-select > :first-child {
+  margin-inline-start: calc(var(--ws-card-line) + var(--ws-space-3));
 }
 
 .pairs-selection {
@@ -342,8 +401,8 @@
   }
 }
 
-/* The box is small, its target is not: it reaches over the card's padding and the gap, so that the square starts where
-   the card's text starts and stands a head gap from the title. */
+/* The box is small, its target is not: it reaches over the cell's padding, so that the square starts where the cell's
+   content does. */
 .pairs-pick {
   position: relative;
   display: inline-flex;
@@ -367,11 +426,49 @@
     calc((var(--ws-checkbox-size, var(--ws-space-4)) - var(--ws-space-4)) / 2);
 }
 
-/* A ticked card takes the light blue of the selected row on the owner's canvas; its neutral badges stand out in white. */
-.pairs-card:has(.pairs-pick input:checked) {
+/* A ticked row takes the light blue of the selected row on the owner's canvas; its neutral badges stand out in white. */
+.pairs-table tr:has(.pairs-pick input:checked),
+.pairs-table tr:has(.pairs-pick input:checked) + .pairs-error-row {
   background: var(--ws-brand-tint);
 }
 
-.pairs-card:has(.pairs-pick input:checked) .ws-badge-neutral {
+.pairs-table tr:has(.pairs-pick input:checked) .ws-badge-neutral {
   background: var(--ws-surface-200);
+}
+
+/* Too narrow for the fixed shares: the columns take the width of what they hold. */
+@container (max-width: 60rem) {
+  .ws-table.pairs-table {
+    table-layout: auto;
+  }
+
+  .pairs-col-actions {
+    width: auto;
+  }
+}
+
+/* The stacked blocks of `ws-table` (519px): the heading above its value. */
+@container (max-width: 32.4375rem) {
+  .ws-table.pairs-table td {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-block: var(--ws-space-1);
+  }
+
+  .ws-table.pairs-table td.pairs-cell-amount {
+    text-align: start;
+  }
+
+  .ws-table.pairs-table td.pairs-cell-pick,
+  .ws-table.pairs-table td.pairs-cell-actions {
+    display: block;
+  }
+
+  .pairs-actions {
+    align-items: flex-start;
+  }
+
+  .ws-table.pairs-table .pairs-error-row > td {
+    display: block;
+  }
 }

@@ -221,20 +221,23 @@ export function PairsBulk({
             indeterminate={count > 0 && count < total}
             onChange={() => (count === total ? selection.clear() : selection.set(shown.items.map(pickId)))}
           />
-          {shown.part === "proposals" ? (
-            <Button
-              label={t("pairs.bulk.confirmAll", { count: unambiguousCount })}
-              disabled={reason !== undefined}
-              disabledReason={reason}
-              reasonInTooltip={running}
-              onClick={() =>
-                setOpen({
-                  action: "proposals.confirm",
-                  selection: { kind: "filter", filter: ["unambiguous.eq:true"], excluded: [] },
-                  count: unambiguousCount,
-                })
-              }
-            />
+          {/* With a selection the actions of the panel are the ones: «Підтвердити всі» is not beside them. */}
+          {shown.part === "proposals" && count === 0 ? (
+            <div className="pairs-confirm-all">
+              <Button
+                label={t("pairs.bulk.confirmAll", { count: unambiguousCount })}
+                disabled={reason !== undefined}
+                disabledReason={reason}
+                reasonInTooltip={running}
+                onClick={() =>
+                  setOpen({
+                    action: "proposals.confirm",
+                    selection: { kind: "filter", filter: ["unambiguous.eq:true"], excluded: [] },
+                    count: unambiguousCount,
+                  })
+                }
+              />
+            </div>
           ) : null}
         </div>
       ) : null}
