@@ -1,9 +1,11 @@
 import {
   dismissalPair,
   dismissIssues,
+  enteredByPerson,
   issuesOfRequest,
   mergeIssues,
   mergeRoles,
+  pendingBesidePosted,
   waitsForBank,
   type FieldIssue,
 } from "../domain/index.ts";
@@ -54,12 +56,29 @@ async function enqueue(
 }
 
 /**
+ * FR 24: whether hiding the bank's «Очікує» one as a duplicate would lose sight of something a person did to it — on its
+ * row, in another module (its category, a settled charge; not wired — taken as yes) or a duplicate merged into it. The
+ * category is read under the row's lock, which a change of it takes too; the charge is read before (`settled`).
+ */
+async function holdsEntries(
+  deps: TransactionsDeps,
+  tx: TransactionsTx,
+  householdId: string,
+  t: StoredTransaction,
+  settled: boolean,
+): Promise<boolean> {
+  if (settled || enteredByPerson(t) || (await tx.hasMergedInto(householdId, t.id))) return true;
+  return deps.enteredElsewhere ? deps.enteredElsewhere.category(householdId, t.id) : true;
+}
+
+/**
  * «Об'єднати»: `duplicateId` merged into `id`, which stays — on one account with the same amount and currency, neither
  * hidden, in a transfer or merged, the duplicate not one others were merged into (domain mergeIssues). Of a manual and
  * an imported transaction the imported one stays whichever the user acted on (FR 11, FR 17, AC26; domain mergeRoles):
  * the manual one is merged into it — not a split one, whose parts would not go over — and `transactions.import-merged`
  * in the outbox gives the bank's transaction the manual one's category (module categorization). Not while the bank's one
- * is «Очікує» (FR 38, owner 2026-11-28): `pending`. The result is the one that stays.
+ * is «Очікує» (FR 38, owner 2026-11-28): `pending`. FR 24: of the bank's «Очікує» and «Проведена» ones the posted one
+ * stays; called on an «Очікує» one that holds a person's entry (holdsEntries) — refused. The result is the one that stays.
  */
 export async function mergeDuplicate(
   deps: TransactionsDeps,
@@ -69,12 +88,18 @@ export async function mergeDuplicate(
   duplicateId: string,
 ): Promise<DuplicateResult> {
   const householdId = caller.householdId;
+  // Read before this transaction opens: «Зарахувати за місяць» holds a `recurring` connection while it asks for a
+  // `transactions` one, so asking for it while holding ours could leave both pools waiting on each other.
+  const settled = (await deps.enteredElsewhere?.charge(householdId, id)) ?? false;
   return inTransactions(async (tx) => {
     const [requested, other] = await lockBoth(tx, householdId, id, duplicateId);
     if (!requested) return { kind: "not-found" };
     // Another space's transaction and an unknown one answer the same (П-5).
     if (!other) return { kind: "invalid", issues: [{ field: "duplicateId", issue: "not_found" }] };
-    const { kept, duplicate, swapped, intoBank } = mergeRoles(requested, other);
+    const postedStays =
+      pendingBesidePosted(requested, other) &&
+      !(await holdsEntries(deps, tx, householdId, requested, settled));
+    const { kept, duplicate, swapped, intoBank } = mergeRoles(requested, other, postedStays);
     // FIN-03@accounts FR 44: the bank's earlier version counts too — the rollback of the duplicate's batch would show it
     // beside the one that stays, and the operation would count twice.
     const nested = await tx.hasMergedInto(householdId, duplicate.id);

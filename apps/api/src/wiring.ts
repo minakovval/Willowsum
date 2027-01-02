@@ -40,6 +40,7 @@ import {
   createHistoryDerivationCleanup,
   createSpaceLearningSource,
   createCategoryBulkActions,
+  createCategorySetByPerson,
   createImportCategoryCarry,
   createRefundCategories,
   createTransactionCategoryRead,
@@ -84,6 +85,7 @@ import {
 import {
   createRecurringRecovery,
   createRecurringWorkerQueue,
+  createSettledCharges,
   recurringSubscriptions,
 } from "./modules/recurring/index.ts";
 import { createDebtPayoffHandOffRecovery, createDebtPayoffWorkerQueue } from "./modules/debt-payoff/index.ts";
@@ -133,6 +135,7 @@ import {
   createTransactionMergeTransactions,
   createSheetFingerprintAccounts,
   createAccountOperations,
+  type EnteredElsewhere,
 } from "./modules/transactions/index.ts";
 import type { Role } from "./platform/config/config.ts";
 import type { ModuleDatabases } from "./platform/db/module-db.ts";
@@ -154,6 +157,17 @@ import {
   type PairRelease,
 } from "./modules/transfer-matching/index.ts";
 import { randomUUID } from "node:crypto";
+
+/**
+ * FIN-03@PoC FR 24: module transactions' port `enteredElsewhere` — what a person entered on a transaction that other
+ * modules keep: its category set by hand (categorization) and the charge it settles (recurring).
+ */
+export function personEntriesElsewhere(databases: Pick<ModuleDatabases, "for">): EnteredElsewhere {
+  return {
+    category: createCategorySetByPerson(databases.for("categorization")),
+    charge: createSettledCharges(databases.for("recurring")),
+  };
+}
 
 /**
  * Module transactions' port of an import batch as the API («Застосувати», «Відкотити») and the worker (the daily

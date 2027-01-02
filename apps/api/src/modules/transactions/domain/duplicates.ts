@@ -60,15 +60,58 @@ export function mergeIssues(
  * FR 11, FR 17 (AC26): who stays in a merge the user asked for on `requested` with `other`. Of a manual and an imported
  * transaction the imported one stays, whichever side the user acted on: the bank's posting is kept and the manual one's
  * reversed, so the operation counts once and the balance matches the bank; the manual one's category goes over to it
- * (`intoBank`). Otherwise the one acted on stays. `swapped` — the one acted on is the duplicate: issues name its field.
+ * (`intoBank`). FR 24: `postedStays` — the one acted on is the bank's «Очікує» and gives way to its «Проведена»
+ * (pendingBesidePosted). Otherwise the one acted on stays. `swapped` — the one acted on is the duplicate: issues name
+ * its field.
  */
 export function mergeRoles<T extends { readonly source: "manual" | "imported" }>(
   requested: T,
   other: T,
+  postedStays = false,
 ): { readonly kept: T; readonly duplicate: T; readonly swapped: boolean; readonly intoBank: boolean } {
-  const swapped = requested.source === "manual" && other.source === "imported";
+  const swapped = postedStays || (requested.source === "manual" && other.source === "imported");
   const [kept, duplicate] = swapped ? [other, requested] : [requested, other];
   return { kept, duplicate, swapped, intoBank: kept.source === "imported" && duplicate.source === "manual" };
+}
+
+type BankSide = Pick<MergeSide, "status"> & { readonly source: "manual" | "imported" };
+
+/** FR 24: «Об'єднати» called on the bank's «Очікує» transaction with a «Проведена» one of the bank. */
+export function pendingBesidePosted(requested: BankSide, other: BankSide): boolean {
+  return (
+    requested.source === "imported" &&
+    other.source === "imported" &&
+    requested.status === "pending" &&
+    other.status === "posted"
+  );
+}
+
+/**
+ * FR 24 «правки користувача зберігаються»: whether the bank's transaction holds anything a person entered, which hiding
+ * it would take out of sight. The record of the fields changed by hand, and the values themselves for a row changed
+ * before that record was kept. «Статус» is no such entry: the one that stays is «Проведена».
+ */
+export function enteredByPerson(t: {
+  readonly description: string | null;
+  readonly bankDescription?: string | null;
+  readonly note: string | null;
+  readonly tagIds: readonly string[];
+  readonly oneOff: boolean;
+  readonly split: object | null;
+  readonly review: "queued" | "confirmed" | null;
+  readonly oneSided?: { readonly state: "flagged" | "marked" | "dismissed" } | null | undefined;
+  readonly manualFields?: readonly string[] | undefined;
+}): boolean {
+  return (
+    (t.manualFields ?? []).some((field) => field !== "status") ||
+    t.note !== null ||
+    t.tagIds.length > 0 ||
+    t.oneOff ||
+    t.split !== null ||
+    t.review === "confirmed" ||
+    (t.oneSided != null && t.oneSided.state !== "flagged") ||
+    (t.bankDescription != null && t.description !== t.bankDescription)
+  );
 }
 
 /**

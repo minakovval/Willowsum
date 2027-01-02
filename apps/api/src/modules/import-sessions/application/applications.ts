@@ -1,4 +1,5 @@
 import type { ApplyProgress } from "./apply-progress.ts";
+import type { BalanceToSet } from "./opening-balances.ts";
 import type { StatementBalance } from "./statements.ts";
 
 /**
@@ -7,6 +8,24 @@ import type { StatementBalance } from "./statements.ts";
  * after (#637: a crash between them is finished by the next apply); every later apply gets the stored one back.
  */
 
+/**
+ * What the finish records beside the counts, made from the rows as they were planned. Ids, codes and decimal strings;
+ * never part of an answer, a log or an error.
+ */
+export interface FinishPlan {
+  readonly statements: readonly StatementBalance[];
+  /** The balances for today: typed, and those the server gives by itself. */
+  readonly balances: readonly BalanceToSet[];
+  /** The answers the system gave (`systemAnswers`). */
+  readonly system: string;
+  /** The balance choices the server made where nothing was asked. */
+  readonly chosen: readonly { readonly fileId: string; readonly choice: "update" | "keep" }[];
+  /** The files the server took a made account's balance for today from (with «в обробці» rows it is not their closing). */
+  readonly given?: readonly string[];
+  /** By file: the date of its last row written, which may be later than the statement's end («в обробці» rows). */
+  readonly rowsTo?: Readonly<Record<string, string>>;
+}
+
 /** Counts by outcome (duplicate-matching `ROW_OUTCOMES`, `outcomeCounts`) and the apply step's own counts. */
 export interface ApplicationResult {
   readonly counts: Readonly<Record<string, number>>;
@@ -14,6 +33,8 @@ export interface ApplicationResult {
   readonly progress?: ApplyProgress;
   /** Only while «in progress» (IMP-17@engine): `fileId:row` of the rows the account's balance holds. */
   readonly inBalance?: readonly string[];
+  /** Only while «in progress» (IMP-17@engine): kept before the rows commit, so a crashed apply is finished whole. */
+  readonly finish?: FinishPlan;
 }
 
 export interface StoredApplication {

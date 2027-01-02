@@ -1246,3 +1246,125 @@ describe("BUD-19@poc: the rate field of «План погашення»", () => 
     expect(box.querySelector(".ws-field-suffix")!.textContent).toBe("%");
   });
 });
+
+/** BUD-19@poc FR 2 (#2950): a debt without its terms is named and asked for, never read as «не погашається» or 0 €. */
+describe("BUD-19@poc FR 2: a debt whose terms are not given", () => {
+  const NEVER = "За цих умов борги не погашаються";
+  const UNKNOWN = "Ще не можна розрахувати";
+  const summaryOf = async () => screen.findByRole("region", { name: "Підсумок боргів" });
+  const settingsLink = (summary: HTMLElement, name: string) =>
+    within(summary).getByRole("link", { name: new RegExp(`^Вказати .*: ${name}$`) });
+  const noRate: Debt = { ...parents, monthlyPayment: eur("50.00") };
+  const noPayment: Debt = { ...parents, annualRate: "5" };
+
+  it.each([
+    ["a rate", noRate, "Вказати ставку: Позика від батьків"],
+    ["a payment", noPayment, "Вказати щомісячний платіж: Позика від батьків"],
+    ["both", parents, "Вказати ставку і платіж: Позика від батьків"],
+  ])(
+    "BUD-19@poc FR 2: a loan without %s — asked to enter it, with a link to its settings",
+    async (_, debt, action) => {
+      renderAt("#/planning/debts", withDebts([debt]).client);
+      const summary = await summaryOf();
+      expect(within(summary).getByText(UNKNOWN)).toBeTruthy();
+      expect(within(summary).queryByText(NEVER)).toBeNull();
+      expect(within(summary).getByRole("link", { name: action }).getAttribute("href")).toBe(
+        `#/money/accounts/${PARENTS}/settings`,
+      );
+    },
+  );
+
+  it("BUD-19@poc FR 2: a card without «Гасити щомісяця» — its own hint, with the link to the plan", async () => {
+    renderAt("#/planning/debts", withDebts([card]).client);
+    const summary = await summaryOf();
+    expect(within(summary).getByText(UNKNOWN)).toBeTruthy();
+    expect(within(summary).queryByText(NEVER)).toBeNull();
+    expect(within(summary).queryByRole("link", { name: /ставку/ })).toBeNull();
+    const link = within(summary).getByRole("link", {
+      name: "Вказати суму щомісячного погашення: Універсальна",
+    });
+    expect(link.getAttribute("href")).toBe("#/planning/debts/plan");
+  });
+
+  it("BUD-19@poc FR 2: a known month for the others, and the debt left out named with its settings", async () => {
+    renderAt("#/planning/debts", withDebts([loan, parents]).client);
+    const summary = await summaryOf();
+    expect(within(summary).getByText(/лютий 2028/)).toBeTruthy();
+    expect(within(summary).queryByText(UNKNOWN)).toBeNull();
+    expect(settingsLink(summary, "Позика від батьків")).toBeTruthy();
+    expect(within(summary).queryByRole("link", { name: /Автокредит/ })).toBeNull();
+  });
+
+  it("BUD-19@poc FR 2, FR 3: a debt that does not decrease stays «не погашаються»; the one without terms is apart", async () => {
+    renderAt("#/planning/debts", withDebts([stuckLoan, parents]).client);
+    const summary = await summaryOf();
+    expect(within(summary).getByText(NEVER)).toBeTruthy();
+    expect(settingsLink(summary, "Позика від батьків")).toBeTruthy();
+    expect(within(summary).queryByRole("link", { name: /Універсальна/ })).toBeNull();
+    expect(screen.getByText("«Універсальна»: за цих умов борг не зменшується.")).toBeTruthy();
+    expect(screen.queryByText("«Позика від батьків»: за цих умов борг не зменшується.")).toBeNull();
+  });
+
+  it("BUD-19@poc FR 3: with all terms known the summary is as before — no hint about terms", async () => {
+    renderAt("#/planning/debts", withDebts([loan, stuckLoan]).client);
+    const summary = await summaryOf();
+    expect(within(summary).getByText(/лютий 2028/)).toBeTruthy();
+    expect(within(summary).queryByRole("link")).toBeNull();
+    expect(summary.textContent).not.toContain("Вказати");
+  });
+
+  it("BUD-19@poc FR 2: «Платежі на місяць» names the debt whose payment it does not count", async () => {
+    const api = fakeApi({
+      "GET /v1/debts": {
+        status: 200,
+        body: {
+          debts: [loan, noPayment],
+          inReporting: {
+            currency: "EUR",
+            debt: eur("4700.00"),
+            monthlyPayments: eur("310.00"),
+            approximate: false,
+            unavailableCount: 0,
+          },
+        },
+      },
+    });
+    renderAt("#/planning/debts", api.client);
+    const summary = await summaryOf();
+    const payments = within(summary).getByText("Платежі на місяць").parentElement!;
+    expect(payments.textContent).toContain("крім: Позика від батьків");
+  });
+
+  it("BUD-19@poc FR 2: «Прогрес» does not say «не погашаються» of a debt without terms", async () => {
+    renderAt("#/planning/debts/progress", withDebts([parents]).client);
+    expect(await screen.findByText(UNKNOWN)).toBeTruthy();
+    expect(screen.queryByText(NEVER)).toBeNull();
+    expect(screen.getByRole("link", { name: "Вказати ставку і платіж: Позика від батьків" })).toBeTruthy();
+  });
+
+  it("BUD-19@poc FR 2: «Стратегія» says the months and the interest leave out the debt without terms", async () => {
+    const paid = {
+      status: "paid",
+      months: 4,
+      payoffMonth: "2027-03",
+      totalInterest: eur("0.00"),
+      debts: [{ accountId: CARD, months: 4, payoffMonth: "2027-03" }],
+    };
+    const api = fakeApi({
+      "GET /v1/debts": { status: 200, body: { debts: [cardWithAmount, parents] } },
+      "POST /v1/debts/strategy": {
+        status: 200,
+        body: {
+          avalanche: paid,
+          snowball: paid,
+          included: [CARD],
+          excluded: [{ accountId: PARENTS, reason: "terms-missing" }],
+        },
+      },
+    });
+    renderTab("strategy", api.client);
+    expect(
+      await screen.findByText("Строк і відсотки не враховують (бракує даних): Позика від батьків"),
+    ).toBeTruthy();
+  });
+});

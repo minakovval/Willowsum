@@ -63,7 +63,8 @@ test("BUD-21@main-flows FR 13, AC18 e2e: the question stays under the queue and 
     );
     await page.goto("/#/money/transactions/review");
     await page.getByText("По одній").click();
-    const confirm = page.getByRole("button", { name: "Підтвердити" });
+    // The queued rows have no category: «Лишити без категорії» stands in place of «Підтвердити» (BUD-01@poc AC 25).
+    const confirm = page.getByRole("button", { name: "Лишити без категорії" });
     const question = page.getByRole("region", { name: "Питання про правило" });
     await confirm.click();
     await expect(question).toBeVisible({ timeout: 10_000 });

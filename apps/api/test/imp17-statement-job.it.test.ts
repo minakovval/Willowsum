@@ -16,6 +16,7 @@ import { createFileStorage, linkKey, type FileStorage } from "../src/modules/fil
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
+  createImportSessionsApplyRecovery,
   createImportSessionsWorkerQueue,
   type StatementAccounts,
 } from "../src/modules/import-sessions/index.ts";
@@ -33,6 +34,7 @@ import {
   createTransferCandidates,
 } from "../src/modules/transactions/index.ts";
 import { principalHeader } from "./http.ts";
+import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { testParts, testServer } from "./test-server.ts";
 
@@ -189,12 +191,29 @@ async function parsedBatch(space: Space, name: string, bytes: Buffer, bound = tr
 let refuseWrites = false;
 /** Runs once before the next apply's write (module transactions' import lock): what a concurrent request does then. */
 let beforeWrite: (() => Promise<void>) | null = null;
+/** The next apply's process ends after its rows are committed (step B), before the finish. */
+let crashAfterWrite = false;
+/** The next write commits, this runs, and the request is told it was refused (a request that joined the attempt wrote). */
+let refusedAfterWrite: (() => Promise<unknown>) | null = null;
+let imported: ImportedTransactions;
 const refusingWrites = (real: ImportedTransactions): ImportedTransactions => ({
   ...real,
   write: async (householdId, input, plan) => {
     const hook = beforeWrite;
     beforeWrite = null;
     if (hook) await hook();
+    if (crashAfterWrite) {
+      crashAfterWrite = false;
+      await real.write(householdId, input, plan);
+      throw new Error("synthetic: the process ended");
+    }
+    const joined = refusedAfterWrite;
+    refusedAfterWrite = null;
+    if (joined) {
+      await real.write(householdId, input, plan);
+      await joined();
+      throw new ImportWriteRefused("account-closed", { accountId: input.accountIds[0] ?? "" });
+    }
     return refuseWrites
       ? real.write(householdId, input, async (context) => {
           await plan(context);
@@ -252,7 +271,7 @@ beforeAll(async () => {
       parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
       apply: {
         transactions: refusingWrites(
-          createImportedTransactions(db.databases.for("transactions"), {
+          (imported = createImportedTransactions(db.databases.for("transactions"), {
             accounts,
             ledger,
             audit,
@@ -261,7 +280,7 @@ beforeAll(async () => {
             merged: createImportCategoryCarry(db.databases.for("categorization")),
             categories: createTransactionCategoryRead(db.databases.for("categorization")),
             pairs,
-          }),
+          })),
         ),
       },
     }),
@@ -385,6 +404,8 @@ beforeEach(() => {
   calls.length = 0;
   script = [];
   refuseWrites = false;
+  crashAfterWrite = false;
+  refusedAfterWrite = null;
 });
 
 describe("IMP-17@poc FR 3: the balance step is a job queued with the apply", () => {
@@ -642,5 +663,165 @@ describe("IMP-17@poc FR 3: a balance of unknown meaning is not the account's bal
     const OWED = table(["2026-10-01,Pay,10.00,-500.00", "2026-10-02,Pay,10.00,-490.00"]);
     expect(await recorded(OWED, "credit-card")).toEqual(["-490"]);
     expect(await recorded(OWED, "current")).toEqual(["-490"]);
+  });
+});
+
+/** The scheduler's daily recovery, an hour after the applies started. */
+const recover = (space: Space) =>
+  createImportSessionsApplyRecovery({
+    db: db.databases.for("import-sessions"),
+    transactions: imported,
+    audit,
+    households: async () => [space.householdId],
+    now: () => start + 3_600_000,
+    newId: randomUUID,
+  }).run();
+
+const resultOf = async (space: Space) =>
+  (
+    await db.owner.query<{ in_progress: boolean; result: Record<string, unknown> }>(
+      `SELECT in_progress, result FROM import_sessions.batch_applications WHERE household_id = $1`,
+      [space.householdId],
+    )
+  ).rows;
+
+/** `appliedWithUpdate`, its process ended after the rows were committed and before the finish. */
+async function crashedWithUpdate(space: Space): Promise<string> {
+  const batchId = await parsedBatch(
+    space,
+    "zhovten.csv",
+    statement(
+      [
+        { date: "15.04.2026", amount: "500.00", description: "Зарплата" },
+        { date: "20.04.2026", amount: "-60.00", description: "Кава" },
+      ],
+      "1450.00",
+    ),
+  );
+  const file = await db.owner.query<{ id: string }>(
+    `SELECT id FROM import_sessions.batch_files WHERE household_id = $1 AND batch_id = $2`,
+    [space.householdId, batchId],
+  );
+  const decided = await call(space, "POST", `/v1/import/batches/${batchId}/decisions`, {
+    decisions: [{ kind: "balance", fileId: file.rows[0]!.id, choice: "update" }],
+  });
+  expect(decided.statusCode, decided.body).toBe(200);
+  crashAfterWrite = true;
+  const res = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+  expect(res.statusCode).toBeGreaterThanOrEqual(500);
+  expect(await resultOf(space)).toMatchObject([{ in_progress: true }]);
+  return batchId;
+}
+
+describe("IMP-17@poc FR 3, IMP-04@main-flows FR 7: a crashed apply is finished with the statement's balance", () => {
+  it("IMP-17@poc FR 3: the daily recovery of an apply that ended before its finish leaves the step an ordinary apply leaves, and the job does its work", async () => {
+    const ordinary = await newSpace();
+    await appliedWithUpdate(ordinary);
+    const space = await newSpace();
+    const batchId = await crashedWithUpdate(space);
+    expect(await steps(space.householdId)).toEqual([]);
+    // What is kept for the finish is no part of any answer.
+    const read = await call(space, "GET", `/v1/import/batches/${batchId}`);
+    expect(read.statusCode, read.body).toBe(200);
+    expect(read.body).not.toMatch(/"finish"|"statements"|1450/u);
+
+    await recover(space);
+
+    expect(await steps(space.householdId)).toEqual(await steps(ordinary.householdId));
+    expect(await jobs(space.householdId)).toHaveLength(1);
+    // The finished result is counts only.
+    expect((await resultOf(space)).map((r) => [r.in_progress, Object.keys(r.result)])).toEqual([
+      [false, ["counts"]],
+    ]);
+    await drain(space);
+    expect(calls).toEqual([
+      {
+        op: "reconcile",
+        input: expect.objectContaining({
+          accountId: space.eur,
+          statementEnd: "2026-04-20",
+          closingBalance: "1450",
+          choice: "update",
+          actorId: space.accountId,
+        }),
+      },
+    ]);
+    expect(await steps(space.householdId)).toMatchObject([{ state: "done" }]);
+  });
+
+  it("IMP-04@main-flows FR 7: apply pressed again after the crash keeps the same step, once; the recovery then changes nothing", async () => {
+    const space = await newSpace();
+    const batchId = await crashedWithUpdate(space);
+    const res = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(leakText(res.body)).not.toContain('"finish"');
+    await recover(space);
+    expect(await steps(space.householdId)).toMatchObject([
+      { state: "pending", choice: "update", closing: "1450.00" },
+    ]);
+    expect(await jobs(space.householdId)).toHaveLength(1);
+  });
+
+  it("IMP-17@poc FR 3: the recovery run twice records no second step", async () => {
+    const space = await newSpace();
+    await crashedWithUpdate(space);
+    await recover(space);
+    await recover(space);
+    expect(await steps(space.householdId)).toHaveLength(1);
+    expect(await jobs(space.householdId)).toHaveLength(1);
+  });
+
+  it("IMP-04@main-flows FR 7: an apply in progress with nothing kept for its finish (started by an earlier version) is finished with its counts", async () => {
+    const space = await newSpace();
+    await crashedWithUpdate(space);
+    await db.owner.query(
+      `UPDATE import_sessions.batch_applications SET result = result - 'finish' WHERE household_id = $1`,
+      [space.householdId],
+    );
+    await recover(space);
+    expect((await resultOf(space)).map((r) => r.in_progress)).toEqual([false]);
+    expect(await steps(space.householdId)).toEqual([]);
+  });
+
+  it("IMP-04@main-flows FR 7: a write refused to this request but made by a joined one is finished with the writer's kept plan, not this request's", async () => {
+    const space = await newSpace();
+    // The writer kept another plan: no statement of its own.
+    refusedAfterWrite = () =>
+      db.owner.query(
+        `UPDATE import_sessions.batch_applications SET result = jsonb_set(result, '{finish,statements}', '[]')
+          WHERE household_id = $1`,
+        [space.householdId],
+      );
+    await appliedWithUpdate(space);
+    expect((await resultOf(space)).map((r) => r.in_progress)).toEqual([false]);
+    expect(await steps(space.householdId)).toEqual([]);
+  });
+
+  it("IMP-04@main-flows FR 7: the plan is kept only by the attempt in progress — another attempt and a finished apply take nothing", async () => {
+    const space = await newSpace();
+    const batchId = await crashedWithUpdate(space);
+    const row = async () =>
+      (
+        await db.owner.query<{ result: Record<string, unknown>; attempt_id: string }>(
+          `SELECT result, attempt_id FROM import_sessions.batch_applications WHERE batch_id = $1`,
+          [batchId],
+        )
+      ).rows[0]!;
+    const keep = (attemptId: string) =>
+      db.databases.for("import-sessions").inHousehold(space.householdId, (q) =>
+        applicationsTx(q).saveFinish(batchId, attemptId, {
+          statements: [],
+          balances: [],
+          system: "other",
+          chosen: [],
+        }),
+      );
+    const before = await row();
+    await keep(randomUUID());
+    expect(await row()).toEqual(before);
+    await recover(space);
+    const finished = await row();
+    await keep(finished.attempt_id);
+    expect(await row()).toEqual(finished);
   });
 });

@@ -9,6 +9,7 @@ import {
   createAccountDirectory,
   createAccountStatements,
   createFileAccountCreation,
+  createImportedAccountRollback,
 } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import {
@@ -51,6 +52,8 @@ let files: FileStorage;
 let keys: SpaceKeys;
 let app: ReturnType<typeof buildServer>;
 let directory: ReturnType<typeof createAccountDirectory>;
+/** The next apply's process ends after its rows are committed, before the finish. */
+let crashAfterWrite = false;
 let workerPorts: () => Parameters<typeof createImportSessionsWorkerQueue>;
 
 interface Space {
@@ -370,6 +373,15 @@ beforeAll(async () => {
       merged: createImportCategoryCarry(db.databases.for("categorization")),
       categories: createTransactionCategoryRead(db.databases.for("categorization")),
     });
+  const crashing = (real: ReturnType<typeof transactionsPort>): typeof real => ({
+    ...real,
+    write: async (...args) => {
+      const written = await real.write(...args);
+      if (!crashAfterWrite) return written;
+      crashAfterWrite = false;
+      throw new Error("synthetic: the process ended");
+    },
+  });
   const parser = isolatedStatementParser();
   const parseModules = () => ({
     files,
@@ -416,8 +428,18 @@ beforeAll(async () => {
       },
       apply: {
         newEngine,
-        transactions: transactionsPort(),
+        transactions: crashing(transactionsPort()),
         accounts: createFileAccountCreation(db.databases.for("accounts"), accountsServices),
+        cleanup: {
+          accounts: {
+            ...createFileAccountCreation(db.databases.for("accounts"), accountsServices),
+            ...createImportedAccountRollback(db.databases.for("accounts"), accountsServices),
+          },
+          categories: {
+            plan: () => Promise.reject(new Error("no category is made here")),
+            remove: () => Promise.reject(new Error("no category is made here")),
+          },
+        },
       },
     }),
     rateLimits: "off",
@@ -479,6 +501,47 @@ describe("IMP-08@main-flows FR 8: a new account, no balance typed, «в обро
     await madeFrom(space, [statement(AFTER)], () => [], applyRetried);
     expect(await balance(space)).toBe("830.00");
   });
+
+  it("IMP-08@main-flows FR 8, IMP-17@engine FR 6: a crashed apply finished later gives the same figure, the row dated after the statement", async () => {
+    const space = await newSpace();
+    await madeFrom(space, [statement(AFTER)], undefined, async (_space, batchId) => {
+      crashAfterWrite = true;
+      const first = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+      expect(first.statusCode).toBe(500);
+      await work(space);
+      await apply(space, batchId);
+    });
+    expect(await balance(space)).toBe("830.00");
+  });
+
+  it.each([
+    ["dated after the last posted row", AFTER],
+    ["dated on or before it", WITHIN],
+  ])(
+    "IMP-17@engine FR 6: a crashed apply finished later never takes an operation the person added meanwhile into the opening balance (the row %s)",
+    async (_name, line) => {
+      const space = await newSpace();
+      let before = "";
+      await madeFrom(space, [statement(line)], undefined, async (_space, batchId) => {
+        crashAfterWrite = true;
+        const first = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+        expect(first.statusCode).toBe(500);
+        await work(space);
+        await onlyAccount(space);
+        const added = await call(space, "POST", "/v1/transactions", {
+          accountId: space.eur,
+          amount: { amount: "-10.00", currency: "EUR" },
+          date: "2026-11-20",
+          counterparty: "Синтетична пекарня",
+        });
+        expect(added.statusCode, added.body).toBe(201);
+        await work(space);
+        before = await balance(space);
+        await apply(space, batchId);
+      });
+      expect(await balance(space)).toBe(before);
+    },
+  );
 
   it("IMP-08@main-flows FR 8: the completed row then moves the balance by the difference alone", async () => {
     const space = await newSpace();
