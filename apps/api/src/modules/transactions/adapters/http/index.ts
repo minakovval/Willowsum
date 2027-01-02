@@ -13,6 +13,7 @@ export const transactionsRoutes = [
 ];
 export {
   createTransactionsServices,
+  releaseAudited,
   transactionAudit,
   type CategoryTransactions,
   type TransactionsServices,

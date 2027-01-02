@@ -92,6 +92,7 @@ export {
 } from "./db/store.ts";
 export {
   createTransactionsServices,
+  releaseAudited,
   transactionAudit,
   transactionsRoutes,
   type CategoryTransactions,

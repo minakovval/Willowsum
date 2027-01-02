@@ -884,7 +884,8 @@ function reviewRelease(databases: Pick<ModuleDatabases, "for">, audit: AuditLog)
         )
       ).items.map((item) => (item.kind === "rate-unavailable" ? null : item.value)),
     regularPaid: (householdId) => regular.paid(householdId),
-    proposedSides: (householdId, ids) => proposals.possibleSides(householdId, ids),
+    possibleSides: (householdId, ids) => proposals.possibleSides(householdId, ids),
+    proposedSides: (householdId, ids) => proposals.proposedSides(householdId, ids),
     duplicateWindowDays: DUPLICATE_WINDOW_DAYS,
   });
 }
@@ -981,6 +982,11 @@ export function workerQueues(
               accounts: createAccountDirectory(databases.for("accounts")),
               ledger,
               audit,
+              categorizedByHand: (householdId, ids) =>
+                createTransactionCategories(databases.for("categorization")).categorizedByHand(
+                  householdId,
+                  ids,
+                ),
             }),
             enabled: async (householdId) =>
               flags !== undefined &&

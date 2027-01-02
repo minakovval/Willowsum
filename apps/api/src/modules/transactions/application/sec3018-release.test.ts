@@ -44,6 +44,7 @@ async function releasedWhenLockedOn(date: string): Promise<readonly string[]> {
     today: async () => "2027-01-02",
     convert: async (amounts) => amounts.map(({ amount: value }) => value),
     regularPaid: async () => new Set<string>(),
+    possibleSides: async () => new Set<string>(),
     proposedSides: async () => new Set<string>(),
   };
   return (await releaseFromQueue(deps, "space", [ID], async (ids) => new Set(ids))).released;

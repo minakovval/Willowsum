@@ -1,7 +1,7 @@
 // Public interface of the transfer-matching module (ARC-01 FR 2). Other modules import only this file.
 import type { Money } from "@willowsum/domain-kernel";
-import type { PairCandidate } from "./domain/index.ts";
-import { lineKey, namesOwnAccount } from "./domain/index.ts";
+import type { PairCandidate, ScoredProposal } from "./domain/index.ts";
+import { chooseProposals, lineKey, namesOwnAccount } from "./domain/index.ts";
 import { pairsChanged } from "./events.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import { logEvent } from "../../platform/telemetry/signals.ts";
@@ -89,30 +89,74 @@ export interface TransferProposalSides {
   pendingSides(householdId: string, into?: ReadonlySet<string>): Promise<ReadonlySet<string>>;
   /**
    * BUD-12@PoC FR 17, AC16: of `ids`, those that may be a side of a proposed transfer — every scored candidate pair of
-   * theirs, however many newer pairs the space has (`pendingSides` looks at the newest `CANDIDATES_MAX`). A read that
-   * was not whole answers all of `ids`: nobody can tell, so the person is asked.
+   * theirs, however many newer pairs the space has (`pendingSides` looks at the newest `CANDIDATES_MAX`). The pairs are
+   * read in parts of `ids`; an id that alone has more than `SIDES_PAGE_MAX` pairs counts as a side, and when the
+   * answer would take more than `SIDES_READ_MAX` pair rows, all of `ids` do: nobody can tell, so the person is asked.
    */
   possibleSides(householdId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
+  /**
+   * BUD-12@PoC FR 17: of `ids`, the sides of the proposals themselves — one-to-one, chosen once over the pairs of all
+   * `ids` (what `possibleSides` reads); an id nobody can tell about counts as a side here too.
+   */
+  proposedSides(householdId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
 }
 
-/** The most candidate pairs one read of `possibleSides` looks at: pairs of two currencies are candidates at any amount. */
-const POSSIBLE_SIDES_MAX = 20_000;
+/** The most candidate pairs one read of the release's sides takes: pairs of two currencies are candidates at any amount. */
+const SIDES_PAGE_MAX = 20_000;
+/** The most ids one such read asks about. */
+const SIDES_IDS_MAX = 500;
+/** The most pair rows one answer reads, the parts read again included. */
+const SIDES_READ_MAX = 500_000;
+
+/**
+ * The scored candidate pairs with one of `ids` on a side, read in parts: a part whose read was not whole is read again
+ * in halves. `untold` — the ids that alone have more pairs than one read takes; null — more than `SIDES_READ_MAX` rows.
+ */
+async function pairsOf(deps: ProposalDeps, householdId: string, ids: readonly string[]) {
+  // A pair with both its sides asked about comes with each of their parts.
+  const pairs = new Map<string, ScoredProposal>();
+  const untold = new Set<string>();
+  let size = SIDES_IDS_MAX;
+  let rows = 0;
+  for (let at = 0; at < ids.length;) {
+    if (rows >= SIDES_READ_MAX) return null;
+    const part = ids.slice(at, at + size);
+    const { candidates, more, read } = await listProposals(deps, householdId, SIDES_PAGE_MAX, part);
+    rows += read;
+    if (more && part.length > 1) {
+      size = Math.ceil(part.length / 2);
+      continue;
+    }
+    if (more) untold.add(part[0]!);
+    for (const p of candidates) pairs.set(`${p.outflow.transactionId} ${p.inflow.transactionId}`, p);
+    at += part.length;
+    if (read < SIDES_PAGE_MAX / 2) size = Math.min(SIDES_IDS_MAX, size * 2);
+  }
+  return { pairs: [...pairs.values()], untold };
+}
 
 /** `deps` as for `createTransferMatchingServices`: the transactions module's candidate pairs and fx-rates' rates. */
 export function createTransferProposalSides(deps: ProposalDeps): TransferProposalSides {
+  const sidesOf = async (
+    householdId: string,
+    ids: readonly string[],
+    kept: (candidates: readonly ScoredProposal[]) => readonly ScoredProposal[],
+  ): Promise<ReadonlySet<string>> => {
+    const found = await pairsOf(deps, householdId, ids);
+    if (found === null) return new Set(ids);
+    const sides = new Set(
+      kept(found.pairs).flatMap((p) => [p.outflow.transactionId, p.inflow.transactionId]),
+    );
+    return new Set(ids.filter((id) => sides.has(id) || found.untold.has(id)));
+  };
   return {
     async pendingSides(householdId, into) {
       const { proposals } = await listProposals(deps, householdId);
       const asked = into ? proposals.filter((p) => into.has(p.inflow.accountId)) : proposals;
       return new Set(asked.flatMap((p) => [p.outflow.transactionId, p.inflow.transactionId]));
     },
-    async possibleSides(householdId, ids) {
-      if (ids.length === 0) return new Set();
-      const { candidates, more } = await listProposals(deps, householdId, POSSIBLE_SIDES_MAX, ids);
-      if (more) return new Set(ids);
-      const sides = new Set(candidates.flatMap((c) => [c.outflow.transactionId, c.inflow.transactionId]));
-      return new Set(ids.filter((id) => sides.has(id)));
-    },
+    possibleSides: (householdId, ids) => sidesOf(householdId, ids, (candidates) => candidates),
+    proposedSides: (householdId, ids) => sidesOf(householdId, ids, chooseProposals),
   };
 }
 

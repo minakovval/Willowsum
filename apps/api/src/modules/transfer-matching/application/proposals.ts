@@ -59,6 +59,8 @@ export async function listProposals(
   /** Every scored candidate of the read (the proposals among them), for the card payments' unambiguity (BUD-01 FR 7). */
   readonly candidates: readonly ScoredProposal[];
   readonly more: boolean;
+  /** How many candidate pairs the search returned (at most `max` + 1). */
+  readonly read: number;
 }> {
   const found = await deps.candidates.candidatePairs(householdId, {
     ...candidateQuery,
@@ -85,5 +87,6 @@ export async function listProposals(
     proposals: chooseProposals(scoredPairs),
     candidates: scoredPairs,
     more: found.length > max,
+    read: found.length,
   };
 }

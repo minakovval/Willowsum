@@ -481,11 +481,25 @@ export interface TransactionCategorizing {
   queued(householdId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
 }
 
+/**
+ * BUD-12@PoC FR 17 (#3025): the transactions whose category a person set, for module transactions: such a row does not
+ * go back into «До розбору» by itself.
+ */
+export interface TransactionsCategorizedByHand {
+  /** Which of `ids` have a category set by hand. Read only; bound to one space. */
+  categorizedByHand(householdId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
+}
+
 /** `db` is the categorization module's own database (`ModuleDatabases.for("categorization")`). */
 export function createTransactionCategories(
   db: ModuleDatabase,
-): TransactionCategories & TransactionCategorizing {
+): TransactionCategories & TransactionCategorizing & TransactionsCategorizedByHand {
   return {
+    categorizedByHand: (householdId, ids) =>
+      db.inHousehold(householdId, async (q) => {
+        const rows = await categorizationTx(q).read(householdId, ids);
+        return new Set([...rows].filter(([, row]) => row.source === "manual").map(([id]) => id));
+      }),
     queued: (householdId, ids) =>
       db.inHousehold(householdId, (q) => newTransactionsQueued(q, householdId, ids)),
     categoriesOf: (householdId, ids) =>

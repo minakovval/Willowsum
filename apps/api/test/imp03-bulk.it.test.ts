@@ -212,11 +212,12 @@ beforeAll(async () => {
       actor: string,
       items: Parameters<ReturnType<typeof createOneSidedFlagging>["flag"]>[2],
     ) =>
-      createOneSidedFlagging(db.databases.for("transactions"), { accounts, ledger, audit }).flag(
-        h,
-        actor,
-        items,
-      ),
+      createOneSidedFlagging(db.databases.for("transactions"), {
+        accounts,
+        ledger,
+        audit,
+        categorizedByHand: async () => new Set<string>(),
+      }).flag(h, actor, items),
     today: async () => "2026-11-20",
   };
   obvious = createObviousPairs(ports);
@@ -267,7 +268,11 @@ beforeAll(async () => {
       holds: {
         audit,
         sides: candidates,
-        settlement: createHoldSettlement(db.databases.for("transactions"), { accounts, ledger, audit }),
+        settlement: createHoldSettlement(db.databases.for("transactions"), {
+          accounts,
+          ledger,
+          audit,
+        }),
       },
       obvious,
       totals: (amounts) =>

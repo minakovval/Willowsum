@@ -320,11 +320,12 @@ beforeAll(async () => {
     confirmed: (h, limit) => candidates.confirmed(h, limit),
     cards: async () => new Set<string>(),
     flag: (h, actor, items) =>
-      createOneSidedFlagging(db.databases.for("transactions"), { accounts, ledger, audit }).flag(
-        h,
-        actor,
-        items,
-      ),
+      createOneSidedFlagging(db.databases.for("transactions"), {
+        accounts,
+        ledger,
+        audit,
+        categorizedByHand: async () => new Set<string>(),
+      }).flag(h, actor, items),
     today: async () => TODAY,
   };
   const parts = testParts(db, { clock, ledger, audit, keys, accountDirectory: accounts, fxRates: fx });
@@ -519,6 +520,7 @@ describe("sec764: a rule never marks a transaction of another space", () => {
           accounts: createAccountDirectory(db.databases.for("accounts")),
           ledger: createLedger(db.databases.for("ledger")),
           audit,
+          categorizedByHand: async () => new Set<string>(),
         }),
         enabled: async () => true,
       },
@@ -569,6 +571,7 @@ describe("sec764: a rule never marks a transaction of another space", () => {
           accounts: createAccountDirectory(db.databases.for("accounts")),
           ledger: createLedger(db.databases.for("ledger")),
           audit,
+          categorizedByHand: async () => new Set<string>(),
         }),
         enabled: async () => true,
       },

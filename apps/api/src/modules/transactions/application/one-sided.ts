@@ -5,6 +5,7 @@ import {
   oneSidedIssues,
   type FieldIssue,
 } from "../domain/index.ts";
+import { mayReturnToQueue } from "../domain/release.ts";
 import { transactionAuditValues, type TransactionHandOff } from "./hand-off.ts";
 import type { Caller, TransactionsDeps, TransactionsTx } from "./transactions.ts";
 import { anyClosed, type InTransactions, type TransferResult } from "./transfers.ts";
@@ -24,8 +25,10 @@ export async function writeOneSided(
   householdId: string,
   current: StoredTransaction,
   next: StoredTransaction["oneSided"],
+  /** The row to write the state on when it differs from `current` in more (the audit entry shows it all). */
+  changed: StoredTransaction = current,
 ): Promise<{ row: StoredTransaction; handOff: TransactionHandOff }> {
-  const row = await tx.update(householdId, { ...current, oneSided: next, version: current.version + 1 });
+  const row = await tx.update(householdId, { ...changed, oneSided: next, version: current.version + 1 });
   const handOff: TransactionHandOff = {
     transactionId: row.id,
     actorAccountId,
@@ -68,14 +71,26 @@ export async function decideOneSided(
   });
 }
 
+/** The flagging's transaction: it also tells a row the system had taken out of «До розбору». */
+export interface FlaggingTx extends TransactionsTx {
+  /**
+   * BUD-12@PoC FR 17 (#3025): whether `row` left «До розбору» by itself and no person has set its category since. The
+   * row is locked; `domain/release.ts` `mayReturnToQueue` holds for it.
+   */
+  releasedBySystem(householdId: string, row: StoredTransaction): Promise<boolean>;
+}
+
 /**
  * The system's flag «односторонній переказ» on each of `items` (FR 14, FR 15) that is still free (posted, shown, not
  * split, not merged, in no transfer) and never had a state — a dismissed one never again; the others are skipped. Each
  * in its own transactions transaction, so one refusal never undoes the others. The audit entry is the caller's (the
  * user whose import or search ran it; null — the system's: a category rule on a new transaction, BUD-21 FR 16). The flagged ids, with the hand-offs to run once committed.
+ *
+ * BUD-12@PoC FR 17 (#3025): the release from «До розбору» may run before this flag; a row it took out goes back, in the
+ * same write, so the entry of the flag shows it. Transfers stay in the queue.
  */
 export async function flagOneSided(
-  inTransactions: InTransactions,
+  inTransactions: <T>(work: (tx: FlaggingTx) => Promise<T>) => Promise<T>,
   caller: { readonly householdId: string; readonly accountId: string | null },
   items: readonly {
     readonly transactionId: string;
@@ -95,7 +110,9 @@ export async function flagOneSided(
         ? autoMarkedOneSided(current.oneSided, item.evidence)
         : flaggedOneSided(current.oneSided, item.evidence);
       if (next === null) return null;
-      return writeOneSided(tx, caller.accountId, householdId, current, next);
+      const back = mayReturnToQueue(current) && (await tx.releasedBySystem(householdId, current));
+      const row: StoredTransaction = back ? { ...current, review: "queued" } : current;
+      return writeOneSided(tx, caller.accountId, householdId, current, next, row);
     });
     if (done) {
       flagged.push(done.row.id);

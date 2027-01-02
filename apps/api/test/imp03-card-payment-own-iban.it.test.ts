@@ -253,11 +253,12 @@ beforeAll(async () => {
           full,
         })),
     flag: (h, actor, items) =>
-      createOneSidedFlagging(db.databases.for("transactions"), { accounts, ledger, audit }).flag(
-        h,
-        actor,
-        items,
-      ),
+      createOneSidedFlagging(db.databases.for("transactions"), {
+        accounts,
+        ledger,
+        audit,
+        categorizedByHand: async () => new Set<string>(),
+      }).flag(h, actor, items),
     today: async () => "2026-10-20",
   };
   cardPayments = createCardPaymentTransfers({

@@ -17,11 +17,13 @@ import { createCategoryDirectory } from "../src/modules/categories/index.ts";
 import {
   categorizationRulePorts,
   createCategorizationCategoryUsage,
+  createTransactionCategories,
 } from "../src/modules/categorization/index.ts";
 
 import { createMerchantDirectory } from "../src/modules/merchants/index.ts";
 import {
   createImportedTransactions,
+  createOneSidedFlagging,
   createTransactionCategoryUsage,
   createTransactionLookup,
   createTransactionRuleInputs,
@@ -379,13 +381,56 @@ describe("BUD-12@PoC security: what the release must never take out of «До р
         name: `Zapas ${i}`,
         amount: "-50,00",
       }));
-      await applied(space, "pairs.csv", statement([...sample, { ...CAFE, day: 15 }]));
+      // The usual expense comes from rows with no pair: without them every row stays (fewer than 20), whatever is read.
+      const usual = everyday(25).map((op) => ({ ...op, name: `Usual ${op.name}`, amount: "-51,50" }));
+      await applied(space, "pairs.csv", statement([...sample, ...usual, { ...CAFE, day: 15 }]));
       const rows = await stored(space);
       const other = randomUUID();
       await received(space, rows.get("Kiosk Zeta")!.id, other, 1);
       await received(space, rows.get("Zapas 0")!.id, other, others);
       await runWorker(space.householdId);
       expect(inQueue(await stored(space), "Kiosk Zeta")).toEqual(all("queued", "Kiosk Zeta"));
+    });
+
+  // #3025: the release may run before the pairing after an import flags a row as a possible one-sided transfer.
+  for (const [title, prepare, review] of [
+    ["goes back to «До розбору»", "none", "queued"],
+    ["goes back when only the log still tells the release", "jobs-purged", "queued"],
+    ["stays out when the person has set its category since", "by-hand", null],
+  ] as const)
+    it(`BUD-12@PoC FR 17: a released row flagged as a transfer afterwards ${title}`, async () => {
+      const space = await newSpace();
+      await imported(space, [...everyday(20), CAFE]);
+      const released = (await rowsOf(space)).get("Kiosk Zeta")!;
+      expect(released.review).toBeNull();
+      if (prepare === "jobs-purged")
+        await db.owner.query(`DELETE FROM transactions.jobs WHERE household_id = $1`, [space.householdId]);
+      if (prepare === "by-hand") {
+        const url = `/v1/transactions/${released.id}/category`;
+        const { categoryId } = (await call(space, "GET", url)).json() as { categoryId: string };
+        const set = await call(space, "PUT", url, { categoryId });
+        expect(set.statusCode, set.body).toBe(200);
+      }
+      const done = await createOneSidedFlagging(db.databases.for("transactions"), {
+        accounts,
+        ledger,
+        audit,
+        categorizedByHand: (householdId, ids) =>
+          createTransactionCategories(db.databases.for("categorization")).categorizedByHand(householdId, ids),
+      }).flag(space.householdId, space.accountId, [
+        { transactionId: released.id, evidence: ["transfer-word"] },
+      ]);
+      expect(done).toBe(1);
+      // The flagged row is not released again.
+      await runWorker(space.householdId);
+      expect((await stored(space)).get("Kiosk Zeta")).toMatchObject({ review });
+      const { rows: entries } = await db.owner.query(
+        `SELECT 1 FROM audit.entries WHERE entity_id = $1
+           AND changes @> '[{"field":"oneSidedTransfer"}]'::jsonb
+           AND changes @> '[{"field":"review","before":null,"after":"queued"}]'::jsonb`,
+        [released.id],
+      );
+      expect(entries).toHaveLength(review === "queued" ? 1 : 0);
     });
 
   it("BUD-12@PoC AC22: a job of one space that names a row of another changes nothing there", async () => {
@@ -508,6 +553,24 @@ describe("BUD-12@PoC security: what the release must never take out of «До р
     for (const { name } of transfers) await received(space, rows.get(name)!.id, other, 1);
     await runWorker(space.householdId);
     expect(inQueue(await stored(space), "Kiosk Zeta")).toEqual(all("queued", "Kiosk Zeta"));
+  });
+
+  it("BUD-12@PoC FR 17: one proposed transfer leaves out its own side only of the usual expense", async () => {
+    const space = await newSpace();
+    const coffees: Op[] = Array.from({ length: 40 }, (_, i) => ({
+      day: 5,
+      name: `Kava ${i}`,
+      amount: "-2,00",
+    }));
+    // With 39 × 2,00, 20 × 50,00 and itself the usual one is 17,00: 140,00 is large (85,00 and more). With every
+    // 2,00 left out it would be 50,00 and the purchase would leave.
+    const purchase: Op = { ...CAFE, amount: "-140,00" };
+    await applied(space, "k.csv", statement([...coffees, ...everyday(20), purchase]));
+    await received(space, (await stored(space)).get("Kava 0")!.id, randomUUID(), 1);
+    await runWorker(space.householdId);
+    expect(inQueue(await stored(space), "Kiosk Zeta", "Kava 1")).toEqual(
+      all("queued", "Kiosk Zeta", "Kava 1"),
+    );
   });
 
   it("BUD-12@PoC AC17: a side of a stored doubtful pair stays", async () => {

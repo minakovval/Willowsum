@@ -41,6 +41,7 @@ import {
   requeueDeadHandOffs,
   settleAccountHandOffs,
   unsettledAccountHandOffs,
+  releaseAudited,
   transactionAudit,
   transactionsList,
   transactionsRoutes,
@@ -130,10 +131,11 @@ import {
   type SinglesMarkers,
 } from "./adapters/db/pair-reads.ts";
 import { refundCandidates, refundSides, type RefundSideRow } from "./adapters/db/refund-reads.ts";
-import { lockedReleaseReads, releaseReads } from "./adapters/db/release-reads.ts";
+import { lockedReleaseReads, releaseJobExists, releaseReads } from "./adapters/db/release-reads.ts";
 import { releaseFromQueue, type ReleaseDeps } from "./application/release.ts";
 import { holdCandidates, holdSides, type HoldSideRow } from "./adapters/db/hold-reads.ts";
 import { setHoldHidden } from "./application/holds.ts";
+import type { StoredTransaction } from "./application/stored.ts";
 import { transferDifference } from "./domain/index.ts";
 import {
   transactionCreated,
@@ -709,7 +711,7 @@ export interface ReviewRelease {
 
 export function createReviewRelease(
   db: ModuleDatabase,
-  ports: Pick<ReleaseDeps, "today" | "convert" | "regularPaid" | "proposedSides"> & {
+  ports: Pick<ReleaseDeps, "today" | "convert" | "regularPaid" | "possibleSides" | "proposedSides"> & {
     /** The days between the two sides of a «Можливий дубль» the search finds (module duplicate-matching). */
     readonly duplicateWindowDays: number;
   },
@@ -734,7 +736,12 @@ export function createOneSidedFlagging(
   ports: {
     readonly accounts: HandOffDeps["accounts"];
     readonly ledger: HandOffDeps["ledger"];
-    readonly audit: Pick<AuditLog, "record">;
+    readonly audit: Pick<AuditLog, "record" | "entriesFor">;
+    /**
+     * BUD-12 (#3025): of `ids`, those whose category a person set by hand (module categorization) — such a row does not
+     * go back into «До розбору».
+     */
+    readonly categorizedByHand: (householdId: string, ids: readonly string[]) => Promise<ReadonlySet<string>>;
   },
 ): OneSidedFlagging {
   const deps: HandOffDeps = {
@@ -746,7 +753,17 @@ export function createOneSidedFlagging(
     async flag(householdId, actorAccountId, items) {
       if (items.length === 0) return 0;
       const { flagged, handOffs } = await flagOneSided(
-        (work) => db.inHousehold(householdId, (q) => work(transactionsTx(q))),
+        (work) =>
+          db.inHousehold(householdId, (q) =>
+            work(
+              Object.assign(transactionsTx(q), {
+                releasedBySystem: async (household: string, row: StoredTransaction) =>
+                  ((await releaseJobExists(q, household, row.id, row.version)) ||
+                    (await releaseAudited(ports.audit, household, row.id))) &&
+                  !(await ports.categorizedByHand(household, [row.id])).has(row.id),
+              }),
+            ),
+          ),
         { householdId, accountId: actorAccountId },
         items,
       );

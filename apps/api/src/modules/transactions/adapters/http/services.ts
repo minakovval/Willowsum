@@ -245,6 +245,26 @@ export function transactionsServices(ctx: ProtectedContext): TransactionsService
  * the values come from the hand-off with the counterparty and the description masked already (application/hand-off.ts
  * `transactionAuditValues`); the log masks them again (`sensitive`). Also the worker's (src/wiring.ts).
  */
+/**
+ * BUD-12 (#3025): whether the space's log has the system taking the transaction's review state `queued` away — what
+ * only the release from «До розбору» does.
+ */
+export async function releaseAudited(
+  audit: Pick<AuditLog, "entriesFor">,
+  householdId: string,
+  transactionId: string,
+): Promise<boolean> {
+  const entries = await audit.entriesFor(householdId, {
+    type: "transactions.transaction",
+    id: transactionId,
+  });
+  return entries.some(
+    (e) =>
+      e.actorKind === "system" &&
+      e.changes.some((c) => c.field === "review" && c.before === "queued" && c.after === null),
+  );
+}
+
 export function transactionAudit(audit: Pick<AuditLog, "record">): TransactionAudit {
   return {
     async changed(householdId, actorAccountId, transactionId, action, values, key) {

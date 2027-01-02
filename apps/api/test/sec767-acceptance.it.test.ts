@@ -344,7 +344,12 @@ beforeAll(async () => {
   const fx = createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW });
   const rates = (requests: Parameters<typeof fx.rates>[0]) => fx.rates(requests);
   const candidates = createTransferCandidates(db.databases.for("transactions"));
-  const flagging = createOneSidedFlagging(db.databases.for("transactions"), { accounts, ledger, audit });
+  const flagging = createOneSidedFlagging(db.databases.for("transactions"), {
+    accounts,
+    ledger,
+    audit,
+    categorizedByHand: async () => new Set<string>(),
+  });
   rulePorts = categorizationRulePorts({
     accounts,
     merchants: createMerchantDirectory(db.databases.for("merchants")),

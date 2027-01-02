@@ -479,6 +479,8 @@ const oneSidedTransfers: OneSidedDeps = {
       accounts: createAccountDirectory(databases.for("accounts")),
       ledger: createLedger(databases.for("ledger")),
       audit,
+      categorizedByHand: (householdId, ids) =>
+        createTransactionCategories(databases.for("categorization")).categorizedByHand(householdId, ids),
     }).flag(householdId, actorAccountId, items),
   today: (householdId) => spaceTodays.today(householdId),
 };
