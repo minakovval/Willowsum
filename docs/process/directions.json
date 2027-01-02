@@ -12,7 +12,7 @@
     { "name": "Сервер і дані", "group": "Продукт", "dirs": ["apps/api", "packages/api-contract", "packages/domain-kernel", "tools/places"] },
     { "name": "Інтерфейс (екрани продукту)", "group": "Продукт", "dirs": ["apps/web", "packages/i18n"] },
     { "name": "Дизайн-система (спільні компоненти)", "group": "Продукт", "dirs": ["packages/ui"] },
-    { "name": "Інструменти якості продукту", "group": "Продукт", "dirs": ["tools/req-check", "tools/ui-guards", "tools/screenshots", "tools/test-guards", "tools/codemods", "tools/synthetic"] },
+    { "name": "Інструменти якості продукту", "group": "Продукт", "dirs": ["tools/req-check", "tools/ui-guards", "tools/copydeck", "tools/screenshots", "tools/test-guards", "tools/codemods", "tools/synthetic"] },
     { "name": "Безпека: сканери й модель загроз", "group": "Продукт", "dirs": ["tools/security-scan", "docs/security", "docs/privacy", "docs/legal"] },
     { "name": "Вимоги (лише коли більше нічого немає)", "group": "Вимоги й плани", "companion": true, "dirs": ["docs/requirements", "docs/traceability", "docs/validation"] },
     { "name": "Планування", "group": "Вимоги й плани", "dirs": ["docs/plans", "tools/plan-status"] },
