@@ -12,6 +12,8 @@
 //                  Flags: --title <PR title> (or --title-file <file>), --body-file <file> (the body to send),
 //                  --base <ref> (default origin/main), --root <dir> (default this repository). Exit 1 when the description would fail CI.
 //   pre-commit   — the git hook (.githooks/pre-commit): Prettier and ESLint on the staged content of staged files.
+//   pre-push     — the git hook (.githooks/pre-push): the open PR's description check before the push; warnings
+//                  on a CI run still going and on a push into a Ready PR without a reason (lib/pre-push.mjs).
 //   alerted      — scheduled job, after `daily --outputs` found something: fail the run.
 //   daily        — scheduled job: check main and the PRs merged into it; open or update the alert issue.
 //                  Flags: --since <ISO> --until <ISO> (default: where the checked time ends, lib/fetch.mjs windowStart, at most
@@ -43,6 +45,7 @@ import { releaseGateProblems } from './lib/release-gate.mjs';
 import { firstNonMerge, spFirstApplies, spFirstProblems } from './lib/sp-first.mjs';
 import { spProblems } from './lib/sp-line.mjs';
 import { preCommit } from './lib/pre-commit.mjs';
+import { realPrePush } from './lib/pre-push.mjs';
 import {
   OWNER_DECISION_LABEL,
   classifyFiles,
@@ -397,6 +400,8 @@ async function local() {
   const base = typeof flag('--base') === 'string' ? flag('--base') : 'origin/main';
   const root = typeof flag('--root') === 'string' ? path.resolve(flag('--root')) : ROOT;
   const body = fs.readFileSync(bodyFile, 'utf8');
+  // The open PR's creation day (the pre-push hook): the rules that start on a date apply as in CI.
+  const createdAt = typeof flag('--created-at') === 'string' ? flag('--created-at') : new Date().toISOString();
   const files = changedFilesLocal(root, base);
   const { sensitive, ownerDecision, approval } = await localClassification(root, base, files);
   console.log(`${files.length} files changed against ${safeName(base)}.`);
@@ -409,8 +414,8 @@ async function local() {
   if (approval.required) {
     console.log(`Acts on the cloud or production — the owner's approval is needed on the PR: ${safeName(approval.reasons.join('; '))}`);
   }
-  const problems = checkDescription({ title, body, ids: requirementIds(path.join(root, 'docs/requirements')), sensitive, files, createdAt: new Date().toISOString() });
-  const spFirst = { body, createdAt: new Date().toISOString(), documentsOnly: isShortDescription({ files, sensitive }) };
+  const problems = checkDescription({ title, body, ids: requirementIds(path.join(root, 'docs/requirements')), sensitive, files, createdAt });
+  const spFirst = { body, createdAt, documentsOnly: isShortDescription({ files, sensitive }) };
   if (spFirstApplies(spFirst)) problems.push(...spFirstProblems({ ...spFirst, commits: branchCommitsLocal(root, base) }));
   if (readContinuation(body).numbers.length) console.log('«PR-продовження» is not looked up locally (no network): CI checks that the named PRs exist.');
   // plan-release §4a: the working tree's release card; whether the row 3 PR is merged — through `gh api` when it works.
@@ -423,7 +428,7 @@ async function local() {
     }
   };
   const qualityErrors = async (key) => releaseErrorCount(root, key);
-  problems.push(...(await releaseGateProblems({ body, files, createdAt: new Date().toISOString(), readFile: readTree, isMerged, qualityErrors })));
+  problems.push(...(await releaseGateProblems({ body, files, createdAt, readFile: readTree, isMerged, qualityErrors })));
   for (const w of spProblems(body).warnings) console.log(`WARNING ${safeName(w)}`);
   warnLightPrTests({ files, body, sensitive, root }, { print: (w) => console.log(`WARNING ${safeName(w)}`) });
   if (!problems.length) {
@@ -445,9 +450,14 @@ function preCommitHook() {
   process.exitCode = preCommit(process.cwd());
 }
 
-const commands = { label, description, changes, 'e2e-main': e2eMain, daily, alerted, 'main-check': mainCheck, local, 'pre-commit': preCommitHook };
+/** Git pre-push hook (.githooks/pre-push). */
+function prePushHook() {
+  process.exitCode = realPrePush({ root: process.cwd(), index: fileURLToPath(import.meta.url) });
+}
+
+const commands = { label, description, changes, 'e2e-main': e2eMain, daily, alerted, 'main-check': mainCheck, local, 'pre-commit': preCommitHook, 'pre-push': prePushHook };
 if (!commands[command]) {
-  console.error('Usage: node tools/pr-rules/index.mjs label|description|changes|e2e-main|daily|alerted|main-check|local|pre-commit [flags]');
+  console.error('Usage: node tools/pr-rules/index.mjs label|description|changes|e2e-main|daily|alerted|main-check|local|pre-commit|pre-push [flags]');
   process.exit(2);
 }
 await commands[command]();
