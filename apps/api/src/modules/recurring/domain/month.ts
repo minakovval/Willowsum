@@ -67,7 +67,12 @@ export function chargesInMonth(
   return chargesBetween(payment, tracking, `${month}-01`, lastDay(month), today).map((c): MonthCharge => ({
     paymentId: c.paymentId,
     type: c.type,
-    categoryId: c.categoryId,
+    // BUD-03@poc AC14: an unpaid charge of before the person chose the category (FR 23 keeps the former terms for its
+    // dates) had none — it takes the chosen one, so the sum subtracts it once. A paid one stays as it was.
+    categoryId:
+      c.categoryId === null && c.type === payment.type && (c.status === "expected" || c.status === "overdue")
+        ? payment.categoryId
+        : c.categoryId,
     dueOn: c.dueOn,
     expected: c.expected,
     status: c.status,
