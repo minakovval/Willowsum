@@ -63,7 +63,7 @@ const open = (step: "review" | "categories", model: Model) =>
   renderAt(`#${importPath(BATCH, step)}`, wizardApi(model).client);
 const text = () => document.body.textContent!.replace(/\u00a0/g, " ");
 const apply = () => screen.queryByRole("button", { name: "Застосувати" });
-const SAID = "Буде записано 7 транзакцій у 2 рахунках. До запису нічого не змінюється.";
+const SAID = "Буде записано 7 транзакцій у 2 рахунках. До застосування нічого не змінюється.";
 const counted: Written = [
   { accountId: A, rows: 5 },
   { accountId: B, rows: 2 },
@@ -87,7 +87,9 @@ describe("IMP-08@main-flows FR 6: the status line before «Застосуват�
   it("IMP-08@main-flows FR 6: one transaction in one account", async () => {
     open("review", { accountId: A, over: duplicates([{ accountId: A, rows: 1 }]) });
     await waitFor(() =>
-      expect(text()).toContain("Буде записано 1 транзакцію у 1 рахунку. До запису нічого не змінюється."),
+      expect(text()).toContain(
+        "Буде записано 1 транзакцію у 1 рахунку. До застосування нічого не змінюється.",
+      ),
     );
   });
 

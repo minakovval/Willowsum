@@ -740,9 +740,19 @@ const wizardSchema = z.object({
         description:
           "FR 3, FR 21, EC1: «План доходу» — each income category with income in the 3 months, the largest plan first: its 3-month average (the field's hint; over the months it has when its history is shorter) and the plan — the average to tens (an exact half to even), or for an irregular category (under 6 full months of its history, a month without income since its first one; with 6, 2 of them off its 6-month average by more than 30 %) its lowest month of 6 to tens",
       }),
-    /** FR 3, FR 7: each active expense category with spending — its 3-month average and the limit (tens, half up). */
+    /**
+     * FR 3, FR 7: each active expense category with spending or regular payments — its 3-month average (0 without
+     * spending) and the limit: the average to tens, not less than the category's regular payments in the current month
+     * (rounded up to tens then). `nextPeriodLimit` — the limit for a start «З наступного місяця», covering that month's
+     * payments; left out when it equals `limit`.
+     */
     categories: z.array(
-      z.object({ categoryId: z.uuid(), average: moneySchema, limit: moneySchema.nullable() }),
+      z.object({
+        categoryId: z.uuid(),
+        average: moneySchema,
+        limit: moneySchema.nullable(),
+        nextPeriodLimit: moneySchema.nullable().optional(),
+      }),
     ),
     /** FR 2: the months the proposal is over (`from`–`to`, YYYY-MM); null — not available. */
     base: baseSchema.nullable(),
@@ -794,6 +804,19 @@ export const getWizardRoute = defineRoute({
         errors: [{ in: "query" as const, path: "to", issue: "not_available" }],
       });
     const p = w.fromSpending;
+    const current = new Map(p.limits.map((l) => [l.categoryId, l]));
+    const next = new Map(p.nextPeriodLimits.map((l) => [l.categoryId, l]));
+    const lines = [...new Map([...next, ...current]).values()].map((l) => {
+      const limit = current.get(l.categoryId)?.limit ?? null;
+      const later = next.get(l.categoryId)?.limit ?? null;
+      const same = limit === null ? later === null : later !== null && limit.compare(later) === 0;
+      return {
+        categoryId: l.categoryId,
+        average: money(l.average),
+        limit: orNull(limit),
+        ...(same ? {} : { nextPeriodLimit: orNull(later) }),
+      };
+    });
     return {
       today: w.today,
       midPeriod: w.midPeriod,
@@ -809,11 +832,7 @@ export const getWizardRoute = defineRoute({
           plan: money(i.plan),
           irregular: i.irregular,
         })),
-        categories: p.limits.map((l) => ({
-          categoryId: l.categoryId,
-          average: money(l.average),
-          limit: orNull(l.limit),
-        })),
+        categories: lines,
         base: p.base && { ...p.base },
         outdated: p.outdated,
         dataTo: p.dataTo,

@@ -124,7 +124,7 @@ describe("BUD-21@poc FR 5: every column card names its column", () => {
     const region = showRead();
     expect(region.querySelectorAll(".hist-column")).toHaveLength(COLUMNS.length);
     for (const [header, role] of [
-      ["Номер операції", "Номер операції"],
+      ["Номер операції", "Номер транзакції"],
       ["Категорія", "Категорія"],
       ["Сума у валюті картки", "Не використовувати"],
       ["Колонка 24", "Не використовувати"],
@@ -146,7 +146,7 @@ describe("BUD-21@poc FR 5: the column's name is shown and the role is never cut 
       expect(stylesheet).not.toMatch(new RegExp(`\\.${cls}\\s+\\.ws-select-label\\s*\\{[^}]*clip-path`));
   });
 
-  it("BUD-21@poc FR 5: a column card is at least 256 px wide, so «Не використовувати» and «Сума у валюті операції» fit", () => {
+  it("BUD-21@poc FR 5: a column card is at least 256 px wide, so «Не використовувати» and «Сума у валюті транзакції» fit", () => {
     const columns = /\.hist-columns\s*\{([^}]*)\}/.exec(stylesheet)?.[1] ?? "";
     expect(columns).toContain(
       "grid-template-columns: repeat(auto-fill, minmax(calc(var(--ws-space-8) * 4), 1fr));",
@@ -160,13 +160,13 @@ describe("BUD-21@poc FR 4: every role the server gives has a name", () => {
   it("BUD-21@poc FR 4: the roles the engine finds besides the ten of the file — operation number, MCC, rate, fee, balance, the operation's currency and others — are named, never «Інша роль: …» with a code", () => {
     const region = showRead();
     const shown: Record<string, string> = {
-      "Номер операції": "Номер операції",
+      "Номер операції": "Номер транзакції",
       MCC: "MCC",
       Курс: "Курс",
       "Комісія (грн)": "Комісія",
       "Залишок після операції": "Залишок",
-      "Валюта операції": "Валюта операції",
-      "Сума у валюті операції": "Сума у валюті операції",
+      "Валюта операції": "Валюта транзакції",
+      "Сума у валюті операції": "Сума у валюті транзакції",
       "Дата валютування": "Дата валютування",
       Списання: "Списання",
       Зарахування: "Зарахування",

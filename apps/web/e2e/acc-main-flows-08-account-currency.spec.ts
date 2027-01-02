@@ -30,7 +30,7 @@ test("IMP-08@main-flows AC44, AC46, AC47: a file read by the purchase currency i
     const toCheck = page.getByRole("button", { name: /^Далі: перевірка/ });
     await expect(toCheck).toBeEnabled({ timeout: 25_000 });
     await toCheck.click();
-    await expect(page.getByRole("heading", { name: "Усе готово до запису" })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "Імпорт можна застосувати" })).toBeVisible({
       timeout: 25_000,
     });
     await expect(page.getByText(/^Євро \(EUR\) · у просторі ще немає рахунків/)).toBeVisible();

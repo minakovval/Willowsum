@@ -86,7 +86,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const COMPUTED = "Залишок порахуємо з операцій";
+const COMPUTED = "Залишок порахуємо з транзакцій";
 const nothingAsked = () => {
   expect(screen.queryAllByRole("textbox")).toEqual([]);
   expect(screen.queryByText(/Залишок на сьогодні|без залишку/)).toBeNull();
@@ -186,7 +186,7 @@ describe("IMP-08@main-flows G14 part 2: the balance, multi-currency, bank and ca
     await screen.findByText(/Файл ще читається/);
     choose("create");
     await waitFor(() => expect(n).toBe(4));
-    await screen.findByText(/не вдалося зберегти рішення/);
+    await screen.findByText(/Не вдалося зберегти рішення/);
   });
 
   it("IMP-08@main-flows FR 6: a row in euro added to a row in hryvnia makes one account with both currencies", async () => {

@@ -142,7 +142,7 @@ const posts = (calls: Call[]) =>
     .filter((c) => c.method === "POST" && c.path.endsWith("/decisions"))
     .map((c) => (c.body as { decisions: { action: string }[] }).decisions.map((d) => d.action).join());
 const next = () => screen.getByRole("button", { name: "Далі: перевірка" });
-const checkTitle = () => screen.findByRole("heading", { level: 2, name: /перед записом|Питань немає/ });
+const checkTitle = () => screen.findByRole("heading", { level: 2, name: /перед застосуванням|Питань немає/ });
 const decision = () => screen.getByRole("combobox", { name: /Що зробити з рахунком/ }) as HTMLSelectElement;
 const chooseCard = () => {
   fireEvent.change(decision(), { target: { value: "existing" } });
@@ -218,7 +218,7 @@ describe("IMP-08@main-flows: «Далі» of «Рахунки» waits for the de
     chooseCard();
     fireEvent.click(next());
     second.open(problem(500, "INTERNAL"));
-    await screen.findByText(/не вдалося зберегти рішення/);
+    await screen.findByText(/Не вдалося зберегти рішення/);
     await tick();
     expect(window.location.hash).toBe(accountsHash);
     expect(decision().value).toBe("existing");
@@ -230,7 +230,7 @@ describe("IMP-08@main-flows: «Далі» of «Рахунки» waits for the de
     await checkTitle();
     expect(posts(calls)).toEqual(["create", "existing", "existing"]);
     const last = calls.filter((c) => c.method === "POST").at(-1)!.body;
-    expect(within(document.body).queryByText(/не вдалося зберегти рішення/)).toBeNull();
+    expect(within(document.body).queryByText(/Не вдалося зберегти рішення/)).toBeNull();
     expect(last).toMatchObject({ decisions: [{ action: "existing", accountId: ACC1 }] });
   });
 
@@ -239,7 +239,7 @@ describe("IMP-08@main-flows: «Далі» of «Рахунки» waits for the de
     await open([ok, gate().reply]);
     chooseCard();
     fireEvent.click(next());
-    await screen.findByText(/не вдалося зберегти рішення/);
+    await screen.findByText(/Не вдалося зберегти рішення/);
     expect(window.location.hash).toBe(accountsHash);
   });
 });

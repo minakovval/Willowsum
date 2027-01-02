@@ -12260,6 +12260,10 @@ export interface operations {
                                     amount: string;
                                     currency: string;
                                 } | null;
+                                nextPeriodLimit?: {
+                                    amount: string;
+                                    currency: string;
+                                } | null;
                             }[];
                             dataTo: string | null;
                             historyMonths: number;

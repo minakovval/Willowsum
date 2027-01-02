@@ -266,7 +266,7 @@ const text = () => document.body.textContent?.replace(/\s+/g, " ") ?? "";
 const title = () => screen.getByRole("heading", { level: 2 }).textContent;
 const step = () => screen.getByRole("button", { name: /^Крок 2: Рахунки|^Рахунки/ }).closest("li")!;
 const apply = () => screen.getByRole("button", { name: "Застосувати" });
-const ready = () => screen.findByRole("heading", { level: 2, name: "Усе готово до запису" });
+const ready = () => screen.findByRole("heading", { level: 2, name: "Імпорт можна застосувати" });
 
 beforeEach(() => installMatchMedia({ width: 1280 }));
 afterEach(() => {
@@ -298,8 +298,8 @@ describe("IMP-08@main-flows FR 6: «Рахунки» is skipped when everything 
     expect(text()).toContain("Гривня (UAH) · у просторі ще немає рахунків, тому створимо новий");
     expect(text()).toContain("Залишок 103 260,02 ₴ на 26 лист. 2026 р.");
     expect(text()).toContain("З файлу. Якщо він інший, виправте його потім на сторінці рахунку.");
-    expect(text()).toContain("26 операцій, 1–26 лист. 2026 р.");
-    expect(text()).toContain("Залишки у файлі збігаються з операціями");
+    expect(text()).toContain("26 транзакцій, 1–26 лист. 2026 р.");
+    expect(text()).toContain("Залишки у файлі збігаються з транзакціями");
     expect(text()).toContain("Імпорт можна скасувати протягом 30 днів");
     await waitFor(() => expect(step().textContent).toContain("не потрібен"));
     expect(apply().getAttribute("aria-disabled")).not.toBe("true");
@@ -336,11 +336,11 @@ describe("IMP-08@main-flows FR 6: «Рахунки» is skipped when everything 
     await new Promise((r) => setTimeout(r, 300));
     expect(fake.decisions()).toHaveLength(1);
     expect(step().textContent).not.toContain("не потрібен");
-    expect(text()).not.toContain("Усе готово до запису");
+    expect(text()).not.toContain("Імпорт можна застосувати");
   });
 
   it("IMP-08@main-flows FR 6: an engine's file agrees with its balances only when the engine proved it and it has them", async () => {
-    const agree = "Залишки у файлі збігаються з операціями";
+    const agree = "Залишки у файлі збігаються з транзакціями";
     const shown = async (m: Model) => {
       renderAt(review, api({ engine: true, controls: [], ...m }).client);
       await ready();
@@ -353,15 +353,15 @@ describe("IMP-08@main-flows FR 6: «Рахунки» is skipped when everything 
     expect(await shown({ rows: [row({ balanceAbsent: true, suggestedBalance: null })] })).toBe(false);
   });
 
-  it("IMP-08@main-flows AC71: «Показати операції» opens the rows of the file", async () => {
+  it("IMP-08@main-flows AC71: «Показати транзакції» opens the rows of the file", async () => {
     renderAt(review, api().client);
     await ready();
     const files = () => screen.queryByRole("list", { name: "Файли імпорту" });
     expect(files()).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Показати операції" }));
+    await userEvent.click(screen.getByRole("button", { name: "Показати транзакції" }));
     expect(files()).toBeTruthy();
     expect(await screen.findByText("Corner shop")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Сховати операції" }));
+    await userEvent.click(screen.getByRole("button", { name: "Сховати транзакції" }));
     expect(files()).toBeNull();
   });
 
@@ -369,7 +369,7 @@ describe("IMP-08@main-flows FR 6: «Рахунки» is skipped when everything 
     renderAt(review, api({ engine: true }).client);
     await ready();
     expect(screen.queryByRole("heading", { level: 3, name: /рядк/ })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Показати операції" }));
+    await userEvent.click(screen.getByRole("button", { name: "Показати транзакції" }));
     expect(await screen.findByRole("heading", { level: 3, name: /рядк/ })).toBeTruthy();
   });
 
@@ -382,7 +382,7 @@ describe("IMP-08@main-flows FR 6: «Рахунки» is skipped when everything 
       const fake = api({ rows: [row({ suggestedBalance: null, balanceAbsent })], controls: [] });
       renderAt(review, fake.client);
       await ready();
-      expect(text()).toContain("Залишок порахуємо з операцій");
+      expect(text()).toContain("Залишок порахуємо з транзакцій");
       expect(text()).toContain(note);
       expect(text()).not.toContain("₴");
       expect(text()).not.toContain("збігаються");
@@ -410,13 +410,13 @@ describe("IMP-08@main-flows FR 6: «Рахунки» is skipped when everything 
   it("IMP-08@main-flows EC6: a notice of missing operations keeps nothing: the step is skipped, «Застосувати» works and «збігаються» is not said", async () => {
     renderAt(review, api({ engine: true, missing: true }).client);
     await ready();
-    expect(text()).toContain("Можливо, у файлі бракує операції. Запису це не заважає.");
+    expect(text()).toContain("Можливо, у файлі бракує транзакції. Застосувати імпорт усе одно можна.");
     expect(text()).toContain("Новий рахунок «\u2068synthetic-report\u2069»");
-    expect(text()).not.toContain("Залишки у файлі збігаються з операціями");
+    expect(text()).not.toContain("Залишки у файлі збігаються з транзакціями");
     await waitFor(() => expect(step().textContent).toContain("не потрібен"));
     expect(apply().getAttribute("aria-disabled")).not.toBe("true");
-    await userEvent.click(screen.getByRole("button", { name: "Показати операції" }));
-    expect(text()).not.toContain("Залишки у файлі збігаються з операціями");
+    await userEvent.click(screen.getByRole("button", { name: "Показати транзакції" }));
+    expect(text()).not.toContain("Залишки у файлі збігаються з транзакціями");
   });
 
   it("IMP-08@main-flows EC7: a saved «Створити» with another balance than the file gives is recorded again with the file's", async () => {
@@ -444,7 +444,7 @@ describe("IMP-08@main-flows FR 6: «Рахунки» is skipped when everything 
     renderAt(review, fake.client);
     await screen.findByRole("list", { name: "Файли імпорту" });
     expect(text()).not.toContain("Новий рахунок «");
-    expect(screen.queryByRole("heading", { level: 2, name: "Усе готово до запису" })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 2, name: "Імпорт можна застосувати" })).toBeNull();
     expect(step().textContent).not.toContain("не потрібен");
     if (!("refuse" in model)) expect(fake.decisions()).toEqual([]);
   });
@@ -456,7 +456,7 @@ describe("IMP-08@main-flows FR 6: «Рахунки» is skipped when everything 
     expect(text()).toContain("Новий рахунок «\u2068synthetic-report\u2069»");
     expect(text()).toContain("Залишок 103 260,02 ₴");
     expect(screen.getByRole("link", { name: "Змінити: рахунок" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Показати операції" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Показати транзакції" })).toBeNull();
     expect(text()).not.toContain("скасувати протягом");
   });
 

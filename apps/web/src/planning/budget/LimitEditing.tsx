@@ -444,7 +444,14 @@ function useAverages(): ReadonlyMap<string, Money> {
     let live = true;
     void outcome(api.GET("/v1/budget/wizard")).then((o) => {
       if (live && o.ok && !o.data.fromSpending.outdated)
-        setAverages(new Map(o.data.fromSpending.categories.map((c) => [c.categoryId, c.average])));
+        // A category with regular payments and no spending is in the list with 0: no hint for it.
+        setAverages(
+          new Map(
+            o.data.fromSpending.categories
+              .filter((c) => new Decimal(c.average.amount).gt(0))
+              .map((c) => [c.categoryId, c.average]),
+          ),
+        );
     });
     return () => {
       live = false;

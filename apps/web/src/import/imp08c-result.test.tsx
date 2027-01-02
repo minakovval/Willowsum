@@ -167,7 +167,7 @@ const refused = (rows: { path: string; issue: string }[]): Reply => ({
  * while the apply runs: wait until the step is no longer busy, so the tiles, links and buttons are there.
  */
 const resultShown = async () => {
-  const heading = await screen.findByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
+  const heading = await screen.findByRole("heading", { name: `Застосовано · Ваші дані в ${BRAND_NAME}` });
   await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
   return heading;
 };
@@ -729,7 +729,7 @@ describe("IMP-05@poc FR 11, IMP-01@poc FR 11 — a refused apply (all rows or no
       `${NAME2} · рядок 3У сумі більше знаків після коми, ніж дозволяє валюта.`,
       `${NAME2}Рядок належить іншому рахунку.`,
       "Увесь імпортУ рядка немає валюти.",
-      `${NAME1} · рядок 20Причину названо в коді рушія. (some-new-issue)`,
+      `${NAME1} · рядок 20Рядок не пройшов перевірку. (some-new-issue)`,
     ]);
     expect(screen.queryByText("Створено")).toBeNull();
     expect(screen.queryByRole("button", { name: "Скасувати імпорт" })).toBeNull();
@@ -906,7 +906,7 @@ describe("IMP-16@poc FR 4, IMP-04@poc FR 8 — the counts in the rollback dialog
         countsReply({ transactions: 78, changed: 2, transfers: 0, skippedLater: 10 }),
     });
     const warning =
-      "Пізніші імпорти пропустили як дублі рядки: 10. Після відкату їх буде створено в тих імпортах, щоб операції не зникли; для транзакцій, що лишаються, рядки не створюються.";
+      "Пізніші імпорти пропустили як дублі рядки: 10. Після відкату їх буде створено в тих імпортах, щоб транзакції не зникли; для транзакцій, що лишаються, рядки не створюються.";
     expect(await within(dialog).findByText(warning)).toBeTruthy();
     // The same with the box on and off: the number is the server's, the sentence says what stays.
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Залишити змінені вручну" }));
@@ -1168,7 +1168,7 @@ describe("IMP-08@poc FR 14, FR 15 — keyboard, names, long texts, languages", (
       </I18nProvider>,
     );
     expect(
-      await screen.findByRole("heading", { name: `Written · Your data is in ${BRAND_NAME}` }),
+      await screen.findByRole("heading", { name: `Applied · Your data is in ${BRAND_NAME}` }),
     ).toBeTruthy();
     await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
     expect(screen.getByRole("region", { name: "Transactions written: 179" })).toBeTruthy();
@@ -1197,7 +1197,7 @@ describe("IMP-08@poc FR 14, FR 15 — keyboard, names, long texts, languages", (
     fireEvent.click(await screen.findByRole("button", { name: "Cancel import" }));
     expect(
       await screen.findByText(
-        "Later imports skipped rows as duplicates: 2. After the rollback they are created in those imports so the operations do not vanish; no rows are created for transactions that stay.",
+        "Later imports skipped rows as duplicates: 2. After the rollback they are created in those imports so the transactions do not vanish; no rows are created for transactions that stay.",
       ),
     ).toBeTruthy();
   });

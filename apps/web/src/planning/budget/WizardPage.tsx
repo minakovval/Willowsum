@@ -230,7 +230,21 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
   // The limits step opens with the server's suggestion («за моїми витратами») or empty («з нуля»); going back
   // and forward keeps what was edited, and a changed method starts over.
   const openLimits = () => {
+    // FR 3: the suggestion covers the regular payments of the budget's first month — the next one's when it starts then.
+    const suggested = new Map(
+      groups
+        .flatMap((g) => g.categories)
+        .map((c) => [c.id, (start?.start === "next-period" ? c.suggestedNext : c.suggested)?.amount ?? null]),
+    );
     if (opened === method) {
+      // Another start: only the limits still as suggested follow it; typed and removed ones stay.
+      if (method === "spending") {
+        const follows = [...suggested].filter(
+          ([id]) => !removed.has(id) && (limits.get(id) ?? null) === (prefill.limits.get(id) ?? null),
+        );
+        setLimits(new Map([...limits, ...follows]));
+        setPrefill({ ...prefill, limits: suggested });
+      }
       // The fields mount again with the stored amounts (an invalid text is not stored), so an old problem is gone.
       setProblems(new Set());
       setStep(2);
@@ -244,9 +258,7 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
       method === "spending"
         ? {
             incomes: spending.incomes.map((i) => ({ id: i.categoryId, amount: i.plan.amount })),
-            limits: new Map(
-              groups.flatMap((g) => g.categories).map((c) => [c.id, c.suggested?.amount ?? null]),
-            ),
+            limits: suggested,
           }
         : { incomes: [], limits: new Map<string, string | null>() };
     setPrefill(filled);

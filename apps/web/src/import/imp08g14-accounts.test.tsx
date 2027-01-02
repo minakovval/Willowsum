@@ -716,13 +716,13 @@ describe("IMP-08@main-flows G14: an account currency that was not recognised and
     const bad = Object.fromEntries(many.map((_, i) => [`v${i}`, "ACCOUNT_NAME_REQUIRED"]));
     const { client, calls } = api(many, refuses(bad));
     renderAt(at, client);
-    await screen.findByText("Помилка: не вдалося зберегти рішення. Спробуйте ще раз.");
+    await screen.findByText("Помилка. Не вдалося зберегти рішення. Спробуйте ще раз.");
     expect(posts(calls)).toHaveLength(21);
   });
 
   it.each([
     [() => problem(409, "BATCH_STATE_CONFLICT"), "Файл ще читається. Спробуйте ще раз за мить"],
-    [() => problem(500, "INTERNAL_ERROR"), "не вдалося зберегти рішення"],
+    [() => problem(500, "INTERNAL_ERROR"), "Не вдалося зберегти рішення"],
   ])("IMP-08@main-flows FR 8: another failure says what to do, not a code", async (reply, title) => {
     const { client } = api(THREE, { [`POST /v1/import/batches/${BATCH}/decisions`]: reply });
     renderAt(at, client);
@@ -740,7 +740,7 @@ describe("IMP-08@main-flows G14: an account currency that was not recognised and
     await screen.findByText(/Решту рішень збережено/);
     down = true;
     fireEvent.change(action("Друга"), { target: { value: "skip" } });
-    await screen.findByText(/не вдалося зберегти рішення/);
+    await screen.findByText(/Не вдалося зберегти рішення/);
     expect(body().queryByText(/немає назви для нового рахунку/)).toBeNull();
   });
 

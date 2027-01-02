@@ -187,7 +187,7 @@ describe("IMP-08@main-flows FR 22: «Рахунки» asks each thing once", () 
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
       "У якій валюті цей рахунок? *, обов’язкове поле",
     );
-    expect(one.getByText(/^26\sоперацій, .*2026/)).toBeTruthy();
+    expect(one.getByText(/^26\sтранзакцій, .*2026/)).toBeTruthy();
     expect(radio(/^Гривня\s\(UAH\)\s*є\sв\sназві\sколонки\sсуми/).getAttribute("aria-checked")).toBe("true");
     expect(radio(/^Євро\s\(EUR\)\s*є\sу\s4\sпокупках/).getAttribute("aria-checked")).toBe("false");
     expect(one.getByRole("button", { name: /Інша валюта/ })).toBeTruthy();
@@ -317,12 +317,12 @@ describe("IMP-08@main-flows FR 22: «Рахунки» asks each thing once", () 
     );
     const known = await card("known");
     const asked = await card("asked");
-    expect(known.getByText("Новий рахунок у гривні · залишок порахуємо з операцій")).toBeTruthy();
+    expect(known.getByText("Новий рахунок у гривні · залишок порахуємо з транзакцій")).toBeTruthy();
     expect(known.queryByRole("textbox")).toBeNull();
     expect(asked.getByRole("radiogroup")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Рахунки з ваших файлів");
     await userEvent.click(known.getByRole("button", { name: "Змінити: known" }));
-    expect((await card("known")).getByText("Залишок порахуємо з операцій")).toBeTruthy();
+    expect((await card("known")).getByText("Залишок порахуємо з транзакцій")).toBeTruthy();
     expect((await card("known")).queryByRole("textbox")).toBeNull();
   });
 
@@ -334,7 +334,7 @@ describe("IMP-08@main-flows FR 22: «Рахунки» asks each thing once", () 
     );
     const one = await card("bare");
     expect(
-      one.getByText("Новий рахунок у гривні · залишок порахуємо з операцій · у файлі залишків немає"),
+      one.getByText("Новий рахунок у гривні · залишок порахуємо з транзакцій · у файлі залишків немає"),
     ).toBeTruthy();
   });
 
@@ -383,7 +383,7 @@ describe("IMP-08@main-flows FR 22: «Рахунки» asks each thing once", () 
     renderAt(at, api({ refuse: true }).client);
     await card("synthetic-report");
     await userEvent.click(next());
-    expect(await screen.findByText("не вдалося зберегти рішення", { exact: false })).toBeTruthy();
+    expect(await screen.findByText("Не вдалося зберегти рішення", { exact: false })).toBeTruthy();
     expect(left()).toBe(false);
   });
 });
@@ -413,7 +413,9 @@ describe("IMP-08@main-flows FR 22: the screen review of «Рахунки»", () 
     await card("synthetic-report");
     expect(screen.getByText("Рахунок ще не вибрано")).toBeTruthy();
     expect(text()).not.toContain("Нових рахунків не буде");
-    expect(screen.getByText("Виберіть, куди додати операції з «\u2068synthetic-report\u2069»")).toBeTruthy();
+    expect(
+      screen.getByText("Виберіть, куди додати транзакції з «\u2068synthetic-report\u2069»"),
+    ).toBeTruthy();
   });
 
   it("IMP-08@main-flows FR 8: of several files with nothing chosen the footer speaks of accounts", async () => {
@@ -434,7 +436,7 @@ describe("IMP-08@main-flows FR 22: the screen review of «Рахунки»", () 
     const question = one.getByText("У якій валюті цей рахунок?");
     expect(answer.compareDocumentPosition(question) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(question.parentElement!.textContent).toContain("*, обов’язкове поле");
-    const balance = one.getByText("Залишок порахуємо з операцій");
+    const balance = one.getByText("Залишок порахуємо з транзакцій");
     expect(one.queryByRole("textbox")).toBeNull();
     expect(balance.closest(".imp-card-balance")).toBeTruthy();
     // One account on the step: there are no transfers between «these accounts».
@@ -453,7 +455,7 @@ describe("IMP-08@main-flows FR 22: the screen review of «Рахунки»", () 
     const one = await card("synthetic-report");
     const other = one.getByRole("button", { name: "Інші варіанти: synthetic-report" });
     expect(
-      one.getByText("Залишок порахуємо з операцій").compareDocumentPosition(other) &
+      one.getByText("Залишок порахуємо з транзакцій").compareDocumentPosition(other) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(screen.getByText(/Перекази між цими рахунками/)).toBeTruthy();
