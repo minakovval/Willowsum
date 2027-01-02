@@ -65,7 +65,7 @@ test("IMP-03@poc FR 32, FR 33, FR 34: bulk actions of «Пропозиції» a
       // The screen as it was: `data.bulk_actions` off.
       if (!bulk) await p.route("**/v1/me/features", (route) => route.fulfill({ json: { features: [] } }));
       await p.goto("/#/money/transactions/pairs");
-      await expect(p.getByRole("article").first()).toBeVisible();
+      await expect(p.locator(".pairs-table tbody tr").first()).toBeVisible();
       await expect(p.locator(".pairs-total dd").first()).toBeVisible();
       return { context, p };
     };
@@ -75,7 +75,7 @@ test("IMP-03@poc FR 32, FR 33, FR 34: bulk actions of «Пропозиції» a
       const clipped = await p.evaluate(() =>
         [
           ...document.querySelectorAll(
-            ".pairs-card, .pairs-side, .pairs-select, .pairs-selection, .ws-selection-count, .ws-selection-sum",
+            ".pairs-table td, .pairs-side, .pairs-select, .pairs-selection, .ws-selection-count, .ws-selection-sum",
           ),
         ]
           .filter((e) => getComputedStyle(e).display !== "inline")
@@ -101,7 +101,7 @@ test("IMP-03@poc FR 32, FR 33, FR 34: bulk actions of «Пропозиції» a
     await before.context.close();
 
     const { context, p } = await open(1280, 900);
-    await expect(p.getByRole("article")).toHaveCount(3);
+    await expect(p.locator(".pairs-table tbody tr")).toHaveCount(3);
     await expect(p.getByRole("button", { name: "Підтвердити всі (2)" })).toBeVisible();
     await check(p);
     await shot(p, "proposals-idle");
@@ -111,25 +111,20 @@ test("IMP-03@poc FR 32, FR 33, FR 34: bulk actions of «Пропозиції» a
     const bar = p.getByRole("toolbar", { name: "Дії з вибраним" }).locator("..");
     await expect(p.locator(".ws-selection-count")).toHaveText("Вибрано 2");
     await expect(bar).toContainText(/Сума\s546,00\s€/);
-    // The square starts where the card's text starts, a gap from the title as in «Вибрати всі»; its target is 44 px.
+    // The square stands under that of «Вибрати всі», at its size; its target is 44 px.
     const place = await p.evaluate(() => {
       const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
-      const [square, title, where] = [".pairs-pick input", ".pairs-head h3", ".pairs-side-where"].map(box);
-      const [allBox, allLabel] = [
-        ".pairs-select .ws-checkbox-control",
-        ".pairs-select .ws-checkbox-label",
-      ].map(box);
+      const [square, allBox] = [".pairs-pick input", ".pairs-select .ws-checkbox-control"].map(box);
       return {
-        left: square!.left - where!.left,
-        gap: title!.left - square!.right - (allLabel!.left - allBox!.right),
+        left: square!.left - allBox!.left,
         square: [square!.width - allBox!.width, square!.height - allBox!.height],
         target: [box(".pairs-pick").width, box(".pairs-pick").height],
       };
     });
-    expect(place).toEqual({ left: 0, gap: 0, square: [0, 0], target: [44, 44] });
-    // A ticked card is light blue (`brand-tint`); `check` below runs axe on its badges, links and note.
-    const cards = p.getByRole("article");
-    const ticked = cards.filter({ has: p.getByRole("checkbox", { checked: true }) });
+    expect(place).toEqual({ left: 0, square: [0, 0], target: [44, 44] });
+    // A ticked row is light blue (`brand-tint`); `check` below runs axe on its badges, links and note.
+    const rows = p.locator(".pairs-table tbody tr");
+    const ticked = rows.filter({ has: p.getByRole("checkbox", { checked: true }) });
     await expect(ticked).toHaveCount(2);
     const tone = await p.evaluate(() => {
       const probe = document.body.appendChild(document.createElement("i"));
@@ -139,7 +134,7 @@ test("IMP-03@poc FR 32, FR 33, FR 34: bulk actions of «Пропозиції» a
       return colour;
     });
     await expect(ticked.first()).toHaveCSS("background-color", tone);
-    await expect(cards.filter({ has: p.getByRole("checkbox", { checked: false }) })).not.toHaveCSS(
+    await expect(rows.filter({ has: p.getByRole("checkbox", { checked: false }) })).not.toHaveCSS(
       "background-color",
       tone,
     );
@@ -190,20 +185,20 @@ test("IMP-03@poc FR 32, FR 33, FR 34: bulk actions of «Пропозиції» a
     await shot(p, "proposals-summary", false);
     await dialog.getByRole("button", { name: "Підтвердити" }).click();
     await expect(p.getByText("Підтверджено 1 з 2")).toBeVisible();
-    await expect(p.getByRole("article")).toHaveCount(2);
+    await expect(p.locator(".pairs-table tbody tr")).toHaveCount(2);
     await expect(p.getByRole("radio", { name: "Підтверджені · 1" })).toBeAttached();
     await check(p);
     await shot(p, "proposals-done");
     await p.getByRole("button", { name: "Відмінити" }).click();
     await expect(p.getByText(/Дію відмінено: відновлено 1/)).toBeVisible();
-    await expect(p.getByRole("article")).toHaveCount(3);
+    await expect(p.locator(".pairs-table tbody tr")).toHaveCount(3);
     await expect(p.getByRole("radio", { name: "Підтверджені · 0" })).toBeAttached();
 
     await p.getByRole("button", { name: "Підтвердити всі (2)" }).click();
     await expect(dialog).toContainText("Буде підтверджено 2");
     await dialog.getByRole("button", { name: "Підтвердити" }).click();
     await expect(p.getByText("Підтверджено 2 з 2")).toBeVisible();
-    await expect(p.getByRole("article")).toHaveCount(1);
+    await expect(p.locator(".pairs-table tbody tr")).toHaveCount(1);
     await expect(p.getByRole("button", { name: "Підтвердити всі (0)" })).toHaveAttribute(
       "aria-disabled",
       "true",
@@ -211,7 +206,7 @@ test("IMP-03@poc FR 32, FR 33, FR 34: bulk actions of «Пропозиції» a
     await check(p);
 
     await p.getByRole("radio", { name: /^Односторонні/ }).check({ force: true });
-    await expect(p.getByRole("article")).toHaveCount(2);
+    await expect(p.locator(".pairs-table tbody tr")).toHaveCount(2);
     // The report of «Пропозиції» does not stand over this list.
     await expect(p.getByText("Підтверджено 2 з 2")).toHaveCount(0);
     await tick(p, /^Вибрати всі$/);

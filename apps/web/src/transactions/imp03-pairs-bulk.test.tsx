@@ -177,6 +177,15 @@ const sent = (api: ReturnType<typeof page>["api"], path: string) =>
 const reads = (api: ReturnType<typeof page>["api"], path: string) =>
   api.calls.filter((c) => c.method === "GET" && c.path === path).length;
 
+/** The rows of the table of pairs, without the row of headings. */
+const rows = () =>
+  screen.queryAllByRole("row").filter((r) => r.closest("tbody") && !r.matches(".pairs-error-row"));
+const findRows = () =>
+  waitFor(() => {
+    expect(rows().length).toBeGreaterThan(0);
+    return rows();
+  });
+
 beforeEach(() => {
   window.history.replaceState(null, "");
   sessionStorage.clear();
@@ -204,6 +213,16 @@ describe("IMP-03@poc FR 33: the selection of «Пари»", () => {
     expect(queryBar()).toBeNull();
   });
 
+  it("IMP-03@poc FR 32, FR 33: with a selection «Підтвердити всі» leaves, and comes back once it is cleared", async () => {
+    page();
+    await screen.findByRole("button", { name: "Підтвердити всі (2)" });
+    fireEvent.click(box(/Переказ 1/));
+    await screen.findByText("Вибрано 1");
+    expect(screen.queryByRole("button", { name: /^Підтвердити всі/ })).toBeNull();
+    fireEvent.click(within(bar()).getByRole("button", { name: "Зняти вибір" }));
+    expect(screen.getByRole("button", { name: "Підтвердити всі (2)" })).toBeTruthy();
+  });
+
   it("a cut list says «Вибрати всі показані (N)»; «Підтверджені» has no selection", async () => {
     page({ more: true });
     expect(await screen.findByRole("checkbox", { name: "Вибрати всі показані (3)" })).toBeTruthy();
@@ -214,7 +233,7 @@ describe("IMP-03@poc FR 33: the selection of «Пари»", () => {
 
   it("without data.bulk_actions there are no checkboxes, panel or «Підтвердити всі»", async () => {
     page({ features: [] });
-    await screen.findAllByRole("article");
+    await findRows();
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Підтвердити всі/ })).toBeNull();
   });
@@ -227,11 +246,11 @@ describe("IMP-03@poc FR 33: the selection of «Пари»", () => {
     fireEvent.click(box(/Переказ 2/));
     await screen.findByText("Вибрано 2");
     state.proposals = PROPOSALS.slice(1);
-    fireEvent.click(within(screen.getAllByRole("article")[0]!).getByRole("button", { name: "Підтвердити" }));
+    fireEvent.click(within(rows()[0]!).getByRole("button", { name: /^Підтвердити:/ }));
     await waitFor(() => expect(within(bar()).getByText("Вибрано 1")).toBeTruthy());
     fireEvent.click(screen.getByRole("radio", { name: /^Односторонні/ }));
     fireEvent.click(screen.getByRole("radio", { name: /^Пропозиції/ }));
-    await screen.findAllByRole("article");
+    await findRows();
     expect(queryBar()).toBeNull();
   });
 });

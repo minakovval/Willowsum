@@ -129,6 +129,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** The rows of the table of pairs, without the row of headings. */
+const rows = () =>
+  screen.queryAllByRole("row").filter((r) => r.closest("tbody") && !r.matches(".pairs-error-row"));
+const findRows = () =>
+  waitFor(() => {
+    expect(rows().length).toBeGreaterThan(0);
+    return rows();
+  });
+
 const openConfirmed = async () =>
   fireEvent.click(await screen.findByRole("radio", { name: /^Підтверджені · / }));
 const MARK = "Поєднала система";
@@ -137,7 +146,7 @@ describe("IMP-03@poc FR 29: «Підтверджені» marks what the system j
   it("IMP-03@poc AC23 FR 29: a system pair carries the mark, a pair a person confirmed does not", async () => {
     page([], [confirmed({ joinedBySystem: true }), confirmed({ id: INN })]);
     await openConfirmed();
-    const [system, person] = await screen.findAllByRole("article");
+    const [system, person] = await findRows();
     expect(within(system!).getByText(MARK)).toBeTruthy();
     expect(within(person!).queryByText(MARK)).toBeNull();
   });
@@ -154,9 +163,9 @@ describe("IMP-03@poc FR 29: «Підтверджені» marks what the system j
       [`DELETE ${path}`]: ok({}),
     });
     await openConfirmed();
-    const c = await screen.findByRole("article");
+    const c = (await findRows())[0]!;
     expect(within(c).getByText(MARK)).toBeTruthy();
-    fireEvent.click(within(c).getByRole("button", { name: "Роз'єднати" }));
+    fireEvent.click(within(c).getByRole("button", { name: /^Роз'єднати:/ }));
     await waitFor(() => expect(api.calls.some((r) => r.method === "DELETE" && r.path === path)).toBe(true));
   });
 });
@@ -166,7 +175,7 @@ describe("IMP-03@poc FR 30: the confidence word is the server's", () => {
     const one: Record<string, unknown> = { ...REFUND_LIST };
     delete one.purchases;
     page([{ ...one, score, confidence }], []);
-    return plain((await screen.findByRole("article")).textContent);
+    return plain((await findRows())[0]!.textContent);
   };
 
   it.each([
@@ -192,7 +201,7 @@ describe("IMP-03@poc FR 30: the confidence word is the server's", () => {
   it("IMP-03@poc FR 30, FR 31: a list card shows the word alone, also after another choice", async () => {
     const purchases = REFUND_LIST.purchases.map((p) => ({ ...p, score: 70 }));
     page([{ ...REFUND_LIST, score: 70, purchases }], []);
-    const c = await screen.findByRole("article");
+    const c = (await findRows())[0]!;
     expect(plain(c.textContent)).toContain("Середня упевненість");
     expect(plain(c.textContent)).not.toContain("Середня упевненість · ");
     fireEvent.click(within(c).getAllByRole("radio")[1]!);
@@ -229,8 +238,8 @@ describe("IMP-03@poc FR 28: after «Шукати пари знову»", () => {
 });
 
 describe("IMP-03@poc FR 31: one refund that several purchases fit", () => {
-  const refundCard = async () => screen.findByRole("article", { name: /Повернення/ });
-  const confirm = (c: HTMLElement) => within(c).getByRole("button", { name: "Підтвердити" });
+  const refundCard = async () => screen.findByRole("row", { name: /Повернення/ });
+  const confirm = (c: HTMLElement) => within(c).getByRole("button", { name: /^Підтвердити:/ });
 
   const LIKELY = "Найімовірніша";
   const radiosOf = (c: HTMLElement) => within(c).getAllByRole("radio") as HTMLInputElement[];
@@ -243,7 +252,7 @@ describe("IMP-03@poc FR 31: one refund that several purchases fit", () => {
   it("IMP-03@poc AC35 FR 31: one card lists the purchases, the first chosen and marked, «Підтвердити» sends it", async () => {
     const api = page([REFUND_LIST], [], { "POST /v1/refund-pairs": ok({}) });
     const c = await refundCard();
-    expect(screen.getAllByRole("article")).toHaveLength(1);
+    expect(rows()).toHaveLength(1);
     expect(within(c).getByRole("group", { name: /Покупка/ })).toBeTruthy();
     expect(radiosOf(c)).toHaveLength(2);
     expect(checked(c)).toEqual([true, false]);
@@ -305,7 +314,7 @@ describe("IMP-03@poc FR 31: one refund that several purchases fit", () => {
   it("IMP-03@poc AC60 FR 31: «Не пара» rejects the refund with every purchase of the list", async () => {
     const api = page([REFUND_LIST], [], { "POST /v1/refund-pairs/dismiss": ok({}) });
     const c = await refundCard();
-    fireEvent.click(within(c).getByRole("button", { name: "Не пара" }));
+    fireEvent.click(within(c).getByRole("button", { name: /^Не пара:/ }));
     await waitFor(() => expect(api.calls.filter((r) => r.method === "POST")).toHaveLength(2));
     const rejected = api.calls.filter((r) => r.method === "POST").map((r) => r.body);
     expect(rejected).toEqual(
@@ -334,10 +343,11 @@ describe("IMP-03@poc FR 31: one refund that several purchases fit", () => {
     });
     const c = await refundCard();
     expect(within(c).getAllByRole("radio")).toHaveLength(3);
-    fireEvent.click(within(c).getByRole("button", { name: "Не пара" }));
+    fireEvent.click(within(c).getByRole("button", { name: /^Не пара:/ }));
     await waitFor(() => expect(within(c).getAllByRole("radio")).toHaveLength(2));
-    expect(within(c).getByRole("alert").textContent).toBeTruthy();
+    // The error is a strip under the row of the refund, not inside it.
+    expect(screen.getByRole("alert").closest("tr")!.previousElementSibling).toBe(c);
     expect(api.calls.filter((r) => r.method === "POST")).toHaveLength(2);
-    expect(screen.getAllByRole("article")).toHaveLength(1);
+    expect(rows()).toHaveLength(1);
   });
 });
