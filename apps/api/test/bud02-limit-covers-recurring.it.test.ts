@@ -291,4 +291,37 @@ describe("BUD-02@poc FR 3: the proposed limit covers the category's regular paym
     });
     expect((await proposed(space, subscriptions))!.limit).toEqual(eur("30"));
   });
+
+  it("BUD-02@poc FR 3: a charge already paid in the month still counts", async () => {
+    const { space, accountId, subscriptions } = await withHistory();
+    const id = await payment(space, {
+      amount: eur("23.98"),
+      anchorDate: "2026-11-05",
+      categoryId: subscriptions,
+    });
+    const paid = await call(space, "POST", "/v1/transactions", {
+      accountId,
+      amount: eur("-23.98"),
+      date: "2026-11-05",
+      counterparty: "Синтетична підписка",
+    });
+    expect(paid.statusCode, paid.body).toBe(201);
+    const settled = await call(space, "POST", `/v1/recurring/payments/${id}/charges/2026-11-05/settle`, {
+      transactionId: paid.json().id,
+    });
+    expect(settled.statusCode, settled.body).toBe(200);
+    const month = await obligations.month(space.householdId, "2026-11", "EUR", undefined, TODAY);
+    expect(month!.recurring).toMatchObject([{ paid: true }]);
+    expect((await proposed(space, subscriptions))!.limit).toEqual(eur("30"));
+  });
+
+  it("BUD-02@poc FR 3: without a rate for a payment the limit stays by the average, never an error", async () => {
+    const { space, subscriptions } = await withHistory();
+    await payment(space, {
+      amount: { amount: "30", currency: "USD" },
+      anchorDate: "2026-11-25",
+      categoryId: subscriptions,
+    });
+    expect((await proposed(space, subscriptions))!.limit).toEqual(eur("20"));
+  });
 });

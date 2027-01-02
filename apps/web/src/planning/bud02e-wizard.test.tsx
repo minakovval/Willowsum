@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { colors } from "@willowsum/ui";
@@ -635,5 +635,29 @@ describe("BUD-02@poc FR 3: the limits cover the regular payments of the budget's
     expect(field("Продукти")).toContain("150");
     expect(field("Транспорт")).toContain("30");
     expect(plain(document.body.textContent)).toContain("не менше за регулярні платежі категорії");
+  });
+
+  it("BUD-02@poc FR 3: a limit the person removed stays removed after another start is chosen", async () => {
+    mount({ "GET /v1/budget/wizard": answer() });
+    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    next();
+    await choose(1);
+    expect(field("Транспорт")).toContain("20");
+    const row = screen.getByRole("textbox", { name: "Ліміт: Транспорт" }).closest("tr")!;
+    fireEvent.click(within(row).getByRole("button", { name: "Ще дії: Транспорт" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Прибрати з бюджету" }));
+    expect(field("Транспорт")).toBe("");
+    back();
+    await choose(0);
+    expect(field("Транспорт")).toBe("");
+  });
+
+  it("BUD-02@poc FR 3: a category with average 0 shows no average, only its limit", async () => {
+    mount({ "GET /v1/budget/wizard": answer() });
+    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    next();
+    await choose(1);
+    const row = screen.getByRole("textbox", { name: "Ліміт: Продукти" }).closest("tr")!;
+    expect(row.querySelector("td.bud-num")!.textContent).toBe("—");
   });
 });
