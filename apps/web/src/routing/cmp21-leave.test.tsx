@@ -137,6 +137,8 @@ const HANDLERS: Record<string, Reply> = {
   "GET /v1/merchants": ok({ items: [] }),
   "GET /v1/categories": ok(TREE),
   "GET /v1/profile": ok(PROFILE),
+  "GET /v1/session": ok({ email: "a@example.test", name: "Тест" }),
+  "GET /v1/spaces": ok({ spaces: [{ id: "s-1", name: "Дім", current: true, role: "owner" }] }),
   "GET /v1/budget": ok({ budget: null }),
   "GET /v1/budget/wizard": ok(WIZARD),
   "GET /v1/budget/accounts": ok({

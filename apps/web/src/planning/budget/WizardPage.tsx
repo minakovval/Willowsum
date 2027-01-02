@@ -10,6 +10,7 @@ import {
   Skeleton,
   Stepper,
   type StepState,
+  UnsavedDialog,
   useBeforeUnload,
 } from "@willowsum/ui";
 import { BudgetError } from "./BudgetError.tsx";
@@ -53,6 +54,7 @@ import { GroupAdd, NameButton, RowMenu, useCategoryActions } from "./CategoryAct
 import { UnbudgetedMark } from "./UnbudgetedMark.tsx";
 import { leave, replaceRoute } from "../../routing/origin.ts";
 import { AppToast } from "../../toast/AppToast.tsx";
+import { useUnsavedGuard } from "../../routing/useUnsavedGuard.ts";
 import {
   budgetDraftGeneration,
   budgetDraftOf,
@@ -158,6 +160,10 @@ function Wizard({ data, onClose }: { data: Extract<Opened, { kind: "ready" }>; o
   // BUD-02@PoC FR 2: another base is another answer of the server; the screen computes no month and no average.
   const [wizard, setWizard] = useState(data.wizard);
   const [baseState, setBaseState] = useState<"ready" | "loading" | "failed">("ready");
+  // Only a base the person chose is kept: the server's own default follows the fresh data (FR 2).
+  const [chosenBase, setChosenBase] = useState(
+    data.draft?.baseTo === data.wizard.fromSpending.base?.to ? data.draft?.baseTo : undefined,
+  );
   // The category tree is read again after a rename, a delete, a hide, a merge or a new category (FR 22, FR 23).
   const [tree, setTree] = useState<Tree>(data.tree);
   const groups = groupsOf(tree, wizard);
@@ -297,6 +303,7 @@ function Wizard({ data, onClose }: { data: Extract<Opened, { kind: "ready" }>; o
     if (request !== baseRequest.current) return;
     if (!o.ok) return setBaseState("failed");
     setWizard(o.data);
+    setChosenBase(to);
     setStash(null);
     // The limits and the income plan of the next step are taken again, from the chosen base; the amounts typed under
     // «Почати з нуля» do not come from a base and stay.
@@ -444,7 +451,10 @@ function Wizard({ data, onClose }: { data: Extract<Opened, { kind: "ready" }>; o
   };
 
   const submit = async () => {
-    if (await create()) onClose();
+    // The page may have been left while the request was on its way: then nobody is pulled back.
+    if (!(await create()) || !root.current) return;
+    guard.release();
+    onClose();
   };
 
   const states = (i: number): StepState => (i === step ? "current" : i < step ? "done" : "unavailable");
@@ -504,6 +514,18 @@ function Wizard({ data, onClose }: { data: Extract<Opened, { kind: "ready" }>; o
     );
   // FR 2: leaving the screen inside the app asks nothing — the draft stays; only closing or reloading the tab warns.
   useBeforeUnload(dirty);
+  // With no known owner nothing can be kept, so leaving asks, as on any other form (CMP-21@ds FR 6).
+  const guard = useUnsavedGuard(!owner && dirty);
+  const question = (
+    <UnsavedDialog
+      open={guard.pending !== null}
+      subject="budget"
+      canSave={false}
+      onKeep={guard.keep}
+      onDiscard={guard.proceed}
+      onSave={guard.keep}
+    />
+  );
   const differs = (t: Typed) =>
     t.removed.size > 0 ||
     !sameAmounts(
@@ -523,7 +545,7 @@ function Wizard({ data, onClose }: { data: Extract<Opened, { kind: "ready" }>; o
       ...now,
       currency,
       month: today.slice(0, 7),
-      baseTo: wizard.fromSpending.base?.to,
+      baseTo: chosenBase,
       direct,
       view,
       step,
@@ -558,7 +580,8 @@ function Wizard({ data, onClose }: { data: Extract<Opened, { kind: "ready" }>; o
       opened === "spending"
         ? { ...filledFrom(wizard), limits: suggestedOf(wizard, start?.start === "next-period") }
         : { incomes: [], limits: new Map<string, string | null>() };
-    setUndo({ ...now, chosen, stash });
+    // Only an unreadable text on screen: there is no amount to bring back.
+    if (typed) setUndo({ ...now, chosen, stash });
     setStash(null);
     setPrefill(fresh);
     setIncomes(fresh.incomes);
@@ -569,11 +592,6 @@ function Wizard({ data, onClose }: { data: Extract<Opened, { kind: "ready" }>; o
     setProblems(new Set());
     setAdding(false);
     setRound((n) => n + 1);
-    const heading = root.current?.querySelector<HTMLElement>("h2");
-    if (heading) {
-      heading.tabIndex = -1;
-      heading.focus();
-    }
   };
   const bringBack = () => {
     if (!undo) return;
@@ -612,16 +630,17 @@ function Wizard({ data, onClose }: { data: Extract<Opened, { kind: "ready" }>; o
     return () => window.removeEventListener("hashchange", commit, true);
   }, []);
 
-  // Between the page and the steps the buttons go away: the heading of the new screen takes the focus.
-  const shownView = useRef(view);
+  // Between the page and the steps, and when the amounts are replaced at once, the focused element goes away: the
+  // heading of what is shown now takes the focus.
+  const shown = useRef(`${view} ${round}`);
   useEffect(() => {
-    if (shownView.current === view) return;
-    shownView.current = view;
+    if (shown.current === `${view} ${round}`) return;
+    shown.current = `${view} ${round}`;
     const heading = root.current?.querySelector<HTMLElement>("h2");
     if (!heading) return;
     heading.tabIndex = -1;
     heading.focus();
-  }, [view]);
+  }, [view, round]);
 
   const errorLine = failed ? (
     <p role="alert" className="bud-wiz-error">
@@ -671,6 +690,7 @@ function Wizard({ data, onClose }: { data: Extract<Opened, { kind: "ready" }>; o
           money={money}
         />
         {undoToast}
+        {question}
       </div>
     );
 
@@ -797,6 +817,7 @@ function Wizard({ data, onClose }: { data: Extract<Opened, { kind: "ready" }>; o
         </div>
       </ActionBar>
       {undoToast}
+      {question}
     </div>
   );
 }

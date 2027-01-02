@@ -95,6 +95,8 @@ export function useClearData(onDone: () => void) {
 
   /** The server took the request (or the retry): show «триває» and poll. */
   const started = useCallback(() => {
+    // Already here: the person may leave this screen before the clearing is done.
+    forgetBudgetDraft();
     watching.current = true;
     setLoad({ kind: "ready", status: { state: "running" } });
     setRound((n) => n + 1);

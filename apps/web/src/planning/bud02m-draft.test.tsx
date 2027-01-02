@@ -117,7 +117,7 @@ const ALLOCATION = {
 const ok = (body: unknown) => ({ status: 200, body });
 
 let now: Server;
-function mount() {
+function mount(over: Parameters<typeof fakeApi>[0] = {}) {
   const api = fakeApi({
     "GET /v1/session": ok({ email: now.email, name: "Тест" }),
     "GET /v1/spaces": ok({ spaces: [{ id: now.space, name: "Дім", current: true, role: "owner" }] }),
@@ -127,6 +127,7 @@ function mount() {
     "GET /v1/space": ok({ name: "Дім", dataRegion: "eu", reportingCurrency: now.currency }),
     "POST /v1/budget": { status: 201, body: { id: "b1" } },
     "POST /v1/budget/allocation": ok(ALLOCATION),
+    ...over,
   });
   render(
     <I18nProvider>
@@ -354,5 +355,139 @@ describe("BUD-02@PoC FR 2: the unfinished budget stays in this tab", () => {
     ]);
     expect(stored).not.toContain("987654");
     expect(within(document.body).getByDisplayValue(/987/)).toBeTruthy();
+  });
+
+  it("BUD-02@PoC AC40: a base the person did not choose follows the fresh data", async () => {
+    const older = { from: "2026-05", to: "2026-07" };
+    let imported = false;
+    const openOnce = async () => {
+      mount({
+        "GET /v1/budget/wizard": (_, url) => {
+          const old = !imported || url.searchParams.get("to") === older.to;
+          const body = wizard({ ...now, transport: old ? "160.00" : "900.00" });
+          const periods = imported ? [RECENT, older] : [older];
+          return ok({
+            ...body,
+            fromSpending: { ...body.fromSpending, base: old ? older : RECENT, periods },
+          });
+        },
+      });
+      await ready();
+    };
+    await openOnce();
+    type(PRODUCTS, "500");
+    await goTo("#/transactions");
+    cleanup();
+    imported = true;
+    await goTo(FORM);
+    await openOnce();
+    expect(digits(PRODUCTS)).toBe("500,00");
+    expect(digits(TRANSPORT)).toBe("900,00");
+  });
+
+  it("BUD-02@PoC AC40: the chosen base stays through two returns and «Почати спочатку»", async () => {
+    const older = { from: "2026-05", to: "2026-07" };
+    const over = {
+      "GET /v1/budget/wizard": (_: unknown, url: URL) => {
+        const old = url.searchParams.get("to") === older.to;
+        const body = wizard({ ...now, transport: old ? "900.00" : "160.00" });
+        const base = old ? older : RECENT;
+        return ok({ ...body, fromSpending: { ...body.fromSpending, base, periods: [RECENT, older] } });
+      },
+    };
+    const again = async () => {
+      await goTo("#/transactions");
+      cleanup();
+      await goTo(FORM);
+      mount(over);
+      await waitFor(() => expect(digits(TRANSPORT)).toBe("900,00"));
+    };
+    const next = () => fireEvent.click(screen.getByRole("button", { name: /Далі/ }));
+    mount(over);
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Скласти бюджет інакше" }));
+    await act(
+      async () => void fireEvent.change(screen.getByRole("combobox"), { target: { value: older.to } }),
+    );
+    next();
+    fireEvent.click(screen.getAllByRole("radio")[0]!);
+    next();
+    type(PRODUCTS, "480");
+    await again();
+    await again();
+    expect(digits(PRODUCTS)).toBe("480,00");
+    fireEvent.click(startOver()!);
+    type(PRODUCTS, "470");
+    await again();
+    expect(digits(PRODUCTS)).toBe("470,00");
+  });
+
+  it("BUD-02@PoC AC41: the heading takes the focus after «Почати спочатку» and «Відмінити»", async () => {
+    await open();
+    const heading = () => document.querySelector(".bud-ready h2");
+    type(PRODUCTS, "500");
+    await act(async () => void fireEvent.click(startOver()!));
+    expect(document.activeElement).toBe(heading());
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Відмінити" })));
+    expect(document.activeElement).toBe(heading());
+  });
+
+  it("BUD-02@PoC AC41: with only an unreadable text there is nothing for «Відмінити» to bring back", async () => {
+    await open();
+    type(PRODUCTS, "abc");
+    await act(async () => void fireEvent.click(startOver()!));
+    expect(digits(PRODUCTS)).toBe("410,00");
+    expect(screen.queryByRole("button", { name: "Відмінити" })).toBeNull();
+  });
+
+  it("BUD-02@PoC AC40: a person who left while the budget was being created is not pulled back", async () => {
+    let answer = () => {};
+    const api = mount({
+      "POST /v1/budget": () =>
+        new Promise((resolve) => {
+          answer = () => resolve({ status: 201, body: { id: "b1" } });
+        }),
+    });
+    await ready();
+    fireEvent.click(startButton());
+    await waitFor(() =>
+      expect(api.calls.some((c) => c.path === "/v1/budget" && c.method === "POST")).toBe(true),
+    );
+    await goTo("#/transactions");
+    cleanup();
+    await act(async () => {
+      answer();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(window.location.hash).toBe("#/transactions");
+  });
+
+  const unknownOwner = { "GET /v1/session": { status: 500, body: {} } };
+
+  it("BUD-02@PoC AC40, CMP-21@ds AC33: when nothing can be kept, leaving with typed amounts asks first", async () => {
+    mount(unknownOwner);
+    await ready();
+    type(PRODUCTS, "500");
+    await goTo("#/transactions");
+    await waitFor(() => expect(screen.getByRole("alertdialog")).toBeTruthy());
+    expect(window.location.hash).toBe(FORM);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Не зберігати" }));
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(window.location.hash).toBe("#/transactions");
+  });
+
+  it("BUD-02@PoC AC44: when nothing can be kept, creating the budget still asks nothing", async () => {
+    mount(unknownOwner);
+    await ready();
+    type(PRODUCTS, "500");
+    await waitFor(() => expect(startButton().getAttribute("aria-disabled")).not.toBe("true"));
+    await act(async () => {
+      fireEvent.click(startButton());
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(window.location.hash).not.toBe(FORM);
   });
 });

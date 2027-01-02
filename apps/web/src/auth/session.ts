@@ -46,6 +46,8 @@ export const SIGNED_IN_KEY = "ws-signed-in";
 
 export function markSignedIn(): void {
   forgetListStates();
+  // This tab may have missed the end of the last session (the keeper is not mounted on the sign-in pages).
+  forgetBudgetDraft();
   forgetUnauthorized();
   try {
     window.localStorage.setItem(SIGNED_IN_KEY, "1");
