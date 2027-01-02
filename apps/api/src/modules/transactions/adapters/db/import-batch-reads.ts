@@ -238,3 +238,61 @@ export async function importWalletTotal(
   );
   return rows[0]!.total;
 }
+
+/**
+ * IMP-17@engine FR 6 (#2834): what the account holds now of a statement's «в обробці» operations, dated up to its end —
+ * those written from `rows` of the batch's file and the ones `of` it had already, each followed along `merged_into` to
+ * the transaction standing for it (a completed row replaces its pending one), once. Counted as the balance counts
+ * (`importWalletTotal`); the record of a «Невдала» row is not followed and, «Очікує», counts nothing. The amounts are the
+ * current ones. One merged with an operation the printed balance holds already — written from another row of the file, or
+ * one of `printedOf` — counts nothing more. Read only; a sum only.
+ */
+export async function importOutsideSum(
+  q: ModuleQueryRunner,
+  householdId: string,
+  query: {
+    readonly accountId: string;
+    readonly currency: string;
+    readonly batchId: string;
+    readonly batchFileId: string;
+    readonly end: string;
+    readonly rows: readonly number[];
+    readonly of: readonly string[];
+    readonly printedOf: readonly string[];
+  },
+): Promise<string> {
+  const { rows } = await q.query<{ total: string }>(
+    // UNION, not UNION ALL: a chain that came round to itself ends.
+    `WITH RECURSIVE chain AS (
+       SELECT id, merged_into, bank_status FROM transactions
+        WHERE household_id = $1 AND import_batch_id = $2 AND import_file_id = $3 AND import_row = ANY($4::int[])
+       UNION
+       SELECT id, merged_into, bank_status FROM transactions WHERE household_id = $1 AND id = ANY($5::uuid[])
+       UNION
+       SELECT t.id, t.merged_into, t.bank_status FROM chain c
+         JOIN transactions t ON t.household_id = $1 AND t.id = c.merged_into
+        WHERE c.bank_status IS DISTINCT FROM 'failed'
+     )
+     SELECT COALESCE(SUM(t.amount), 0)::text AS total FROM transactions t
+      WHERE t.household_id = $1 AND t.id IN (SELECT id FROM chain) AND t.account_id = $6 AND t.currency = $7
+        AND t.occurred_on <= $8::date AND t.rolled_back_at IS NULL AND t.merged_into IS NULL
+        AND t.status <> 'pending' AND NOT (t.hidden AND t.source = 'manual')
+        AND NOT EXISTS (
+          SELECT 1 FROM transactions p
+           WHERE p.household_id = $1 AND (p.id = t.id OR p.merged_into = t.id) AND p.bank_status IS NULL
+             AND (p.id = ANY($9::uuid[])
+               OR (p.import_batch_id = $2 AND p.import_file_id = $3 AND p.import_row <> ALL($4::int[]))))`,
+    [
+      householdId,
+      query.batchId,
+      query.batchFileId,
+      query.rows,
+      query.of,
+      query.accountId,
+      query.currency,
+      query.end,
+      query.printedOf,
+    ],
+  );
+  return rows[0]!.total;
+}

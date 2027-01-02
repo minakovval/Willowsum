@@ -23,6 +23,7 @@ import {
   type ParsePorts,
   type RestorePorts,
   type StatementAccounts,
+  type StatementPorts,
 } from "../../application/index.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import { applyTx, batchesTx, historyTx } from "../db/store.ts";
@@ -62,7 +63,11 @@ export function batchesWorkerQueue(
    * IMP-17 FR 3, FR 4: the balance step of an applied batch and its give-back after a rollback
    * (`import-sessions.statement-balance`); without it no such job is taken (it waits queued).
    */
-  statements?: { readonly accounts: StatementAccounts; readonly newId: () => string },
+  statements?: {
+    readonly accounts: StatementAccounts;
+    readonly newId: () => string;
+    readonly outsideSum?: StatementPorts["outsideSum"];
+  },
   /**
    * IMP-08@main-flows FR 8 (issue #2687): the balances the apply could not set (`import-sessions.opening-balance`);
    * without it no such job is taken (it waits queued).
@@ -100,6 +105,7 @@ export function batchesWorkerQueue(
                       accounts: statements.accounts,
                       own: (work) => db.inHousehold(job.householdId, (own) => work(stepTx(own))),
                       newId: statements.newId,
+                      ...(statements.outsideSum ? { outsideSum: statements.outsideSum } : {}),
                     },
                     stepTx(q),
                     job.householdId,
