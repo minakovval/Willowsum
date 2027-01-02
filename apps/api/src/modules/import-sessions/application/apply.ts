@@ -121,7 +121,8 @@ import {
  *
  * A crash after A leaves the result «in progress» (the batch read says `applying`): the next apply goes on from B under
  * the same attempt (B writes nothing twice), and the daily recovery (`recoverStuckApplications`) settles one nobody
- * retried; both finish with the kept `FinishPlan`. B refused (`ApplyRowsRefused`, `PlanTooLargeError`, a closed account, `ImportBusy`) — the attempt is given up (module transactions `settle`, under the accounts' import lock: a
+ * retried; both finish with the kept `FinishPlan`. B refused (`ApplyRowsRefused`, `PlanTooLargeError`, a closed account,
+ * `ImportBusy`, `ApplyStopped` asked by `stopApply`) — the attempt is given up (module transactions `settle`, under the accounts' import lock: a
  * write of the same attempt by a request that joined it finishes first and is kept), then the batch goes back to its
  * state and the result is removed, nothing written; a write of the given-up attempt that comes later is refused there
  * (`ImportWriteVoided` → 409, try again; #654).
@@ -222,6 +223,14 @@ export class ApplyPairsReturned extends Error {
   }
 }
 
+/** IMP-08@main-flows FR 13: the person stopped the write before it committed; nothing of the batch's rows is written. */
+export class ApplyStopped extends Error {
+  constructor() {
+    super("The apply was stopped by the person");
+    this.name = "ApplyStopped";
+  }
+}
+
 /** The ports the apply adds to the batch's transaction. */
 export interface ApplicationTx extends SkippedTx {
   application(batchId: string): Promise<StoredApplication | null>;
@@ -229,7 +238,13 @@ export interface ApplicationTx extends SkippedTx {
     application: StoredApplication & { readonly fromState: "parsed" | "needs-review" },
   ): Promise<void>;
   /** How far the write is: only the attempt's own row «in progress», so a late save changes nothing. */
-  saveProgress(batchId: string, attemptId: string, progress: ApplyProgress): Promise<void>;
+  saveProgress(batchId: string, attemptId: string, progress: ApplyProgress): Promise<boolean | void>;
+  /** Marks the batch's apply «in progress» to stop; `not-writing` — there is none and nothing changed. */
+  askStop(batchId: string): Promise<"asked" | "already" | "not-writing">;
+  /** Whether this attempt was asked to stop. */
+  stopAsked(batchId: string, attemptId: string): Promise<boolean>;
+  /** A new request to apply goes on with an attempt: a stop asked before it does not count. */
+  clearStop(batchId: string, attemptId: string): Promise<void>;
   /** IMP-17@engine: the rows of the running apply that the account's balance holds, kept for a retry. */
   saveInBalance(batchId: string, attemptId: string, rows: readonly string[]): Promise<void>;
   /** What the finish records, kept before the rows commit: only the attempt's own row «in progress». */
@@ -266,6 +281,8 @@ export type ApplyBatchesTx = ReviewBatchesTx &
   };
 
 export interface ApplyPorts {
+  /** IMP-16@import FR 1: whether the caller may cancel the batch's import. Absent — they may. */
+  readonly mayStop?: (batch: Batch) => boolean;
   /** ENG-08@engine FR 16: whether the space is on the new engine, one answer per request; absent — off. */
   readonly engineOn?: () => Promise<boolean>;
   /** IMP-01@engine FR 3: the space's new engine — a «в обробці» row does not move the balance. Absent — off. */
@@ -1285,6 +1302,7 @@ const refusedWrite = (error: unknown) =>
   error instanceof ApplyUnsupported ||
   error instanceof ApplyRowsRefused ||
   error instanceof ApplyPairsReturned ||
+  error instanceof ApplyStopped ||
   error instanceof PlanTooLargeError ||
   error instanceof ImportWriteRefused ||
   error instanceof ImportBusy;
@@ -1442,6 +1460,36 @@ export async function withDescriptionMerchants<T extends { readonly rows: readon
   };
 }
 
+/**
+ * IMP-08@main-flows FR 13: asks the running write of a batch to stop. It only leaves a mark on the apply «in progress»:
+ * the write reads it between rows and once before it commits, then gives the attempt up. No write running, or the write
+ * committed already — nothing changes (`stopping: false`, or a mark the finished result drops).
+ */
+export async function stopApply(
+  deps: Deps,
+  run: ApplyPorts["run"],
+  actorId: string,
+  batchId: string,
+): Promise<Handed<{ readonly stopping: boolean }>> {
+  return run(async (tx) => {
+    if (!(await tx.findBatch(batchId))) throw new BatchNotFoundError();
+    const asked = await tx.askStop(batchId);
+    const handOffs: BatchHandOff[] = [];
+    if (asked === "asked") {
+      const handOff: BatchHandOff = {
+        entityId: batchId,
+        actorAccountId: actorId,
+        action: "update",
+        changeId: deps.newId(),
+        changes: [{ field: "apply.stop", before: null, after: "requested" }],
+      };
+      await tx.enqueueHandOff(handOff);
+      handOffs.push(handOff);
+    }
+    return { result: { stopping: asked !== "not-writing" }, handOffs };
+  });
+}
+
 export async function applyBatch(
   deps: Deps,
   ports: ApplyPorts,
@@ -1450,6 +1498,10 @@ export async function applyBatch(
 ): Promise<Handed<Applied>> {
   const found = await ports.run((tx) => check(tx, batchId, ports.engineOn));
   if (!("files" in found)) return { result: { application: found, first: false }, handOffs: [] };
+  // A stop asked of an interrupted attempt before this request does not count; one asked from here on does. Who may not
+  // stop the import does not undo another's stop either: the write may still be running.
+  const interrupted = (ports.mayStop?.(found.batch) ?? true) ? found.started?.attemptId : undefined;
+  if (interrupted !== undefined) await ports.run((tx) => tx.clearStop(batchId, interrupted));
   const checked = await withAccountStates(found, ports.statementState);
   const clockAhead = await ports.run((tx) => tx.databaseClockAhead(deps.now()));
 
@@ -1608,6 +1660,9 @@ export async function applyBatch(
     ...(ports.progressFailed ? { failed: ports.progressFailed } : {}),
   });
   const inBalance = new Set<string>();
+  const stopCheck = () => {
+    if (progress.stopped()) throw new ApplyStopped();
+  };
   // What the finish records; set by the write's plan, so only when this request planned the rows.
   let finishing: FinishPlan | undefined;
   let counts: ImportCounts;
@@ -1656,6 +1711,7 @@ export async function applyBatch(
           // Here, not before the write: only the request that writes (under the accounts' lock) reports.
           progress.start();
           for (const p of prepared) {
+            stopCheck();
             const fileProgress = progress.file(p.rows.length + p.failedRows.length);
             const fileId = p.file.review.batchFileId;
             const accountId = p.file.review.accountId;
@@ -1829,7 +1885,11 @@ export async function applyBatch(
             // they are made (inside the write, another database), so a write that fails afterwards leaves the record.
             await recordAddedWallets(deps, ports, batchId, accountId, create, checked);
             fileProgress.planned(create.length);
-            const written = await context.create(create, fileProgress.handled);
+            stopCheck();
+            const written = await context.create(create, (handled) => {
+              fileProgress.handled(handled);
+              stopCheck();
+            });
             const unlinked = [...written.unlinked];
             // IMP-04@main-flows FR 4 (#1798): a table row another row of the space already stands for (by its
             // fingerprint, written meanwhile by another import or a «Взяти») is not written: it is a duplicate of that
@@ -1927,6 +1987,9 @@ export async function applyBatch(
           finishing = finishPlan(checked, prepared, pendingOutsideBalance, inBalance);
           const plan = finishing;
           await ports.run((tx) => tx.saveFinish(batchId, attemptId, plan));
+          // Read directly, not from the last save: a stop asked in the last second is not lost. Last, so it
+          // comes as close to the commit as it can; the kept finish goes with the attempt that is given up.
+          if (await ports.run((tx) => tx.stopAsked(batchId, attemptId))) throw new ApplyStopped();
           return checkedResult({ counts: counted }).counts;
         },
       )

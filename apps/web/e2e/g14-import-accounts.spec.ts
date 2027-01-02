@@ -131,7 +131,7 @@ test("IMP-08@main-flows FR 8: a 403 on «Створити рахунок» says 
   await page.screenshot({ path: shot("accounts-forbidden"), fullPage: true });
 });
 
-test("IMP-02@main-flows AC1: «Wise» in EUR and PLN shows «EUR, PLN» with the wallets choice; AC3: «Revolut» in EUR with GBP rows shows «EUR + GBP» and «+ додати ще валюту»", async ({
+test("IMP-02@main-flows AC1: «Wise» in EUR and PLN shows «EUR, PLN» with «Один рахунок з гаманцями»; AC3: «Revolut» in EUR with GBP rows shows «EUR + GBP» and «+ додати ще валюту»", async ({
   page,
 }) => {
   const REVOLUT = "00000000-0000-4000-8000-0000000000a1";
@@ -183,8 +183,8 @@ test("IMP-02@main-flows AC1: «Wise» in EUR and PLN shows «EUR, PLN» with the
   await page.goto(`/#/import/${BATCH}/accounts`);
   await expect(page.getByRole("heading", { name: "Рахунки з ваших файлів" })).toBeVisible();
   await expect(page.getByText(/виписка · EUR, PLN/)).toBeVisible();
-  await expect(page.getByRole("radio", { name: "Один рахунок з гаманцями" })).toBeChecked();
-  await expect(page.getByRole("radio", { name: /Окремий рахунок на кожну валюту/ })).toBeDisabled();
+  await expect(page.getByText("Один рахунок з гаманцями", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Окремий рахунок на кожну валюту/)).toHaveCount(0);
   await expect(page.getByText("EUR + GBP", { exact: true })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "+ додати ще валюту GBP" })).toHaveCount(2);
   expect(await noSideways(page)).toBe(0);

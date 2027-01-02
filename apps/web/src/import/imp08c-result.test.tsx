@@ -689,6 +689,23 @@ describe("IMP-08@poc FR 16 — loading, applying, errors", () => {
   });
 });
 
+describe("IMP-08@main-flows FR 13: an apply answered «stopped»", () => {
+  it("IMP-08@main-flows FR 13, AC: the step offers «Застосувати» again, and it applies", async () => {
+    armApply(BATCH);
+    let calls = 0;
+    const { client } = api({
+      [`POST /v1/import/batches/${BATCH}/apply`]: () =>
+        calls++ === 0 ? problem(409, "IMPORT_APPLY_STOPPED") : { status: 200, body: applied() },
+    });
+    renderAt(at, client);
+    expect(await screen.findByRole("heading", { name: "Імпорт зупинено" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Застосувати" }));
+    await waitFor(() => expect(calls).toBe(2));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Імпорт зупинено" })).toBeNull());
+  });
+});
+
 describe("IMP-05@poc FR 11, IMP-01@poc FR 11 — a refused apply (all rows or none)", () => {
   const rows = [
     { path: `files[${F1}].rows[14]`, issue: "unreadable" },

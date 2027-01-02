@@ -139,11 +139,40 @@ export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
       );
     },
     async saveProgress(batchId, attemptId, { done, rows }) {
-      await q.query(
+      // `jsonb_set` keeps the other keys, so a stop asked meanwhile stays.
+      const { rows: saved } = await q.query<{ stop: boolean }>(
         `UPDATE batch_applications
             SET result = jsonb_set(result, '{progress}', jsonb_build_object('done', $4::int, 'rows', $5::int))
-          WHERE household_id = $1 AND batch_id = $2 AND in_progress AND ${OF_ATTEMPT}`,
+          WHERE household_id = $1 AND batch_id = $2 AND in_progress AND ${OF_ATTEMPT}
+          RETURNING result ? 'stop' AS stop`,
         [h, batchId, attemptId, done, rows],
+      );
+      return saved[0]?.stop === true;
+    },
+    async askStop(batchId) {
+      // The row lock of the update makes two requests at once one «asked».
+      const { rows: set } = await q.query(
+        `UPDATE batch_applications SET result = jsonb_set(result, '{stop}', 'true')
+          WHERE household_id = $1 AND batch_id = $2 AND in_progress AND NOT result ? 'stop'
+          RETURNING 1`,
+        [h, batchId],
+      );
+      if (set.length > 0) return "asked";
+      return (await find(batchId))?.inProgress ? "already" : "not-writing";
+    },
+    async stopAsked(batchId, attemptId) {
+      const { rows } = await q.query<{ stop: boolean }>(
+        `SELECT result ? 'stop' AS stop FROM batch_applications
+          WHERE household_id = $1 AND batch_id = $2 AND in_progress AND ${OF_ATTEMPT}`,
+        [h, batchId, attemptId],
+      );
+      return rows[0]?.stop === true;
+    },
+    async clearStop(batchId, attemptId) {
+      await q.query(
+        `UPDATE batch_applications SET result = result - 'stop'
+          WHERE household_id = $1 AND batch_id = $2 AND in_progress AND ${OF_ATTEMPT}`,
+        [h, batchId, attemptId],
       );
     },
     async saveInBalance(batchId, attemptId, rows) {

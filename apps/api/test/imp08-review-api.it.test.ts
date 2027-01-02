@@ -480,6 +480,8 @@ describe("IMP-04@poc before the apply: the duplicate preview", () => {
         { row: 3, occurrence: 1, kind: "duplicate", transactionIds: [coffee], batchId: null, merge: false },
       ],
       nextCursor: null,
+      // IMP-08@main-flows FR 6, AC76: only the row that is not a «дубль» will be written.
+      toWrite: [{ accountId: space.eur, rows: 1 }],
     });
     // Read only: nothing written by the preview.
     const { rows: count } = await db.owner.query<{ n: number }>(

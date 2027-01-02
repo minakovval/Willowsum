@@ -749,6 +749,22 @@ describe("IMP-17@poc FR 3, IMP-04@main-flows FR 7: a crashed apply is finished w
     expect(await steps(space.householdId)).toMatchObject([{ state: "done" }]);
   });
 
+  it("IMP-08@main-flows FR 13: a stop asked after the rows were committed loses nothing — the recovery finishes the apply with its step", async () => {
+    const ordinary = await newSpace();
+    await appliedWithUpdate(ordinary);
+    const space = await newSpace();
+    const batchId = await crashedWithUpdate(space);
+    const res = await call(space, "POST", `/v1/import/batches/${batchId}/apply/stop`);
+    expect(res.statusCode, res.body).toBe(200);
+    // The mark keeps what the finish needs.
+    expect((await resultOf(space))[0]!.result).toMatchObject({ stop: true, finish: expect.any(Object) });
+    await recover(space);
+    expect(await steps(space.householdId)).toEqual(await steps(ordinary.householdId));
+    expect((await resultOf(space)).map((r) => [r.in_progress, Object.keys(r.result)])).toEqual([
+      [false, ["counts"]],
+    ]);
+  });
+
   it("IMP-04@main-flows FR 7: apply pressed again after the crash keeps the same step, once; the recovery then changes nothing", async () => {
     const space = await newSpace();
     const batchId = await crashedWithUpdate(space);

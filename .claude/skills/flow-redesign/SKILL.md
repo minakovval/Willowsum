@@ -5,7 +5,7 @@ description: Analyse one Willowsum user flow end to end and redesign it with the
 
 # Redesign a flow
 
-**Створено:** 2026-12-11 · **Оновлено:** 2026-12-18
+**Створено:** 2026-12-11 · **Оновлено:** 2027-01-01
 
 The skill runs inside [canvas process](../../references/canvas-process.md),
 [design before code](../../references/design-before-code.md) and the UI texts rules of
@@ -60,6 +60,8 @@ Record each answer the day it is given (§9.2).
    every place where the requirement itself causes a problem of the table. This map is reused in §8.
 
 ## 2. Principles, flow, hypotheses
+
+Load [scenario-guide](../scenario-guide/SKILL.md): its rules are the starting principles.
 
 Write `docs/design/<flow-slug>.md` (the design note): scenarios, success measures, problems, principles (`ПП-n`, one
 sentence each that a screen can be tested against), the flow as a table «Крок · Дошка · Що бачить і робить користувач ·

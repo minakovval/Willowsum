@@ -27,6 +27,13 @@ export const applyBatch = (api: ApiClient, batchId: string): Promise<Outcome<App
     outcome(api.POST("/v1/import/batches/{batchId}/apply", { params: { path: { batchId } } })),
   );
 
+/** IMP-08@main-flows FR 13: «Зупинити» the running write; `stopping: false` — nothing is being written now. */
+export const stopApply = (
+  api: ApiClient,
+  batchId: string,
+): Promise<Outcome<Json<operations["stopImportApply"]>>> =>
+  outcome(api.POST("/v1/import/batches/{batchId}/apply/stop", { params: { path: { batchId } } }));
+
 export const loadResult = (api: ApiClient, batchId: string): Promise<Outcome<BatchResult>> =>
   outcome(api.GET("/v1/import/batches/{batchId}/result", { params: { path: { batchId } } }));
 

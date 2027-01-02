@@ -616,6 +616,12 @@ export async function duplicatePreviewOf(
   readonly accountId: string | null;
   readonly afterEarlierFile: boolean;
   readonly rows: readonly (DuplicatePreview & { readonly importable: boolean })[];
+  /**
+   * IMP-08@main-flows FR 6: how many rows of the file «Застосувати» would write into each account — the rows
+   * {@link fileRows} writes less the held ones. Null — not known yet: no account chosen, or an earlier file of the batch
+   * goes to the same account and is written first.
+   */
+  readonly toWrite: readonly { readonly accountId: string; readonly rows: number }[] | null;
 }> {
   // The batch's part in its own transaction; the plan reads the other modules after it (no connection held meanwhile).
   const read = await run(async (tx) => {
@@ -624,14 +630,16 @@ export async function duplicatePreviewOf(
     if (f.state !== "parsed" && f.state !== "needs-review") throw new BatchStateErrorFor(f.state);
     const reviews = await tx.reviews(batchId);
     const plans = readiness(reviews, f.decisions).files;
-    const partsOf = (review: (typeof reviews)[number]) =>
+    const targetsOf = (review: (typeof reviews)[number]) =>
       accountParts(
         review,
         plans.find((p) => p.fileId === review.batchFileId)!,
         f.currencies,
-      ) ?? [];
+      );
+    const partsOf = (review: (typeof reviews)[number]) => targetsOf(review) ?? [];
     const review = reviews.find((r) => r.batchFileId === batchFileId)!;
-    const own = partsOf(review);
+    const targets = targetsOf(review);
+    const own = targets ?? [];
     const files = await tx.files(batchId);
     const position = files.find((x) => x.id === batchFileId)?.position ?? 0;
     const earlier = new Set(files.filter((x) => x.position < position).map((x) => x.id));
@@ -665,10 +673,12 @@ export async function duplicatePreviewOf(
     return {
       parts,
       several: (review.checks.accounts?.accounts.length ?? 0) > 1,
+      undecided: targets === null,
       afterEarlierFile: parts.some((p) => taken.has(p.accountId)),
     };
   });
   const found: (DuplicatePreview & { readonly importable: boolean })[] = [];
+  const toWrite: { accountId: string; rows: number }[] = [];
   for (const part of read.parts) {
     const creditCard = await ports.creditCard(part.accountId);
     const plan = (rows: typeof part.rows) =>
@@ -686,6 +696,7 @@ export async function duplicatePreviewOf(
       );
     const outcomes = await plan(part.rows);
     const importable = await writtenIfConsented(part, outcomes, plan);
+    toWrite.push({ accountId: part.accountId, rows: part.rows.length - outcomes.filter(isHeld).length });
     found.push(
       ...outcomes
         .filter((o): o is DuplicatePreview => o.kind !== "import" && o.kind !== "revert")
@@ -695,6 +706,7 @@ export async function duplicatePreviewOf(
   return {
     accountId: read.several ? null : (read.parts[0]?.accountId ?? null),
     afterEarlierFile: read.afterEarlierFile,
+    toWrite: read.undecided || read.afterEarlierFile ? null : toWrite,
     rows: found.sort((a, b) => a.row - b.row),
   };
 }
