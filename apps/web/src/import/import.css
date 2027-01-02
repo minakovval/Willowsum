@@ -757,22 +757,47 @@
   font-size: var(--ws-text-body-size);
 }
 
-/* IMP-04@PoC FR 8: the changed transactions the rollback kept, one link per line under the lines of counts. */
-.imp-result-kept {
-  border-block-start: 1px solid var(--ws-line);
-}
-
-.imp-result-kept ul {
+/* IMP-16@PoC FR 3: the counts of the rollback on one line, wrapping only where they do not fit. */
+.imp-result-tally {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--ws-space-5);
+  row-gap: var(--ws-space-1);
   margin: 0;
-  padding: 0;
+  padding: var(--ws-space-3) var(--ws-space-5);
   list-style: none;
 }
 
-.imp-result-kept .imp-result-line {
-  min-height: var(--ws-touch-target);
+.imp-result-tally li {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.imp-result-kept a {
+/* IMP-04@PoC FR 8: the transactions the rollback kept, a table under the counts. */
+.imp-result-kept {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--ws-space-3);
+  margin-block-start: var(--ws-space-5);
+}
+
+.imp-result-kept-title {
+  margin: 0;
+  font-size: var(--ws-text-body-size);
+}
+
+.imp-result-kept > button {
+  align-self: flex-start;
+}
+
+/* The link fills its cell's row: a 44 px target (WCAG), and a long name wraps. */
+.imp-result-kept-link {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--ws-touch-target);
+  padding-block: var(--ws-space-2);
   color: var(--ws-ink);
   overflow-wrap: anywhere;
 }
