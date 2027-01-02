@@ -13,6 +13,8 @@ need_wt
 # merge-ready runs with the rules of origin/main, never a stale checkout
 timeout 240 git -C "$LEAD_WT" fetch -q origin main && git -C "$LEAD_WT" checkout -q --detach origin/main || { echo "LEAD_WT not on origin/main"; exit 1; }
 H=$(gh api "repos/$GH_REPO/pulls/$N" --jq .head.sha)
+# a fix equal to the reviewers' marked patches is confirmed by the script, as a sync is (merge-ready --sync-confirm)
+[ -z "$SC" ] && (cd "$LEAD_WT" && timeout 300 node tools/pr-rules/merge-ready.mjs --patch-check "$N" 2>&1) | grep -q '^PATCH-CONFIRM PENDING$' && SC=1
 gh api -X POST "repos/$GH_REPO/pulls/$N/ccr/ready_for_review" >/dev/null 2>&1
 o=""
 # heavy-tests-deferred green = the heavy tests of this head have not run (owner 2026-12-21): wait for the full run

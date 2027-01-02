@@ -12,6 +12,7 @@ import { STOP_LINE, prose, unreadVerdict, verdictOf } from './daily.mjs';
 import { HEAVY_DEFERRED_JOB, heavyState, heavyStillDeferred, olderPrRun } from './ci-paths.mjs';
 import { isLightPr } from './light.mjs';
 import { classifyFiles } from './paths.mjs';
+import { patchCase } from './patch-confirm.mjs';
 import { mainMergesOnly, realGit, sensitiveSync, unchanged } from './sync-confirm.mjs';
 import { TEXT_CATALOGUES, textsMerge } from './texts-merge.mjs';
 
@@ -571,10 +572,13 @@ export const SENSITIVE_SYNC_BODY_LINE = (neu) => `Синхронізацію п�
  * (`merge-gate` aside, `ciBeforeVerdict`), the PR's diff is `unchanged` and, for a `sensitive` PR, `sensitiveSync` gives `ok`. Otherwise it posts nothing and
  * says why (→ a confirmation round by a reviewer agent). Returns `{ posted, lines }`.
  */
-export async function syncConfirm(n, { gh, git = realGit(ROOT), base = 'origin/main', fetch = true, foundationMd, ci: ciOptions = {} } = {}) {
+export async function syncConfirm(n, { gh, git = realGit(ROOT), base = 'origin/main', fetch = true, foundationMd, ci: ciOptions = {}, cwd = ROOT, checkOnly = false } = {}) {
   const context = await prContext(gh, n);
   const { head, sensitive, reviews, pr } = context;
   const say = (text) => ({ posted: 0, lines: [`sync-confirm: ${text}`] });
+  const patched = await patchConfirm(n, { gh, git, base, fetch, ciOptions, cwd, checkOnly, context });
+  if (patched) return patched;
+  if (checkOnly) return say('no patch confirmation pending');
   const rv = latestVerdict(reviews, 'review');
   const sv = sensitive ? latestVerdict(reviews, 'security') : null;
   if (lightContext(context)) {
@@ -616,13 +620,51 @@ export async function syncConfirm(n, { gh, git = realGit(ROOT), base = 'origin/m
     '',
     verdict,
   ].join('\n');
-  const post = (text) => gh(['-X', 'POST', `repos/{owner}/{repo}/pulls/${n}/reviews`, '-f', `commit_id=${head}`, '-f', 'event=COMMENT', '-f', `body=${text}`]);
+  const post = (text) => postReview(gh, n, head, text);
   await post(body('Verdict: Ready'));
   if (!sensitive) return { posted: 1, lines: [`sync-confirm: posted «Verdict: Ready» on ${short(head)} (sync of ${short(old)})`] };
   await post(body('Security verdict: Ready'));
   const line = SENSITIVE_SYNC_BODY_LINE(head);
   await gh(['-X', 'PATCH', `repos/{owner}/{repo}/pulls/${n}`, '-f', `body=${(pr.body ?? '').replace(/\s*$/, '')}\n\n${line}\n`]);
   return { posted: 2, lines: [`sync-confirm: posted «Verdict: Ready» and «Security verdict: Ready» on ${short(head)} (sync of ${short(old)}); body line added`] };
+}
+
+/** Every review this script posts on a PR's head. */
+const postReview = (gh, n, head, text) => gh(['-X', 'POST', `repos/{owner}/{repo}/pulls/${n}/reviews`, '-f', `commit_id=${head}`, '-f', 'event=COMMENT', '-f', `body=${text}`]);
+
+/** The patch case of `syncConfirm` (lib/patch-confirm.mjs); null = not this case. `checkOnly`: all but CI, posts nothing. */
+async function patchConfirm(n, { gh, git, base, fetch, ciOptions, cwd, checkOnly, context }) {
+  const { head, sensitive, reviews } = context;
+  const withBody = (v) => v && { ...v, body: reviews.find((r) => r.id === v.id)?.body ?? '' };
+  const found = { review: withBody(latestVerdict(reviews, 'review')), ...(sensitive ? { security: withBody(latestVerdict(reviews, 'security')) } : {}) };
+  if (fetch && Object.values(found).some((v) => v && v.commit !== head)) {
+    git(['fetch', '-q', 'origin', 'main']);
+    git(['fetch', '-q', 'origin', `pull/${n}/head`]);
+  }
+  const c = patchCase({ found, head, sensitive, base, testPath: TEST_PATH, git, cwd });
+  if (!c) return null;
+  const say = (text) => ({ posted: 0, lines: [`sync-confirm: patch: ${text}`] });
+  // Ready verdicts with a mismatch are left to the sync path (a marked optional patch, then only a sync).
+  if (!c.ok && Object.values(found).every((v) => v?.verdict === 'Ready')) return null;
+  if (!c.ok) return say(`${c.why}; nothing posted (a reviewer agent confirms)`);
+  if (!sensitive && securityBlock(reviews)) return say(`${securityBlock(reviews)}; nothing posted`);
+  if (checkOnly) return { posted: 0, pending: true, lines: ['PATCH-CONFIRM PENDING'] };
+  const ci = await ciBeforeVerdict(gh, head, ciOptions);
+  if (!ci.ok) return say(`${ci.text}; nothing posted`);
+  const body = (verdict) => [
+    `Reviewed head: ${head}`,
+    `Previous reviewed head: ${c.old}`,
+    '',
+    `Виправлення дорівнює латкам рецензії (${c.ids.join(', ')}) слово в слово, рецензент позначив «Patch closes review: yes»; підтверджує скрипт, \`merge-ready.mjs --sync-confirm ${n}\`.`,
+    '',
+    `- \`patch-equal ${c.old} ${head}\` → \`equal\``,
+    `- ${ci.text}`,
+    '',
+    verdict,
+  ].join('\n');
+  await postReview(gh, n, head, body('Verdict: Ready'));
+  if (sensitive) await postReview(gh, n, head, body('Security verdict: Ready'));
+  return { posted: sensitive ? 2 : 1, lines: [`sync-confirm: patch: posted «Verdict: Ready»${sensitive ? ' and «Security verdict: Ready»' : ''} on ${short(head)} (reviewers' patches on ${short(c.old)})`] };
 }
 
 /**
@@ -651,10 +693,16 @@ export async function waitCi(numbers, { gh, sleep = sleepReal, log = () => {}, i
 export async function main(argv, { gh = ghApi, git, sleep = sleepReal, out = (s) => console.log(s), err = (s) => console.error(s), intervalMs = 60000, syncOptions = {} } = {}) {
   const wait = argv.includes('--wait');
   const confirm = argv.includes('--sync-confirm');
-  const numbers = argv.filter((a) => a !== '--wait' && a !== '--sync-confirm');
+  const check = argv.includes('--patch-check');
+  const numbers = argv.filter((a) => a !== '--wait' && a !== '--sync-confirm' && a !== '--patch-check');
   if (!numbers.length || !numbers.every((a) => /^\d+$/.test(a))) {
-    err('usage: node tools/pr-rules/merge-ready.mjs [--wait] [--sync-confirm] <PR> [<PR>…]');
+    err('usage: node tools/pr-rules/merge-ready.mjs [--wait] [--sync-confirm] [--patch-check] <PR> [<PR>…]');
     return 2;
+  }
+  // `--patch-check <PR>`: is a patch confirmation waiting? (`ml.sh` asks before it waits for CI.) Writes nothing.
+  if (check) {
+    for (const n of numbers) (await syncConfirm(n, { gh, checkOnly: true, ...(git ? { git } : {}), ...syncOptions })).lines.forEach((l) => out(l));
+    return 0;
   }
   if (wait) await waitCi(numbers, { gh, sleep, log: err, intervalMs });
   // PRC-02 (lead decision 2026-12-12): the CLI, plain and `--wait`, lets a later event's green run replace an old failure.

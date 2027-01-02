@@ -33,7 +33,7 @@ plus a reviewer patch or a note; it never starts a round. A recurring finding be
 
 - CI green and every required verdict Ready on the exact head. Any later commit needs a confirmation, except a mechanical
   sync (`merge-ready.mjs --sync-confirm`, [merge checklist](../skills/pr-pipeline/references/merge-checklist.md)) and reviewer patches
-  applied verbatim (`patch-equal.mjs`).
+  applied verbatim (the same script, on a review marked `Patch closes review: yes`).
 - `owner-decision`: the body line and the decision log. Only a mechanical change of a CI job name in AGENTS.md step 6
   needs none; the body says so.
 - Only the exception label `gate-exception` on #1857 passes a third «Changes requested» round.
