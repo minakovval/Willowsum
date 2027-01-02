@@ -220,7 +220,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     show(client);
     const s = await section();
     expect(plain(within(s).getByRole("heading", { level: 3 }).textContent)).toBe("У файлі 7 рядків");
-    expect(plain(s.textContent)).toContain("Стануть операціями: 4");
+    expect(plain(s.textContent)).toContain("Стануть транзакціями: 4");
     expect(plain(s.textContent)).toContain("Пропущено: 3");
     expect(within(s).getByRole("button", { name: /^Залишки: 1$/ })).toBeTruthy();
     expect(asked(calls)).toEqual([]);
@@ -229,7 +229,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     // The group says it is a total already: no sentence under the row repeats it.
     expect(plain(s.textContent)).not.toContain("це підсумок");
     expect(Object.fromEntries(urls[0]!.searchParams)).toMatchObject({ view: "skipped", class: "total" });
-    expect(within(s).queryByRole("button", { name: /Це операція|Ввести суму/ })).toBeNull();
+    expect(within(s).queryByRole("button", { name: /Це транзакція|Ввести суму/ })).toBeNull();
   });
 
   it("ENG-08@engine FR11: a row in no reading is counted once and said in words", async () => {
@@ -345,7 +345,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     expect(plain(s.textContent)).toContain("не відбулася");
     expect(within(s).getAllByRole("button", { name: /Ввести суму/ })).toHaveLength(1);
     expect(within(s).getByRole("button", { name: "Ввести суму, рядок 2" })).toBeTruthy();
-    expect(within(s).queryByRole("button", { name: /Це операція/ })).toBeNull();
+    expect(within(s).queryByRole("button", { name: /Це транзакція/ })).toBeNull();
   });
 
   it("ENG-08@engine FR11: an operation with a mark says in words why it is to be looked at", async () => {
@@ -357,7 +357,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
       ).client,
     );
     const s = await section();
-    await open(s, /^Операції: 4$/);
+    await open(s, /^Транзакції: 4$/);
     const why = await within(s).findByText(/у рядку не видно валюти/);
     expect(why.textContent).toBe("у рядку не видно валюти; суми в різних валютах не сходяться за курсом");
   });
@@ -380,7 +380,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
       ).client,
     );
     const s = await section();
-    await open(s, /^Операції: 4$/);
+    await open(s, /^Транзакції: 4$/);
     await within(s).findByText("Purchase 1");
     expect(plain(s.querySelector("li .imp-note")!.textContent)).toBe(said);
   });
@@ -395,7 +395,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     );
     show(client);
     const s = await section();
-    await open(s, /^Операції: 4$/);
+    await open(s, /^Транзакції: 4$/);
     await within(s).findByText("Purchase 1");
     expect(plain(s.textContent)).toContain("4 бер");
     expect(urls[0]!.searchParams.get("view")).toBe("operations");
@@ -412,7 +412,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     );
     show(client);
     const s = await section();
-    await open(s, /^Операції: 4$/);
+    await open(s, /^Транзакції: 4$/);
     expect(plain((await within(s).findByText(/за курсом на/)).textContent)).toMatch(/≈ за курсом на 3 трав/);
     await open(s, /^Змінити суму/);
     await userEvent.type(within(s).getByLabelText(/Списано з рахунку/), "13,10");
@@ -443,7 +443,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
       [2, "14,20"],
     ] as const) {
       const s = await section();
-      if (!within(s).queryByRole("button", { name: /^Змінити суму/ })) await open(s, /^Операції: 4$/);
+      if (!within(s).queryByRole("button", { name: /^Змінити суму/ })) await open(s, /^Транзакції: 4$/);
       if (!within(s).queryByLabelText(/Списано з рахунку/)) await open(s, /^Змінити суму/);
       await userEvent.clear(within(s).getByLabelText(/Списано з рахунку/));
       await userEvent.type(within(s).getByLabelText(/Списано з рахунку/), sum);
@@ -462,7 +462,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
       ).client,
     );
     const s = await section();
-    await open(s, /^Операції: 4$/);
+    await open(s, /^Транзакції: 4$/);
     expect(await within(s).findByText("…9010")).toBeTruthy();
     expect(within(s).getByText("Purchase 2")).toBeTruthy();
   });
@@ -495,7 +495,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     );
     const s = await section();
     expect(plain(s.textContent)).toContain("Не сходиться на 250");
-    await open(s, /^Операції: 4$/);
+    await open(s, /^Транзакції: 4$/);
     const sum = (await within(s).findByText("Purchase 1")).closest("p")!;
     expect(plain(sum.querySelector("b")!.textContent)).toMatch(/^[-−]11$/);
     expect(within(s).getByText("Broken").closest("p")!.querySelector("b")).toBeNull();
@@ -510,7 +510,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
       ).client,
     );
     const s = await section();
-    await open(s, /^Операції: 4$/);
+    await open(s, /^Транзакції: 4$/);
     expect((await within(s).findByText("קניות בסופר")).tagName).toBe("BDI");
     expect(plain(s.textContent)).toMatch(/[-−]12,50/);
   });
@@ -536,7 +536,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     );
     const s = await section();
     expect(plain(s.textContent)).toContain("April — прочитано");
-    expect(plain(s.textContent)).toContain("Notes — пропущено: немає операцій");
+    expect(plain(s.textContent)).toContain("Notes — пропущено: немає транзакцій");
   });
 
   it.each([
@@ -574,8 +574,8 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     // The skipped rows are in sight with no tap.
     await section();
     const page = () => plain(document.body.textContent);
-    await waitFor(() => expect(page()).toContain("Не взяли в операції рядків: 2."));
-    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Перевірте перед записом");
+    await waitFor(() => expect(page()).toContain("Не взяли в транзакції рядків: 2."));
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Перевірте перед застосуванням");
     expect(page()).toContain("Прочитане не перевірено");
     expect(page()).not.toContain("без сумнівів");
     expect(page()).not.toContain("Питань немає");
@@ -598,7 +598,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     await within(s).findByText("Sum");
     expect(plain(s.textContent)).toContain("дорівнює сумі інших рядків");
     expect(plain(s.textContent)).not.toContain("це підсумок");
-    expect(plain(s.textContent)).not.toContain("не стала операцією");
+    expect(plain(s.textContent)).not.toContain("не стала транзакцією");
   });
 
   it("ENG-08@engine FR16: with the new engine off, or while the card waits, nothing is added to the step", async () => {
@@ -625,7 +625,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     );
     show(client);
     const s = await section();
-    await open(s, /^Операції: 4$/);
+    await open(s, /^Транзакції: 4$/);
     await open(s, /^Змінити суму/);
     await userEvent.type(within(s).getByLabelText(/Списано з рахунку/), "13,10");
     await open(s, /^Зберегти суму$/);
@@ -650,7 +650,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     );
     show(client);
     const s = await section();
-    await open(s, /^Операції: 4$/);
+    await open(s, /^Транзакції: 4$/);
     await open(s, /^Змінити суму/);
     await userEvent.type(within(s).getByLabelText(/Списано з рахунку/), "13,10");
     await open(s, /^Зберегти суму$/);
@@ -706,7 +706,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     );
     show(client);
     const s = await section();
-    await open(s, /^Операції: 4$/);
+    await open(s, /^Транзакції: 4$/);
     await open(s, /^Змінити суму/);
     await userEvent.type(within(s).getByLabelText(/Списано з рахунку/), "13,10");
     await open(s, /^Зберегти суму$/);
@@ -725,7 +725,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     );
     show(client);
     const s = await section();
-    await open(s, /^Операції: 4$/);
+    await open(s, /^Транзакції: 4$/);
     await open(s, /^Змінити суму/);
     const field = within(s).getByLabelText(/Списано з рахунку/);
     await userEvent.type(field, "0,00");
@@ -745,7 +745,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     );
     show(client);
     const s = await section();
-    await open(s, /^Операції: 4$/);
+    await open(s, /^Транзакції: 4$/);
     await userEvent.click(within(s).getAllByRole("button", { name: /^Змінити суму/ })[0]!);
     await userEvent.type(within(s).getAllByLabelText(/Списано з рахунку/)[0]!, "13,10");
     await userEvent.click(within(s).getAllByRole("button", { name: /^Змінити суму/ })[0]!);
@@ -764,7 +764,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
       ).client,
     );
     const s = await section();
-    await open(s, /^Операції: 4$/);
+    await open(s, /^Транзакції: 4$/);
     await within(s).findByText("Purchase 1");
     expect(within(s).getByRole("button", { name: /^Змінити суму, рядок 2/ })).toBeTruthy();
   });
@@ -779,7 +779,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     );
     show(client);
     const s = await section();
-    await open(s, /^Операції: 4$/);
+    await open(s, /^Транзакції: 4$/);
     await within(s).findByText("Purchase 1");
     await open(s, /^Змінити відповідь: /);
     await userEvent.click(await within(s).findByRole("button", { name: "Спробувати ще раз" }));
@@ -799,7 +799,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     );
     show(client);
     const s = await section();
-    await open(s, /^Операції: 4$/);
+    await open(s, /^Транзакції: 4$/);
     await open(s, /^Змінити суму/);
     const field = () => within(s).getByLabelText(/Списано з рахунку/);
     await userEvent.type(field(), "13,10");
@@ -842,7 +842,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
       );
       show(client);
       const s = await section();
-      await open(s, /^Операції: 4$/);
+      await open(s, /^Транзакції: 4$/);
       await open(s, /^Змінити суму/);
       await userEvent.type(within(s).getByLabelText(/Списано з рахунку/), "13,10");
       await open(s, /^Зберегти суму$/);
@@ -933,7 +933,7 @@ describe("ENG-08@engine: «Пропущені рядки»", () => {
     );
     const { rerender } = render(step(0));
     const s = await section();
-    await open(s, /^Операції: 4$/);
+    await open(s, /^Транзакції: 4$/);
     await open(s, /^Змінити суму/);
     await userEvent.type(within(s).getByLabelText(/Списано з рахунку/), "13,10");
     await open(s, /^Зберегти суму$/);

@@ -1420,7 +1420,7 @@ describe("IMP-08@poc — the footer: «Скасувати» and «Далі»", (
     fireEvent.click(
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Видалити чернетку" }),
     );
-    expect(await screen.findByText(/не вдалося видалити чернетку/)).toBeTruthy();
+    expect(await screen.findByText(/Не вдалося видалити чернетку/)).toBeTruthy();
     expect(window.location.hash).toBe(`#/import/${BATCH}`);
   });
 

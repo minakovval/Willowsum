@@ -72,9 +72,9 @@ const writing = (done: number, rows = 1200) => ({ applying: true, applyProgress:
 const ok: Reply = { status: 200, body: { ...applied, first: true } };
 
 const tick = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
-const bar = () => screen.getByRole("progressbar", { name: "Записуємо транзакції" });
+const bar = () => screen.getByRole("progressbar", { name: "Застосовуємо імпорт" });
 const text = () => document.querySelector(".ws-progress-text")!.textContent!.replace(/\s/g, " ");
-const shown = () => screen.queryByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` });
+const shown = () => screen.queryByRole("heading", { name: `Застосовано · Ваші дані в ${BRAND_NAME}` });
 
 async function open(w: ReturnType<typeof world>) {
   const view = renderAt(at, w.client);
@@ -143,7 +143,7 @@ describe("IMP-08@main-flows FR 13: this page's apply", () => {
       w.at.over = over;
       await tick();
       expect(bar().getAttribute("aria-valuenow")).toBeNull();
-      expect(text()).toBe("Записуємо транзакції");
+      expect(text()).toBe("Застосовуємо імпорт");
       expect(document.querySelector(".ws-progress-fill")).toBeNull();
     }
   });
@@ -194,7 +194,7 @@ describe("IMP-08@main-flows FR 13: this page's apply", () => {
     w.at.held!({ status: 200, body: {} });
     await tick(5000);
     expect(shown()).toBeTruthy();
-    expect(screen.queryByRole("progressbar", { name: "Записуємо транзакції" })).toBeNull();
+    expect(screen.queryByRole("progressbar", { name: "Застосовуємо імпорт" })).toBeNull();
     expect(w.reads()).toBe(after);
   });
 
@@ -248,11 +248,11 @@ describe("IMP-08@main-flows FR 13: opened while the batch is already being writt
     expect(w.applies()).toBe(0);
   });
 
-  it("IMP-08@main-flows FR 13: a standing number — «Оновити» and «Продовжити запис», the reads slow and end", async () => {
+  it("IMP-08@main-flows FR 13: a standing number — «Оновити» and «Продовжити застосування», the reads slow and end", async () => {
     const w = world(writing(600), "applied");
     await open(w);
     for (let i = 0; i < APPLY_STALLED_READS; i++) await tick();
-    expect(screen.getByText(/Запис давно не просувається/)).toBeTruthy();
+    expect(screen.getByText(/Застосування давно не просувається/)).toBeTruthy();
     expect(text()).toContain("600 з");
     const before = w.reads();
     await tick(APPLY_SLOW_MS - 1);
@@ -263,18 +263,18 @@ describe("IMP-08@main-flows FR 13: opened while the batch is already being writt
     fireEvent.click(screen.getByRole("button", { name: "Оновити" }));
     await tick(0);
     expect(w.reads()).toBe(ended + 1);
-    expect(screen.getByRole("button", { name: "Продовжити запис" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Продовжити застосування" })).toBeTruthy();
     w.at.over = writing(650);
     await tick();
     expect(screen.queryByRole("button", { name: "Оновити" })).toBeNull();
     expect(w.applies()).toBe(0);
   });
 
-  it("IMP-08@main-flows FR 13, IMP-04@main-flows FR 7: «Продовжити запис» sends one apply and shows its outcome", async () => {
+  it("IMP-08@main-flows FR 13, IMP-04@main-flows FR 7: «Продовжити застосування» sends one apply and shows its outcome", async () => {
     const w = world(writing(600), "applied");
     await open(w);
     for (let i = 0; i < APPLY_STALLED_READS; i++) await tick();
-    fireEvent.click(screen.getByRole("button", { name: "Продовжити запис" }));
+    fireEvent.click(screen.getByRole("button", { name: "Продовжити застосування" }));
     await tick(0);
     expect(w.applies()).toBe(1);
     w.answer(ok);
@@ -404,14 +404,14 @@ describe("IMP-08@main-flows FR 13: «Зупинити»", () => {
   });
 });
 
-describe("IMP-08@main-flows FR 13: «Продовжити запис» after a stop", () => {
+describe("IMP-08@main-flows FR 13: «Продовжити застосування» after a stop", () => {
   it("IMP-08@main-flows FR 13: the resumed write can be stopped again", async () => {
     const w = world(writing(600), "applied");
     await open(w);
     fireEvent.click(screen.getByRole("button", { name: "Зупинити" }));
     await tick(0);
     for (let i = 0; i < 70; i++) await tick();
-    fireEvent.click(screen.getByRole("button", { name: "Продовжити запис" }));
+    fireEvent.click(screen.getByRole("button", { name: "Продовжити застосування" }));
     await tick(0);
     await tick();
     expect(w.applies()).toBe(1);

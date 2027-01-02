@@ -179,7 +179,7 @@ describe("«Скасувати імпорт» on the draft banner", () => {
       const dialog = await press();
       confirm(dialog);
       const alert = await within(dialog).findByRole("alert");
-      expect(alert.textContent).toContain("Помилка: не вдалося скасувати імпорт");
+      expect(alert.textContent).toContain("Помилка. Не вдалося скасувати імпорт");
       expect(banner()).not.toBeNull();
       fireEvent.click(within(dialog).getByRole("button", { name: "Лишити чернетку" }));
       await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());

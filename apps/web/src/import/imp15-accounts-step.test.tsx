@@ -102,7 +102,7 @@ describe("IMP-15@main-flows: accounts of a file with several, the file naming no
     const table = within(screen.getByRole("table"));
     expect(table.getAllByText(/аркуш · EUR/)).toHaveLength(2);
     expect(table.queryAllByRole("textbox")).toEqual([]);
-    expect(table.getAllByText("Залишок порахуємо з операцій")).toHaveLength(2);
+    expect(table.getAllByText("Залишок порахуємо з транзакцій")).toHaveLength(2);
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -194,7 +194,7 @@ describe("IMP-15@main-flows: accounts of a file with several, the file naming no
     await new Promise((r) => setTimeout(r, 50));
     expect(decisions(calls)).not.toContainEqual({ kind: "file-accounts-confirm", fileId: F1 });
     expect(decisions(calls)).not.toContainEqual(expect.objectContaining({ account: "a1", action: "create" }));
-    expect(screen.getByRole("alert").textContent).toMatch(/не вдалося зберегти рішення/);
+    expect(screen.getByRole("alert").textContent).toMatch(/Не вдалося зберегти рішення/);
   });
 
   it("IMP-15@main-flows AC9: «Підтвердити рахунки» is sent only after the column's «Пропустити» has been answered", async () => {
@@ -265,7 +265,7 @@ describe("IMP-15@main-flows: accounts of a file with several, the file naming no
     });
     renderAt(at, client);
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toMatch(/не вдалося зберегти рішення/);
+    expect(alert.textContent).toMatch(/Не вдалося зберегти рішення/);
     // The space was read again before the save, not only on load.
     expect(calls.filter((c) => c.method === "GET" && c.path === "/v1/space").length).toBeGreaterThanOrEqual(
       2,
@@ -313,7 +313,7 @@ describe("IMP-15@main-flows: accounts of a file with several, the file naming no
     fireEvent.click(screen.getByRole("button", { name: "Підтвердити рахунки" }));
     await new Promise((r) => setTimeout(r, 50));
     expect(decisions(calls)).not.toContainEqual({ kind: "file-accounts-confirm", fileId: F1 });
-    expect(screen.getByRole("alert").textContent).toMatch(/не вдалося зберегти рішення/);
+    expect(screen.getByRole("alert").textContent).toMatch(/Не вдалося зберегти рішення/);
   });
 
   it("IMP-15@main-flows FR 7: «Повернути колонку» brings back the column's earlier choice — an existing account stays that account", async () => {
