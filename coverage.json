@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2027-01-02T03:07:51.618Z",
-  "sha": "338259012f12b41133592aa0337584e074ba7f62",
+  "generatedAt": "2027-01-02T03:29:49.417Z",
+  "sha": "8d3a62141eefe0febc839c9e99786bd7abc3f8fb",
   "releases": [
     {
       "release": "PoC",
@@ -13,7 +13,7 @@
       },
       "AC": {
         "covered": 1233,
-        "total": 1256
+        "total": 1257
       },
       "EC": {
         "covered": 219,
@@ -21,7 +21,7 @@
       },
       "items": {
         "covered": 2613,
-        "total": 2673
+        "total": 2674
       }
     },
     {
@@ -193,7 +193,7 @@
       },
       "AC": {
         "covered": 221,
-        "total": 376
+        "total": 377
       },
       "EC": {
         "covered": 68,
@@ -201,7 +201,7 @@
       },
       "items": {
         "covered": 444,
-        "total": 840
+        "total": 841
       }
     },
     {
@@ -213,7 +213,7 @@
       },
       "AC": {
         "covered": 428,
-        "total": 1314
+        "total": 1315
       },
       "EC": {
         "covered": 110,
@@ -221,7 +221,7 @@
       },
       "items": {
         "covered": 937,
-        "total": 2898
+        "total": 2899
       }
     },
     {
@@ -433,7 +433,7 @@
       },
       "AC": {
         "covered": 223,
-        "total": 1070
+        "total": 1071
       },
       "EC": {
         "covered": 58,
@@ -441,7 +441,7 @@
       },
       "items": {
         "covered": 456,
-        "total": 2441
+        "total": 2442
       }
     },
     {
@@ -914,7 +914,7 @@
   ],
   "distinct": {
     "covered": 4100,
-    "mentions": 26582
+    "mentions": 26606
   },
   "itemKeys": [
     "ACC-01:0836ff2d28a372e3",
@@ -1204,6 +1204,7 @@
     "BUD-02:09521c7dcb26d325",
     "BUD-02:0b8332ee73bc687f",
     "BUD-02:0b8428a74212e93e",
+    "BUD-02:15669121d51779ec",
     "BUD-02:15a8a69d1bed2d92",
     "BUD-02:19c86c8df3603b3b",
     "BUD-02:1f4293311dfc941f",
@@ -1221,7 +1222,6 @@
     "BUD-02:486639b5243644c1",
     "BUD-02:4c6118f5fb2ef230",
     "BUD-02:58965c635f40eb17",
-    "BUD-02:595ff51f3a840d1e",
     "BUD-02:5a95555f1721c433",
     "BUD-02:616ce199a25097fe",
     "BUD-02:6409a692f6ea6c99",
@@ -5433,7 +5433,7 @@
       },
       "AC": {
         "covered": 34,
-        "total": 34
+        "total": 35
       },
       "EC": {
         "covered": 6,
@@ -5441,10 +5441,10 @@
       },
       "items": {
         "covered": 66,
-        "total": 66
+        "total": 67
       },
       "fingerprintErrors": 0,
-      "status": "готово"
+      "status": "у роботі"
     },
     {
       "id": "BUD-03",
