@@ -21,16 +21,15 @@ type Read =
 /**
  * IMP-16@PoC FR 3, IMP-04@PoC FR 8: what the cancel of an import left in the space (changed transactions and sides of
  * transfers) — after it these are the import's transactions that are in the space. A table, a page at a time.
- * `none`: the counts of the rollback say nothing stayed, so nothing is read.
+ * Shown only when the counts of the rollback say something stayed; empty — it has left the space since.
  */
-export function KeptTransactions({ batchId, none }: { batchId: string; none: boolean }) {
+export function KeptTransactions({ batchId }: { batchId: string }) {
   const { t } = useI18n();
   const api = useAuthApi();
   const [attempt, setAttempt] = useState(0);
   const [read, setRead] = useState<Read>({ kind: "loading" });
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (none) return;
     let live = true;
     void Promise.all([loadImportTransactions(api, batchId), loadSpaceAccounts(api)])
       .then(([list, space]): Read =>
@@ -45,7 +44,7 @@ export function KeptTransactions({ batchId, none }: { batchId: string; none: boo
     return () => {
       live = false;
     };
-  }, [api, batchId, none, attempt]);
+  }, [api, batchId, attempt]);
 
   // The pressed «Спробувати ще раз» is gone with the error: the focus goes to the heading.
   const retry = () => {
@@ -53,15 +52,12 @@ export function KeptTransactions({ batchId, none }: { batchId: string; none: boo
     setRead({ kind: "loading" });
     setAttempt((n) => n + 1);
   };
-  const empty = <p className="imp-intro">{t("importResult.kept.empty")}</p>;
   return (
     <section className="imp-result-kept" aria-labelledby="imp-result-kept-title">
       <h3 ref={heading} id="imp-result-kept-title" tabIndex={-1} className="imp-result-kept-title">
         {t("importResult.kept.title")}
       </h3>
-      {none ? (
-        empty
-      ) : read.kind === "loading" ? (
+      {read.kind === "loading" ? (
         <>
           <p role="status" className="imp-intro">
             {t("importResult.kept.loading")}
@@ -71,7 +67,7 @@ export function KeptTransactions({ batchId, none }: { batchId: string; none: boo
       ) : read.kind === "error" ? (
         <ErrorState text={t("importResult.kept.error")} onRetry={retry} />
       ) : read.first.items.length === 0 ? (
-        empty
+        <p className="imp-intro">{t("importResult.kept.empty")}</p>
       ) : (
         <KeptTable
           batchId={batchId}
@@ -109,10 +105,10 @@ function KeptTable({
       <DonePanel
         caption={t("importResult.kept.title")}
         columns={[
-          { key: "date", label: t("importDone.col.date"), width: "14%" },
-          { key: "description", label: t("importDone.transactions.col.description"), width: "44%" },
-          { key: "account", label: t("importDone.accounts.col.account"), width: "24%" },
-          { key: "amount", label: t("importDone.col.amount"), type: "amount", width: "18%" },
+          { key: "date", label: t("importDone.col.date"), width: "13%" },
+          { key: "description", label: t("importDone.transactions.col.description"), width: "42%" },
+          { key: "account", label: t("importDone.accounts.col.account"), width: "28%" },
+          { key: "amount", label: t("importDone.col.amount"), type: "amount", width: "17%" },
         ]}
         rows={pages.items.map((i) => {
           const name = i.description ?? t("importResult.kept.unnamed");

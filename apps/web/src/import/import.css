@@ -758,6 +758,15 @@
 }
 
 /* IMP-16@PoC FR 3: the counts of the rollback on one line, wrapping only where they do not fit. */
+/* The explanation of the state: paragraphs, each held to a readable line by `ws-measure`. */
+.imp-result-text p {
+  margin: 0;
+}
+
+.imp-result-text p + p {
+  margin-block-start: var(--ws-space-2);
+}
+
 .imp-result-tally {
   display: flex;
   flex-wrap: wrap;

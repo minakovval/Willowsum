@@ -831,17 +831,19 @@ function RolledBackNote({
         {pending > 0 ? (
           <div className="imp-result-line">
             <Icon name="info" size={20} />
-            <span className="imp-result-text">
-              {t("importResult.rollingBack.text", { count: num(pending) })}
-            </span>
+            <div className="imp-result-text">
+              <p className="ws-measure">{t("importResult.rollingBack.text", { count: num(pending) })}</p>
+            </div>
             <Button label={t("importResult.rollingBack.refresh")} variant="secondary" onClick={onRefresh} />
           </div>
         ) : (
           <div className="imp-result-line">
             <Icon name="check" size={20} />
-            <span className="imp-result-text">
-              {t(stayed > 0 ? "importResult.rolledBack.partial" : "importResult.rolledBack.text")}
-            </span>
+            <div className="imp-result-text">
+              {/* Not everything cancelled: said first, then what happened to the cancelled ones. */}
+              {stayed > 0 ? <p className="ws-measure">{t("importResult.rolledBack.partial")}</p> : null}
+              <p className="ws-measure">{t("importResult.rolledBack.text")}</p>
+            </div>
           </div>
         )}
         {rolledBack ? (
@@ -855,7 +857,7 @@ function RolledBackNote({
           </ul>
         ) : null}
       </section>
-      {rolledBack && pending === 0 ? <KeptTransactions batchId={batchId} none={stayed === 0} /> : null}
+      {pending === 0 && stayed > 0 ? <KeptTransactions batchId={batchId} /> : null}
     </>
   );
 }

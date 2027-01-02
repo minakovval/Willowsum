@@ -1005,16 +1005,18 @@ describe("IMP-04@poc FR 8, AC7, AC8 — «Відкотити»", () => {
     expect(await screen.findByRole("heading", { name: "Імпорт скасовано" })).toBeTruthy();
     expect(posts(calls, "/rollback").map((c) => c.body)).toEqual([{ mode: "keep-changed" }]);
     expect(screen.getByText("Скасовано транзакцій: 175")).toBeTruthy();
-    expect(screen.getByText("Залишено змінених: 1")).toBeTruthy();
-    expect(screen.getByText("Залишено як сторони переказів: 2")).toBeTruthy();
-    expect(screen.getByText("Повернуто злитих транзакцій: 3")).toBeTruthy();
-    // Some transactions stay (changed ones, sides of transfers): the first line says so.
-    expect(
-      screen.getByText(
-        "Скасовано не все: частина транзакцій лишилася (кількості нижче). Скасовані зникли зі списків, бюджету й звітів, залишки рахунків перераховано без них. Вони не видалені й лишаються в історії імпорту.",
-      ),
-    ).toBeTruthy();
-    expect(screen.queryByText(/^Скасовані транзакції зникли/)).toBeNull();
+    expect(screen.getByText("Залишено, бо їх змінено: 1")).toBeTruthy();
+    expect(screen.getByText("Залишено, бо це частина переказу: 2")).toBeTruthy();
+    expect(screen.getByText("Повернуто транзакцій, об’єднаних зі скасованими: 3")).toBeTruthy();
+    // Some transactions stay (changed ones, sides of transfers): said first, the consequences in a paragraph
+    // of their own, each held to a readable line (ux-guide 11.8).
+    const first = screen.getByText("Скасовано не все: частина транзакцій лишилася.");
+    const then = screen.getByText(/^Скасовані транзакції зникли/);
+    expect([first.nextElementSibling, first.className, then.className]).toEqual([
+      then,
+      "ws-measure",
+      "ws-measure",
+    ]);
     // A rolled-back batch has nothing left to do: no tiles of old counts, no pairs, no second rollback.
     expect(screen.queryByText("Створено")).toBeNull();
     expect(screen.queryByRole("button", { name: "Скасувати імпорт" })).toBeNull();
@@ -1322,18 +1324,20 @@ describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, a
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("IMP-16@poc FR 3: nothing kept — «Залишених транзакцій немає», no table and no read of the list", async () => {
+  it("IMP-16@poc FR 3: nothing kept — no «Залишені транзакції» section and no read of the list", async () => {
     const { client, calls } = keptApi({ kept: 0, transfers: 0 });
     renderAt(at, client);
-    expect(await screen.findByText("Залишених транзакцій немає.")).toBeTruthy();
+    expect(await screen.findByText(/^Скасовані транзакції зникли/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Залишені транзакції" })).toBeNull();
+    expect(screen.queryByText("Залишених транзакцій уже немає.")).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
     expect(calls.filter((c) => c.path.endsWith("/transactions"))).toEqual([]);
   });
 
-  it("IMP-16@poc FR 3: kept by the count but none in the space any more — the same empty line", async () => {
+  it("IMP-16@poc FR 3: kept by the count but none in the space any more — «Залишених транзакцій уже немає»", async () => {
     const { client } = keptApi({ kept: 1, transfers: 0 }, { [LIST]: () => listing([]) });
     renderAt(at, client);
-    expect(await screen.findByText("Залишених транзакцій немає.")).toBeTruthy();
+    expect(await screen.findByText("Залишених транзакцій уже немає.")).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();
   });
 
