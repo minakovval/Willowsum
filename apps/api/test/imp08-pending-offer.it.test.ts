@@ -455,3 +455,73 @@ describe("IMP-08@main-flows FR 8 (FR 21): a new account from several files, one 
     expect(await balance(space)).toBe("-180.00");
   });
 });
+
+/** IMP-17@engine: a mismatch that looks like missing operations asks nothing — the server takes the balance itself. */
+describe("IMP-08@main-flows FR 8, IMP-17@engine: a file with operations missing, no balance choice sent", () => {
+  const gapOf = (...tail: readonly string[]) =>
+    Buffer.from([HEADER, ...POSTED.filter((_, at) => at !== 3), ...tail].join("\r\n") + "\r\n", "utf8");
+  /** ENG-08@engine FR 5: a chain that breaks proves no column, so the person names them. */
+  async function named(space: Space, batchId: string, fileId: string, pending: boolean) {
+    const url = `/v1/import/batches/${batchId}/files/${fileId}/reading`;
+    const { parseId } = (await call(space, "GET", url)).json().reading;
+    const table = {
+      roles: { amount: 2, balance: 3 },
+      direction: [{ field: "table", value: "as-marked" }],
+      ...(pending && { states: [{ value: PENDING, meaning: "pending" }] }),
+    };
+    const saved = await call(space, "POST", `${url}/answers`, { parseId, set: { tables: { "1": table } } });
+    expect(saved.statusCode, saved.body).toBe(200);
+    await work(space);
+  }
+
+  it.each([
+    ["with a «в обробці» row — no balance is set", [AFTER], null, "keep", "-140.00", 1],
+    [
+      "with a «в обробці» row and a typed balance — the typed one",
+      [AFTER],
+      "500.00",
+      "keep",
+      "500.00",
+      undefined,
+    ],
+    ["without such rows — the closing balance, as before", [], null, "update", "880.00", undefined],
+  ] as const)("IMP-08@main-flows FR 8: %s", async (_name, tail, typed, auto, expected, without) => {
+    const space = await newSpace();
+    const { batchId, fileId } = await parsedBatch(space, gapOf(...tail));
+    await named(space, batchId, fileId, tail.length > 0);
+    await decide(space, batchId, [
+      { ...create(fileId), ...(typed && { balances: [{ currency: "EUR", amount: typed }] }) },
+    ]);
+    await work(space);
+    await answered(space, batchId, [fileId]);
+    await looked(space, batchId, [fileId]);
+    const told = (await call(space, "GET", `/v1/import/batches/${batchId}/readiness`)).json();
+    expect(told.files).toEqual([expect.objectContaining({ balance: auto, balanceAuto: auto })]);
+    const { counts } = await apply(space, batchId);
+    await onlyAccount(space);
+    expect(await balance(space)).toBe(expected);
+    expect(counts["accounts-without-balance"]).toBe(without);
+  });
+
+  it("IMP-08@main-flows FR 8 (FR 21): the «в обробці» row is in another file of the account — no balance is set", async () => {
+    const space = await newSpace();
+    const { batchId, fileIds } = await parsedBatch(space, gapOf(), statement(AFTER));
+    const [gap, other] = fileIds as [string, string];
+    await named(space, batchId, gap, false);
+    await answered(space, batchId, [other]);
+    await decide(space, batchId, [create(other)]);
+    await work(space);
+    await decide(space, batchId, [
+      { kind: "file-account", fileId: gap, account: "own", action: "merge", intoFile: other },
+    ]);
+    await work(space);
+    await answered(space, batchId, fileIds);
+    await looked(space, batchId, fileIds);
+    const told = (await call(space, "GET", `/v1/import/batches/${batchId}/readiness`)).json();
+    expect(told.files.find((f: { fileId: string }) => f.fileId === gap)).toMatchObject({
+      balanceAuto: "keep",
+    });
+    const { counts } = await apply(space, batchId);
+    expect(counts["accounts-without-balance"]).toBe(1);
+  });
+});
