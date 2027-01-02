@@ -120,8 +120,8 @@ export async function uploadKnown(page: Page, name: string, file: Buffer): Promi
 }
 
 /**
- * G16: the step «Перевірка» is loaded when its heading («N питань перед застосуванням», «Питань немає», or «Усе готово до
- * запису» when «Рахунки» is skipped) shows.
+ * G16: the step «Перевірка» is loaded when its heading («N питань перед застосуванням», «Питань немає», or «Імпорт можна
+ * застосувати» when «Рахунки» is skipped) shows.
  */
 export async function questionsLoaded(page: Page): Promise<void> {
   await expect(
