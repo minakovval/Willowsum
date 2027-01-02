@@ -108,49 +108,18 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
-      - name: Settings of apt (stalled connections, retries, dpkg lock)
-        # #579: the downloaded .deb files are not cached between runs. A cache restored them unverified (apt does not
-        # re-check a same-size file already in its archive directory), and it never saved anyway (`tar:
-        # apt-archives/partial: Permission denied`). A retry on the same runner still reuses what attempt 1 left in
-        # apt's own cache.
-        run: |
-          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\nDPkg::Lock::Timeout "60";\n' \
-            | sudo tee /etc/apt/apt.conf.d/99ci-retries > /dev/null
-      - name: Install Chromium (browser only; system libraries in the next step)
+      - name: Install Chromium (browser only)
         if: steps.browsers.outputs.cache-hit != 'true'
-        # #579: no `--with-deps` here, so the apt install of a cache miss goes through the bounded retry loop below too.
         timeout-minutes: 6
         run: pnpm --filter @willowsum/web exec playwright install --only-shell chromium
-      - name: System libraries of the browsers
-        # #568: `install-deps chromium webkit` downloaded ~140 MB (~190 packages; WebKit pulls gstreamer and ffmpeg) from
-        # the runner's apt mirror and stalled on #651, #657 and #659 (2026-11-20). WebKit was dropped from CI (owner,
-        # 2026-11-20), so only Chromium's libraries are installed. On a slow mirror one run used the whole 15-minute job budget and the job timeout cancelled this
-        # step; a passing re-run still took 4 min 09 s, so one attempt gets 6 min. Runs on a browser cache hit and on a
-        # miss alike (#579). Playwright runs apt-get through `sudo`, so `timeout`
-        # kills only the sudo side and the root apt-get survives (run 44487894650 head bca17c3: it held the dpkg
-        # lock and failed attempt 2). Before the retry the leftovers are terminated by name, the lock is awaited,
-        # and `dpkg --configure -a` repairs a half-done install. The install itself stays fail-closed.
-        timeout-minutes: 14
-        run: |
-          for attempt in 1 2; do
-            if timeout -k 30s 6m pnpm --filter @willowsum/web exec playwright install-deps chromium; then
-              exit 0
-            fi
-            echo "::warning::install-deps attempt $attempt failed or stalled"
-            sudo pkill -TERM -x apt-get || true
-            sudo pkill -TERM -x dpkg || true
-            sleep 5
-            sudo pkill -KILL -x apt-get || true
-            sudo pkill -KILL -x dpkg || true
-            for _ in $(seq 1 30); do
-              sudo fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock > /dev/null 2>&1 || break
-              sleep 2
-            done
-            sudo dpkg --configure -a || true
-            if [ "$attempt" -lt 2 ]; then sleep 15; fi
-          done
-          echo "::error::install-deps failed 2 times"
-          exit 1
+      - name: Chromium starts without installing system libraries
+        # #2801: the runner image already carries Chromium's libraries; `playwright install-deps` only added fallback
+        # fonts and a pango update (22 MB) from the apt mirror, and that download stalled three runs of 13 min each
+        # (28 and 29.12.2026). So nothing is installed with apt. A library a new Playwright needs and the image lacks
+        # fails here, with Playwright's list of what is missing. Runs on a browser cache hit and on a miss alike (#579).
+        timeout-minutes: 2
+        working-directory: apps/web
+        run: node -e "require('@playwright/test').chromium.launch().then((browser) => browser.close())"
       - name: End-to-end tests and route contrast (build, then Chromium at 1280 px)
         run: pnpm test:e2e $E2E_SPECS
       - name: Report and traces on failure
