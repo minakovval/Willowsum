@@ -334,4 +334,17 @@ describe("BUD-02@poc «Бюджет»: the card «Регулярні плате�
       document.documentElement.removeAttribute("data-design");
     }
   });
+
+  it("BUD-02@poc FR 9: an unknown figure is never replaced with the month's total, paid payments with it", async () => {
+    openBudget(month([rent]), figures(null, "1288.00"));
+    await loaded();
+    expect(plain(bottomLine()!.textContent)).toBe("Ще сплатити—");
+  });
+
+  it("BUD-02@poc FR 9: a loan's unpaid payment is shown also when the month's list did not load", async () => {
+    openBudget({ status: 500, body: {} }, figures("200.00", "0.00"));
+    await screen.findByRole("table");
+    await within(card()).findByRole("button", { name: "Спробувати ще раз" });
+    expect(plain(bottomLine()!.textContent)).toBe("Ще сплатити200 €");
+  });
 });
