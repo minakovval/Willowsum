@@ -1345,7 +1345,7 @@ export const uk = {
     "Ліміти, план доходу і заощадження × {left}/{all}. З наступного місяця — повні суми.",
   "planning.budget.wizard.limits.title": "Ліміти категорій",
   "planning.budget.wizard.limits.spending":
-    "Запропоновано за середніми витратами {months}, округлено до {unit}.",
+    "Запропоновано за середніми витратами {months}, округлено до {unit}; не менше за регулярні платежі категорії.",
   "planning.budget.wizard.limits.zero": "Ліміти й план доходу ви задасте самі.",
   "planning.budget.wizard.limits.income": "План доходу на місяць",
   "planning.budget.wizard.limits.income.hint": "середній дохід за {months}",

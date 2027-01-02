@@ -28,6 +28,33 @@ export function roundToTen(amount: Decimal, currency: string): Money {
 }
 
 /**
+ * FR 3 (owner decision 2027-01-01, #2949): a proposed limit is not less than the category's regular payments in the
+ * budget's first month — `payments`, every charge of the month in `currency`. A limit (rounded) below their sum becomes
+ * the sum rounded up to tens; a category with payments and no spending in the base gets a line with average 0 (lead
+ * decision). Payments without a category or of a category that takes no limit do not count.
+ */
+export function coverPayments(
+  currency: string,
+  limits: readonly ProposedLimit[],
+  categories: ReadonlyMap<string, BudgetCategory>,
+  payments: readonly { readonly categoryId: string | null; readonly amount: Money }[],
+): ProposedLimit[] {
+  const due = new Map<string, Money>();
+  for (const { categoryId, amount } of payments)
+    if (categoryId !== null && limitIssue(categories.get(categoryId)) === null)
+      due.set(categoryId, (due.get(categoryId) ?? Money.zero(currency)).plus(amount));
+  const zero = Money.zero(currency);
+  const lines = new Map(limits.map((l) => [l.categoryId, l]));
+  for (const [categoryId, sum] of due) {
+    const line = lines.get(categoryId) ?? { categoryId, average: zero, limit: null };
+    if ((line.limit ?? zero).compare(sum) >= 0) continue;
+    const up = sum.amount.div(10).toDecimalPlaces(0, Decimal.ROUND_CEIL).times(10);
+    lines.set(categoryId, { ...line, limit: Money.of(up, currency) });
+  }
+  return [...lines.values()];
+}
+
+/**
  * To the currency's minor units, an exact half to the even one (owner decision 2026-11-16, wave 2 row 179): a plan the
  * wizard proposes or scales is a storable amount (lead decision).
  */
@@ -266,7 +293,10 @@ export interface ProposedLimit {
   readonly categoryId: string;
   /** The average spending of the 3 full months, half up to minor units. */
   readonly average: Money;
-  /** FR 3: the average half up to tens; null when that is 0 — the category stays in «Поза планом» (lead decision). */
+  /**
+   * FR 3: the average to tens (an exact half to even), not less than the regular payments (`coverPayments`); null when
+   * that is 0 — the category stays in «Поза планом» (lead decision).
+   */
   readonly limit: Money | null;
 }
 

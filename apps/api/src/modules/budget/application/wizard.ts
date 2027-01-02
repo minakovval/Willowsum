@@ -1,5 +1,6 @@
 import {
   addMonths,
+  coverPayments,
   historyBases,
   historyPeriods,
   HISTORY_MONTHS,
@@ -13,10 +14,11 @@ import {
   type BudgetCategory,
   type Period,
   type Proposal,
+  type ProposedLimit,
   type StartChoice,
   type Unavailable,
 } from "../domain/index.ts";
-import type { BudgetReads } from "./budget.ts";
+import type { BudgetDeps, BudgetReads } from "./budget.ts";
 
 /** What the budget wizard shows before the budget is saved (FR 2, FR 3, FR 5, FR 14). */
 export interface Wizard {
@@ -34,6 +36,11 @@ export interface Wizard {
     readonly dataTo: Period | null;
     readonly periods: readonly BaseRange[];
     readonly unavailable: Unavailable | null;
+    /**
+     * FR 3: the limits for a start «З наступного місяця», covering that month's regular payments; `limits` cover the
+     * current month's. The same as `limits` when that start is not offered.
+     */
+    readonly nextPeriodLimits: readonly ProposedLimit[];
   };
 }
 
@@ -49,6 +56,8 @@ export async function wizard(
     readonly today: (householdId: string) => Promise<string>;
     readonly reportingCurrency: string;
     readonly reads: BudgetReads;
+    /** The month's regular payments (FR 3), as the rest of the budget reads them; null — not wired (a test's server). */
+    readonly obligations?: BudgetDeps["obligations"];
   },
   householdId: string,
   accountIds: readonly string[],
@@ -112,12 +121,25 @@ export async function wizard(
   if (to !== undefined && base === null) return null;
   const at = base === null ? 0 : months.findIndex((m) => m.period === base.to);
   const { midPeriod, choices } = startChoices(today);
+  const proposal = proposeFromSpending(currency, months.slice(at, at + HISTORY_MONTHS));
+  // FR 3 (#2949): every charge of the budget's first month, paid or not; loans' payments are apart and do not count.
+  // Without a rate for some amount of the month the payments are not known: the limits stay by the average (lead
+  // decision).
+  const covering = async (period: Period) => {
+    if (!proposal.available || !deps.obligations) return proposal.limits;
+    const month = await deps.obligations.month(householdId, period, currency, undefined, today);
+    return coverPayments(currency, proposal.limits, categories, month?.recurring ?? []);
+  };
+  const limits = await covering(periodOf(today));
+  const nextPeriodLimits = midPeriod ? await covering(addMonths(periodOf(today), 1)) : limits;
   return {
     today,
     midPeriod,
     starts: choices,
     fromSpending: {
-      ...proposeFromSpending(currency, months.slice(at, at + HISTORY_MONTHS)),
+      ...proposal,
+      limits,
+      nextPeriodLimits,
       base,
       outdated: base !== null && base.to !== last,
       dataTo: newest === null ? null : periodOf(newest),

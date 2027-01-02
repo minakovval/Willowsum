@@ -1,5 +1,6 @@
 import type { ApiClient, operations } from "@willowsum/api-contract";
 import { newIdempotencyKey } from "@willowsum/api-contract";
+import { Decimal } from "@willowsum/domain-kernel";
 import { outcome } from "../../auth/api.ts";
 import type { Load } from "../../recurring/data.ts";
 
@@ -23,8 +24,10 @@ export interface WizardCategory {
   readonly name: string;
   /** The server's average of the last 3 months (`fromSpending`), or null. */
   readonly average: Money | null;
-  /** The server's suggestion rounded to 10, or null (`fromSpending`, less than 5 of the unit). */
+  /** The server's suggestion (`fromSpending`), or null — none proposed. */
   readonly suggested: Money | null;
+  /** The suggestion for a start «З наступного місяця», which covers that month's regular payments (FR 3). */
+  readonly suggestedNext: Money | null;
 }
 export interface WizardGroup {
   readonly id: string;
@@ -87,12 +90,17 @@ export function groupsOf(tree: Tree, wizard: Wizard): WizardGroup[] {
       name: g.name,
       categories: g.categories
         .filter((c) => c.kind === "expense" && !c.hidden)
-        .map((c) => ({
-          id: c.id,
-          name: c.name,
-          average: spending.get(c.id)?.average ?? null,
-          suggested: spending.get(c.id)?.limit ?? null,
-        })),
+        .map((c) => {
+          const line = spending.get(c.id);
+          return {
+            id: c.id,
+            name: c.name,
+            // A category with regular payments and no spending has no average to show.
+            average: line && new Decimal(line.average.amount).gt(0) ? line.average : null,
+            suggested: line?.limit ?? null,
+            suggestedNext: (line?.nextPeriodLimit === undefined ? line?.limit : line.nextPeriodLimit) ?? null,
+          };
+        }),
     }))
     .filter((g) => g.categories.length > 0);
 }
