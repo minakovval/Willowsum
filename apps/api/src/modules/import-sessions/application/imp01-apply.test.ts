@@ -165,3 +165,132 @@ describe("IMP-04@poc FR 7: the daily recovery never fails silently (#655)", () =
     expect(dropped).toBe(false);
   });
 });
+
+describe("IMP-17@poc FR 3: the recovery finishes with what the apply kept for it", () => {
+  const plan = {
+    statements: [
+      {
+        batchFileId: "f",
+        accountId: "x",
+        end: "2026-04-20",
+        closing: "1450.00",
+        currency: "EUR",
+        choice: null,
+      },
+    ],
+    balances: [{ accountId: "x", currency: "EUR", amount: "1450.00" }],
+    system: "reading:1",
+    chosen: [{ fileId: "f", choice: "update" as const }],
+  };
+
+  async function recovered(kept: object) {
+    let stored = {
+      batchId: "b",
+      result: { counts: {}, ...kept },
+      appliedBy: "u",
+      appliedAt: new Date("2026-11-20T09:00:00Z"),
+      inProgress: true,
+      fromState: "parsed" as const,
+      attemptId: "a",
+    };
+    const recorded: unknown[] = [];
+    const chosen: unknown[] = [];
+    const audited: unknown[] = [];
+    const set: unknown[] = [];
+    const tx = {
+      stuckApplications: async () => [stored],
+      reviews: async () => [],
+      decisions: async () => [],
+      lockBatch: async () => ({ state: "applied" }),
+      application: async () => stored,
+      finishApplication: async (_b: string, _a: string, result: { counts: Record<string, number> }) => {
+        stored = { ...stored, result, inProgress: false };
+      },
+      parses: async () => [],
+      enqueueHandOff: async (h: { changes: unknown[] }) => void audited.push(...h.changes),
+      recordStatements: async (_b: string, _a: string, s: unknown[]) => void recorded.push(...s),
+      upsertDecision: async (_b: string, d: { decision: unknown }) => void chosen.push(d.decision),
+      recordOpeningsBefore: async () => {},
+      recordOpeningsAfter: async () => {},
+      supersedeOpeningSteps: async () => {},
+    } as unknown as ApplyBatchesTx;
+    const out = await recoverStuckApplications(
+      { newId: () => "id", now: () => new Date("2026-11-20T10:00:00Z") },
+      {
+        run: (work) => work(tx),
+        settle: async () => ({ import: 1 }),
+        balances: () => ({
+          setOpeningBalance: async (b) => (set.push(b), { kind: "set" }),
+        }),
+      },
+    );
+    expect(out.result).toEqual({ settled: 1, failed: 0 });
+    return { stored, recorded, chosen, audited, set };
+  }
+
+  it("IMP-17@poc FR 3: the statement's balance, the account's balance, the system's answers and choices — and none of them stays in the result", async () => {
+    const done = await recovered({ finish: plan });
+    expect(done.recorded).toEqual(plan.statements);
+    expect(done.set).toEqual(plan.balances);
+    expect(done.chosen).toEqual([{ kind: "balance", fileId: "f", choice: "update" }]);
+    expect(done.audited).toContainEqual({ field: "answers.system", before: null, after: "reading:1" });
+    expect(Object.keys(done.stored.result)).toEqual(["counts"]);
+  });
+
+  it("IMP-17@poc FR 3: an apply that kept nothing is finished with the counts alone", async () => {
+    const done = await recovered({});
+    expect(done.recorded).toEqual([]);
+    expect(done.set).toEqual([]);
+    expect(done.chosen).toEqual([]);
+  });
+
+  it.each(["the kept plan", "what the account holds"])(
+    "IMP-04@main-flows FR 7: %s cannot be read — counted as failed, left «in progress» and finished by the next run",
+    async (unread) => {
+      let down = true;
+      const finished: unknown[] = [];
+      const kept = { ...plan, statements: [{ ...plan.statements[0]!, choice: "update" as const }] };
+      const stored = {
+        batchId: "b",
+        result: { counts: {}, finish: kept },
+        appliedBy: "u",
+        appliedAt: new Date("2026-11-20T09:00:00Z"),
+        inProgress: true,
+        fromState: "parsed" as const,
+        attemptId: "a",
+      };
+      const tx = {
+        stuckApplications: async () => [stored],
+        reviews: async () => [],
+        decisions: async () => [],
+        lockBatch: async () => ({ state: "applied" }),
+        application: async () => {
+          if (down && unread === "the kept plan") throw new Error("lock wait");
+          return stored;
+        },
+        finishApplication: async (_b: string, _a: string, result: unknown) => void finished.push(result),
+        parses: async () => [],
+        enqueueHandOff: async () => {},
+        recordStatements: async () => {},
+        upsertDecision: async () => {},
+      } as unknown as ApplyBatchesTx;
+      const run = () =>
+        recoverStuckApplications(
+          { newId: () => "id", now: () => new Date("2026-11-20T10:00:00Z") },
+          {
+            run: (work) => work(tx),
+            settle: async () => ({ import: 1 }),
+            statementState: async () => {
+              if (down && unread === "what the account holds") throw new Error("lock wait");
+              return null;
+            },
+          },
+        );
+      expect((await run()).result).toEqual({ settled: 0, failed: 1 });
+      expect(finished).toEqual([]);
+      down = false;
+      expect((await run()).result).toEqual({ settled: 1, failed: 0 });
+      expect(finished).toHaveLength(1);
+    },
+  );
+});

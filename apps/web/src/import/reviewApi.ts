@@ -69,10 +69,17 @@ export async function loadDuplicates(
   api: ApiClient,
   batchId: string,
   fileId: string,
-): Promise<Outcome<{ items: readonly Duplicate[]; afterEarlierFile: boolean }>> {
+): Promise<
+  Outcome<{
+    items: readonly Duplicate[];
+    afterEarlierFile: boolean;
+    toWrite: readonly { readonly accountId: string; readonly rows: number }[] | null;
+  }>
+> {
   const items: Duplicate[] = [];
   let cursor: string | undefined;
   let afterEarlierFile = false;
+  let toWrite: readonly { readonly accountId: string; readonly rows: number }[] | null = null;
   for (let page = 0; page < MAX_PAGES; page++) {
     const o = await outcome(
       api.GET("/v1/import/batches/{batchId}/files/{fileId}/duplicates", {
@@ -82,10 +89,11 @@ export async function loadDuplicates(
     if (!o.ok) return o;
     items.push(...o.data.items);
     afterEarlierFile = o.data.afterEarlierFile;
+    toWrite = o.data.toWrite;
     cursor = o.data.nextCursor ?? undefined;
     if (!cursor) break;
   }
-  return { ok: true, data: { items, afterEarlierFile } };
+  return { ok: true, data: { items, afterEarlierFile, toWrite } };
 }
 
 /** A recorded transaction as a duplicate is shown beside. */

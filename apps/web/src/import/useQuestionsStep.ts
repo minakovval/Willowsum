@@ -295,6 +295,7 @@ export function useQuestionsStep(batchId: string, probe = false) {
                 review: shown,
                 reading: engine?.data.reading ?? null,
                 duplicates: dups.data.items,
+                toWrite: dups.data.toWrite,
                 clarifying: clarifying.ok ? clarifying.data.items : [],
                 firstError: first ? { row: first.row } : null,
                 errorRows: errorItems,

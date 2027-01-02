@@ -378,7 +378,8 @@ export function createImportSessionsApplyRecovery(options: {
       Pick<
         ImportedAccountRollback,
         "restoreOpeningBalance" | "removeImportedAccount" | "removeImportedWallet" | "openingBalanceOf"
-      >;
+      > &
+      Partial<Pick<ImportedAccountRollback, "statementState">>;
     readonly categories: Pick<ImportedCategoryRemoval, "remove">;
   };
   readonly audit: Pick<AuditLog, "record">;
@@ -399,6 +400,12 @@ export function createImportSessionsApplyRecovery(options: {
           const applies = await recoverStuckApplications(deps, {
             run,
             settle: (input) => options.transactions.settle(householdId, input),
+            ...(options.cleanup?.accounts.statementState
+              ? {
+                  statementState: (accountId: string, currency: string) =>
+                    options.cleanup!.accounts.statementState!(householdId, accountId, currency),
+                }
+              : {}),
             ...(options.cleanup
               ? {
                   balances: (actorId: string) => ({

@@ -351,6 +351,11 @@ export const listImportDuplicatePreviewRoute = defineRoute({
        * its rows (not seen here) may match this file's rows too.
        */
       afterEarlierFile: z.boolean(),
+      /**
+       * IMP-08@main-flows FR 6: how many rows of the file «Застосувати» would write into each account, as they stand now;
+       * null — not known yet (no account chosen, or `afterEarlierFile`).
+       */
+      toWrite: z.array(z.object({ accountId: z.uuid(), rows: z.number().int().min(0) })).nullable(),
     }),
   },
   handler: async ({ params, query }, ctx) => {
@@ -379,6 +384,7 @@ export const listImportDuplicatePreviewRoute = defineRoute({
     return {
       accountId: out.accountId,
       afterEarlierFile: out.afterEarlierFile,
+      toWrite: out.toWrite === null ? null : [...out.toWrite],
       items: page.map(presentDuplicate),
       nextCursor: rest.length > query.limit ? encodeCursor({ r: page.at(-1)!.row }) : null,
     };
