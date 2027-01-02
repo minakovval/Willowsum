@@ -8598,3 +8598,8 @@ button.ws-kpi[data-open] .ws-kpi-handle {
 [data-design="v2"] .ws-total-row > :is(th, td) {
   border-block-start: 1px solid var(--ws-line);
 }
+
+/* The total under a list of figures outside a table: the same `line` divider over it. */
+.ws-total-line {
+  border-block-start: 1px solid var(--ws-line);
+}

@@ -1266,6 +1266,7 @@ export const uk = {
   "planning.budget.period.next": "Наступний місяць",
   "planning.budget.period.list": "Періоди бюджету",
   "planning.budget.period.shown": "Показано: {period}",
+  "planning.budget.ready.average": "у середньому {amount} на місяць",
   // BUD-02@PoC e), S-122 … S-124: the wizard «Новий бюджет». Texts of the boards PocPlanBudgetWiz1, Wiz1NoHist, Wiz2, Wiz3;
   // what the boards lack (marked «варіант агента») is on PocPlanBudgetTexts and waits for the owner.
   "planning.budget.wizard.title": "Новий бюджет",
@@ -3898,6 +3899,13 @@ export const uk = {
   "review.dupes.daysApart.other": "Різниця {count} дня",
   "review.dupes.namesDiffer": "Назви різні",
   "review.dupes.amountsDiffer": "Різні",
+  "review.dupes.origin.file": "Файл {file}",
+  "review.dupes.origin.row": "рядок {row}",
+  "review.dupes.origin.manual": "Введено вручну",
+  "review.dupes.origin.differentFiles": "З різних файлів",
+  "review.dupes.origin.differentRows": "З різних рядків файлу",
+  "review.dupes.origin.sameName": "З різних файлів з однаковою назвою",
+  "review.dupes.origin.oneManual": "Одна введена вручну",
   "review.dupes.refresh": "Оновити список",
   "review.dupes.actionFor": "{action}: {first} і {second}, {amount}",
   "review.mode.label": "Показати",

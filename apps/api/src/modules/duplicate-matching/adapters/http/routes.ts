@@ -29,16 +29,38 @@ const sideSchema = z.object({
   /** FIN-03@main-flows FR 5: the text of the record, as the transaction list shows it. */
   counterparty: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
+  /** Where the record came from; absent when unknown (no file, or the file is gone). */
+  origin: z
+    .discriminatedUnion("kind", [
+      z.object({ kind: z.literal("manual") }),
+      z.object({ kind: z.literal("file"), fileName: z.string(), row: z.number().int() }),
+    ])
+    .optional(),
 });
 
-const side = (s: DuplicateSide): z.input<typeof sideSchema> => ({
+const originOf = (s: DuplicateSide, fileNames: ReadonlyMap<string, string>) => {
+  if (s.source === "manual") return { kind: "manual" as const };
+  const fileName = s.importFileId ? fileNames.get(s.importFileId) : undefined;
+  return fileName !== undefined && s.importRow != null
+    ? { kind: "file" as const, fileName, row: s.importRow }
+    : undefined;
+};
+
+const side = (s: DuplicateSide, fileNames: ReadonlyMap<string, string>): z.input<typeof sideSchema> => ({
   transactionId: s.transactionId,
   accountId: s.accountId,
   amount: s.amount.toJSON(),
   date: s.date,
   counterparty: s.counterparty ?? null,
   description: s.description ?? null,
+  ...(originOf(s, fileNames) ? { origin: originOf(s, fileNames) } : {}),
 });
+
+/** Whether two records of files came from one file (a name may repeat); no answer unless both sides say a file. */
+const sameFileOf = (first: DuplicateSide, second: DuplicateSide, fileNames: ReadonlyMap<string, string>) =>
+  originOf(first, fileNames)?.kind === "file" && originOf(second, fileNames)?.kind === "file"
+    ? { sameFile: first.importFileId === second.importFileId }
+    : {};
 
 export const listDuplicatesRoute = defineRoute({
   module: MODULE,
@@ -57,6 +79,8 @@ export const listDuplicatesRoute = defineRoute({
         z.object({
           first: sideSchema,
           second: sideSchema,
+          /** FIN-03@main-flows FR 5: both sides are of a file — whether it is one file (the names may repeat). */
+          sameFile: z.boolean().optional(),
           /** IMP-04@main-flows AC12: an import stored the pair as doubtful — why (the sides' amounts may differ). */
           reason: z.enum(["date", "amount", "ambiguous", "refund", "transfer"]).optional(),
           /** `amount`: the second's amount minus the first's. */
@@ -81,10 +105,19 @@ export const listDuplicatesRoute = defineRoute({
     if (query.batchId && !(batches && (await batches.known(ctx.principal.householdId, query.batchId))))
       throw new ApiProblem("NOT_FOUND");
     const { pairs, more } = await listDuplicates(deps, ctx.principal.householdId, query.batchId);
+    const fileIds = [
+      ...new Set(
+        pairs.flatMap((p) => [p.first.importFileId, p.second.importFileId]).filter((id) => id != null),
+      ),
+    ];
+    const fileNames =
+      (fileIds.length > 0 ? await batches?.fileNames?.(ctx.principal.householdId, fileIds) : undefined) ??
+      new Map<string, string>();
     return {
       items: pairs.map((p) => ({
-        first: side(p.first),
-        second: side(p.second),
+        first: side(p.first, fileNames),
+        second: side(p.second, fileNames),
+        ...sameFileOf(p.first, p.second, fileNames),
         ...(p.doubt
           ? {
               reason: p.doubt.reason,

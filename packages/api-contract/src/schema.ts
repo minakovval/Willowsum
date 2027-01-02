@@ -19458,11 +19458,21 @@ export interface operations {
                                 counterparty?: string | null;
                                 date: string;
                                 description?: string | null;
+                                origin?: {
+                                    /** @constant */
+                                    kind: "manual";
+                                } | {
+                                    fileName: string;
+                                    /** @constant */
+                                    kind: "file";
+                                    row: number;
+                                };
                                 /** Format: uuid */
                                 transactionId: string;
                             };
                             /** @enum {string} */
                             reason?: "date" | "amount" | "ambiguous" | "refund" | "transfer";
+                            sameFile?: boolean;
                             second: {
                                 /** Format: uuid */
                                 accountId: string;
@@ -19473,6 +19483,15 @@ export interface operations {
                                 counterparty?: string | null;
                                 date: string;
                                 description?: string | null;
+                                origin?: {
+                                    /** @constant */
+                                    kind: "manual";
+                                } | {
+                                    fileName: string;
+                                    /** @constant */
+                                    kind: "file";
+                                    row: number;
+                                };
                                 /** Format: uuid */
                                 transactionId: string;
                             };

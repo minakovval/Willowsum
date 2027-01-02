@@ -72,6 +72,16 @@
   color: var(--ws-ink-muted);
 }
 
+/* A mark in the middle of a line does not reach over the space before it. */
+.dupes-same + .dupes-diff {
+  margin-inline: 0;
+}
+
+/* Cells that say where a record came from differ in height: their lines still start together. */
+.ws-table.dupes-table td.dupes-alike {
+  vertical-align: top;
+}
+
 .dupes-actions {
   display: flex;
   flex-wrap: wrap;

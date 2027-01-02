@@ -740,7 +740,12 @@ export function createOneSidedFlagging(
 export interface DuplicateCandidates {
   candidatePairs(
     householdId: string,
-    query: { readonly windowDays: number; readonly limit: number; readonly importBatchId?: string },
+    query: {
+      readonly windowDays: number;
+      readonly limit: number;
+      readonly importBatchId?: string;
+      readonly withOrigin?: boolean;
+    },
   ): Promise<
     { readonly first: DuplicateSide; readonly second: DuplicateSide; readonly doubt?: StoredDoubt }[]
   >;

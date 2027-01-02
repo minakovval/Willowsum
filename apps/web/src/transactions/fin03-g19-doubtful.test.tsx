@@ -365,3 +365,133 @@ describe("FIN-03@main-flows FR 5, AC19: one list to compare, what differs is mar
     expect(screen.getByRole("columnheader", { name: "Why here" })).toBeTruthy();
   });
 });
+
+describe("FIN-03@main-flows FR 5: a pair identical in date, name and amount says where each record came from", () => {
+  type Origin = { kind: "manual" } | { kind: "file"; fileName: string; row: number };
+  const file = (fileName: string, row: number): Origin => ({ kind: "file", fileName, row });
+  const manual: Origin = { kind: "manual" };
+  const side = (transactionId: string, origin: Origin | undefined, date = "2025-11-03") => ({
+    transactionId,
+    accountId: ACC,
+    amount: eur("-85"),
+    date,
+    description: "Кав'ярня «Ранок»",
+    ...(origin ? { origin } : {}),
+  });
+  const open = async (
+    first: Origin | undefined,
+    second: Origin | undefined,
+    locale: "uk" | "en" = "uk",
+    date = "2025-11-03",
+    sameFile?: boolean,
+  ) => {
+    const item = {
+      first: side(A, first),
+      second: side(B, second, date),
+      ...(sameFile === undefined ? {} : { sameFile }),
+    };
+    show(space({}, [item as never]), locale);
+    const row = await screen.findByRole("row", {
+      name: locale === "uk" ? "Можливий дубль" : "Possible duplicate",
+    });
+    const cells = within(row)
+      .getAllByRole("cell")
+      .map((c) => plain(c.textContent));
+    const marks = [...row.querySelectorAll("mark")].map((m) => plain(m.textContent));
+    return { row, cells, marks, why: cells[3]! };
+  };
+
+  it("FIN-03@main-flows FR 5: two files, different names and rows — the name and the row are marked in both cells", async () => {
+    const { cells, marks, why } = await open(
+      file("monobank-lystopad.csv", 12),
+      file("monobank-hruden.csv", 3),
+    );
+    expect(cells[0]).toContain("Файл monobank-lystopad.csv, рядок 12");
+    expect(cells[1]).toContain("Файл monobank-hruden.csv, рядок 3");
+    expect(marks).toEqual(["monobank-lystopad.csv", "рядок 12", "monobank-hruden.csv", "рядок 3"]);
+    expect(why).toContain("З різних файлів");
+  });
+
+  it("FIN-03@main-flows FR 5: two files, different names, the same row — only the names are marked", async () => {
+    const { marks } = await open(file("monobank-lystopad.csv", 7), file("monobank-hruden.csv", 7));
+    expect(marks).toEqual(["monobank-lystopad.csv", "monobank-hruden.csv"]);
+  });
+
+  it("FIN-03@main-flows FR 5: one file, different rows — only the rows are marked", async () => {
+    const { marks, why } = await open(
+      file("vypyska.csv", 12),
+      file("vypyska.csv", 14),
+      "uk",
+      "2025-11-03",
+      true,
+    );
+    expect(marks).toEqual(["рядок 12", "рядок 14"]);
+    expect(why).toContain("З різних рядків файлу");
+  });
+
+  it("FIN-03@main-flows FR 5: two files of one name, different rows — said by words, only the rows are marked", async () => {
+    const { marks, why } = await open(
+      file("statement.csv", 12),
+      file("statement.csv", 14),
+      "uk",
+      "2025-11-03",
+      false,
+    );
+    expect(why).toContain("З різних файлів з однаковою назвою");
+    expect(why).not.toContain("З різних рядків файлу");
+    expect(marks).toEqual(["рядок 12", "рядок 14"]);
+  });
+
+  it("FIN-03@main-flows FR 5: two files of one name, the same row — said by words, nothing is marked", async () => {
+    const { cells, marks, why } = await open(
+      file("statement.csv", 5),
+      file("statement.csv", 5),
+      "uk",
+      "2025-11-03",
+      false,
+    );
+    expect(cells[0]).toContain("Файл statement.csv, рядок 5");
+    expect(why).toContain("З різних файлів з однаковою назвою");
+    expect(marks).toEqual([]);
+  });
+
+  it("FIN-03@main-flows FR 5: two files of one name — the words exist in English", async () => {
+    const { why } = await open(file("statement.csv", 5), file("statement.csv", 5), "en", "2025-11-03", false);
+    expect(why).toContain("From different files with the same name");
+  });
+
+  it("FIN-03@main-flows FR 5: manual and file — «entered by hand», the file's name and its row are marked", async () => {
+    const { marks, why } = await open(manual, file("vypyska.csv", 2));
+    expect(marks).toEqual(["Введено вручну", "vypyska.csv", "рядок 2"]);
+    expect(why).toContain("Одна введена вручну");
+  });
+
+  it("FIN-03@main-flows FR 5: an unknown origin shows what is known and marks nothing", async () => {
+    const { cells, marks, why } = await open(undefined, file("vypyska.csv", 2));
+    expect(cells[0]).not.toContain("Файл");
+    expect(cells[1]).toContain("Файл vypyska.csv, рядок 2");
+    expect(marks).toEqual([]);
+    expect(why).toBe("Той самий день");
+  });
+
+  it("FIN-03@main-flows FR 5: both entered by hand — said in both cells, nothing differs", async () => {
+    const { cells, marks, why } = await open(manual, manual);
+    expect(cells[0]).toContain("Введено вручну");
+    expect(cells[1]).toContain("Введено вручну");
+    expect(marks).toEqual([]);
+    expect(why).toBe("Той самий день");
+  });
+
+  it("FIN-03@main-flows AC19: a pair with another date shows no origin", async () => {
+    const { row, marks } = await open(file("a.csv", 1), file("b.csv", 2), "uk", "2025-11-04");
+    expect(plain(row.textContent)).not.toContain("Файл");
+    expect(marks).toEqual(["3 лист. 2025 р.", "4 лист. 2025 р."]);
+  });
+
+  it("FIN-03@main-flows FR 5: the origin's words exist in English", async () => {
+    const { cells, why } = await open(manual, file("statement.csv", 7), "en");
+    expect(cells[0]).toContain("Entered by hand");
+    expect(cells[1]).toContain("File statement.csv, row 7");
+    expect(why).toContain("One entered by hand");
+  });
+});
