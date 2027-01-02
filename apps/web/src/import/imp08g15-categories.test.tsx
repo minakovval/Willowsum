@@ -340,7 +340,7 @@ describe("IMP-08@main-flows G15 part 2: the step «Категорії»", () => 
     show(client);
     const heading = await screen.findByRole("heading", { name: "Ваші категорії" });
     await waitFor(() => expect(document.activeElement).toBe(heading));
-    expect(screen.getByText(/2\s727 з 2\s840 транзакцій у файлі вже мають категорію/)).toBeTruthy();
+    expect(screen.getByText(/Транзакції у файлі, що вже мають категорію: 2\s727 з 2\s840/)).toBeTruthy();
     expect(
       screen.getByText(
         new RegExp(`Категорій у файлі: 21 · у ${BRAND_NAME}: 30 · наявних: 19 · нових: 2 · нових груп: 1`),

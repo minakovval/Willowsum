@@ -120,12 +120,15 @@ export async function uploadKnown(page: Page, name: string, file: Buffer): Promi
 }
 
 /**
- * G16: the step «Перевірка» is loaded when its heading («N питань перед записом», «Питань немає», or «Усе готово до
+ * G16: the step «Перевірка» is loaded when its heading («N питань перед застосуванням», «Питань немає», or «Усе готово до
  * запису» when «Рахунки» is skipped) shows.
  */
 export async function questionsLoaded(page: Page): Promise<void> {
   await expect(
-    page.getByRole("heading", { level: 2, name: /перед записом|Питань немає|Усе готово до запису/ }),
+    page.getByRole("heading", {
+      level: 2,
+      name: /перед застосуванням|Питань немає|Імпорт можна застосувати/,
+    }),
   ).toBeVisible({
     timeout: 25_000,
   });
@@ -164,7 +167,7 @@ export async function apply(page: Page): Promise<void> {
   await expect(applyButton).toBeEnabled({ timeout: 25_000 });
   await applyButton.click();
   await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/result$/, { timeout: 25_000 });
-  await expect(page.getByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` })).toBeVisible({
+  await expect(page.getByRole("heading", { name: `Застосовано · Ваші дані в ${BRAND_NAME}` })).toBeVisible({
     timeout: 40_000,
   });
   // The heading is also the title of the «Завантажуємо результат…» view, which shows before the apply is even sent; a

@@ -299,7 +299,7 @@ describe("IMP-08@main-flows FR 21: files of one account on «Рахунки»", 
     await open(server({ group: "proven", gaps }));
     const MONTH = ["січ.", "лют.", "бер.", "квіт."];
     const line = (m: number) =>
-      `Немає операцій за 1 ${MONTH[m - 1]} 2021 р. – 5 ${MONTH[m - 1]} 2021 р.: жоден файл не покриває ці дні.`;
+      `Немає транзакцій за 1 ${MONTH[m - 1]} 2021 р. – 5 ${MONTH[m - 1]} 2021 р.: жоден файл не покриває ці дні.`;
     expect(table().getByText(line(1))).toBeTruthy();
     expect(table().getByText(line(2))).toBeTruthy();
     expect(table().queryByText(line(3))).toBeNull();
@@ -362,7 +362,7 @@ describe("IMP-08@main-flows FR 21: files of one account on «Рахунки»", 
     await waitFor(() => expect(posted(s.calls)).toHaveLength(1));
     refuse = true;
     fireEvent.click(table().getByRole("button", { name: /^Розділити/ }));
-    expect(await screen.findByText(/не вдалося зберегти рішення/)).toBeTruthy();
+    expect(await screen.findByText(/Не вдалося зберегти рішення/)).toBeTruthy();
     expect(rowCount()).toBe(1);
   });
 
@@ -462,7 +462,7 @@ describe("IMP-08@main-flows FR 21: files of one account on «Рахунки»", 
       fireEvent.click(button);
       // What `inert` does to the focus in a browser; jsdom leaves it on the button.
       button.blur();
-      await screen.findByText(/не вдалося зберегти рішення/);
+      await screen.findByText(/Не вдалося зберегти рішення/);
       await waitFor(() => expect(document.activeElement).toBe(button));
     },
   );

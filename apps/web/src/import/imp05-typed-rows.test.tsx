@@ -294,7 +294,7 @@ describe("IMP-05@main-flows FR 7: typing a row by hand", () => {
     expect(text(d)).not.toContain("Тут помилка");
     expect(text(d)).toContain("Впишіть усе, що списано чи зараховано, разом із комісією.");
     expect(text(d)).toContain("Віднімається, лише якщо у файлі вона окремо.");
-    expect((await field("Контрагент")) as HTMLInputElement).toHaveProperty("value", "Shop 4");
+    expect((await field("Отримувач / платник")) as HTMLInputElement).toHaveProperty("value", "Shop 4");
     expect(within(d).getByRole("button", { name: "Зберегти" }).getAttribute("aria-disabled")).toBe("true");
 
     await userEvent.type(await field("Сума"), "25,5");
@@ -366,7 +366,7 @@ describe("IMP-05@main-flows FR 7: typing a row by hand", () => {
 
   it.each([
     ["FIELD_CURRENCY_INVALID", "Цю валюту не приймають на дату рядка."],
-    ["FIELD_INVALID", "Сервер не прийняв це значення."],
+    ["FIELD_INVALID", "Це значення не прийнято."],
   ])("keeps what was typed when the server refuses it (%s)", async (issue, said) => {
     const { client } = api({
       answer: () => {
@@ -395,12 +395,12 @@ describe("IMP-05@main-flows FR 7: typing a row by hand", () => {
     const { client } = api({ duplicates: [4], typed: { 4: { amount: "-3", currency: "USD" } } });
     show(client);
     const list = await screen.findByRole("list", { name: /Рядки, вписані вручну/ });
-    expect(text(list)).toContain("Вписані значення не змінюють записану операцію.");
+    expect(text(list)).toContain("Вписані значення не змінюють записану транзакцію.");
     expect(text(list)).toContain("Якщо на рахунку немає гаманця USD");
     await userEvent.click(within(list).getByRole("button", { name: "Змінити, рядок 4" }));
     const d = await dialog();
     await within(d).findByLabelText("Опис");
-    expect(text(d)).toContain("Вписані значення не змінюють записану операцію.");
+    expect(text(d)).toContain("Вписані значення не змінюють записану транзакцію.");
     expect(text(d)).toContain("Якщо на рахунку немає гаманця USD");
   });
 
@@ -413,7 +413,7 @@ describe("IMP-05@main-flows FR 7: typing a row by hand", () => {
     await within(original).findByRole("button", { name: "Вписати, рядок 2" });
     expect(within(original).queryByRole("button", { name: "Вписати, рядок 1" })).toBeNull();
     await userEvent.click(within(original).getByRole("button", { name: "Вписати, рядок 2" }));
-    expect(((await field("Контрагент")) as HTMLInputElement).value).toBe("Shop 2");
+    expect(((await field("Отримувач / платник")) as HTMLInputElement).value).toBe("Shop 2");
     await userEvent.type(await field("Комісія"), "1");
     await userEvent.tab();
     await save();
@@ -421,7 +421,7 @@ describe("IMP-05@main-flows FR 7: typing a row by hand", () => {
     expect(sent(calls)).toEqual([{ kind: "row-fields", fileId: F1, row: 2, fields: { fee: "1" } }]);
 
     await userEvent.click(within(original).getByRole("button", { name: "Вписати, рядок 8" }));
-    await within(await dialog()).findByText("У цьому рядку файлу немає операції.");
+    await within(await dialog()).findByText("У цьому рядку файлу немає транзакції.");
   });
 
   it("names typing under the closed «Застосувати» and refuses a too long amount before sending", async () => {

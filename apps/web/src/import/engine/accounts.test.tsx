@@ -212,7 +212,7 @@ describe("ENG-08@engine: the step «Рахунки» of a file read by the new e
     const { client, sent } = api();
     renderAt(at, client);
     const first = await card("…4417");
-    expect(first.getByText(/48 операцій/)).toBeTruthy();
+    expect(first.getByText(/48 транзакцій/)).toBeTruthy();
     expect(await first.findByText("Corner shop")).toBeTruthy();
     expect(first.getByText("Corner shop").tagName).toBe("BDI");
     const second = await card("Savings");
@@ -332,7 +332,7 @@ describe("ENG-08@engine: the step «Рахунки» of a file read by the new e
     });
     renderAt(at, client);
     const one = await card("Card ··4417");
-    expect(one.getByText(/7 операцій/)).toBeTruthy();
+    expect(one.getByText(/7 транзакцій/)).toBeTruthy();
     expect(await one.findByText("Deposit")).toBeTruthy();
   });
 
@@ -448,7 +448,7 @@ describe("ENG-08@engine: a read of the step in place keeps what the person did",
     await userEvent.click(first.getByRole("button", { name: "Змінити: …4417" }));
     await userEvent.click(first.getByRole("button", { name: /^Створити рахунок/ }));
     await userEvent.selectOptions(oldFile(), "skip");
-    expect(await screen.findByText(/не вдалося зберегти рішення/)).toBeTruthy();
+    expect(await screen.findByText(/Не вдалося зберегти рішення/)).toBeTruthy();
     failing = false;
     await press("Це мої гроші");
     await waitFor(() => expect(decided.get(`${F2}|own`)).toMatchObject({ action: "skip" }));

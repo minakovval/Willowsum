@@ -64,10 +64,10 @@ test("IMP-05@main-flows FR 7: an amount typed for a row without one is applied a
     await typeAmount("33,15");
     await shot(world, "2-dialog");
     // The server refuses a counterparty of more than 200 characters; what was typed stays.
-    const counterparty = dialog.getByRole("textbox", { name: "Контрагент" });
+    const counterparty = dialog.getByRole("textbox", { name: "Отримувач / платник" });
     await counterparty.fill("Майстерня Приклад ".repeat(12));
     await dialog.getByRole("button", { name: "Зберегти" }).click();
-    await expect(dialog.getByText("сервер не прийняв одне зі значень", { exact: false })).toBeVisible();
+    await expect(dialog.getByText("Одне зі значень не прийнято", { exact: false })).toBeVisible();
     await shot(world, "3-refusal");
     await counterparty.fill("");
     await dialog.getByRole("button", { name: "Зберегти" }).click();
@@ -85,7 +85,7 @@ test("IMP-05@main-flows FR 7: an amount typed for a row without one is applied a
     await answerQuestions(page);
     await page.getByRole("button", { name: "Застосувати", exact: true }).click();
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/result$/, { timeout: 25_000 });
-    await expect(page.getByRole("heading", { name: `Записано · Ваші дані в ${BRAND_NAME}` })).toBeVisible({
+    await expect(page.getByRole("heading", { name: `Застосовано · Ваші дані в ${BRAND_NAME}` })).toBeVisible({
       timeout: 25_000,
     });
     await page.goto("/#/money/transactions");

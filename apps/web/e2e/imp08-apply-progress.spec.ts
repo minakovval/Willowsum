@@ -69,7 +69,7 @@ async function serve(page: Page) {
   };
 }
 const writing = (done: number) => ({ applying: true, applyProgress: { done, rows: 1200 } });
-const bar = (page: Page) => page.getByRole("progressbar", { name: "Записуємо транзакції" });
+const bar = (page: Page) => page.getByRole("progressbar", { name: "Застосовуємо імпорт" });
 
 for (const [width, height] of [
   [1280, 800],
@@ -94,7 +94,7 @@ for (const [width, height] of [
       await expect(page.getByText(/Усі рядки опрацьовано, завершуємо імпорт/)).toBeVisible();
       if (width === 1280) await page.screenshot({ path: shot("3-finishing"), animations: "disabled" });
       server.finish();
-      await expect(page.getByRole("heading", { name: /^Записано/ })).toBeVisible();
+      await expect(page.getByRole("heading", { name: /^Застосовано/ })).toBeVisible();
       expect(server.applies()).toBe(1);
     });
   });
@@ -110,6 +110,6 @@ test("IMP-08@main-flows FR 13: reloaded while the batch is being written — the
   await page.reload();
   await expect(page.getByText(/Опрацьовано 300\sз 1\s200\sрядків/)).toBeVisible();
   server.read("applied", {});
-  await expect(page.getByRole("heading", { name: /^Записано/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Застосовано/ })).toBeVisible();
   expect(server.applies()).toBe(0);
 });

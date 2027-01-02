@@ -76,7 +76,7 @@ describe("ENG-08@engine: the words of a card", () => {
       "state",
       { states: [{ value: "X", meaning: "passed" }] },
       { states: [{ value: "X", meaning: "void" }] },
-      ["операція пройшла", "скасована"],
+      ["транзакція пройшла", "скасована"],
     ],
   ] as const)(
     "ENG-08@engine FR2: after the date order is answered, the options of %s say its own answers",
@@ -175,7 +175,7 @@ describe("ENG-08@engine: the words of a card", () => {
     ]);
     expect(labels(reading)).toEqual([
       ["один рахунок", "кілька рахунків"],
-      ["не імпортувати ці операції", "рахунок, вибраний для цього файлу"],
+      ["не імпортувати ці транзакції", "рахунок, вибраний для цього файлу"],
     ]);
   });
 
@@ -212,7 +212,7 @@ describe("ENG-08@engine: the words of a card", () => {
       memoryOf({ field: "balance", mark: "as-previous", answers, afterHints: true }),
     );
     expect(cardOf(reading, context(reading))!.hinted.map((h) => h.heading)).toEqual([
-      "Де залишок після операції?",
+      "Де залишок після транзакції?",
     ]);
   });
 
@@ -438,7 +438,7 @@ describe("ENG-08@engine: the words of a card", () => {
     ]);
     const card = cardOf(reading, context(reading))!;
     expect(card.joint).toBe(false);
-    expect(card.fields.map((f) => f.heading)).toEqual(["Коли була операція?", "Яка це сума?"]);
+    expect(card.fields.map((f) => f.heading)).toEqual(["Коли була транзакція?", "Яка це сума?"]);
     expect(card.fields[0]!.options.map((o) => o.label)).toEqual(["3 квіт. 2024 р.", "4 бер. 2024 р."]);
   });
 

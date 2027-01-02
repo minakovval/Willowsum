@@ -84,7 +84,7 @@ const CASES: Record<Refusal["code"], readonly Case[]> = {
     {
       name: "the account differs",
       model: { accountId: ACCOUNT, refusals: [confirm(false)] },
-      review: { says: /перед записом/, action: null },
+      review: { says: /перед застосуванням/, action: null },
       result: { title: message["confirm-account"].uk, action: REVIEW_HREF },
     },
     {
@@ -117,13 +117,13 @@ const CASES: Record<Refusal["code"], readonly Case[]> = {
     {
       name: "the balance differs, one account",
       model: { accountId: ACCOUNT, refusals: [flags], flags: [checksum] },
-      review: { says: /перед записом/, action: null },
+      review: { says: /перед застосуванням/, action: null },
       result: { title: message.flags.uk, action: REVIEW_HREF },
     },
     {
       name: "the balance differs, several accounts",
       model: { accountId: null, refusals: [flags], flags: [checksum] },
-      review: { says: /перед записом/, action: null },
+      review: { says: /перед застосуванням/, action: null },
       result: { title: message.flags.uk, action: REVIEW_HREF },
     },
   ],
@@ -320,7 +320,7 @@ describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are 
 
   it("IMP-08@main-flows FR 12: a file whose own account «Рахунки» decided keeps the question about its error rows", async () => {
     open([{ kind: "file-account", fileId: F1, account: "own", action: "existing", accountId: ACCOUNT }]);
-    expect(await screen.findByText("1 питання перед записом")).toBeTruthy();
+    expect(await screen.findByText("1 питання перед застосуванням")).toBeTruthy();
     expect(canApply()).toBe(false);
   });
 
@@ -347,20 +347,20 @@ describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are 
         flags: ["date-order-assumed"],
       },
     });
-    expect(await screen.findByText("1 питання перед записом")).toBeTruthy();
+    expect(await screen.findByText("1 питання перед застосуванням")).toBeTruthy();
     expect(screen.queryByText("Питань немає")).toBeNull();
   });
 
   it("IMP-08@main-flows FR 12, FR 13: such a file whose totals differ asks about them here, not on «Файли»", async () => {
     open([], { refusals: [flags], flags: [checksum] });
-    expect(await screen.findByText("1 питання перед записом")).toBeTruthy();
+    expect(await screen.findByText("1 питання перед застосуванням")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "До файлів" })).toBeNull();
     expect(canApply()).toBe(false);
   });
 
   it("IMP-08@main-flows FR 12: an unreadable row of such a file, also on a later page, is asked about; only it is skipped", async () => {
     const sent = open([], { pages: [[NO_CURRENCY], [{ ...NO_CURRENCY, row: 3 }, UNREADABLE]] });
-    expect(await screen.findByText("1 питання перед записом")).toBeTruthy();
+    expect(await screen.findByText("1 питання перед застосуванням")).toBeTruthy();
     await skipAndConfirm();
     await waitFor(() => expect(sent).toEqual([{ kind: "row", fileId: F1, row: 9, action: "exclude" }]));
   });
@@ -393,7 +393,7 @@ describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are 
         ],
       },
     );
-    expect(await screen.findByText("1 питання перед записом")).toBeTruthy();
+    expect(await screen.findByText("1 питання перед застосуванням")).toBeTruthy();
     expect(canApply()).toBe(false);
     await skipAndConfirm();
     const skip = (row: number) => ({ kind: "row", fileId: F1, row, action: "exclude" });
@@ -406,7 +406,7 @@ describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are 
       const sent = open([], {
         pages: [[NO_CURRENCY], [{ ...NO_CURRENCY, row: 5, flags: ["currency-missing", flag] }]],
       });
-      expect(await screen.findByText("1 питання перед записом")).toBeTruthy();
+      expect(await screen.findByText("1 питання перед застосуванням")).toBeTruthy();
       expect(canApply()).toBe(false);
       await skipAndConfirm();
       await waitFor(() => expect(sent).toEqual([{ kind: "row", fileId: F1, row: 5, action: "exclude" }]));
