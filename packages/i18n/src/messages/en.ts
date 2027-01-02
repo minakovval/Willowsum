@@ -1276,6 +1276,7 @@ export const en: Messages = {
   "planning.budget.period.next": "Next month",
   "planning.budget.period.list": "Budget periods",
   "planning.budget.period.shown": "Showing: {period}",
+  "planning.budget.ready.average": "{amount} a month on average",
   // BUD-02@PoC e), S-122 … S-124: the wizard «New budget» (English of the Ukrainian texts of the boards).
   "planning.budget.wizard.title": "New budget",
   "planning.budget.wizard.steps": "Budget wizard steps",
