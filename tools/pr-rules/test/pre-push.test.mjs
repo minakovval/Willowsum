@@ -1,7 +1,9 @@
 // PRC-02 (#2766 item 2, proposal 23 and the warning on a push into a Ready PR; owner, 2027-01-02): the git pre-push
 // hook checks the open PR's title and description before the branch goes out, and only warns about the rest.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -95,4 +97,18 @@ test('pre-push: the hook is executable and calls the command', () => {
   const file = path.join(ROOT, '.githooks/pre-push');
   assert.match(fs.readFileSync(file, 'utf8'), /^exec node tools\/pr-rules\/index\.mjs pre-push$/m);
   assert.ok(fs.statSync(file).mode & 0o111, 'executable');
+});
+
+test('pre-push: a PR older than a rule is not held to it (`local --created-at`)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pre-push-test-'));
+  try {
+    const body = path.join(dir, 'body');
+    fs.writeFileSync(body, 'b');
+    const local = (...more) =>
+      spawnSync(process.execPath, [path.join(ROOT, 'tools/pr-rules/index.mjs'), 'local', '--title', 'PRC-02: x', '--body-file', body, '--base', 'HEAD', ...more], { encoding: 'utf8' }).stdout;
+    assert.match(local(), /Напрям:/);
+    assert.doesNotMatch(local('--created-at', '2026-12-11T00:00:00Z'), /Напрям:/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

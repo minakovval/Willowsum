@@ -400,6 +400,8 @@ async function local() {
   const base = typeof flag('--base') === 'string' ? flag('--base') : 'origin/main';
   const root = typeof flag('--root') === 'string' ? path.resolve(flag('--root')) : ROOT;
   const body = fs.readFileSync(bodyFile, 'utf8');
+  // The open PR's creation day (the pre-push hook): the rules that start on a date apply as in CI.
+  const createdAt = typeof flag('--created-at') === 'string' ? flag('--created-at') : new Date().toISOString();
   const files = changedFilesLocal(root, base);
   const { sensitive, ownerDecision, approval } = await localClassification(root, base, files);
   console.log(`${files.length} files changed against ${safeName(base)}.`);
@@ -412,8 +414,8 @@ async function local() {
   if (approval.required) {
     console.log(`Acts on the cloud or production — the owner's approval is needed on the PR: ${safeName(approval.reasons.join('; '))}`);
   }
-  const problems = checkDescription({ title, body, ids: requirementIds(path.join(root, 'docs/requirements')), sensitive, files, createdAt: new Date().toISOString() });
-  const spFirst = { body, createdAt: new Date().toISOString(), documentsOnly: isShortDescription({ files, sensitive }) };
+  const problems = checkDescription({ title, body, ids: requirementIds(path.join(root, 'docs/requirements')), sensitive, files, createdAt });
+  const spFirst = { body, createdAt, documentsOnly: isShortDescription({ files, sensitive }) };
   if (spFirstApplies(spFirst)) problems.push(...spFirstProblems({ ...spFirst, commits: branchCommitsLocal(root, base) }));
   if (readContinuation(body).numbers.length) console.log('«PR-продовження» is not looked up locally (no network): CI checks that the named PRs exist.');
   // plan-release §4a: the working tree's release card; whether the row 3 PR is merged — through `gh api` when it works.
@@ -426,7 +428,7 @@ async function local() {
     }
   };
   const qualityErrors = async (key) => releaseErrorCount(root, key);
-  problems.push(...(await releaseGateProblems({ body, files, createdAt: new Date().toISOString(), readFile: readTree, isMerged, qualityErrors })));
+  problems.push(...(await releaseGateProblems({ body, files, createdAt, readFile: readTree, isMerged, qualityErrors })));
   for (const w of spProblems(body).warnings) console.log(`WARNING ${safeName(w)}`);
   warnLightPrTests({ files, body, sensitive, root }, { print: (w) => console.log(`WARNING ${safeName(w)}`) });
   if (!problems.length) {

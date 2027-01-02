@@ -73,7 +73,7 @@ export function realPrePush({ root, index, env = process.env, out = (l) => conso
         .filter((m) => m.trim()),
     openPr: (branch) => {
       const owner = api('repos/{owner}/{repo}', '.owner.login').trim();
-      const line = api(`repos/{owner}/{repo}/pulls?state=open&head=${enc(`${owner}:${branch}`)}`, '.[0] // empty | {number, draft, title, body}').trim();
+      const line = api(`repos/{owner}/{repo}/pulls?state=open&head=${enc(`${owner}:${branch}`)}`, '.[0] // empty | {number, draft, title, body, created_at, base: .base.ref}').trim();
       return line ? JSON.parse(line) : null;
     },
     runningRuns: (branch) =>
@@ -85,7 +85,7 @@ export function realPrePush({ root, index, env = process.env, out = (l) => conso
         const body = path.join(dir, 'body');
         fs.writeFileSync(title, pr.title ?? '');
         fs.writeFileSync(body, pr.body ?? '');
-        const r = spawnSync(process.execPath, [index, 'local', '--title-file', title, '--body-file', body], { cwd: root, encoding: 'utf8', timeout: 60_000 });
+        const r = spawnSync(process.execPath, [index, 'local', '--title-file', title, '--body-file', body, '--created-at', pr.created_at, '--base', `origin/${pr.base}`], { cwd: root, encoding: 'utf8', timeout: 60_000 });
         const errors = String(r.stdout).split('\n').filter((l) => l.startsWith('ERROR '));
         const failed = r.status === 0 || errors.length ? undefined : String(r.stderr || r.error?.message || `exit ${r.status}`).trim().split('\n')[0];
         return { errors, failed };
