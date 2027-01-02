@@ -28,6 +28,7 @@ export function ReadyBudget({
   kept,
   removed,
   onLimit,
+  onProblemGone,
   onRemove,
   onAdd,
   alloc,
@@ -38,6 +39,7 @@ export function ReadyBudget({
   error,
   onSubmit,
   onOtherWay,
+  startOver,
   money,
 }: {
   wizard: Wizard;
@@ -54,6 +56,8 @@ export function ReadyBudget({
   kept: ReadonlySet<string>;
   removed: ReadonlySet<string>;
   onLimit: (id: string, v: string | null, problem: boolean) => void;
+  /** The unparsed text of a limit is gone; the stored amount stays as it is now. */
+  onProblemGone: (id: string) => void;
   onRemove: (id: string) => void;
   onAdd: (id: string) => void;
   alloc: AllocationState;
@@ -66,6 +70,8 @@ export function ReadyBudget({
   error: ReactNode;
   onSubmit: () => void;
   onOtherWay: () => void;
+  /** «Почати спочатку», while something is typed. */
+  startOver: ReactNode;
   money: (m: Money) => string;
 }) {
   const { t, locale } = useI18n();
@@ -152,7 +158,7 @@ export function ReadyBudget({
       actions={actions}
       money={money}
       onChanged={(id) => {
-        onLimit(id, limits.get(id) ?? null, false);
+        onProblemGone(id);
         void refresh();
       }}
       onRemove={(id) => {
@@ -211,6 +217,7 @@ export function ReadyBudget({
         error={error}
         onSubmit={onSubmit}
         onOtherWay={onOtherWay}
+        startOver={startOver}
         money={money}
       />
       {actions.dialogs}
@@ -314,6 +321,7 @@ function Summary({
   error,
   onSubmit,
   onOtherWay,
+  startOver,
   money,
 }: {
   alloc: AllocationState;
@@ -326,6 +334,7 @@ function Summary({
   error: ReactNode;
   onSubmit: () => void;
   onOtherWay: () => void;
+  startOver: ReactNode;
   money: (m: Money) => string;
 }) {
   const { t, locale } = useI18n();
@@ -418,6 +427,7 @@ function Summary({
         label={t("planning.budget.ready.start")}
       />
       <Button variant="quiet" onClick={onOtherWay} label={t("planning.budget.ready.other")} />
+      {startOver}
     </section>
   );
 }

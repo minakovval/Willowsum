@@ -327,6 +327,10 @@
   margin: 0;
 }
 
+.bud-wiz-over {
+  display: flex;
+  justify-content: flex-end;
+}
 .bud-wiz-actions {
   display: flex;
   flex-wrap: wrap;

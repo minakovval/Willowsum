@@ -694,4 +694,47 @@ describe("BUD-02@PoC AC38: the amounts sent are the amounts on the page", () => 
     // The untouched limit follows the chosen start.
     expect(field("Ліміт: Продукти").value).toBe("410,00");
   });
+  it("BUD-02@PoC AC38: an amount typed, or a category taken out, while «Обов'язкова» is being saved stays so", async () => {
+    for (const change of ["type", "remove"] as const) {
+      let save!: () => void;
+      const saved = new Promise<void>((r) => (save = r));
+      const api = mount({
+        [`PATCH /v1/categories/${id(2)}`]: async () => {
+          await saved;
+          return { status: 200, body: category(2, id(100), "Транспорт") } satisfies Reply;
+        },
+      });
+      const reads = () => api.calls.filter((c) => c.method === "GET" && c.path === "/v1/categories").length;
+      await ready();
+      click("Ще дії: Транспорт");
+      fireEvent.click(screen.getByRole("menuitem", { name: /Обов.язкова/ }));
+      fireEvent.click(await screen.findByRole("button", { name: "Зберегти" }));
+      if (change === "type") type("Ліміт: Транспорт", "200");
+      else {
+        click("Ще дії: Транспорт");
+        fireEvent.click(screen.getByRole("menuitem", { name: "Прибрати з бюджету" }));
+      }
+      const before = reads();
+      save();
+      await waitFor(() => expect(reads()).toBe(before + 1));
+      await ready();
+      click("Почати з цим бюджетом");
+      await waitFor(() => expect(posts(api)).toHaveLength(1));
+      expect(posts(api)[0]!.limits.map((l) => l.amount.amount)).toEqual(
+        change === "type" ? ["410.00", "200.00"] : ["410.00"],
+      );
+      cleanup();
+      window.location.hash = "#/planning/budget/new";
+    }
+  });
+  it("BUD-02@PoC FR 3: «з нуля» and back to «за моїми витратами» from the next month takes that month's suggestion", async () => {
+    mount({ "GET /v1/budget/wizard": { status: 200, body: withNext() } });
+    await ready();
+    click("Скласти бюджет інакше");
+    await toLimits(/Почати з нуля/, 0);
+    click("Назад");
+    click("Назад");
+    await toLimits(/за моїми витратами/i, 1);
+    expect(field("Ліміт: Транспорт").value).toBe("990,00");
+  });
 });
