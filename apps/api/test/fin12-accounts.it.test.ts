@@ -1114,6 +1114,7 @@ function memoryStep(row: StatementStep): StatementStepTx & { row: StatementStep;
     counted: async () => null,
     left: async () => false,
     handBefore: async () => null,
+    printedOf: async () => [],
     relink: async () => undefined,
     inherit: async () => undefined,
     restoring: async () => false,

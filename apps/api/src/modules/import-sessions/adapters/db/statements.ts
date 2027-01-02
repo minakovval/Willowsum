@@ -125,6 +125,15 @@ export function statementsTx(q: HouseholdQueryRunner): StatementStepTx & {
           }
         : null;
     },
+    async printedOf(batchId, batchFileId, outside) {
+      const { rows } = await q.query<{ id: string }>(
+        `SELECT DISTINCT of_transaction_id AS id FROM skipped_rows
+          WHERE household_id = $1 AND batch_id = $2 AND batch_file_id = $3 AND of_transaction_id IS NOT NULL
+            AND restored_at IS NULL AND row_number <> ALL($4::int[])`,
+        [h, batchId, batchFileId, outside],
+      );
+      return rows.map((r) => r.id);
+    },
     async left(of, a) {
       // A statement's adjustment is dated a statement's end; one it did not touch is the person's.
       const { rowCount } = await q.query(

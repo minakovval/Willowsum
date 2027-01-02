@@ -244,7 +244,8 @@ export async function importWalletTotal(
  * those written from `rows` of the batch's file and the ones `of` it had already, each followed along `merged_into` to
  * the transaction standing for it (a completed row replaces its pending one), once. Counted as the balance counts
  * (`importWalletTotal`); the record of a «Невдала» row is not followed and, «Очікує», counts nothing. The amounts are the
- * current ones. Read only; a sum only.
+ * current ones. One merged with an operation the printed balance holds already — written from another row of the file, or
+ * one of `printedOf` — counts nothing more. Read only; a sum only.
  */
 export async function importOutsideSum(
   q: ModuleQueryRunner,
@@ -257,6 +258,7 @@ export async function importOutsideSum(
     readonly end: string;
     readonly rows: readonly number[];
     readonly of: readonly string[];
+    readonly printedOf: readonly string[];
   },
 ): Promise<string> {
   const { rows } = await q.query<{ total: string }>(
@@ -274,7 +276,12 @@ export async function importOutsideSum(
      SELECT COALESCE(SUM(t.amount), 0)::text AS total FROM transactions t
       WHERE t.household_id = $1 AND t.id IN (SELECT id FROM chain) AND t.account_id = $6 AND t.currency = $7
         AND t.occurred_on <= $8::date AND t.rolled_back_at IS NULL AND t.merged_into IS NULL
-        AND t.status <> 'pending' AND NOT (t.hidden AND t.source = 'manual')`,
+        AND t.status <> 'pending' AND NOT (t.hidden AND t.source = 'manual')
+        AND NOT EXISTS (
+          SELECT 1 FROM transactions p
+           WHERE p.household_id = $1 AND (p.id = t.id OR p.merged_into = t.id) AND p.bank_status IS NULL
+             AND (p.id = ANY($9::uuid[])
+               OR (p.import_batch_id = $2 AND p.import_file_id = $3 AND p.import_row <> ALL($4::int[]))))`,
     [
       householdId,
       query.batchId,
@@ -284,6 +291,7 @@ export async function importOutsideSum(
       query.accountId,
       query.currency,
       query.end,
+      query.printedOf,
     ],
   );
   return rows[0]!.total;

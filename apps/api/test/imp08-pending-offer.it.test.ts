@@ -997,4 +997,50 @@ describe("IMP-17@engine FR 6: the «в обробці» amount of a statement's 
     );
     expect(await balance(space)).toBe("820.00");
   });
+
+  /** The bank lists the operation twice, «в обробці» and posted; the person merges the two: one, in the printed balance. */
+  const TWIN = file(
+    "1000.00",
+    "830.00",
+    ...POSTED,
+    "16.04.2026;HOLD SHOP;-50.00;830.00;Completed;EUR",
+    WITHIN,
+  );
+  const LATER_TWIN = file(
+    "1000.00",
+    "820.00",
+    ...POSTED,
+    "16.04.2026;HOLD SHOP;-50.00;830.00;Completed;EUR",
+    "17.04.2026;Shop 04-17;-10.00;820.00;Completed;EUR",
+    WITHIN,
+  );
+
+  it.each([
+    ["the posted one stays", true, [TWIN], "830.00"],
+    ["the «в обробці» one stays", false, [TWIN], "830.00"],
+    ["a later statement lists both again, the posted one stays", true, [TWIN, LATER_TWIN], "820.00"],
+    ["a later statement lists both again, the «в обробці» one stays", false, [TWIN, LATER_TWIN], "820.00"],
+  ] as const)(
+    "IMP-17@engine FR 6: merged by the person with its posted row of the statement, it counts once (%s)",
+    async (_name, postedStays, statements, expected) => {
+      const space = await newSpace();
+      await existing(space);
+      for (const bytes of statements) await updated(space, bytes);
+      const { rows } = await db.owner.query<{ id: string }>(
+        `SELECT id FROM transactions.transactions
+          WHERE household_id = $1 AND amount = -50 AND occurred_on IN ('2026-04-15', '2026-04-16')
+            AND bank_description = 'HOLD SHOP' ORDER BY occurred_on`,
+        [space.householdId],
+      );
+      expect(rows).toHaveLength(2);
+      const [pending, done] = [rows[0]!.id, rows[1]!.id];
+      const [kept, duplicateId] = postedStays ? [done, pending] : [pending, done];
+      const merged = await call(space, "POST", `/v1/transactions/${kept}/merge`, { duplicateId });
+      expect(merged.statusCode, merged.body).toBe(200);
+      await work(space);
+      expect(await balance(space)).toBe(expected);
+      await updated(space, OLDER);
+      expect(await balance(space)).toBe(expected);
+    },
+  );
 });

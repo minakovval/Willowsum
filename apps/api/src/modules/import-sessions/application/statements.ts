@@ -57,6 +57,8 @@ export interface OutsideQuery {
   readonly end: string;
   readonly rows: readonly number[];
   readonly of: readonly string[];
+  /** The transactions the file's other rows duplicate: the printed balance holds them already. */
+  readonly printedOf: readonly string[];
 }
 
 export type StatementStepState = "pending" | "done" | "refused" | "cancelled" | "reverted" | "revert-skipped";
@@ -125,6 +127,8 @@ export interface StatementStepTx {
   ): Promise<Pick<StatementStep, "batchId" | "batchFileId" | "end" | "closing" | "outside"> | null>;
   /** After a step that removed the adjustment: the later steps that found none stand on the recount's outcome. */
   inherit(step: StatementStep, now: StepAdjustment | null): Promise<void>;
+  /** The transactions of other batches the file's rows, but `rows`, were skipped as duplicates of. */
+  printedOf(batchId: string, batchFileId: string, rows: readonly number[]): Promise<readonly string[]>;
   /** The rows later batches skipped as duplicates of the rolled-back batch are still to be written (restore.ts). */
   restoring(batchId: string): Promise<boolean>;
   /** Every done step's record of the adjustment `from` becomes `to` (a recount after a rollback). */
@@ -192,6 +196,7 @@ export interface StatementPorts {
 /** The figure of a statement as the account has it now. */
 async function figureOf(
   ports: StatementPorts,
+  tx: Pick<StatementStepTx, "printedOf">,
   householdId: string,
   statement: OutsideSource,
 ): Promise<string> {
@@ -199,7 +204,8 @@ async function figureOf(
   if (!outside) return statement.closing;
   if (!ports.outsideSum) throw new Error("statement step: no port for the «в обробці» rows");
   const { rows, of } = outside;
-  const query = { accountId, currency, batchId, batchFileId, end, rows, of };
+  const printedOf = await tx.printedOf(batchId, batchFileId, rows);
+  const query = { accountId, currency, batchId, batchFileId, end, rows, of, printedOf };
   const sum = await ports.outsideSum(householdId, query);
   return Money.of(outside.printed, currency).plus(Money.of(sum, currency)).toDecimalString();
 }
@@ -344,11 +350,11 @@ export async function runStatementStep(
     const live = await adjustmentNow(ports, householdId, step);
     if (live && (await tx.left(step, live))) {
       const newer = { ...counted, accountId: step.accountId, currency: step.currency };
-      figures = { ...step, end: counted.end, closing: await figureOf(ports, householdId, newer) };
+      figures = { ...step, end: counted.end, closing: await figureOf(ports, tx, householdId, newer) };
       own = false;
     } else if ((live || step.before) && counted.covers) return refuse("superseded");
   }
-  if (own) figures = { ...step, closing: await figureOf(ports, householdId, step) };
+  if (own) figures = { ...step, closing: await figureOf(ports, tx, householdId, step) };
   let failure: unknown = null;
   await reconcileStatementBalances(
     ports.accounts,
@@ -411,7 +417,7 @@ async function recountRest(
     if (given.kind !== "restored") return false;
   }
   const { accountId, currency } = step;
-  const closing = await figureOf(ports, householdId, { ...newest, accountId, currency });
+  const closing = await figureOf(ports, tx, householdId, { ...newest, accountId, currency });
   let failure: unknown = null;
   await reconcileStatementBalances(
     ports.accounts,
