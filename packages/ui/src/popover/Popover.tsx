@@ -9,6 +9,9 @@ import {
 
 const TABBABLE = 'input, select, textarea, button, a[href], [tabindex]:not([tabindex="-1"])';
 
+/** What stays free between a popover of the full room and the window's edge, px. */
+const EDGE_GAP = 8;
+
 export interface PopoverProps {
   /** The popover is shown while `open`; the consumer sets it to false from `onClose`. */
   open: boolean;
@@ -56,16 +59,21 @@ export function Popover({ open, onClose, label, anchor, align = "end", children 
     return () => document.removeEventListener("pointerdown", outside);
   }, [open, onClose, anchor]);
 
-  // Under the button by default; above it when the viewport has no room below and there is room above.
+  // Under the button by default; above it when the viewport has no room below and there is room above. The room left
+  // from there to the window's edge is `--ws-popover-room`: a long popover may scroll inside itself.
   useLayoutEffect(() => {
     const el = ref.current;
     const host = anchor.current;
     if (!open || !el || !host) return;
     delete el.dataset["placement"];
+    el.style.removeProperty("--ws-popover-room");
     const box = el.getBoundingClientRect();
     const at = host.getBoundingClientRect();
     const gap = box.top - at.bottom;
     if (box.bottom > window.innerHeight && at.top - box.height - gap >= 0) el.dataset["placement"] = "above";
+    const placed = el.getBoundingClientRect();
+    const room = el.dataset["placement"] === "above" ? placed.bottom : window.innerHeight - placed.top;
+    el.style.setProperty("--ws-popover-room", `${Math.max(0, room - EDGE_GAP)}px`);
   }, [open, anchor]);
 
   useEffect(() => {
