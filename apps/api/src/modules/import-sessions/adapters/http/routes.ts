@@ -2318,8 +2318,8 @@ export const applyImportBatchRoute = defineRoute({
             ? {
                 createAccount: ({ accountId, ...rest }) =>
                   apply.accounts!.create(householdId, userId, { id: accountId, ...rest }),
-                setOpeningBalance: ({ accountId, ...balance }) =>
-                  apply.accounts!.setOpeningBalance(householdId, userId, accountId, balance),
+                setOpeningBalance: ({ accountId, ...balance }, said) =>
+                  apply.accounts!.setOpeningBalance(householdId, userId, accountId, balance, said),
                 ...(apply.accounts.balanceState
                   ? {
                       balanceSnapshot: (input) =>

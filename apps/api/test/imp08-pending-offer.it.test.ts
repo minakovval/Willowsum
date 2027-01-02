@@ -543,6 +543,60 @@ describe("IMP-08@main-flows FR 8: a new account, no balance typed, «в обро
     },
   );
 
+  /** The apply of a new account's statement ends after its rows; `meanwhile`, then «Застосувати» again. */
+  async function finishedAfter(line: string, meanwhile: (space: Space) => Promise<void>) {
+    const space = await newSpace();
+    let before = "";
+    await madeFrom(space, [statement(line)], undefined, async (_space, batchId) => {
+      crashAfterWrite = true;
+      const first = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+      expect(first.statusCode).toBe(500);
+      await work(space);
+      await onlyAccount(space);
+      await meanwhile(space);
+      await work(space);
+      before = await balance(space);
+      await apply(space, batchId);
+    });
+    return { before, after: await balance(space) };
+  }
+
+  it.each([
+    ["between the statement's end and the row", AFTER, "2026-04-17"],
+    ["on the row's day", AFTER, "2026-04-18"],
+    ["on the statement's last day", WITHIN, "2026-04-16"],
+  ])(
+    "IMP-17@engine FR 6: a crashed apply finished later never takes an operation the person dated %s into the opening balance",
+    async (_name, line, date) => {
+      const { before, after } = await finishedAfter(line, async (space) => {
+        const added = await call(space, "POST", "/v1/transactions", {
+          accountId: space.eur,
+          amount: { amount: "-10.00", currency: "EUR" },
+          date,
+          counterparty: "Синтетична пекарня",
+        });
+        expect(added.statusCode, added.body).toBe(201);
+      });
+      expect(after).toBe(before);
+    },
+  );
+
+  it.each([
+    ["dated after the last posted row", AFTER],
+    ["dated on or before it", WITHIN],
+  ])(
+    "IMP-17@engine FR 6: a crashed apply finished later keeps the balance the person typed meanwhile (the row %s)",
+    async (_name, line) => {
+      const { after } = await finishedAfter(line, async (space) => {
+        const typed = await call(space, "POST", `/v1/accounts/${space.eur}/opening-balance`, {
+          balance: { amount: "500.00", currency: "EUR" },
+        });
+        expect(typed.statusCode, typed.body).toBe(200);
+      });
+      expect(after).toBe("500.00");
+    },
+  );
+
   it("IMP-08@main-flows FR 8: the completed row then moves the balance by the difference alone", async () => {
     const space = await newSpace();
     await madeFrom(space, [statement(AFTER)]);

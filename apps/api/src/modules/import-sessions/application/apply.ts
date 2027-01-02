@@ -334,11 +334,11 @@ export interface ApplyPorts {
    * IMP-08@main-flows FR 8, FIN-01@main-flows FR 2 (G3 part 2): module accounts' `FileAccountCreation.setOpeningBalance`
    * for the caller's space, after the rows are written. Absent — no balance is set (the account shows «Вказати залишок»).
    */
-  readonly setOpeningBalance?: (input: {
-    readonly accountId: string;
-    readonly amount: string;
-    readonly currency: string;
-  }) => Promise<BalanceOutcome>;
+  readonly setOpeningBalance?: (
+    input: BalanceToSet,
+    /** The account as the figure was made for: over anything else module accounts refuses it. */
+    said?: { readonly day: string; readonly operations: string; readonly expected: readonly string[] },
+  ) => Promise<BalanceOutcome>;
   /**
    * IMP-08@main-flows FR 8 (issue #2687): what is known of the account now, for a balance that could not be set — it is
    * then kept as a step and set by a job. Null — no such account. Absent — nothing is kept.
@@ -1207,6 +1207,38 @@ export async function setBatchBalances(
     : counts;
 }
 
+/**
+ * IMP-17@engine FR 6: in an apply finished later, the balance the server took from a file for an account the batch made is
+ * set only while the account holds the batch's rows alone and nobody has said its balance: dates do not tell a person's
+ * operation from a «в обробці» row of the file. The figure an earlier try set stands. A typed balance is set as before.
+ */
+function overBatchAlone(
+  ports: Pick<ApplyPorts, "setOpeningBalance" | "openingBalanceOf" | "balanceSnapshot">,
+  batchId: string,
+  plan: FinishPlan,
+): Pick<ApplyPorts, "setOpeningBalance"> {
+  const { setOpeningBalance: set, openingBalanceOf: read, balanceSnapshot: snapshot } = ports;
+  if (!set || !read || !snapshot) return set ? { setOpeningBalance: set } : {};
+  const files = new Set(plan.given);
+  const keyOf = (b: { accountId: string; currency: string }) => `${b.accountId.toLowerCase()}:${b.currency}`;
+  const given = new Set(plan.statements.flatMap((s) => (files.has(s.batchFileId) ? [keyOf(s)] : [])));
+  return {
+    setOpeningBalance: async (b) => {
+      if (!given.has(keyOf(b))) return set(b);
+      const { accountId, currency } = b;
+      // As of the beginning of time: the batch's own operations only. Read before the balance, so one said since differs.
+      const now = await snapshot({ batchId, accountId, currency, asOf: new Date(0) });
+      const was = await read(accountId, currency);
+      if (!now || was.kind !== "read") return { kind: "not-found" };
+      return set(b, {
+        day: now.day,
+        operations: now.operations,
+        expected: was.amount === null ? [now.state] : [],
+      });
+    },
+  };
+}
+
 /** The figures a finish keeps: those the apply gave, and the steps for the ones it could not set (issue #2687). */
 export interface GivenBalances {
   readonly saidAt: Date;
@@ -1933,7 +1965,13 @@ export async function applyBatch(
     let left: readonly BalanceToSet[] = balances;
     counts = {
       ...counts,
-      ...(await setBatchBalances(deps, ports, batchId, balances, (l) => (left = l))),
+      ...(await setBatchBalances(
+        deps,
+        finishing ? ports : { ...ports, ...overBatchAlone(ports, batchId, plan) },
+        batchId,
+        balances,
+        (l) => (left = l),
+      )),
     };
     const saidAt = (await ports.run((tx) => tx.application(batchId)))?.appliedAt ?? deps.now();
     given = await givenBalances(ports, batchId, actorId, saidAt, balances, left);
@@ -2561,7 +2599,7 @@ export async function recoverStuckApplications(
       let left: readonly BalanceToSet[] = figures;
       const set = await setBatchBalances(
         deps,
-        { run: ports.run, ...own },
+        { run: ports.run, ...own, ...(plan && overBatchAlone(own, a.batchId, plan)) },
         a.batchId,
         figures,
         (l) => (left = l),
