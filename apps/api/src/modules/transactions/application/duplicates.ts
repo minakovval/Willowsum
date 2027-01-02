@@ -1,25 +1,29 @@
 import {
   dismissalPair,
   dismissIssues,
-  enteredByPerson,
   issuesOfRequest,
   mergeIssues,
   mergeRoles,
   pendingBesidePosted,
+  personTexts,
+  staysOnPending,
+  TAGS_PER_TRANSACTION_MAX,
   waitsForBank,
   type FieldIssue,
 } from "../domain/index.ts";
 import { transactionAuditValues, type TransactionHandOff } from "./hand-off.ts";
-import type { StoredTransaction } from "./stored.ts";
+import { manualFieldList } from "./manual-fields.ts";
+import type { MergeCarried, StoredTransaction } from "./stored.ts";
 import { showLonelyCopies, type Caller, type TransactionsDeps, type TransactionsTx } from "./transactions.ts";
 import { anyClosed, lockBoth, type InTransactions } from "./transfers.ts";
 
 /**
  * Duplicates (FIN-03@PoC FR 11, FR 12, FR 27, edge case 4; wave 2 row 16c): «Об'єднати» of a «Можливий дубль» and
  * «Об'єднати з іншою» merge a duplicate into the transaction that stays; «Роз'єднати» gives it back; «Не дубль» keeps
- * the pair out of «Можливий дубль» for good. Only the duplicate's row changes (the one that stays keeps every field),
- * under the lock of both rows in the order of their ids, with its hand-off (ARC-04): merged, its own journal event is
- * reversed (hand-off.ts), so the operation counts once; unmerged, it is posted again. Never automatic (FR 12).
+ * the pair out of «Можливий дубль» for good. The one that stays keeps every field of its own and takes what a manual or
+ * an «Очікує» duplicate holds of the person's. Under the lock of both rows in the order of their ids, each with its
+ * hand-off (ARC-04): merged, the duplicate's own journal event is reversed (hand-off.ts), so the operation counts once;
+ * unmerged, it is posted again. Never automatic (FR 12).
  */
 
 export type DuplicateResult =
@@ -56,19 +60,14 @@ async function enqueue(
 }
 
 /**
- * FR 24: whether hiding the bank's «Очікує» one as a duplicate would lose sight of something a person did to it — on its
- * row, in another module (its category, a settled charge; not wired — taken as yes) or a duplicate merged into it. The
- * category is read under the row's lock, which a change of it takes too; the charge is read before (`settled`).
+ * FR 24: whether another module keeps a person's entry on the transaction that «Об'єднати» cannot carry — a settled charge,
+ * a confirmed «повернення»; not wired — taken as yes.
  */
-async function holdsEntries(
-  deps: TransactionsDeps,
-  tx: TransactionsTx,
-  householdId: string,
-  t: StoredTransaction,
-  settled: boolean,
-): Promise<boolean> {
-  if (settled || enteredByPerson(t) || (await tx.hasMergedInto(householdId, t.id))) return true;
-  return deps.enteredElsewhere ? deps.enteredElsewhere.category(householdId, t.id) : true;
+async function heldElsewhere(deps: TransactionsDeps, householdId: string, id: string): Promise<boolean> {
+  const elsewhere = deps.enteredElsewhere;
+  if (!elsewhere) return true;
+  const key = id.toLowerCase();
+  return (await elsewhere.charge(householdId, key)) || elsewhere.refundPair(householdId, key);
 }
 
 /**
@@ -78,7 +77,10 @@ async function holdsEntries(
  * the manual one is merged into it — not a split one, whose parts would not go over — and `transactions.import-merged`
  * in the outbox gives the bank's transaction the manual one's category (module categorization). Not while the bank's one
  * is «Очікує» (FR 38, owner 2026-11-28): `pending`. FR 24: of the bank's «Очікує» and «Проведена» ones the posted one
- * stays; called on an «Очікує» one that holds a person's entry (holdsEntries) — refused. The result is the one that stays.
+ * stays, whichever the user acted on, and takes the person's counterparty, description, note, tags, «Одноразова
+ * витрата», category and — the amounts equal — split; its own win. What would not go over is never hidden silently:
+ * `pending` (staysOnPending, heldElsewhere), `split` (another amount), `too_many` (over 20 tags together, a manual one's
+ * too). The result is the one that stays.
  */
 export async function mergeDuplicate(
   deps: TransactionsDeps,
@@ -89,16 +91,20 @@ export async function mergeDuplicate(
 ): Promise<DuplicateResult> {
   const householdId = caller.householdId;
   // Read before this transaction opens: «Зарахувати за місяць» holds a `recurring` connection while it asks for a
-  // `transactions` one, so asking for it while holding ours could leave both pools waiting on each other.
-  const settled = (await deps.enteredElsewhere?.charge(householdId, id)) ?? false;
+  // `transactions` one (a refund pair — a `transfer-matching` one), so asking for it while holding ours could leave both
+  // pools waiting on each other. Which of the two is «Очікує» is known only under the lock: both are read.
+  const requestedHeld = await heldElsewhere(deps, householdId, id);
+  const otherHeld = await heldElsewhere(deps, householdId, duplicateId);
   return inTransactions(async (tx) => {
     const [requested, other] = await lockBoth(tx, householdId, id, duplicateId);
     if (!requested) return { kind: "not-found" };
     // Another space's transaction and an unknown one answer the same (П-5).
     if (!other) return { kind: "invalid", issues: [{ field: "duplicateId", issue: "not_found" }] };
-    const postedStays =
-      pendingBesidePosted(requested, other) &&
-      !(await holdsEntries(deps, tx, householdId, requested, settled));
+    const onPending = pendingBesidePosted(requested, other);
+    const fixed = onPending
+      ? requestedHeld || staysOnPending(requested) || (await tx.hasMergedInto(householdId, requested.id))
+      : otherHeld || staysOnPending(other);
+    const postedStays = onPending && !fixed;
     const { kept, duplicate, swapped, intoBank } = mergeRoles(requested, other, postedStays);
     // FIN-03@accounts FR 44: the bank's earlier version counts too — the rollback of the duplicate's batch would show it
     // beside the one that stays, and the operation would count twice.
@@ -115,26 +121,55 @@ export async function mergeDuplicate(
     const issues = mergeIssues(kept, duplicate, nested).filter(
       (i) => !(waits && i.issue === "pending") && !(stored && i.issue === "amount_mismatch"),
     );
-    if (intoBank && duplicate.split !== null) issues.push({ field: "duplicateId", issue: "split" });
+    const fromPending = pendingBesidePosted(duplicate, kept);
+    if (fromPending && fixed) issues.push({ field: "duplicateId", issue: "pending" });
+    const splitLost =
+      duplicate.split !== null &&
+      (intoBank || (fromPending && kept.split === null && !kept.amount.equals(duplicate.amount)));
+    if (splitLost) issues.push({ field: "duplicateId", issue: "split" });
+    const tagIds = [...new Set([...kept.tagIds, ...duplicate.tagIds])];
+    if ((intoBank || fromPending) && tagIds.length > TAGS_PER_TRANSACTION_MAX)
+      issues.push({ field: "duplicateId", issue: "too_many" });
     if (issues.length > 0) return { kind: "invalid", issues: issuesOfRequest(issues, swapped) };
     if (waits) return { kind: "pending" };
     if (await anyClosed(deps, tx, householdId, [kept])) return { kind: "closed" };
+    const mergeCarried = fromPending
+      ? carriedOver(kept, duplicate, await mergedRows(tx, householdId, kept.id))
+      : null;
     const merged = await tx.update(householdId, {
       ...duplicate,
       hidden: true,
       mergedInto: kept.id,
+      mergeCarried,
       version: duplicate.version + 1,
     });
     const handOffs = [await enqueue(tx, caller, "merge", duplicate, merged)];
     let stays = kept;
-    if (intoBank) {
+    if (intoBank || fromPending) {
       // FR 11 «ручна транзакція зберігає … нотатки», BUD-13 FR 1 tags, BUD-06 FR 8 «Одноразова витрата»: the record that
       // stays takes them, as on an import's merge (IMP-04 FR 5); its own are kept. Texts only: no journal change.
-      const tagIds = [...new Set([...kept.tagIds, ...duplicate.tagIds])];
       const note = kept.note ?? duplicate.note;
       const oneOff = kept.oneOff || duplicate.oneOff;
-      if (note !== kept.note || tagIds.length !== kept.tagIds.length || oneOff !== kept.oneOff) {
-        stays = await tx.update(householdId, { ...kept, note, tagIds, oneOff, version: kept.version + 1 });
+      // FR 24: a split manual one is refused above; an «Очікує» one's goes over, as do the texts the person typed on it.
+      const split = kept.split ?? duplicate.split;
+      const texts = mergeCarried?.fields.filter(isText).filter((f) => !personTexts(kept).includes(f)) ?? [];
+      if (
+        texts.length > 0 ||
+        note !== kept.note ||
+        tagIds.length !== kept.tagIds.length ||
+        oneOff !== kept.oneOff ||
+        split !== kept.split
+      ) {
+        stays = await tx.update(householdId, {
+          ...kept,
+          ...Object.fromEntries(texts.map((f) => [f, duplicate[f]])),
+          manualFields: manualFieldList([...(kept.manualFields ?? []), ...texts]),
+          note,
+          tagIds,
+          oneOff,
+          split,
+          version: kept.version + 1,
+        });
         handOffs.push(await enqueue(tx, caller, "update", kept, stays));
       }
       await tx.publishImportMerged(householdId, {
@@ -151,7 +186,8 @@ export async function mergeDuplicate(
 /**
  * «Роз'єднати» (edge case 4): on a merged duplicate it comes back alone; on the transaction that stays every duplicate
  * merged into it comes back. Each is shown again with its own fields and journal event; nothing merged — nothing changes.
- * A manual one given back by the bank's takes back the category it gave it (`transactions.import-unmerged`, FR 11).
+ * One given back by the bank's takes back the category it gave it (`transactions.import-unmerged`, FR 11; nothing carried —
+ * nothing changes), an «Очікує» one also what went over from it (`mergeCarried`, FR 24).
  */
 export async function unmergeDuplicate(
   deps: TransactionsDeps,
@@ -184,6 +220,8 @@ export async function unmergeDuplicate(
     }
     // The duplicates' own accounts too: the one that stays may have moved to another account since the merge.
     if (await anyClosed(deps, tx, householdId, [kept, ...duplicates])) return { kind: "closed" };
+    const given = new Set(duplicates.map((d) => d.id));
+    const stillMerged = (await mergedRows(tx, householdId, keptId)).filter((m) => !given.has(m.id));
     const handOffs: TransactionHandOff[] = [];
     let result = kept;
     for (const duplicate of duplicates) {
@@ -191,14 +229,18 @@ export async function unmergeDuplicate(
         ...duplicate,
         hidden: false,
         mergedInto: null,
+        mergeCarried: null,
         version: duplicate.version + 1,
       });
       handOffs.push(await enqueue(tx, caller, "unmerge", duplicate, row));
       // IMP-04@main-flows FR 6, FIN-03@main-flows FR 4: the table's twin gives back what the statement side took from
       // it — the fingerprint, the split, the note and the tags it did not have of its own and nobody changed by hand.
-      const twin = isTableTwin(kept, duplicate);
-      if (twin) {
-        const next = withoutTableValues(kept, duplicate);
+      // FR 24: an «Очікує» one merged by the person gives back what its record says, never by comparing values alone.
+      const recorded = duplicate.mergeCarried?.into === kept.id;
+      if (recorded || isTableTwin(kept, duplicate)) {
+        const next: StoredTransaction = recorded
+          ? withoutPendingValues(kept, duplicate, stillMerged)
+          : withoutTableValues(kept, duplicate);
         if (next !== kept) {
           const stripped = await tx.update(householdId, { ...next, version: kept.version + 1 });
           handOffs.push(await enqueue(tx, caller, "update", kept, stripped));
@@ -206,9 +248,10 @@ export async function unmergeDuplicate(
           if (kept.id === id) result = stripped;
         }
       }
-      // FR 11, edge case 4 (owner, 2026-11-28): the category the bank's transaction took from the manual one at the
-      // merge is taken off it again (module categorization), so the expense is not counted twice in the category.
-      if (kept.source === "imported" && (duplicate.source === "manual" || twin))
+      // FR 11, edge case 4 (owner, 2026-11-28): the category the bank's transaction took from the duplicate at the merge
+      // is taken off it again, so the expense is not counted twice in the category; module categorization takes off
+      // only what it remembers carrying.
+      if (kept.source === "imported")
         await tx.publishImportUnmerged(householdId, {
           transactionId: kept.id,
           duplicateId: duplicate.id,
@@ -267,6 +310,116 @@ export function withoutTableValues(kept: StoredTransaction, twin: StoredTransact
     note: !byHand.has("note") && twin.note !== null && kept.note === twin.note ? null : kept.note,
     tagIds,
     oneOff: !byHand.has("oneOff") && twin.oneOff ? false : kept.oneOff,
+  };
+}
+
+/** The transactions merged into `id` (the bank's earlier version is not one); read under the lock of `id`. */
+async function mergedRows(tx: TransactionsTx, householdId: string, id: string): Promise<StoredTransaction[]> {
+  const rows: StoredTransaction[] = [];
+  for (const rowId of await tx.duplicatesOf(householdId, id)) {
+    const row = await tx.find(householdId, rowId);
+    if (row) rows.push(row);
+  }
+  return rows;
+}
+
+type CarriedField = MergeCarried["fields"][number];
+
+const isText = (f: CarriedField): f is "counterparty" | "description" =>
+  f === "counterparty" || f === "description";
+
+const sameValue = (a: StoredTransaction, b: StoredTransaction, field: CarriedField) =>
+  field === "split" ? sameSplit(a.split, b.split) : a[field] === b[field];
+
+/**
+ * Changed by hand on `kept` after the merge the record is of: marked now and not marked then. A mark from before the merge
+ * says nothing about the carried value, nor does a text's: the merge itself marks it.
+ */
+const changedAfter = (kept: StoredTransaction, carried: MergeCarried, field: CarriedField | "tags") =>
+  field !== "counterparty" &&
+  field !== "description" &&
+  kept.manualFields?.includes(field) === true &&
+  !carried.byHand.includes(field);
+
+/** The value `field` of `kept` is still the one its duplicate `from` gave it, by the record of their merge. */
+const gave = (kept: StoredTransaction, from: StoredTransaction, field: CarriedField) =>
+  from.mergeCarried?.into === kept.id &&
+  from.mergeCarried.fields.includes(field) &&
+  sameValue(kept, from, field) &&
+  !changedAfter(kept, from.mergeCarried, field);
+
+const gaveTag = (kept: StoredTransaction, from: StoredTransaction, tagId: string) =>
+  from.mergeCarried?.into === kept.id &&
+  from.mergeCarried.tagIds.includes(tagId) &&
+  !changedAfter(kept, from.mergeCarried, "tags");
+
+/**
+ * FR 24: the record of what goes over from `pending` to `kept` — never a value `kept` had of its own. A value `kept` has
+ * only from another «Очікує» one still merged into it (`others`) is this one's too, with what it replaced.
+ */
+function carriedOver(
+  kept: StoredTransaction,
+  pending: StoredTransaction,
+  others: readonly StoredTransaction[],
+): MergeCarried {
+  const own = personTexts(kept);
+  const fields = new Set<CarriedField>(personTexts(pending).filter((f) => !own.includes(f)));
+  if (kept.note === null && pending.note !== null) fields.add("note");
+  if (!kept.oneOff && pending.oneOff) fields.add("oneOff");
+  if (kept.split === null && pending.split !== null) fields.add("split");
+  const tagIds = new Set(pending.tagIds.filter((t) => !kept.tagIds.includes(t)));
+  let { counterparty, description } = kept;
+  for (const other of others) {
+    for (const field of other.mergeCarried?.fields ?? []) {
+      if (fields.has(field) || !gave(kept, other, field) || !sameValue(kept, pending, field)) continue;
+      if (isText(field) && !personTexts(pending).includes(field)) continue;
+      fields.add(field);
+      const bank = other.mergeCarried!.completed ?? other.mergeCarried!;
+      if (field === "counterparty") counterparty = bank.counterparty;
+      if (field === "description") description = bank.description;
+    }
+    for (const t of pending.tagIds) if (gaveTag(kept, other, t)) tagIds.add(t);
+  }
+  const byHand = manualFieldList(kept.manualFields ?? []);
+  return { into: kept.id, fields: [...fields], tagIds: [...tagIds], byHand, counterparty, description };
+}
+
+/**
+ * FR 24: what `kept` took from the «Очікує» one (`mergeCarried`) goes back with «Роз'єднати», and the bank's texts are its
+ * own again. Stays: what it had of its own, what was changed by hand after the merge, and what a duplicate still merged
+ * gave it too (one without a record — what it has). Returns `kept` itself when nothing changes.
+ */
+function withoutPendingValues(
+  kept: StoredTransaction,
+  pending: StoredTransaction,
+  stillMerged: readonly StoredTransaction[],
+): StoredTransaction {
+  const carried = pending.mergeCarried!;
+  const bank = carried.completed ?? carried;
+  const back = new Set(
+    carried.fields.filter(
+      (f) =>
+        gave(kept, pending, f) &&
+        !stillMerged.some((d) => (d.mergeCarried ? gave(kept, d, f) : sameValue(kept, d, f))),
+    ),
+  );
+  const tagIds = kept.tagIds.filter(
+    (t) =>
+      !gaveTag(kept, pending, t) ||
+      stillMerged.some((d) => (d.mergeCarried ? gaveTag(kept, d, t) : d.tagIds.includes(t))),
+  );
+  if (back.size === 0 && tagIds.length === kept.tagIds.length) return kept;
+  return {
+    ...kept,
+    counterparty: back.has("counterparty") ? bank.counterparty : kept.counterparty,
+    description: back.has("description") ? bank.description : kept.description,
+    note: back.has("note") ? null : kept.note,
+    oneOff: back.has("oneOff") ? false : kept.oneOff,
+    split: back.has("split") ? null : kept.split,
+    tagIds,
+    manualFields: (kept.manualFields ?? []).filter(
+      (f) => !back.has(f as CarriedField) || !isText(f as CarriedField),
+    ),
   };
 }
 

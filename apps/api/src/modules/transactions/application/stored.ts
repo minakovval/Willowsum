@@ -86,7 +86,32 @@ export interface StoredTransaction {
   readonly superseded?: boolean | undefined;
   /** FIN-03@accounts FR 44: the person's amount and date the bank's completed row differs from. Written on insert only; an update keeps it. */
   readonly edited?: { readonly amount: Money | null; readonly date: string | null } | undefined;
+  /** FIN-03@poc FR 24 (0033_merge_carried.sql). Read only when there is one; absent in a write — kept as stored. */
+  readonly mergeCarried?: MergeCarried | null | undefined;
 }
+
+/** FIN-03@poc FR 24: what «Об'єднати» took from an «Очікує» row to the «Проведена» one `into`, and what it replaced. */
+export interface MergeCarried {
+  readonly into: string;
+  readonly fields: readonly ("counterparty" | "description" | "note" | "oneOff" | "split")[];
+  readonly tagIds: readonly string[];
+  /** The fields `into` had marked as changed by hand before the merge (`manualFields`). */
+  readonly byHand: readonly string[];
+  /** The bank's own texts the carried ones replaced. */
+  readonly counterparty: string | null;
+  readonly description: string | null;
+  /** The bank's texts of the completed row `into` has moved to (FIN-03@accounts FR 44): these are its own, not those above. */
+  readonly completed?:
+    { readonly counterparty: string | null; readonly description: string | null } | undefined;
+}
+
+/** The record of `t` when the row it is merged into, `from`, gives its place to `to` (FIN-03@accounts FR 44) or back. */
+export const movedCarried = (
+  t: StoredTransaction,
+  from: string,
+  to: string,
+  completed?: MergeCarried["completed"],
+) => (t.mergeCarried?.into === from ? { mergeCarried: { ...t.mergeCarried, into: to, completed } } : {});
 
 /** IMP-04@main-flows FR 6: an imported transaction from the user's table alone — a statement row is merged into it. */
 export const isTableOnly = (t: Pick<StoredTransaction, "source" | "sheetFingerprint" | "statementSource">) =>

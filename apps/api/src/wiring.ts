@@ -40,7 +40,6 @@ import {
   createHistoryDerivationCleanup,
   createSpaceLearningSource,
   createCategoryBulkActions,
-  createCategorySetByPerson,
   createImportCategoryCarry,
   createRefundCategories,
   createTransactionCategoryRead,
@@ -160,12 +159,13 @@ import { randomUUID } from "node:crypto";
 
 /**
  * FIN-03@PoC FR 24: module transactions' port `enteredElsewhere` — what a person entered on a transaction that other
- * modules keep: its category set by hand (categorization) and the charge it settles (recurring).
+ * modules keep and «Об'єднати» cannot carry: the charge it settles (recurring), its refund pair (transfer-matching).
  */
 export function personEntriesElsewhere(databases: Pick<ModuleDatabases, "for">): EnteredElsewhere {
+  const { inPair } = createRefundPairLookup(databases.for("transfer-matching"));
   return {
-    category: createCategorySetByPerson(databases.for("categorization")),
     charge: createSettledCharges(databases.for("recurring")),
+    refundPair: async (householdId, id) => (await inPair(householdId, [id])).has(id),
   };
 }
 

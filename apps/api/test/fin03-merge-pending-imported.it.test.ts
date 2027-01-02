@@ -10,7 +10,8 @@ import { testParts, testServer, WEB } from "./test-server.ts";
 /**
  * FIN-03@poc FR 24, FR 11; FIN-03@main-flows FR 4: two bank transactions of one operation, «Очікує» and «Проведена»,
  * merged by «Об'єднати» from either side — the posted one stays, the operation counts once, «Роз'єднати» gives both
- * back; a pending one holding a person's entry is refused as before, so no entry is lost silently. Real API on a real
+ * back; a pending one holding an entry that cannot go over is refused from either side, so none is lost silently (what
+ * goes over: fin03-merge-pending-carry.it.test.ts). Real API on a real
  * PostgreSQL; every name and amount is synthetic; the clock is fixed.
  */
 const NOW = Date.parse("2026-10-17T10:00:00Z");
@@ -189,7 +190,7 @@ describe("FIN-03@poc FR 24: «Об'єднати» of the bank's «Очікує»
   });
 });
 
-describe("FIN-03@poc FR 24: a pending one holding what a person entered is refused as before", () => {
+describe("FIN-03@poc FR 24: a pending one holding an entry that cannot go over is refused from either side", () => {
   const url = (p: Pair) => `/v1/transactions/${p.pending}`;
   const category = async (p: Pair, name: string) =>
     (await ok(p, "GET", "/v1/categories")).groups
@@ -197,31 +198,29 @@ describe("FIN-03@poc FR 24: a pending one holding what a person entered is refus
       .find((c: { name: string }) => c.name === name).id as string;
 
   const entered: [string, (p: Pair) => Promise<unknown>, string?][] = [
-    ["counterparty", (p) => ok(p, "PATCH", url(p), { counterparty: "Синтетична назва" })],
-    ["description", (p) => ok(p, "PATCH", url(p), { description: "синтетичний опис" })],
     ["date", (p) => ok(p, "PATCH", url(p), { date: "2026-10-09" })],
     ["amount", (p) => ok(p, "PATCH", url(p), { amount: { amount: "-30.00", currency: "EUR" } }), "-31.00"],
-    ["note", (p) => ok(p, "PATCH", `${url(p)}/attributes`, { note: "синтетична нотатка" })],
-    ["tags", (p) => ok(p, "PATCH", `${url(p)}/attributes`, { tags: ["синтетичний-тег"] })],
-    ["one-off mark", (p) => ok(p, "PUT", `${url(p)}/one-off`, { oneOff: true })],
     [
-      "category set by hand",
-      async (p) => ok(p, "PUT", `${url(p)}/category`, { categoryId: await category(p, "Кафе і ресторани") }),
+      "«Це переказ»",
+      (p) =>
+        db.owner.query(`UPDATE transactions.transactions SET one_sided = 'marked' WHERE id = $1`, [
+          p.pending,
+        ]),
     ],
     [
-      "split",
-      async (p) =>
-        ok(p, "POST", `${url(p)}/split`, {
-          mode: "categories",
-          parts: [
-            { categoryId: await category(p, "Кафе і ресторани"), amount: "-10.00" },
-            { categoryId: await category(p, "Продукти"), amount: "-20.00" },
-          ],
-        }),
+      "«Це не переказ»",
+      (p) =>
+        db.owner.query(`UPDATE transactions.transactions SET one_sided = 'dismissed' WHERE id = $1`, [
+          p.pending,
+        ]),
     ],
     [
-      "confirmation of «До розбору»",
-      async (p) => ok(p, "POST", `${url(p)}/review/confirm`, { version: (await get(p, "pending")).version }),
+      "confirmed «повернення» pair",
+      (p) =>
+        db.owner.query(
+          `INSERT INTO transfer_matching.refund_pairs (household_id, refund_id, purchase_id) VALUES ($1, $2, $3)`,
+          [p.householdId, randomUUID(), p.pending],
+        ),
     ],
     [
       "duplicate merged into it",
@@ -245,15 +244,42 @@ describe("FIN-03@poc FR 24: a pending one holding what a person entered is refus
     ],
   ];
 
-  it.each(entered)("%s — 400 `transactionId: pending`, nothing written", async (_name, enter, amount) => {
-    const pair = await twoOfBank(amount);
-    await enter(pair);
-    const before = await stored(pair);
-    const res = await merge(pair, "pending");
+  describe.each(SIDES)("called on the %s one", (side) => {
+    it.each(entered)("%s — 400 on the pending one's field, nothing written", async (name, enter, amount) => {
+      const pair = await twoOfBank(amount);
+      await enter(pair);
+      const before = await stored(pair);
+      const res = await merge(pair, side);
+      expect(res.statusCode, res.body).toBe(400);
+      // Others merged into the duplicate have had their own refusal before FR 24 was built.
+      const nested = side === "posted" && name === "duplicate merged into it";
+      expect(res.json().errors).toEqual([
+        expect.objectContaining({
+          path: side === "pending" ? "transactionId" : "duplicateId",
+          issue: nested ? "has_duplicates" : "pending",
+        }),
+      ]);
+      expect(await stored(pair)).toEqual(before);
+      expect(await balance(pair)).toBe("-30");
+    });
+  });
+
+  it("the pending one named in capital letters is the same transaction — still refused", async () => {
+    const pair = await twoOfBank();
+    await db.owner.query(
+      `INSERT INTO transfer_matching.refund_pairs (household_id, refund_id, purchase_id) VALUES ($1, $2, $3)`,
+      [pair.householdId, randomUUID(), pair.pending],
+    );
+    const res = await merge({ ...pair, pending: pair.pending.toUpperCase() }, "posted");
     expect(res.statusCode, res.body).toBe(400);
-    expect(res.json().errors).toEqual([expect.objectContaining({ path: "transactionId", issue: "pending" })]);
-    expect(await stored(pair)).toEqual(before);
-    expect(await balance(pair)).toBe("-30");
+  });
+
+  it("the confirmation of «До розбору» does not refuse; the posted one stays in the queue", async () => {
+    const pair = await twoOfBank();
+    const { version } = await get(pair, "pending");
+    await ok(pair, "POST", `${url(pair)}/review/confirm`, { version });
+    expect((await merge(pair, "pending")).statusCode).toBe(200);
+    expect(await get(pair, "posted")).toMatchObject({ review: "queued" });
   });
 
   it("a category no person set (the dictionary's) does not refuse", async () => {
