@@ -23,6 +23,7 @@ import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/mo
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
   createImportParsePorts,
+  createImportSessionsApplyRecovery,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
@@ -53,6 +54,10 @@ let app: ReturnType<typeof buildServer>;
 let directory: ReturnType<typeof createAccountDirectory>;
 /** The next apply's process ends after its rows are committed, before the finish. */
 let crashAfterWrite = false;
+/** The journal has not taken the rows while the apply runs: its balance is left to the worker's step (#2687). */
+let journalLate = false;
+/** The scheduler's daily recovery, an hour later, as src/wiring.ts gives it. */
+let recover: (space: Space) => Promise<unknown>;
 let workerPorts: () => Parameters<typeof createImportSessionsWorkerQueue>;
 
 interface Space {
@@ -267,7 +272,32 @@ beforeAll(async () => {
       newId: randomUUID,
     },
     { accounts: createAccountStatements(db.databases.for("accounts"), accountsServices), newId: randomUUID },
+    {
+      accounts: {
+        ...createFileAccountCreation(db.databases.for("accounts"), accountsServices),
+        ...createImportedAccountRollback(db.databases.for("accounts"), accountsServices),
+      },
+      now: clock.now,
+      newId: randomUUID,
+    },
   ];
+  const fileAccounts = createFileAccountCreation(db.databases.for("accounts"), accountsServices);
+  recover = (space) =>
+    createImportSessionsApplyRecovery({
+      db: db.databases.for("import-sessions"),
+      transactions: transactionsPort(),
+      cleanup: {
+        accounts: {
+          ...createFileAccountCreation(db.databases.for("accounts"), accountsServices),
+          ...createImportedAccountRollback(db.databases.for("accounts"), accountsServices),
+        },
+        categories: { remove: () => Promise.reject(new Error("no category is made here")) },
+      },
+      audit,
+      households: async () => [space.householdId],
+      now: () => clock.now() + 3_600_000,
+      newId: randomUUID,
+    }).run();
   app = testServer(db, {
     accounts: accountsServices,
     transactions: parts.transactions({ accounts: directory }),
@@ -286,7 +316,11 @@ beforeAll(async () => {
       apply: {
         newEngine,
         transactions: crashing(transactionsPort()),
-        accounts: createFileAccountCreation(db.databases.for("accounts"), accountsServices),
+        accounts: {
+          ...fileAccounts,
+          setOpeningBalance: async (...args) =>
+            journalLate ? { kind: "postings-pending" } : fileAccounts.setOpeningBalance(...args),
+        },
         cleanup: {
           accounts: {
             ...createFileAccountCreation(db.databases.for("accounts"), accountsServices),
@@ -322,7 +356,10 @@ const nothing = async () => {};
 
 describe("IMP-17@engine FR 6: an apply of a new account's statement whose process ended after the rows, finished later", () => {
   /** `meanwhile` in the account it made, then «Застосувати» again. */
-  async function finishedAfter(meanwhile: (space: Space) => Promise<void>) {
+  async function finishedAfter(
+    meanwhile: (space: Space) => Promise<void>,
+    finish: (space: Space, batchId: string) => Promise<unknown> = apply,
+  ) {
     const space = await newSpace();
     let before = "";
     await madeFrom(space, async (batchId) => {
@@ -334,7 +371,8 @@ describe("IMP-17@engine FR 6: an apply of a new account's statement whose proces
       await meanwhile(space);
       await work(space);
       before = await balance(space);
-      await apply(space, batchId);
+      await finish(space, batchId);
+      await work(space);
     });
     return { before, after: await balance(space) };
   }
@@ -363,6 +401,35 @@ describe("IMP-17@engine FR 6: an apply of a new account's statement whose proces
       expect(typed.statusCode, typed.body).toBe(200);
     });
     expect(after).toBe("500.00");
+  });
+
+  const typed = (amount: string) => async (space: Space) => {
+    const res = await call(space, "POST", `/v1/accounts/${space.eur}/opening-balance`, {
+      balance: { amount, currency: "EUR" },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+  };
+  const recovered = async (space: Space) => {
+    await recover(space);
+  };
+
+  it.each([
+    ["«Застосувати» again", apply],
+    ["the daily recovery", recovered],
+  ])(
+    "IMP-17@engine FR 6: keeps a typed balance that equals the sum of the operations — %s",
+    async (_name, finish) => {
+      expect((await finishedAfter(typed("-90.00"), finish)).after).toBe("-90.00");
+    },
+  );
+
+  it("IMP-17@engine FR 6: the daily recovery gives 880,00 to an account nobody touched", async () => {
+    expect((await finishedAfter(nothing, recovered)).after).toBe("880.00");
+  });
+
+  it("IMP-17@engine FR 6: the daily recovery never takes the person's operation into the opening balance", async () => {
+    const { before, after } = await finishedAfter(added("2026-04-10"), recovered);
+    expect(after).toBe(before);
   });
 });
 
@@ -426,4 +493,16 @@ describe("IMP-08@main-flows FR 13, IMP-17@engine FR 6: an apply of a new account
       expect(await stoppedThenApplied(added(date))).toBe("-100.00");
     },
   );
+
+  it.each([
+    ["gives 880,00 to an account nobody touched", nothing, "880.00"],
+    ["never takes the person's operation into the opening balance", added("2026-04-10"), "-100.00"],
+  ])("IMP-17@engine FR 6: a balance left to the worker's step %s", async (_name, meanwhile, shown) => {
+    journalLate = true;
+    try {
+      expect(await stoppedThenApplied(meanwhile)).toBe(shown);
+    } finally {
+      journalLate = false;
+    }
+  });
 });

@@ -1245,7 +1245,9 @@ function overBatchAlone(
     // As of the beginning of time: the batch's own operations only. Read before the balance, so one said since differs.
     const now = await snapshot({ batchId, accountId, currency, asOf: new Date(0) });
     const was = await read(accountId, currency);
-    return now && was.kind === "read" ? { now, said: later && was.amount !== null } : null;
+    return now && was.kind === "read"
+      ? { now, said: later && (was.amount !== null || now.said === true) }
+      : null;
   };
   return {
     setOpeningBalance: async (b) => {

@@ -368,14 +368,14 @@ export interface FileAccountCreation {
       | "changed-since";
   }>;
   /**
-   * What has been said about the currency's balance (a mark: ids and a flag) and the space's «today»; null — no such
-   * account or currency in the space. Read only.
+   * What has been said about the currency's balance (a mark: ids and a flag), whether anything has (`said`) and the
+   * space's «today»; null — no such account or currency in the space. Read only.
    */
   balanceState?(
     householdId: string,
     accountId: string,
     currency: string,
-  ): Promise<{ readonly state: string; readonly day: string } | null>;
+  ): Promise<{ readonly state: string; readonly said?: boolean; readonly day: string } | null>;
 }
 
 /** The country of a bank a file names: the file does not say, and the space's accounts are Ukrainian (ACC-06). */
