@@ -410,6 +410,11 @@ export const PROBLEMS = {
    */
   IMPORT_APPLY_UNSUPPORTED: { status: 409, title: "The batch needs a step the apply does not take yet" },
   /**
+   * IMP-08 FR 13: the person stopped the running write. None of the batch's transactions was added; it can be applied
+   * again.
+   */
+  IMPORT_APPLY_STOPPED: { status: 409, title: "The import was stopped" },
+  /**
    * IMP-04@import FR 8, IMP-16@import FR 1: «Скасувати» more than 30 days after the batch was applied — «Строк відкату
    * минув»; its transactions can only be hidden one by one. Nothing was changed.
    */

@@ -214,6 +214,7 @@ import {
   workerQueues,
   readingEngineFlag,
   createCardAccounts,
+  personEntriesElsewhere,
 } from "./wiring.ts";
 
 const rules = JSON.parse(
@@ -827,6 +828,8 @@ const server = buildServer({
               duplicates: createDuplicateCheck(),
               // IMP-01@engine FR 3: off, as the import's (below) — «Роз'єднати» reads the same switch.
               pendingOutsideBalance: () => Promise.resolve(false),
+              // FIN-03 FR 24: «Об'єднати» never hides an «Очікує» one that settles a charge or is in a refund pair.
+              enteredElsewhere: personEntriesElsewhere(databases),
               // BUD-12 FR 7: «Підтвердити» on a card whose category was changed elsewhere is refused.
               categoryOf: createTransactionCategories(databases.for("categorization")),
               // FIN-03 FR 22 «Категорії»: the list «Транзакції» by category («Показати транзакції», BUD-01 AC 20).

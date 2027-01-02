@@ -437,6 +437,47 @@ describe("BUD-03@poc: GET /v1/budget/periods/{period}/spendable", () => {
     expect(f.spent).toEqual({ total: eur("2300"), limited: eur("590"), outsidePlan: eur("1710") });
   });
 
+  it("BUD-03@poc AC14, FR 8: a payment without a category is subtracted beside the mandatory rest until its category is chosen; then once — an overdue charge too", async () => {
+    const space = await newSpace();
+    const groceries = await category(space, "Продукти"); // mandatory by default
+    await createBudget(space, {
+      incomePlan: eur("6000"),
+      limits: [{ categoryId: groceries, amount: eur("70") }],
+    });
+    // Due on 5 November, unpaid on the 12th: its date is before the day the category is chosen.
+    const id = await payment(space, { amount: eur("74.00"), anchorDate: "2026-11-05" });
+    const read = async () => {
+      const res = await call(space, "GET", "/v1/budget/periods/2026-11/spendable");
+      expect(res.statusCode, res.body).toBe(200);
+      return res.json().figures as {
+        amount: unknown;
+        regularPayments: { items: Record<string, unknown>[]; total: unknown };
+        mandatory: { total: unknown };
+      };
+    };
+    const before = await read();
+    expect(before.regularPayments.items).toMatchObject([{ paymentId: id, categoryId: null }]);
+    expect(before.regularPayments.total).toEqual(eur("74"));
+    expect(before.mandatory.total).toEqual(eur("70"));
+    expect(before.amount).toEqual(eur("5856"));
+
+    // The choice is the existing «Змінити платіж» with the category alone; a viewer is refused.
+    const url = `/v1/recurring/payments/${id}`;
+    const body = { categoryId: groceries, version: 1 };
+    expect((await call(space, "PATCH", url, body, { role: "viewer" })).statusCode).toBe(403);
+    expect((await call(await newSpace(), "PATCH", url, body)).statusCode).toBe(404);
+    const patched = await call(space, "PATCH", url, body);
+    expect(patched.statusCode, patched.body).toBe(200);
+
+    const after = await read();
+    expect(after.regularPayments.items).toMatchObject([
+      { paymentId: id, categoryId: groceries, overdueDays: 7, amount: eur("74") },
+    ]);
+    expect(after.regularPayments.total).toEqual(eur("74"));
+    expect(after.mandatory.total).toEqual(eur("0"));
+    expect(after.amount).toEqual(eur("5926"));
+  });
+
   it("BUD-01@poc AC14 (the sum): «Діти» not mandatory with a limit of 620 € and 590 € spent — «обов'язкова» on takes the 30 € left off «Можна витратити»", async () => {
     const space = await newSpace();
     const acc = await current(space);

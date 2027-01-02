@@ -634,19 +634,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
             {isCard(s) ? null : balances}
             {choice.action === "create" && s.currencies.length > 1 ? (
               <>
-                <fieldset className="imp-acc-wallets">
-                  <legend className="ws-visually-hidden">
-                    {t("importAccounts.wallets.legend", { name })}
-                  </legend>
-                  <label className="imp-q-head">
-                    <input type="radio" name={`wallets-${id}`} checked readOnly />
-                    <span>{t("importAccounts.wallets.one")}</span>
-                  </label>
-                  <label className="imp-q-head">
-                    <input type="radio" name={`wallets-${id}`} checked={false} disabled readOnly />
-                    <span>{t("importAccounts.wallets.each")}</span>
-                  </label>
-                </fieldset>
+                <span className="imp-note">{t("importAccounts.wallets.one")}</span>
                 {creating ? (
                   <span className="imp-note">
                     {/* With the currency line in the row, the codes are not repeated here. */}

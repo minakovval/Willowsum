@@ -27,7 +27,7 @@ import { withManualEdit } from "./manual-fields.ts";
  * away, the worker if that fails): a failure anywhere before the commit leaves nothing in another module.
  */
 
-export type { NewStoredTransaction, StoredTransaction } from "./stored.ts";
+export type { MergeCarried, NewStoredTransaction, StoredTransaction } from "./stored.ts";
 
 /** IMP-03@PoC FR 25–27: a transaction as the obvious-pair rule reads it. An id outside the space is absent. */
 export interface ObviousFacts {
@@ -218,6 +218,22 @@ export interface TransactionsDeps extends HandOffDeps {
   readonly duplicates: DuplicateCheck | null;
   /** IMP-01@engine FR 3: whether a «в обробці» operation of the space is kept outside the balance; absent — no. */
   readonly pendingOutsideBalance?: (householdId: string) => Promise<boolean>;
+  /**
+   * FR 24: what other modules keep of a person's entries on a transaction, for «Об'єднати» of the bank's «Очікує» one;
+   * absent — not known, refused.
+   */
+  readonly enteredElsewhere?: EnteredElsewhere;
+}
+
+/**
+ * FIN-03@poc FR 24: a person's entries on a transaction that other modules keep and «Об'єднати» cannot carry; both are read
+ * before the merge's transaction opens.
+ */
+export interface EnteredElsewhere {
+  /** The regular payment's charge it settles. */
+  readonly charge: (householdId: string, transactionId: string) => Promise<boolean>;
+  /** It is a side of a confirmed «повернення» (or «холд → списання») pair. */
+  readonly refundPair: (householdId: string, transactionId: string) => Promise<boolean>;
 }
 
 /** One side of a possible duplicate as the search finds it (FIN-03 FR 12). */

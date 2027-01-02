@@ -960,6 +960,8 @@ export async function statementAdjustment(
 export interface StatementState {
   /** The date of the currency's latest operation or bank balance; null — none. */
   readonly latest: string | null;
+  /** The date of its latest balance alone (the bank's one kept for the card, the adjustment in effect); null — none. */
+  readonly balanceOn: string | null;
   readonly openedOn: string;
   /** A manual account's adjustment is permanent: a statement does not change it. */
   readonly locked: boolean;
@@ -977,14 +979,18 @@ export async function statementState(
   if (!account) return null;
   const subaccount = (await tx.subaccounts(householdId, account.id)).find((s) => s.currency === currency);
   if (!subaccount) return null;
-  const dates = [
-    await deps.ledger.latestOperationDate(householdId, subaccount.ledgerAccountId),
-    subaccount.statementBalanceOn ?? null,
-  ].flatMap((date) => (date === null ? [] : [date]));
+  const adjustment = await liveAdjustment(deps, householdId, subaccount);
+  const newest = (...dates: (string | null | undefined)[]) =>
+    dates
+      .flatMap((date) => (date ? [date] : []))
+      .sort()
+      .at(-1) ?? null;
+  const balanceOn = newest(subaccount.statementBalanceOn, adjustment?.date);
   return {
-    latest: dates.sort().at(-1) ?? null,
+    latest: newest(await deps.ledger.latestOperationDate(householdId, subaccount.ledgerAccountId), balanceOn),
+    balanceOn,
     openedOn: account.openedOn,
-    locked: permanent(account) && (await liveAdjustment(deps, householdId, subaccount)) !== null,
+    locked: permanent(account) && adjustment !== null,
   };
 }
 

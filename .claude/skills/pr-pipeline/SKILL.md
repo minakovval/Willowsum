@@ -5,7 +5,7 @@ description: Run one Willowsum PR from task to merge — author, reviews for a f
 
 # PR pipeline
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-31
+**Створено:** 2026-11-12 · **Оновлено:** 2027-01-01
 
 For the thread that leads a PR. Rules: AGENTS.md «Process». The thread runs on Opus and leads; Sonnet writes the code.
 
@@ -25,7 +25,7 @@ For the thread that leads a PR. Rules: AGENTS.md «Process». The thread runs on
    infrastructure, pipeline), agent rules and every S1.
    Check that no open PR changes the same files (`gh api repos/{owner}/{repo}/pulls/N/files`).
 2. **Author**: a `pr-author` agent (Sonnet; Opus for money, encryption, schema) with `implement-requirement`, in its own
-   worktree. The brief names the `SP:` line, the ID and slice, the files to read, the branch, the session URL for the trailers, and
+   worktree; for a screen also `screen-guide`, for a path of several steps `scenario-guide`, for texts people read `text-guide`, for sums, balances and the ledger `money-guide`. The brief names the `SP:` line, the ID and slice, the files to read, the branch, the session URL for the trailers, and
    `PR: #N` once it exists (token records are found by it). Do not repeat what the skill says. The PR opens as a draft.
 3. **Screen check** (owner, 2026-12-30), when the PR adds a screen, dialog or wizard step, or noticeably changes one: a
    fresh `screen-reviewer` agent (description «рецензія екрана PR N») gets only the screenshots, the kind of screen, what a

@@ -4,7 +4,9 @@
   min-inline-size: 0;
 }
 
-/* The breakdown opens under the heading, from the card's left edge (as on the board), not from the «›» button. */
+/* The breakdown opens under the heading, from the card's left edge (as on the board), not from the «›» button. Where
+   the card is in the right column (`.plan-span-4` of planning.css) it lines up with the right edge and opens to the
+   left, or it would run past the window. */
 .bud-spend-head {
   position: relative;
   display: grid;
@@ -12,6 +14,12 @@
 
 .bud-spend-head .ws-popover-host {
   position: static;
+}
+
+@media (min-width: 64rem) {
+  .bud-spend-head .ws-popover {
+    inset-inline: auto 0;
+  }
 }
 
 .bud-spend-head > div,
@@ -110,9 +118,34 @@
 .bud-spend-break {
   display: grid;
   gap: var(--ws-space-3);
-  inline-size: min(calc(var(--ws-space-6) * 14), 90vw);
-  max-block-size: 70vh;
+  /* The box clips what leaves it: the inner room keeps the focus rings and hit areas of its edge controls whole, and
+     the negative margin leaves the content where it was. */
+  margin: calc(-1 * var(--ws-space-2));
+  padding: var(--ws-space-2);
+  inline-size: calc(min(calc(var(--ws-space-6) * 14), 90vw) + 2 * var(--ws-space-2));
+  /* Down to the window's edge (`Popover`) less its own padding and border: a scroll of the page would close it. */
+  max-block-size: max(
+    calc(var(--ws-space-8) * 3),
+    min(
+      70vh,
+      calc(var(--ws-popover-room, 100vh) - 2 * (var(--ws-space-4) - var(--ws-space-2)) - var(--ws-space-1))
+    )
+  );
   overflow-y: auto;
+  /* A focused control is scrolled clear of the pinned heading and total. */
+  scroll-padding-block: var(--ws-space-8) var(--ws-space-7);
+}
+
+/* The heading with «×» and the total stay in sight while the sources scroll (guide 9.7, 11.7). They reach over the
+   box's inner room, so nothing shows past them. */
+.bud-spend-break-head,
+.bud-spend-total {
+  position: sticky;
+  /* Over the fields that scroll under them (a select and its chevron take local 1 and 2). */
+  z-index: var(--ws-layer-local-3);
+  margin: 0 calc(-1 * var(--ws-space-2));
+  padding: var(--ws-space-2);
+  background: var(--ws-surface-200);
 }
 
 .bud-spend-break-head {
@@ -120,6 +153,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--ws-space-2);
+  inset-block-start: calc(-1 * var(--ws-space-2));
+  margin-block-start: calc(-1 * var(--ws-space-2));
 }
 
 .bud-spend-source {
@@ -183,16 +218,46 @@
   display: flex;
   justify-content: space-between;
   gap: var(--ws-space-2);
-  margin: 0;
+  inset-block-end: calc(-1 * var(--ws-space-2));
+  margin-block-end: calc(-1 * var(--ws-space-2));
+}
+
+/* The total draws the one line before itself (`ws-popover-footer`). */
+.bud-spend-source:has(+ .bud-spend-total) {
+  border-block-end: 0;
 }
 
 /* Design v2 (DS-01 density): equal rows are not ruled off, only the total is; the total ends where the amounts do, not
    under the «›» button of the sources. */
-/* The last source keeps its line: it is the one before the total. */
 [data-design="v2"] :is(.bud-spend-mini > div, .bud-spend-source:has(+ .bud-spend-source)) {
   border-block-end: 0;
 }
 
 [data-design="v2"] .bud-spend-total {
-  padding-inline-end: calc(var(--ws-icon-button-size, var(--ws-space-6)) + var(--ws-space-2));
+  padding-inline-end: calc(var(--ws-icon-button-size, var(--ws-space-6)) + 2 * var(--ws-space-2));
+}
+
+/* BUD-03@poc AC14: the choice of a category for a payment without one, inside the warning of the breakdown. */
+.bud-spend-nocat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ws-space-2);
+  inline-size: 100%;
+  margin-block-start: var(--ws-space-2);
+}
+
+/* The field keeps one width whatever is chosen; the button keeps its own. */
+.bud-spend-nocat > .ws-button {
+  justify-self: start;
+}
+
+.bud-spend-nocat-hint {
+  margin: var(--ws-space-2) 0 0;
+}
+
+/* The message of a saved category stands at the left, clear of the breakdown at the right: its «Відмінити» stays in
+   reach while the breakdown is open, and does not move when it closes. */
+:root:has(.bud-spend[data-saved]) .ws-toast-stack {
+  inset-inline: var(--ws-space-6) auto;
+  align-items: flex-start;
 }

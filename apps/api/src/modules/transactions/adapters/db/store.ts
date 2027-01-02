@@ -5,6 +5,7 @@ import { defineList, type AmountGroup } from "../../../../platform/lists/list-en
 import { z } from "zod";
 import {
   manualFieldList,
+  type MergeCarried,
   type StoredTransaction,
   type TransactionHandOff,
   type TransactionsTx,
@@ -101,6 +102,8 @@ interface Row {
   edited_currency?: string | null;
   edited_date?: string | null;
   statement_ref?: boolean;
+  /** FIN-03@poc FR 24 (0033_merge_carried.sql). */
+  merge_carried?: MergeCarried | null;
 }
 
 interface TransferRow {
@@ -153,7 +156,7 @@ const COLUMNS =
   tag_ids::text[] AS tag_ids, one_off, review, version, created_at, bank_fee::text AS bank_fee,
   bank_fee_currency, one_sided, one_sided_evidence, bank_status, bank_description, manual_fields::text[] AS manual_fields,
   sheet_fingerprint, superseded_by_bank, edited_amount::text AS edited_amount, edited_currency,
-  edited_date::text AS edited_date,
+  edited_date::text AS edited_date, merge_carried,
   (bank_reference IS NOT NULL OR EXISTS (SELECT 1 FROM transactions twin
                                           WHERE twin.household_id = transactions.household_id
                                             AND twin.merged_into = transactions.id
@@ -292,6 +295,7 @@ function stored(r: Row, parts: readonly PartRow[], transfer: TransferLink | null
         : { state: r.one_sided, evidence: r.one_sided_evidence ?? [] },
     // IMP-01 FR 16: only an imported row the bank marked has one.
     ...(r.bank_status ? { bankStatus: r.bank_status, bankDescription: r.bank_description ?? null } : {}),
+    ...(r.merge_carried ? { mergeCarried: r.merge_carried } : {}),
     // NFR-05@import FR 7: the fields a person changed on an imported row; only when there are any.
     ...(r.manual_fields && r.manual_fields.length > 0
       ? { manualFields: manualFieldList(r.manual_fields) }
@@ -480,6 +484,7 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
                 merchant_key = CASE WHEN counterparty IS DISTINCT FROM $8 THEN NULL ELSE merchant_key END,
                 merchant_source = CASE WHEN counterparty IS DISTINCT FROM $8 THEN NULL ELSE merchant_source END,
                 superseded_by_bank = coalesce($28::boolean, superseded_by_bank),
+                merge_carried = CASE WHEN $29::boolean THEN $30::jsonb ELSE merge_carried END,
                 -- FIN-03@accounts FR 44 (0029): the first correction of a row stored without the bank's amount keeps it
                 -- (the right-hand sides read the row as it was; one corrected before 0029 is not known and stays null).
                 bank_amount = CASE WHEN bank_amount IS NULL AND source = 'imported' AND (amount <> $5 OR currency <> $6)
@@ -521,6 +526,9 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
           t.sheetFingerprint !== undefined,
           t.sheetFingerprint ?? null,
           t.superseded ?? null,
+          // FIN-03@poc FR 24: a write that names the record sets (or clears) it; one that leaves it out keeps it.
+          t.mergeCarried !== undefined,
+          t.mergeCarried ? JSON.stringify(t.mergeCarried) : null,
         ],
       );
       return row!;

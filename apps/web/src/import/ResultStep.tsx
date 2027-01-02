@@ -12,17 +12,18 @@ import {
   WizardBarFrame,
 } from "@willowsum/ui";
 import type { IconName, StepperStep } from "@willowsum/ui";
-import { importPath, transactionPath, TRANSACTIONS } from "../routing/routes.ts";
+import { importPath, TRANSACTIONS } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { LeaveOutErrors } from "./leaveOut.tsx";
 import { canRollback, plural, tilesOf, whenText, type RefusedRow } from "./resultModel.ts";
 import type { BatchResult, RollbackMode, RolledBack } from "./resultApi.ts";
 import { RollbackDialog, codeOf } from "./RollbackDialog.tsx";
+import { KeptTransactions } from "./KeptTransactions.tsx";
 import { DoneSummary, ITEM_TITLE_KEY, nextPath, pairCountText } from "./DoneSummary.tsx";
 import { isOpenable, openItems, pairFigures } from "./doneModel.ts";
 import { useDone } from "./useDone.ts";
 import { useErrorFiles, type ErrorFiles as ErrorFilesState } from "./useErrorFiles.ts";
-import { useResultStep, useRollbackCounts, type ResultView } from "./useResultStep.ts";
+import { useResultStep, useRollbackCounts, type ResultView, type StopState } from "./useResultStep.ts";
 import { blockerOf, type Blocker, type Refusal } from "./readiness.ts";
 import { stepHref, useWizardRow } from "./useStepRow.ts";
 import type { Failure } from "./useReviewStep.ts";
@@ -78,8 +79,21 @@ export function ResultStep({ batchId }: { batchId: string }) {
   const { t } = useI18n();
   const step = useResultStep(batchId);
   const { view } = step;
+  const root = useRef<HTMLDivElement>(null);
+  // IMP-08@main-flows FR 13: «Зупинити» goes with the view of the write; the focus goes to the heading that follows.
+  const pressedStop = useRef(false);
+  useEffect(() => {
+    if (!pressedStop.current || view.kind === "applying" || view.kind === "loading") return;
+    const heading = root.current?.querySelector<HTMLElement>("h2");
+    if (!heading) return;
+    pressedStop.current = false;
+    heading.tabIndex = -1;
+    heading.focus();
+  }, [view]);
 
-  const { row, steps } = useWizardRow(t, batchId, "result");
+  // A stopped write is over: the import is back on «Перевірка».
+  const at = view.kind === "stopped" ? "review" : "result";
+  const { row, steps } = useWizardRow(t, batchId, at);
   const head = (
     <Stepper
       size="page"
@@ -87,13 +101,13 @@ export function ResultStep({ batchId }: { batchId: string }) {
       label={t("import.steps.label")}
       onSelect={(i) => {
         const r = row[i];
-        if (r && r.id !== "result") window.location.assign(stepHref(batchId, r.id));
+        if (r && r.id !== at) window.location.assign(stepHref(batchId, r.id));
       }}
     />
   );
   const title = (text: string) => <h2 className="imp-review-title">{text}</h2>;
   const shell = (children: ReactNode, busy = false) => (
-    <div className="imp imp-result" {...(busy ? { "aria-busy": true } : {})}>
+    <div ref={root} className="imp imp-result" {...(busy ? { "aria-busy": true } : {})}>
       {head}
       {children}
     </div>
@@ -113,16 +127,34 @@ export function ResultStep({ batchId }: { batchId: string }) {
     case "applying":
       return shell(
         <>
-          {title(t("importResult.applying.title"))}
-          <Applying view={view} writing={step.writing} onResume={step.apply} />
+          {title(
+            t(
+              step.stopState === "stopping"
+                ? "importResult.applying.stopping"
+                : "importResult.applying.title",
+            ),
+          )}
+          <Applying
+            view={view}
+            writing={step.writing}
+            onResume={step.apply}
+            stopState={step.stopState}
+            onStop={() => {
+              pressedStop.current = true;
+              void step.stop();
+            }}
+          />
         </>,
         !step.writing.stalled,
       );
     case "ready":
+    case "stopped":
       return shell(
         <>
-          {title(t("importResult.ready.title"))}
-          <p className="imp-intro">{t("importResult.ready.text")}</p>
+          {title(t(view.kind === "ready" ? "importResult.ready.title" : "importResult.stopped.title"))}
+          <p className="imp-intro">
+            {t(view.kind === "ready" ? "importResult.ready.text" : "importResult.stopped.text")}
+          </p>
           <WizardBarFrame>
             <Button label={t("importResult.toReview")} href={hrefFor(importPath(batchId, "review"))} />
             <div className="ws-wizard-bar-actions">
@@ -207,10 +239,14 @@ function Applying({
   view,
   writing,
   onResume,
+  stopState,
+  onStop,
 }: {
   view: Extract<ResultView, { kind: "applying" }>;
   writing: ReturnType<typeof useResultStep>["writing"];
   onResume: () => void;
+  stopState: StopState;
+  onStop: () => void;
 }) {
   const { t, locale } = useI18n();
   const known = writing.progress && writing.progress.rows > 0 ? writing.progress : null;
@@ -220,6 +256,9 @@ function Applying({
     ? plural(t, locale, "importResult.applying.rows", known.rows, num(known.rows), { done: num(done) })
     : t("importResult.applying.progress");
   const finishing = known !== null && done === known.rows;
+  const stopping = stopState === "stopping";
+  // Nothing to stop before the request is sent; a stalled write keeps its own two buttons.
+  const stoppable = view.sent === true && !view.noStop && (!writing.stalled || stopState !== "idle");
   return (
     <>
       <Progress
@@ -230,20 +269,35 @@ function Applying({
         announce={false}
       />
       <p role="status" className="imp-intro">
-        {writing.stalled
-          ? t("importResult.applying.stalled")
-          : [
-              finishing ? t("importResult.applying.finishing") : "",
-              view.sent ? t("importResult.applying.mayClose") : "",
-            ]
-              .filter(Boolean)
-              .join(" ")}
+        {stopping
+          ? t("importResult.applying.stoppingStay")
+          : writing.stalled
+            ? t("importResult.applying.stalled")
+            : [
+                finishing ? t("importResult.applying.finishing") : "",
+                view.sent ? t("importResult.applying.mayClose") : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
       </p>
-      {writing.stalled ? (
+      {stopState === "failed" ? (
+        <p className="imp-banner imp-banner-error" role="alert">
+          <Icon name="warning" size={16} />
+          <span>{t("importResult.applying.stopFailed")}</span>
+        </p>
+      ) : null}
+      {writing.stalled || stoppable ? (
         <WizardBarFrame>
-          <Button label={t("importResult.applying.refresh")} onClick={writing.checkAgain} />
+          {writing.stalled ? (
+            <Button label={t("importResult.applying.refresh")} onClick={writing.checkAgain} />
+          ) : null}
           <div className="ws-wizard-bar-actions">
-            <Button label={t("importResult.applying.resume")} variant="primary" onClick={onResume} />
+            {stoppable ? (
+              <Button label={t("importResult.applying.stop")} disabled={stopping} onClick={onStop} />
+            ) : null}
+            {writing.stalled ? (
+              <Button label={t("importResult.applying.resume")} variant="primary" onClick={onResume} />
+            ) : null}
           </div>
         </WizardBarFrame>
       ) : null}
@@ -519,7 +573,7 @@ function Done({
       ) : null}
 
       {gone ? (
-        <RolledBackNote rolledBack={shown} pending={pending} onRefresh={onRefresh} />
+        <RolledBackNote batchId={batchId} rolledBack={shown} pending={pending} onRefresh={onRefresh} />
       ) : (
         <>
           <DoneSummary result={result} done={done} errorFiles={errorFiles} />
@@ -745,23 +799,22 @@ function FollowLine({
 type Rollback = NonNullable<BatchResult["rollback"]> | RolledBack["rollback"];
 
 /**
- * After the rollback (IMP-04 FR 8, IMP-16 FR 3): its counts and the kept transactions — at most 200 listed, the rest as
- * «і ще N» (#683). While reversals are still written (`pending`, #674) — «Партія відкочується» with «Оновити».
+ * After the rollback (IMP-04 FR 8, IMP-16 FR 3): its counts on one line and the kept transactions as a table (#683).
+ * While reversals are still written (`pending`, #674) — «Партія відкочується» with «Оновити», and no table yet.
  */
 function RolledBackNote({
+  batchId,
   rolledBack,
   pending,
   onRefresh,
 }: {
+  batchId: string;
   rolledBack: Rollback | null;
   pending: number;
   onRefresh: () => void;
 }) {
   const { t, locale } = useI18n();
   const num = (n: number) => formatNumber(locale, String(n));
-  const more = rolledBack
-    ? (rolledBack.counts["kept"] ?? 0) + (rolledBack.counts["transfers"] ?? 0) - rolledBack.kept.length
-    : 0;
   const lines: [MessageKey, number][] = rolledBack
     ? [
         ["importResult.rolledBack.done", rolledBack.counts["rolledBack"] ?? 0],
@@ -773,49 +826,39 @@ function RolledBackNote({
   // Changed transactions and sides of transfers stay: the first line says not everything was cancelled.
   const stayed = (rolledBack?.counts["kept"] ?? 0) + (rolledBack?.counts["transfers"] ?? 0);
   return (
-    <section className="imp-result-follow" role="status">
-      {pending > 0 ? (
-        <div className="imp-result-line">
-          <Icon name="info" size={20} />
-          <span className="imp-result-text">
-            {t("importResult.rollingBack.text", { count: num(pending) })}
-          </span>
-          <Button label={t("importResult.rollingBack.refresh")} variant="secondary" onClick={onRefresh} />
-        </div>
-      ) : (
-        <div className="imp-result-line">
-          <Icon name="check" size={20} />
-          <span className="imp-result-text">
-            {t(stayed > 0 ? "importResult.rolledBack.partial" : "importResult.rolledBack.text")}
-          </span>
-        </div>
-      )}
-      {lines
-        // The first line is always shown; the others only when there is something to say.
-        .filter(([key, n], i) => i === 0 || (n > 0 && key !== "importResult.rolledBack.done"))
-        .map(([key, n]) => (
-          <div key={key} className="imp-result-line">
-            <span className="imp-result-text">{t(key, { count: num(n) })}</span>
-          </div>
-        ))}
-      {rolledBack && rolledBack.kept.length > 0 ? (
-        <div className="imp-result-kept">
-          <h3 className="imp-result-heading">{t("importResult.kept.title")}</h3>
-          <ul aria-label={t("importResult.kept.title")}>
-            {rolledBack.kept.map((id, i) => (
-              <li key={id} className="imp-result-line">
-                <a href={hrefFor(transactionPath(id))}>{t("importResult.kept.item", { n: num(i + 1) })}</a>
-              </li>
-            ))}
-          </ul>
-          {more > 0 ? (
-            <div className="imp-result-line">
-              <span className="imp-result-text">{t("importResult.kept.more", { count: num(more) })}</span>
+    <>
+      <section className="imp-result-follow" role="status">
+        {pending > 0 ? (
+          <div className="imp-result-line">
+            <Icon name="info" size={20} />
+            <div className="imp-result-text">
+              <p className="ws-measure">{t("importResult.rollingBack.text", { count: num(pending) })}</p>
             </div>
-          ) : null}
-        </div>
-      ) : null}
-    </section>
+            <Button label={t("importResult.rollingBack.refresh")} variant="secondary" onClick={onRefresh} />
+          </div>
+        ) : (
+          <div className="imp-result-line">
+            <Icon name="check" size={20} />
+            <div className="imp-result-text">
+              {/* Not everything cancelled: said first, then what happened to the cancelled ones. */}
+              {stayed > 0 ? <p className="ws-measure">{t("importResult.rolledBack.partial")}</p> : null}
+              <p className="ws-measure">{t("importResult.rolledBack.text")}</p>
+            </div>
+          </div>
+        )}
+        {rolledBack ? (
+          <ul className="imp-result-tally">
+            {lines
+              // The first count is always shown; the others only when there is something to say.
+              .filter(([, n], i) => i === 0 || n > 0)
+              .map(([key, n]) => (
+                <li key={key}>{t(key, { count: num(n) })}</li>
+              ))}
+          </ul>
+        ) : null}
+      </section>
+      {pending === 0 && stayed > 0 ? <KeptTransactions batchId={batchId} /> : null}
+    </>
   );
 }
 

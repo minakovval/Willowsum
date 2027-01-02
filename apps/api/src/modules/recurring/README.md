@@ -159,6 +159,8 @@ BUD-07@poc b2), решта (серверна частина): п. 7 (кален�
   `src/main.ts`): активні «Кредит» модуля accounts з платежем і ставкою модуля liabilities, платежі на них
   (`AccountInflows` модуля transactions) і борг — баланс гаманця у валюті платежу (`balanceAt` модуля ledger); порти
   liabilities, transactions і ledger типізовано формою. Без нього кредитів у календарі немає.
+- `createSettledCharges(db)` → `(householdId, transactionId)` → чи транзакцію зараховано за списання («Зарахувати за
+  <місяць>», п. 20); лише читання (FIN-03@poc п. 24, `personEntriesElsewhere` у `src/wiring.ts`).
 - `createRecurringCategoryUsage(db)` → `CategoryUsage` (`used(householdId, ids)` — категорії, що їх має регулярний
   платіж простору; `src/main.ts`, `createCategoriesServices({ usage })`; BUD-01 п. 12; `holds(householdId, categoryId)` →
   `{ recurringPayments }` — їх кількість для причини видалення, AC 23).

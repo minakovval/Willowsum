@@ -27,7 +27,7 @@ import { armApply } from "./applyIntent.ts";
 import { peekNewPairs, spendNewPairs } from "./newPairs.ts";
 import { DuplicatesCompare } from "./DuplicatesCompare.tsx";
 import { ReimportReview } from "./reimport/ReimportReview.tsx";
-import { rowsText } from "./model.ts";
+import { rowsText, willAddText } from "./model.ts";
 import { pluralForm } from "./engine/Gaps.tsx";
 import { CheckCard } from "./engine/CheckCard.tsx";
 import { FileRows, type FileReading } from "./engine/ReadRows.tsx";
@@ -45,6 +45,7 @@ import {
   type Question,
   type SignAction,
   reasonOf,
+  toBeWritten,
 } from "./questionsModel.ts";
 import type { DecisionInput } from "./reviewApi.ts";
 import { ErrorRows } from "./errorRows.tsx";
@@ -790,7 +791,16 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   const unchosen = questions.find((c) => c.kind === "checksum" && ofCard(c) && c.selected === null);
   const waiting = unchosen ? readings.get(unchosen.fileId) : undefined;
   const operations = typeof waiting === "object" ? waiting?.counts.operations : undefined;
-  const status = allClear
+  // IMP-08@main-flows FR 6: how much «Застосувати» will add — said only when it is available now.
+  const applies =
+    reason === null &&
+    open1.length === 0 &&
+    !doubt &&
+    looker === null &&
+    !step.deciding &&
+    step.posting.size === 0;
+  const add = applies ? toBeWritten(view.files, view.data) : null;
+  const usual = allClear
     ? t("importSkip.undoNote")
     : files === 1 && operations !== undefined
       ? t(`importCheck.footer.${pluralForm(locale, operations)}` as MessageKey, { count: num(operations) })
@@ -804,6 +814,11 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     (q) => q.kind === "checksum" && q.fileId === looker && q.selected === null,
   );
   // With one file to look at, the look takes the place of «Застосувати» in the bar until it is made.
+  const status = !add
+    ? usual
+    : allClear
+      ? `${willAddText(t, locale, add)} ${usual}`
+      : willAddText(t, locale, add);
   const lookPrimary = looker !== null && {
     label: t("importCheck.looked"),
     disabled: lookWaits || lookUnseen,

@@ -8,7 +8,7 @@ import {
   type PostingAccount,
 } from "../domain/index.ts";
 import { transactionAuditValues, type HandOffDeps, type TransactionHandOff } from "./hand-off.ts";
-import { isTableOnly, type NewStoredTransaction, type StoredTransaction } from "./stored.ts";
+import { isTableOnly, movedCarried, type NewStoredTransaction, type StoredTransaction } from "./stored.ts";
 import { CARRIED_TO_POSTED, manualFieldList, type ManualField } from "./manual-fields.ts";
 
 /**
@@ -251,7 +251,7 @@ export interface ImportPlanContext {
   creditCard(accountId: string): boolean;
   /**
    * Writes these rows now (each once by its key) and their links; the next file's plan sees them. `progress` is told how
-   * many of `rows` are handled (before each row and at the end); it must not throw. Nothing is committed yet.
+   * many of `rows` are handled (before each row and at the end); a throw gives up the write. Nothing is committed yet.
    */
   create(rows: readonly ImportedRowInput[], progress?: (handled: number) => void): Promise<ImportCreated>;
 }
@@ -984,6 +984,7 @@ export async function writeImport(
         if (!duplicate || duplicate.mergedInto !== replaced!.id) continue;
         const after = await tx.update(householdId, {
           ...duplicate,
+          ...movedCarried(duplicate, replaced!.id, row.id, { counterparty, description: bankDescription }),
           mergedInto: row.id,
           version: duplicate.version + 1,
         });

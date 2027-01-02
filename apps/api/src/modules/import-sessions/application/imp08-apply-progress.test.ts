@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { progressTracker, type ApplyProgress } from "./apply-progress.ts";
 
 /** IMP-08@main-flows FR 13: the counting and the throttle of the apply's «done of rows». The clock is the test's. */
-function tracked(rows: number, save?: (p: ApplyProgress) => Promise<void>) {
+function tracked(rows: number, save?: (p: ApplyProgress) => Promise<boolean | void>) {
   const saved: ApplyProgress[] = [];
   const failures: unknown[] = [];
   let at = 0;
@@ -99,5 +99,25 @@ describe("IMP-08@main-flows FR 13: the progress of a running apply", () => {
     await tracker.idle();
     expect(failures).toHaveLength(1);
     expect(saved).toEqual([10]);
+  });
+});
+
+describe("IMP-08@main-flows FR 13: a stop asked while the apply writes", () => {
+  it("IMP-08@main-flows FR 13: a save that answers «stop» is remembered", async () => {
+    let asked = false;
+    const { tracker, tick } = tracked(10, async () => asked);
+    tracker.start();
+    await tracker.idle();
+    expect(tracker.stopped()).toBe(false);
+    asked = true;
+    tick(1000);
+    tracker.file(10).planned(10);
+    await tracker.idle();
+    expect(tracker.stopped()).toBe(true);
+    asked = false;
+    tick(1000);
+    tracker.file(0).end();
+    await tracker.idle();
+    expect(tracker.stopped()).toBe(true);
   });
 });

@@ -25,8 +25,9 @@ export function DonePanel({
   columns,
   rows,
 }: {
-  link: string;
-  href: string;
+  /** Absent — the page already leads to the full list. */
+  link?: string;
+  href?: string;
   /** Absent — the rows are a page of more, and a search over a page would mislead. */
   search?: string;
   caption: string;
@@ -40,9 +41,11 @@ export function DonePanel({
   const found = wanted ? rows.filter((r) => r.text.toLocaleLowerCase(locale).includes(wanted)) : rows;
   return (
     <>
-      <p className="imp-note">
-        <Button label={link} variant="quiet" href={hrefFor(href)} />
-      </p>
+      {link && href ? (
+        <p className="imp-note">
+          <Button label={link} variant="quiet" href={hrefFor(href)} />
+        </p>
+      ) : null}
       {long && search ? (
         <Field
           label={search}

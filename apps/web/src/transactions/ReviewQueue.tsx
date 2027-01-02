@@ -369,12 +369,14 @@ export function ReviewQueue() {
           onRule={showRule}
           ruleText={ruleText}
           carriedRules={carriedRules}
-          onConfirmed={async (n, reports, { made, limit }) => {
+          onConfirmed={async (n, reports, { made, limit }, leftUncategorised) => {
             confirmed(n);
             // FR 6, AC12: «Відмінити» only while the API says `undo.available`, and not after its `undo.until`.
             const undoable = undoableReports(reports);
             const text = [
-              t("review.toast.group", { transactions: plural(t, locale, "bulk.tx", n) }),
+              leftUncategorised
+                ? t("review.toast.groupLeft", { transactions: plural(t, locale, "review.count", n) })
+                : t("review.toast.group", { transactions: plural(t, locale, "bulk.tx", n) }),
               ...(made ? [ruleText(made)] : limit ? [t("autoRule.limit")] : []),
             ].join(". ");
             const undoGroup = undoable
@@ -572,7 +574,12 @@ function GroupsView({
   /** The transactions without a merchant: no group, the cards one by one after the groups. */
   ungrouped: ReviewGroups["ungrouped"] | null;
   categories: Categories;
-  onConfirmed: (count: number, reports: BulkReport[], rule: RuleOutcome) => Promise<void>;
+  onConfirmed: (
+    count: number,
+    reports: BulkReport[],
+    rule: RuleOutcome,
+    leftUncategorised: boolean,
+  ) => Promise<void>;
   onRule: (made: MadeRule, track?: RuleTrack) => void;
   ruleText: (made: MadeRule) => string;
   carriedRules: CarriedRules;
@@ -678,7 +685,12 @@ function GroupItem({
   onToggle: () => void;
   truncated: boolean;
   categories: Categories;
-  onConfirmed: (count: number, reports: BulkReport[], rule: RuleOutcome) => Promise<void>;
+  onConfirmed: (
+    count: number,
+    reports: BulkReport[],
+    rule: RuleOutcome,
+    leftUncategorised: boolean,
+  ) => Promise<void>;
   onRule: (made: MadeRule) => void;
   onDecided: (transactionId: string, question: Question | null) => void;
   reloadCategories: () => Promise<void>;
@@ -698,7 +710,10 @@ function GroupItem({
   const name = group.merchant.name;
   const selected = group.count - kept.size;
 
-  /** FR 14 «Підтвердити» (`override` — the pencil's category, FR 16): the transactions of the group that are flagged. */
+  /**
+   * FR 14 «Підтвердити» or, for a group without a category, «Лишити без категорії» (`override` — the picked category,
+   * FR 16): the transactions of the group that are flagged.
+   */
   const confirm = async (override?: string) => {
     if (busy) return;
     setBusy(true);
@@ -750,7 +765,7 @@ function GroupItem({
       return;
     }
     const changed = confirmedAll.data.reduce((n, r) => n + r.changed, 0);
-    await onConfirmed(changed, [...setReports, ...confirmedAll.data], { made, limit });
+    await onConfirmed(changed, [...setReports, ...confirmedAll.data], { made, limit }, target === null);
     onDecided(ids[0]!, question);
     setBusy(false);
   };
@@ -808,17 +823,38 @@ function GroupItem({
         <span className="ws-tabular review-amount review-group-total">
           <Amount value={totalsText(locale, group.totals)} />
         </span>
-        <span className="review-group-confirm">
-          {truncated ? null : (
+        {truncated ? null : suggested === null ? (
+          // BUD-01@poc AC25: without a category there is no plain «Підтвердити»; the two choices take their own line.
+          <span className="review-group-choose">
+            <Button
+              // Rule 1.8: a button of a group says how many transactions it touches.
+              label={group.count > 1 ? t("review.leave.count", { count: selected }) : t("review.leave")}
+              disabled={selected === 0 || busy}
+              onClick={() => void confirm()}
+            />
+            <Button
+              label={group.count > 1 ? t("review.choose.count", { count: selected }) : t("review.choose")}
+              loading={busy}
+              disabled={selected === 0}
+              onClick={() => setEditing(true)}
+            />
+          </span>
+        ) : (
+          <span className="review-group-confirm">
             <Button
               label={t("review.group.confirm", { count: selected })}
               loading={busy}
               disabled={selected === 0}
               onClick={() => void confirm()}
             />
-          )}
-        </span>
+          </span>
+        )}
       </div>
+      {!open && !truncated && group.mixedCategories && category ? (
+        <p className="review-note review-group-note">
+          {t("review.group.mixed", { category: category.name })}
+        </p>
+      ) : null}
       {error && !open ? (
         <p className="review-error review-group-error" role="alert">
           {error}
@@ -1220,7 +1256,13 @@ function CardsView({
         account: card.account,
       };
       const text = [
-        t(previous !== undefined ? "review.toast.changed" : "review.toast.confirmed"),
+        t(
+          previous !== undefined
+            ? "review.toast.changed"
+            : categoryId === null
+              ? "review.toast.left"
+              : "review.toast.confirmed",
+        ),
         ...(rule ? [ruleText(rule)] : limit ? [t("autoRule.limit")] : []),
       ].join(". ");
       // One message, one undo (FR 20): the decision and the rule it made go back together.
@@ -1335,14 +1377,29 @@ function CardsView({
       ) : null}
       <div className="review-actions">
         <Button label={t("review.skip")} onClick={skip} />
-        <IconButton icon="edit" label={t("review.edit")} onClick={() => setEditing(true)} />
-        <Button
-          variant="primary"
-          icon="check"
-          label={t("review.confirm")}
-          loading={busy}
-          onClick={() => void confirm(card.categoryId)}
-        />
+        {card.categoryId === null ? (
+          // BUD-01@poc AC25: never confirmed silently — a category is picked, or it is left without one on purpose.
+          <>
+            <Button label={t("review.leave")} disabled={busy} onClick={() => void confirm(null)} />
+            <Button
+              variant="primary"
+              label={t("review.choose")}
+              loading={busy}
+              onClick={() => setEditing(true)}
+            />
+          </>
+        ) : (
+          <>
+            <IconButton icon="edit" label={t("review.edit")} onClick={() => setEditing(true)} />
+            <Button
+              variant="primary"
+              icon="check"
+              label={t("review.confirm")}
+              loading={busy}
+              onClick={() => void confirm(card.categoryId)}
+            />
+          </>
+        )}
       </div>
       {editing ? (
         <CategoryDialog

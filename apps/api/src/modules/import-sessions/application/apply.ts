@@ -37,6 +37,7 @@ import { maskText } from "./mask-text.ts";
 import {
   checkedResult,
   type ApplicationResult,
+  type FinishPlan,
   type SkippedRow,
   type SkippedTx,
   type StoredApplication,
@@ -112,12 +113,16 @@ import {
  * C. The result's counts in this module's transaction, and the audit entry (IMP-04 FR 10): the counts, the engine's
  *    versions and the recipes.
  *
+ * Before B commits, what C records beside the counts is kept with the result «in progress» (`FinishPlan`): the
+ * statements' balances, the balances for today, the system's answers and choices.
+ *
  * While B runs, the rows handled are saved as «done of rows» on the result «in progress» (`apply-progress.ts`,
  * IMP-08@main-flows FR 13), each save in this module's own short transaction; C replaces it with the counts.
  *
  * A crash after A leaves the result «in progress» (the batch read says `applying`): the next apply goes on from B under
  * the same attempt (B writes nothing twice), and the daily recovery (`recoverStuckApplications`) settles one nobody
- * retried. B refused (`ApplyRowsRefused`, `PlanTooLargeError`, a closed account, `ImportBusy`) — the attempt is given up (module transactions `settle`, under the accounts' import lock: a
+ * retried; both finish with the kept `FinishPlan`. B refused (`ApplyRowsRefused`, `PlanTooLargeError`, a closed account,
+ * `ImportBusy`, `ApplyStopped` asked by `stopApply`) — the attempt is given up (module transactions `settle`, under the accounts' import lock: a
  * write of the same attempt by a request that joined it finishes first and is kept), then the batch goes back to its
  * state and the result is removed, nothing written; a write of the given-up attempt that comes later is refused there
  * (`ImportWriteVoided` → 409, try again; #654).
@@ -218,6 +223,14 @@ export class ApplyPairsReturned extends Error {
   }
 }
 
+/** IMP-08@main-flows FR 13: the person stopped the write before it committed; nothing of the batch's rows is written. */
+export class ApplyStopped extends Error {
+  constructor() {
+    super("The apply was stopped by the person");
+    this.name = "ApplyStopped";
+  }
+}
+
 /** The ports the apply adds to the batch's transaction. */
 export interface ApplicationTx extends SkippedTx {
   application(batchId: string): Promise<StoredApplication | null>;
@@ -225,9 +238,17 @@ export interface ApplicationTx extends SkippedTx {
     application: StoredApplication & { readonly fromState: "parsed" | "needs-review" },
   ): Promise<void>;
   /** How far the write is: only the attempt's own row «in progress», so a late save changes nothing. */
-  saveProgress(batchId: string, attemptId: string, progress: ApplyProgress): Promise<void>;
+  saveProgress(batchId: string, attemptId: string, progress: ApplyProgress): Promise<boolean | void>;
+  /** Marks the batch's apply «in progress» to stop; `not-writing` — there is none and nothing changed. */
+  askStop(batchId: string): Promise<"asked" | "already" | "not-writing">;
+  /** Whether this attempt was asked to stop. */
+  stopAsked(batchId: string, attemptId: string): Promise<boolean>;
+  /** A new request to apply goes on with an attempt: a stop asked before it does not count. */
+  clearStop(batchId: string, attemptId: string): Promise<void>;
   /** IMP-17@engine: the rows of the running apply that the account's balance holds, kept for a retry. */
   saveInBalance(batchId: string, attemptId: string, rows: readonly string[]): Promise<void>;
+  /** What the finish records, kept before the rows commit: only the attempt's own row «in progress». */
+  saveFinish(batchId: string, attemptId: string, plan: FinishPlan): Promise<void>;
   /** Only the attempt's own row «in progress». */
   finishApplication(batchId: string, attemptId: string, result: ApplicationResult): Promise<void>;
   dropApplication(batchId: string, attemptId: string): Promise<void>;
@@ -260,6 +281,8 @@ export type ApplyBatchesTx = ReviewBatchesTx &
   };
 
 export interface ApplyPorts {
+  /** IMP-16@import FR 1: whether the caller may cancel the batch's import. Absent — they may. */
+  readonly mayStop?: (batch: Batch) => boolean;
   /** ENG-08@engine FR 16: whether the space is on the new engine, one answer per request; absent — off. */
   readonly engineOn?: () => Promise<boolean>;
   /** IMP-01@engine FR 3: the space's new engine — a «в обробці» row does not move the balance. Absent — off. */
@@ -1247,6 +1270,7 @@ const refusedWrite = (error: unknown) =>
   error instanceof ApplyUnsupported ||
   error instanceof ApplyRowsRefused ||
   error instanceof ApplyPairsReturned ||
+  error instanceof ApplyStopped ||
   error instanceof PlanTooLargeError ||
   error instanceof ImportWriteRefused ||
   error instanceof ImportBusy;
@@ -1404,6 +1428,36 @@ export async function withDescriptionMerchants<T extends { readonly rows: readon
   };
 }
 
+/**
+ * IMP-08@main-flows FR 13: asks the running write of a batch to stop. It only leaves a mark on the apply «in progress»:
+ * the write reads it between rows and once before it commits, then gives the attempt up. No write running, or the write
+ * committed already — nothing changes (`stopping: false`, or a mark the finished result drops).
+ */
+export async function stopApply(
+  deps: Deps,
+  run: ApplyPorts["run"],
+  actorId: string,
+  batchId: string,
+): Promise<Handed<{ readonly stopping: boolean }>> {
+  return run(async (tx) => {
+    if (!(await tx.findBatch(batchId))) throw new BatchNotFoundError();
+    const asked = await tx.askStop(batchId);
+    const handOffs: BatchHandOff[] = [];
+    if (asked === "asked") {
+      const handOff: BatchHandOff = {
+        entityId: batchId,
+        actorAccountId: actorId,
+        action: "update",
+        changeId: deps.newId(),
+        changes: [{ field: "apply.stop", before: null, after: "requested" }],
+      };
+      await tx.enqueueHandOff(handOff);
+      handOffs.push(handOff);
+    }
+    return { result: { stopping: asked !== "not-writing" }, handOffs };
+  });
+}
+
 export async function applyBatch(
   deps: Deps,
   ports: ApplyPorts,
@@ -1412,6 +1466,10 @@ export async function applyBatch(
 ): Promise<Handed<Applied>> {
   const found = await ports.run((tx) => check(tx, batchId, ports.engineOn));
   if (!("files" in found)) return { result: { application: found, first: false }, handOffs: [] };
+  // A stop asked of an interrupted attempt before this request does not count; one asked from here on does. Who may not
+  // stop the import does not undo another's stop either: the write may still be running.
+  const interrupted = (ports.mayStop?.(found.batch) ?? true) ? found.started?.attemptId : undefined;
+  if (interrupted !== undefined) await ports.run((tx) => tx.clearStop(batchId, interrupted));
   const checked = await withAccountStates(found, ports.statementState);
   const clockAhead = await ports.run((tx) => tx.databaseClockAhead(deps.now()));
 
@@ -1568,6 +1626,11 @@ export async function applyBatch(
     ...(ports.progressFailed ? { failed: ports.progressFailed } : {}),
   });
   const inBalance = new Set<string>();
+  const stopCheck = () => {
+    if (progress.stopped()) throw new ApplyStopped();
+  };
+  // What the finish records; set by the write's plan, so only when this request planned the rows.
+  let finishing: FinishPlan | undefined;
   let counts: ImportCounts;
   try {
     counts = (
@@ -1611,6 +1674,7 @@ export async function applyBatch(
           // Here, not before the write: only the request that writes (under the accounts' lock) reports.
           progress.start();
           for (const p of prepared) {
+            stopCheck();
             const fileProgress = progress.file(p.rows.length + p.failedRows.length);
             const fileId = p.file.review.batchFileId;
             const accountId = p.file.review.accountId;
@@ -1774,7 +1838,11 @@ export async function applyBatch(
             // they are made (inside the write, another database), so a write that fails afterwards leaves the record.
             await recordAddedWallets(deps, ports, batchId, accountId, create, checked);
             fileProgress.planned(create.length);
-            const written = await context.create(create, fileProgress.handled);
+            stopCheck();
+            const written = await context.create(create, (handled) => {
+              fileProgress.handled(handled);
+              stopCheck();
+            });
             const unlinked = [...written.unlinked];
             // IMP-04@main-flows FR 4 (#1798): a table row another row of the space already stands for (by its
             // fingerprint, written meanwhile by another import or a «Взяти») is not written: it is a duplicate of that
@@ -1868,6 +1936,13 @@ export async function applyBatch(
           counted["zero"] = prepared.reduce((n, p) => n + p.zero, 0);
           counted["failed"] = prepared.reduce((n, p) => n + p.failed, 0);
           counted["files"] = prepared.length;
+          // Kept before the write commits, so it is there whenever the rows are.
+          finishing = finishPlan(checked, prepared, pendingOutsideBalance, inBalance);
+          const plan = finishing;
+          await ports.run((tx) => tx.saveFinish(batchId, attemptId, plan));
+          // Read directly, not from the last save: a stop asked in the last second is not lost. Last, so it
+          // comes as close to the commit as it can; the kept finish goes with the attempt that is given up.
+          if (await ports.run((tx) => tx.stopAsked(batchId, attemptId))) throw new ApplyStopped();
           return checkedResult({ counts: counted }).counts;
         },
       )
@@ -1880,26 +1955,24 @@ export async function applyBatch(
     // Written meanwhile by a request that joined this attempt: the apply is finished with its counts.
     if (!settled) throw error;
     counts = settled;
+    // This request's plan was not written.
+    finishing = undefined;
   }
 
   // IMP-17 FR 3, FR 4: each file's closing balance and the user's choice are kept with the batch and queued in the
   // transaction that ends the apply (statements.ts), so a rollback of the apply leaves no job and a crash after the
-  // commit loses none.
-  const printed = statementBalances(
-    prepared.map((p) => p.file),
-    checked.decisions,
-  );
-  let statements: readonly StatementBalance[] = printed;
-  if (pendingOutsideBalance) {
-    // What an earlier try of this apply planned and wrote, when this one did not plan.
-    const kept = await ports.run((tx) => tx.application(batchId));
-    for (const key of kept?.result.inBalance ?? []) inBalance.add(key);
-    statements = withoutPending(printed, prepared, inBalance);
+  // commit loses none. An earlier try wrote the rows: what it kept, never judged again from the account it changed.
+  let plan = finishing;
+  if (!plan) {
+    const kept = (await ports.run((tx) => tx.application(batchId)))?.result;
+    plan = kept?.finish;
+    if (!plan) {
+      // Nothing kept (started by an earlier version): made now, with what that try planned.
+      for (const key of kept?.inBalance ?? []) inBalance.add(key);
+      plan = finishPlan(checked, prepared, pendingOutsideBalance, inBalance);
+    } else plan = await withoutOvertaken(plan, ports.statementState);
   }
-  // IMP-17@engine: an account the batch makes takes such a closing balance as its own, the opening one computed back.
-  const made = autoBalances(checked, statements);
-  const balances = [...checked.balances, ...made.balances];
-  statements = made.statements;
+  const { statements, balances } = plan;
 
   // G3 part 2: the balances for today, now that the rows are in the journal's way — each account dates its «Початковий
   // залишок» at its first transaction. Idempotent, so a retried or joined apply sets the same figure again.
@@ -1925,10 +1998,8 @@ export async function applyBatch(
     counts,
     actorId,
     statements,
-    systemAnswers(prepared.map((p) => p.file.plan)),
-    checked.files.flatMap(({ plan }) =>
-      plan.balanceAuto && plan.balance ? [{ fileId: plan.fileId, choice: plan.balance }] : [],
-    ),
+    plan.system,
+    plan.chosen,
     given,
   );
   // ENG-09@engine FR 1: only the apply that wrote the batch tells memory; the rows are written whatever becomes of it.
@@ -2243,6 +2314,67 @@ function autoBalances(
   return { balances, statements: left };
 }
 
+/** What the finish records, from the checks and the rows as planned. */
+function finishPlan(
+  checked: Pick<Checked, "files" | "creates" | "balances" | "decisions">,
+  prepared: readonly { file: ReadyFile; pending: ReadonlyMap<number, string> }[],
+  pendingOutsideBalance: boolean,
+  inBalance: ReadonlySet<string>,
+): FinishPlan {
+  const printed = statementBalances(
+    prepared.map((p) => p.file),
+    checked.decisions,
+  );
+  // IMP-17@engine: an account the batch makes takes such a closing balance as its own, the opening one computed back.
+  const made = autoBalances(
+    checked,
+    pendingOutsideBalance ? withoutPending(printed, prepared, inBalance) : printed,
+  );
+  return {
+    statements: made.statements,
+    balances: [...checked.balances, ...made.balances],
+    system: systemAnswers(prepared.map((p) => p.file.plan)),
+    chosen: checked.files.flatMap(({ plan }) =>
+      plan.balanceAuto && plan.balance ? [{ fileId: plan.fileId, choice: plan.balance }] : [],
+    ),
+  };
+}
+
+/**
+ * IMP-17@engine FR 6: a kept plan is finished later than it was judged. A file's balance is left out when its account has
+ * newer data by now: it never overwrites them. What the server chose by itself (an «update», the opening balance of an
+ * account the batch made) gives way to a newer operation or balance; an «update» the person chose only to a newer
+ * balance (IMP-17@poc FR 3) — later operations, the batch's own other files among them, stand on top of it.
+ */
+async function withoutOvertaken(plan: FinishPlan, read: ApplyPorts["statementState"]): Promise<FinishPlan> {
+  if (!read) return plan;
+  const auto = new Set(plan.chosen.flatMap((c) => (c.choice === "update" ? [c.fileId] : [])));
+  const overtaken = new Set<string>();
+  const stale = new Set<BalanceToSet>();
+  for (const s of plan.statements) {
+    // A typed balance is not the file's: set as before.
+    const own = auto.has(s.batchFileId)
+      ? plan.balances.find(
+          (b) => b.accountId === s.accountId && b.currency === s.currency && b.amount === s.closing,
+        )
+      : undefined;
+    if (s.choice !== "update" && !own) continue;
+    const state = await read(s.accountId, s.currency);
+    const newest =
+      auto.has(s.batchFileId) || state?.balanceOn === undefined ? state?.latest : state.balanceOn;
+    if ((newest ?? "") <= s.end) continue;
+    overtaken.add(s.batchFileId);
+    if (own) stale.add(own);
+  }
+  if (overtaken.size === 0) return plan;
+  return {
+    ...plan,
+    statements: plan.statements.filter((s) => s.choice !== "update" || !overtaken.has(s.batchFileId)),
+    balances: plan.balances.filter((b) => !stale.has(b)),
+    chosen: plan.chosen.map((c) => (overtaken.has(c.fileId) ? { ...c, choice: "keep" as const } : c)),
+  };
+}
+
 /** The accounts the batch makes that no balance was given for (a count of the result, FR 8: the balance is incomplete). */
 export function withoutBalance(
   creates: readonly AccountToCreate[],
@@ -2346,7 +2478,7 @@ export async function ownSourcesOf(
  */
 export async function recoverStuckApplications(
   deps: Deps,
-  ports: Pick<ApplyPorts, "run" | "settle"> & {
+  ports: Pick<ApplyPorts, "run" | "settle" | "statementState"> & {
     /** Issue #1653 item 1: the balance ports for the person who applied (module accounts); absent — none are set. */
     readonly balances?: (
       actorId: string,
@@ -2380,16 +2512,30 @@ export async function recoverStuckApplications(
       continue;
     }
     if (counts) {
+      // What the apply kept for its finish, read before the finish drops it; unreadable — left for the next run.
+      const stored = await ports.run((tx) => tx.application(a.batchId)).catch(() => null);
+      if (!stored) {
+        failed += 1;
+        continue;
+      }
+      const kept = stored.result.finish;
+      // What the accounts hold now is not known: left for the next run, never set over newer data.
+      const plan = kept && (await withoutOvertaken(kept, ports.statementState).catch(() => null));
+      if (plan === null) {
+        failed += 1;
+        continue;
+      }
+      const figures = plan?.balances ?? balances;
       // Issue #1653 item 1: the apply that crashed after its rows were written never set the batch's balances; the
       // recovery does (idempotent: a figure set already is corrected to itself, the earlier value kept stays the first).
       const own = ports.balances?.(a.appliedBy) ?? {};
       // Told nothing (a failure): every figure is left for its step.
-      let left: readonly BalanceToSet[] = balances;
+      let left: readonly BalanceToSet[] = figures;
       const set = await setBatchBalances(
         deps,
         { run: ports.run, ...own },
         a.batchId,
-        balances,
+        figures,
         (l) => (left = l),
       ).catch(() => ({}));
       const done = await finish(
@@ -2399,10 +2545,10 @@ export async function recoverStuckApplications(
         a.attemptId,
         { ...counts, ...set },
         a.appliedBy,
-        [],
-        "",
-        [],
-        await givenBalances(own, a.batchId, a.appliedBy, a.appliedAt, balances, left),
+        plan?.statements ?? [],
+        plan?.system ?? "",
+        plan?.chosen ?? [],
+        await givenBalances(own, a.batchId, a.appliedBy, a.appliedAt, figures, left),
       ).catch(() => null);
       if (!done) {
         failed += 1;
