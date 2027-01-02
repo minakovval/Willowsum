@@ -424,15 +424,14 @@ export function createImportSessionsApplyRecovery(options: {
             ...(options.cleanup
               ? {
                   balances: (actorId: string) => ({
-                    setOpeningBalance: ({
-                      accountId,
-                      ...balance
-                    }: {
-                      accountId: string;
-                      amount: string;
-                      currency: string;
-                    }) =>
-                      options.cleanup!.accounts.setOpeningBalance(householdId, actorId, accountId, balance),
+                    setOpeningBalance: ({ accountId, ...balance }, said) =>
+                      options.cleanup!.accounts.setOpeningBalance(
+                        householdId,
+                        actorId,
+                        accountId,
+                        balance,
+                        said,
+                      ),
                     openingBalanceOf: (accountId: string, currency: string) =>
                       options.cleanup!.accounts.openingBalanceOf(householdId, accountId, currency),
                     ...(options.cleanup!.accounts.balanceState

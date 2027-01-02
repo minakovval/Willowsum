@@ -13,6 +13,8 @@ import type { BatchHandOff } from "./batches.ts";
 export interface BalanceSnapshot {
   /** Module accounts' mark of what was said about the balance so far. */
   readonly state: string;
+  /** Anything was said about the balance: an opening one, «the operations are the balance», «Оновити залишок». */
+  readonly said?: boolean;
   /** The space's «today». */
   readonly day: string;
   /** The sum of the account's operations in the currency as of the apply, a decimal string. */
@@ -152,7 +154,7 @@ export async function balanceSnapshot(
       householdId: string,
       accountId: string,
       currency: string,
-    ): Promise<{ readonly state: string; readonly day: string } | null>;
+    ): Promise<{ readonly state: string; readonly said?: boolean; readonly day: string } | null>;
   },
   transactions: {
     walletTotal(
@@ -186,5 +188,10 @@ export async function balanceSnapshot(
     // A length of time, not a moment: the rows' times are the database's clock, the apply's is the server's.
     ageMs: Math.max(0, now.getTime() - asOf.getTime()),
   });
-  return { state: said.state, day: said.day, operations };
+  return {
+    state: said.state,
+    ...(said.said === undefined ? {} : { said: said.said }),
+    day: said.day,
+    operations,
+  };
 }
