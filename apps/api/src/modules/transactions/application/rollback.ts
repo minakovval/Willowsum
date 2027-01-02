@@ -1,6 +1,6 @@
 import { transactionAuditValues, type HandOffDeps, type TransactionHandOff } from "./hand-off.ts";
 import { ImportBusy, ImportWriteRefused, type ImportWriteTx } from "./imported.ts";
-import type { NewStoredTransaction, StoredTransaction } from "./stored.ts";
+import { movedCarried, type NewStoredTransaction, type StoredTransaction } from "./stored.ts";
 import { sameSplit, withoutTableValues } from "./duplicates.ts";
 
 /**
@@ -302,6 +302,8 @@ export async function rollbackImport(
     if (
       target &&
       !current.superseded &&
+      // FIN-03@poc FR 24: the person's edits an «Очікує» row gave by «Об'єднати» stay (as its category does).
+      current.mergeCarried?.into !== target.id &&
       !batchIds.has(target.id.toLowerCase()) &&
       target.sheetFingerprint === current.sheetFingerprint
     ) {
@@ -323,6 +325,7 @@ export async function rollbackImport(
       if (earlierRow && !m.superseded) {
         const moved = await tx.update(householdId, {
           ...m,
+          ...movedCarried(m, row.id, earlierRow.id),
           mergedInto: earlierRow.id,
           version: m.version + 1,
         });

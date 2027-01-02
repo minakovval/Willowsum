@@ -341,7 +341,39 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
       }),
       [`GET /v1/import/batches/${BATCH}/result`]: () => ({
         status: 200,
-        body: resultOf(rolled ? "rolled-back" : "applied"),
+        // The stored result of the rolled-back batch carries the rollback and its counts.
+        body: rolled
+          ? {
+              ...resultOf("rolled-back"),
+              rollback: {
+                mode: "keep-changed",
+                counts: { rolledBack: 9, kept: 1, transfers: 0, restored: 0 },
+                kept: [K],
+                rolledBackAt: "2026-11-03T10:00:00Z",
+                reversalsPending: 0,
+              },
+            }
+          : resultOf("applied"),
+      }),
+      [`GET /v1/import/batches/${BATCH}/transactions`]: () => ({
+        status: 200,
+        body: {
+          items: [
+            {
+              id: K,
+              date: "2026-10-05",
+              description: "Крамниця «Зразок»",
+              accountId: "00000000-0000-4000-8000-0000000000a7",
+              categoryId: null,
+              kind: "plain",
+              amount: { amount: "-10.00", currency: "UAH" },
+            },
+          ],
+          nextCursor: null,
+          count: 1,
+          from: "2026-10-05",
+          to: "2026-10-05",
+        },
       }),
     });
     renderAt(at, client);
@@ -351,7 +383,8 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     await within(dialog).findByText(/Транзакцій з цих файлів/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати імпорт" }));
     await screen.findByRole("heading", { name: "Імпорт скасовано" });
-    const link = within(screen.getByRole("list", { name: "Залишені змінені транзакції" })).getByRole("link");
+    const kept = await screen.findByRole("table", { name: "Залишені транзакції" });
+    const link = within(kept).getByRole("link", { name: "Крамниця «Зразок»" });
     expect(link.getAttribute("href")).toContain(K);
   });
 

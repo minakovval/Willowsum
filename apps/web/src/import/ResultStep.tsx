@@ -12,12 +12,13 @@ import {
   WizardBarFrame,
 } from "@willowsum/ui";
 import type { IconName, StepperStep } from "@willowsum/ui";
-import { importPath, transactionPath, TRANSACTIONS } from "../routing/routes.ts";
+import { importPath, TRANSACTIONS } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { LeaveOutErrors } from "./leaveOut.tsx";
 import { canRollback, plural, tilesOf, whenText, type RefusedRow } from "./resultModel.ts";
 import type { BatchResult, RollbackMode, RolledBack } from "./resultApi.ts";
 import { RollbackDialog, codeOf } from "./RollbackDialog.tsx";
+import { KeptTransactions } from "./KeptTransactions.tsx";
 import { DoneSummary, ITEM_TITLE_KEY, nextPath, pairCountText } from "./DoneSummary.tsx";
 import { isOpenable, openItems, pairFigures } from "./doneModel.ts";
 import { useDone } from "./useDone.ts";
@@ -572,7 +573,7 @@ function Done({
       ) : null}
 
       {gone ? (
-        <RolledBackNote rolledBack={shown} pending={pending} onRefresh={onRefresh} />
+        <RolledBackNote batchId={batchId} rolledBack={shown} pending={pending} onRefresh={onRefresh} />
       ) : (
         <>
           <DoneSummary result={result} done={done} errorFiles={errorFiles} />
@@ -798,23 +799,22 @@ function FollowLine({
 type Rollback = NonNullable<BatchResult["rollback"]> | RolledBack["rollback"];
 
 /**
- * After the rollback (IMP-04 FR 8, IMP-16 FR 3): its counts and the kept transactions — at most 200 listed, the rest as
- * «і ще N» (#683). While reversals are still written (`pending`, #674) — «Партія відкочується» with «Оновити».
+ * After the rollback (IMP-04 FR 8, IMP-16 FR 3): its counts on one line and the kept transactions as a table (#683).
+ * While reversals are still written (`pending`, #674) — «Партія відкочується» with «Оновити», and no table yet.
  */
 function RolledBackNote({
+  batchId,
   rolledBack,
   pending,
   onRefresh,
 }: {
+  batchId: string;
   rolledBack: Rollback | null;
   pending: number;
   onRefresh: () => void;
 }) {
   const { t, locale } = useI18n();
   const num = (n: number) => formatNumber(locale, String(n));
-  const more = rolledBack
-    ? (rolledBack.counts["kept"] ?? 0) + (rolledBack.counts["transfers"] ?? 0) - rolledBack.kept.length
-    : 0;
   const lines: [MessageKey, number][] = rolledBack
     ? [
         ["importResult.rolledBack.done", rolledBack.counts["rolledBack"] ?? 0],
@@ -826,49 +826,39 @@ function RolledBackNote({
   // Changed transactions and sides of transfers stay: the first line says not everything was cancelled.
   const stayed = (rolledBack?.counts["kept"] ?? 0) + (rolledBack?.counts["transfers"] ?? 0);
   return (
-    <section className="imp-result-follow" role="status">
-      {pending > 0 ? (
-        <div className="imp-result-line">
-          <Icon name="info" size={20} />
-          <span className="imp-result-text">
-            {t("importResult.rollingBack.text", { count: num(pending) })}
-          </span>
-          <Button label={t("importResult.rollingBack.refresh")} variant="secondary" onClick={onRefresh} />
-        </div>
-      ) : (
-        <div className="imp-result-line">
-          <Icon name="check" size={20} />
-          <span className="imp-result-text">
-            {t(stayed > 0 ? "importResult.rolledBack.partial" : "importResult.rolledBack.text")}
-          </span>
-        </div>
-      )}
-      {lines
-        // The first line is always shown; the others only when there is something to say.
-        .filter(([key, n], i) => i === 0 || (n > 0 && key !== "importResult.rolledBack.done"))
-        .map(([key, n]) => (
-          <div key={key} className="imp-result-line">
-            <span className="imp-result-text">{t(key, { count: num(n) })}</span>
-          </div>
-        ))}
-      {rolledBack && rolledBack.kept.length > 0 ? (
-        <div className="imp-result-kept">
-          <h3 className="imp-result-heading">{t("importResult.kept.title")}</h3>
-          <ul aria-label={t("importResult.kept.title")}>
-            {rolledBack.kept.map((id, i) => (
-              <li key={id} className="imp-result-line">
-                <a href={hrefFor(transactionPath(id))}>{t("importResult.kept.item", { n: num(i + 1) })}</a>
-              </li>
-            ))}
-          </ul>
-          {more > 0 ? (
-            <div className="imp-result-line">
-              <span className="imp-result-text">{t("importResult.kept.more", { count: num(more) })}</span>
+    <>
+      <section className="imp-result-follow" role="status">
+        {pending > 0 ? (
+          <div className="imp-result-line">
+            <Icon name="info" size={20} />
+            <div className="imp-result-text">
+              <p className="ws-measure">{t("importResult.rollingBack.text", { count: num(pending) })}</p>
             </div>
-          ) : null}
-        </div>
-      ) : null}
-    </section>
+            <Button label={t("importResult.rollingBack.refresh")} variant="secondary" onClick={onRefresh} />
+          </div>
+        ) : (
+          <div className="imp-result-line">
+            <Icon name="check" size={20} />
+            <div className="imp-result-text">
+              {/* Not everything cancelled: said first, then what happened to the cancelled ones. */}
+              {stayed > 0 ? <p className="ws-measure">{t("importResult.rolledBack.partial")}</p> : null}
+              <p className="ws-measure">{t("importResult.rolledBack.text")}</p>
+            </div>
+          </div>
+        )}
+        {rolledBack ? (
+          <ul className="imp-result-tally">
+            {lines
+              // The first count is always shown; the others only when there is something to say.
+              .filter(([, n], i) => i === 0 || n > 0)
+              .map(([key, n]) => (
+                <li key={key}>{t(key, { count: num(n) })}</li>
+              ))}
+          </ul>
+        ) : null}
+      </section>
+      {pending === 0 && stayed > 0 ? <KeptTransactions batchId={batchId} /> : null}
+    </>
   );
 }
 
