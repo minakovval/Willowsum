@@ -19,10 +19,49 @@ import { DonePanel } from "./DoneTables.tsx";
  */
 type Item = ImportTransactions["items"][number];
 
-function useAccountName(space: SpaceAccounts) {
+export function useAccountName(space: SpaceAccounts) {
   const { t } = useI18n();
   const names = new Map(space.map((a) => [a.id, a.name]));
   return (id: string) => names.get(id) || t("importDone.accounts.unnamed");
+}
+
+/** The rows of the first page and of those read after it, with the read of the next one. */
+export function useImportPages(batchId: string, first: ImportTransactions) {
+  const api = useAuthApi();
+  // The pages after the first, of that very read: a new read of the step starts the list again.
+  const [more, setMore] = useState<{ of: ImportTransactions; items: Item[]; next: string | null }>();
+  const [state, setState] = useState<"idle" | "loading" | "error">("idle");
+  const own = more?.of === first ? more : { of: first, items: [], next: first.nextCursor };
+  const next = async (cursor: string) => {
+    setState("loading");
+    const got = await loadImportTransactions(api, batchId, cursor).catch(() => null);
+    if (!got?.ok) return setState("error");
+    setMore({ of: first, items: [...own.items, ...got.data.items], next: got.data.nextCursor });
+    setState("idle");
+  };
+  return { items: [...first.items, ...own.items], cursor: own.next, state, next };
+}
+
+/** «Показати ще» while there is a next page, and why the last read of one failed. */
+export function MorePages({ pages }: { pages: ReturnType<typeof useImportPages> }) {
+  const { t } = useI18n();
+  return (
+    <>
+      {pages.state === "error" ? (
+        <p className="imp-note" role="alert">
+          {t("importDone.tile.error")}
+        </p>
+      ) : null}
+      {pages.cursor ? (
+        <Button
+          label={t("importDone.transactions.more")}
+          variant="secondary"
+          loading={pages.state === "loading"}
+          onClick={() => void pages.next(pages.cursor!)}
+        />
+      ) : null}
+    </>
+  );
 }
 
 export function ImportTransactionsTable({
@@ -37,12 +76,8 @@ export function ImportTransactionsTable({
   groups: CategoryGroups;
 }) {
   const { t, locale } = useI18n();
-  const api = useAuthApi();
   const account = useAccountName(space);
-  // The pages after the first, of that very read: a new read of the step starts the list again.
-  const [more, setMore] = useState<{ of: ImportTransactions; items: Item[]; next: string | null }>();
-  const [state, setState] = useState<"idle" | "loading" | "error">("idle");
-  const own = more?.of === first ? more : { of: first, items: [], next: first.nextCursor };
+  const pages = useImportPages(batchId, first);
   const categories = new Map(groups.flatMap((g) => g.categories.map((c) => [c.id, c.name] as const)));
   const categoryOf = (i: Item) =>
     i.kind === "transfer"
@@ -52,14 +87,6 @@ export function ImportTransactionsTable({
         : i.categoryId
           ? (categories.get(i.categoryId) ?? "–")
           : t("transactionRow.uncategorized");
-
-  const next = async (cursor: string) => {
-    setState("loading");
-    const got = await loadImportTransactions(api, batchId, cursor).catch(() => null);
-    if (!got?.ok) return setState("error");
-    setMore({ of: first, items: [...own.items, ...got.data.items], next: got.data.nextCursor });
-    setState("idle");
-  };
 
   return (
     <>
@@ -74,7 +101,7 @@ export function ImportTransactionsTable({
           { key: "category", label: t("importDone.categories.col.category"), width: "18%" },
           { key: "amount", label: t("importDone.col.amount"), type: "amount", width: "16%" },
         ]}
-        rows={[...first.items, ...own.items].map((i) => ({
+        rows={pages.items.map((i) => ({
           id: i.id,
           label: i.description ?? formatDate(locale, i.date),
           text: "",
@@ -87,19 +114,7 @@ export function ImportTransactionsTable({
           },
         }))}
       />
-      {state === "error" ? (
-        <p className="imp-note" role="alert">
-          {t("importDone.tile.error")}
-        </p>
-      ) : null}
-      {own.next ? (
-        <Button
-          label={t("importDone.transactions.more")}
-          variant="secondary"
-          loading={state === "loading"}
-          onClick={() => void next(own.next!)}
-        />
-      ) : null}
+      <MorePages pages={pages} />
     </>
   );
 }

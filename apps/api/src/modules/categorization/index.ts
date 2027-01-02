@@ -79,7 +79,7 @@ export const categorizationModule = defineModule({
 
 export { createCategorizationServices, type CategorizationServices } from "./adapters/index.ts";
 export { SET_CATEGORY_ACTION, TRANSACTIONS_ENTITY } from "./adapters/index.ts";
-import { isProtectedSource, MAIN_FLOWS_UNCERTAIN_FROM_PERCENT } from "./domain/index.ts";
+import { MAIN_FLOWS_UNCERTAIN_FROM_PERCENT } from "./domain/index.ts";
 export { CATEGORY_SOURCES, pickCategory, proposalApplies, RULES_MAX } from "./domain/index.ts";
 export { RULE_SCAN_MAX } from "./adapters/index.ts";
 export type { CategorySource, TransactionCategory } from "./domain/index.ts";
@@ -273,22 +273,6 @@ export function createTransactionCategoryRead(
       for (const [id, c] of read) out.set(id, { categoryId: c.categoryId, source: c.source });
     }
     return out;
-  };
-}
-
-/**
- * FIN-03@PoC FR 24: whether the user decided the transaction's category («вручну», «з файлу» — BUD-01@main-flows FR 4).
- * Read only; bound to one space.
- */
-export function createCategorySetByPerson(
-  db: ModuleDatabase,
-): (householdId: string, transactionId: string) => Promise<boolean> {
-  return async (householdId, transactionId) => {
-    const read = await db.inHousehold(householdId, (q) =>
-      categorizationTx(q).read(householdId, [transactionId]),
-    );
-    const category = read.get(transactionId);
-    return category !== undefined && isProtectedSource(category.source);
   };
 }
 
