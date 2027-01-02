@@ -28,6 +28,7 @@ export function ReadyBudget({
   kept,
   removed,
   onLimit,
+  onProblemGone,
   onRemove,
   onAdd,
   alloc,
@@ -55,6 +56,8 @@ export function ReadyBudget({
   kept: ReadonlySet<string>;
   removed: ReadonlySet<string>;
   onLimit: (id: string, v: string | null, problem: boolean) => void;
+  /** The unparsed text of a limit is gone; the stored amount stays as it is now. */
+  onProblemGone: (id: string) => void;
   onRemove: (id: string) => void;
   onAdd: (id: string) => void;
   alloc: AllocationState;
@@ -155,7 +158,7 @@ export function ReadyBudget({
       actions={actions}
       money={money}
       onChanged={(id) => {
-        onLimit(id, limits.get(id) ?? null, false);
+        onProblemGone(id);
         void refresh();
       }}
       onRemove={(id) => {

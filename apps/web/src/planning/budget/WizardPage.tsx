@@ -651,6 +651,7 @@ function Wizard({ data, onClose }: { data: Extract<Opened, { kind: "ready" }>; o
             setKept((old) => new Set(old).add(id));
             setLimit(id, v, problem);
           }}
+          onProblemGone={(id) => setProblem(id, false)}
           onRemove={(id) => {
             setLimit(id, null, false);
             setRemoved((old) => new Set(old).add(id));
