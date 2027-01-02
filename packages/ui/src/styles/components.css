@@ -6661,6 +6661,11 @@ button.ws-calendar-title:focus-visible,
   box-shadow: var(--ws-shadow-popover);
 }
 
+/* CMP-61: the last line of a long popover (a total kept in sight) — a `line` divider over it. */
+.ws-popover-footer {
+  border-block-start: 1px solid var(--ws-line);
+}
+
 /* No room below the button: above it (set by `Popover` after measuring). */
 .ws-popover[data-placement="above"] {
   inset-block-start: auto;

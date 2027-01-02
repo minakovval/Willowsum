@@ -33,6 +33,7 @@ import {
 } from "./categoriesModel.ts";
 import { useCategoriesStep, type Choice, type Section } from "./useCategoriesStep.ts";
 import { armApply } from "./applyIntent.ts";
+import { willAddText } from "./model.ts";
 import { useReviewQuiet } from "./useStepOutcomes.ts";
 import { neighbour, stepHref, useWizardRow, type WizardStep } from "./useStepRow.ts";
 import "./import.css";
@@ -166,7 +167,7 @@ export function CategoriesStep({ batchId }: { batchId: string }) {
   const { t, locale } = useI18n();
   const step = useCategoriesStep(batchId);
   // IMP-08@main-flows FR 6: a skipped «Рахунки» shows its account on «Перевірка», so that step is not passed by.
-  const nothingToCheck = useReviewQuiet(batchId);
+  const review = useReviewQuiet(batchId);
   const { view } = step;
   const [filter, setFilter] = useState<Filter>("all");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -178,7 +179,8 @@ export function CategoriesStep({ batchId }: { batchId: string }) {
   const here: WizardStep = "categories";
   // IMP-08@main-flows AC 26: opening this step clears the «!» of the row.
   const { row, steps, accountsSkipped } = useWizardRow(t, batchId, here);
-  const quiet = nothingToCheck && !accountsSkipped;
+  const quiet = review.quiet && !accountsSkipped;
+  const add = quiet ? review.add : null;
   const head = (
     <Stepper
       size="page"
@@ -422,13 +424,15 @@ export function CategoriesStep({ batchId }: { batchId: string }) {
       <WizardBar
         onBack={back}
         status={
-          allNone
-            ? t("importCat.status.off")
-            : t("importCat.status", {
-                carried: num(locale, carried),
-                created: num(locale, created),
-                transfers: num(locale, transfers),
-              })
+          add
+            ? willAddText(t, locale, add)
+            : allNone
+              ? t("importCat.status.off")
+              : t("importCat.status", {
+                  carried: num(locale, carried),
+                  created: num(locale, created),
+                  transfers: num(locale, transfers),
+                })
         }
         quiet={{
           label: t("importCat.off.action"),

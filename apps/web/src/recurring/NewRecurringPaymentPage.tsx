@@ -831,7 +831,7 @@ function Text({
   );
 }
 
-function Choice({
+export function Choice({
   label,
   required,
   value,

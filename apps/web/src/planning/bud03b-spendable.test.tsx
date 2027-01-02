@@ -86,7 +86,7 @@ function body(
               {
                 kind: "recurring",
                 paymentId: PAY,
-                categoryId: null,
+                categoryId: CAT,
                 dueOn: "2026-11-20",
                 overdueDays: null,
                 amount: money("1700.00"),
@@ -776,5 +776,222 @@ describe("BUD-03@poc AC4: «Перевитрата» below one unit", () => {
     const overspend = { amount: { amount, currency }, base: { amount: "1000.00", currency } };
     await open({ [SPENDABLE]: { status: 200, body: body({ figures: { overspend } }) } });
     expect(plain(region().querySelector(".bud-spend-over-line strong")!.textContent)).toBe(text);
+  });
+});
+
+describe("BUD-03@poc AC14, FR 8: a regular payment without a category", () => {
+  const OPEN = "Показати розбивку суми";
+  const NOTE = "Сума може бути занижена";
+  const PICK = `Категорія для «${LONG}»`;
+  const PATCH = `PATCH /v1/recurring/payments/${PAY}`;
+  /** AC14: 74 € without a category beside the 70 € a mandatory category still needs; chosen — 74 € once. */
+  const figuresWith = (categoryId: string | null, loanOnly = false) => {
+    const mandatory = categoryId === null ? "70.00" : "0.00";
+    return body({
+      figures: {
+        amount: money(categoryId === null ? "5856.00" : "5926.00"),
+        regularPayments: {
+          items: loanOnly
+            ? [{ kind: "loan", accountId: LOAN, paid: false, amount: money("74.00") }]
+            : [
+                {
+                  kind: "recurring",
+                  paymentId: PAY,
+                  categoryId,
+                  dueOn: "2026-11-05",
+                  overdueDays: 7,
+                  amount: money("74.00"),
+                },
+              ],
+          total: money("74.00"),
+        },
+        mandatory: { categories: [], total: money(mandatory) },
+      },
+    });
+  };
+  const permissions = (write: boolean): Reply => ({
+    status: 200,
+    body: {
+      role: write ? "owner" : "viewer",
+      scoped: false,
+      permissions: write ? ["household.data.read", "household.data.write"] : ["household.data.read"],
+    },
+  });
+
+  async function breakdown(over: Parameters<typeof fakeApi>[0] = {}) {
+    let chosen: string | null = null;
+    const fake = await open({
+      [SPENDABLE]: () => ({ status: 200, body: figuresWith(chosen) }),
+      "GET /v1/recurring/payments": {
+        status: 200,
+        body: { items: [{ id: PAY, name: LONG, version: 3 }] },
+      },
+      "GET /v1/me/permissions": permissions(true),
+      [PATCH]: () => {
+        chosen = CAT;
+        return { status: 200, body: { id: PAY, name: LONG, version: 4 } };
+      },
+      ...over,
+    });
+    fireEvent.click(card().getByRole("button", { name: OPEN }));
+    return { fake, dialog: await screen.findByRole("dialog", { name: "З чого складається сума" }) };
+  }
+
+  const choose = async (dialog: HTMLElement) => {
+    fireEvent.change(await within(dialog).findByRole("combobox", { name: PICK }), {
+      target: { value: CAT },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: `Зберегти: ${LONG}` }));
+  };
+
+  it("BUD-03@poc AC14: the note says the sum may be too low and the category is chosen right there — only the category is sent; then the sum and the breakdown refresh", async () => {
+    const { fake, dialog } = await breakdown();
+    expect(plain(dialog.textContent)).toContain(NOTE);
+    expect(sourceOf(dialog, "Регулярні платежі")).toBe("−74 €");
+    expect(plain(dialog.textContent)).toContain("Обов’язкові категорії: ще потрібно 70 €");
+    await choose(dialog);
+    await waitFor(() => expect(within(dialog).queryByText(NOTE)).toBeNull());
+    expect(plain(dialog.textContent)).toContain("Обов’язкові категорії: ще потрібно 0 €");
+    expect(sourceOf(dialog, "Регулярні платежі")).toBe("−74 €");
+    expect(plain(card().getByTestId("spendable-amount").textContent)).toBe("5 926 €");
+    expect(screen.getByText(`${LONG}: категорія «Продукти»`)).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe("З чого складається сума");
+    const sent = fake.calls.filter((c) => c.method === "PATCH");
+    expect(sent.map((c) => c.body)).toEqual([{ categoryId: CAT, version: 3 }]);
+  });
+
+  it("BUD-03@poc AC14: a failed save is said, the note and the choice stay, with a way to the payment", async () => {
+    const { dialog } = await breakdown({ [PATCH]: problem(500, "INTERNAL") });
+    await choose(dialog);
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert.textContent).toContain("Не вдалося зберегти категорію");
+    expect(alert.querySelector(".ws-icon")).not.toBeNull();
+    expect(within(alert).getByRole("link", { name: "Відкрити платіж" }).getAttribute("href")).toBe(
+      `#/planning/recurring/${PAY}/edit`,
+    );
+    expect(within(dialog).getByRole("combobox", { name: PICK })).toHaveProperty("value", CAT);
+    expect(plain(dialog.textContent)).toContain(NOTE);
+  });
+
+  it("BUD-03@poc AC14: the message names the payment and the category; «Відмінити» puts the payment back without one", async () => {
+    let chosen: string | null = null;
+    let version = 3;
+    const { fake, dialog } = await breakdown({
+      [SPENDABLE]: () => ({ status: 200, body: figuresWith(chosen) }),
+      [PATCH]: () => {
+        chosen = chosen === null ? CAT : null;
+        return { status: 200, body: { id: PAY, name: LONG, version: ++version } };
+      },
+    });
+    await choose(dialog);
+    const toast = (await screen.findByText(`${LONG}: категорія «Продукти»`)).closest<HTMLElement>(
+      ".ws-toast",
+    )!;
+    fireEvent.click(within(toast).getByRole("button", { name: "Відмінити" }));
+    await waitFor(() => expect(document.querySelector(".ws-toast")).toBeNull());
+    await waitFor(() => expect(plain(card().getByTestId("spendable-amount").textContent)).toBe("5 856 €"));
+    const sent = fake.calls.filter((c) => c.method === "PATCH");
+    expect(sent.map((c) => c.body)).toEqual([
+      { categoryId: CAT, version: 3 },
+      { categoryId: null, version: 4 },
+    ]);
+  });
+
+  it("BUD-03@poc AC14: while a choice is missing one line says so for the whole block and describes the buttons", async () => {
+    const second = "5a000000-0000-4000-8000-000000000099";
+    const figures = figuresWith(null);
+    const items = (figures as { figures: { regularPayments: { items: object[] } } }).figures.regularPayments
+      .items;
+    items.push({ ...items[0], paymentId: second });
+    const { dialog } = await breakdown({
+      [SPENDABLE]: { status: 200, body: figures },
+      "GET /v1/recurring/payments": {
+        status: 200,
+        body: {
+          items: [
+            { id: PAY, name: LONG, version: 3 },
+            { id: second, name: "Інтернет", version: 1 },
+          ],
+        },
+      },
+    });
+    const hint = await within(dialog).findByText("Щоб зберегти, оберіть категорію");
+    const buttons = within(dialog).getAllByRole("button", { name: /^Зберегти:/ });
+    expect(buttons.map((b) => b.getAttribute("aria-describedby"))).toEqual([hint.id, hint.id]);
+    fireEvent.change(within(dialog).getByRole("combobox", { name: PICK }), { target: { value: CAT } });
+    expect(buttons[0]!.getAttribute("aria-describedby")).toBeNull();
+    expect(within(dialog).getByText("Щоб зберегти, оберіть категорію")).toBeTruthy();
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Категорія для «Інтернет»" }), {
+      target: { value: CAT },
+    });
+    expect(within(dialog).queryByText("Щоб зберегти, оберіть категорію")).toBeNull();
+  });
+
+  it("BUD-03@poc AC14: a role that may not change payments reads the note without the choice", async () => {
+    const { dialog } = await breakdown({ "GET /v1/me/permissions": permissions(false) });
+    expect(plain(dialog.textContent)).toContain(NOTE);
+    await within(dialog).findAllByText(LONG);
+    expect(within(dialog).queryByRole("combobox")).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: `Зберегти: ${LONG}` })).toBeNull();
+  });
+
+  it("BUD-03@poc AC14: a loan’s monthly payment has no category by nature — no note and no question", async () => {
+    const { fake, dialog } = await breakdown({
+      [SPENDABLE]: { status: 200, body: figuresWith(null, true) },
+    });
+    await within(dialog).findByText("Автокредит");
+    expect(plain(dialog.textContent)).not.toContain(NOTE);
+    expect(fake.calls.some((c) => c.path === "/v1/me/permissions")).toBe(false);
+  });
+
+  it("BUD-03@poc AC14, «Стани»: a failed read of the categories is the load error with «Спробувати ще раз», not an empty list", async () => {
+    let reads = 0;
+    const { dialog } = await breakdown({
+      // The page reads the categories once before the breakdown asks for them.
+      "GET /v1/categories": () =>
+        ++reads === 2 ? problem(500, "INTERNAL") : { status: 200, body: { groups: [] } },
+    });
+    await within(dialog).findByText("Не вдалося завантажити вибір категорії.");
+    expect(within(dialog).queryByRole("combobox")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Спробувати ще раз" }));
+    expect(await within(dialog).findByRole("combobox", { name: PICK })).toBeTruthy();
+    expect(within(dialog).queryByText("Не вдалося завантажити вибір категорії.")).toBeNull();
+  });
+
+  it("BUD-03@poc AC14: «Відмінити» refused because the payment changed meanwhile offers no repeat, only the way to the payment", async () => {
+    let chosen: string | null = null;
+    const { fake, dialog } = await breakdown({
+      [SPENDABLE]: () => ({ status: 200, body: figuresWith(chosen) }),
+      [PATCH]: () => {
+        if (chosen !== null) return problem(409, "VERSION_CONFLICT");
+        chosen = CAT;
+        return { status: 200, body: { id: PAY, name: LONG, version: 4 } };
+      },
+    });
+    await choose(dialog);
+    const saved = await screen.findByText(`${LONG}: категорія «Продукти»`);
+    fireEvent.click(
+      within(saved.closest<HTMLElement>(".ws-toast")!).getByRole("button", { name: "Відмінити" }),
+    );
+    const said = await screen.findByText(
+      `Платіж «${LONG}» щойно змінили в іншому місці, тому категорію не прибрано.`,
+    );
+    const toast = said.closest<HTMLElement>(".ws-toast")!;
+    expect(within(toast).queryByRole("button", { name: "Спробувати ще раз" })).toBeNull();
+    fireEvent.click(within(toast).getByRole("button", { name: "Відкрити платіж" }));
+    expect(window.location.hash).toBe(`#/planning/recurring/${PAY}/edit`);
+    expect(fake.calls.filter((c) => c.method === "PATCH")).toHaveLength(2);
+  });
+
+  it("BUD-03@poc AC14: a payment that is an income now is not asked for a category for its older expense charge", async () => {
+    const { fake, dialog } = await breakdown({
+      "GET /v1/recurring/payments": {
+        status: 200,
+        body: { items: [{ id: PAY, name: LONG, type: "income", version: 3 }] },
+      },
+    });
+    await waitFor(() => expect(fake.calls.some((c) => c.path === "/v1/me/permissions")).toBe(true));
+    await waitFor(() => expect(within(dialog).queryByText(NOTE)).toBeNull());
+    expect(within(dialog).queryByRole("combobox")).toBeNull();
   });
 });

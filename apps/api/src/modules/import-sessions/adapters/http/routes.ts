@@ -22,6 +22,7 @@ import {
 import {
   addFiles,
   applyBatch,
+  stopApply,
   RejectedFile,
   batchResult,
   followUpOf,
@@ -37,6 +38,7 @@ import {
   ADDED_WALLETS_MAX,
   CREATED_ACCOUNTS_MAX,
   ApplyPairsReturned,
+  ApplyStopped,
   ApplyRowsRefused,
   ApplyTooLarge,
   ReviewFilterRefused,
@@ -335,6 +337,7 @@ export function refusal(error: unknown): unknown {
       errors: [{ in: "path", path: "batchId", issue: "rows" }],
     });
   if (error instanceof ImportBusy) return new ApiProblem("RATE_LIMITED", { retryAfterS: 60 });
+  if (error instanceof ApplyStopped) return new ApiProblem("IMPORT_APPLY_STOPPED");
   if (error instanceof ApplyUnsupported)
     return new ApiProblem("IMPORT_APPLY_UNSUPPORTED", {
       errors: [{ in: "path", path: "batchId", issue: error.reason }],
@@ -2232,6 +2235,7 @@ export const applyImportBatchRoute = defineRoute({
     "IMPORT_ROWS_REFUSED",
     "IMPORT_PLAN_TOO_LARGE",
     "IMPORT_APPLY_UNSUPPORTED",
+    "IMPORT_APPLY_STOPPED",
     "ACCOUNT_CLOSED",
     "RATE_LIMITED",
   ],
@@ -2291,6 +2295,7 @@ export const applyImportBatchRoute = defineRoute({
         {
           run: (work) => inSpace(ctx, (q) => work(applyTx(q))),
           engineOn,
+          mayStop: (batch) => mayCancelImport(ctx.principal, batch),
           open: (purpose, sealed) => parse.keys.openBytes(householdId, purpose, sealed),
           write: (input, plan) => apply.transactions.write(householdId, input, plan),
           ...(apply.pendingOutsideBalance
@@ -2397,6 +2402,40 @@ export const applyImportBatchRoute = defineRoute({
       appliedAt: result.application.appliedAt.toISOString(),
       first: result.first,
     };
+  },
+});
+
+export const stopImportApplyRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/import/batches/{batchId}/apply/stop",
+  operationId: "stopImportApply",
+  summary:
+    "IMP-08 FR 13: stops the running write of «Застосувати»: none of the batch's transactions is added and it returns to where it was; no write running, or one that committed already, changes nothing. Who may: as the cancel of an import (IMP-16@import FR 1)",
+  access: WRITE,
+  request: { params: batchParams },
+  response: {
+    status: 200,
+    description:
+      "Whether a running write was asked to stop. A write that commits at that very moment still ends whole: read the batch for the outcome",
+    schema: z.object({
+      /** False — nothing is being written now: nothing changed. */
+      stopping: z.boolean(),
+    }),
+  },
+  handler: async ({ params }, ctx) => {
+    owner(ctx);
+    const { deps, audit } = importSessionsServices(ctx);
+    // A stopped import is a cancelled one for its author: the same people as IMP-16@import FR 1. `findBatch` finds only
+    // what this member may read (another's draft is «no such batch»), so the answer tells nothing new.
+    const batch = await routeTx(ctx)((tx) => tx.findBatch(params.batchId));
+    if (!batch) throw new ApiProblem("NOT_FOUND");
+    if (!mayCancelImport(ctx.principal, batch)) throw new ApiProblem("FORBIDDEN");
+    const { result, handOffs } = await guarded(() =>
+      stopApply(deps, (work) => inSpace(ctx, (q) => work(applyTx(q))), ctx.principal.userId, params.batchId),
+    );
+    await handOffNow(audit, ctx.principal.householdId, handOffs);
+    return { stopping: result.stopping };
   },
 });
 
@@ -2826,6 +2865,7 @@ export const importSessionsRoutes = [
   listImportFileRowsRoute,
   getImportFileCategoriesRoute,
   applyImportBatchRoute,
+  stopImportApplyRoute,
   getImportBatchResultRoute,
   rerunImportBatchPairingRoute,
   rollbackImportBatchRoute,

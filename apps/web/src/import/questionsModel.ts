@@ -175,6 +175,8 @@ export interface FileData {
   /** The new engine's reading of a file with an open field (ENG-08@engine FR 2). */
   readonly reading?: Reading | null;
   readonly duplicates: readonly Duplicate[];
+  /** The server's count of the rows of the file the apply would write, by account; null or absent — not known. */
+  readonly toWrite?: readonly { readonly accountId: string; readonly rows: number }[] | null | undefined;
   /** The first rows with a clarification (a page), for the number question's sample. */
   readonly clarifying: readonly ReviewRow[];
   /** The first row with an error (the first skipped one once they are skipped), for «Відкрити файл». */
@@ -429,6 +431,27 @@ export function clearRows(files: readonly ReviewFile[], data: ReadonlyMap<string
     if (c) rows += c.states.ok;
   }
   return rows;
+}
+
+/**
+ * IMP-08@main-flows FR 6: how many transactions «Застосувати» will add and to how many accounts, by the server's count for
+ * every file; null — a file has no count, or nothing would be added: then no number is shown.
+ */
+export function toBeWritten(
+  files: readonly Pick<ReviewFile, "fileId">[],
+  data: ReadonlyMap<string, Pick<FileData, "toWrite">>,
+): { readonly rows: number; readonly accounts: number } | null {
+  let rows = 0;
+  const accounts = new Set<string>();
+  for (const f of files) {
+    const written = data.get(f.fileId)?.toWrite;
+    if (!written) return null;
+    for (const w of written) {
+      rows += w.rows;
+      if (w.rows > 0) accounts.add(w.accountId.toLowerCase());
+    }
+  }
+  return rows > 0 ? { rows, accounts: accounts.size } : null;
 }
 
 /** Rows the account already has, which «Застосувати» will not add (the API's «held»: a merge and a repeat inside the file are written). */
