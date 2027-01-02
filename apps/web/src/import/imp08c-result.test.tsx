@@ -1005,16 +1005,18 @@ describe("IMP-04@poc FR 8, AC7, AC8 — «Відкотити»", () => {
     expect(await screen.findByRole("heading", { name: "Імпорт скасовано" })).toBeTruthy();
     expect(posts(calls, "/rollback").map((c) => c.body)).toEqual([{ mode: "keep-changed" }]);
     expect(screen.getByText("Скасовано транзакцій: 175")).toBeTruthy();
-    expect(screen.getByText("Залишено змінених: 1")).toBeTruthy();
-    expect(screen.getByText("Залишено як сторони переказів: 2")).toBeTruthy();
-    expect(screen.getByText("Повернуто злитих транзакцій: 3")).toBeTruthy();
-    // Some transactions stay (changed ones, sides of transfers): the first line says so.
-    expect(
-      screen.getByText(
-        "Скасовано не все: частина транзакцій лишилася (кількості нижче). Скасовані зникли зі списків, бюджету й звітів, залишки рахунків перераховано без них. Вони не видалені й лишаються в історії імпорту.",
-      ),
-    ).toBeTruthy();
-    expect(screen.queryByText(/^Скасовані транзакції зникли/)).toBeNull();
+    expect(screen.getByText("Залишено, бо їх змінено: 1")).toBeTruthy();
+    expect(screen.getByText("Залишено, бо це частина переказу: 2")).toBeTruthy();
+    expect(screen.getByText("Повернуто транзакцій, об’єднаних зі скасованими: 3")).toBeTruthy();
+    // Some transactions stay (changed ones, sides of transfers): said first, the consequences in a paragraph
+    // of their own, each held to a readable line (ux-guide 11.8).
+    const first = screen.getByText("Скасовано не все: частина транзакцій лишилася.");
+    const then = screen.getByText(/^Скасовані транзакції зникли/);
+    expect([first.nextElementSibling, first.className, then.className]).toEqual([
+      then,
+      "ws-measure",
+      "ws-measure",
+    ]);
     // A rolled-back batch has nothing left to do: no tiles of old counts, no pairs, no second rollback.
     expect(screen.queryByText("Створено")).toBeNull();
     expect(screen.queryByRole("button", { name: "Скасувати імпорт" })).toBeNull();
@@ -1214,46 +1216,129 @@ describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, a
     });
   const results = (calls: Call[]) => calls.filter((c) => c.method === "GET" && c.path.endsWith("/result"));
 
-  it("IMP-04@poc FR 8 (#683): a later visit lists the kept transactions from the stored result — 200 links and «і ще N» for the rest; nothing is sent", async () => {
-    const kept = Array.from({ length: 200 }, (_, i) => id(i + 1));
-    const { client, calls } = api(
+  const ACCOUNT = "00000000-0000-4000-8000-0000000000a7";
+  const row = (n: number, over: Record<string, unknown> = {}) => ({
+    id: id(n),
+    date: "2026-10-05",
+    description: `Крамниця «Зразок» ${n}`,
+    accountId: ACCOUNT,
+    categoryId: null,
+    kind: "plain",
+    amount: { amount: "-1234.50", currency: "UAH" },
+    ...over,
+  });
+  const listing = (items: unknown[], nextCursor: string | null = null) => ({
+    status: 200,
+    body: { items, nextCursor, count: items.length, from: null, to: null },
+  });
+  const LIST = `GET /v1/import/batches/${BATCH}/transactions`;
+  const keptApi = (counts: Record<string, number>, over: Handlers = {}) =>
+    api(
       {
         [`GET /v1/import/batches/${BATCH}/result`]: () => ({
           status: 200,
-          body: rolledBackResult({ counts: { rolledBack: 40, kept: 150, transfers: 60, restored: 0 }, kept }),
+          body: rolledBackResult({ counts: { rolledBack: 40, restored: 0, ...counts }, kept: [] }),
         }),
+        "GET /v1/accounts": () => ({
+          status: 200,
+          body: { items: [{ id: ACCOUNT, name: "Картка ··0042", currencies: [] }], nextCursor: null },
+        }),
+        [LIST]: () => listing([row(1), row(2, { description: null, kind: "transfer" })]),
+        ...over,
       },
       "rolled-back",
     );
+  const table = () => screen.findByRole("table", { name: "Залишені транзакції" });
+
+  it("IMP-16@poc FR 3, IMP-04@poc FR 8: the kept transactions are a table — date, name linked to the transaction, account, amount; one row each, outside the status", async () => {
+    const { client, calls } = keptApi({ kept: 1, transfers: 1 });
     renderAt(at, client);
-    expect(await screen.findByRole("heading", { name: "Імпорт скасовано" })).toBeTruthy();
-    const list = screen.getByRole("list", { name: "Залишені змінені транзакції" });
-    expect(within(list).getAllByRole("link")).toHaveLength(200);
-    expect(within(list).getByRole("link", { name: "Змінена транзакція 1" }).getAttribute("href")).toContain(
+    const t = await table();
+    expect(
+      within(t)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent),
+    ).toEqual(["Дата", "Опис", "Рахунок", "Сума"]);
+    const [, first, second] = within(t).getAllByRole("row");
+    expect(plain(first!.textContent)).toContain("5 жовт. 2026");
+    expect(plain(first!.textContent)).toContain("Картка ··0042");
+    expect(plain(first!.textContent)).toContain("1 234,50");
+    expect(within(first!).getByRole("link", { name: "Крамниця «Зразок» 1" }).getAttribute("href")).toContain(
       id(1),
     );
-    expect(screen.getByText("і ще 10")).toBeTruthy();
-    expect(screen.getByText("Залишено змінених: 150")).toBeTruthy();
+    expect(within(second!).getByRole("link", { name: "Без опису" }).getAttribute("href")).toContain(id(2));
+    expect(screen.queryByText(/^і ще/)).toBeNull();
+    for (const live of screen.getAllByRole("status")) expect(live.querySelector("table")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Показати ще" })).toBeNull();
     expect(calls.filter((c) => c.method === "POST")).toEqual([]);
   });
 
-  it("IMP-04@poc FR 8 (#683): every kept transaction listed — no «і ще» line", async () => {
-    const { client } = api(
+  it("IMP-16@poc FR 3: «Показати ще» reaches every kept transaction by cursor; a failed page says so and is tried again", async () => {
+    let fail = true;
+    const { client, calls } = keptApi(
+      { kept: 3, transfers: 0 },
       {
-        [`GET /v1/import/batches/${BATCH}/result`]: () => ({
-          status: 200,
-          body: rolledBackResult({
-            counts: { rolledBack: 40, kept: 1, transfers: 1, restored: 0 },
-            kept: [id(1), id(2)],
-          }),
-        }),
+        [LIST]: (_, u) => {
+          if (u.searchParams.get("cursor") !== "c1") return listing([row(1), row(2)], "c1");
+          if (!fail) return listing([row(3)]);
+          fail = false;
+          return problem(500, "INTERNAL");
+        },
       },
-      "rolled-back",
     );
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Імпорт скасовано" });
-    expect(screen.getAllByRole("link", { name: /Змінена транзакція/ })).toHaveLength(2);
-    expect(screen.queryByText(/^і ще/)).toBeNull();
+    await table();
+    fireEvent.click(screen.getByRole("button", { name: "Показати ще" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Не вдалося прочитати");
+    fireEvent.click(screen.getByRole("button", { name: "Показати ще" }));
+    expect(await screen.findByRole("link", { name: "Крамниця «Зразок» 3" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Показати ще" })).toBeNull();
+    // The button is gone: the focus goes to the heading of the list.
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Залишені транзакції" }));
+    expect(calls.filter((c) => c.path.endsWith("/transactions"))).toHaveLength(3);
+  });
+
+  it("IMP-16@poc FR 3: while the list loads the step says so; a failed read offers «Спробувати ще раз», which reads it again", async () => {
+    let n = 0;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    const { client } = keptApi(
+      { kept: 1, transfers: 0 },
+      {
+        [LIST]: async () => {
+          if (++n > 1) return listing([row(1)]);
+          await gate;
+          return problem(500, "INTERNAL");
+        },
+      },
+    );
+    renderAt(at, client);
+    expect(await screen.findByText("Завантажуємо залишені транзакції…")).toBeTruthy();
+    release();
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Не вдалося завантажити залишені транзакції.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Залишені транзакції" }));
+    expect(await table()).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("IMP-16@poc FR 3: nothing kept — no «Залишені транзакції» section and no read of the list", async () => {
+    const { client, calls } = keptApi({ kept: 0, transfers: 0 });
+    renderAt(at, client);
+    expect(await screen.findByText(/^Скасовані транзакції зникли/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Залишені транзакції" })).toBeNull();
+    expect(screen.queryByText("Залишених транзакцій уже немає.")).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(calls.filter((c) => c.path.endsWith("/transactions"))).toEqual([]);
+  });
+
+  it("IMP-16@poc FR 3: kept by the count but none in the space any more — «Залишених транзакцій уже немає»", async () => {
+    const { client } = keptApi({ kept: 1, transfers: 0 }, { [LIST]: () => listing([]) });
+    renderAt(at, client);
+    expect(await screen.findByText("Залишених транзакцій уже немає.")).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
   });
 
   it("IMP-16@poc FR 3 (#674): while reversals are still written the step says «Партія відкочується» with their number, reads the result again every 3 s and shows «Партію відкочено» when none is left", async () => {
@@ -1277,6 +1362,9 @@ describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, a
       expect(await screen.findByRole("heading", { name: "Імпорт скасовується" })).toBeTruthy();
       expect(screen.getByText(/Ще скасовуємо транзакції: 4\./)).toBeTruthy();
       expect(screen.queryByText(/Вони не видалені/)).toBeNull();
+      // A list that is still changing is neither read nor shown.
+      expect(screen.queryByRole("heading", { name: "Залишені транзакції" })).toBeNull();
+      expect(calls.filter((c) => c.path.endsWith("/transactions"))).toEqual([]);
       expect(results(calls)).toHaveLength(1);
       pending = 0;
       await act(() => vi.advanceTimersByTimeAsync(3_000));

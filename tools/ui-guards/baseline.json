@@ -63,7 +63,6 @@
     "css-layout | apps/web/src/import/import.css | .imp-result-errors { border: 1px solid var(--ws-line) }": 1,
     "css-layout | apps/web/src/import/import.css | .imp-result-follow { border: 1px solid var(--ws-line) }": 1,
     "css-layout | apps/web/src/import/import.css | .imp-result-issue { border-block-start: 1px solid var(--ws-line) }": 1,
-    "css-layout | apps/web/src/import/import.css | .imp-result-kept { border-block-start: 1px solid var(--ws-line) }": 1,
     "css-layout | apps/web/src/import/import.css | .imp-result-line { border-block-end: 1px solid var(--ws-line) }": 1,
     "css-layout | apps/web/src/import/import.css | .imp-result-more { border-block-start: 1px solid var(--ws-line) }": 1,
     "css-layout | apps/web/src/import/import.css | .imp-result-tile { border: 1px solid var(--ws-line) }": 1,
