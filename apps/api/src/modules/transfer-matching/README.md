@@ -193,7 +193,9 @@ transactions (`holding`), потім transfer-matching; сторони й `free`
 - `createTransferProposalSides({ candidates, rates })` → `TransferProposalSides.pendingSides(householdId, into?)` — ідентифікатори
   транзакцій, що є стороною запропонованої, ще не підтвердженої пари (те саме читання, що й маршрут; до
   `CANDIDATES_MAX` пар); `into` — лише пари, чий прихід на одному з цих рахунків (рахунки «Кредит», BUD-08@poc п. 7)
-  — для «Перекази без пари» модуля cashflow (BUD-08@poc п. 8).
+  — для «Перекази без пари» модуля cashflow (BUD-08@poc п. 8). `possibleSides(householdId, ids)` — які з `ids` можуть бути
+  стороною пропозиції (усі оцінені пари цих рядків, не лише найновіші `CANDIDATES_MAX`; неповне читання — усі `ids`) —
+  для виходу з «До розбору» без людини (BUD-12@poc п. 17).
 - `createCardPaymentTransfers({ candidates, texts, rates, cards, enabled, mark })` → `CardPaymentTransfers.markFor(householdId,
 actorAccountId, fresh)` (BUD-01@poc п. 7, AC4) — одразу після появи нових транзакцій (`fresh`: id транзакцій,
   введених вручну, або `importBatchId` застосованої партії): з пропозицій «Пари · N» (те саме читання) ті, що є

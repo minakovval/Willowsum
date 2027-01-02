@@ -56,6 +56,18 @@ export const TRANSACTION_CREATED_JOB = defineJob({
 });
 
 /**
+ * BUD-12 (owner, 2027-01-01): a row of an import with a reliable category may leave «До розбору». Asked of module
+ * transactions in a job of its own, queued in the transaction that decided the category: that batch must not wait for a
+ * row of module transactions (a wait no database sees). Ids only.
+ */
+export const REVIEW_RELEASE_JOB = defineJob({
+  name: "categorization.review-release",
+  schema: z.strictObject({ transactionId: z.uuid(), categoryId: z.uuid(), version: z.number().int().min(1) }),
+  background: true,
+  batch: 25,
+});
+
+/**
  * IMP-04 FR 5 (#658): «Злито з імпортом» of module transactions (`transactions.import-merged` v1), one job per event:
  * the bank's row takes the category of the manual one merged into it (`carryImportMerged`).
  */

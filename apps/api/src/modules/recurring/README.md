@@ -161,6 +161,8 @@ BUD-07@poc b2), решта (серверна частина): п. 7 (кален�
   liabilities, transactions і ledger типізовано формою. Без нього кредитів у календарі немає.
 - `createSettledCharges(db)` → `(householdId, transactionId)` → чи транзакцію зараховано за списання («Зарахувати за
   <місяць>», п. 20); лише читання (FIN-03@poc п. 24, `personEntriesElsewhere` у `src/wiring.ts`).
+- `createRecurringPaidTransactions(db, services)` → `paid(householdId)`: транзакції, якими оплачені списання
+  підтверджених регулярних платежів простору (BUD-12: про них не питають як про великі); лише читання.
 - `createRecurringCategoryUsage(db)` → `CategoryUsage` (`used(householdId, ids)` — категорії, що їх має регулярний
   платіж простору; `src/main.ts`, `createCategoriesServices({ usage })`; BUD-01 п. 12; `holds(householdId, categoryId)` →
   `{ recurringPayments }` — їх кількість для причини видалення, AC 23).

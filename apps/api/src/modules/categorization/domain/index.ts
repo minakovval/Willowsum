@@ -7,7 +7,7 @@ export {
   keyOfKeyword,
   keyOfMcc,
 } from "./dictionary.ts";
-export { keyOfKnownShop, keyOfMerchant } from "./known-shops.ts";
+export { keyOfKnownShop, keyOfMerchant, lookUpShop } from "./known-shops.ts";
 export { shopKey } from "./known-shop-key.ts";
 export { byShopKey, countriesOfCurrency, keyOfPlaces, namesForPlaces } from "./places.ts";
 export {
