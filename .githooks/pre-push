@@ -1,0 +1,4 @@
+#!/bin/sh
+# The open PR's description check before the push, and warnings (tools/pr-rules/lib/pre-push.mjs). Installed by
+# `pnpm install` (root `prepare`: git config core.hooksPath .githooks). Owner decision 2027-01-02.
+exec node tools/pr-rules/index.mjs pre-push

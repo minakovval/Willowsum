@@ -12,6 +12,8 @@
 //                  Flags: --title <PR title> (or --title-file <file>), --body-file <file> (the body to send),
 //                  --base <ref> (default origin/main), --root <dir> (default this repository). Exit 1 when the description would fail CI.
 //   pre-commit   — the git hook (.githooks/pre-commit): Prettier and ESLint on the staged content of staged files.
+//   pre-push     — the git hook (.githooks/pre-push): the open PR's description check before the push; warnings
+//                  on a CI run still going and on a push into a Ready PR without a reason (lib/pre-push.mjs).
 //   alerted      — scheduled job, after `daily --outputs` found something: fail the run.
 //   daily        — scheduled job: check main and the PRs merged into it; open or update the alert issue.
 //                  Flags: --since <ISO> --until <ISO> (default: where the checked time ends, lib/fetch.mjs windowStart, at most
@@ -43,6 +45,7 @@ import { releaseGateProblems } from './lib/release-gate.mjs';
 import { firstNonMerge, spFirstApplies, spFirstProblems } from './lib/sp-first.mjs';
 import { spProblems } from './lib/sp-line.mjs';
 import { preCommit } from './lib/pre-commit.mjs';
+import { realPrePush } from './lib/pre-push.mjs';
 import {
   OWNER_DECISION_LABEL,
   classifyFiles,
@@ -445,9 +448,14 @@ function preCommitHook() {
   process.exitCode = preCommit(process.cwd());
 }
 
-const commands = { label, description, changes, 'e2e-main': e2eMain, daily, alerted, 'main-check': mainCheck, local, 'pre-commit': preCommitHook };
+/** Git pre-push hook (.githooks/pre-push). */
+function prePushHook() {
+  process.exitCode = realPrePush({ root: process.cwd(), index: fileURLToPath(import.meta.url) });
+}
+
+const commands = { label, description, changes, 'e2e-main': e2eMain, daily, alerted, 'main-check': mainCheck, local, 'pre-commit': preCommitHook, 'pre-push': prePushHook };
 if (!commands[command]) {
-  console.error('Usage: node tools/pr-rules/index.mjs label|description|changes|e2e-main|daily|alerted|main-check|local|pre-commit [flags]');
+  console.error('Usage: node tools/pr-rules/index.mjs label|description|changes|e2e-main|daily|alerted|main-check|local|pre-commit|pre-push [flags]');
   process.exit(2);
 }
 await commands[command]();
