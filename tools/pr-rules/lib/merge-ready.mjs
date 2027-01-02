@@ -576,7 +576,7 @@ export async function syncConfirm(n, { gh, git = realGit(ROOT), base = 'origin/m
   const context = await prContext(gh, n);
   const { head, sensitive, reviews, pr } = context;
   const say = (text) => ({ posted: 0, lines: [`sync-confirm: ${text}`] });
-  const patched = await patchConfirm(n, { gh, git, fetch, ciOptions, cwd, checkOnly, context });
+  const patched = await patchConfirm(n, { gh, git, base, fetch, ciOptions, cwd, checkOnly, context });
   if (patched) return patched;
   if (checkOnly) return say('no patch confirmation pending');
   const rv = latestVerdict(reviews, 'review');
@@ -633,12 +633,15 @@ export async function syncConfirm(n, { gh, git = realGit(ROOT), base = 'origin/m
 const postReview = (gh, n, head, text) => gh(['-X', 'POST', `repos/{owner}/{repo}/pulls/${n}/reviews`, '-f', `commit_id=${head}`, '-f', 'event=COMMENT', '-f', `body=${text}`]);
 
 /** The patch case of `syncConfirm` (lib/patch-confirm.mjs); null = not this case. `checkOnly`: all but CI, posts nothing. */
-async function patchConfirm(n, { gh, git, fetch, ciOptions, cwd, checkOnly, context }) {
-  const { head, sensitive, reviews, prFileObjs } = context;
+async function patchConfirm(n, { gh, git, base, fetch, ciOptions, cwd, checkOnly, context }) {
+  const { head, sensitive, reviews } = context;
   const withBody = (v) => v && { ...v, body: reviews.find((r) => r.id === v.id)?.body ?? '' };
   const found = { review: withBody(latestVerdict(reviews, 'review')), ...(sensitive ? { security: withBody(latestVerdict(reviews, 'security')) } : {}) };
-  if (fetch && Object.values(found).some((v) => v && v.commit !== head)) git(['fetch', '-q', 'origin', `pull/${n}/head`]);
-  const c = patchCase({ found, head, sensitive, prFiles: prFileObjs.map((f) => f.filename), testPath: TEST_PATH, git, cwd });
+  if (fetch && Object.values(found).some((v) => v && v.commit !== head)) {
+    git(['fetch', '-q', 'origin', 'main']);
+    git(['fetch', '-q', 'origin', `pull/${n}/head`]);
+  }
+  const c = patchCase({ found, head, sensitive, base, testPath: TEST_PATH, git, cwd });
   if (!c) return null;
   const say = (text) => ({ posted: 0, lines: [`sync-confirm: patch: ${text}`] });
   // Ready verdicts with a mismatch are left to the sync path (a marked optional patch, then only a sync).

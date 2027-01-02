@@ -24,6 +24,8 @@ function repo(fix) {
     return git(['rev-parse', 'HEAD']).trim();
   };
   git(['init', '-q', '-b', 'main']);
+  commit({ 'README.md': 'base\n', 'apps/other.ts': 'o\n' });
+  git(['checkout', '-q', '-b', 'pr']);
   const old = commit({ 'apps/a.ts': '1\n2\n3\n' });
   const head = commit(fix);
   return { dir, git, old, head, patch: git(['diff', old, head]) };
@@ -74,6 +76,16 @@ test('a sensitive PR gets both verdicts; a patch that adds a new non-test file o
   assert.equal(w2.posted.length, 0);
 });
 
+test('sensitive PR: a file the patches add is outside the PR although the head\'s file list holds it', async () => {
+  for (const file of ['apps/new.ts', 'apps/other.ts']) {
+    const r = repo({ ...FIX, [file]: 'x\n' });
+    // GitHub's `pulls/{n}/files` describes the head
+    const w = world(r, [review(1, r.old, 'Verdict: Changes requested', r.patch), review(2, r.old, 'Security verdict: Ready', '', false)], { labels: ['sensitive'], files: ['apps/a.ts', 'apps/a.test.ts', file] });
+    assert.match((await run(r, w)).lines[0], /files outside the PR/);
+    assert.equal(w.posted.length, 0);
+  }
+});
+
 test('nothing is posted without the marker, for a different fix, for a second unmarked «Changes requested» or red CI', async () => {
   const r = repo(FIX);
   const more = repo({ ...FIX, 'apps/b.ts': 'b\n' });
@@ -107,4 +119,37 @@ test('the marker is read outside quotes and code only; diff blocks survive CRLF'
   assert.equal(hasMarker('Patch closes review: yes\n'), true);
   assert.equal(hasMarker('> Patch closes review: yes\n```\nPatch closes review: yes\n```\n'), false);
   assert.deepEqual(diffBlocks('a\r\n```diff\r\n+x\r\n```\r\n'), ['+x\n']);
+});
+
+test('a patch in any other fence is never skipped: a half-applied fix gets no verdict', async () => {
+  const r = repo(FIX);
+  for (const other of ['  ```diff\n  +x\n  ```', '- ```diff\n+x\n```', '````diff\n+x\n````', '~~~diff\n+x\n~~~', '```diff \n+x\n```', '```patch\n+x\n```', '```diff\n+x']) {
+    const first = review(1, r.old, 'Verdict: Changes requested', r.patch);
+    const w = world(r, [{ ...first, body: `${first.body}\n\n${other}` }]);
+    assert.match((await run(r, w)).lines[0], /not a closed, unindented/, other);
+    assert.equal(w.posted.length, 0);
+  }
+});
+
+test('no verdict after a merge, for a rewritten branch or for verdicts on different heads', async () => {
+  const refused = async (r, reviews, opts, text) => {
+    const w = world(r, reviews, opts);
+    assert.match((await run(r, w)).lines[0], text);
+    assert.equal(w.posted.length, 0);
+  };
+  const merged = repo(FIX);
+  merged.git(['checkout', '-q', 'main']);
+  merged.git(['commit', '-q', '--allow-empty', '-m', 'main moves']);
+  merged.git(['checkout', '-q', 'pr']);
+  merged.git(['merge', '-q', '--no-edit', 'main']);
+  merged.head = merged.git(['rev-parse', 'HEAD']).trim();
+  await refused(merged, [review(1, merged.old, 'Verdict: Changes requested', merged.patch)], {}, /a merge since/);
+  const rewritten = repo(FIX);
+  const gone = rewritten.head;
+  rewritten.git(['reset', '-q', '--hard', rewritten.old]);
+  rewritten.git(['commit', '-q', '--amend', '-m', 'rewritten']);
+  rewritten.head = rewritten.git(['rev-parse', 'HEAD']).trim();
+  await refused(rewritten, [review(1, gone, 'Verdict: Changes requested', rewritten.patch)], {}, /not an ancestor/);
+  const split = repo(FIX);
+  await refused(split, [review(1, split.old, 'Verdict: Changes requested', split.patch), review(2, split.head, 'Security verdict: Ready', '', false)], { labels: ['sensitive'] }, /the verdicts name different heads/);
 });

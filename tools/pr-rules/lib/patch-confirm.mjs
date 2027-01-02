@@ -12,19 +12,23 @@ import { patchEqual } from './patch-equal.mjs';
 export const PATCH_MARKER = /^Patch closes review: yes[ \t]*$/m;
 export const hasMarker = (body) => PATCH_MARKER.test(prose(body ?? ''));
 
-/** The contents of the ```diff blocks of a review body, each ending with a newline. */
+// A diff fence written any other way (indented, in a list or a quote, `~~~`, four backticks, ```patch, a suffix).
+const OTHER_FENCE = /^[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:`{3,}|~{3,})[ \t]*(?:diff|patch)\b/i;
+
+/** The contents of the ```diff blocks of a review body, each ending with a newline; null = a patch it cannot read. */
 export function diffBlocks(body) {
   const out = [];
   let cur = null;
   for (const line of (body ?? '').replace(/\r\n?/g, '\n').split('\n')) {
     if (cur === null) {
       if (line === '```diff') cur = [];
+      else if (OTHER_FENCE.test(line)) return null;
     } else if (line === '```') {
       if (cur.length) out.push(`${cur.join('\n')}\n`);
       cur = null;
     } else cur.push(line);
   }
-  return out;
+  return cur === null ? out : null;
 }
 
 const names = (git, from, to) => git(['diff', '--name-only', '--no-renames', '-z', from, to]).split('\0').filter(Boolean);
@@ -34,7 +38,7 @@ const names = (git, from, to) => git(['diff', '--name-only', '--no-renames', '-z
  * each kind the PR needs, `{ verdict, commit, id, body }`. Returns null when no latest verdict carries the marker
  * (not this case), else `{ ok: false, why }` or `{ ok: true, old, ids }`.
  */
-export function patchCase({ found, head, sensitive, prFiles, testPath, git, cwd, equal = patchEqual }) {
+export function patchCase({ found, head, sensitive, base, testPath, git, cwd, equal = patchEqual }) {
   const all = Object.values(found);
   const marked = all.filter((v) => v && hasMarker(v.body));
   if (!marked.length) return null;
@@ -45,7 +49,9 @@ export function patchCase({ found, head, sensitive, prFiles, testPath, git, cwd,
   if (old === head) return null;
   const open = all.find((v) => v.verdict !== 'Ready' && (v.verdict !== 'Changes requested' || !hasMarker(v.body)));
   if (open) return no(`review ${open.id} («${open.verdict}») has no «Patch closes review: yes»`);
-  const blocks = marked.flatMap((v) => diffBlocks(v.body));
+  const read = marked.map((v) => diffBlocks(v.body));
+  if (read.includes(null)) return no('a diff block in the marked review is not a closed, unindented ```diff fence');
+  const blocks = read.flat();
   if (!blocks.length) return no('the marked review has no ```diff block');
   try {
     git(['merge-base', '--is-ancestor', old, head]);
@@ -68,7 +74,9 @@ export function patchCase({ found, head, sensitive, prFiles, testPath, git, cwd,
     rmSync(tmp, { recursive: true, force: true });
   }
   if (sensitive) {
-    const added = names(git, old, head).filter((f) => !prFiles.includes(f) && !testPath.test(f));
+    // the PR's files as reviewed (at `old`): the API list is the head's and already holds whatever the patches added
+    const reviewed = names(git, git(['merge-base', base, old]).trim(), old);
+    const added = names(git, old, head).filter((f) => !reviewed.includes(f) && !testPath.test(f));
     if (added.length) return no(`sensitive PR: the patches touch files outside the PR: ${added.join(', ').slice(0, 200)}`);
   }
   return { ok: true, old, ids: marked.map((v) => v.id) };
