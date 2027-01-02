@@ -120,6 +120,7 @@ import {
 } from "./modules/liabilities/index.ts";
 import {
   createImportCandidates,
+  createImportOutsideSum,
   createImportedTransactions,
   createHoldSettlement,
   createTransferCandidates,
@@ -1141,7 +1142,13 @@ export function workerQueues(
               newId: randomUUID,
             }
           : undefined,
-        statements ? { accounts: statements, newId: randomUUID } : undefined,
+        statements
+          ? {
+              accounts: statements,
+              newId: randomUUID,
+              outsideSum: createImportOutsideSum(databases.for("transactions")),
+            }
+          : undefined,
         openingAccounts
           ? { accounts: openingAccounts, now: () => systemClock.now(), newId: randomUUID }
           : undefined,

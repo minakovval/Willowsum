@@ -94,6 +94,7 @@ import {
   type ImportCandidate,
   type ImportCandidatesQuery,
   importOrigin,
+  importOutsideSum,
   type ImportOrigin,
   type ImportBatchTransaction,
   type ImportBatchTransactionsQuery,
@@ -911,6 +912,16 @@ export function createImportBatchTransactions(db: ModuleDatabase): ImportBatchTr
   };
 }
 export type { ImportBatchTransaction, ImportBatchTransactionsQuery, ImportOrigin };
+
+/**
+ * IMP-17@engine FR 6, for module import-sessions' balance step: the sum (a decimal string in `currency`) of what the
+ * account holds now of a statement's «в обробці» operations, dated up to `end` (adapters/db/import-batch-reads.ts).
+ * `db` is the transactions module's own database.
+ */
+export function createImportOutsideSum(db: ModuleDatabase) {
+  return (householdId: string, query: Parameters<typeof importOutsideSum>[2]): Promise<string> =>
+    db.inHousehold(householdId, (q) => importOutsideSum(q, householdId, query));
+}
 
 /** ENG-07@engine FR 6: the source, batch, file and row of an operation of the space; null — no such operation. */
 export interface ImportOrigins {

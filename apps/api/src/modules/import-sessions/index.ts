@@ -39,6 +39,7 @@ import {
   type DerivationSourceRow,
   type RollbackPorts,
   type StatementAccounts,
+  type StatementPorts,
   type FileReview,
   type RecordInput,
   balanceSnapshot,
@@ -272,9 +273,14 @@ export function createImportSessionsWorkerQueue(
   },
   /**
    * IMP-17 FR 3, FR 4: the balance step of an applied batch and its give-back after a rollback
-   * (`import-sessions.statement-balance`): module accounts' `AccountStatements`, by shape.
+   * (`import-sessions.statement-balance`): module accounts' `AccountStatements`, by shape; `outsideSum` is module
+   * transactions' `createImportOutsideSum`.
    */
-  statements?: { readonly accounts: StatementAccounts; readonly newId: () => string },
+  statements?: {
+    readonly accounts: StatementAccounts;
+    readonly newId: () => string;
+    readonly outsideSum?: StatementPorts["outsideSum"];
+  },
   /**
    * IMP-08@main-flows FR 8 (issue #2687): the balances an apply could not set (`import-sessions.opening-balance`):
    * module accounts' `FileAccountCreation` and `openingBalanceOf`.

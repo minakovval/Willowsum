@@ -22,7 +22,7 @@ import {
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
-import { createImportedTransactions } from "../src/modules/transactions/index.ts";
+import { createImportedTransactions, createImportOutsideSum } from "../src/modules/transactions/index.ts";
 import { createAccountCreationGate } from "../src/account-creation-gate.ts";
 import { principalHeader } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
@@ -152,6 +152,7 @@ async function work(householdId: string): Promise<void> {
         {
           accounts: createAccountStatements(db.databases.for("accounts"), accountsServices),
           newId: randomUUID,
+          outsideSum: createImportOutsideSum(db.databases.for("transactions")),
         },
       ),
     ],

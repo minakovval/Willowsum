@@ -513,6 +513,10 @@ actorAccountId, outflowId, inflowId)` (BUD-01@poc п. 7, AC4; #722 D) — «По
 - `createImportOrigins(db)` → `ImportOrigins.originOf(householdId, transactionId)` (ENG-07@engine FR 6): джерело
   (`manual`/`imported`), партія, файл і рядок операції; `null` — такої операції немає (чужа чи відкочена). Лише читання,
   для походження в import-sessions.
+- `createImportOutsideSum(db)` → `(householdId, { accountId, currency, batchId, batchFileId, end, rows, of })` → десятковий
+  рядок (IMP-17@engine FR 6; для import-sessions; лише читання): сума поточних сум операцій «в обробці» виписки, які тепер у
+  залишку й датовані не пізніше `end`. Починає з рядків `rows` файлу партії та операцій `of`, іде за `merged_into` (крім
+  сторнованих «Невдала»), кожну кінцеву операцію рахує один раз.
 - `ImportBatchTransactions.createdUndispatched(householdId, ids)` (IMP-08@main-flows п. 14; лише читання): які з `ids` ще
   мають у outbox нерозданий `transactions.created`; питати раніше за задачі споживача.
 - `createImportBatchTransactions(db)` → `ImportBatchTransactions.page(householdId, { batchId, limit, after? })` (IMP-08@poc
