@@ -1,15 +1,16 @@
 import { useState } from "react";
-import { formatMoney, useI18n } from "@willowsum/i18n";
+import { formatMoney, formatNumber, useI18n } from "@willowsum/i18n";
 import { Badge, Button, EmptyState, ErrorState } from "@willowsum/ui";
+import { Decimal } from "@willowsum/domain-kernel";
 import { useAuthApi } from "../auth/api.ts";
 import { pairFailure, unpair, type ConfirmedPair, type useConfirmed } from "./pairs.ts";
 import {
   DIRECTIONS,
+  ErrorRow,
   KIND,
   PairAmount,
   PairsLoading,
   PairsTable,
-  RowError,
   sameSum,
   Side,
   SIDES,
@@ -104,64 +105,80 @@ function ConfirmedRow({
   const loss = difference?.amount.startsWith("-") ?? false;
   const nonZero = (a: string) => !/^[-+]?0*(\.0*)?$/.test(a);
   return (
-    <tr
-      role="row"
-      data-key={keyOf(p)}
-      aria-label={`${kind}: ${p.outflow.amount.currency} → ${p.inflow.amount.currency}`}
-    >
-      {(["outflow", "inflow"] as const).map((direction, i) => (
-        <td
-          key={direction}
-          role="cell"
-          data-label={t(i === 0 ? "pairs.column.first" : "pairs.column.second")}
-        >
-          <Side
-            side={p[direction]}
-            names={names}
-            categories={categories}
-            label={SIDES[p.pairKind]?.[i]}
-            name={SIDES[p.pairKind]?.[i] ?? DIRECTIONS[i]!}
-            hiddenAmount={sameSum(p.outflow.amount, p.inflow.amount)}
-          />
-        </td>
-      ))}
-      <td role="cell" className="pairs-cell-amount ws-tabular" data-label={t("pairs.column.amount")}>
-        <div>
-          <PairAmount out={p.outflow.amount} inn={p.inflow.amount} />
-        </div>
-      </td>
-      <td role="cell" data-label={t("pairs.column.why")}>
-        <div className="pairs-why-cell">
-          <div className="pairs-head">
-            <h3 className="pairs-kind">{kind}</h3>
-            {p.joinedBySystem ? <Badge label={t("pairs.confirmed.bySystem")} tone="info" /> : null}
+    <>
+      <tr
+        role="row"
+        data-key={keyOf(p)}
+        aria-label={`${kind}: ${p.outflow.amount.currency} → ${p.inflow.amount.currency}`}
+      >
+        {(["outflow", "inflow"] as const).map((direction, i) => (
+          <td
+            key={direction}
+            role="cell"
+            data-label={t(i === 0 ? "pairs.column.first" : "pairs.column.second")}
+          >
+            <Side
+              side={p[direction]}
+              names={names}
+              categories={categories}
+              label={SIDES[p.pairKind]?.[i]}
+              name={SIDES[p.pairKind]?.[i] ?? DIRECTIONS[i]!}
+              hiddenAmount={sameSum(p.outflow.amount, p.inflow.amount)}
+            />
+          </td>
+        ))}
+        <td role="cell" className="pairs-cell-amount ws-tabular" data-label={t("pairs.column.amount")}>
+          <div>
+            <PairAmount out={p.outflow.amount} inn={p.inflow.amount} />
           </div>
-          {p.fee ? (
-            <p className="pairs-difference">
-              <span aria-hidden="true">! </span>
-              {t("pairs.confirmed.fee", { amount: formatMoney(locale, p.fee.amount, p.fee.currency) })}
-            </p>
-          ) : difference && nonZero(difference.amount) ? (
-            <p className="pairs-difference">
-              <span aria-hidden="true">! </span>
-              {t(loss ? "pairs.confirmed.loss" : "pairs.confirmed.gain", {
-                amount: formatMoney(locale, difference.amount.replace(/^-/, ""), difference.currency),
-              })}
-            </p>
-          ) : null}
-        </div>
-      </td>
-      <td role="cell" className="pairs-cell-actions">
-        <div className="pairs-actions">
-          <Button
-            label={t("pairs.unpair")}
-            ariaLabel={t("pairs.actionFor", { action: t("pairs.unpair"), row: rowName(kind, p.outflow) })}
-            loading={busy}
-            onClick={() => void run()}
-          />
-        </div>
-        <RowError failure={failure} />
-      </td>
-    </tr>
+        </td>
+        <td role="cell" data-label={t("pairs.column.why")}>
+          <div className="pairs-why-cell">
+            <div className="pairs-head">
+              <h3 className="pairs-kind">{kind}</h3>
+              {p.joinedBySystem ? <Badge label={t("pairs.confirmed.bySystem")} tone="info" /> : null}
+            </div>
+            {p.fee || (difference && nonZero(difference.amount)) || p.rate ? (
+              <div className="pairs-difference">
+                {p.fee ? (
+                  <p>
+                    <span aria-hidden="true">! </span>
+                    {t("pairs.confirmed.fee", { amount: formatMoney(locale, p.fee.amount, p.fee.currency) })}
+                  </p>
+                ) : difference && nonZero(difference.amount) ? (
+                  <p>
+                    <span aria-hidden="true">! </span>
+                    {t(loss ? "pairs.confirmed.loss" : "pairs.confirmed.gain", {
+                      amount: formatMoney(locale, difference.amount.replace(/^-/, ""), difference.currency),
+                    })}
+                  </p>
+                ) : null}
+                {p.rate ? (
+                  <p>
+                    {/* This list's rate is 1 unit of the inflow's currency in the outflow's: both are named. */}
+                    {t("pairs.confirmed.rate", {
+                      from: p.inflow.amount.currency,
+                      to: p.outflow.amount.currency,
+                      rate: formatNumber(locale, new Decimal(p.rate.rate).toSignificantDigits(5).toFixed()),
+                    })}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </td>
+        <td role="cell" className="pairs-cell-actions">
+          <div className="pairs-actions">
+            <Button
+              label={t("pairs.unpair")}
+              ariaLabel={t("pairs.actionFor", { action: t("pairs.unpair"), row: rowName(kind, p.outflow) })}
+              loading={busy}
+              onClick={() => void run()}
+            />
+          </div>
+        </td>
+      </tr>
+      <ErrorRow failure={failure} columns={5} />
+    </>
   );
 }

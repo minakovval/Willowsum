@@ -5620,14 +5620,12 @@ export const uk = {
   "pairs.part.proposalsCount": "Пропозиції · {count}",
   "pairs.part.oneWay": "Односторонні",
   "pairs.part.confirmed": "Підтверджені",
-  "pairs.oneWay.hint": "Односторонній — переказ, друга частина якого на рахунку поза {brand}.",
   "pairs.part.oneWayCount": "Односторонні · {count}",
   "pairs.part.confirmedCount": "Підтверджені · {count}",
   "pairs.oneWay.kind": "Односторонній переказ",
   "pairs.oneWay.state.flagged": "Рахується як звичайна",
   "pairs.oneWay.state.marked": "Позначено як переказ",
   "pairs.oneWay.note.flagged": "Транзакція рахується як звичайна, доки ви не позначите її переказом.",
-  "pairs.oneWay.note.marked": "Позначена транзакція не рахується ні витратою, ні доходом.",
   "pairs.oneWay.explain":
     "друга частина переказу — на рахунку поза {brand}; позначена транзакція не рахується витратою чи доходом",
   "pairs.oneWay.isTransfer": "Це переказ",
@@ -5682,6 +5680,7 @@ export const uk = {
   "pairs.confirmed.fee": "Комісія {amount} — витрата «Комісії банку»",
   "pairs.confirmed.loss": "Втрата за курсом {amount} — витрата «Комісії банку»",
   "pairs.confirmed.gain": "Виграш за курсом {amount} — дохід «Комісії банку»",
+  "pairs.confirmed.rate": "довідковий курс: 1 {from} = {rate} {to}",
   "pairs.confirmed.empty.title": "Підтверджених пар немає",
   "pairs.confirmed.empty.text":
     "Підтверджені перекази, обміни, повернення і тимчасові блокування з'являться тут.",

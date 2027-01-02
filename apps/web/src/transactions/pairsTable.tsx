@@ -106,7 +106,7 @@ export function Side({
         </a>
       </p>
       <p className="pairs-side-where">
-        {account} · <span className="pairs-date">{date}</span>
+        <span>{account}</span> <span className="pairs-date">{date}</span>
       </p>
       {hiddenAmount ? (
         <span className="ws-visually-hidden" aria-label={spoken}>
@@ -123,6 +123,9 @@ export function Side({
   );
 }
 
+/** The same decimal string without its sign, its places kept. */
+const unsigned = (amount: string) => amount.replace(/^[-+]/, "");
+
 export function SignedAmount({ value }: { value: MoneyValue }) {
   const { locale } = useI18n();
   return (
@@ -135,11 +138,14 @@ export function SignedAmount({ value }: { value: MoneyValue }) {
   );
 }
 
-/** The sum of a pair: once when both sides move the same, else both, marked as what differs (ux-guide 1.11). */
+/**
+ * The sum of a pair, without signs (the columns say the direction): once when both sides move the same, else both, marked
+ * as what differs (ux-guide 1.11); each of the two is still said with its sign.
+ */
 export function PairAmount({ out, inn }: { out: MoneyValue; inn: MoneyValue }) {
   const { locale } = useI18n();
   if (sameSum(out, inn)) {
-    const amount = new Decimal(inn.amount).abs().toFixed(inn.amount.split(".")[1]?.length ?? 0);
+    const amount = unsigned(inn.amount);
     return (
       <span className="dupes-money pairs-sum" aria-label={speakMoney(locale, amount, inn.currency)}>
         {formatMoney(locale, amount, inn.currency)}
@@ -151,7 +157,12 @@ export function PairAmount({ out, inn }: { out: MoneyValue; inn: MoneyValue }) {
       {[out, inn].map((value, i) => (
         <p key={i}>
           <mark className="dupes-diff">
-            <SignedAmount value={value} />
+            <span
+              className="dupes-money"
+              aria-label={speakMoney(locale, value.amount, value.currency, { signed: true })}
+            >
+              {formatMoney(locale, unsigned(value.amount), value.currency)}
+            </span>
           </mark>
         </p>
       ))}
@@ -159,13 +170,24 @@ export function PairAmount({ out, inn }: { out: MoneyValue; inn: MoneyValue }) {
   );
 }
 
-export function RowError({ failure }: { failure: ReturnType<typeof pairFailure> | null }) {
+/** Why an action failed: a strip over the whole width, right under its row and after its buttons for a screen reader. */
+export function ErrorRow({
+  failure,
+  columns,
+}: {
+  failure: ReturnType<typeof pairFailure> | null;
+  columns: number;
+}) {
   const { t } = useI18n();
   return failure ? (
-    <p className="pairs-error" role="alert">
-      {t(failure.key)}
-      {failure.code ? ` ${t("state.error.code", { code: failure.code })}` : ""}
-    </p>
+    <tr role="row" className="pairs-error-row">
+      <td role="cell" colSpan={columns}>
+        <p className="pairs-error" role="alert">
+          {t(failure.key)}
+          {failure.code ? ` ${t("state.error.code", { code: failure.code })}` : ""}
+        </p>
+      </td>
+    </tr>
   ) : null;
 }
 
@@ -235,7 +257,8 @@ export function useRowFocus(data: unknown) {
     if (!last || !data || data === last.data) return;
     decided.current = null;
     if (document.activeElement && document.activeElement !== document.body) return;
-    const rows = Array.from(body.current?.rows ?? []);
+    // The strips of errors are rows too, without a key.
+    const rows = Array.from(body.current?.rows ?? []).filter((r) => r.dataset["key"]);
     const row =
       rows.find((r) => r.dataset["key"] === last.key) ?? rows[Math.min(last.index, rows.length - 1)];
     (row?.querySelector("button") ?? document.getElementById(MAIN_ID))?.focus();

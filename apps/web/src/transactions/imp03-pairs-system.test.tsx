@@ -130,7 +130,8 @@ afterEach(() => {
 });
 
 /** The rows of the table of pairs, without the row of headings. */
-const rows = () => screen.queryAllByRole("row").filter((r) => r.closest("tbody"));
+const rows = () =>
+  screen.queryAllByRole("row").filter((r) => r.closest("tbody") && !r.matches(".pairs-error-row"));
 const findRows = () =>
   waitFor(() => {
     expect(rows().length).toBeGreaterThan(0);
@@ -344,7 +345,8 @@ describe("IMP-03@poc FR 31: one refund that several purchases fit", () => {
     expect(within(c).getAllByRole("radio")).toHaveLength(3);
     fireEvent.click(within(c).getByRole("button", { name: /^Не пара:/ }));
     await waitFor(() => expect(within(c).getAllByRole("radio")).toHaveLength(2));
-    expect(within(c).getByRole("alert").textContent).toBeTruthy();
+    // The error is a strip under the row of the refund, not inside it.
+    expect(screen.getByRole("alert").closest("tr")!.previousElementSibling).toBe(c);
     expect(api.calls.filter((r) => r.method === "POST")).toHaveLength(2);
     expect(rows()).toHaveLength(1);
   });

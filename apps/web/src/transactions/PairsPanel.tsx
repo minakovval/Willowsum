@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { useI18n } from "@willowsum/i18n";
 import { Button, Segmented } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
 import { searchPairs, useOneSided, useConfirmed, usePairs } from "./pairs.ts";
 import { PairsBulk, PickBox, useBulkEnabled, usePairSelection, type Pickable } from "./pairsBulk.tsx";
 import { ConfirmedPart } from "./pairsConfirmed.tsx";
-import { OneSidedPart } from "./pairsOneSided.tsx";
+import { OneSidedNotes, OneSidedPart } from "./pairsOneSided.tsx";
 import { ProposalsPart } from "./pairsProposals.tsx";
 import { TotalLine } from "./pairsTotal.tsx";
 import "./pairs.css";
@@ -43,6 +43,8 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
         ? { part, items: oneSided.state.data.list.items }
         : null;
   const selection = usePairSelection(shown);
+  const noteId = useId();
+  const notes = { explain: `${noteId}explain`, flagged: `${noteId}flagged` };
   const pick = (item: Pickable["items"][number], kind: string) => (
     <PickBox
       item={item}
@@ -129,6 +131,9 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
       <p className="pairs-joined" role="status">
         {joined === null ? null : t("pairs.rescan.joined", { count: joined })}
       </p>
+      {part === "oneWay" && oneSided.state.kind === "ready" ? (
+        <OneSidedNotes items={oneSided.state.data.list.items} ids={notes} />
+      ) : null}
       {bulk ? (
         <PairsBulk
           part={part}
@@ -146,7 +151,12 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
       {part === "confirmed" ? (
         <ConfirmedPart confirmed={confirmed} onChanged={reloadBoth} />
       ) : part === "oneWay" ? (
-        <OneSidedPart oneSided={oneSided} onRescan={() => void rescan()} pick={bulk ? pick : null} />
+        <OneSidedPart
+          oneSided={oneSided}
+          notes={notes}
+          onRescan={() => void rescan()}
+          pick={bulk ? pick : null}
+        />
       ) : (
         <ProposalsPart
           pairs={pairs}

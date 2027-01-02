@@ -15,11 +15,11 @@ import {
 } from "./pairs.ts";
 import {
   DIRECTIONS,
+  ErrorRow,
   KIND,
   PairAmount,
   PairsLoading,
   PairsTable,
-  RowError,
   same,
   sameSum,
   Side,
@@ -186,122 +186,124 @@ function ProposalRow({
   const named = (action: string) =>
     t("pairs.actionFor", { action, row: rowName(kind, purchases ? p.inflow : p.outflow) });
   return (
-    <tr role="row" data-key={rowKey} aria-label={`${kind}: ${out.currency} → ${inn.currency}`}>
-      {pick ? (
-        <td role="cell" className="pairs-cell-pick">
-          {pick}
+    <>
+      <tr role="row" data-key={rowKey} aria-label={`${kind}: ${out.currency} → ${inn.currency}`}>
+        {pick ? (
+          <td role="cell" className="pairs-cell-pick">
+            {pick}
+          </td>
+        ) : null}
+        {purchases ? (
+          <>
+            {/* FR 31: the refund stands first, then the list of the purchases that fit it. */}
+            <td role="cell" data-label={t("pairs.column.first")}>
+              <Side
+                side={p.inflow}
+                names={names}
+                categories={categories}
+                label={SIDES.refund?.[1]}
+                name="pairs.side.refund"
+                hiddenAmount={once}
+              />
+            </td>
+            <td role="cell" data-label={t("pairs.column.second")}>
+              <PurchaseChoice
+                purchases={purchases}
+                names={names}
+                categories={categories}
+                chosenId={chosen?.transactionId}
+                onChoose={setChosenId}
+              />
+            </td>
+          </>
+        ) : (
+          (["outflow", "inflow"] as const).map((direction, i) => (
+            <td
+              key={direction}
+              role="cell"
+              data-label={t(i === 0 ? "pairs.column.first" : "pairs.column.second")}
+            >
+              <Side
+                side={p[direction]}
+                names={names}
+                categories={categories}
+                label={SIDES[p.pairKind]?.[i]}
+                name={SIDES[p.pairKind]?.[i] ?? DIRECTIONS[i]!}
+                hiddenAmount={once}
+              />
+            </td>
+          ))
+        )}
+        <td role="cell" className="pairs-cell-amount ws-tabular" data-label={t("pairs.column.amount")}>
+          <div>
+            <PairAmount out={out} inn={inn} />
+          </div>
         </td>
-      ) : null}
-      {purchases ? (
-        <>
-          {/* FR 31: the refund stands first, then the list of the purchases that fit it. */}
-          <td role="cell" data-label={t("pairs.column.first")}>
-            <Side
-              side={p.inflow}
-              names={names}
-              categories={categories}
-              label={SIDES.refund?.[1]}
-              name="pairs.side.refund"
-              hiddenAmount={once}
-            />
-          </td>
-          <td role="cell" data-label={t("pairs.column.second")}>
-            <PurchaseChoice
-              purchases={purchases}
-              names={names}
-              categories={categories}
-              chosenId={chosen?.transactionId}
-              onChoose={setChosenId}
-            />
-          </td>
-        </>
-      ) : (
-        (["outflow", "inflow"] as const).map((direction, i) => (
-          <td
-            key={direction}
-            role="cell"
-            data-label={t(i === 0 ? "pairs.column.first" : "pairs.column.second")}
-          >
-            <Side
-              side={p[direction]}
-              names={names}
-              categories={categories}
-              label={SIDES[p.pairKind]?.[i]}
-              name={SIDES[p.pairKind]?.[i] ?? DIRECTIONS[i]!}
-              hiddenAmount={once}
-            />
-          </td>
-        ))
-      )}
-      <td role="cell" className="pairs-cell-amount ws-tabular" data-label={t("pairs.column.amount")}>
-        <div>
-          <PairAmount out={out} inn={inn} />
-        </div>
-      </td>
-      <td role="cell" data-label={t("pairs.column.why")}>
-        <div className="pairs-why-cell">
-          <div className="pairs-head">
-            <h3 className="pairs-kind">{kind}</h3>
-            <Badge label={badge} tone={confidence === "high" ? "positive" : "attention"} />
-            {!purchases && p.ambiguousWith.length > 0 ? (
-              <Badge label={t("pairs.ambiguous", { count: p.ambiguousWith.length })} tone="neutral" />
+        <td role="cell" data-label={t("pairs.column.why")}>
+          <div className="pairs-why-cell">
+            <div className="pairs-head">
+              <h3 className="pairs-kind">{kind}</h3>
+              <Badge label={badge} tone={confidence === "high" ? "positive" : "attention"} />
+              {!purchases && p.ambiguousWith.length > 0 ? (
+                <Badge label={t("pairs.ambiguous", { count: p.ambiguousWith.length })} tone="neutral" />
+              ) : null}
+            </div>
+            {p.kind === "same-currency" && p.fee ? (
+              <p className="pairs-difference">
+                <span aria-hidden="true">! </span>
+                {t("pairs.fee", { amount: formatMoney(locale, p.fee.amount, p.fee.currency) })}
+              </p>
+            ) : null}
+            {p.kind === "cross-currency" ? (
+              <div className="pairs-difference">
+                {difference && !/^[-+]?0*(\.0*)?$/.test(difference.amount) ? (
+                  <p>
+                    <span aria-hidden="true">! </span>
+                    {t(loss ? "pairs.difference.loss" : "pairs.difference.gain", {
+                      amount: formatMoney(locale, difference.amount.replace(/^-/, ""), difference.currency),
+                    })}
+                  </p>
+                ) : null}
+                <p>
+                  {p.bankRate ? t("pairs.rate.bank", { rate: formatNumber(locale, p.bankRate) }) : null}
+                  {p.bankRate && p.rate ? " · " : null}
+                  {p.rate ? t("pairs.rate.reference", { rate: formatNumber(locale, p.rate.rate) }) : null}
+                  {!p.bankRate && !p.rate ? t("pairs.rate.none") : null}
+                </p>
+              </div>
+            ) : null}
+            <ul className="pairs-evidence" aria-label={t("pairs.why")}>
+              {evidence.map((e) => (
+                <li key={e.code}>{t(EVIDENCE[e.code], { days: e.days ?? 0 })}</li>
+              ))}
+            </ul>
+            {p.pairKind === "refund" || p.pairKind === "hold" ? (
+              <p className="ws-muted">
+                {t(p.pairKind === "refund" ? "pairs.refund.effect" : "pairs.hold.effect")}
+              </p>
             ) : null}
           </div>
-          {p.kind === "same-currency" && p.fee ? (
-            <p className="pairs-difference">
-              <span aria-hidden="true">! </span>
-              {t("pairs.fee", { amount: formatMoney(locale, p.fee.amount, p.fee.currency) })}
-            </p>
-          ) : null}
-          {p.kind === "cross-currency" ? (
-            <div className="pairs-difference">
-              {difference && !/^[-+]?0*(\.0*)?$/.test(difference.amount) ? (
-                <p>
-                  <span aria-hidden="true">! </span>
-                  {t(loss ? "pairs.difference.loss" : "pairs.difference.gain", {
-                    amount: formatMoney(locale, difference.amount.replace(/^-/, ""), difference.currency),
-                  })}
-                </p>
-              ) : null}
-              <p>
-                {p.bankRate ? t("pairs.rate.bank", { rate: formatNumber(locale, p.bankRate) }) : null}
-                {p.bankRate && p.rate ? " · " : null}
-                {p.rate ? t("pairs.rate.reference", { rate: formatNumber(locale, p.rate.rate) }) : null}
-                {!p.bankRate && !p.rate ? t("pairs.rate.none") : null}
-              </p>
-            </div>
-          ) : null}
-          <ul className="pairs-evidence" aria-label={t("pairs.why")}>
-            {evidence.map((e) => (
-              <li key={e.code}>{t(EVIDENCE[e.code], { days: e.days ?? 0 })}</li>
-            ))}
-          </ul>
-          {p.pairKind === "refund" || p.pairKind === "hold" ? (
-            <p className="ws-muted">
-              {t(p.pairKind === "refund" ? "pairs.refund.effect" : "pairs.hold.effect")}
-            </p>
-          ) : null}
-        </div>
-      </td>
-      <td role="cell" className="pairs-cell-actions">
-        <div className="pairs-actions">
-          <Button
-            label={t("pairs.confirm")}
-            ariaLabel={named(t("pairs.confirm"))}
-            loading={busy === "confirm"}
-            onClick={() => void run("confirm")}
-          />
-          <Button
-            label={t("pairs.dismiss")}
-            ariaLabel={named(t("pairs.dismiss"))}
-            variant="quiet"
-            loading={busy === "dismiss"}
-            onClick={() => void run("dismiss")}
-          />
-        </div>
-        <RowError failure={failure} />
-      </td>
-    </tr>
+        </td>
+        <td role="cell" className="pairs-cell-actions">
+          <div className="pairs-actions">
+            <Button
+              label={t("pairs.confirm")}
+              ariaLabel={named(t("pairs.confirm"))}
+              loading={busy === "confirm"}
+              onClick={() => void run("confirm")}
+            />
+            <Button
+              label={t("pairs.dismiss")}
+              ariaLabel={named(t("pairs.dismiss"))}
+              variant="quiet"
+              loading={busy === "dismiss"}
+              onClick={() => void run("dismiss")}
+            />
+          </div>
+        </td>
+      </tr>
+      <ErrorRow failure={failure} columns={pick ? 6 : 5} />
+    </>
   );
 }
 
@@ -349,8 +351,8 @@ function PurchaseChoice({
                     <Badge label={t("pairs.choice.likely")} tone="neutral" />
                   </span>
                 ) : null}
-                <span className="ws-muted">
-                  {account} · {date}
+                <span className="ws-muted pairs-side-where">
+                  <span>{account}</span> <span className="pairs-date">{date}</span>
                 </span>
                 {description ? <span className="ws-muted">{description}</span> : null}
                 {category ? (

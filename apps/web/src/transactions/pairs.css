@@ -93,8 +93,9 @@
   width: calc(var(--ws-touch-target) + var(--ws-space-3));
 }
 
+/* «Чому разом» has no width of its own: it takes what the others leave. */
 .pairs-col-side {
-  width: 22%;
+  width: 19%;
 }
 
 .pairs-col-wide {
@@ -105,12 +106,8 @@
   width: 11%;
 }
 
-.pairs-col-why {
-  width: 25%;
-}
-
 .pairs-col-actions {
-  width: 11rem;
+  width: 10rem;
 }
 
 .ws-table.pairs-table th.pairs-col-amount,
@@ -153,13 +150,18 @@
   translate: 0 -50%;
 }
 
+/* The account and the date, a line each: no separator is left at the end of a line. */
+.pairs-side-where > span {
+  display: block;
+}
+
 .pairs-date {
   white-space: nowrap;
 }
 
 .pairs-why-cell {
   display: grid;
-  gap: var(--ws-space-2);
+  gap: var(--ws-space-1);
   min-width: 0;
 }
 
@@ -171,7 +173,6 @@
 }
 
 .pairs-kind {
-  width: 100%;
   margin: 0;
   font-size: inherit;
   line-height: inherit;
@@ -180,7 +181,7 @@
 
 /* What differs between the sides (ux-guide 1.11): the fee, the rate of the bank beside the reference one. */
 .pairs-difference {
-  padding: var(--ws-space-2);
+  padding: var(--ws-space-1) var(--ws-space-2);
   border-radius: var(--ws-radius-sm);
   background: var(--ws-tint-warning);
 }
@@ -208,14 +209,21 @@
 
 .pairs-evidence {
   display: grid;
-  gap: var(--ws-space-1);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* The marker hangs: the next lines of an item start under its text. */
+.pairs-evidence li {
+  position: relative;
+  padding-inline-start: var(--ws-space-3);
+}
+
 .pairs-evidence li::before {
-  content: "• ";
+  content: "•";
+  position: absolute;
+  inset-inline-start: 0;
 }
 
 .pairs-error {
@@ -232,9 +240,14 @@
   gap: var(--ws-space-2);
 }
 
-.pairs-cell-actions .pairs-error {
-  margin-block-start: var(--ws-space-2);
-  text-align: end;
+/* The strip of a failed action is of one piece with its row. */
+.ws-table.pairs-table tr:has(+ .pairs-error-row),
+.ws-table.pairs-table tr:has(+ .pairs-error-row) > td {
+  border-block-end: 0;
+}
+
+.ws-table.pairs-table .pairs-error-row > td {
+  padding-block-start: 0;
 }
 
 /* «Позначити як переказ» (FR 24): the list of candidates in the details of a transaction. */
@@ -293,17 +306,38 @@
   min-width: 0;
 }
 
+/* Inside the row the options have no frames of their own: a thin line parts them. */
+.pairs-choices.pair-candidates {
+  gap: 0;
+}
+
+.pairs-choice + .pairs-choice {
+  border-block-start: 1px solid var(--ws-line);
+}
+
+/* Under the text of its option, beyond the radio. */
 .pairs-choice .pairs-side-open {
   display: inline-flex;
   align-items: center;
   min-height: var(--ws-touch-target);
+  margin-inline-start: calc(var(--ws-space-5) + var(--ws-space-2));
 }
 
 /* The cell is narrow: the sum goes under the text. */
 .pairs-choice .pair-candidate {
   grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--ws-space-2);
-  padding-inline: var(--ws-space-2);
+  align-items: start;
+  column-gap: var(--ws-space-2);
+  row-gap: 0;
+  padding: var(--ws-space-2) 0 0;
+  border: 0;
+  border-radius: 0;
+}
+
+/* The radio stands on the line of the name. */
+.pairs-choice .pair-candidate input {
+  margin: 0;
+  margin-block-start: calc(var(--ws-space-1) / 2);
 }
 
 .pairs-choice .pair-candidate-amount {
@@ -317,6 +351,20 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--ws-space-3);
+}
+
+/* «Вибрати всі» stands right above the table it selects. */
+.pairs-select {
+  margin-block-end: calc(var(--ws-space-1) - var(--ws-space-4));
+}
+
+/* The button and why it is inactive stand side by side. */
+.pairs-confirm-all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ws-space-2) var(--ws-space-3);
 }
 
 /* «Вибрати всі» stands over the checkboxes of the rows: the card's line and the cell's padding. */
@@ -383,7 +431,8 @@
 }
 
 /* A ticked row takes the light blue of the selected row on the owner's canvas; its neutral badges stand out in white. */
-.pairs-table tr:has(.pairs-pick input:checked) {
+.pairs-table tr:has(.pairs-pick input:checked),
+.pairs-table tr:has(.pairs-pick input:checked) + .pairs-error-row {
   background: var(--ws-brand-tint);
 }
 
@@ -423,7 +472,7 @@
     align-items: flex-start;
   }
 
-  .pairs-cell-actions .pairs-error {
-    text-align: start;
+  .ws-table.pairs-table .pairs-error-row > td {
+    display: block;
   }
 }
