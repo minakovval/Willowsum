@@ -130,6 +130,8 @@ import {
   type SinglesMarkers,
 } from "./adapters/db/pair-reads.ts";
 import { refundCandidates, refundSides, type RefundSideRow } from "./adapters/db/refund-reads.ts";
+import { lockedReleaseReads, releaseReads } from "./adapters/db/release-reads.ts";
+import { releaseFromQueue, type ReleaseDeps } from "./application/release.ts";
 import { holdCandidates, holdSides, type HoldSideRow } from "./adapters/db/hold-reads.ts";
 import { setHoldHidden } from "./application/holds.ts";
 import { transferDifference } from "./domain/index.ts";
@@ -689,6 +691,42 @@ export interface OneSidedFlagging {
       readonly mark?: boolean | undefined;
     }[],
   ): Promise<number>;
+}
+
+/**
+ * BUD-12 (owner, 2027-01-01): takes out of «До розбору» the imported expenses nobody needs to see — for module
+ * categorization, once it has given them a reliable category (application/release.ts). `stillDecided` answers, under
+ * the rows' locks, which of them still have that category. Returns the released ids. `db` is the transactions module's
+ * own database; the audit entries go through the module's hand-off jobs.
+ */
+export interface ReviewRelease {
+  release(
+    householdId: string,
+    ids: readonly string[],
+    stillDecided: (ids: readonly string[]) => Promise<ReadonlySet<string>>,
+  ): Promise<readonly string[]>;
+}
+
+export function createReviewRelease(
+  db: ModuleDatabase,
+  ports: Pick<ReleaseDeps, "today" | "convert" | "regularPaid" | "proposedSides"> & {
+    /** The days between the two sides of a «Можливий дубль» the search finds (module duplicate-matching). */
+    readonly duplicateWindowDays: number;
+  },
+): ReviewRelease {
+  const deps: ReleaseDeps = {
+    ...ports,
+    read: (householdId, run) => db.inHousehold(householdId, (q) => run(releaseReads(q))),
+    inTx: (householdId, run) =>
+      db.inHousehold(householdId, (q) =>
+        run(transactionsTx(q), lockedReleaseReads(q, ports.duplicateWindowDays)),
+      ),
+  };
+  return {
+    async release(householdId, ids, stillDecided) {
+      return (await releaseFromQueue(deps, householdId, ids, stillDecided)).released;
+    },
+  };
 }
 
 export function createOneSidedFlagging(

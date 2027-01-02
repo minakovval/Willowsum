@@ -44,6 +44,7 @@ import {
   createRefundCategories,
   createTransactionCategoryRead,
   createImportMerchants,
+  createTransactionCategories,
 } from "./modules/categorization/index.ts";
 import { createCategoryDirectory, createFileCategoryCreation } from "./modules/categories/index.ts";
 import { FlagStateUnavailable } from "./platform/http/api.ts";
@@ -56,6 +57,7 @@ import {
 import {
   createSpaceDayEnds,
   createSpaceTodays,
+  SPACE_REPORTING_CURRENCY,
   type HouseholdSpaces,
   type SpaceKeys,
 } from "./modules/household/index.ts";
@@ -82,7 +84,9 @@ import {
   goalsSubscriptions,
 } from "./modules/goals/index.ts";
 import {
+  createRecurringPaidTransactions,
   createRecurringRecovery,
+  createRecurringServices,
   createRecurringWorkerQueue,
   createSettledCharges,
   recurringSubscriptions,
@@ -134,6 +138,8 @@ import {
   createTransactionMergeTransactions,
   createSheetFingerprintAccounts,
   createAccountOperations,
+  createReviewRelease,
+  createTransactionHistory,
   type EnteredElsewhere,
 } from "./modules/transactions/index.ts";
 import type { Role } from "./platform/config/config.ts";
@@ -153,8 +159,10 @@ import {
   createPairBulkActions,
   createPairRelease,
   createRefundPairLookup,
+  createTransferProposalSides,
   type PairRelease,
 } from "./modules/transfer-matching/index.ts";
+import { MATCH_WINDOW_DAYS as DUPLICATE_WINDOW_DAYS } from "./modules/duplicate-matching/index.ts";
 import { randomUUID } from "node:crypto";
 
 /**
@@ -840,6 +848,48 @@ export function schedulerDailyTasks(deps: {
 }
 
 /**
+ * BUD-12 (owner, 2027-01-01): module transactions' release of a row with a reliable category from «До розбору», with
+ * what judges «велика витрата» — rates (fx-rates), regular payments (recurring) and proposed transfers.
+ */
+function reviewRelease(databases: Pick<ModuleDatabases, "for">, audit: AuditLog) {
+  const now = () => systemClock.now();
+  const todays = createSpaceTodays(databases.for("household"), now);
+  const fx = createFxReporting({ db: databases.for("fx-rates"), now });
+  const fxRates = createFxRates({ db: databases.for("fx-rates"), now });
+  const recurring = createRecurringServices({
+    history: createTransactionHistory(databases.for("transactions")),
+    merchants: createMerchantDirectory(databases.for("merchants")),
+    accounts: createAccountDirectory(databases.for("accounts")),
+    categories: createCategoryDirectory({ db: databases.for("categories"), audit, newId: randomUUID }),
+    transactionCategories: createTransactionCategories(databases.for("categorization")),
+    fx,
+    spaceToday: todays,
+    audit,
+    clock: systemClock,
+    newId: randomUUID,
+  });
+  const regular = createRecurringPaidTransactions(databases.for("recurring"), recurring);
+  const proposals = createTransferProposalSides({
+    paired: createRefundPairLookup(databases.for("transfer-matching")).pairedIds,
+    candidates: createTransferCandidates(databases.for("transactions")),
+    rates: (requests) => fxRates.rates(requests),
+  });
+  return createReviewRelease(databases.for("transactions"), {
+    today: (householdId) => todays.today(householdId),
+    convert: async (amounts) =>
+      (
+        await fx.total(
+          amounts.map(({ amount, date }) => ({ amount, date })),
+          SPACE_REPORTING_CURRENCY,
+        )
+      ).items.map((item) => (item.kind === "rate-unavailable" ? null : item.value)),
+    regularPaid: (householdId) => regular.paid(householdId),
+    proposedSides: (householdId) => proposals.pendingSides(householdId),
+    duplicateWindowDays: DUPLICATE_WINDOW_DAYS,
+  });
+}
+
+/**
  * The worker role's queues (ARC-04): each module that publishes events or runs jobs adds its store
  * (`postgresJobStore(databases.for(<module>))`) and handlers here, and each consumer of an event its subscription.
  * The scheduler's retention cleanup goes over the same stores. `ledger` publishes «проводку записано» (ARC-11); goals
@@ -966,6 +1016,7 @@ export function workerQueues(
           : undefined,
         // #674: the job of «Злито з імпортом» carries nothing onto a row whose batch was rolled back.
         createTransactionLookup(databases.for("transactions")),
+        reviewRelease(databases, audit),
       ),
       createTransactionsWorkerQueue(databases.for("transactions"), {
         accounts: createAccountDirectory(databases.for("accounts")),

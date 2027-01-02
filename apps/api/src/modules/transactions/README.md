@@ -479,6 +479,11 @@ amountCurrency?, search?, exclude, limit })` (IMP-03@import п. 24, AC24; `adapt
   стану («Це не переказ» — ніколи знову): версія рядка, передача й аудит від імені `actorAccountId` (null — системи:
   правило «категорія „Переказ“» модуля categorization на новій транзакції, доказ `category-rule`, BUD-21@poc п. 16).
   Повертає кількість.
+- `createReviewRelease(db, { today, convert, regularPaid, proposedSides, duplicateWindowDays })` →
+  `ReviewRelease.release(householdId, ids, stillDecided)` (BUD-12, власник 2027-01-01): які з `ids` виходять з «До
+  розбору» без людини — черговані проведені витрати без переказу, «Можливого дубля», конфлікту з банком і зміни людини,
+  не «велика витрата» (`domain/release.ts`) чи списання регулярного платежу. `stillDecided` — чия категорія досі та
+  надійна (module categorization). `review` стає порожнім (не `confirmed`), версія й аудит — через передачу системи.
 - `createTransferMarking(db, { accounts, ledger, audit, newId, rates })` → `TransferMarking.mark(householdId,
 actorAccountId, outflowId, inflowId)` (BUD-01@poc п. 7, AC4; #722 D) — «Позначити як переказ» пари для
   `transfer-matching` (платіж на кредитну картку): та сама дія, що й маршрут (`markTransfer`: блокування обох рядків і

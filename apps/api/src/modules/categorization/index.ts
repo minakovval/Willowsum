@@ -65,6 +65,7 @@ import {
   type HistorySourceRow,
   type SpaceHistoryPorts,
   type HistoryRowsSource,
+  type ReviewReleasePort,
   type RuleDeps,
 } from "./application/index.ts";
 
@@ -398,6 +399,8 @@ export function createCategorizationWorkerQueue(
   history?: HistoryPorts,
   /** #674: module transactions' lookup — the job of `transactions.import-merged` carries nothing onto a rolled-back row. */
   transactions?: Pick<TransactionLookup, "holding">,
+  /** BUD-12: module transactions' release of a row with a reliable category from «До розбору». */
+  review?: ReviewReleasePort,
 ): WorkerQueue {
   return categorizationWorkerQueue(
     db,
@@ -432,6 +435,7 @@ export function createCategorizationWorkerQueue(
         }
       : undefined,
     transactions,
+    review,
   );
 }
 

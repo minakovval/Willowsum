@@ -1202,6 +1202,39 @@ const duplicatePairs = (only = "") => `
 const LIKE_ONE = `AND (account_id, currency, amount) =
            (SELECT account_id, currency, amount FROM transactions WHERE household_id = $1 AND id = $3::uuid)`;
 
+/** The same for several operations. */
+const LIKE_ANY = `AND (account_id, currency, amount) IN
+           (SELECT account_id, currency, amount FROM transactions WHERE household_id = $1 AND id = ANY($3::uuid[]))`;
+
+/**
+ * BUD-12 (owner, 2027-01-01): which of `ids` are a side of an open «Можливий дубль» pair — one the search finds, or a
+ * stored doubtful one (IMP-04@main-flows AC12) whose two sides are shown and that is not «Не дубль». Read only.
+ */
+export async function possibleDuplicateIds(
+  q: ModuleQueryRunner,
+  householdId: string,
+  ids: readonly string[],
+  windowDays: number,
+): Promise<ReadonlySet<string>> {
+  const { rows } = await q.query<{ a_id: string; b_id: string }>(
+    `SELECT a_id, b_id FROM (${duplicatePairs(LIKE_ANY)} AND (a.id = ANY($3::uuid[]) OR b.id = ANY($3::uuid[]))) found
+     UNION
+     SELECT d.first_id, d.second_id
+       FROM doubtful_pairs d
+       JOIN transactions a ON a.household_id = d.household_id AND a.id = d.first_id
+                          AND NOT a.hidden AND a.merged_into IS NULL AND a.rolled_back_at IS NULL
+       JOIN transactions b ON b.household_id = d.household_id AND b.id = d.second_id
+                          AND NOT b.hidden AND b.merged_into IS NULL AND b.rolled_back_at IS NULL
+      WHERE d.household_id = $1 AND (d.first_id = ANY($3::uuid[]) OR d.second_id = ANY($3::uuid[]))
+        AND NOT EXISTS (SELECT 1 FROM duplicate_dismissals x
+                         WHERE x.household_id = d.household_id AND x.first_id = d.first_id AND x.second_id = d.second_id)
+        AND $2::int >= 0`,
+    [householdId, windowDays, ids],
+  );
+  const asked = new Set(ids);
+  return new Set(rows.flatMap((r) => [r.a_id, r.b_id]).filter((id) => asked.has(id)));
+}
+
 /**
  * FIN-03@PoC FR 13: the space's inflows that may be a refund — not split (an inflow is split over income categories
  * only) and in no transfer; whether one is, its category says (module categorization).
