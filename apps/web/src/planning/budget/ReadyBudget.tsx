@@ -151,7 +151,6 @@ export function ReadyBudget({
       tree={tree}
       actions={actions}
       money={money}
-      // «Обов'язкова» moves the row to the other card: its field mounts again with the stored amount.
       onChanged={(id) => {
         onLimit(id, limits.get(id) ?? null, false);
         void refresh();
@@ -241,6 +240,9 @@ function Rows({
   money: (m: Money) => string;
 }) {
   const { t } = useI18n();
+  // A field mounts again with the stored amount, so its unparsed text goes together with its problem. «Обов'язкова»
+  // may move the row to the other card or leave it here.
+  const [mounts, setMounts] = useState<ReadonlyMap<string, number>>(new Map());
   return (
     <table className="bud-wiz-table">
       <thead>
@@ -269,6 +271,7 @@ function Rows({
               </th>
               <td className="bud-ready-amount">
                 <AmountField
+                  key={mounts.get(c.id) ?? 0}
                   label={t("planning.budget.wizard.limits.of", { category: c.name })}
                   labelHidden
                   currency={currency}
@@ -281,7 +284,10 @@ function Rows({
                   <RowMenu
                     category={category}
                     actions={actions}
-                    onChanged={() => onChanged(c.id)}
+                    onChanged={() => {
+                      setMounts((old) => new Map(old).set(c.id, (old.get(c.id) ?? 0) + 1));
+                      onChanged(c.id);
+                    }}
                     removeFromBudget={() => onRemove(c.id)}
                   />
                 ) : null}

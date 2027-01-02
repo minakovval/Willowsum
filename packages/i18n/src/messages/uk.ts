@@ -1296,6 +1296,8 @@ export const uk = {
   "planning.budget.ready.retry": "Спробувати ще",
   "planning.budget.ready.reason.wait": "Рахуємо підсумок",
   "planning.budget.ready.reason.failed": "Спочатку треба порахувати підсумок",
+  "planning.budget.ready.reason.adding":
+    "Щоб продовжити, натисніть «Додати» або «Скасувати» в новому рядку доходу",
   "planning.budget.wizard.title": "Новий бюджет",
   "planning.budget.wizard.steps": "Кроки майстра бюджету",
   "planning.budget.wizard.step.method": "Спосіб",

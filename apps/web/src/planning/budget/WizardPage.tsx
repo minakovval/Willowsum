@@ -218,9 +218,13 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
   }
   const distribution = useDistribution(currency, step === 3);
   const today = wizard.today;
+  // «Назад» to the page drops an answer on its way: it would name other months above the amounts of the old base.
+  const baseRequest = useRef(0);
   const chooseBase = async (to: string) => {
     setBaseState("loading");
+    const request = ++baseRequest.current;
     const o = await wizardOver(api, to);
+    if (request !== baseRequest.current) return;
     if (!o.ok) return setBaseState("failed");
     setWizard(o.data);
     stash.current = null;
@@ -257,13 +261,23 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
   // The limits step opens with the server's suggestion («за моїми витратами») or empty («з нуля»); going back
   // and forward keeps what was edited, and a changed method starts over.
   // Another start: only the limits still as suggested follow it; typed and removed ones stay.
-  const follow = (nextPeriod: boolean) => {
+  const follow = (nextPeriod: boolean, from = { limits, prefill, removed }) => {
     const suggested = suggestedOf(wizard, nextPeriod);
     const follows = [...suggested].filter(
-      ([id]) => !removed.has(id) && (limits.get(id) ?? null) === (prefill.limits.get(id) ?? null),
+      ([id]) =>
+        !from.removed.has(id) && (from.limits.get(id) ?? null) === (from.prefill.limits.get(id) ?? null),
     );
-    setLimits(new Map([...limits, ...follows]));
-    setPrefill({ ...prefill, limits: suggested });
+    setLimits(new Map([...from.limits, ...follows]));
+    setPrefill({ ...from.prefill, limits: suggested });
+  };
+  /** The page's amounts again after «Почати з нуля»; the untouched limits follow the month they are now for. */
+  const restore = (saved: NonNullable<typeof stash.current>, nextPeriod: boolean) => {
+    stash.current = null;
+    setOpened("spending");
+    setIncomes(saved.incomes);
+    setRemoved(saved.removed);
+    setKept(saved.kept);
+    follow(nextPeriod, saved);
   };
   const refill = (to: Method) => {
     setOpened(to);
@@ -282,25 +296,26 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
   const openLimits = () => {
     // The fields mount again with the stored amounts (an invalid text is not stored), so an old problem is gone.
     setProblems(new Set());
+    const nextPeriod = start?.start === "next-period";
     if (opened !== method) {
-      if (direct && opened === "spending") stash.current = { incomes, limits, prefill, removed, kept };
-      refill(method);
-    } else if (method === "spending") follow(start?.start === "next-period");
+      if (method === "spending" && stash.current !== null) restore(stash.current, nextPeriod);
+      else {
+        if (direct && opened === "spending") stash.current = { incomes, limits, prefill, removed, kept };
+        refill(method);
+      }
+    } else if (method === "spending") follow(nextPeriod);
     setStep(2);
   };
   /** «Назад» of the first step: the ready budget again, with the changes made to it. */
   const backToPage = () => {
+    baseRequest.current += 1;
+    setBaseState("ready");
     setProblems(new Set());
     const saved = stash.current;
     if (opened === "spending") follow(false);
-    else if (opened === "zero" && saved !== null) {
-      setOpened("spending");
-      setIncomes(saved.incomes);
-      setLimits(saved.limits);
-      setPrefill(saved.prefill);
-      setRemoved(saved.removed);
-      setKept(saved.kept);
-    } else {
+    // The saved limits may be the next month's; the page starts with this one.
+    else if (opened === "zero" && saved !== null) restore(saved, false);
+    else {
       setOpened("spending");
       setRemoved(new Set());
       setKept(new Set());
@@ -388,17 +403,19 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
   const createBlock: string | null =
     problems.size > 0
       ? fixReason
-      : view === "page" && alloc.failed
-        ? t("planning.budget.ready.reason.failed")
-        : alloc.pending || alloc.failed || alloc.allocation === null
-          ? t(
-              view === "page"
-                ? "planning.budget.ready.reason.wait"
-                : "planning.budget.wizard.dist.reason.wait",
-            )
-          : choiceStatus === "over" || alloc.refused === "over"
-            ? t("planning.budget.wizard.dist.reason.over")
-            : null;
+      : view === "page" && adding
+        ? t("planning.budget.ready.reason.adding")
+        : view === "page" && alloc.failed
+          ? t("planning.budget.ready.reason.failed")
+          : alloc.pending || alloc.failed || alloc.allocation === null
+            ? t(
+                view === "page"
+                  ? "planning.budget.ready.reason.wait"
+                  : "planning.budget.wizard.dist.reason.wait",
+              )
+            : choiceStatus === "over" || alloc.refused === "over"
+              ? t("planning.budget.wizard.dist.reason.over")
+              : null;
 
   // CMP-21@ds FR 6: a choice, an amount or a row that differs from what the wizard opened with. Going through the
   // steps alone enters nothing.

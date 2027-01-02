@@ -1307,6 +1307,7 @@ export const en: Messages = {
   "planning.budget.ready.retry": "Try again",
   "planning.budget.ready.reason.wait": "Calculating the summary",
   "planning.budget.ready.reason.failed": "The summary has to be calculated first",
+  "planning.budget.ready.reason.adding": "To continue, press “Add” or “Cancel” in the new income row",
   "planning.budget.wizard.title": "New budget",
   "planning.budget.wizard.steps": "Budget wizard steps",
   "planning.budget.wizard.step.method": "Method",

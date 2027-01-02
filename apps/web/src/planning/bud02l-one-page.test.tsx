@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { colors } from "@willowsum/ui";
@@ -227,6 +227,31 @@ describe("BUD-02@PoC FR 2: the ready budget on one page", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Прибрати з бюджету" }));
     expect(names("Решта")).toEqual([]);
     await waitFor(() => expect(lastAllocation(api).limits.map((l) => l.categoryId)).toEqual([id(1)]));
+  });
+
+  it("BUD-02@PoC AC37: «Не розподілено» follows a changed limit and a changed income", async () => {
+    // A fake server: the answer depends on the amounts sent.
+    const api: ReturnType<typeof mount> = mount({
+      "POST /v1/budget/allocation": () => {
+        const body = lastAllocation(api);
+        const of = (rows: Body["limits"] | undefined) =>
+          rows?.find((r) => r.categoryId === id(3) || r.categoryId === id(2))?.amount.amount;
+        const amount =
+          of(body.incomePlans) === "3500.00"
+            ? "2900.00"
+            : of(body.limits) === "200.00"
+              ? "2390.00"
+              : "2430.00";
+        return { status: 200, body: answer({ amount }) } satisfies Reply;
+      },
+    });
+    await ready();
+    const result = () => plain(summary().querySelector(".bud-ready-result dd")?.textContent);
+    expect(result()).toBe("2 430 €");
+    type("Ліміт: Транспорт", "200");
+    await waitFor(() => expect(result()).toBe("2 390 €"));
+    type("План доходу: Зарплата", "3500");
+    await waitFor(() => expect(result()).toBe("2 900 €"));
   });
 
   it("BUD-02@PoC FR 2: «Додати категорію» offers the categories without a limit and «Нова категорія…»; the chosen one gets a row with the focus", async () => {
@@ -535,5 +560,138 @@ describe("BUD-02@PoC FR 2: the ready budget on one page", () => {
     const table = add.closest(".bud-wiz-income")!.querySelector("table")!;
     expect(table.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(text()).toContain("Оберіть категорію, якої ще немає в бюджеті, або створіть нову.");
+  });
+});
+
+const withNext = () => {
+  const w = wizard();
+  return {
+    ...w,
+    fromSpending: {
+      ...w.fromSpending,
+      categories: w.fromSpending.categories.map((c) =>
+        c.categoryId === id(2) ? { ...c, nextPeriodLimit: eur("990.00") } : c,
+      ),
+    },
+  };
+};
+const toLimits = async (method: RegExp | null, start: number) => {
+  if (method) fireEvent.click(screen.getByRole("radio", { name: method }));
+  click(/Далі/);
+  fireEvent.click((await screen.findAllByRole("radio"))[start]!);
+  click(/Далі/);
+  await screen.findByRole("heading", { name: "Ліміти категорій" });
+};
+describe("BUD-02@PoC AC38: the amounts sent are the amounts on the page", () => {
+  it("BUD-02@PoC AC38: «Обов'язкова» saved over an unparsed amount brings the stored amount back into the field", async () => {
+    const api = mount({
+      [`PATCH /v1/categories/${id(2)}`]: { status: 200, body: category(2, id(100), "Транспорт") },
+    });
+    await ready();
+    type("Ліміт: Транспорт", "abc");
+    expect(startButton().getAttribute("aria-disabled")).toBe("true");
+    click("Ще дії: Транспорт");
+    fireEvent.click(screen.getByRole("menuitem", { name: /Обов.язкова/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Зберегти" }));
+    await waitFor(() => expect(field("Ліміт: Транспорт").value).toBe("160,00"));
+    await ready();
+    click("Почати з цим бюджетом");
+    await waitFor(() => expect(posts(api)).toHaveLength(1));
+    expect(posts(api)[0]!.limits.map((l) => l.amount.amount)).toEqual(["410.00", "160.00"]);
+  });
+  it("BUD-02@PoC AC38: back from «Почати з нуля» after «З наступного місяця» the page has this month's suggestion", async () => {
+    mount({ "GET /v1/budget/wizard": { status: 200, body: withNext() } });
+    await ready();
+    click("Скласти бюджет інакше");
+    await toLimits(null, 1);
+    expect(field("Ліміт: Транспорт").value).toBe("990,00");
+    click("Назад");
+    click("Назад");
+    await toLimits(/Почати з нуля/, 1);
+    click("Назад");
+    click("Назад");
+    click("Назад");
+    await page();
+    expect(field("Ліміт: Транспорт").value).toBe("160,00");
+  });
+  it("BUD-02@PoC AC38: an income row filled but not confirmed is not dropped silently", async () => {
+    const t2 = tree();
+    t2.groups.push(
+      group(102, "income", "Інше", [{ ...category(5, id(102), "Премія"), kind: "income" }]) as never,
+    );
+    const api = mount({ "GET /v1/categories": { status: 200, body: t2 } });
+    await ready();
+    click("Додати категорію доходу");
+    fireEvent.change(screen.getByRole("combobox", { name: "Категорія доходу" }), {
+      target: { value: id(5) },
+    });
+    const f = [...card("Дохід")!.querySelectorAll("[data-income-add] input")].at(-1) as HTMLInputElement;
+    fireEvent.focus(f);
+    fireEvent.change(f, { target: { value: "500" } });
+    fireEvent.blur(f);
+    expect(startButton().getAttribute("aria-disabled")).toBe("true");
+    expect(text()).toContain("натисніть «Додати» або «Скасувати» в новому рядку доходу");
+    click("Додати");
+    await ready();
+    click("Почати з цим бюджетом");
+    await waitFor(() => expect(posts(api)).toHaveLength(1));
+    expect(posts(api)[0]!.incomePlans.map((i) => i.amount.amount)).toEqual(["3000.00", "500.00"]);
+  });
+  it("BUD-02@PoC AC38: a base answered after «Назад» does not relabel the page's old amounts", async () => {
+    const OLD = { from: "2026-03", to: "2026-05" };
+    const w = wizard();
+    const other = {
+      ...w,
+      fromSpending: {
+        ...w.fromSpending,
+        base: OLD,
+        periods: [RECENT, OLD],
+        categories: [{ categoryId: id(2), average: eur("70.00"), limit: eur("70.00") }],
+      },
+    };
+    let first = true;
+    mount({
+      "GET /v1/budget/wizard": () => {
+        if (first) {
+          first = false;
+          return { status: 200, body: { ...w, fromSpending: { ...w.fromSpending, periods: [RECENT, OLD] } } };
+        }
+        return { status: 200, body: other };
+      },
+    });
+    await ready();
+    click("Скласти бюджет інакше");
+    const sel = screen.getAllByRole("combobox")[0] as HTMLSelectElement;
+    fireEvent.change(sel, { target: { value: "2026-05" } });
+    click("Назад");
+    await page();
+    // The late answer is on its way: one turn of the event loop brings it.
+    await act(() => new Promise<void>((r) => setTimeout(r)));
+    expect(text().includes("березень–травень") && field("Ліміт: Транспорт").value === "160,00").toBe(false);
+  });
+  it("BUD-02@PoC AC38: a limit taken out with «Прибрати з бюджету» without erasing it first is not sent", async () => {
+    const api = mount();
+    await ready();
+    click("Ще дії: Транспорт");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Прибрати з бюджету" }));
+    await ready();
+    click("Почати з цим бюджетом");
+    await waitFor(() => expect(posts(api)).toHaveLength(1));
+    expect(posts(api)[0]!.limits.map((l) => l.categoryId)).toEqual([id(1)]);
+  });
+  it("BUD-02@PoC AC38: «з нуля» and back to «за моїми витратами» keeps the amounts changed on the page", async () => {
+    mount({ "GET /v1/budget/wizard": { status: 200, body: withNext() } });
+    await ready();
+    type("Ліміт: Транспорт", "170");
+    type("План доходу: Зарплата", "3500");
+    click("Скласти бюджет інакше");
+    await toLimits(/Почати з нуля/, 0);
+    click("Назад");
+    click("Назад");
+    await toLimits(/за моїми витратами/i, 1);
+    expect(field("Ліміт: Транспорт").value).toBe("170,00");
+    expect(field("План доходу: Зарплата").value).toContain("500");
+    // The untouched limit follows the chosen start.
+    expect(field("Ліміт: Продукти").value).toBe("410,00");
   });
 });
