@@ -1226,8 +1226,8 @@ export async function setBatchBalances(
 
 /**
  * IMP-17@engine FR 6: the balance the server took from a file for an account the batch made is set, now or by a step,
- * only while the account holds the batch's rows alone: a person's operation may be dated within the statement, and the
- * account may be there before the rows (a stopped apply leaves it). `later` — an apply finished later:
+ * only while the account holds the batch's rows alone: dates do not tell a person's operation from a «в обробці» row of
+ * the file, and the account may be there before the rows (a stopped apply leaves it). `later` — an apply finished later:
  * only while nobody has said its balance either; the figure an earlier try set stands. A typed balance is set as before.
  */
 function overBatchAlone(
@@ -1607,19 +1607,24 @@ export async function applyBatch(
   }
   if (issues.length > 0) throw new ApplyRowsRefused(issues);
 
+  // IMP-01@engine FR 3: read once, so the whole batch is written under one answer.
+  const pendingOutsideBalance = (await ports.pendingOutsideBalance?.()) ?? false;
+
   // IMP-08@main-flows FR 8: «Створити рахунок» — the accounts are made now, before anything of the batch is written, so
   // a refusal leaves the batch as it was; recorded first (the batch's «створено цим пакетом»), made under the derived id.
-  if (checked.creates.length > 0)
+  if (checked.creates.length > 0) {
+    const printed = statementBalances(
+      prepared.map((p) => p.file),
+      checked.decisions,
+    );
+    const { statements, today } = pendingOutsideBalance
+      ? { statements: printed, today: undefined }
+      : withPendingPosted(printed, prepared);
     await makeAccounts(deps, ports, checked, withRowCurrencies(checked.creates, prepared), [
       ...checked.balances,
-      ...autoBalances(
-        checked,
-        statementBalances(
-          prepared.map((p) => p.file),
-          checked.decisions,
-        ),
-      ).balances,
+      ...autoBalances(checked, statements, today).balances,
     ]);
+  }
 
   // IMP-08@main-flows FR 9, FR 10: «Створити категорію» — the same way, after the accounts and before the rows.
   if (checked.categories.length > 0) await makeCategories(deps, ports, batchId, checked.categories);
@@ -1655,9 +1660,6 @@ export async function applyBatch(
       return id;
     }));
 
-  // IMP-01@engine FR 3: read once, so the whole batch is written under one answer.
-  const pendingOutsideBalance = (await ports.pendingOutsideBalance?.()) ?? false;
-
   // B: module transactions writes every file's rows, each file planned after the one before it is written.
   const accountIds = [...new Set(prepared.map((p) => p.file.review.accountId))];
   const progress = progressTracker({
@@ -1691,6 +1693,8 @@ export async function applyBatch(
           const pendingAmounts = new Map<string, Money>();
           // IMP-17@engine: the transactions the plan read that are in the account's balance («Проведена»).
           const posted = new Set<string>();
+          // IMP-17@engine: the «в обробці» transactions the plan read that still stand, not yet completed.
+          const standing = new Set<string>();
           // IMP-16 FR 7: the import batch each transaction the plan read belongs to (a duplicate of a batch's row).
           const batchOf = new Map<string, string>();
           // IMP-18@main-flows FR 3: when each transaction the plan read was recorded.
@@ -1705,6 +1709,7 @@ export async function applyBatch(
                 if (t.status === "pending" || t.bankStatus === "processing")
                   pendingAmounts.set(t.transactionId, t.amount);
                 if (t.status === "posted") posted.add(t.transactionId.toLowerCase());
+                if (t.bankStatus === "processing" && !t.merged) standing.add(t.transactionId.toLowerCase());
                 if (pendingOutsideBalance && t.bankStatus === "failed") reversals.set(t.transactionId, t);
                 if (t.importBatchId !== null) batchOf.set(t.transactionId.toLowerCase(), t.importBatchId);
                 if (t.createdAt !== undefined) createdOf.set(t.transactionId.toLowerCase(), t.createdAt);
@@ -1826,6 +1831,16 @@ export async function applyBatch(
             // IMP-17@engine: a row whose operation the balance holds stays in the statement's closing figure. Read from
             // the plan that is written.
             for (const o of planned) {
+              // The switch off: a «в обробці» row whose operation is completed by now, or whose file was applied before.
+              if (!pendingOutsideBalance) {
+                if (
+                  p.pending.has(o.row) &&
+                  (o.kind === "already-imported" ||
+                    (o.kind === "duplicate" && !o.merge && !standing.has(o.of.toLowerCase())))
+                )
+                  inBalance.add(`${fileId}:${o.row}`);
+                continue;
+              }
               if (
                 o.kind === "merge" ||
                 (o.kind === "duplicate" && (o.merge || posted.has(o.of.toLowerCase())))
@@ -1835,7 +1850,7 @@ export async function applyBatch(
               if (o.kind === "already-imported" && p.pending.has(o.row)) inBalance.add(`${fileId}:*`);
             }
             // Kept before the write commits: a retry after a crash does not plan again.
-            if (pendingOutsideBalance && p.pending.size > 0)
+            if (p.pending.size > 0)
               await ports.run((tx) => tx.saveInBalance(batchId, attemptId, [...inBalance]));
             const create: ImportedRowInput[] = [];
             for (const o of planned) {
@@ -2334,11 +2349,13 @@ async function withAccountStates(checked: Checked, read: ApplyPorts["statementSt
 /**
  * IMP-17@engine: the balances the server gives by itself. A file older than what its account holds leaves no statement at
  * all. An account the batch makes takes the file's closing balance as its opening one computed back (unless the person
- * typed one), so no adjustment is made of it.
+ * typed one), so no adjustment is made of it. `today` — where the account's figure for today is not that closing balance;
+ * a made account takes a figure named there also where no mismatch asked for one.
  */
 function autoBalances(
   checked: Pick<Checked, "files" | "creates" | "balances">,
   statements: readonly StatementBalance[],
+  today: TodayFigures = new Map(),
 ): {
   balances: readonly BalanceToSet[];
   statements: readonly StatementBalance[];
@@ -2353,10 +2370,14 @@ function autoBalances(
   const left = statements.flatMap((statement) => {
     const how = auto.get(statement.batchFileId);
     if (how === "keep-newer") return [];
-    if (how !== "update" || !made.has(statement.accountId.toLowerCase())) return [statement];
+    if (!made.has(statement.accountId.toLowerCase())) return [statement];
+    const given = today.get(statement.batchFileId);
+    // IMP-08@main-flows FR 8: such a file offers no balance, so a made account takes its figure for today from here.
+    if (how !== "update" && (how !== undefined || typeof given !== "string")) return [statement];
     const { accountId, currency, closing } = statement;
-    if (!typed.has(`${accountId.toLowerCase()}:${currency}`)) {
-      balances.push({ accountId, currency, amount: closing });
+    const amount = given === undefined ? closing : given;
+    if (amount !== null && !typed.has(`${accountId.toLowerCase()}:${currency}`)) {
+      balances.push({ accountId, currency, amount });
       from.push(statement.batchFileId);
     }
     return [{ ...statement, choice: null }];
@@ -2367,7 +2388,7 @@ function autoBalances(
 /** What the finish records, from the checks and the rows as planned. */
 function finishPlan(
   checked: Pick<Checked, "files" | "creates" | "balances" | "decisions">,
-  prepared: readonly { file: ReadyFile; pending: ReadonlyMap<number, string> }[],
+  prepared: readonly { file: ReadyFile; rows: readonly ApplyRow[]; pending: ReadonlyMap<number, string> }[],
   pendingOutsideBalance: boolean,
   inBalance: ReadonlySet<string>,
 ): FinishPlan {
@@ -2376,10 +2397,10 @@ function finishPlan(
     checked.decisions,
   );
   // IMP-17@engine: an account the batch makes takes such a closing balance as its own, the opening one computed back.
-  const made = autoBalances(
-    checked,
-    pendingOutsideBalance ? withoutPending(printed, prepared, inBalance) : printed,
-  );
+  const { statements, today } = pendingOutsideBalance
+    ? { statements: withoutPending(printed, prepared, inBalance), today: undefined }
+    : withPendingPosted(printed, prepared, inBalance);
+  const made = autoBalances(checked, statements, today);
   return {
     statements: made.statements,
     balances: [...checked.balances, ...made.balances],
@@ -2388,6 +2409,15 @@ function finishPlan(
       plan.balanceAuto && plan.balance ? [{ fileId: plan.fileId, choice: plan.balance }] : [],
     ),
     given: made.given,
+    rowsTo: Object.fromEntries(
+      prepared.flatMap(({ file, rows }) => {
+        const last = rows
+          .map((r) => r.date)
+          .sort()
+          .at(-1);
+        return last === undefined ? [] : [[file.review.batchFileId, last]];
+      }),
+    ),
   };
 }
 
@@ -2400,20 +2430,22 @@ function finishPlan(
 async function withoutOvertaken(plan: FinishPlan, read: ApplyPorts["statementState"]): Promise<FinishPlan> {
   if (!read) return plan;
   const auto = new Set(plan.chosen.flatMap((c) => (c.choice === "update" ? [c.fileId] : [])));
+  const given = new Set(plan.given);
   const overtaken = new Set<string>();
   const stale = new Set<BalanceToSet>();
   for (const s of plan.statements) {
     // A typed balance is not the file's: set as before.
-    const own = auto.has(s.batchFileId)
-      ? plan.balances.find(
-          (b) => b.accountId === s.accountId && b.currency === s.currency && b.amount === s.closing,
-        )
+    const own = given.has(s.batchFileId)
+      ? plan.balances.find((b) => b.accountId === s.accountId && b.currency === s.currency)
       : undefined;
     if (s.choice !== "update" && !own) continue;
     const state = await read(s.accountId, s.currency);
-    const newest =
-      auto.has(s.batchFileId) || state?.balanceOn === undefined ? state?.latest : state.balanceOn;
-    if ((newest ?? "") <= s.end) continue;
+    // What the server chose by itself gives way to an operation too; the batch's own rows are no newer data, also where
+    // a «в обробці» one is dated after the statement.
+    const byServer = own !== undefined || auto.has(s.batchFileId) || state?.balanceOn === undefined;
+    const rowsTo = plan.rowsTo?.[s.batchFileId] ?? "";
+    const newest = (byServer ? state?.latest : state?.balanceOn) ?? "";
+    if (newest <= (byServer && rowsTo > s.end ? rowsTo : s.end)) continue;
     overtaken.add(s.batchFileId);
     if (own) stale.add(own);
   }
@@ -2461,6 +2493,58 @@ export function statementBalances(
   return out;
 }
 
+/** The old reading's equation (opening + every row, the «в обробці» ones too, = closing) proves this closing balance. */
+function holdsPending(checks: FileReview["checks"] | undefined, closing: Money): boolean {
+  const equation = checks?.controls.find((c) => c.kind === "balance-equation");
+  return equation?.status === "verified" && closing.equals(Money.of(equation.declared!, closing.currency));
+}
+
+/** By file: the figure an account the batch makes takes for today; null — none. Absent — the statement's closing. */
+type TodayFigures = ReadonlyMap<string, string | null>;
+
+/**
+ * IMP-08@main-flows FR 8, IMP-17@engine, with «в обробці» rows written into the balance (the switch off): what each
+ * statement hands its account, and what an account the batch makes takes for today. The new engine's closing balance
+ * which agrees leaves those rows out: the statement takes the ones brought in up to its end, the figure for today every
+ * one (the closing balance alone where the person left them all out: the file still offers nothing). A closing balance not shown to hold them or to leave them out is handed as printed and is no figure for today;
+ * nor is any where another file of the account brings such rows in, or one ends after the file which does.
+ */
+export function withPendingPosted(
+  statements: readonly StatementBalance[],
+  prepared: readonly { file: ReadyFile; rows: readonly ApplyRow[] }[],
+  /** The rows (`file:row`) whose operation the account has completed: its date and sum are no longer the row's. */
+  completed: ReadonlySet<string> = new Set(),
+): { readonly statements: readonly StatementBalance[]; readonly today: TodayFigures } {
+  const today = new Map<string, string | null>();
+  const held = statements.flatMap((statement) => {
+    const { batchFileId, accountId, currency, end } = statement;
+    const pendingOf = (rows: readonly ApplyRow[]) =>
+      rows.filter((r) => r.bankStatus === "processing" && r.amount.currency === currency);
+    const found = prepared.find((p) => p.file.review.batchFileId === batchFileId)!;
+    const others = prepared.filter(
+      (p) => p.file.review.accountId === accountId && p.file.review.batchFileId !== batchFileId,
+    );
+    const own = pendingOf(found.rows);
+    const { checks } = found.file.review;
+    const leftOut = !!checks.engine && !checks.flags.some(({ code }) => code === "checksum-mismatch");
+    const printed = Money.of(statement.closing, currency);
+    const plus = (rows: readonly ApplyRow[]) =>
+      rows.reduce((sum, r) => sum.plus(r.amount), printed).toDecimalString();
+    if (others.some((p) => pendingOf(p.rows).length > 0)) today.set(batchFileId, null);
+    else if (own.length > 0 || (leftOut && checks.bounds.pendingRows)) {
+      // The other file's closing balance is the later one, and it is no figure for today either.
+      if (others.some((p) => (p.file.review.checks.bounds.end ?? "") > end)) today.set(batchFileId, null);
+      else if (leftOut) today.set(batchFileId, plus(own));
+      else if (!holdsPending(checks, printed)) today.set(batchFileId, null);
+    }
+    const upToEnd = leftOut ? own.filter((r) => r.date <= end) : [];
+    // The printed figure says nothing of the completed operation: the rows alone move the balance.
+    if (upToEnd.some((r) => completed.has(`${batchFileId}:${r.row}`))) return [];
+    return [upToEnd.length > 0 ? { ...statement, closing: plus(upToEnd) } : statement];
+  });
+  return { statements: held, today };
+}
+
 /**
  * IMP-17@engine, IMP-01@engine FR 3: where the file's own figures show that its closing balance holds the «в обробці»
  * rows (opening + every row, the pending ones too, = closing), the account takes it without those the balance does not
@@ -2473,10 +2557,8 @@ function withoutPending(
 ): StatementBalance[] {
   return statements.flatMap((statement) => {
     const found = prepared.find((p) => p.file.review.batchFileId === statement.batchFileId);
-    const equation = found?.file.review.checks.controls.find((c) => c.kind === "balance-equation");
     const closing = Money.of(statement.closing, statement.currency);
-    if (equation?.status !== "verified" || !closing.equals(Money.of(equation.declared!, statement.currency)))
-      return [statement];
+    if (!holdsPending(found?.file.review.checks, closing)) return [statement];
     // The file's figure was handed over by the apply that brought its rows in; it is not taken twice.
     if (inBalance.has(`${statement.batchFileId}:*`)) return [];
     const held = [...found!.pending].reduce(
